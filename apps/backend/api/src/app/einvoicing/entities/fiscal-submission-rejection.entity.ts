@@ -1,6 +1,15 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { FiscalSubmission } from './fiscal-submission.entity';
+import { FiscalRefusal, FiscalSubmission } from './fiscal-submission.entity';
 import { Invoice } from '../../invoices/entities/invoice.entity';
+
+/**
+ * Why the authority holds no valid document under the number (QA-05): it rejected it, or it never
+ * received it — refused before it was sent, or held back for a person before anything left.
+ */
+export enum UnreceivedCause {
+  REJECTED = 'REJECTED',
+  NEVER_DELIVERED = 'NEVER_DELIVERED',
+}
 
 /** How a rejected document was dealt with. */
 export enum FiscalRejectionResolution {
@@ -11,8 +20,9 @@ export enum FiscalRejectionResolution {
 }
 
 /**
- * One rejected attempt to declare a document, kept as it was sent and answered (audit 2026-12-12,
- * N-02).
+ * One attempt to declare a document that the authority does not hold, kept as it was sent and
+ * answered (audit 2026-12-12, N-02) — or, for one it never received, as it was refused (`cause`,
+ * QA-05).
  *
  * The authority's rejection voids the document — «no se considerará válido» — and the issuer must
  * make «un nuevo e-CF» (*Informe Técnico e-CF*, §4). The submission is reset to carry that new
@@ -26,6 +36,7 @@ export enum FiscalRejectionResolution {
 @Check('CHK_fiscal_submission_rejections_resolution', `"resolution" IS NULL OR "resolution" IN ('REISSUED', 'ANNULLED')`)
 @Check('CHK_fiscal_submission_rejections_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id") = 1`)
 @Check('CHK_fiscal_submission_rejections_resolved', `("resolution" IS NULL) = ("resolved_at" IS NULL)`)
+@Check('CHK_fiscal_submission_rejections_cause', `"cause" IN ('REJECTED', 'NEVER_DELIVERED')`)
 export class FiscalSubmissionRejection {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -78,6 +89,10 @@ export class FiscalSubmissionRejection {
   @Column({ name: 'document_key', type: 'varchar', length: 128, nullable: true })
   documentKey: string | null;
 
+  /** Whether the authority rejected it, or never received it. */
+  @Column({ type: 'varchar', length: 16, default: UnreceivedCause.REJECTED })
+  cause: UnreceivedCause;
+
   /** The signed document the authority rejected, exactly as it was sent. */
   @Column({ type: 'text', nullable: true })
   payload: string | null;
@@ -85,6 +100,10 @@ export class FiscalSubmissionRejection {
   /** The authority's messages, verbatim. */
   @Column({ type: 'jsonb', default: () => `'[]'` })
   messages: string[];
+
+  /** Why the regime refused to build it, for a document the authority never received. */
+  @Column({ type: 'jsonb', nullable: true })
+  refusal: FiscalRefusal | null;
 
   @Column({ type: 'jsonb', nullable: true })
   response: unknown;
@@ -96,6 +115,7 @@ export class FiscalSubmissionRejection {
   @Column({ name: 'sequence_consumed', type: 'boolean', nullable: true })
   sequenceConsumed: boolean | null;
 
+  /** When the authority rejected it; for one it never received, when it was last refused or held back. */
   @Column({ name: 'rejected_at', type: 'timestamptz' })
   rejectedAt: Date;
 

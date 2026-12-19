@@ -37,7 +37,7 @@ import {
 } from '../i18n/localized.exception';
 import { FiscalSubmissionService, PrintedFiscalStamp } from '../einvoicing/services/fiscal-submission.service';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
-import { FiscalRejectionService } from '../einvoicing/services/fiscal-rejection.service';
+import { FiscalRejectionService, LockedUnreceived, UnreceivedCause, unreceivedCauseSql } from '../einvoicing/services/fiscal-rejection.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { sealThenTransmit } from './seal-wait';
@@ -500,6 +500,9 @@ export class PosService {
       // a slow or unreachable DGII never undoes a sale already in the drawer.
       if (country) {
         await this.fiscalSubmissions.registerPendingPosSale(saved, country, manager);
+        // The e-CF the outbox will build, checked now (QA-05): a ticket its regime would refuse is
+        // not rung up, and its number is not spent on a comprobante the authority never receives.
+        await this.fiscalSubmissions.assertPosSaleIssuable(saved, manager);
         owed = saved.id;
         owedCountry = country;
       }
@@ -729,17 +732,17 @@ export class PosService {
       // undoes a sale only with an electronic credit note (E34) that references it. Reversing the
       // books here would leave an E32 the 607 reports and the ledger no longer has.
       //
-      // Except an e-CF the authority REJECTED: it is not valid (*Informe Técnico e-CF*, §4), there is
-      // nothing for a credit note to cite, and voiding it is how a sale whose amounts were wrong is
-      // undone (audit 2026-12-12, N-02). Its number, where the DGII did not spend it, is given back.
+      // Except an e-CF the authority holds no valid document for — one it REJECTED (it is not
+      // valid, *Informe Técnico e-CF*, §4), or one it never received (QA-05): there is nothing for
+      // a credit note to cite, and voiding it is how a sale whose amounts were wrong is undone
+      // (audit 2026-12-12, N-02). Its number, where the DGII did not spend it, is given back; one
+      // never received is withdrawn, never sent.
       const country = sale.fiscalNumber ? await this.electronicCountry(manager, organizationId, sale.fiscalDocumentType) : null;
-      let rejected: FiscalSubmission | null = null;
+      let unreceived: LockedUnreceived | null = null;
       if (country) {
-        const [submission] = await manager.query(
-          `SELECT "status" FROM "fiscal_submissions" WHERE "pos_sale_id" = $1 AND "organization_id" = $2`,
-          [sale.id, organizationId],
-        );
-        if (submission?.status !== FiscalSubmissionStatus.REJECTED || !this.rejections) {
+        const submission = await manager.findOne(FiscalSubmission, { where: { posSaleId: sale.id, organizationId } });
+        const cause = submission && this.rejections ? await this.rejections.causeOf(manager, submission) : null;
+        if (!cause || !this.rejections) {
           throw new BadRequestError('pos.electronic_sale_needs_credit_note', { fiscalNumber: sale.fiscalNumber });
         }
         const [returned] = await manager.query(
@@ -747,7 +750,7 @@ export class PosService {
           [sale.id, organizationId],
         );
         if (returned) throw new BadRequestError('pos.rejected_sale_has_returns', { fiscalNumber: sale.fiscalNumber });
-        rejected = await this.rejections.lockRejected(manager, organizationId, { posSaleId: sale.id });
+        unreceived = await this.rejections.lockUnreceived(manager, organizationId, { posSaleId: sale.id });
       }
 
       const shift = sale.shiftId ? await this.lockShift(manager, organizationId, { id: sale.shiftId }) : null;
@@ -779,14 +782,14 @@ export class PosService {
       sale.voidedAt = new Date();
       sale.voidedById = actor.id;
       sale.voidReason = dto.reason.trim();
-      if (rejected && this.rejections && country) {
+      if (unreceived && this.rejections && country) {
         const today = await organizationToday(manager, organizationId);
-        const rejection = await this.rejections.archive(manager, rejected);
+        const rejection = await this.rejections.archive(manager, unreceived.submission, unreceived.cause);
         const number = { countryCode: country, documentType: sale.fiscalDocumentType, series: sale.fiscalSeries, sequence: sale.fiscalSequence };
         const expiry = await this.rejections.expiryOfNumber(manager, organizationId, number);
-        const reusable = this.rejections.mayReuseNumber(rejected, expiry, today);
-        sale.fiscalRejectedAt = new Date();
-        await this.rejections.annul(manager, rejected, rejection, {
+        const reusable = this.rejections.mayReuseNumber(unreceived.submission, unreceived.cause, expiry, today);
+        sale.fiscallyVoidAt = new Date();
+        await this.rejections.annul(manager, unreceived, rejection, {
           actorUserId: actor.id,
           organizationId,
           reason: dto.reason,
@@ -825,7 +828,7 @@ export class PosService {
     organizationId: string,
     shiftId?: string,
     options: { branchId?: string; actorUserId?: string; fiscalNumber?: string } = {},
-  ): Promise<Array<PosSale & { fiscalStatus: FiscalSubmissionStatus | null }>> {
+  ): Promise<Array<PosSale & { fiscalStatus: FiscalSubmissionStatus | null; fiscalCause: UnreceivedCause | null }>> {
     const query = this.sales
       .createQueryBuilder('sale')
       .where('sale.organizationId = :organizationId', { organizationId });
@@ -840,18 +843,22 @@ export class PosService {
       applyBranchScope(query, 'sale', scope, options.branchId);
     }
     const sales = await query.orderBy('sale.createdAt', 'DESC').take(200).getMany();
-    // Where each ticket stands with its authority, so the journal shows the one it rejected and
-    // offers what can be done with it (audit 2026-12-12, N-02). One query for the page.
-    const statuses = new Map<string, FiscalSubmissionStatus>();
+    // Where each ticket stands with its authority, so the journal shows the one it rejected — or
+    // never received (QA-05) — and offers what can be done with it (audit 2026-12-12, N-02). One
+    // query for the page.
+    const statuses = new Map<string, { status: FiscalSubmissionStatus; cause: UnreceivedCause | null }>();
     const electronic = sales.filter((sale) => sale.fiscalNumber).map((sale) => sale.id);
     if (electronic.length) {
-      const rows: Array<{ pos_sale_id: string; status: FiscalSubmissionStatus }> = await this.dataSource.query(
-        `SELECT "pos_sale_id", "status" FROM "fiscal_submissions" WHERE "organization_id" = $1 AND "pos_sale_id" = ANY($2::uuid[])`,
+      const rows: Array<{ pos_sale_id: string; status: FiscalSubmissionStatus; cause: UnreceivedCause | null }> = await this.dataSource.query(
+        `SELECT fs."pos_sale_id", fs."status", ${unreceivedCauseSql('fs')} AS cause
+           FROM "fiscal_submissions" fs WHERE fs."organization_id" = $1 AND fs."pos_sale_id" = ANY($2::uuid[])`,
         [organizationId, electronic],
       );
-      for (const row of rows) statuses.set(row.pos_sale_id, row.status);
+      for (const row of rows) statuses.set(row.pos_sale_id, { status: row.status, cause: row.cause });
     }
-    return sales.map((sale) => Object.assign(sale, { fiscalStatus: statuses.get(sale.id) ?? null }));
+    return sales.map((sale) =>
+      Object.assign(sale, { fiscalStatus: statuses.get(sale.id)?.status ?? null, fiscalCause: statuses.get(sale.id)?.cause ?? null }),
+    );
   }
 
   /** The shift, locked for the rest of the transaction, scoped to the tenant. */

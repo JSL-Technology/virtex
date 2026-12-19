@@ -260,9 +260,14 @@ export interface CancellationOptions {
   blockedBy: string | null;
 }
 
-/** One attempt the authority rejected, as the server keeps it (audit 2026-12-12, N-02). */
+/**
+ * One attempt that did not stand, as the server keeps it: rejected by the authority (audit
+ * 2026-12-12, N-02), or refused before it was ever sent (QA-05).
+ */
 export interface FiscalRejectionRecord {
   id: string;
+  cause?: UnreceivedCause;
+  refusal?: FiscalRefusal | null;
   fiscalNumber: string | null;
   documentType: string | null;
   trackingId: string | null;
@@ -275,13 +280,35 @@ export interface FiscalRejectionRecord {
   resolutionReason: string | null;
 }
 
-/** Where a document stands after its authority rejected it, and what may be done with it. */
+/**
+ * Why the authority holds no valid document under the number: it rejected it, or never received
+ * it — its rules refused it before it was sent, or it was held back for a person (QA-05).
+ */
+export type UnreceivedCause = 'REJECTED' | 'NEVER_DELIVERED';
+
+/** One reason the authority's rules refuse a document, as the server names it: a key and its data. */
+export interface FiscalRefusalIssue {
+  /** The element as the authority's format names it (`ITBIS1`, `RNCComprador`): not prose. */
+  field: string;
+  messageKey: string;
+  params?: Record<string, unknown>;
+}
+
+/** Why the regime refused to build the document, the last time it did. */
+export interface FiscalRefusal {
+  issues: FiscalRefusalIssue[];
+  at: string;
+}
+
+/** Where a document the authority rejected or never received stands, and what may be done with it. */
 export interface InvoiceRejectionState {
-  rejected: boolean;
+  /** Null where the authority may hold a valid document: there is nothing to reissue or annul. */
+  cause: UnreceivedCause | null;
   numberReusable: boolean;
   annulBlockedBy: string | null;
   reissueBlockedBy: string | null;
   messages: string[];
+  refusal: FiscalRefusal | null;
   history: FiscalRejectionRecord[];
 }
 

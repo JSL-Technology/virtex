@@ -389,6 +389,7 @@ describe('PosService', () => {
           sealsAhead: jest.fn(() => true),
           canTransmit: jest.fn(async () => true),
           registerPendingPosSale: jest.fn(async () => undefined),
+          assertPosSaleIssuable: jest.fn(async () => undefined),
           processPosSale: jest.fn(async () => null),
           ...submissions,
         },
@@ -473,6 +474,8 @@ describe('PosService', () => {
       expect(sale).toMatchObject({ fiscalNumber: 'E320000000001', fiscalDocumentType: 'E32' });
       expect(signing.assertReadyToSign).toHaveBeenCalledWith('org-1', expect.anything());
       expect(submissions.registerPendingPosSale).toHaveBeenCalledWith(expect.objectContaining({ fiscalNumber: 'E320000000001' }), 'DO', expect.anything());
+      // Checked as the outbox will build it, inside the same transaction (QA-05).
+      expect(submissions.assertPosSaleIssuable).toHaveBeenCalledWith(expect.objectContaining({ fiscalNumber: 'E320000000001' }), expect.anything());
     });
 
     it('refuses the sale rather than spend an e-NCF nobody can transmit', async () => {

@@ -454,7 +454,7 @@
           <div class="detail-item">
             <span class="detail-label">{{ 'invoices.detail.authority_status' | translate: { authority: fiscalAuthority() } }}</span>
             <vx-badge [tone]="submissionTone(s.status)">{{ 'invoices.detail.regime.status.' + s.status | translate }}</vx-badge>
-            <p class="detail-hint">{{ 'invoices.detail.regime.hint.' + s.status | translate }}</p>
+            <p class="detail-hint">{{ submissionHint(s) | translate: { authority: fiscalAuthority() } }}</p>
           </div>
           @if (s.trackingId) {
             <div class="detail-item">
@@ -492,7 +492,7 @@
 
         @if (rejection(); as r) {
           <!-- Rechazado por la autoridad: no es válido. Se reemite corregido o se anula (N-02). -->
-          @if (r.rejected) {
+          @if (r.cause === 'REJECTED') {
             <div class="alert alert-danger rejection-panel" role="alert">
               <strong>{{ 'invoices.detail.rejection.title' | translate: { authority: fiscalAuthority() } }}</strong>
               <p>
@@ -514,10 +514,54 @@
             </div>
           }
 
+          <!--
+            Nunca llegó a la autoridad: sus reglas lo rechazaron antes de enviarlo, o se detuvo para
+            que una persona lo revise (QA-05). Se corrige y se reenvía con el mismo número, o se
+            retira: se anula sin enviarse y su número vuelve al rango.
+          -->
+          @if (r.cause === 'NEVER_DELIVERED') {
+            <div class="alert alert-danger rejection-panel" role="alert">
+              <strong>{{ 'invoices.detail.unreceived.title' | translate: { authority: fiscalAuthority() } }}</strong>
+              <p>{{ 'invoices.detail.unreceived.explain' | translate: { number: s.fiscalNumber ?? '—' } }}</p>
+              @if (refusalReasons().length) {
+                <span class="detail-label">{{ 'invoices.detail.unreceived.refusal' | translate: { authority: fiscalAuthority() } }}</span>
+                <ul class="refusal-reasons">
+                  @for (reason of refusalReasons(); track $index) {
+                    <li><code>{{ reason.field }}</code> {{ reason.text }}</li>
+                  }
+                </ul>
+              }
+              <div class="draft-actions">
+                <button type="button" class="primary-button" [disabled]="documentBusy() || !!r.reissueBlockedBy"
+                  [attr.title]="r.reissueBlockedBy ? (r.reissueBlockedBy | translate) : null" (click)="openReissue(inv)">
+                  {{ 'invoices.detail.unreceived.reissue' | translate }}
+                </button>
+                <button type="button" class="danger-button" [disabled]="documentBusy() || !!r.annulBlockedBy"
+                  [attr.title]="r.annulBlockedBy ? (r.annulBlockedBy | translate) : null" (click)="annulRejected(inv)">
+                  {{ 'invoices.detail.unreceived.withdraw' | translate }}
+                </button>
+              </div>
+              @if (r.annulBlockedBy) {
+                <p class="detail-hint">{{ r.annulBlockedBy | translate }}</p>
+              }
+            </div>
+          }
+
           @if (reissuing()) {
-            <div class="credit-panel" role="region" [attr.aria-label]="'invoices.detail.rejection.reissue_title' | translate">
-              <h4>{{ 'invoices.detail.rejection.reissue_title' | translate }}</h4>
-              <p class="hint">{{ 'invoices.detail.rejection.reissue_hint' | translate }}</p>
+            <div class="credit-panel" role="region" [attr.aria-label]="(neverReceived() ? 'invoices.detail.unreceived.reissue_title' : 'invoices.detail.rejection.reissue_title') | translate">
+              <h4>{{ (neverReceived() ? 'invoices.detail.unreceived.reissue_title' : 'invoices.detail.rejection.reissue_title') | translate }}</h4>
+              <p class="hint">{{ (neverReceived() ? 'invoices.detail.unreceived.reissue_hint' : 'invoices.detail.rejection.reissue_hint') | translate }}</p>
+              @if (reissueTypes().length) {
+                <label class="field">
+                  <span>{{ 'invoices.detail.unreceived.document_type' | translate }}</span>
+                  <select [value]="reissueType()" (change)="reissueType.set($any($event.target).value)">
+                    <option value="">{{ 'invoices.detail.unreceived.document_type_unchanged' | translate: { type: inv.fiscalDocumentType ?? '—' } }}</option>
+                    @for (option of reissueTypes(); track option.code) {
+                      <option [value]="option.code">{{ option.code }} · {{ option.labelKey | translate }}</option>
+                    }
+                  </select>
+                </label>
+              }
               <label class="field">
                 <span>{{ 'invoices.detail.rejection.customer_tax_id' | translate }}</span>
                 <input type="text" maxlength="40" [value]="reissueTaxId()" (input)="reissueTaxId.set($any($event.target).value)" />
@@ -535,7 +579,7 @@
                 <textarea rows="2" maxlength="500" [value]="reissueReason()" (input)="reissueReason.set($any($event.target).value)"></textarea>
               </label>
               <div class="draft-actions">
-                <button type="button" class="primary-button" [disabled]="documentBusy()" (click)="confirmReissue()">{{ 'invoices.detail.rejection.reissue' | translate }}</button>
+                <button type="button" class="primary-button" [disabled]="documentBusy()" (click)="confirmReissue()">{{ (neverReceived() ? 'invoices.detail.unreceived.reissue' : 'invoices.detail.rejection.reissue') | translate }}</button>
                 <button type="button" class="secondary-button" (click)="closeReissue()">{{ 'common.cancel' | translate }}</button>
               </div>
             </div>
@@ -548,6 +592,7 @@
                 @for (attempt of r.history; track attempt.id) {
                   <li>
                     <strong>{{ attempt.fiscalNumber ?? '—' }}</strong> · {{ attempt.rejectedAt | date: 'short' }}
+                    · {{ ('invoices.detail.rejection.cause.' + ((attempt.cause ?? 'REJECTED') | lowercase)) | translate }}
                     · {{ ('invoices.detail.rejection.resolution.' + ((attempt.resolution ?? 'OPEN') | lowercase)) | translate: { number: attempt.resolvedFiscalNumber ?? '—' } }}
                     @if (attempt.resolutionReason) { — {{ attempt.resolutionReason }} }
                     @for (message of attempt.messages; track $index) {
@@ -596,14 +641,17 @@
 
         <div class="authority-actions">
           <button type="button" (click)="downloadSubmissionXml()">{{ 'invoices.detail.download_signed_xml' | translate }}</button>
-          @if (s.status !== 'ACCEPTED' && s.status !== 'ACCEPTED_WITH_OBSERVATIONS' && s.status !== 'REJECTED') {
+          @if (s.status !== 'ACCEPTED' && s.status !== 'ACCEPTED_WITH_OBSERVATIONS' && s.status !== 'REJECTED' && s.status !== 'WITHDRAWN') {
+            <!-- Un documento que sus reglas rechazan no se «reenvía»: se vuelve a comprobar (QA-05). -->
             <button type="button" [disabled]="documentBusy()" (click)="retrySubmission()">
               {{
                 (documentBusy()
                   ? 'invoices.detail.resending'
                   : s.status === 'UNKNOWN'
                     ? 'invoices.detail.reconcile.ask_again'
-                    : 'invoices.detail.resend_to_authority'
+                    : refusedByRules(s)
+                      ? 'invoices.detail.revalidate'
+                      : 'invoices.detail.resend_to_authority'
                 ) | translate: { authority: fiscalAuthority() }
               }}
             </button>

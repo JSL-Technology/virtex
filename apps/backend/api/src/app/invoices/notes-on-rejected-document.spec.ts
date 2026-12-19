@@ -52,10 +52,12 @@ describe('a note on a document the authority rejected (QA-03)', () => {
       customerId: 'c-1',
     });
 
-  const serviceWith = (status: FiscalSubmissionStatus | null) => {
+  const serviceWith = (status: FiscalSubmissionStatus | null, over: Record<string, unknown> = {}, ledger: { cause: string | null } = { cause: null }) => {
     const invoice = original();
-    const submission = status ? { id: 'sub-4', status, countryCode: 'DO' } : null;
+    const submission = status ? { id: 'sub-4', organizationId: 'org-1', status, countryCode: 'DO', ...over } : null;
     const manager = {
+      // Only the delivery ledger is asked of the database; the row answers the rest.
+      query: jest.fn(async (_sql: string, _params?: unknown[]) => [ledger]),
       getRepository: () => ({
         createQueryBuilder: () => {
           const query = { where: () => query, andWhere: () => query, setLock: () => query, getOne: async () => invoice };
@@ -92,6 +94,37 @@ describe('a note on a document the authority rejected (QA-03)', () => {
     await expect(
       service.createDebitNote('inv-4', { reason: 'PRICE_INCREASE', lines: [] } as never, 'org-1'),
     ).rejects.toMatchObject({ messageKey: 'invoices.note_on_rejected_document' });
+  });
+
+  // QA-05: an E44 with ITBIS, say, that the regime's own rules refused before it left. The DGII
+  // holds nothing under its number, so a note would cite a document that does not exist there.
+  const refused = {
+    reviewRequiredAt: new Date('2026-12-18T10:00:00Z'),
+    refusal: { issues: [{ field: 'ITBIS1', messageKey: 'einvoicing.ecf.example' }], at: '2026-12-18T10:00:00.000Z' },
+    trackingId: null,
+    sentAt: null,
+  };
+
+  it('refuses a note on a document the authority never received (QA-05)', async () => {
+    const { service, manager } = serviceWith(FiscalSubmissionStatus.ERROR, refused, { cause: 'NEVER_DELIVERED' });
+    await expect(service.createCreditNote({ invoiceId: 'inv-4' }, 'org-1')).rejects.toMatchObject({
+      messageKey: 'invoices.note_on_unreceived_document',
+      params: { document: 'E310000000004', authority: 'DGII' },
+    });
+    expect(manager.query.mock.calls[0][0]).toContain('fiscal_submission_attempts');
+  });
+
+  it('lets a note through when the ledger shows a transmission after the refusal (QA-05)', async () => {
+    const { service, reached } = serviceWith(FiscalSubmissionStatus.ERROR, refused, { cause: null });
+    await expect(service.createCreditNote({ invoiceId: 'inv-4' }, 'org-1')).rejects.toThrow('reached past the guard');
+    expect(reached).toHaveBeenCalled();
+  });
+
+  it('a failure the rules did not cause is not taken for a document never received (QA-05)', async () => {
+    const { service, manager, reached } = serviceWith(FiscalSubmissionStatus.ERROR, { ...refused, refusal: null });
+    await expect(service.createCreditNote({ invoiceId: 'inv-4' }, 'org-1')).rejects.toThrow('reached past the guard');
+    expect(reached).toHaveBeenCalled();
+    expect(manager.query).not.toHaveBeenCalled();
   });
 
   it.each([

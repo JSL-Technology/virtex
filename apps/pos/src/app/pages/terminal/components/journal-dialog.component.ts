@@ -95,9 +95,11 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
                     }}
                   </td>
                   <td>
-                    @if (sale.fiscalStatus === 'REJECTED') {
+                    @if (sale.fiscalCause) {
                       <span class="tag tag--void">{{
-                        'pos.journal.rejected' | translate
+                        (sale.fiscalCause === 'REJECTED'
+                          ? 'pos.journal.rejected'
+                          : 'pos.journal.never_delivered') | translate
                       }}</span>
                     }
                     @if (sale.status === 'CANCELLED') {
@@ -143,7 +145,7 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
                         />
                       </button>
                     }
-                    @if (auth.canSupervise() && sale.status === 'PAID' && sale.fiscalStatus === 'REJECTED') {
+                    @if (auth.canSupervise() && sale.status === 'PAID' && sale.fiscalCause) {
                       <button
                         type="button"
                         class="icon-btn"
@@ -476,7 +478,11 @@ export class JournalDialogComponent {
     this.reissuing.set(sale);
   }
 
-  /** The rejected ticket's e-CF, sent again: the sale stands, the document is new. */
+  /**
+   * The e-CF of a ticket the authority never accepted, sent again: the sale stands, the document is
+   * new. Whether it was rejected or never got there (its own rules refused it before it left), the
+   * correction is the same; the server decides whether the number can be kept.
+   */
   protected confirmReissue(): void {
     const sale = this.reissuing();
     const reason = this.reason().trim();
@@ -488,12 +494,12 @@ export class JournalDialogComponent {
         this.reissuing.set(null);
         this.toast.success('pos.reissue.done', { number: reissued.fiscalNumber ?? '' });
         this.sales.update((list) =>
-          list.map((s) => (s.id === reissued.id ? { ...reissued, fiscalStatus: 'PENDING' } : s)),
+          list.map((s) => (s.id === reissued.id ? { ...reissued, fiscalStatus: 'PENDING', fiscalCause: null } : s)),
         );
       },
       error: (err) => {
         this.busy.set(false);
-        this.toast.error(this.till.errorKey(err, 'pos.reissue.error'));
+        this.toast.error(this.till.errorKey(err, 'pos.reissue.error'), this.till.errorParams(err));
       },
     });
   }

@@ -63,11 +63,12 @@ export interface PosPayment {
 @Index('IDX_pos_sales_fiscal_sequence', ['organizationId', 'fiscalDocumentType', 'fiscalSeries', 'fiscalSequence'], {
   where: '"fiscal_sequence" IS NOT NULL',
 })
-// A ticket voided because the authority rejected its e-CF never existed fiscally: the number it
-// carried, where the authority did not spend it, goes to the next ticket (audit 2026-12-12, N-02).
+// A ticket voided because the authority holds no valid e-CF for it — rejected, or never received —
+// never existed fiscally: the number it carried, where the authority did not spend it, goes to the
+// next ticket (audit 2026-12-12, N-02; QA-05).
 @Index('UQ_pos_sales_org_fiscal_number', ['organizationId', 'fiscalNumber'], {
   unique: true,
-  where: '"fiscal_number" IS NOT NULL AND "fiscal_rejected_at" IS NULL',
+  where: '"fiscal_number" IS NOT NULL AND "fiscally_void_at" IS NULL',
 })
 export class PosSale {
   @PrimaryGeneratedColumn('uuid')
@@ -158,12 +159,14 @@ export class PosSale {
   voidReason: string | null;
 
   /**
-   * When the ticket was voided because the authority rejected its e-CF (audit 2026-12-12, N-02):
-   * it never existed fiscally, its number leaves the unique index and, where the authority did not
-   * spend it, is handed to the next ticket. Null for every other ticket, voided or not.
+   * When the ticket was voided because the authority holds no valid e-CF for it: one it rejected
+   * (audit 2026-12-12, N-02), or one it never received (QA-05). It never existed fiscally, its
+   * number leaves the unique index and, where the authority did not spend it, is handed to the next
+   * ticket. Null for every other ticket, voided or not. Was `fiscal_rejected_at`, when a rejection
+   * was the only way a ticket could stand without a valid e-CF.
    */
-  @Column({ name: 'fiscal_rejected_at', type: 'timestamptz', nullable: true })
-  fiscalRejectedAt?: Date | null;
+  @Column({ name: 'fiscally_void_at', type: 'timestamptz', nullable: true })
+  fiscallyVoidAt?: Date | null;
 
   /** The revenue entry: cash/bank against revenue and output tax (QA R3-C02). */
   @Column({ name: 'journal_entry_id', type: 'uuid', nullable: true })

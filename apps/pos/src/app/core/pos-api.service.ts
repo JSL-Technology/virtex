@@ -153,6 +153,12 @@ export interface PosSale {
   fiscalStamp?: FiscalStamp | null;
   /** Where its electronic document stands with the authority, in the journal; null without one. */
   fiscalStatus?: string | null;
+  /**
+   * Why its electronic document never reached the authority's books, when it did not (QA-05):
+   * `REJECTED` (the authority answered no) or `NEVER_DELIVERED` (the regime's rules refused it
+   * before it was sent). Either way the ticket can be reissued corrected or voided; null otherwise.
+   */
+  fiscalCause?: 'REJECTED' | 'NEVER_DELIVERED' | null;
   /** Rung while the till could not reach the server, and not yet received by it (the till's own mark). */
   offline?: boolean;
   createdAt: string;

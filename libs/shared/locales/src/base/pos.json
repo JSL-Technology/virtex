@@ -249,6 +249,11 @@
     "en": "Rejected by the tax authority",
     "pt": "Rejeitado pela autoridade fiscal"
   },
+  "pos.journal.never_delivered": {
+    "es": "No llegó a la autoridad fiscal: corrígelo y reenvíalo, o anula la venta",
+    "en": "Never reached the tax authority: correct and resend it, or void the sale",
+    "pt": "Não chegou à autoridade fiscal: corrija e reenvie, ou anule a venda"
+  },
   "pos.journal.search": {
     "es": "Busca por ticket, cliente o producto",
     "en": "Search by ticket, customer or product",
@@ -635,9 +640,9 @@
     "pt": "Quantidade de {{name}}"
   },
   "pos.reissue.action": {
-    "es": "Reemitir el comprobante rechazado",
-    "en": "Reissue the rejected document",
-    "pt": "Reemitir o comprovante rejeitado"
+    "es": "Corregir y reenviar el comprobante",
+    "en": "Correct and resend the document",
+    "pt": "Corrigir e reenviar o comprovante"
   },
   "pos.reissue.confirm": {
     "es": "Reemitir",
@@ -660,7 +665,7 @@
     "pt": "O que foi corrigido"
   },
   "pos.rejected_sale_has_returns": {
-    "es": "La venta {{fiscalNumber}} tiene devoluciones: no puede anularse. Reemita su comprobante corregido.",
+    "es": "La venta {{fiscalNumber}} tiene devoluciones: no puede anularse. Reemite su comprobante corregido.",
     "en": "Sale {{fiscalNumber}} has returns: it cannot be voided. Reissue its document corrected.",
     "pt": "A venda {{fiscalNumber}} tem devoluções: não pode ser anulada. Reemita o comprovante corrigido."
   },

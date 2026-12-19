@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
-import { resolveErrorKey } from '@virtex/shared/ui-i18n';
+import { errorParamsOf, resolveErrorKey, wordCitedParams } from '@virtex/shared/ui-i18n';
 import {
   Observable,
   catchError,
@@ -514,7 +514,7 @@ export class TillStore {
             this.cartChanged();
           }
           if (key === 'pos.no_open_shift') this.loadShift();
-          this.toast.error(key);
+          this.toast.error(key, this.errorParams(err));
           return throwError(() => err);
         }),
         finalize(() => this.charging.set(false)),
@@ -793,7 +793,7 @@ export class TillStore {
         this.loadCatalogue();
       }),
       catchError((err) => {
-        this.toast.error(this.errorKey(err, 'pos.void.error'));
+        this.toast.error(this.errorKey(err, 'pos.void.error'), this.errorParams(err));
         return throwError(() => err);
       }),
     );
@@ -844,7 +844,7 @@ export class TillStore {
         catchError((err) => {
           const key = this.errorKey(err, 'pos.return.error');
           if (key === 'pos.return_needs_open_shift') this.loadShift();
-          this.toast.error(key);
+          this.toast.error(key, this.errorParams(err));
           return throwError(() => err);
         }),
       );
@@ -877,6 +877,15 @@ export class TillStore {
       /^errors\.http_(400|409|422)$/.test(key)
       ? fallback
       : key;
+  }
+
+  /**
+   * The parameters a failure's key is worded with. What the server cites by key (the rules a
+   * document breaks, say) arrives untranslated and is worded here in the till's language, so a
+   * refusal names its reasons instead of showing a raw list (QA-05).
+   */
+  errorParams(err: unknown): Record<string, unknown> {
+    return wordCitedParams(this.translate, errorParamsOf(err as HttpErrorResponse));
   }
 
   private cartChanged(): void {

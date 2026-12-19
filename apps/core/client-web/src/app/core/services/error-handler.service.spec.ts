@@ -199,6 +199,36 @@ describe('ErrorHandlerService key resolution', () => {
     );
   });
 
+  it('words the reasons a regime refused a document, each one, in the reader’s language (QA-05)', () => {
+    translate.setTranslation('en', {
+      ...CATALOGUE,
+      'einvoicing.document_refused_before_numbering':
+        'Document {{type}} was not issued because it breaks the rules of {{authority}}: {{issues}}. No number was spent.',
+      'einvoicing.do.document_type_cannot_carry_itbis': 'line {{line}} carries ITBIS, and an e-CF of type {{type}} is exempt by definition',
+      'einvoicing.do.document_type_cannot_carry_retention': 'an e-CF of type {{type}} cannot carry withholdings.',
+    });
+    const message = service.describe(
+      failure(422, {
+        statusCode: 422,
+        code: 'UNPROCESSABLE_ENTITY',
+        messageKey: 'einvoicing.document_refused_before_numbering',
+        params: {
+          type: 'E44',
+          authority: 'DGII',
+          issues: [
+            { messageKey: 'einvoicing.do.document_type_cannot_carry_itbis', params: { line: 1, type: '44' } },
+            { messageKey: 'einvoicing.do.document_type_cannot_carry_retention', params: { type: '44' } },
+          ],
+          fields: ['IndicadorFacturacion', 'TotalITBISRetenido'],
+        },
+      }),
+    ).message;
+    // Each item without its own full stop, so the list reads as one sentence.
+    expect(message).toBe(
+      'Document E44 was not issued because it breaks the rules of DGII: line 1 carries ITBIS, and an e-CF of type 44 is exempt by definition; an e-CF of type 44 cannot carry withholdings. No number was spent.',
+    );
+  });
+
   /** QA M-12: a mistyped password was told "your session expired". */
   it('keeps the key of an error that was already described and rethrown', () => {
     translate.setTranslation('en', { ...CATALOGUE, 'errors.auth_invalid_credentials': 'Wrong email or password.', 'errors.http_401': 'Session expired.' });

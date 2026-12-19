@@ -22,7 +22,12 @@ import { FiscalContingency } from './fiscal-contingency.entity';
  *    messages verbatim. The middle one is its own verdict where the authority has one («Aceptado
  *    Condicional»): the document stands and the observations are the taxpayer's to read.
  *  - `ERROR`: the step on our side failed (build, seal), or the document is one the tenant has to
- *    correct; retried with backoff.
+ *    correct. A failure is retried with backoff; a document its regime refuses to build
+ *    (`refusal`) is not — no retry changes its data — and waits for a person at once (QA-05).
+ *  - `WITHDRAWN`: a document the authority never received — refused before it was sent, or held
+ *    back for a person before anything left — that was annulled without being sent (QA-05): the
+ *    sale is undone and its number, never received by the authority, goes back to its range for the
+ *    next document. Final: nothing claims it again.
  *  - `UNKNOWN`: a transmission may have reached the authority and nobody knows its fate — a send
  *    that timed out after the request left, a reset connection, a worker that died between the POST
  *    and writing the answer down, an answer of «duplicate» (audit 2026-12-13, H-02). It is never
@@ -45,6 +50,24 @@ export enum FiscalSubmissionStatus {
   REJECTED = 'REJECTED',
   ERROR = 'ERROR',
   UNKNOWN = 'UNKNOWN',
+  WITHDRAWN = 'WITHDRAWN',
+}
+
+/** One reason a regime's rules or schema refuse a document, by the regime's own field name. */
+export interface FiscalRefusalIssue {
+  field: string;
+  messageKey: string;
+  params?: Record<string, unknown>;
+}
+
+/**
+ * Why the regime refused to build the document, as it last did (QA-05): keys and data, worded in
+ * the reader's language by whoever shows it, never prose stored in whoever's language ran the job.
+ */
+export interface FiscalRefusal {
+  issues: FiscalRefusalIssue[];
+  /** When the regime last refused it, ISO 8601. */
+  at: string;
 }
 
 /**
@@ -81,6 +104,7 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
 )
 @Index('IDX_fiscal_submissions_unknown', ['organizationId', 'outcomeUnknownSince'], { where: `"status" = 'UNKNOWN'` })
 @Index('IDX_fiscal_submissions_review', ['organizationId', 'reviewRequiredAt'], { where: '"review_required_at" IS NOT NULL' })
+@Check('CHK_fiscal_submissions_refusal', `"refusal" IS NULL OR jsonb_typeof("refusal" -> 'issues') = 'array'`)
 @Check(
   'CHK_fiscal_submissions_replacement',
   `("replaces_fiscal_number" IS NULL AND "replaces_issued_on" IS NULL AND "contingency_id" IS NULL) OR ("replaces_fiscal_number" IS NOT NULL AND "replaces_issued_on" IS NOT NULL AND "contingency_id" IS NOT NULL)`,
@@ -227,6 +251,13 @@ export class FiscalSubmission {
   /** Every message the authority sent, verbatim, accumulated across attempts. */
   @Column({ type: 'jsonb', default: () => `'[]'` })
   messages: string[];
+
+  /**
+   * Why the regime refused to build the document, the last time it did (QA-05); null once it
+   * builds. Not among `messages`: those are the authority's words, and the authority never saw it.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  refusal?: FiscalRefusal | null;
 
   @Column({ type: 'jsonb', nullable: true })
   response?: unknown;

@@ -794,6 +794,16 @@
     "en": "Document {{document}} has no record of the document type it was numbered as, so it cannot be built.",
     "pt": "O documento {{document}} não tem registrado o tipo de documento com que foi numerado, então não pode ser construído."
   },
+  "einvoicing.document_refused_before_numbering": {
+    "es": "No se emitió el comprobante {{type}} porque no cumple las reglas de {{authority}}: {{issues}}. No se gastó ningún número; corrige lo indicado y vuelve a emitirlo.",
+    "en": "The {{type}} document was not issued because it breaks {{authority}}'s rules: {{issues}}. No number was spent; correct what is listed and issue it again.",
+    "pt": "O comprovante {{type}} não foi emitido porque não cumpre as regras de {{authority}}: {{issues}}. Nenhum número foi gasto; corrija o indicado e emita-o novamente."
+  },
+  "einvoicing.document_refused_by_regime_rules": {
+    "es": "El comprobante no cumple las reglas de la autoridad fiscal y no se envió. No se reintenta solo: corrígelo y reenvíalo, o retíralo sin enviarlo.",
+    "en": "The document breaks the tax authority's rules and was not sent. It is not retried on its own: correct and resend it, or withdraw it unsent.",
+    "pt": "O comprovante não cumpre as regras da autoridade fiscal e não foi enviado. Não é reenviado sozinho: corrija-o e reenvie-o, ou retire-o sem enviá-lo."
+  },
   "einvoicing.document_type_not_built_by_regime": {
     "es": "Este régimen todavía no construye el tipo de comprobante {{type}}; el documento no puede transmitirse.",
     "en": "This regime does not build document type {{type}} yet; the document cannot be transmitted.",
@@ -1030,9 +1040,9 @@
     "pt": "Este documento não foi enviado à autoridade fiscal."
   },
   "einvoicing.rejection.not_rejected": {
-    "es": "Solo un documento rechazado por la autoridad puede reemitirse o anularse por rechazo; este está en estado {{status}}.",
-    "en": "Only a document the authority rejected can be reissued or annulled for its rejection; this one is {{status}}.",
-    "pt": "Somente um documento rejeitado pela autoridade pode ser reemitido ou anulado pela rejeição; este está em {{status}}."
+    "es": "Solo se reemite o se anula así un documento que la autoridad rechazó o que nunca recibió; este está en estado {{status}}.",
+    "en": "Only a document the authority rejected, or never received, can be reissued or annulled this way; this one is {{status}}.",
+    "pt": "Somente um documento que a autoridade rejeitou, ou nunca recebeu, pode ser reemitido ou anulado assim; este está em {{status}}."
   },
   "einvoicing.replacement_already_issued": {
     "es": "{{number}} ya tiene su e-CF de reemplazo ({{replacement}}).",

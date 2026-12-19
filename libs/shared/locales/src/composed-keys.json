@@ -857,7 +857,9 @@
       "ACCEPTED",
       "ACCEPTED_WITH_OBSERVATIONS",
       "REJECTED",
-      "ERROR"
+      "ERROR",
+      "UNKNOWN",
+      "WITHDRAWN"
     ],
     "invoices.detail.regime.status": [
       "PENDING",
@@ -867,7 +869,9 @@
       "ACCEPTED",
       "ACCEPTED_WITH_OBSERVATIONS",
       "REJECTED",
-      "ERROR"
+      "ERROR",
+      "UNKNOWN",
+      "WITHDRAWN"
     ],
     "invoices.email.tone": [
       "cordial",
@@ -1962,6 +1966,10 @@
     "returns.do.option.agropecuario": [
       "si",
       "no"
+    ],
+    "invoices.detail.rejection.cause": [
+      "REJECTED",
+      "NEVER_DELIVERED"
     ],
     "invoices.detail.rejection.resolution": [
       "open",

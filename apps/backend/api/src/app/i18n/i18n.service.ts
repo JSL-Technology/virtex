@@ -165,6 +165,20 @@ export class I18nService {
         continue;
       }
 
+      // A message that cites others — why a return could not be built (QA-13), the reasons a
+      // regime refused a document (QA-05) — has each worded in the same language, as the clients
+      // do (`wordCitedParams`): one sentence as it is, a list as one phrase, its items joined.
+      if (isCitedMessage(value)) {
+        out[name] = this.translate(value.messageKey, language, value.params ?? {}, { locale });
+        continue;
+      }
+      if (Array.isArray(value) && value.length > 0 && value.every(isCitedMessage)) {
+        out[name] = value
+          .map((message) => this.translate(message.messageKey, language, message.params ?? {}, { locale }).replace(/[\s.]+$/, ''))
+          .join('; ');
+        continue;
+      }
+
       if (typeof value === 'number' && (name === 'amount' || name.endsWith('Amount')) && currency) {
         out[name] = formatMoney(value, currency, target);
         continue;
@@ -343,6 +357,18 @@ function formatDate(iso: string, locale: string): string {
  * sentence is a mystery. `translation-parity.spec` refuses to let the two languages disagree
  * about which placeholders a message has, so this is a last resort rather than a routine path.
  */
+/** A message cited as a parameter of another: its key and its own parameters. */
+function isCitedMessage(value: unknown): value is { messageKey: string; params?: Record<string, unknown> } {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    typeof (value as { messageKey?: unknown }).messageKey === 'string' &&
+    ((value as { params?: unknown }).params === undefined ||
+      (typeof (value as { params?: unknown }).params === 'object' && (value as { params?: unknown }).params !== null))
+  );
+}
+
 function interpolate(template: string, params: Record<string, unknown>): string {
   return template.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (match, name: string) => {
     const value = params[name];

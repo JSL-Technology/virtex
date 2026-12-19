@@ -58,6 +58,20 @@ export enum CancellationMode {
    * it leaves the sales report and its number, where the authority did not spend it, is reissued.
    */
   REJECTED = 'REJECTED',
+  /**
+   * Annulled before its authority ever received its electronic document (QA-05): withdrawn, never
+   * sent. It never existed fiscally either: it leaves every report, and its number goes back to its
+   * range for the next document.
+   */
+  WITHDRAWN = 'WITHDRAWN',
+}
+
+/** The ways out of a document the authority holds no valid electronic document for: it never existed fiscally. */
+export const NEVER_FILED_CANCELLATIONS: readonly CancellationMode[] = [CancellationMode.REJECTED, CancellationMode.WITHDRAWN];
+
+/** Whether a document was annulled because the authority holds no valid document for it. */
+export function neverFiled(mode: CancellationMode | null | undefined): boolean {
+  return !!mode && NEVER_FILED_CANCELLATIONS.includes(mode);
 }
 
 export enum InvoiceType {
@@ -105,7 +119,7 @@ export enum PaymentMethod {
   'CHK_invoices_gratuitous_owes_nothing',
   `"consideration" <> 'GRATUITOUS' OR ("net_receivable" = 0 AND "balance" = 0 AND "service_charge" = 0 AND "tax_withheld" = 0 AND "income_tax_withheld" = 0)`,
 )
-@Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE', 'REJECTED')`)
+@Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE', 'REJECTED', 'WITHDRAWN')`)
 // The buyer's document is named by both halves of the catalogue's key, and only beside a number
 // (migration InvoiceBuyerDocument1790131800000, QA-04).
 @Check(
@@ -120,11 +134,12 @@ export enum PaymentMethod {
 // range used to reset the counter and silently reissue numbers already on customers' invoices; the
 // overlap check in FiscalRangeService.register prevents it, and this index is what makes the
 // guarantee hold even if a future path forgets to ask. A document annulled because the authority
-// rejected it never existed fiscally: the number it carried, where the authority did not spend it,
-// goes to the next document (audit 2026-12-12, N-02).
+// rejected it, or withdrawn before it ever received it, never existed fiscally: the number it
+// carried, where the authority did not spend it, goes to the next document (audit 2026-12-12,
+// N-02; QA-05).
 @Index('UQ_invoices_org_fiscal_number', ['organizationId', 'fiscalNumber'], {
   unique: true,
-  where: `"fiscal_number" IS NOT NULL AND "cancellation_mode" IS DISTINCT FROM 'REJECTED'`,
+  where: `"fiscal_number" IS NOT NULL AND "cancellation_mode" IS DISTINCT FROM 'REJECTED' AND "cancellation_mode" IS DISTINCT FROM 'WITHDRAWN'`,
 })
 @Index('UQ_invoices_org_number', ['organizationId', 'invoiceNumber'], { unique: true })
 // The numbers already drawn from a range, for registering a new range that must not overlap them

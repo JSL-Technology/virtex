@@ -365,7 +365,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
    * without telling them apart. The standing of each comprobante is the submission's, read here
    * from the rows the outbox writes.
    */
-  describe('what the DGII holds: accepted, not received, and notes on a rejected e-CF (QA-03, QA-14)', () => {
+  describe('what the DGII holds: accepted, not received, and notes on a rejected e-CF (QA-03, QA-14, QA-05)', () => {
     beforeAll(async () => {
       const org = organizationId;
       const document = (number: string, ncf: string, type: string, original: string | null, subtotal: number, tax: number, status: string | null) =>
@@ -399,6 +399,9 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       const rejected = await document('FAC-Q4', 'E310000000004', 'INVOICE', null, 20000, 3600, 'REJECTED');
       await document('NC-Q2', 'E340000000002', 'CREDIT_NOTE', rejected, 2500, 450, 'ACCEPTED');
       await document('FAC-Q3', 'E310000000003', 'INVOICE', null, 5000, 900, 'ERROR');
+      // QA-05: refused by the rules before it left, and withdrawn. The DGII never had it and never
+      // will: it is in no box, not even among those not received.
+      await document('FAC-Q5', 'E310000000005', 'INVOICE', null, 4000, 720, 'WITHDRAWN');
     });
 
     afterAll(() =>
@@ -429,6 +432,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       expect(body).toContain('E310000000001');
       expect(body).not.toContain('E340000000002');
       expect(body).not.toContain('E310000000004');
+      expect(body).not.toContain('E310000000005');
     });
   });
 

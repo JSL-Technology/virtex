@@ -710,12 +710,13 @@ async function main(): Promise<void> {
   const rejectedState = await rejectionsService.state(toReject.id, orgId);
   check(
     'el rechazo dice que el número puede reutilizarse cuando la DGII no lo consumió',
-    rejectedState.rejected && rejectedState.numberReusable && rejectedState.reissueBlockedBy === null && rejectedState.annulBlockedBy === null,
+    rejectedState.cause === 'REJECTED' && rejectedState.numberReusable && rejectedState.reissueBlockedBy === null && rejectedState.annulBlockedBy === null,
     JSON.stringify({ ...rejectedState, history: rejectedState.history.length }),
   );
   check(
+    // Refused, and pointed at its own way out: the annulment for rejection, not a credit note it cannot take (QA-05).
     'un e-CF rechazado sigue sin poder anularse por la vía comercial',
-    (await refusalOf(() => invoices.cancel(toReject.id, { reason: 'Error' } as never, orgId))) === 'invoices.cancellation_credit_note_only',
+    (await refusalOf(() => invoices.cancel(toReject.id, { reason: 'Error' } as never, orgId))) === 'invoices.cancellation_rejected_use_annulment',
   );
   // What was sealed and rejected, as the archive must keep it.
   const [{ payload: rejectedPayload }] = await ds.query(`SELECT payload FROM fiscal_submissions WHERE invoice_id = $1`, [toReject.id]);

@@ -1,7 +1,7 @@
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { CountryService } from '../../../core/services/country.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
-import { LocaleStore } from '@virtex/shared/ui-i18n';
+import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
 import { Component, ChangeDetectionStrategy, HostListener, Input, signal, inject, OnInit, effect, computed, ViewChild, ElementRef, ViewContainerRef } from '@angular/core';
 import { Observable } from 'rxjs';
 import { StepUpScope, StepUpService } from '../../../core/services/step-up.service';
@@ -38,7 +38,7 @@ import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxTabsComponent, VxTab } from '../../../shared/components/tabs';
 import { refreshWhenStale } from '../../../core/data/data-version.service';
-import { finalize, map } from 'rxjs';
+import { finalize } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { IdentityDocumentsService } from '../../../core/api/identity-documents.service';
 import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-badge.component';
@@ -73,6 +73,7 @@ export class InvoiceDetailPage implements OnInit {
     return translateOrLiteral(this.translate, message);
   }
   private readonly dialog = inject(DialogService);
+  private readonly format = inject(FormatService);
   private readonly stepUp = inject(StepUpService);
   private readonly viewContainerRef = inject(ViewContainerRef);
 
@@ -392,22 +393,62 @@ export class InvoiceDetailPage implements OnInit {
     return /^einvoicing\.[a-z_.]+$/.test(key) ? this.translate.instant(key) : value;
   }
 
-  // ── A document the authority rejected (audit 2026-12-12, N-02) ───────────────
+  // ── A document the authority rejected or never received (N-02, QA-05) ──────────
 
-  /** The rejection and its history; null while unknown or for a document never rejected. */
+  /**
+   * Where the document stands when the authority holds no valid document for it, with its history;
+   * null while unknown, or for a document that never stood that way.
+   */
   readonly rejection = signal<InvoiceRejectionState | null>(null);
+  /** The authority rejected it. */
+  readonly rejectedByAuthority = computed(() => this.rejection()?.cause === 'REJECTED');
+  /** The authority never received it: its rules refused it before it was sent, or it was held back. */
+  readonly neverReceived = computed(() => this.rejection()?.cause === 'NEVER_DELIVERED');
+  /** The reasons its regime refused to build it, each in the reader's words. */
+  readonly refusalReasons = computed(() =>
+    (this.rejection()?.refusal?.issues ?? this.submission()?.refusal?.issues ?? []).map((issue) => ({
+      field: issue.field,
+      text: this.translate.instant(issue.messageKey, this.format.localizeParams({ ...(issue.params ?? {}) })) as string,
+    })),
+  );
   /** The reissue being composed: what may be corrected before the document goes again. */
   readonly reissuing = signal(false);
   readonly reissueReason = signal('');
   readonly reissueTaxId = signal('');
   readonly reissueName = signal('');
   readonly reissueAddress = signal('');
+  /** The type the corrected document is issued as; empty keeps the one it has. */
+  readonly reissueType = signal('');
+  /**
+   * The electronic types the corrected invoice may be issued as, other than its own: an E44 that
+   * charged ITBIS to a buyer who is a taxpayer goes as an E31, for one. A note's type follows the
+   * document it modifies, and offers none.
+   */
+  readonly reissueTypes = computed(() => {
+    const invoice = this.invoice();
+    if (!invoice || invoice.type !== 'INVOICE') return [];
+    return (this.invoicingContext()?.fiscalDocumentTypes ?? []).filter(
+      (option) => option.electronic && option.issuable && option.code !== invoice.fiscalDocumentType,
+    );
+  });
 
   loadRejection(): void {
     this.invoicesService.rejection(this.id()).subscribe({
-      next: (state) => this.rejection.set(state.rejected || state.history.length ? state : null),
+      next: (state) => this.rejection.set(state.cause || state.history.length ? state : null),
       error: () => this.rejection.set(null),
     });
+  }
+
+  /** Whether the outbox stopped at a document its regime refuses to build, and waits for a person. */
+  refusedByRules(submission: FiscalSubmissionView): boolean {
+    return submission.status === 'ERROR' && submission.lastError === 'einvoicing.document_refused_by_regime_rules';
+  }
+
+  /** The hint under the status: a refused document is not «retried automatically» (QA-05). */
+  submissionHint(submission: FiscalSubmissionView): string {
+    return this.refusedByRules(submission)
+      ? 'invoices.detail.regime.hint.refused'
+      : `invoices.detail.regime.hint.${submission.status.toLowerCase()}`;
   }
 
   openReissue(invoice: Invoice): void {
@@ -415,6 +456,7 @@ export class InvoiceDetailPage implements OnInit {
     this.reissueTaxId.set(invoice.customerTaxId ?? '');
     this.reissueName.set(invoice.customerName ?? '');
     this.reissueAddress.set(invoice.customerAddress ?? '');
+    this.reissueType.set('');
     this.reissuing.set(true);
   }
 
@@ -437,7 +479,9 @@ export class InvoiceDetailPage implements OnInit {
       customerTaxId: changed(this.reissueTaxId().trim(), invoice.customerTaxId),
       customerName: changed(this.reissueName().trim(), invoice.customerName),
       customerAddress: changed(this.reissueAddress().trim(), invoice.customerAddress),
+      documentType: this.reissueType() || undefined,
     };
+    const neverReceived = this.neverReceived();
     this.documentBusy.set(true);
     this.invoicesService
       .reissueRejected(invoice.id, Object.fromEntries(Object.entries(request).filter(([, value]) => value !== undefined)) as typeof request)
@@ -445,25 +489,38 @@ export class InvoiceDetailPage implements OnInit {
         next: (saved) => {
           this.documentBusy.set(false);
           this.reissuing.set(false);
-          this.notificationService.showSuccess('invoices.detail.rejection.reissued', { number: saved.fiscalNumber ?? saved.invoiceNumber });
+          this.notificationService.showSuccess(
+            neverReceived ? 'invoices.detail.unreceived.reissued' : 'invoices.detail.rejection.reissued',
+            { number: saved.fiscalNumber ?? saved.invoiceNumber },
+          );
           this.loadInvoice();
         },
         error: (err) => {
           this.documentBusy.set(false);
+          // A correction the authority's rules still refuse says why, item by item (QA-05).
           this.notificationService.showHttpError(err, 'invoices.detail.rejection.reissue_failed');
         },
       });
   }
 
+  /**
+   * Annul the document the authority rejected — or withdraw, unsent, one it never received
+   * (QA-05): its entries reversed, its goods back, its number back to the range where unspent.
+   */
   async annulRejected(invoice: Invoice): Promise<void> {
+    const withdrawing = this.neverReceived();
     const reason = await this.dialog.prompt({
-      title: 'invoices.detail.rejection.annul_title',
-      message: this.rejection()?.numberReusable ? 'invoices.detail.rejection.annul_message_reusable' : 'invoices.detail.rejection.annul_message',
+      title: withdrawing ? 'invoices.detail.unreceived.withdraw_title' : 'invoices.detail.rejection.annul_title',
+      message: withdrawing
+        ? 'invoices.detail.unreceived.withdraw_message'
+        : this.rejection()?.numberReusable
+          ? 'invoices.detail.rejection.annul_message_reusable'
+          : 'invoices.detail.rejection.annul_message',
       messageParams: { number: invoice.fiscalNumber ?? invoice.invoiceNumber },
       placeholder: 'invoices.detail.credit_note_reason',
       minLength: 5,
       tooShort: 'invoices.detail.credit_note_reason_too_short',
-      confirmText: 'invoices.detail.rejection.annul',
+      confirmText: withdrawing ? 'invoices.detail.unreceived.withdraw' : 'invoices.detail.rejection.annul',
       variant: 'danger',
     });
     if (!reason) return;
@@ -471,12 +528,15 @@ export class InvoiceDetailPage implements OnInit {
     this.invoicesService.annulRejected(invoice.id, { reason }).subscribe({
       next: () => {
         this.documentBusy.set(false);
-        this.notificationService.showSuccess('invoices.detail.rejection.annulled', { number: invoice.fiscalNumber ?? invoice.invoiceNumber });
+        this.notificationService.showSuccess(
+          withdrawing ? 'invoices.detail.unreceived.withdrawn' : 'invoices.detail.rejection.annulled',
+          { number: invoice.fiscalNumber ?? invoice.invoiceNumber },
+        );
         this.loadInvoice();
       },
       error: (err) => {
         this.documentBusy.set(false);
-        this.notificationService.showHttpError(err, 'invoices.detail.rejection.annul_failed');
+        this.notificationService.showHttpError(err, withdrawing ? 'invoices.detail.unreceived.withdraw_failed' : 'invoices.detail.rejection.annul_failed');
       },
     });
   }
@@ -589,6 +649,8 @@ export class InvoiceDetailPage implements OnInit {
       case 'REJECTED':
       case 'ERROR':
         return 'danger';
+      case 'WITHDRAWN':
+        return 'draft';
       case 'SENT':
         return 'info';
       default:
@@ -918,17 +980,17 @@ export class InvoiceDetailPage implements OnInit {
     return (
       invoice.type === 'INVOICE' &&
       !['Draft', 'Void', 'Credit Note'].includes(invoice.status) &&
-      !this.standsRejected() &&
+      !this.standsUnreceived() &&
       Number(invoice.creditedTotal ?? 0) < Number(invoice.total ?? 0)
     );
   }
 
   /**
-   * The authority rejected the document and it has not been reissued (QA-03): it is not valid, and
-   * takes no note — what it needs is the reissue or the annulment the rejection card offers. The
-   * server refuses such a note too; the screen does not offer it.
+   * The authority rejected the document (QA-03), or never received it (QA-05), and it has not been
+   * reissued: it is not valid, and takes no note — what it needs is the reissue, the annulment or
+   * the withdrawal its card offers. The server refuses such a note too; the screen does not offer it.
    */
-  readonly standsRejected = computed(() => this.rejection()?.rejected === true);
+  readonly standsUnreceived = computed(() => !!this.rejection()?.cause);
 
   /** The partial credit note being composed: line id → quantity to credit. */
   readonly crediting = signal(false);
@@ -1019,6 +1081,12 @@ export class InvoiceDetailPage implements OnInit {
    * says so and offers the full credit note. It used to issue a full credit note everywhere.
    */
   voidInvoice(invoice: Invoice): void {
+    // The authority rejected it or never received it: it is annulled, or withdrawn, from its card —
+    // not reversed by a credit note citing a document the authority does not hold (QA-05).
+    if (this.standsUnreceived()) {
+      void this.annulRejected(invoice);
+      return;
+    }
     this.invoicesService.cancellationOptions(invoice.id).subscribe({
       next: async (options) => {
         if (options.cancellable) {
@@ -1085,7 +1153,9 @@ export class InvoiceDetailPage implements OnInit {
   // ── Debit notes (FAC-INV-05) ─────────────────────────────────────────────────
 
   readonly debitReasons: readonly DebitNoteReason[] = DEBIT_NOTE_REASONS;
-  readonly debitNotesSupported = toSignal(this.invoicesService.context().pipe(map((context) => context.debitNotes === true)), { initialValue: false });
+  /** The market's invoicing context: what it supports, and which types the company can issue now. */
+  private readonly invoicingContext = toSignal(this.invoicesService.context(), { initialValue: null });
+  readonly debitNotesSupported = computed(() => this.invoicingContext()?.debitNotes === true);
   readonly debiting = signal(false);
   readonly debitReason = signal<DebitNoteReason>('LATE_PAYMENT_INTEREST');
   readonly debitDescription = signal('');
@@ -1094,7 +1164,7 @@ export class InvoiceDetailPage implements OnInit {
   canDebit(invoice: Invoice): boolean {
     // Nobody owes a delivery free of charge, so nothing can be added to what they owe (F-07).
     return this.debitNotesSupported() && invoice.type === 'INVOICE' && invoice.consideration !== 'GRATUITOUS'
-      && !['Draft', 'Void', 'Credit Note'].includes(invoice.status) && !this.standsRejected();
+      && !['Draft', 'Void', 'Credit Note'].includes(invoice.status) && !this.standsUnreceived();
   }
 
   /** Each correction under the permission the server checks for it: void for credits, create for debits. */

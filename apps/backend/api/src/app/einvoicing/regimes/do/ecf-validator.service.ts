@@ -3,6 +3,7 @@ import { EcfBuildContext, EcfDeclaredAmounts, EcfItemInput } from './ecf-xml-bui
 import { roundAmount, toCents } from '../../../common/money';
 import { DGII_TERRITORIAL_CODE_SET } from './dgii-catalogues';
 import { knownMarket, validateTaxId } from '../../../markets';
+import { FiscalDocumentRefusedError } from '../fiscal-regime.types';
 
 export interface EcfValidationIssue {
   /** The element or rule the document fails. Always the DGII's own element name, never translated. */
@@ -20,15 +21,15 @@ export interface EcfValidationIssue {
   params?: Record<string, unknown>;
 }
 
-export class EcfValidationError extends Error {
-  constructor(public readonly issues: EcfValidationIssue[]) {
+/**
+ * The DGII's rules or its XSD refuse the e-CF: a `FiscalDocumentRefusedError` like every regime's,
+ * so the outbox and issuance treat it as a fault in the document, never as a failure to retry.
+ */
+export class EcfValidationError extends FiscalDocumentRefusedError {
+  constructor(public override readonly issues: EcfValidationIssue[]) {
     // The `Error` message is for the log and the stack trace, so it stays machine-readable and
     // untranslated. What the tenant sees is built from `issues` by the caller, in their language.
-    super(
-      `e-CF rejected by pre-flight validation: ${issues
-        .map((i) => `${i.field} (${i.messageKey})`)
-        .join('; ')}`,
-    );
+    super(issues, `e-CF rejected by pre-flight validation: ${issues.map((i) => `${i.field} (${i.messageKey})`).join('; ')}`);
     this.name = 'EcfValidationError';
   }
 }

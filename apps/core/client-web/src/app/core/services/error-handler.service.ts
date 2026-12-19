@@ -1,4 +1,4 @@
-import { FormatService, translateOrLiteral } from '@virtex/shared/ui-i18n';
+import { FormatService, translateOrLiteral, wordCitedParams } from '@virtex/shared/ui-i18n';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
@@ -212,16 +212,13 @@ export class ErrorHandlerService {
         .join(', ');
     }
     // A list of catalogue keys — what is missing before invoicing, for instance — read as one
-    // phrase in the reader's language. The server sends keys, never prose (QA A-17).
-    for (const [name, value] of Object.entries(params)) {
-      if (name !== 'dependents' && Array.isArray(value) && value.every((item) => typeof item === 'string')) {
-        params[name] = (value as string[]).map((item) => translateOrLiteral(this.translate, item)).join('; ');
-      } else if (isNestedMessage(value)) {
-        // A message that cites another one — a return the authority does not ask for, and why its
-        // file could not be built anyway (QA-13) — gets that one worded here, in the same language.
-        params[name] = this.translate.instant(value.messageKey, this.format.localizeParams({ ...(value.params ?? {}) }));
-      }
-    }
+    // phrase in the reader's language (QA A-17); a message that cites another — a return the
+    // authority does not ask for, and why its file could not be built anyway (QA-13) — or a list of
+    // them — the reasons the authority's rules refuse a document (QA-05) — worded here, in the same
+    // language. The server sends keys, never prose.
+    const cited = { ...params };
+    delete cited['dependents'];
+    Object.assign(params, wordCitedParams(this.translate, cited, (inner) => this.format.localizeParams(inner)));
     // Quantities and calendar dates as the reader writes them: «hay 18,75», «(30/10/2026)».
     return this.format.localizeParams(params);
   }
@@ -287,14 +284,3 @@ export function isAppError(value: unknown): value is AppError {
   );
 }
 
-/** A parameter that is itself a message: `{ messageKey, params }`, as the server names one. */
-function isNestedMessage(value: unknown): value is { messageKey: string; params?: Record<string, unknown> } {
-  return (
-    value !== null &&
-    typeof value === 'object' &&
-    !Array.isArray(value) &&
-    typeof (value as { messageKey?: unknown }).messageKey === 'string' &&
-    ((value as { params?: unknown }).params === undefined ||
-      (typeof (value as { params?: unknown }).params === 'object' && (value as { params?: unknown }).params !== null))
-  );
-}

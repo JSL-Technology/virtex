@@ -1,3 +1,4 @@
+import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
 import { Invoice, InvoiceStatus, InvoiceType } from './entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from './entities/invoice-line-item.entity';
 import { InvoicesService } from './invoices.service';
@@ -68,8 +69,8 @@ describe('credit note: the tax-refund window of the market', () => {
               findOne: async () => original,
             }
           : { findOne: async () => ({ id: 'org-1', country }) },
-      // The books' currency (`organizationBaseCurrency`).
-      findOne: async () => ({ organizationId: 'org-1', baseCurrency: 'DOP' }),
+      // The books' currency (`organizationBaseCurrency`); no electronic submission behind the invoice.
+      findOne: async (entity: unknown) => (entity === FiscalSubmission ? null : { organizationId: 'org-1', baseCurrency: 'DOP' }),
       create: (_entity: unknown, values: object) => ({ ...values }),
       save: async (value: unknown) => {
         saved.push(value);

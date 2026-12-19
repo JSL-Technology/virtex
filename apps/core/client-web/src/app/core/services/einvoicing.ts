@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { FiscalRefusal } from './invoices';
 
 /**
  * Where a document stands with its authority. One vocabulary for every market: the Dominican e-CF
@@ -13,6 +14,7 @@ import { environment } from '../../../environments/environment';
  * are the taxpayer's to read. `UNKNOWN` is a document that may be at the authority and whose fate
  * nobody knows yet (a timeout, a lost answer): it is never resent blind — it is asked about, and
  * where the authority offers nothing to ask, a person reconciles it (audit 2026-12-13, H-02).
+ * `WITHDRAWN` is a document the authority never received, annulled without being sent (QA-05).
  */
 export type FiscalSubmissionStatus =
   | 'PENDING'
@@ -23,7 +25,8 @@ export type FiscalSubmissionStatus =
   | 'ACCEPTED_WITH_OBSERVATIONS'
   | 'REJECTED'
   | 'UNKNOWN'
-  | 'ERROR';
+  | 'ERROR'
+  | 'WITHDRAWN';
 
 /**
  * One document's transmission to its authority, in any market with a regime.
@@ -50,6 +53,10 @@ export interface FiscalSubmissionView {
   attempts: number;
   nextAttemptAt: string | null;
   lastError: string | null;
+  /** When the outbox stopped and handed the document to a person; null while it is still retried. */
+  reviewRequiredAt?: string | null;
+  /** Why the regime refused to build the document, the last time it did (QA-05). */
+  refusal?: FiscalRefusal | null;
   sentAt: string | null;
   respondedAt: string | null;
 }

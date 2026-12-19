@@ -64,6 +64,16 @@
     "en": "With {{authority}}, an issued fiscal document is not cancelled: it is reversed with a credit note.",
     "pt": "Perante {{authority}}, um documento fiscal emitido não se anula: reverte-se com uma nota de crédito."
   },
+  "invoices.cancellation_rejected_use_annulment": {
+    "es": "{{authority}} rechazó este comprobante: no se revierte con una nota de crédito. Anúlalo por rechazo desde el aviso del rechazo, en su detalle.",
+    "en": "{{authority}} rejected this document: it is not reversed with a credit note. Annul it for its rejection from the rejection notice, in its detail.",
+    "pt": "{{authority}} rejeitou este comprovante: ele não é revertido com uma nota de crédito. Anule-o pela rejeição a partir do aviso da rejeição, no seu detalhe."
+  },
+  "invoices.cancellation_unreceived_use_withdrawal": {
+    "es": "{{authority}} nunca recibió este comprobante: no se revierte con una nota de crédito. Retíralo sin enviarlo desde su detalle; su número vuelve al rango.",
+    "en": "{{authority}} never received this document: it is not reversed with a credit note. Withdraw it unsent from its detail; its number goes back to the range.",
+    "pt": "{{authority}} nunca recebeu este comprovante: ele não é revertido com uma nota de crédito. Retire-o sem enviá-lo a partir do seu detalhe; o seu número volta à faixa."
+  },
   "invoices.cancellation_only_untouched": {
     "es": "Solo se anula una factura emitida que no se ha cobrado, acreditado ni modificado con una nota. Para esta, emite una nota de crédito.",
     "en": "Only an issued invoice that has not been collected, credited or modified by a note is cancelled. For this one, issue a credit note.",
@@ -693,9 +703,9 @@
     "pt": "Será enviado dentro de instantes."
   },
   "invoices.detail.regime.hint.rejected": {
-    "es": "Corrige la causa indicada por la autoridad y emite una nota de crédito o un documento nuevo, según tu normativa (verificar con tu contador).",
-    "en": "Fix the cause the authority gave and issue a credit note or a new document, as your rules require (check with your accountant).",
-    "pt": "Corrija a causa indicada pela autoridade e emita uma nota de crédito ou um documento novo, conforme as suas regras (verifique com o seu contabilista)."
+    "es": "No es válido. Reemítelo corregido o anúlalo por rechazo desde el aviso de abajo; no admite notas de crédito ni de débito.",
+    "en": "It is not valid. Reissue it corrected, or annul it for its rejection, from the notice below; it takes no credit or debit note.",
+    "pt": "Não é válido. Reemita-o corrigido ou anule-o pela rejeição a partir do aviso abaixo; não admite notas de crédito nem de débito."
   },
   "invoices.detail.regime.hint.sent": {
     "es": "La autoridad lo recibió; se consulta su veredicto periódicamente. No se reenvía para no duplicarlo.",
@@ -803,19 +813,29 @@
     "pt": "Identificação fiscal do comprador"
   },
   "invoices.detail.rejection.history": {
-    "es": "Intentos rechazados ({{count}})",
-    "en": "Rejected attempts ({{count}})",
-    "pt": "Tentativas rejeitadas ({{count}})"
+    "es": "Intentos anteriores ({{count}})",
+    "en": "Earlier attempts ({{count}})",
+    "pt": "Tentativas anteriores ({{count}})"
+  },
+  "invoices.detail.rejection.cause.rejected": {
+    "es": "rechazado",
+    "en": "rejected",
+    "pt": "rejeitado"
+  },
+  "invoices.detail.rejection.cause.never_delivered": {
+    "es": "no se envió",
+    "en": "not sent",
+    "pt": "não enviado"
   },
   "invoices.detail.rejection.number_reusable": {
-    "es": "La autoridad no consumió el número {{number}}: el comprobante corregido puede llevarlo. Reemítalo corregido o, si los montos estaban mal, anúlelo y emita uno nuevo.",
+    "es": "La autoridad no consumió el número {{number}}: el comprobante corregido puede llevarlo. Reemítelo corregido o, si los montos estaban mal, anúlalo y emite uno nuevo.",
     "en": "The authority did not consume number {{number}}: the corrected document may carry it. Reissue it corrected or, if the amounts were wrong, annul it and issue a new one.",
-    "pt": "A autoridade não consumiu o número {{number}}: o comprovante corrigido pode usá-lo. Reemita-o corrigido ou, se os valores estavam errados, anule-o e emita um novo."
+    "pt": "A autoridade não consumiu o número {{number}}: o comprovante corrigido pode levá-lo. Reemita-o corrigido ou, se os valores estavam errados, anule-o e emita um novo."
   },
   "invoices.detail.rejection.number_spent": {
-    "es": "El número {{number}} quedó consumido: la reemisión llevará uno nuevo del mismo tipo. Reemítalo corregido o, si los montos estaban mal, anúlelo.",
-    "en": "Number {{number}} is spent: the reissue will carry a new one of the same type. Reissue it corrected or, if the amounts were wrong, annul it.",
-    "pt": "O número {{number}} foi consumido: a reemissão terá um novo do mesmo tipo. Reemita-o corrigido ou, se os valores estavam errados, anule-o."
+    "es": "El número {{number}} quedó consumido: la reemisión llevará uno nuevo del mismo tipo. Reemítelo corregido o, si los montos estaban mal, anúlalo.",
+    "en": "Number {{number}} was consumed: the reissue will carry a new one of the same type. Reissue it corrected or, if the amounts were wrong, annul it.",
+    "pt": "O número {{number}} ficou consumido: a reemissão levará um novo do mesmo tipo. Reemita-o corrigido ou, se os valores estavam errados, anule-o."
   },
   "invoices.detail.rejection.reason": {
     "es": "Qué se corrigió",
@@ -867,10 +887,85 @@
     "en": "{{authority}} rejected this document: it is not valid.",
     "pt": "{{authority}} rejeitou este comprovante: ele não é válido."
   },
+  "invoices.detail.unreceived.title": {
+    "es": "{{authority}} nunca recibió este comprobante: no es válido.",
+    "en": "{{authority}} never received this document: it is not valid.",
+    "pt": "{{authority}} nunca recebeu este comprovante: ele não é válido."
+  },
+  "invoices.detail.unreceived.explain": {
+    "es": "Se detuvo antes de enviarse y no se reintenta solo. Corrígelo y reenvíalo con el mismo número {{number}}, o retíralo: se anula sin enviarse y su número vuelve al rango para el próximo comprobante.",
+    "en": "It stopped before being sent and is not retried on its own. Correct and resend it under the same number {{number}}, or withdraw it: it is annulled unsent and its number goes back to the range for the next document.",
+    "pt": "Parou antes de ser enviado e não é reenviado sozinho. Corrija-o e reenvie-o com o mesmo número {{number}}, ou retire-o: é anulado sem envio e o seu número volta à faixa para o próximo comprovante."
+  },
+  "invoices.detail.unreceived.refusal": {
+    "es": "Lo que incumple de las reglas de {{authority}}:",
+    "en": "What it breaks of {{authority}}'s rules:",
+    "pt": "O que não cumpre das regras de {{authority}}:"
+  },
+  "invoices.detail.unreceived.reissue": {
+    "es": "Corregir y reenviar",
+    "en": "Correct and resend",
+    "pt": "Corrigir e reenviar"
+  },
+  "invoices.detail.unreceived.reissue_title": {
+    "es": "Corregir y reenviar el comprobante",
+    "en": "Correct and resend the document",
+    "pt": "Corrigir e reenviar o comprovante"
+  },
+  "invoices.detail.unreceived.reissue_hint": {
+    "es": "La venta, sus asientos y sus cobros se mantienen; se corrigen los datos del comprador o el tipo de comprobante y se envía con el mismo número. Si los montos estaban mal, retíralo y emite una factura nueva.",
+    "en": "The sale, its entries and its collections stand; the buyer's details or the document type are corrected and it is sent under the same number. If the amounts were wrong, withdraw it and issue a new invoice.",
+    "pt": "A venda, os seus lançamentos e os seus recebimentos mantêm-se; corrigem-se os dados do comprador ou o tipo de comprovante e ele é enviado com o mesmo número. Se os valores estavam errados, retire-o e emita uma fatura nova."
+  },
+  "invoices.detail.unreceived.document_type": {
+    "es": "Tipo de comprobante",
+    "en": "Document type",
+    "pt": "Tipo de comprovante"
+  },
+  "invoices.detail.unreceived.document_type_unchanged": {
+    "es": "El mismo ({{type}})",
+    "en": "The same ({{type}})",
+    "pt": "O mesmo ({{type}})"
+  },
+  "invoices.detail.unreceived.reissued": {
+    "es": "Comprobante {{number}} corregido: se envía a la autoridad.",
+    "en": "Document {{number}} corrected: it is being sent to the authority.",
+    "pt": "Comprovante {{number}} corrigido: está a ser enviado à autoridade."
+  },
+  "invoices.detail.unreceived.withdraw": {
+    "es": "Retirar sin enviar",
+    "en": "Withdraw unsent",
+    "pt": "Retirar sem enviar"
+  },
+  "invoices.detail.unreceived.withdraw_title": {
+    "es": "Retirar el comprobante sin enviarlo",
+    "en": "Withdraw the document unsent",
+    "pt": "Retirar o comprovante sem enviá-lo"
+  },
+  "invoices.detail.unreceived.withdraw_message": {
+    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. Como la autoridad nunca lo recibió, su número lo llevará el próximo comprobante del mismo tipo y no hay que anularlo ante ella.",
+    "en": "The entries of {{number}} are reversed and the goods go back to the warehouse. As the authority never received it, the next document of the same type will carry its number, and nothing has to be annulled with the authority.",
+    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao armazém. Como a autoridade nunca o recebeu, o seu número será levado pelo próximo comprovante do mesmo tipo e não é preciso anulá-lo perante ela."
+  },
+  "invoices.detail.unreceived.withdrawn": {
+    "es": "Comprobante {{number}} retirado sin enviarse; su número vuelve al rango.",
+    "en": "Document {{number}} withdrawn unsent; its number goes back to the range.",
+    "pt": "Comprovante {{number}} retirado sem envio; o seu número volta à faixa."
+  },
+  "invoices.detail.unreceived.withdraw_failed": {
+    "es": "No se pudo retirar el comprobante.",
+    "en": "The document could not be withdrawn.",
+    "pt": "Não foi possível retirar o comprovante."
+  },
   "invoices.detail.resend_to_authority": {
     "es": "Reenviar a {{authority}}",
     "en": "Resend to {{authority}}",
     "pt": "Reenviar a {{authority}}"
+  },
+  "invoices.detail.revalidate": {
+    "es": "Volver a comprobar",
+    "en": "Check again",
+    "pt": "Verificar novamente"
   },
   "invoices.detail.resending": {
     "es": "Reenviando…",
@@ -2574,10 +2669,25 @@
     "en": "Outcome unknown",
     "pt": "Resultado desconhecido"
   },
+  "invoices.detail.regime.status.withdrawn": {
+    "es": "Retirado sin enviar",
+    "en": "Withdrawn unsent",
+    "pt": "Retirado sem envio"
+  },
   "invoices.detail.regime.hint.unknown": {
     "es": "Puede que la autoridad lo haya recibido, pero no respondió a tiempo. No se reenvía a ciegas: se le consulta primero; si no se le puede consultar, una persona debe conciliarlo.",
     "en": "The authority may have received it, but did not answer in time. It is not resent blind: the authority is asked first; where it cannot be asked, a person must reconcile it.",
     "pt": "A autoridade pode tê-lo recebido, mas não respondeu a tempo. Não é reenviado às cegas: a autoridade é consultada primeiro; se não puder ser consultada, uma pessoa deve conciliá-lo."
+  },
+  "invoices.detail.regime.hint.withdrawn": {
+    "es": "Se anuló antes de que la autoridad lo recibiera: no se envía, y su número volvió al rango para el próximo comprobante.",
+    "en": "It was annulled before the authority received it: it is not sent, and its number went back to the range for the next document.",
+    "pt": "Foi anulado antes de a autoridade o receber: não é enviado, e o seu número voltou à faixa para o próximo comprovante."
+  },
+  "invoices.detail.regime.hint.refused": {
+    "es": "No cumple las reglas de {{authority}}, así que no se envió y no se reintenta solo: cada intento fallaría igual. Corrígelo y reenvíalo, o retíralo sin enviarlo.",
+    "en": "It breaks {{authority}}'s rules, so it was not sent and is not retried on its own: every attempt would fail the same way. Correct and resend it, or withdraw it unsent.",
+    "pt": "Não cumpre as regras de {{authority}}, por isso não foi enviado e não é reenviado sozinho: cada tentativa falharia igual. Corrija-o e reenvie-o, ou retire-o sem enviá-lo."
   },
   "invoices.detail.reconcile.ask_again": {
     "es": "Consultar de nuevo a {{authority}}",
@@ -2648,5 +2758,10 @@
     "es": "{{authority}} rechazó el comprobante {{document}}: no tiene validez fiscal y no admite notas de crédito ni de débito. Corrígelo y reemítelo, o anúlalo, desde su detalle; después podrás emitirle notas.",
     "en": "{{authority}} rejected document {{document}}: it has no fiscal validity and takes no credit or debit note. Correct and reissue it, or annul it, from its detail; then you can issue notes on it.",
     "pt": "{{authority}} rejeitou o comprovante {{document}}: ele não tem validade fiscal e não admite notas de crédito nem de débito. Corrija-o e reemita-o, ou anule-o, a partir do seu detalhe; depois você poderá emitir notas sobre ele."
+  },
+  "invoices.note_on_unreceived_document": {
+    "es": "{{authority}} nunca recibió el comprobante {{document}}: no tiene validez fiscal y no admite notas de crédito ni de débito. Corrígelo y reenvíalo, o retíralo, desde su detalle; después podrás emitirle notas.",
+    "en": "{{authority}} never received document {{document}}: it has no fiscal validity and takes no credit or debit note. Correct and resend it, or withdraw it, from its detail; then you can issue notes on it.",
+    "pt": "{{authority}} nunca recebeu o comprovante {{document}}: ele não tem validade fiscal e não admite notas de crédito nem de débito. Corrija-o e reenvie-o, ou retire-o, a partir do seu detalhe; depois você poderá emitir notas sobre ele."
   }
 }

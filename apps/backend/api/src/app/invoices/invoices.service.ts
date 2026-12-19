@@ -65,7 +65,8 @@ import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rat
 import { convertToCurrency, roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
+import { UnreceivedCause, unreceivedCauseOf } from '../einvoicing/services/fiscal-rejection.service';
 import { InvoiceRenderContext, PrintedReference } from './services/invoice-renderer.service';
 import { EmissionKind, FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/fiscal-adapter.interface';
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
@@ -621,6 +622,10 @@ export class InvoicesService {
     // had a second outbox of its own until its regime became an adapter like the others.
     if (owesTransmission) {
       await this.fiscalSubmissions.registerPending(saved, countryCode as string, manager);
+      // The document its regime will build, built now and checked against its rules and its schema
+      // (QA-05): one it would refuse is not issued, and its number is not spent. The preview runs
+      // this too, so it shows the refusal with its reasons before anything is confirmed.
+      await this.fiscalSubmissions.assertIssuable(saved, manager);
       this.regimeSubmissionsToSend.add(saved.id);
     }
 
@@ -2221,6 +2226,13 @@ export class InvoicesService {
   private async cancellationBlocker(invoice: Invoice, route: CancellationRoute, organizationId: string, manager: EntityManager): Promise<string | null> {
     if (invoice.type !== InvoiceType.INVOICE) return 'invoices.only_invoice_can_be_cancelled';
     if (invoice.status === InvoiceStatus.VOID) return 'invoices.invoice_has_already_voided_full';
+    // The authority rejected it or never received it (QA-05): it holds nothing a credit note could
+    // cite, and the document is annulled — withdrawn, where never received — from its own card,
+    // not by a note. Saying «only a credit note» here was false for exactly these documents.
+    const submission = await manager.findOne(FiscalSubmission, { where: { invoiceId: invoice.id, organizationId } });
+    const unreceived = submission ? await unreceivedCauseOf(manager, submission) : null;
+    if (unreceived === UnreceivedCause.REJECTED) return 'invoices.cancellation_rejected_use_annulment';
+    if (unreceived === UnreceivedCause.NEVER_DELIVERED) return 'invoices.cancellation_unreceived_use_withdrawal';
     if (route.kind === 'CREDIT_NOTE_ONLY') return 'invoices.cancellation_credit_note_only';
     if (route.kind === 'AUTHORITY_EVENT') return 'invoices.cancellation_authority_event_not_available';
     if (invoice.status !== InvoiceStatus.PENDING) return 'invoices.cancellation_only_untouched';
@@ -2844,26 +2856,27 @@ export class InvoicesService {
    * wrong period.
    */
   /**
-   * Refuse a note on a document its authority rejected (QA-03).
+   * Refuse a note on a document its authority rejected (QA-03), or never received (QA-05).
    *
    * A rejected document is not valid — the DGII's «no se considerará válido» (*Informe Técnico
    * e-CF*, §4), and every authority's equivalent — and is in no return. A note on it modifies
    * nothing: the authority holds no document under the number it cites, and a return that
-   * subtracted it would subtract a sale it never declared. What the document needs is to be
-   * corrected and reissued, or annulled (`InvoiceRejectionService`); either then takes notes again.
-   * Asked of the submission, the authority's verdict, not of the document's own status: a rejected
-   * document stays issued until a person resolves it.
+   * subtracted it would subtract a sale it never declared. Nor does it hold one it never received.
+   * What the document needs is to be corrected and reissued, or annulled (`InvoiceRejectionService`);
+   * either then takes notes again. Asked of the submission, the authority's standing, not of the
+   * document's own status: such a document stays issued until a person resolves it.
    */
   private async assertModifiable(original: Invoice, organizationId: string, manager: EntityManager): Promise<void> {
-    const submission = await manager.findOne(FiscalSubmission, {
-      where: { invoiceId: original.id, organizationId },
-      select: ['id', 'status', 'countryCode'],
-    });
-    if (submission?.status !== FiscalSubmissionStatus.REJECTED) return;
-    throw new ConflictError('invoices.note_on_rejected_document', {
-      document: original.fiscalNumber ?? original.invoiceNumber,
-      authority: fiscalAuthorityOf(submission.countryCode),
-    });
+    const submission = await manager.findOne(FiscalSubmission, { where: { invoiceId: original.id, organizationId } });
+    const cause = submission ? await unreceivedCauseOf(manager, submission) : null;
+    if (!submission || !cause) return;
+    throw new ConflictError(
+      cause === UnreceivedCause.REJECTED ? 'invoices.note_on_rejected_document' : 'invoices.note_on_unreceived_document',
+      {
+        document: original.fiscalNumber ?? original.invoiceNumber,
+        authority: fiscalAuthorityOf(submission.countryCode),
+      },
+    );
   }
 
   private async fiscalToday(organizationId: string, manager?: EntityManager): Promise<string> {

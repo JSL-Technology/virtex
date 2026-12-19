@@ -250,6 +250,15 @@ export interface FiscalRegimeAdapter {
   build(context: FiscalRegimeContext): Promise<SealedFiscalDocument>;
 
   /**
+   * Whether the document, as it is about to be issued, is one this regime will build: its rules and
+   * its schema, checked inside the transaction that numbers it, with nothing signed or sent
+   * (QA-05). Throws `FiscalDocumentRefusedError` for a document it refuses, so the issue is undone
+   * before its number is spent. A regime that implements it promises that its `build` depends on
+   * nothing the document does not already hold at issuance.
+   */
+  assertIssuable?(context: FiscalRegimeContext): Promise<void>;
+
+  /**
    * The taxpayer's active certificate for this regime, decrypted for the length of one signature.
    *
    * Part of the interface rather than each adapter's private business because `seal` takes the
@@ -367,6 +376,31 @@ export interface FiscalRegimeAdapter {
    * asks the authority again.
    */
   credentialsFixed?(organizationId: string): Promise<void>;
+}
+
+/** One reason a regime's rules or schema refuse a document, by the regime's own field name. */
+export interface FiscalDocumentIssue {
+  /** The element as the authority's format names it (`RNCComprador`): an identifier, not prose. */
+  field: string;
+  messageKey: string;
+  /** Interpolation values. Data — an amount, a code, a line number — never prose. */
+  params?: Record<string, unknown>;
+}
+
+/**
+ * The document, as it stands, is refused by its regime's own rules or schema, before anything is
+ * signed or sent (QA-05). A fault in the document's data: no retry changes it, only a correction
+ * or an annulment does. The outbox therefore stops at it instead of retrying, and issuance refuses
+ * it before its number is drawn for good.
+ */
+export class FiscalDocumentRefusedError extends Error {
+  constructor(
+    readonly issues: readonly FiscalDocumentIssue[],
+    message = `document refused before transmission: ${issues.map((issue) => `${issue.field} (${issue.messageKey})`).join('; ')}`,
+  ) {
+    super(message);
+    this.name = 'FiscalDocumentRefusedError';
+  }
 }
 
 /** Thrown by a regime when the tenant has not configured what it needs. Never a 500. */

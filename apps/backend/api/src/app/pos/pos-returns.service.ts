@@ -235,6 +235,8 @@ export class PosReturnsService {
       // The note is owed to the authority from the moment the return exists (outbox).
       if (electronic) {
         await this.fiscalSubmissions.registerPendingPosReturn(stored, electronic, manager);
+        // Its credit note, checked now as the outbox will build it (QA-05).
+        await this.fiscalSubmissions.assertPosReturnIssuable(stored, manager);
         owedCountry = electronic;
       }
 

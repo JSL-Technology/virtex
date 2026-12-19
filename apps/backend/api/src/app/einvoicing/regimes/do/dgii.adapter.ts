@@ -176,6 +176,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     };
   }
 
+  /**
+   * The e-CF the outbox will build, built now, inside the transaction that numbers it (QA-05).
+   *
+   * `build` reads only the document, its lines, its buyer, the issuer and the ITBIS rates of the
+   * document's date — all of it settled at issuance — so a document refused here would be refused
+   * at every attempt to send it. Issued anyway, its e-NCF was spent on a comprobante the DGII
+   * would never receive: QA found six, none of which could be corrected or annulled.
+   */
+  async assertIssuable(context: FiscalRegimeContext): Promise<void> {
+    await this.build(context);
+  }
+
   /** The tenant's active DGII certificate, decrypted for the length of one signature. */
   async loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate> {
     const stored = await context.manager.findOne(SigningCertificate, {

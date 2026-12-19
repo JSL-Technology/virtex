@@ -45,6 +45,7 @@ const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
 /** The statuses a submission can hold, each with its words in `invoices.detail.regime.status.*`. */
 const SUBMISSION_STATUSES = new Set([
   'PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ACCEPTED', 'ACCEPTED_WITH_OBSERVATIONS', 'REJECTED', 'ERROR', 'UNKNOWN',
+  'WITHDRAWN',
 ]);
 
 @Component({

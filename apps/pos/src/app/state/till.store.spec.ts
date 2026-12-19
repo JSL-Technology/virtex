@@ -276,7 +276,27 @@ describe('TillStore', () => {
       );
     http.expectOne(`${POS}/catalog`).flush([{ ...coffee, price: 120 }]);
     expect(till.lines()[0].price).toBe(120);
-    expect(toast['error']).toHaveBeenCalledWith('pos.prices_changed');
+    expect(toast['error']).toHaveBeenCalledWith('pos.prices_changed', {});
+  });
+
+  it('a ticket the regime refuses says why, in the till’s language (QA-05)', () => {
+    till.add(coffee);
+    till.charge(startTender(118)).subscribe({ error: () => void 0 });
+    http.expectOne(`${POS}/sales`).flush(
+      {
+        messageKey: 'einvoicing.document_refused_before_numbering',
+        params: {
+          type: 'E31',
+          authority: 'DGII',
+          issues: [{ messageKey: 'einvoicing.do.range_authorization_has_no_expiry_date', params: {} }],
+        },
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+    expect(toast['error']).toHaveBeenCalledWith(
+      'einvoicing.document_refused_before_numbering',
+      expect.objectContaining({ type: 'E31', issues: 't:einvoicing.do.range_authorization_has_no_expiry_date' }),
+    );
   });
 
   describe('the buyer’s tax ID (crédito fiscal at the till)', () => {

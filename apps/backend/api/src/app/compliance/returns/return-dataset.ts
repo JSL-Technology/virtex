@@ -15,7 +15,7 @@ import type {
   WithholdingPartyType,
 } from '../../markets/contracts';
 import { creditNoteRefundsTax, marketFor } from '../../markets';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, PaymentMethod } from '../../invoices/entities/invoice.entity';
+import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, neverFiled, PaymentMethod } from '../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
@@ -131,10 +131,9 @@ export class ReturnDatasetFactory {
       .filter((document) => document.type !== InvoiceType.INVOICE && document.originalInvoiceId)
       .map((document) => document.originalInvoiceId as string);
     const standing = await this.submissionStatuses(manager, organizationId, [...documents.map((document) => document.id), ...originalIds]);
-    const rejected = (id: string | null | undefined) => !!id && standing.get(id) === 'REJECTED';
-    const declared = documents.filter(
-      (document) => !rejected(document.id) && document.cancellationMode !== CancellationMode.REJECTED,
-    );
+    // Withdrawn — annulled before the authority ever received it (QA-05) — is no more a sale.
+    const rejected = (id: string | null | undefined) => !!id && NEVER_FILED_STATUSES.has(standing.get(id) ?? '');
+    const declared = documents.filter((document) => !rejected(document.id) && !neverFiled(document.cancellationMode));
 
     const [modified, withholdings] = await Promise.all([
       this.modifiedFiscalNumbers(manager, organizationId, declared),
@@ -180,7 +179,7 @@ export class ReturnDatasetFactory {
         origin: 'DOCUMENT',
         authority: authorityStanding(standing.get(document.id)),
         // A note on a document the authority rejected (QA-03), or annulled for that rejection.
-        modifiesRejectedDocument: rejected(document.originalInvoiceId) || original?.cancellationMode === CancellationMode.REJECTED,
+        modifiesRejectedDocument: rejected(document.originalInvoiceId) || neverFiled(original?.cancellationMode),
         fiscalAttributes: document.fiscalAttributes ?? {},
         // `lineItems` is an eager relation: `find` loaded it with the document. A document stored
         // without lines has none to give, which is not the same as having lines that sum to zero.
@@ -244,9 +243,10 @@ export class ReturnDatasetFactory {
          FROM pos_sales
         WHERE organization_id = $1 AND fiscal_number IS NOT NULL
           AND ("createdAt" AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
-          -- A ticket the authority rejected never existed fiscally (audit 2026-12-12, N-02).
+          -- A ticket the authority rejected never existed fiscally (audit 2026-12-12, N-02), nor
+          -- one withdrawn before it ever received it (QA-05).
           AND NOT EXISTS (SELECT 1 FROM fiscal_submissions fs
-                           WHERE fs.pos_sale_id = pos_sales.id AND fs.status = 'REJECTED')
+                           WHERE fs.pos_sale_id = pos_sales.id AND fs.status IN ('REJECTED', 'WITHDRAWN'))
         ORDER BY "createdAt"`,
       [scope.organization.id, timeZone, period.from, period.to],
     );
@@ -331,13 +331,13 @@ export class ReturnDatasetFactory {
                 WHERE fs.pos_sale_return_id = r.id AND fs.organization_id = r.organization_id) AS submission_status,
               EXISTS (SELECT 1 FROM fiscal_submissions fs
                        WHERE fs.pos_sale_id = s.id AND fs.organization_id = s.organization_id
-                         AND fs.status = 'REJECTED') AS modifies_rejected
+                         AND fs.status IN ('REJECTED', 'WITHDRAWN')) AS modifies_rejected
          FROM pos_sale_returns r
          JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
         WHERE r.organization_id = $1 AND r.fiscal_number IS NOT NULL
           AND (r.created_at AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
           AND NOT EXISTS (SELECT 1 FROM fiscal_submissions fs
-                           WHERE fs.pos_sale_return_id = r.id AND fs.status = 'REJECTED')
+                           WHERE fs.pos_sale_return_id = r.id AND fs.status IN ('REJECTED', 'WITHDRAWN'))
         ORDER BY r.created_at`,
       [scope.organization.id, timeZone, period.from, period.to],
     );
@@ -715,6 +715,9 @@ function purchaseRecord(document: PurchaseFiscalDocument): ReturnPurchaseRecord 
  * A submission's status, as the standing a return reads (QA-14). Unknown is the authority's to
  * settle: it may hold the document. No submission at all is a document nobody transmits.
  */
+/** The submission statuses under which a document never existed fiscally: rejected, or withdrawn unsent. */
+const NEVER_FILED_STATUSES: ReadonlySet<string> = new Set(['REJECTED', 'WITHDRAWN']);
+
 function authorityStanding(status: string | null | undefined): ReturnAuthorityStanding {
   switch (status) {
     case null:

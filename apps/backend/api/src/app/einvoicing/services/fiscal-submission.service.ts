@@ -12,8 +12,9 @@ import {
   RegimeNotConfigured,
   SealedFiscalDocument,
   FiscalCredentialsRefusedError,
+  FiscalDocumentRefusedError,
 } from '../regimes/fiscal-regime.types';
-import { NotFoundError, ConflictError, BadRequestError } from '../../i18n/localized.exception';
+import { NotFoundError, ConflictError, BadRequestError, UnprocessableEntityError, isLocalizedError } from '../../i18n/localized.exception';
 import { HttpException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { FiscalAttemptKind, FiscalDelivery, FiscalSubmissionAttempt } from '../entities/fiscal-submission-attempt.entity';
@@ -25,7 +26,7 @@ import { PosSale } from '../../pos/entities/pos-sale.entity';
 import { posReturnAsInvoice, posSaleAsInvoice, settlementOf } from '../../pos/pos-sale-fiscal-document';
 import { PosSaleReturn } from '../../pos/entities/pos-sale-return.entity';
 import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
-import { adjustmentCodeFor, knownMarket } from '../../markets';
+import { adjustmentCodeFor, fiscalAuthorityOf, knownMarket } from '../../markets';
 import { AuthorityConductService } from './authority-conduct.service';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
@@ -41,6 +42,17 @@ const POLL_MINUTES = 10;
 const MODIFIED_DOCUMENT_WAIT_MINUTES = 15;
 /** The key a note waiting for the document it modifies carries as its last error. */
 export const NOTE_AWAITS_MODIFIED_DOCUMENT = 'einvoicing.note_awaits_modified_document';
+/**
+ * The key a document its regime refused to build carries as its last error (QA-05): stopped, and
+ * waiting for a person to correct or withdraw it, never retried on its own.
+ */
+export const DOCUMENT_REFUSED = 'einvoicing.document_refused_by_regime_rules';
+/** The refusal of an issue whose document its regime would not build: nothing was issued. */
+export const DOCUMENT_REFUSED_BEFORE_ISSUE = 'einvoicing.document_refused_before_numbering';
+
+/** Which document a submission carries, and of which market. */
+type DocumentRef = Pick<FiscalSubmission, 'organizationId' | 'countryCode'> &
+  Partial<Pick<FiscalSubmission, 'invoiceId' | 'posSaleId' | 'posSaleReturnId'>>;
 /**
  * Asking the authority for a verdict it has not given (audit 2026-12-13, F-03).
  *
@@ -130,6 +142,8 @@ const FINAL = [
   FiscalSubmissionStatus.ACCEPTED,
   FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
   FiscalSubmissionStatus.REJECTED,
+  // Annulled without being sent (QA-05): there is nothing left to transmit.
+  FiscalSubmissionStatus.WITHDRAWN,
 ];
 /** The verdicts under which a document stands: what a note on it waits for. */
 const ACCEPTED_STATUSES: readonly FiscalSubmissionStatus[] = [
@@ -256,6 +270,76 @@ export class FiscalSubmissionService {
         saleReturn.fiscalDocumentType ?? null,
       ],
     );
+  }
+
+  /**
+   * Refuse, inside the issuing transaction, a document its regime would refuse to build (QA-05).
+   *
+   * Called once the document holds its number and its submission is registered, before the
+   * transaction commits: the regime builds exactly what the outbox will build — read back through
+   * the caller's manager, as the outbox reads it, replacement included — and checks it against its
+   * rules and its schema, with nothing signed or sent. A refusal undoes the whole issue, number
+   * included, and names every reason; the preview runs the same code, so it shows the refusal
+   * before the person confirms. A reissue after a rejection, or of a document never received, is
+   * checked the same way.
+   *
+   * Only a refusal of the DOCUMENT blocks: a domain error (4xx) the build raises, or the regime's
+   * `FiscalDocumentRefusedError`. Anything else — a query that failed, a schema that could not be
+   * loaded — is not a verdict on the document, and issuing goes on as before: the outbox meets the
+   * same failure and handles it with its retries. The check runs inside a savepoint, so a failed
+   * query of its own does not abort the caller's transaction.
+   */
+  async assertIssuable(invoice: Pick<Invoice, 'id' | 'organizationId'>, manager: EntityManager): Promise<void> {
+    await this.preflight(manager, invoice.organizationId, 'invoice_id', invoice.id);
+  }
+
+  /** The same, for a till sale, once it is saved with its number. */
+  async assertPosSaleIssuable(sale: Pick<PosSale, 'id' | 'organizationId'>, manager: EntityManager): Promise<void> {
+    await this.preflight(manager, sale.organizationId, 'pos_sale_id', sale.id);
+  }
+
+  /** The same, for a till return's credit note, once it is saved with its number. */
+  async assertPosReturnIssuable(saleReturn: Pick<PosSaleReturn, 'id' | 'organizationId'>, manager: EntityManager): Promise<void> {
+    await this.preflight(manager, saleReturn.organizationId, 'pos_sale_return_id', saleReturn.id);
+  }
+
+  private async preflight(
+    manager: EntityManager,
+    organizationId: string,
+    column: 'invoice_id' | 'pos_sale_id' | 'pos_sale_return_id',
+    documentId: string,
+  ): Promise<void> {
+    const [row]: Array<{ id: string }> = await manager.query(
+      `SELECT "id" FROM "fiscal_submissions" WHERE "organization_id" = $1 AND "${column}" = $2`,
+      [organizationId, documentId],
+    );
+    if (!row) return;
+    const submission = await manager.findOneOrFail(FiscalSubmission, { where: { id: row.id, organizationId } });
+    const adapter = this.registry.forCountry(submission.countryCode);
+    if (!adapter?.assertIssuable) return;
+    const savepoint = manager.queryRunner?.isTransactionActive ? 'fiscal_preflight' : null;
+    if (savepoint) await manager.query(`SAVEPOINT ${savepoint}`);
+    try {
+      const context = asReplacement(await this.documentContext(manager, submission, { attempt: 1, rejectedTrackingIds: [] }), submission);
+      await adapter.assertIssuable(context);
+      if (savepoint) await manager.query(`RELEASE SAVEPOINT ${savepoint}`);
+    } catch (error) {
+      if (savepoint) await manager.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+      if (error instanceof FiscalDocumentRefusedError) {
+        throw new UnprocessableEntityError(DOCUMENT_REFUSED_BEFORE_ISSUE, {
+          type: submission.documentType ?? '—',
+          number: submission.fiscalNumber ?? '—',
+          authority: fiscalAuthorityOf(submission.countryCode),
+          issues: error.issues.map((issue) => ({ messageKey: issue.messageKey, params: { ...(issue.params ?? {}) } })),
+          fields: error.issues.map((issue) => issue.field),
+        });
+      }
+      if (isLocalizedError(error) && error.getStatus() < 500) throw error;
+      this.logger.warn(
+        { event: 'fiscal_preflight_inconclusive', regime: adapter.regime, submissionId: submission.id },
+        `pre-flight of the document could not run; the outbox will meet the same: ${(error as Error)?.message ?? String(error)}`,
+      );
+    }
   }
 
   /**
@@ -606,6 +690,8 @@ export class FiscalSubmissionService {
       verificationUrl: sealed.verificationUrl ?? null,
       signatureTime: sealed.signedAt ?? null,
       sealedAt: new Date(),
+      // The regime built it: whatever it refused before is no longer so.
+      refusal: null,
     };
     await this.fencedPatch(claimed, stored);
     return { sealed, stored };
@@ -1033,28 +1119,40 @@ export class FiscalSubmissionService {
         WHERE "submission_id" = $1 AND "organization_id" = $2 AND "tracking_id" IS NOT NULL`,
       [submission.id, submission.organizationId],
     );
-    const base = {
-      organizationId: submission.organizationId,
-      manager,
+    return this.documentContext(manager, submission, {
       attempt: submission.attempts,
       rejectedTrackingIds: rejected.map((row) => row.tracking_id),
-    };
-    if (submission.posSaleId || submission.posSaleReturnId) {
+    });
+  }
+
+  /**
+   * The document a regime builds, read through `manager`: the outbox's own connection when it
+   * transmits, the issuing transaction when issuance checks it beforehand (QA-05). One reader for
+   * both, so the document checked is the document sent.
+   */
+  private async documentContext(
+    manager: EntityManager,
+    document: DocumentRef,
+    run: Pick<FiscalRegimeContext, 'attempt' | 'rejectedTrackingIds'>,
+  ): Promise<FiscalRegimeContext> {
+    const { organizationId } = document;
+    const base = { organizationId, manager, ...run };
+    if (document.posSaleId || document.posSaleReturnId) {
       const rows: Array<{ country: string | null; timezone: string | null }> = await manager.query(
         `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
-        [submission.organizationId],
+        [organizationId],
       );
       const timeZone = organizationTimeZone(rows[0]);
-      if (submission.posSaleReturnId) {
+      if (document.posSaleReturnId) {
         const saleReturn = await manager.findOne(PosSaleReturn, {
-          where: { id: submission.posSaleReturnId, organizationId: submission.organizationId },
+          where: { id: document.posSaleReturnId, organizationId },
         });
         const sale = saleReturn
-          ? await manager.findOne(PosSale, { where: { id: saleReturn.posSaleId, organizationId: submission.organizationId } })
+          ? await manager.findOne(PosSale, { where: { id: saleReturn.posSaleId, organizationId } })
           : null;
         if (!saleReturn || !sale?.fiscalNumber) throw new NotFoundError('einvoicing.invoice_not_found');
         const referenceCode = adjustmentCodeFor(
-          submission.countryCode,
+          document.countryCode,
           saleReturn.fullReturn && !saleReturn.late ? 'ANNULMENT' : 'GOODS_RETURN',
           'CREDIT_NOTE',
         );
@@ -1070,12 +1168,12 @@ export class FiscalSubmissionService {
           },
         };
       }
-      const sale = await manager.findOne(PosSale, { where: { id: submission.posSaleId as string, organizationId: submission.organizationId } });
+      const sale = await manager.findOne(PosSale, { where: { id: document.posSaleId as string, organizationId } });
       if (!sale) throw new NotFoundError('einvoicing.invoice_not_found');
       return { ...base, invoice: posSaleAsInvoice(sale, timeZone), settlement: settlementOf(sale) };
     }
     const invoice = await manager.findOne(Invoice, {
-      where: { id: submission.invoiceId as string, organizationId: submission.organizationId },
+      where: { id: document.invoiceId as string, organizationId },
       // The customer too: the comprobante names the buyer's e-mail and contact, which the invoice
       // does not copy (audit 2026-12-13, I-04), and the RNC and name fall back to it.
       relations: ['lineItems', 'customer'],
@@ -1083,7 +1181,6 @@ export class FiscalSubmissionService {
     if (!invoice) throw new NotFoundError('einvoicing.invoice_not_found');
     return { ...base, invoice };
   }
-
 
   private async record(
     submission: FiscalSubmission,
@@ -1301,6 +1398,7 @@ export class FiscalSubmissionService {
         nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
       });
     }
+    if (error instanceof FiscalDocumentRefusedError) return this.refused(submission, error, adapter, keep);
     const message = (error as { messageKey?: string; message?: string })?.messageKey ?? (error as Error)?.message ?? String(error);
     this.logger.warn(`${adapter.regime}: submission ${submission.id} failed — ${message}`);
     // A document refused by a pre-flight check is refused for named reasons, and the tenant has to
@@ -1327,6 +1425,36 @@ export class FiscalSubmissionService {
               keep === FiscalSubmissionStatus.SENT ? statusPollMinutes(submission.statusPolls ?? 0) : backoffMinutes(submission.attempts),
             ),
           }),
+    });
+  }
+
+  /**
+   * The regime refused the document itself — its rules or its schema — before anything was signed
+   * or sent (QA-05). No retry changes a document's data, so none is scheduled: it is handed to a
+   * person at once, to be corrected and sent again, or withdrawn. Its reasons are kept as keys and
+   * data (`refusal`), the last refusal's only, and not among `messages`: those are the authority's
+   * words, and the authority never saw this document (QA-25). `lastError` carries the refusal's own
+   * key, so a screen can tell this stop from a failure that is still retried.
+   */
+  private refused(
+    submission: FiscalSubmission,
+    error: FiscalDocumentRefusedError,
+    adapter: FiscalRegimeAdapter,
+    keep?: FiscalSubmissionStatus,
+  ): Promise<FiscalSubmission> {
+    this.logger.warn(
+      { event: 'fiscal_document_refused', regime: adapter.regime, submissionId: submission.id, fields: error.issues.map((issue) => issue.field) },
+      `${adapter.regime}: submission ${submission.id} refused before transmission`,
+    );
+    return this.finish(submission, {
+      status: keep ?? (submission.status === FiscalSubmissionStatus.UNKNOWN ? FiscalSubmissionStatus.UNKNOWN : FiscalSubmissionStatus.ERROR),
+      lastError: DOCUMENT_REFUSED,
+      refusal: {
+        issues: error.issues.map((issue) => ({ field: issue.field, messageKey: issue.messageKey, params: { ...(issue.params ?? {}) } })),
+        at: new Date().toISOString(),
+      },
+      reviewRequiredAt: new Date(),
+      nextAttemptAt: null,
     });
   }
 

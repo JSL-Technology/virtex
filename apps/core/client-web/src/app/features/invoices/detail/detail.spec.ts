@@ -63,12 +63,45 @@ describe('InvoiceDetailPage', () => {
   it('offers no note on a document the authority rejected, and offers them again once reissued', () => {
     const issued = { type: 'INVOICE', status: 'Pending', total: 2950, creditedTotal: 0 } as never;
     expect(component.canCredit(issued)).toBe(true);
-    component.rejection.set({ rejected: true, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], history: [] });
+    component.rejection.set({ cause: 'REJECTED', numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
     expect(component.canCredit(issued)).toBe(false);
     expect(component.canDebit(issued)).toBe(false);
     // Reissued: the history stays, the document stands again.
-    component.rejection.set({ rejected: false, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], history: [{} as never] });
+    component.rejection.set({ cause: null, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [{} as never] });
     expect(component.canCredit(issued)).toBe(true);
+  });
+
+  // QA-05: an E44 with ITBIS, refused by the rules before it was sent, sat in error with no way out.
+  it('a document the authority never received takes no note, and says why its rules refused it', () => {
+    const issued = { type: 'INVOICE', status: 'Pending', total: 2950, creditedTotal: 0 } as never;
+    component.rejection.set({
+      cause: 'NEVER_DELIVERED',
+      numberReusable: true,
+      annulBlockedBy: null,
+      reissueBlockedBy: null,
+      messages: [],
+      refusal: {
+        issues: [{ field: 'IndicadorFacturacion', messageKey: 'einvoicing.do.document_type_cannot_carry_itbis', params: { line: 1, type: '44' } }],
+        at: '2026-12-18T10:00:00.000Z',
+      },
+      history: [],
+    });
+    expect(component.neverReceived()).toBe(true);
+    expect(component.rejectedByAuthority()).toBe(false);
+    expect(component.canCredit(issued)).toBe(false);
+    expect(component.canDebit(issued)).toBe(false);
+    // Without a catalogue the key stands for its words: what matters is that each reason is shown.
+    expect(component.refusalReasons()).toEqual([{ field: 'IndicadorFacturacion', text: 'einvoicing.do.document_type_cannot_carry_itbis' }]);
+  });
+
+  it('a document its rules refused is not «retried automatically», and is checked again on request', () => {
+    const refused = { status: 'ERROR', lastError: 'einvoicing.document_refused_by_regime_rules' } as never;
+    const failed = { status: 'ERROR', lastError: 'einvoicing.transport_failed' } as never;
+    expect(component.refusedByRules(refused)).toBe(true);
+    expect(component.submissionHint(refused)).toBe('invoices.detail.regime.hint.refused');
+    expect(component.refusedByRules(failed)).toBe(false);
+    expect(component.submissionHint(failed)).toBe('invoices.detail.regime.hint.error');
+    expect(component.submissionHint({ status: 'WITHDRAWN' } as never)).toBe('invoices.detail.regime.hint.withdrawn');
   });
 
   it('proposes a service for a charge and goods for a price increase, without deciding the tax', () => {
