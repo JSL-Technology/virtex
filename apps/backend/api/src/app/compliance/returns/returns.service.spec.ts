@@ -50,6 +50,8 @@ describe('ReturnsService — one door for every market', () => {
     documentType: 'E31',
     issueDate: '2026-08-15',
     counterpartyTaxId: '101234563',
+    counterpartyDocumentType: null,
+    counterpartyDocumentCountry: null,
     counterpartyName: 'Cliente SRL',
     modifiedFiscalNumber: null,
     netAmount: 1000,

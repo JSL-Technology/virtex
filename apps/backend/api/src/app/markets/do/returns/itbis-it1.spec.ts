@@ -39,6 +39,8 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     documentType: 'E31',
     issueDate: '2026-08-15',
     counterpartyTaxId: '101234563',
+    counterpartyDocumentType: null,
+    counterpartyDocumentCountry: null,
     counterpartyName: 'Cliente SRL',
     modifiedFiscalNumber: null,
     netAmount: 1000,

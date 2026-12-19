@@ -39,6 +39,8 @@ export interface EcfComprador {
   /** Six-digit DGII territorial codes, as for the issuer. */
   municipio?: string;
   provincia?: string;
+  /** The buyer's country by name (`PaisComprador`, Alfa60); only the 46's schema has it. */
+  pais?: string;
 }
 
 /**
@@ -728,7 +730,9 @@ export class EcfXmlBuilderService {
     if (c.rnc && allows('RNCComprador')) comprador.RNCComprador = c.rnc;
     // The schema's rule: a foreign identifier only where there is no RNC.
     if (!comprador.RNCComprador && c.identificadorExtranjero && allows('IdentificadorExtranjero')) {
-      comprador.IdentificadorExtranjero = this.clip(c.identificadorExtranjero, 20);
+      // Never cut: a shortened identifier names somebody else. The validator refuses one longer than
+      // the schema's twenty characters, and the XSD check would refuse it after that.
+      comprador.IdentificadorExtranjero = c.identificadorExtranjero;
     }
     if (c.razonSocial && allows('RazonSocialComprador')) comprador.RazonSocialComprador = this.clip(c.razonSocial, 150);
     if (c.contacto && allows('ContactoComprador')) comprador.ContactoComprador = this.clip(c.contacto, 80);
@@ -736,6 +740,7 @@ export class EcfXmlBuilderService {
     if (c.direccion && allows('DireccionComprador')) comprador.DireccionComprador = this.clip(c.direccion, 100);
     if (c.municipio && allows('MunicipioComprador')) comprador.MunicipioComprador = c.municipio;
     if (c.provincia && allows('ProvinciaComprador')) comprador.ProvinciaComprador = c.provincia;
+    if (c.pais && allows('PaisComprador')) comprador.PaisComprador = c.pais;
 
     // The 32's schema requires the element even for an anonymous consumer, who leaves it empty; on
     // the types that need the buyer identified, an empty one is refused by the layout.

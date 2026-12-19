@@ -64,6 +64,8 @@ describe('DGII periodic returns', () => {
     documentType: 'E31',
     issueDate: '2026-08-15',
     counterpartyTaxId: '101234563',
+    counterpartyDocumentType: null,
+    counterpartyDocumentCountry: null,
     counterpartyName: 'Cliente SRL',
     modifiedFiscalNumber: null,
     netAmount: 1000,
@@ -196,6 +198,40 @@ describe('DGII periodic returns', () => {
     it('classifies an eleven-digit identifier as a cédula', async () => {
       const body = await fileOf(sales607, dataset({ sales: [sale({ counterpartyTaxId: '00112345678' })] }));
       expect(body.split('\r\n')[1].split('|')[1]).toBe('2');
+    });
+
+    describe('a buyer without a Dominican document (QA-04)', () => {
+      const exportTo = (overrides: Partial<ReturnSalesRecord>) =>
+        sale({ fiscalNumber: 'E460000000001', documentType: 'E46', taxAmount: 0, total: 1000, ...overrides });
+      const firstBoxes = async (record: ReturnSalesRecord) =>
+        (await fileOf(sales607, dataset({ sales: [record] }))).split('\r\n')[1].split('|');
+
+      it('files a passport as type 3, letters and all, as the DGII’s tool takes it', async () => {
+        const boxes = await firstBoxes(
+          exportTo({ counterpartyTaxId: 'X1234567', counterpartyDocumentType: 'PASSPORT', counterpartyDocumentCountry: 'XX' }),
+        );
+        // It used to be stripped to `1234567`: another person's number, of no type.
+        expect(boxes.slice(0, 2)).toEqual(['X1234567', '3']);
+      });
+
+      it('files a foreign tax number as type 3 even when it is only digits', async () => {
+        const boxes = await firstBoxes(
+          exportTo({ counterpartyTaxId: '123456789', counterpartyDocumentType: 'FOREIGN_TAX_ID', counterpartyDocumentCountry: 'XX' }),
+        );
+        // Nine digits read as an RNC by shape; the document says it is not one.
+        expect(boxes.slice(0, 2)).toEqual(['123456789', '3']);
+      });
+
+      it('a number recorded without its kind is no RNC when it has a letter', async () => {
+        expect((await firstBoxes(exportTo({ counterpartyTaxId: 'x-123 4567' }))).slice(0, 2)).toEqual(['X1234567', '3']);
+      });
+
+      it('an RNC or a cédula the document named is filed as that kind', async () => {
+        const rnc = await firstBoxes(sale({ counterpartyTaxId: '101-23456-3', counterpartyDocumentType: 'RNC', counterpartyDocumentCountry: 'DO' }));
+        expect(rnc.slice(0, 2)).toEqual(['101234563', '1']);
+        const cedula = await firstBoxes(sale({ counterpartyTaxId: '001-1234567-8', counterpartyDocumentType: 'CEDULA', counterpartyDocumentCountry: 'DO' }));
+        expect(cedula.slice(0, 2)).toEqual(['00112345678', '2']);
+      });
     });
 
     it('reports the legal service charge in box 16', async () => {

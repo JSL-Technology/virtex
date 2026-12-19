@@ -157,6 +157,9 @@ export class ReturnDatasetFactory {
         issueDate,
         counterpartyTaxId: document.customerTaxId ?? document.customer?.taxId ?? null,
         counterpartyName: document.customerName ?? document.customer?.companyName ?? null,
+        // The kind of document the number is, frozen with it (QA-04): a passport is not filed as digits.
+        counterpartyDocumentType: document.customerTaxIdType ?? null,
+        counterpartyDocumentCountry: document.customerTaxIdCountry ?? null,
         modifiedFiscalNumber: original?.fiscalNumber ?? null,
         netAmount: books(Number(document.subtotal ?? 0) - Number(document.discountTotal ?? 0)),
         taxAmount: books(document.tax),
@@ -269,6 +272,9 @@ export class ReturnDatasetFactory {
         // A buyer who gave their tax identifier at the till is named, as on the document.
         counterpartyTaxId: row.customer_tax_id,
         counterpartyName: row.customer_tax_id ? row.customer_name : null,
+        // A till records the number alone; its kind is read from its shape.
+        counterpartyDocumentType: null,
+        counterpartyDocumentCountry: null,
         modifiedFiscalNumber: null,
         netAmount: round(net),
         taxAmount: round(Number(row.tax)),
@@ -343,6 +349,9 @@ export class ReturnDatasetFactory {
         issueDate: row.return_date,
         counterpartyTaxId: row.customer_tax_id,
         counterpartyName: row.customer_tax_id ? row.customer_name : null,
+        // A till records the number alone; its kind is read from its shape.
+        counterpartyDocumentType: null,
+        counterpartyDocumentCountry: null,
         modifiedFiscalNumber: row.modified_fiscal_number,
         netAmount: round(Number(row.subtotal)),
         taxAmount: round(Number(row.tax)),

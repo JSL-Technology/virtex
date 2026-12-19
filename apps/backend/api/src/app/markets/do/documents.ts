@@ -46,6 +46,10 @@ export const DOCUMENT_TYPES: readonly MarketFiscalDocumentType[] = [
  * number of the right length that no taxpayer holds does not.
  */
 function buyerIsTaxpayer(document: DocumentToNumber): boolean {
+  // A document another state issued — a passport, a foreign tax number — is not an RNC or a cédula,
+  // whatever its digits happen to be (QA-04).
+  const issuedBy = document.buyer.documentCountry?.trim().toUpperCase();
+  if (issuedBy && issuedBy !== 'DO') return false;
   const digits = (document.buyer.taxId ?? '').replace(/\D/g, '');
   return (digits.length === 9 || digits.length === 11) && isValidDominicanTaxId(digits);
 }

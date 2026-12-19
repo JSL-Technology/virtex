@@ -116,6 +116,7 @@ import {
   TaxDeterminationAddress,
 } from '../localization/fiscal/tax-determination/tax-determination.types';
 import { Customer } from '../customers/entities/customer.entity';
+import { buyerSnapshotFrom, buyerSnapshotOf } from './buyer-snapshot';
 import { toIsoDate } from '../common/dates';
 import {
   TransitionPreview,
@@ -1133,9 +1134,8 @@ export class InvoicesService {
       invoiceNumber,
       fiscalAttributes: this.statedFiscalAttributes(organization?.country ?? null, dto.fiscalAttributes),
       customerId: customer.id,
-      customerName: customer.companyName,
-      customerAddress: customer.address ?? null,
-      customerTaxId: customer.taxId ?? null,
+      // The buyer with the kind of document their identifier is (QA-04), as one snapshot.
+      ...buyerSnapshotOf(customer),
       issueDate: dto.issueDate,
       dueDate: dto.dueDate,
       lineItems,
@@ -1659,9 +1659,7 @@ export class InvoicesService {
 
       Object.assign(existing, {
         customerId: rebuilt.customerId,
-        customerName: rebuilt.customerName,
-        customerAddress: rebuilt.customerAddress,
-        customerTaxId: rebuilt.customerTaxId,
+        ...buyerSnapshotFrom(rebuilt),
         issueDate: rebuilt.issueDate,
         dueDate: rebuilt.dueDate,
         lineItems: rebuilt.lineItems,
@@ -1888,9 +1886,7 @@ export class InvoicesService {
         // Issued where the invoice it corrects was issued.
         branchId: original.branchId,
         customerId: original.customerId,
-        customerName: original.customerName,
-        customerAddress: original.customerAddress,
-        customerTaxId: original.customerTaxId,
+        ...buyerSnapshotFrom(original),
         issueDate: today,
         dueDate: today,
         currencyCode: original.currencyCode,
@@ -2071,9 +2067,7 @@ export class InvoicesService {
         type: InvoiceType.DEBIT_NOTE,
         branchId: original.branchId,
         customerId: original.customerId,
-        customerName: original.customerName,
-        customerAddress: original.customerAddress,
-        customerTaxId: original.customerTaxId,
+        ...buyerSnapshotFrom(original),
         issueDate: today,
         dueDate: today,
         currencyCode: original.currencyCode,

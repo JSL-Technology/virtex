@@ -86,6 +86,11 @@ export interface DocumentToNumber {
     taxId: string | null;
     /** The identity document recorded for the buyer (`RNC`, `RUC`, `CUIT`), when recorded. */
     documentCode: string | null;
+    /**
+     * The country that issued that document, `XX` for a passport, when recorded (QA-04). A
+     * passport whose number happens to have an RNC's shape is still not an RNC.
+     */
+    documentCountry: string | null;
     countryCode: string | null;
     taxpayerKind: TaxpayerKindValue | null;
     /** The buyer's market-specific fiscal data (a VAT condition), where it is recorded. */

@@ -13,6 +13,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/locali
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { roundAmount, roundToCurrency } from '../../common/money';
 import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dto';
+import { CustomersService } from '../../customers/customers.service';
 
 /** What the screen offers for a document the authority rejected. */
 export interface InvoiceRejectionState {
@@ -55,6 +56,7 @@ export class InvoiceRejectionService {
     private readonly fiscalSubmissions: FiscalSubmissionService,
     private readonly posting: InvoicePostingService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly customers: CustomersService,
   ) {}
 
   /** Where the document stands with its rejection, and what may be done with it. */
@@ -95,8 +97,8 @@ export class InvoiceRejectionService {
         if (dto.documentType && dto.documentType.toUpperCase() !== submission.documentType) {
           throw new BadRequestError('invoices.rejection.replacement_type_fixed', { type: submission.documentType ?? '—' });
         }
-        this.applyBuyerCorrections(invoice, dto);
-        this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, invoice.customerTaxId ?? null);
+        await this.applyBuyerCorrections(invoice, dto, organizationId);
+        this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, invoice.customerTaxId ?? null, invoice.customerTaxIdCountry ?? null);
         const next = reusable
           ? { fiscalNumber: submission.fiscalNumber ?? null, expiresAt: submission.sequenceExpiresOn ?? null }
           : await this.rejections.redraw(manager, organizationId, submission.countryCode, submission.documentType as string, null, today);
@@ -117,10 +119,10 @@ export class InvoiceRejectionService {
         throw new BadRequestError('invoices.rejection.note_type_fixed');
       }
       const typeChanges = Boolean(requested && requested !== invoice.fiscalDocumentType);
-      this.applyBuyerCorrections(invoice, dto);
+      await this.applyBuyerCorrections(invoice, dto, organizationId);
 
       if (reusable && !typeChanges) {
-        this.rejections.assertBuyerQualifies(submission.countryCode, invoice.fiscalDocumentType ?? null, invoice.customerTaxId ?? null);
+        this.rejections.assertBuyerQualifies(submission.countryCode, invoice.fiscalDocumentType ?? null, invoice.customerTaxId ?? null, invoice.customerTaxIdCountry ?? null);
       } else {
         const previous = this.releasableNumber(invoice, submission, today);
         const { assignment } = await this.invoices.assignFiscalNumber(
@@ -307,8 +309,39 @@ export class InvoiceRejectionService {
     return submission.replacesFiscalNumber ? (submission.sequenceExpiresOn ?? null) : (invoice.fiscalNumberExpiresAt ?? null);
   }
 
-  private applyBuyerCorrections(invoice: Invoice, dto: ReissueRejectedDto): void {
-    if (dto.customerTaxId !== undefined) invoice.customerTaxId = dto.customerTaxId?.replace(/[\s-]+/g, '') || null;
+  /**
+   * The buyer as corrected. A corrected identifier is checked against the identity-document
+   * catalogue like a customer's, and stored with the kind of document it is (QA-04): a number
+   * stored without its kind would be sent by its shape, and a passport would go as an RNC again.
+   */
+  private async applyBuyerCorrections(invoice: Invoice, dto: ReissueRejectedDto, organizationId: string): Promise<void> {
+    if (dto.customerTaxId !== undefined) {
+      const taxId = dto.customerTaxId?.trim() || undefined;
+      const typed = dto.customerTaxIdType?.trim() || undefined;
+      let resolved;
+      try {
+        resolved = await this.customers.resolveIdentityDocument(
+          {
+            taxId,
+            identityDocumentTypeCode: typed,
+            identityDocumentCountry: dto.customerTaxIdCountry?.trim().toUpperCase() || undefined,
+          },
+          organizationId,
+        );
+      } catch (error) {
+        // With no kind named, the catalogue recognises only the company's own country's documents
+        // by their shape. A buyer the document named by a passport or a foreign tax number keeps
+        // that kind when the corrected number is none of those; the refusal is then that kind's.
+        if (typed || !taxId || !invoice.customerTaxIdType || !invoice.customerTaxIdCountry) throw error;
+        resolved = await this.customers.resolveIdentityDocument(
+          { taxId, identityDocumentTypeCode: invoice.customerTaxIdType, identityDocumentCountry: invoice.customerTaxIdCountry },
+          organizationId,
+        );
+      }
+      invoice.customerTaxId = resolved.taxId ?? null;
+      invoice.customerTaxIdType = resolved.taxId ? (resolved.identityDocumentTypeCode ?? null) : null;
+      invoice.customerTaxIdCountry = resolved.taxId ? (resolved.identityDocumentCountry ?? null) : null;
+    }
     if (dto.customerName !== undefined) invoice.customerName = dto.customerName.trim();
     if (dto.customerAddress !== undefined) invoice.customerAddress = dto.customerAddress?.trim() || null;
   }

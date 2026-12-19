@@ -4,6 +4,7 @@ import { EntityManager } from 'typeorm';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { adjustmentCodeFor } from '../../../markets';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
+import { BuyerIdentity, dgiiBuyerIdentification, dgiiCountryName } from './dgii-buyer';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
@@ -844,7 +845,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         numeroFacturaInterna: invoice.invoiceNumber,
       },
       comprador: {
-        rnc: taxIdDigits(invoice.customerTaxId ?? invoice.customer?.taxId),
+        // `RNCComprador` for a Dominican RNC or cédula, `IdentificadorExtranjero` for anything else,
+        // by the kind of document the invoice froze with the number (QA-04).
+        ...dgiiBuyerIdentification(buyerIdentityOf(invoice)),
+        // Where the buyer is, on the one type whose schema states it (the 46); the builder leaves it
+        // out of every other.
+        pais: dgiiCountryName(invoice.customerCountry ?? invoice.customer?.country) ?? undefined,
         razonSocial: invoice.customerName || invoice.customer?.companyName || undefined,
         direccion: invoice.customerAddress || undefined,
         // Where the buyer receives the comprobante, and whom to reach about it (I-04). The builder
@@ -1016,9 +1022,23 @@ function formasPago(invoice: Invoice): EcfFormaPago[] {
   return [{ forma: paymentFormCode(invoice.paymentMethod), monto: Number(invoice.total) || 0 }];
 }
 
-function taxIdDigits(value: string | null | undefined): string | undefined {
-  const digits = (value ?? '').replace(/\D/g, '');
-  return digits.length > 0 ? digits : undefined;
+/**
+ * The buyer's identifier and its kind, as the invoice froze them. A document drafted before the
+ * kind was frozen reads the customer's kind only while the customer still holds that number.
+ */
+function buyerIdentityOf(invoice: Invoice): BuyerIdentity {
+  const taxId = invoice.customerTaxId ?? invoice.customer?.taxId ?? null;
+  if (invoice.customerTaxIdType) {
+    return { taxId, documentType: invoice.customerTaxIdType, documentCountry: invoice.customerTaxIdCountry };
+  }
+  const customer = invoice.customer;
+  const sameNumber = !!customer && (!invoice.customerTaxId || invoice.customerTaxId === customer.taxId);
+  return {
+    taxId,
+    documentType: sameNumber ? customer?.identityDocumentTypeCode : null,
+    documentCountry: sameNumber ? customer?.identityDocumentCountry : null,
+    taxpayerType: customer?.taxpayerType ?? null,
+  };
 }
 
 /** `YYYY-MM-DD` (or an ISO datetime) as the DGII writes dates: `DD-MM-YYYY`. */

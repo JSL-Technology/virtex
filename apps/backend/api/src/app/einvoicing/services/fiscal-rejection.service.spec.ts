@@ -71,6 +71,12 @@ describe('FiscalRejectionService (audit 2026-12-12, N-02)', () => {
     expect(() => service.assertBuyerQualifies('DO', 'E31', '123')).toThrow();
     expect(() => service.assertBuyerQualifies('DO', 'E32', null)).not.toThrow();
   });
+
+  it('a foreign document never qualifies the buyer for a crédito fiscal, whatever its digits (QA-04)', () => {
+    expect(() => service.assertBuyerQualifies('DO', 'E31', '130456781', 'DO')).not.toThrow();
+    expect(() => service.assertBuyerQualifies('DO', 'E31', '130456781', 'XX')).toThrow();
+    expect(() => service.assertBuyerQualifies('DO', 'E46', 'X1234567', 'XX')).not.toThrow();
+  });
 });
 
 describe('secuenciaUtilizada, as the DGII writes it', () => {

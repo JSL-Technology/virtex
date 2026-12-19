@@ -161,7 +161,7 @@ function missingFields(sale: ReturnSalesRecord, types: ReadonlyMap<string, strin
   const modifiedType = sale.modifiedFiscalNumber ? typeOf(sale.modifiedFiscalNumber, null) : '';
   const identificationWaived =
     NOTE_TYPES.has(type) && CONSUMER_TYPES.has(modifiedType) && sale.netAmount < CONSUMER_INVOICE_THRESHOLD;
-  const taxId = digitsOnly(sale.counterpartyTaxId);
+  const taxId = identificationOf(sale).id;
   if (!identificationWaived && (!taxId || taxId === '00000000000')) fields.push(1);
   if (NOTE_TYPES.has(type) && !sale.modifiedFiscalNumber) fields.push(4);
   if (!incomeTypeDigit(sale.fiscalAttributes['tipoIngreso'])) fields.push(5);
@@ -176,11 +176,11 @@ function record607(sale: ReturnSalesRecord): string {
   // `missingFields` refused the file for a record without one; reaching here without it is a bug.
   const incomeType = incomeTypeDigit(sale.fiscalAttributes['tipoIngreso']);
   if (!incomeType) throw new Error(`607: ${sale.fiscalNumber} reached the file without an income type`);
-  const taxId = digitsOnly(sale.counterpartyTaxId);
+  const identification = identificationOf(sale);
   const withheld = sale.taxWithheld > 0 || sale.incomeTaxWithheld > 0;
   const boxes = [
-    taxId,
-    identificationType(taxId),
+    identification.id,
+    identification.type,
     sale.fiscalNumber,
     sale.modifiedFiscalNumber ?? '',
     incomeType,
@@ -213,6 +213,33 @@ function record607(sale: ReturnSalesRecord): string {
     throw new Error(`607 record has ${boxes.length} boxes; the format has ${FORMAT_607_BOXES.length}`);
   }
   return boxes.join('|');
+}
+
+/**
+ * Fields 1 and 2 of a 607 line: the buyer's identifier and its kind, `1` RNC, `2` cédula, `3`
+ * pasaporte (QA-04).
+ *
+ * The DGII's tool checks an RNC or a cédula as nine or eleven digits and takes any value for a
+ * pasaporte (`ValidarIdentificacion`, `EnumTipoIdentificacion.Pasaporte = 3`): type 3 is where a
+ * buyer without a Dominican document is filed, with their identifier as it is, letters included.
+ * Every identifier used to be stripped to its digits, so a passport `X1234567` was filed as
+ * `1234567`. The kind is the one the document froze with the number; a number recorded without it
+ * is read by its shape, and one with a letter is no RNC.
+ */
+function identificationOf(sale: ReturnSalesRecord): { id: string; type: string } {
+  const raw = (sale.counterpartyTaxId ?? '').trim();
+  if (!raw) return { id: '', type: '' };
+  const kind = sale.counterpartyDocumentType?.trim().toUpperCase() || null;
+  const issuedBy = sale.counterpartyDocumentCountry?.trim().toUpperCase() || null;
+  const foreign = kind && issuedBy ? issuedBy !== 'DO' : /[A-Za-z]/.test(raw);
+  if (foreign) {
+    const id = raw.toUpperCase().replace(/[^0-9A-ZÑ]/g, '');
+    return { id, type: id ? '3' : '' };
+  }
+  const digits = digitsOnly(raw);
+  if (kind === 'RNC') return { id: digits, type: '1' };
+  if (kind === 'CEDULA') return { id: digits, type: '2' };
+  return { id: digits, type: identificationType(digits) };
 }
 
 function refuse(messageKey: string, params: Record<string, string | number>): MarketReturnResult {

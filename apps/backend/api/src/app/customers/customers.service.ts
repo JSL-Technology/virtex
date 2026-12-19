@@ -72,10 +72,15 @@ export class CustomersService {
     await this.resolveIdentityDocument(dto, organizationId);
   }
 
-  private async resolveIdentityDocument(
-    dto: Partial<CreateCustomerDto>,
+  /**
+   * The identity document a party's identifier is, checked and in canonical form: what a customer
+   * record stores, and what a document correcting its buyer stores beside the number (QA-04).
+   * Throws the refusal the customer form shows.
+   */
+  async resolveIdentityDocument(
+    dto: Pick<Partial<CreateCustomerDto>, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'>,
     organizationId: string,
-  ): Promise<Partial<Customer>> {
+  ): Promise<Pick<Customer, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'>> {
     if (!dto.taxId?.trim()) {
       return { taxId: undefined, identityDocumentTypeCode: null, identityDocumentCountry: null };
     }

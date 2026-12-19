@@ -71,6 +71,14 @@ export class EcfValidatorService {
   private static readonly NO_SEQUENCE_EXPIRY = new Set(['32', '34']);
   /** Consumo: the buyer's RNC becomes mandatory above this amount. */
   private static readonly CONSUMO_BUYER_THRESHOLD = 250_000;
+  /**
+   * The types whose schema has `IdentificadorExtranjero` (XSD e-CF v1.0): a buyer with no Dominican
+   * RNC or cédula can be named only on these. The 31, the 41 and the 45 identify their buyer by RNC
+   * alone, and the 43 names none.
+   */
+  private static readonly FOREIGN_BUYER_TYPES = new Set(['32', '33', '34', '44', '46', '47']);
+  /** `AlfNum20Type`, the schema's type for `IdentificadorExtranjero`. */
+  private static readonly FOREIGN_ID_MAX_LENGTH = 20;
 
   /** Throws {@link EcfValidationError} when the document cannot be accepted. */
   assertValid(ctx: EcfBuildContext, declared: number | EcfDeclaredAmounts, itbisRatesInForce: readonly number[]): void {
@@ -171,16 +179,39 @@ export class EcfValidatorService {
 
     // ── Buyer ────────────────────────────────────────────────────────────────
     const buyerTaxId = ctx.comprador?.rnc ?? '';
+    // A buyer without a Dominican RNC or cédula, identified as the schema lets a foreigner be
+    // (Formato e-CF v1.0, notas 5, 7 y 8; QA-04). It identifies them only on a type whose schema has
+    // the element: on a 31 the builder had to drop it, and the comprobante left with no buyer.
+    const foreignId = buyerTaxId ? '' : (ctx.comprador?.identificadorExtranjero?.trim() ?? '');
+    const foreignAllowed = EcfValidatorService.FOREIGN_BUYER_TYPES.has(ctx.tipoECF);
+    if (foreignId && !foreignAllowed) {
+      issues.push({
+        field: 'IdentificadorExtranjero',
+        messageKey: 'einvoicing.do.foreign_buyer_not_on_type',
+        params: { type: ctx.tipoECF },
+      });
+    } else if (foreignId && Array.from(foreignId).length > EcfValidatorService.FOREIGN_ID_MAX_LENGTH) {
+      // Never cut: a shortened identifier names somebody else.
+      issues.push({
+        field: 'IdentificadorExtranjero',
+        messageKey: 'einvoicing.do.foreign_buyer_id_too_long',
+        params: { length: Array.from(foreignId).length, max: EcfValidatorService.FOREIGN_ID_MAX_LENGTH },
+      });
+    }
+    const buyerIdentified = !!buyerTaxId || (!!foreignId && foreignAllowed);
     // A note carries the buyer of the document it modifies, so it needs one unless that was a consumo.
     const modifiesConsumo = /^(E32|B02)/.test(ctx.modifica?.eNCFModificado ?? '');
     const noteNeedsBuyer = ['33', '34'].includes(ctx.tipoECF) && !modifiesConsumo;
     if (EcfValidatorService.REQUIRES_BUYER_TAX_ID.has(ctx.tipoECF) || noteNeedsBuyer) {
-      if (!buyerTaxId && !ctx.comprador?.identificadorExtranjero) {
-        issues.push({
-          field: 'RNCComprador',
-          messageKey: 'einvoicing.do.buyer_tax_id_required_for_type',
-          params: { type: ctx.tipoECF },
-        });
+      if (!buyerIdentified) {
+        // Already said, in the words that name the cause, where a foreign identifier is the reason.
+        if (!(foreignId && !foreignAllowed)) {
+          issues.push({
+            field: 'RNCComprador',
+            messageKey: 'einvoicing.do.buyer_tax_id_required_for_type',
+            params: { type: ctx.tipoECF },
+          });
+        }
       } else if (buyerTaxId && !this.isDominicanTaxId(buyerTaxId)) {
         issues.push({
           field: 'RNCComprador',
@@ -200,7 +231,8 @@ export class EcfValidatorService {
     if (
       ctx.tipoECF === '32' &&
       montoTotal >= EcfValidatorService.CONSUMO_BUYER_THRESHOLD &&
-      !buyerTaxId
+      // A foreign buyer is identified by `IdentificadorExtranjero` on a 32 too (nota 7).
+      !buyerIdentified
     ) {
       issues.push({
         field: 'RNCComprador',
@@ -214,8 +246,10 @@ export class EcfValidatorService {
         },
       });
     }
-    // Exports must be billed to a party outside the country.
-    if (ctx.tipoECF === '46' && !ctx.comprador?.identificadorExtranjero && !buyerTaxId) {
+    // An export names its buyer. The e-CF's own rule is conditional (an RNC for a free zone's
+    // transfer to a resident, a foreign identifier for one to a non-resident, notas 6 y 9), but the
+    // 607 refuses a sale with an empty field 1, so a 46 issued without one could never be filed.
+    if (ctx.tipoECF === '46' && !buyerIdentified) {
       issues.push({
         field: 'IdentificadorExtranjero',
         messageKey: 'einvoicing.do.export_document_requires_foreign_buyer_identified',

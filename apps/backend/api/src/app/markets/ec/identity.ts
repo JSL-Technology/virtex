@@ -128,5 +128,5 @@ export const identity: MarketIdentity = {
       example: '12345',
     },
   ],
-  supranationalRegimeCodes: { PASSPORT: { sri: '06' } },
+  supranationalRegimeCodes: { PASSPORT: { sri: '06' }, FOREIGN_TAX_ID: { sri: '08' } },
 };

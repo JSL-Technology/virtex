@@ -20,6 +20,7 @@ import {
 } from '../../organizations/contracts/fiscal-identity.contract';
 import { DEFAULT_FISCAL_TIME_ZONE, fiscalDate } from '../../shared/fiscal-clock';
 import { Invoice } from '../entities/invoice.entity';
+import type { Customer } from '../../customers/entities/customer.entity';
 import {
   FiscalAdapter,
   FiscalAssignmentContext,
@@ -241,7 +242,10 @@ export class MarketFiscalAdapter implements FiscalAdapter {
   private assertBuyerQualifies(type: MarketFiscalDocumentType, document: DocumentToNumber): void {
     if (!type.requiresBuyerTaxId) return;
     const taxId = (document.buyer.taxId ?? '').replace(/\s+/g, '');
-    if (!validateTaxId(this.market.code, taxId)) {
+    // A document of another state never qualifies the buyer for this market's tax credit, even when
+    // its number has the shape of a domestic one (QA-04).
+    const foreign = !!document.buyer.documentCountry && document.buyer.documentCountry.toUpperCase() !== this.market.code;
+    if (foreign || !validateTaxId(this.market.code, taxId)) {
       throw new BadRequestError('invoices.document_type_requires_buyer_tax_id', { type: type.code });
     }
   }
@@ -260,8 +264,10 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       emissionKind: context.emissionKind ?? null,
       buyer: {
         taxId: (invoice.customerTaxId ?? customer?.taxId ?? '').trim() || null,
-        documentCode: customer?.identityDocumentTypeCode ?? null,
-        countryCode: customer?.country ?? null,
+        // The kind of document the identifier is, as the document froze it with the number
+        // (QA-04); the customer's, for a document drafted before the kind was frozen.
+        ...buyerDocumentOf(invoice, customer),
+        countryCode: invoice.customerCountry ?? customer?.country ?? null,
         taxpayerKind: !customer?.taxpayerType ? null : customer.taxpayerType === TaxpayerType.INDIVIDUAL ? 'individual' : 'company',
         // A buyer's market-specific fiscal data (a VAT condition) is not recorded on the customer yet.
         fiscalAttributes: null,
@@ -320,4 +326,22 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       series: drawn.series,
     };
   }
+}
+
+/**
+ * The buyer's document kind: frozen on the document beside its number, or, on a document drafted
+ * before it was, the customer's while the customer still holds that number. Never the kind of a
+ * number the customer no longer has.
+ */
+function buyerDocumentOf(
+  invoice: Pick<Invoice, 'customerTaxId' | 'customerTaxIdType' | 'customerTaxIdCountry'>,
+  customer: Pick<Customer, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'> | null | undefined,
+): { documentCode: string | null; documentCountry: string | null } {
+  if (invoice.customerTaxIdType) {
+    return { documentCode: invoice.customerTaxIdType, documentCountry: invoice.customerTaxIdCountry ?? null };
+  }
+  const sameNumber = !invoice.customerTaxId || invoice.customerTaxId === customer?.taxId;
+  return sameNumber
+    ? { documentCode: customer?.identityDocumentTypeCode ?? null, documentCountry: customer?.identityDocumentCountry ?? null }
+    : { documentCode: null, documentCountry: null };
 }

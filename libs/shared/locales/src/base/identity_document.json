@@ -6,6 +6,11 @@
     "en": "Passport",
     "pt": "Passaporte"
   },
+  "identity_document.foreign_tax_id": {
+    "es": "Identificador fiscal extranjero",
+    "en": "Foreign tax ID",
+    "pt": "Identificação fiscal estrangeira"
+  },
 
   "identity_document.do.cedula": {
     "es": "Cédula de identidad y electoral",

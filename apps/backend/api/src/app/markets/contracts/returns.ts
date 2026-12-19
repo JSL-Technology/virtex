@@ -91,6 +91,13 @@ export interface ReturnSalesRecord {
   /** Who it was issued to, as recorded on the document itself. */
   counterpartyTaxId: string | null;
   counterpartyName: string | null;
+  /**
+   * Which document `counterpartyTaxId` is, as the document froze it beside the number (QA-04): the
+   * identity-document catalogue's code and the country that issued it (`XX` for a passport). Null
+   * where it was never recorded; a generator then reads the number by its shape.
+   */
+  counterpartyDocumentType: string | null;
+  counterpartyDocumentCountry: string | null;
   /** The number of the document this one modifies, where it modifies one. */
   modifiedFiscalNumber: string | null;
   /** What was invoiced before tax, net of discounts. */

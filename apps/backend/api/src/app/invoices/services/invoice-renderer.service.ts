@@ -270,12 +270,14 @@ export class InvoiceRendererService implements OnModuleDestroy {
     // not from the issuer's profile — a Dominican tenant invoicing a Colombian customer must print
     // "NIT", not "Cédula" (M-07). A customer with no recorded type falls back to a neutral,
     // translated label rather than the English literal `'ID'` the template used to embed.
-    const customerDoc = invoice.customer?.identityDocumentTypeCode
-      ? findIdentityDocumentSpec(
-          invoice.customer.identityDocumentCountry ?? issuerCountry,
-          invoice.customer.identityDocumentTypeCode,
-        )
-      : null;
+    // The kind is the one the document froze with the number it prints (QA-04); the customer's only
+    // for a document drafted before it was, and only while the customer still holds that number.
+    const frozenKind = invoice.customerTaxIdType
+      ? { code: invoice.customerTaxIdType, country: invoice.customerTaxIdCountry ?? issuerCountry }
+      : invoice.customer?.identityDocumentTypeCode && (!invoice.customerTaxId || invoice.customerTaxId === invoice.customer.taxId)
+        ? { code: invoice.customer.identityDocumentTypeCode, country: invoice.customer.identityDocumentCountry ?? issuerCountry }
+        : null;
+    const customerDoc = frozenKind ? findIdentityDocumentSpec(frozenKind.country, frozenKind.code) : null;
 
     const format = (value: number): string =>
       withNumberSymbols(
