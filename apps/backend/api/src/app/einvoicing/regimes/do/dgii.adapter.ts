@@ -14,6 +14,7 @@ import { DgiiDocumentEventsService } from './dgii-document-events.service';
 import { DgiiCredentialsRefusedError, isDuplicateSubmission } from './dgii-error-message';
 import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService } from './dgii-transport.service';
 import { DgiiTransportError, deliveryOf } from './dgii-delivery';
+import { DgiiSession, DgiiSessionRefusedError } from './dgii-session';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import { EcfSignerService } from './ecf-signer.service';
 import { EcfValidationError, EcfValidatorService } from './ecf-validator.service';
@@ -244,14 +245,17 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    *
    * The order is fixed, and each step only ever moves towards certainty:
    *
-   *  1. A token. Failing to get one sends nothing (`NOT_DELIVERED`): the document is owed.
+   *  1. A token. Failing to get one sends nothing (`NOT_DELIVERED`): the document is owed. Every
+   *     request below goes through one `DgiiSession`: a token the DGII refuses (401) is renewed and
+   *     the request made again, and a 401 is never read as the DGII being down (QA-19).
    *  2. If an earlier transmission may have reached the DGII (`priorDelivery`), reconcile first:
    *     adopt what the DGII holds for the e-NCF, send only on its conclusive «nothing», and answer
    *     `UNKNOWN` when it cannot be asked — never send blind. Where the environment publishes no
    *     lookup (certification), an uncertain document waits for a person unless one already
    *     authorized resending it.
    *  3. Send. A failure that certainly never reached the DGII is a contingency; any other failure is
-   *     `UNKNOWN`. A «duplicate» answer is reconciled, never recorded as a rejection.
+   *     `UNKNOWN`. A «duplicate» answer is reconciled, never recorded as a rejection. A token refused
+   *     again right after its renewal is `NOT_CONFIGURED`: the DGII answers, so it is no contingency.
    */
   async transmit(
     document: SealedFiscalDocument,
@@ -260,9 +264,9 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     const organization = await this.organizationOf(context);
     const eNcf = context.invoice.fiscalNumber as string;
     const certificate = await this.loadCertificate(context);
-    let token: string;
+    const session = new DgiiSession(this.auth, context.organizationId, certificate);
     try {
-      token = await this.auth.getToken(context.organizationId, certificate);
+      await session.current();
     } catch (error) {
       // Nothing about the document left this process: it is owed, not uncertain.
       return this.notSent(error, eNcf, { step: 'autenticacion' });
@@ -275,21 +279,21 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       !context.replaces &&
       EcfXmlBuilderService.isConsumoSummary(this.typeOf(context.invoice), Number(tagOf(document.payload, 'MontoTotal')))
     ) {
-      return this.transmitConsumoSummary(document, context, organization, certificate, token, rncEmisor, eNcf);
+      return this.transmitConsumoSummary(document, context, organization, certificate, session, rncEmisor, eNcf);
     }
 
-    const reconciled = await this.reconcile(context, token, rncEmisor, eNcf);
+    const reconciled = await this.reconcile(context, session, rncEmisor, eNcf);
     if (reconciled.decided) return reconciled.decided;
 
     let result: Awaited<ReturnType<DgiiTransportService['sendEcf']>>;
     try {
-      result = await this.transport.sendEcf(context.organizationId, token, document.payload, rncEmisor, eNcf);
+      result = await session.call((token) => this.transport.sendEcf(context.organizationId, token, document.payload, rncEmisor, eNcf));
     } catch (error) {
       return this.sendFailed(error, eNcf, reconciled.evidence);
     }
     const mensajes = result.mensajes ?? [];
     if (dgiiVerdict(result.estado) === 'REJECTED' && isDuplicateSubmission(mensajes)) {
-      return this.afterDuplicate(context, token, rncEmisor, eNcf, mensajes, result.raw, reconciled.evidence);
+      return this.afterDuplicate(context, session, rncEmisor, eNcf, mensajes, result.raw, reconciled.evidence);
     }
     return {
       status: dgiiVerdict(result.estado),
@@ -324,14 +328,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     context: FiscalRegimeContext,
     organization: Organization,
     certificate: LoadedCertificate,
-    token: string,
+    session: DgiiSession,
     rncEmisor: string,
     eNcf: string,
   ): Promise<FiscalTransmissionResult> {
     const securityCode = document.documentKey ?? this.signer.securityCode(document.payload);
     let evidence: Record<string, unknown> = {};
     if (this.possiblyDelivered(context)) {
-      const known = await this.askConsumoSummary(context, token, rncEmisor, eNcf, securityCode);
+      const known = await this.askConsumoSummary(context, session, rncEmisor, eNcf, securityCode);
       if (known.decided) return known.decided;
       evidence = known.evidence;
     }
@@ -355,14 +359,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
     let result: Awaited<ReturnType<DgiiTransportService['sendConsumoSummary']>>;
     try {
-      result = await this.transport.sendConsumoSummary(context.organizationId, token, signed, rncEmisor, eNcf);
+      result = await session.call((token) => this.transport.sendConsumoSummary(context.organizationId, token, signed, rncEmisor, eNcf));
     } catch (error) {
       return this.sendFailed(error, eNcf, evidence);
     }
     const mensajes = result.mensajes ?? [];
     if (dgiiVerdict(result.estado) === 'REJECTED' && isDuplicateSubmission(mensajes)) {
       // The DGII holds a summary for this e-NCF already: ask it which, by this document's code.
-      const known = await this.askConsumoSummary(context, token, rncEmisor, eNcf, securityCode);
+      const known = await this.askConsumoSummary(context, session, rncEmisor, eNcf, securityCode);
       if (known.decided && known.decided.status !== 'UNKNOWN') return known.decided;
       return this.unknown(eNcf, 'einvoicing.do.duplicate_without_original', {
         requiresReview: true,
@@ -390,16 +394,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    */
   private async askConsumoSummary(
     context: FiscalRegimeContext,
-    token: string,
+    session: DgiiSession,
     rncEmisor: string,
     eNcf: string,
     securityCode: string,
   ): Promise<{ decided?: FiscalTransmissionResult; evidence: Record<string, unknown> }> {
     let status: Awaited<ReturnType<DgiiTransportService['queryConsumoSummary']>>;
     try {
-      status = await this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode);
+      status = await session.call((token) => this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode));
     } catch (error) {
-      if (error instanceof DgiiCredentialsRefusedError) return { decided: this.notSent(error, eNcf, { step: 'consultarfce' }), evidence: {} };
+      if (error instanceof DgiiCredentialsRefusedError || error instanceof DgiiSessionRefusedError) {
+        return { decided: this.notSent(error, eNcf, { step: 'consultarfce' }), evidence: {} };
+      }
       const evidence = { lookup: { service: 'consultarfce', answered: false, error: describeFailure(error) } };
       this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya tiene el resumen; no se retransmite a ciegas.`);
       return { decided: this.unknown(eNcf, 'einvoicing.do.lookup_failed', { evidence, delivery: FiscalDelivery.NOT_DELIVERED }), evidence };
@@ -433,12 +439,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
   private async consumoSummaryVerdict(
     context: FiscalRegimeContext,
-    token: string,
+    session: DgiiSession,
     rncEmisor: string,
     eNcf: string,
     securityCode: string,
   ): Promise<FiscalTransmissionResult> {
-    const status = await this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode);
+    const status = await session.call((token) => this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode));
     return {
       status: dgiiVerdict(status.estado),
       trackingId: null,
@@ -455,39 +461,41 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    */
   async verifyReceived(organizationId: string, manager: EntityManager, query: ReceivedDocumentQuery): Promise<ReceivedDocumentVerdict> {
     const certificate = await this.loadCertificate({ organizationId, manager } as FiscalRegimeContext);
-    const token = await this.auth.getToken(organizationId, certificate);
+    const session = new DgiiSession(this.auth, organizationId, certificate);
     let securityCode: string | null = null;
     try {
       securityCode = this.signer.securityCode(query.payload);
     } catch {
       securityCode = null;
     }
-    const answer = await this.transport.queryEcfValidity(organizationId, token, {
-      rncEmisor: query.issuerTaxId,
-      eNcf: query.documentNumber,
-      rncComprador: query.buyerTaxId ?? null,
-      securityCode,
-    });
+    const answer = await session.call((token) =>
+      this.transport.queryEcfValidity(organizationId, token, {
+        rncEmisor: query.issuerTaxId,
+        eNcf: query.documentNumber,
+        rncComprador: query.buyerTaxId ?? null,
+        securityCode,
+      }),
+    );
     return { status: receivedVerdict(answer.codigo, answer.estado), total: answer.montoTotal, raw: answer.raw };
   }
 
   /** Ask the DGII for the verdict of a comprobante it received. */
   async checkStatus(trackingId: string, context: FiscalRegimeContext): Promise<FiscalTransmissionResult> {
     const certificate = await this.loadCertificate(context);
-    const token = await this.auth.getToken(context.organizationId, certificate);
+    const session = new DgiiSession(this.auth, context.organizationId, certificate);
     // A summary has no trackId: the outbox hands over the código de seguridad, and the question goes
     // to `consultarfce` instead of `consultaresultado`.
     if (await this.isConsumoSummary(context)) {
       const organization = await this.organizationOf(context);
       return this.consumoSummaryVerdict(
         context,
-        token,
+        session,
         (organization.taxId ?? '').replace(/\D/g, ''),
         context.invoice.fiscalNumber as string,
         trackingId,
       );
     }
-    const status = await this.transport.queryStatus(context.organizationId, token, trackingId);
+    const status = await session.call((token) => this.transport.queryStatus(context.organizationId, token, trackingId));
     // A handle the DGII does not know is not a rejection of the document: it goes to a person, who
     // may have recorded the wrong one (audit 2026-12-13, H-02).
     if (dgiiVerdict(status.estado) === 'PENDING' && NOT_FOUND_TEXT.test([status.estado ?? '', ...(status.mensajes ?? [])].join(' '))) {
@@ -551,16 +559,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    */
   private async reconcile(
     context: FiscalRegimeContext,
-    token: string,
+    session: DgiiSession,
     taxId: string,
     eNcf: string,
   ): Promise<{ decided?: FiscalTransmissionResult; evidence: Record<string, unknown> }> {
     if (!this.possiblyDelivered(context)) return { evidence: { priorDelivery: context.priorDelivery ?? 'NONE' } };
     let entries: Awaited<ReturnType<DgiiTransportService['queryTrackIds']>>;
     try {
-      entries = await this.transport.queryTrackIds(context.organizationId, token, taxId.replace(/\D/g, ''), eNcf);
+      entries = await session.call((token) => this.transport.queryTrackIds(context.organizationId, token, taxId.replace(/\D/g, ''), eNcf));
     } catch (error) {
-      if (error instanceof DgiiCredentialsRefusedError) return { decided: this.notSent(error, eNcf, { step: 'consultatrackids' }), evidence: {} };
+      if (error instanceof DgiiCredentialsRefusedError || error instanceof DgiiSessionRefusedError) {
+        return { decided: this.notSent(error, eNcf, { step: 'consultatrackids' }), evidence: {} };
+      }
       this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya lo tiene; no se retransmite a ciegas.`);
       const evidence = { lookup: { service: 'consultatrackids', answered: false, error: describeFailure(error) } };
       return { decided: this.unknown(eNcf, 'einvoicing.do.lookup_failed', { evidence, delivery: FiscalDelivery.NOT_DELIVERED }), evidence };
@@ -614,7 +624,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    */
   private async afterDuplicate(
     context: FiscalRegimeContext,
-    token: string,
+    session: DgiiSession,
     taxId: string,
     eNcf: string,
     mensajes: string[],
@@ -622,7 +632,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     before: Record<string, unknown>,
   ): Promise<FiscalTransmissionResult> {
     this.logger.warn(`e-CF ${eNcf}: la DGII respondió «duplicado»; se concilia en lugar de registrar un rechazo.`);
-    const lookup = await this.reconcile({ ...context, priorDelivery: 'POSSIBLY_DELIVERED', retransmissionAuthorized: false }, token, taxId, eNcf);
+    const lookup = await this.reconcile({ ...context, priorDelivery: 'POSSIBLY_DELIVERED', retransmissionAuthorized: false }, session, taxId, eNcf);
     if (lookup.decided && lookup.decided.status !== 'UNKNOWN') {
       return { ...lookup.decided, messages: [...mensajes, ...lookup.decided.messages], delivery: FiscalDelivery.DELIVERED };
     }
@@ -637,7 +647,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
   /** The send itself failed: a contingency if it certainly never arrived, `UNKNOWN` otherwise. */
   private sendFailed(error: unknown, eNcf: string, evidence: Record<string, unknown>): FiscalTransmissionResult {
-    if (error instanceof DgiiCredentialsRefusedError) return this.notSent(error, eNcf, { step: 'recepcion' });
+    if (error instanceof DgiiCredentialsRefusedError || error instanceof DgiiSessionRefusedError) return this.notSent(error, eNcf, { ...evidence, step: 'recepcion' });
     const delivery = deliveryOf(error);
     if (delivery === FiscalDelivery.NOT_DELIVERED) return this.notSent(error, eNcf, { ...evidence, step: 'recepcion' });
     return this.unknown(eNcf, 'einvoicing.do.send_outcome_unknown', {
@@ -687,6 +697,19 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         credentialsRefused: true,
         delivery: FiscalDelivery.NOT_DELIVERED,
         evidence,
+      };
+    }
+    if (error instanceof DgiiSessionRefusedError) {
+      // The DGII answered, twice, and refused a token it had just issued: not an outage to wait
+      // out as a contingency (QA-19), a configuration for a person to look at.
+      this.logger.warn({ event: 'dgii_session_refused' }, `e-CF ${eNcf}: la DGII rechazó una sesión recién emitida — ${error.detail}`);
+      return {
+        status: 'NOT_CONFIGURED',
+        messages: [error.messageKey],
+        raw: null,
+        delivery: FiscalDelivery.NOT_DELIVERED,
+        httpStatus: 401,
+        evidence: { ...evidence, error: describeFailure(error) },
       };
     }
     const message = error instanceof ServiceUnavailableException ? error.message : (error as Error)?.message ?? String(error);

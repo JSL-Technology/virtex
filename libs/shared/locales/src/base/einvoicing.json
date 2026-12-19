@@ -1104,6 +1104,11 @@
     "en": "The tax authority refused the authentication session. It is renewed and the document is retried automatically.",
     "pt": "A autoridade fiscal recusou a sessão de autenticação. Ela é renovada e o documento é reenviado automaticamente."
   },
+  "einvoicing.transport.authority_session_refused": {
+    "es": "La autoridad fiscal rechazó dos veces la sesión de autenticación, también la que acababa de emitir. No es una caída: revisa que el ambiente de autenticación y el de envío sean el mismo (pruebas, certificación o producción). El documento no se envió y se reintenta cada hora.",
+    "en": "The tax authority refused the authentication session twice, including the one it had just issued. This is not an outage: check that authentication and submission use the same environment (test, certification or production). The document was not sent and is retried every hour.",
+    "pt": "A autoridade fiscal recusou a sessão de autenticação duas vezes, inclusive a que acabara de emitir. Não é uma indisponibilidade: verifique se a autenticação e o envio usam o mesmo ambiente (testes, certificação ou produção). O documento não foi enviado e é reenviado a cada hora."
+  },
   "einvoicing.transport.authority_unreachable": {
     "es": "No se pudo contactar a la autoridad fiscal. El documento queda pendiente y se reintenta automáticamente.",
     "en": "The tax authority could not be reached. The document is left pending and is retried automatically.",
