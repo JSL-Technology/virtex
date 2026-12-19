@@ -302,8 +302,10 @@ describe('the DGII regime, as an adapter', () => {
     const { adapter, context } = build({
       certificate: { id: 'cert-1', isActive: true, notAfter: new Date('2020-01-01') } as Partial<SigningCertificate>,
     });
+    // Midnight UTC on 1 January is still 31 December in Santo Domingo: the day the company lived (QA-26).
     await expect(adapter.loadCertificate(context)).rejects.toMatchObject({
       messageKey: 'einvoicing.certificate.expired',
+      params: { expiredOn: '2019-12-31' },
     });
   });
 

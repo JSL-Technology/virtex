@@ -36,6 +36,8 @@ import {
 } from './dgii-catalogues';
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
+import { certificateExpiredError } from '../../services/certificate-inspector';
+import { organizationTimeZoneOf } from '../../../organizations/contracts/fiscal-today.contract';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { roundAmount, toCents } from '../../../common/money';
 import {
@@ -184,9 +186,9 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     });
     if (!stored) throw new RegimeNotConfigured(this.regime, 'tu certificado digital de la DGII');
     if (stored.notAfter && stored.notAfter.getTime() < Date.now()) {
-      throw new BadRequestError('einvoicing.certificate.expired', {
-        expiredOn: stored.notAfter.toISOString().split('T')[0],
-      });
+      // Dated in the company's calendar, read only on this path: a valid certificate costs no query.
+      const timeZone = await organizationTimeZoneOf(context.manager, context.organizationId);
+      throw certificateExpiredError(stored.notAfter, { country: this.countryCode, timeZone });
     }
     return this.vault.load(stored);
   }

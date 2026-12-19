@@ -13,6 +13,7 @@ import { counterpartyVerdictCodeFor, isElectronicDocumentType, knownMarket } fro
 import { certificatePolicyFor } from '../../contracts/certificate-policy';
 import { FiscalRangeService } from '../../services/fiscal-range.service';
 import { CertificateVaultService } from '../../services/certificate-vault.service';
+import { assertCertificateNotExpired } from '../../services/certificate-inspector';
 import { EcfSignerService } from './ecf-signer.service';
 import { DgiiEventXmlBuilder, VoidedSequenceRange } from './dgii-event-xml.builder';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
@@ -319,11 +320,7 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
     if (!cert) {
       throw new BadRequestError('einvoicing.certificate.none_active', { authority: 'DGII' });
     }
-    if (cert.notAfter && cert.notAfter.getTime() < Date.now()) {
-      throw new BadRequestError('einvoicing.certificate.expired', {
-        expiredOn: cert.notAfter.toISOString().split('T')[0],
-      });
-    }
+    assertCertificateNotExpired(cert.notAfter, { country: org.country ?? this.countryCode, timeZone: org.timezone });
     return { loaded: await this.vault.load(cert), taxId: digitsOf(org.taxId as string) };
   }
 
