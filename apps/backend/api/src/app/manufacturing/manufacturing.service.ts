@@ -24,7 +24,11 @@ import { roundAmount } from '../common/money';
 import { ProductionStockPort } from '../inventory/contracts/production-stock.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
-const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
+/**
+ * Six decimals, the scale of component quantities (`numeric(18,6)`), rounded as `common/money`
+ * rounds every figure: half away from zero, on the decimal the double meant (A-01).
+ */
+const round6 = (value: number): number => roundAmount(value, 6);
 
 /** Released to the floor: output may be reported against it. */
 const ON_THE_FLOOR: ReadonlyArray<ProductionStatus> = [ProductionStatus.RELEASED, ProductionStatus.IN_PROGRESS];

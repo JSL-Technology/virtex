@@ -16,7 +16,11 @@ import {
 import { BadRequestError } from '../i18n/localized.exception';
 import { roundAmount } from '../common/money';
 
-const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
+/**
+ * Six decimals, the scale of stock quantities and unit costs (`numeric(18,6)`), rounded as
+ * `common/money` rounds every figure: half away from zero, on the decimal the double meant (A-01).
+ */
+const round6 = (value: number): number => roundAmount(value, 6);
 
 /** What the kardex lines of a run say produced them. */
 export const PRODUCTION_REPORT_SOURCE = 'production_report';

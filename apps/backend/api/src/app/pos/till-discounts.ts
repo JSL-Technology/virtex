@@ -21,7 +21,12 @@ export function exceedsCashierDiscountLimit(discount: number, gross: number, lim
   return discountCents > allowanceCents;
 }
 
-/** A limit in basis points as the percentage a person reads: 1000 → 10, 1250 → 12.5. */
+/**
+ * A limit in basis points as the percentage a person reads: 1000 → 10, 1250 → 12.5.
+ *
+ * The limit is a whole number of basis points (an integer column with a 0–10000 check), so the
+ * percentage has at most two decimals and nothing here rounds.
+ */
 export function bpsAsPercent(bps: number): number {
-  return Math.round(bps) / 100;
+  return bps / 100;
 }
