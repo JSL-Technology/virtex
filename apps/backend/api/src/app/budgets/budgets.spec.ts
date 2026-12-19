@@ -20,6 +20,7 @@ import { JournalEntriesService } from '../journal-entries/journal-entries.servic
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { Budget } from './entities/budget.entity';
 import { BudgetLine } from './entities/budget-line.entity';
@@ -98,7 +99,7 @@ describeWithDb('budget control', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      new AuditTrailService(db.uow.getRepository(AuditLog)),
+      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
       testExchangeRateResolver(db.uow),
       registry,
     );

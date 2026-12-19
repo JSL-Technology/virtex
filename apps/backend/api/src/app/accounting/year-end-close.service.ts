@@ -14,8 +14,7 @@ import {
   AccountingPeriod,
   PeriodStatus,
 } from './entities/accounting-period.entity';
-import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { addMonthsIso, monthsBetween, nextDay, previousDay, toIsoDate } from '../common/dates';
 import { allowPostingsThrough } from './period-status';
@@ -56,7 +55,7 @@ export class YearEndCloseService {
 
   constructor(
     private readonly db: TenantUnitOfWork,
-    private readonly auditTrailService: AuditTrailService,
+    private readonly changeAudit: ChangeAuditPort,
     private readonly resultTransfer: ResultTransferService,
     private readonly journalEntriesService: JournalEntriesService,
   ) {}
@@ -214,20 +213,20 @@ export class YearEndCloseService {
 
       await this.openNextFiscalYear(manager, fiscalYear, organizationId);
 
-      await this.auditTrailService.recordWithManager(manager, {
+      await this.changeAudit.recordChangesWithin(manager, [{
         userId: actorUserId,
         organizationId,
         entity: 'fiscal_years',
         entityId: fiscalYear.id,
-        actionType: ActionType.UPDATE,
-        newValue: {
+        action: 'UPDATE',
+        after: {
           status: FiscalYearStatus.CLOSED,
           event: 'fiscal-year-closed',
           periodsClosed: periodsInYear.length,
           closingJournalEntryId: fiscalYear.closingJournalEntryId,
         },
-        previousValue: { status: FiscalYearStatus.OPEN },
-      });
+        before: { status: FiscalYearStatus.OPEN },
+      }]);
 
       this.logger.log(
         `Año fiscal ${toIsoDate(fiscalYear.startDate)} – ${toIsoDate(fiscalYear.endDate)} cerrado.`,
@@ -325,20 +324,20 @@ export class YearEndCloseService {
       fiscalYear.closingJournalEntryId = null;
       const reopened = await manager.save(fiscalYear);
 
-      await this.auditTrailService.recordWithManager(manager, {
+      await this.changeAudit.recordChangesWithin(manager, [{
         userId: actorUserId,
         organizationId,
         entity: 'fiscal_years',
         entityId: fiscalYear.id,
-        actionType: ActionType.UPDATE,
-        newValue: {
+        action: 'UPDATE',
+        after: {
           status: FiscalYearStatus.OPEN,
           event: 'fiscal-year-reopened',
           reason: dto.reason,
           reversedEntries: closingEntries.length,
         },
-        previousValue: { status: FiscalYearStatus.CLOSED },
-      });
+        before: { status: FiscalYearStatus.CLOSED },
+      }]);
 
       this.logger.log(
         `Año fiscal ${toIsoDate(fiscalYear.startDate)} – ${toIsoDate(fiscalYear.endDate)} reabierto. Razón: ${dto.reason}`,

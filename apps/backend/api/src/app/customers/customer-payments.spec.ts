@@ -24,6 +24,7 @@ import { JournalEntryAttachment } from '../journal-entries/entities/journal-entr
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
@@ -97,7 +98,7 @@ describeWithDb('customer collections', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       numbering,
-      audit,
+      new ChangeAuditAdapter(audit),
       testExchangeRateResolver(db.uow),
     );
 

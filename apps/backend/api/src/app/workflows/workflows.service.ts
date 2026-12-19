@@ -17,8 +17,7 @@ import {
   InternalServerError,
   NotFoundError,
 } from '../i18n/localized.exception';
-import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { toMinorUnits } from '../common/money';
 import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from './events/approval.events';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
@@ -70,7 +69,7 @@ export class WorkflowsService {
     @InjectTenantRepository(ApprovalRequest)
     private readonly requestRepository: Repository<ApprovalRequest>,
     private readonly handlers: ApprovalHandlerRegistry,
-    private readonly auditTrail: AuditTrailService,
+    private readonly changeAudit: ChangeAuditPort,
     private readonly db: TenantUnitOfWork,
     /** Optional so the flow runs without listeners (unit tests); nothing depends on being heard. */
     @Optional() private readonly events?: EventEmitter2,
@@ -211,20 +210,21 @@ export class WorkflowsService {
     });
     const saved = await em.save(request);
 
-    await this.auditTrail.recordWithManager(em, {
+    await this.changeAudit.recordChangesWithin(em, [{
       userId: requestedByUserId,
       organizationId,
       entity: 'approval_requests',
       entityId: saved.id,
-      actionType: ActionType.CREATE,
-      newValue: {
+      action: 'CREATE',
+      after: {
         event: 'approval-requested',
         documentType,
         documentId,
         amount,
         steps: chain.map((step) => step.order),
       },
-    });
+      before: null,
+    }]);
 
     return saved;
   }
@@ -511,19 +511,20 @@ export class WorkflowsService {
     event: string,
     detail: Record<string, unknown>,
   ): Promise<void> {
-    await this.auditTrail.recordWithManager(manager, {
+    await this.changeAudit.recordChangesWithin(manager, [{
       userId: actor.userId,
       organizationId: request.organizationId,
       entity: 'approval_requests',
       entityId: request.id,
-      actionType: ActionType.UPDATE,
-      newValue: {
+      action: 'UPDATE',
+      after: {
         event,
         status: request.status,
         documentType: request.documentType,
         documentId: request.documentId,
         ...detail,
       },
-    });
+      before: null,
+    }]);
   }
 }

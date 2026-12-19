@@ -1,7 +1,6 @@
 import { FinancialAuditSubscriber } from './financial-audit.subscriber';
 import { runInTenantContext } from '../shared/tenancy/tenant-context';
-import { Invoice } from '../invoices/entities/invoice.entity';
-import { Role } from '../roles/entities/role.entity';
+import { Audited } from './audited.decorator';
 import { AuditLog } from './entities/audit-log.entity';
 import { APPEND_WITHOUT_COMPANY_SQL } from './audit.service';
 
@@ -11,9 +10,16 @@ import { APPEND_WITHOUT_COMPANY_SQL } from './audit.service';
  * interceptor puts in the request's context.
  */
 describe('FinancialAuditSubscriber — author and content of the trail', () => {
-  // The entity's own class decides whether it is audited (AUDIT-009): the real ones, so a change
-  // to their declarations is a change to what this suite sees.
-  const targets: Record<string, unknown> = { invoices: Invoice, roles: Role, ai_messages: class NotDeclared {} };
+  // The entity's own class decides whether it is audited (AUDIT-009). What this suite checks is the
+  // row the subscriber writes for an audited class — its author and its content — so the classes
+  // are its own, declared as an entity declares itself; which real entities are audited is
+  // `audit-declarations.spec.ts`'s question, and the platform's spec imports no domain's entity
+  // (`verify:boundaries`).
+  @Audited()
+  class AuditedDocument {}
+  @Audited()
+  class AuditedRole {}
+  const targets: Record<string, unknown> = { invoices: AuditedDocument, roles: AuditedRole, ai_messages: class NotDeclared {} };
   // One data source: the unit of work's manager and the event's belong to it, as in the application.
   const connection = {};
   function event(tableName: string, entity: Record<string, unknown>, options: { inTransaction?: boolean } = {}) {

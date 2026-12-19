@@ -21,6 +21,7 @@ import { JournalEntriesService } from '../journal-entries/journal-entries.servic
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
@@ -97,7 +98,7 @@ describeWithDb('group consolidation', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      audit,
+      new ChangeAuditAdapter(audit),
       testExchangeRateResolver(db.uow),
     );
 

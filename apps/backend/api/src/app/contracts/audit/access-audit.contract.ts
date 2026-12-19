@@ -55,9 +55,15 @@ export abstract class ChangeAuditPort {
   /**
    * Changes recorded IN the caller's transaction, one row each, so they commit with the change or
    * roll back with it — what a write that bypasses the audit subscriber needs (an upsert, a delete by
-   * criteria, a bulk import): an audit row that survives a rolled-back change describes something
-   * that never happened, and one lost while the change commits leaves it unanswerable (FINB-05).
-   * Unlike `recordChange`, a failure here fails the change.
+   * criteria, a bulk import) and what an accounting event needs (a period or a fiscal year closed or
+   * reopened, an entry posted or reversed, two accounts merged, an approval decided): an audit row
+   * that survives a rolled-back change describes something that never happened, and one lost while
+   * the change commits leaves it unanswerable (FINB-05). Unlike `recordChange`, a failure here fails
+   * the change.
+   *
+   * This is the one way a module writes the trail inside its own transaction. Handing the manager to
+   * the audit module's service instead is a transaction shared with another module's internals,
+   * which `verify:boundaries` reports (`cross-module-transaction`).
    */
   abstract recordChangesWithin(manager: EntityManager, changes: readonly TransactionalChange[]): Promise<void>;
 }

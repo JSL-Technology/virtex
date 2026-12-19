@@ -1,4 +1,3 @@
-import { accountDeterminationFor } from '../journal-entries/contracts/ledger-posting.testing';
 import { setCompanySettings } from '../common/database/testing/company-settings';
 import {
   AppRoleHarness,
@@ -8,6 +7,8 @@ import {
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
+import { AccountDeterminationGateway, AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { DataTransferContext } from '../contracts/data-transfer/data-transfer.contract';
 import { ConflictError } from '../i18n/localized.exception';
 import { SuppliersService } from '../suppliers/suppliers.service';
@@ -21,6 +22,35 @@ import { VendorBillsDataTransferProvider } from './vendor-bills-data-transfer.pr
  * Supplier bills from a file: each row becomes the one-line bill the form would have sent, and is
  * held to the same service — so the rules on the supplier, the NCF and the account are the form's.
  */
+/**
+ * The account determination contract, answering the one question the import asks of it: which
+ * account is the company's payables (a bill's expense line may not be it). Which account that is —
+ * the settings column, else the chart's role — is accounting's rule, proven against PostgreSQL in its
+ * own suite; this purchasing suite depends on the contract and not on accounting
+ * (`verify:boundaries`). Any other question, or this one for another company, fails loudly.
+ */
+function payablesAccountIs(accountId: string): AccountDeterminationRegistry {
+  const registry = new AccountDeterminationRegistry();
+  const unexpected = (what: string) => () => Promise.reject(new Error(`unexpected account determination: ${what}`));
+  registry.provide({
+    accountFor: async (_manager, organizationId, role) => {
+      if (role !== AccountRole.ACCOUNTS_PAYABLE || organizationId !== companyUnderTest) {
+        throw new Error(`unexpected account determination: ${role} of ${organizationId}`);
+      }
+      return accountId;
+    },
+    accountsFor: unexpected('accountsFor'),
+    account: unexpected('account'),
+    configuredAccount: unexpected('configuredAccount'),
+    accounts: unexpected('accounts'),
+    taggedAccounts: unexpected('taggedAccounts'),
+  } as AccountDeterminationGateway);
+  return registry;
+}
+
+/** The company the suite imports for; set in `beforeAll`. */
+let companyUnderTest = '';
+
 describeWithDb('vendor bills import', () => {
   jest.setTimeout(120_000);
 
@@ -56,6 +86,7 @@ describeWithDb('vendor bills import', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'CxP import');
+    companyUnderTest = organizationId;
     const account = async (code: string) => {
       const [row] = await db.admin.query(
         `INSERT INTO accounts (organization_id, code, name, type, category, nature, version, "isPostable")
@@ -90,7 +121,7 @@ describeWithDb('vendor bills import', () => {
       suppliers,
       db.uow,
       db.uow.getRepository(VendorBill),
-      accountDeterminationFor(),
+      payablesAccountIs(payables),
     );
     context = { organizationId, userId: actor };
   });

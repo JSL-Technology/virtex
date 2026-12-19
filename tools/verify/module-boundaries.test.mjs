@@ -221,3 +221,84 @@ test('keeps the documented status table equal to the baseline (ARQ-16)', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/** A config with the platform folder the two rules below need, and what each rule reads. */
+const PLATFORM_CONFIG = CONFIG.replace(
+  "export const MODULE_OF_FOLDER = { sales: 'ventas', ledger: 'contabilidad' };",
+  "export const MODULE_OF_FOLDER = { sales: 'ventas', ledger: 'contabilidad', shared: 'plataforma' };",
+)
+  .replace("export const ALLOWED_DEPENDENCIES = { ventas: ['contabilidad'], contabilidad: [] };",
+    "export const ALLOWED_DEPENDENCIES = { ventas: ['contabilidad', 'plataforma'], contabilidad: ['plataforma'], plataforma: [] };")
+  .concat(`
+export const ENTITY_SCOPED_HELPERS = [{ path: 'shared/settings/entity-settings.store', className: 'EntitySettingsStore' }];
+export const COMPOSITION_ROOT = 'aplicacion';
+`);
+
+const STORE = {
+  'app/shared/settings/entity-settings.store.ts': `export class EntitySettingsStore { write(manager, id, values) {} }\n`,
+  'app/sales/entities/sales-settings.entity.ts': `@Entity({ name: 'sales_settings' })\nexport class SalesSettings {}\n`,
+  'app/ledger/entities/ledger-settings.entity.ts': `@Entity({ name: 'ledger_settings' })\nexport class LedgerSettings {}\n`,
+};
+
+test("a settings store over the module's own entity hands no transaction out; over another's, it is reported against that owner", () => {
+  const dir = fixture({
+    'config.mjs': PLATFORM_CONFIG,
+    ...STORE,
+    'app/sales/own-settings.service.ts': `
+import { EntitySettingsStore } from '../shared/settings/entity-settings.store';
+import { SalesSettings } from './entities/sales-settings.entity';
+export class OwnSettingsService {
+  private readonly store: EntitySettingsStore<SalesSettings>;
+  constructor(db) { this.store = new EntitySettingsStore(db, { owner: 'sales', entity: SalesSettings }); }
+  async set(manager) { await this.store.write(manager, 'o', {}); }
+}
+`,
+    'app/sales/foreign-settings.service.ts': `
+import { EntitySettingsStore } from '../shared/settings/entity-settings.store';
+import { LedgerSettings } from '../ledger/entities/ledger-settings.entity';
+export class ForeignSettingsService {
+  private readonly ledgerStore = new EntitySettingsStore<LedgerSettings>(this.db, { owner: 'ledger', entity: LedgerSettings });
+  constructor(private readonly db) {}
+  async set(manager) { await this.ledgerStore.write(manager, 'o', {}); }
+}
+`,
+    'app/sales/unread-settings.service.ts': `
+import { EntitySettingsStore } from '../shared/settings/entity-settings.store';
+export class UnreadSettingsService {
+  constructor(private readonly given: EntitySettingsStore) {}
+  async set(manager) { await this.given.write(manager, 'o', {}); }
+}
+`,
+  });
+  try {
+    const { out } = gate(dir, ['--report', '--all']);
+    const section = /═══ cross-module-transaction \(\d+\) ═══([\s\S]*?)(?=\n═══ |\n── |$)/.exec(out)?.[1] ?? '';
+    assert.doesNotMatch(section, /own-settings\.service\.ts/, 'its own table: nothing leaves the module');
+    assert.match(section, /ventas -> contabilidad[\s\S]*foreign-settings\.service\.ts:\d+\s+ledgerStore\.write/, 'reported against the entity owner');
+    assert.match(section, /ventas -> plataforma[\s\S]*unread-settings\.service\.ts:\d+\s+given\.write/, 'an entity it cannot read counts as before');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the composition root may import every module, and no module may import it', () => {
+  const dir = fixture({
+    'config.mjs': PLATFORM_CONFIG,
+    'app/app.module.ts': `import { SalesModule } from './sales/sales.module';\nimport { Journal } from './ledger/entities/journal.entity';\nexport class AppModule {}\n`,
+    'app/screen.composition.spec.ts': `import { SalesService } from './sales/sales.service';\nimport { LedgerClock } from './ledger/clock';\n`,
+    'app/ledger/clock.ts': `export class LedgerClock {}\n`,
+    // A helper parked at the root to launder a dependency the DAG forbids: ledger → sales.
+    'app/wiring.ts': `export { SalesService } from './sales/sales.service';\n`,
+    'app/ledger/uses-wiring.ts': `import { SalesService } from '../wiring';\nexport const s = SalesService;\n`,
+    'app/ledger/uses-wiring.spec.ts': `import { AppModule } from '../app.module';\n`,
+  });
+  try {
+    const { out } = gate(dir, ['--report', '--all']);
+    assert.doesNotMatch(out, /(^|\s)(app\.module\.ts|screen\.composition\.spec\.ts|wiring\.ts):\d+/m, 'what the root imports is not checked');
+    assert.match(out, /═══ forbidden-dependency \(\d+\)[\s\S]*contabilidad -> aplicacion[\s\S]*ledger\/uses-wiring\.ts:\d+\s+\.\.\/wiring/);
+    assert.match(out, /forbidden-dependency:spec[\s\S]*contabilidad -> aplicacion[\s\S]*ledger\/uses-wiring\.spec\.ts:\d+\s+\.\.\/app\.module/);
+    assert.doesNotMatch(out, /-> aplicacion[\s\S]{0,200}\.\.\/markets/, 'a folder import is not the root');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

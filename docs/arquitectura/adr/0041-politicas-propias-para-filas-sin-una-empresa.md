@@ -122,7 +122,7 @@ Así la política no depende de cómo se proteja `organizations`.
 - Un evento que no nombra empresa pertenece a la de la unidad de trabajo. Antes no pertenecía a
   ninguna, así que bloquear una cuenta para contabilizar y fusionar dos cuentas escribían filas que
   el rastro de la empresa nunca mostraba. La fusión escribe ahora su fila en su propia transacción
-  (`recordWithManager`). Las filas antiguas sin empresa se quedan como están: el rastro se corrige
+  (`ChangeAuditPort.recordChangesWithin`, el contrato de `contracts/audit`). Las filas antiguas sin empresa se quedan como están: el rastro se corrige
   con filas nuevas, nunca editando las antiguas.
 - **Un error tragado dentro de una transacción podía deshacer en silencio el trabajo de quien
   llamaba.** Comprobado en PostgreSQL 16: tras un INSERT fallido la transacción queda abortada, y el
@@ -135,8 +135,8 @@ Así la política no depende de cómo se proteja `organizations`.
   - fuera de una transacción (un `insert()` en autocommit) el cambio ya está confirmado: lanzar
     solo diría que falló cuando no falló, así que se registra el error con la tabla y el registro;
   - `record` escribe en un savepoint de la transacción de quien llama, de modo que su fallo es solo
-    suyo. El savepoint no hace fiable el rastro: por eso un cambio financiero usa
-    `recordWithManager`, que falla con su fila.
+    suyo. El savepoint no hace fiable el rastro: por eso un cambio financiero se registra dentro
+    de su transacción (`ChangeAuditPort.recordChangesWithin`) y falla con su fila.
 - `AuditTrailService.getLastLogin` se elimina. No tenía ningún llamador desde que el análisis de
   seguridad pasó a leer `refresh_tokens`, y leía los inicios de sesión de una persona en todas las
   empresas.

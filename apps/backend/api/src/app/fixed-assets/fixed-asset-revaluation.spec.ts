@@ -77,7 +77,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
+      { recordChangesWithin: jest.fn().mockResolvedValue(undefined) } as never,
       testExchangeRateResolver(db.uow),
     );
     posting = new AssetPostingService(entries);

@@ -21,8 +21,7 @@ import {
   CreateJournalEntryLineDto,
 } from '../journal-entries/dto/create-journal-entry.dto';
 import { ReopenPeriodDto } from './dto/reopen-period.dto';
-import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { ClosingAutomationService } from './closing-automation.service';
 import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
@@ -86,7 +85,7 @@ export class PeriodClosingService {
     private readonly journalEntriesService: JournalEntriesService,
     private readonly balances: AccountBalancesService,
     private readonly db: TenantUnitOfWork,
-    private readonly auditTrailService: AuditTrailService,
+    private readonly changeAudit: ChangeAuditPort,
     private readonly closingAutomationService: ClosingAutomationService,
   ) {}
 
@@ -277,15 +276,15 @@ export class PeriodClosingService {
       period.inventoryStatus = PeriodStatus.CLOSED;
       const closedPeriod = await manager.save(period);
 
-      await this.auditTrailService.recordWithManager(manager, {
+      await this.changeAudit.recordChangesWithin(manager, [{
         userId: actorUserId,
         organizationId,
         entity: 'accounting_periods',
         entityId: periodId,
-        actionType: ActionType.UPDATE,
-        newValue: { status: PeriodStatus.CLOSED, event: 'period-closed' },
-        previousValue: { status: PeriodStatus.OPEN },
-      });
+        action: 'UPDATE',
+        after: { status: PeriodStatus.CLOSED, event: 'period-closed' },
+        before: { status: PeriodStatus.OPEN },
+      }]);
 
       this.logger.log(`Período ${period.name} cerrado.`);
       return closedPeriod;
@@ -414,15 +413,15 @@ export class PeriodClosingService {
       }
       await manager.save(reopened);
 
-      await this.auditTrailService.recordWithManager(manager, {
+      await this.changeAudit.recordChangesWithin(manager, [{
         userId,
         organizationId,
         entity: 'accounting_periods',
         entityId: periodId,
-        actionType: ActionType.UPDATE,
-        newValue: { status: PeriodStatus.OPEN, reason, event: 'period-reopened' },
-        previousValue: { status: PeriodStatus.CLOSED },
-      });
+        action: 'UPDATE',
+        after: { status: PeriodStatus.OPEN, reason, event: 'period-reopened' },
+        before: { status: PeriodStatus.CLOSED },
+      }]);
 
       this.logger.log(`Período ${period.name} reabierto.`);
       return reopened;
@@ -506,15 +505,15 @@ export class PeriodClosingService {
       (period[column] as PeriodStatus) = status;
       const saved = await manager.save(period);
 
-      await this.auditTrailService.recordWithManager(manager, {
+      await this.changeAudit.recordChangesWithin(manager, [{
         userId: actorUserId,
         organizationId,
         entity: 'accounting_periods',
         entityId: periodId,
-        actionType: ActionType.UPDATE,
-        newValue: { module, status, event: 'module-period-status-changed' },
-        previousValue: { module, status: previous },
-      });
+        action: 'UPDATE',
+        after: { module, status, event: 'module-period-status-changed' },
+        before: { module, status: previous },
+      }]);
 
       return saved;
     });

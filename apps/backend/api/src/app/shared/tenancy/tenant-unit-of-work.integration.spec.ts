@@ -1,5 +1,4 @@
-import { Repository } from 'typeorm';
-import { Ledger } from '../../accounting/entities/ledger.entity';
+import { ObjectLiteral, Repository } from 'typeorm';
 import { TenantRepository, TenantUnitOfWork } from './tenant-unit-of-work';
 import { nestedConnections, observePool } from '../observability/data-access-metrics';
 import {
@@ -14,6 +13,12 @@ import {
 import { READ_BACK_UNIT_OF_WORK_SQL, openTenantConnection, returnTenantConnection } from './tenant-connection';
 
 /**
+ * The tenant table the suite reads and writes, named by table: the unit of work is the subject, and
+ * the platform's spec imports no domain's entity (`verify:boundaries`).
+ */
+const LEDGERS = 'ledgers';
+
+/**
  * `TenantUnitOfWork` routes data access to the tenant's connection by itself (ADR-0039).
  *
  * Run against PostgreSQL as `virtex_app` on TypeORM as published: no prototype is patched. Each
@@ -24,7 +29,7 @@ describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
   let orgA: string;
   let orgB: string;
   let uow: TenantUnitOfWork;
-  let ledgers: Repository<Ledger>;
+  let ledgers: Repository<ObjectLiteral>;
 
   const pid = async (run: { query: (sql: string) => Promise<Array<{ pid: number }>> }) => (await run.query(`SELECT pg_backend_pid() AS pid`))[0].pid;
 
@@ -36,7 +41,7 @@ describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
       await db.admin.query(`INSERT INTO ledgers (organization_id, name, currency, is_default) VALUES ($1, $2, 'DOP', true)`, [org, name]);
     }
     uow = new TenantUnitOfWork(db.app);
-    ledgers = uow.getRepository(Ledger);
+    ledgers = uow.getRepository(LEDGERS);
   });
 
   afterAll(async () => {
@@ -78,7 +83,7 @@ describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
       db.asTenant(orgA, () =>
         uow.transaction(async (m) => {
           const inTx = m.withRepository(ledgers);
-          await inTx.save(inTx.create({ organizationId: orgA, name: 'Efímero', currency: 'DOP', isDefault: false } as Partial<Ledger>));
+          await inTx.save(inTx.create({ organizationId: orgA, name: 'Efímero', currency: 'DOP', isDefault: false }));
           // Visible inside, through the repository bound to the transaction.
           expect(await inTx.count({ where: { name: 'Efímero' } })).toBe(1);
           throw new Error('rollback');
@@ -93,7 +98,7 @@ describeWithDb('TenantUnitOfWork on an unmodified TypeORM', () => {
     await db.asTenant(orgA, async (manager) => {
       expect(await pid(administrator)).not.toBe(await pid(manager));
       // The administrator's own pool, with its own privileges: it sees both companies.
-      const names = (await administrator.getRepository(Ledger).find({ where: [{ organizationId: orgA }, { organizationId: orgB }] })).map((l) => l.name);
+      const names = (await administrator.getRepository(LEDGERS).find({ where: [{ organizationId: orgA }, { organizationId: orgB }] })).map((l) => l.name);
       expect(names.sort()).toEqual(['Libro A', 'Libro B']);
     });
   });

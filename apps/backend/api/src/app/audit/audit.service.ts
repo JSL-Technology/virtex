@@ -121,8 +121,8 @@ export class AuditTrailService {
    * Record something that is not a financial mutation — a session event, an access, an
    * administrative change.
    *
-   * **Not for financial mutations.** Those use `recordWithManager`, so the row commits with the
-   * change or rolls back with it; a change to the books that is recorded outside their transaction
+   * **Not for financial mutations.** Those go through `ChangeAuditPort.recordChangesWithin`
+   * (`contracts/audit`), so the row commits with the change or rolls back with it; a change to the books that is recorded outside their transaction
    * can survive a rollback or be lost while the change commits, and both leave the trail lying.
    * The financial document tables write their rows automatically through
    * `FinancialAuditSubscriber`, which does exactly that.
@@ -146,7 +146,8 @@ export class AuditTrailService {
    * ROLLBACK without raising anything: logging the failure and carrying on, as this did, could
    * silently undo the caller's work after it had been reported as done. The savepoint keeps the
    * failure to this row, so «does not break the caller» is true; it is not what makes the trail
-   * reliable, which is why a financial change uses `recordWithManager` and fails with its row.
+   * reliable, which is why a financial change is recorded within its transaction and fails with
+   * its row.
    */
   async record(
     // Null for work no person started: a scheduled report, a system job.
@@ -198,26 +199,19 @@ export class AuditTrailService {
   }
 
   /**
-   * An audit row that shares the fate of the thing it describes.
+   * Rows that share the fate of the change they describe, written through the caller's
+   * `EntityManager`: they commit with it or roll back with it, and a row that cannot be written
+   * (another company's, under the policy) fails the caller's transaction. For an accounting event the
+   * trade `record` makes is the wrong way round: if the row is dropped, the posting it accounts for
+   * still happened and the book has a movement nobody is answerable for.
    *
-   * For an accounting event the trade `record` makes is the wrong way round: if the row is dropped,
-   * the posting it accounts for still happened and the book has a movement nobody is answerable
-   * for. Written through the caller's `EntityManager`, this row commits with the entry or rolls back
-   * with it, and a row that cannot be written (another company's, under the policy) fails the
-   * caller's transaction.
-   *
-   * The company is the one named; an event of no company (`organizationId: null`) is written in the
-   * same transaction through `audit_append_without_company`.
-   */
-  async recordWithManager(manager: EntityManager, event: TrailEvent): Promise<void> {
-    await this.recordManyWithManager(manager, [event]);
-  }
-
-  /**
-   * Many rows at once, through the caller's transaction — what a bulk write (an import, an upsert of
-   * a month of rates) records: one row per record it changed, not one for the batch, so "who set
-   * this figure" has an answer for each of them. Inserted in chunks to stay within the driver's
-   * parameter limit.
+   * Other modules reach this through `ChangeAuditPort.recordChangesWithin` (`contracts/audit`), never
+   * by injecting this service: the transaction then crosses a declared contract rather than another
+   * module's service (`verify:boundaries`, `cross-module-transaction`). One row per record changed,
+   * not one for the batch, so "who set this figure" has an answer for each of them; inserted in
+   * chunks to stay within the driver's parameter limit. An event of no company
+   * (`organizationId: null`) is written in the same transaction through
+   * `audit_append_without_company`.
    */
   async recordManyWithManager(manager: EntityManager, events: readonly TrailEvent[]): Promise<void> {
     await appendTrailEvents(

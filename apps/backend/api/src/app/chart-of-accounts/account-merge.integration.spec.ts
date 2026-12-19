@@ -3,6 +3,7 @@ import { AccountJobsProcessor } from './account-jobs.processor';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { LedgerPostingRequest } from '../contracts/ledger-posting/ledger-posting.contract';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import {
   AppRoleHarness,
@@ -118,7 +119,7 @@ describeWithDb('merging an account leaves posted history alone', () => {
       { sendToUser: jest.fn(async () => undefined) } as never,
       // The real trail: the merge's row is part of what this suite proves (in the company's trail,
       // in the merge's transaction).
-      new AuditTrailService(db.uow.getRepository(AuditLog)),
+      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
       new JournalQueryService(db.uow),
       ledger as never,
     );

@@ -28,6 +28,7 @@ import { Account } from '../chart-of-accounts/entities/account.entity';
 import { AccountCategory, AccountNature, AccountType } from '../chart-of-accounts/enums/account-enums';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
@@ -73,7 +74,7 @@ describeWithDb('fixed-asset register', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      audit,
+      new ChangeAuditAdapter(audit),
       testExchangeRateResolver(db.uow),
     );
     const posting = new AssetPostingService(entries);

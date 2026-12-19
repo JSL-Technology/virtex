@@ -1,14 +1,8 @@
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { BankAccount } from '../treasury/entities/bank-account.entity';
-import { Account } from '../chart-of-accounts/entities/account.entity';
-import {
-  AccountCategory,
-  AccountNature,
-  AccountRole,
-  AccountType,
-} from '../chart-of-accounts/enums/account-enums';
 import { Budget } from '../budgets/entities/budget.entity';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
 import { FinancialAuditSubscriber } from './financial-audit.subscriber';
 import { AuditTrailService } from './audit.service';
@@ -20,6 +14,12 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+
+/**
+ * The ledger account a bank account and a default account point at, written by table: the trail is
+ * the subject here, and the platform's spec imports none of accounting's code (`verify:boundaries`).
+ */
+const ACCOUNTS = 'accounts';
 
 /**
  * Every change to a financial document leaves a row, in the transaction that made it.
@@ -76,14 +76,14 @@ describeWithDb('the financial audit trail', () => {
     db.asTenant(organizationId, async () => {
       // A bank account points at the ledger account its movements land in; the column is NOT NULL,
       // because a bank account with no ledger account behind it cannot be posted to.
-      const glAccount = await db.uow.getRepository(Account).save(
-        db.uow.getRepository(Account).create({
+      const glAccount = await db.uow.getRepository(ACCOUNTS).save(
+        db.uow.getRepository(ACCOUNTS).create({
           organizationId,
           code: '1102',
           name: { es: 'Banco' },
-          type: AccountType.ASSET,
-          category: AccountCategory.CURRENT_ASSET,
-          nature: AccountNature.DEBIT,
+          type: 'ASSET',
+          category: 'CURRENT_ASSET',
+          nature: 'DEBIT',
           systemRole: AccountRole.BANK,
           isPostable: true,
           isActive: true,
@@ -160,10 +160,10 @@ describeWithDb('the financial audit trail', () => {
     db.asTenant(organizationId, async () => {
       const actor = { userId: '9c000000-0000-4000-8000-0000000000a1', ipAddress: '10.1.2.3' };
       const store = { organizationId, manager: db.manager(), actor };
-      const glAccount = await db.uow.getRepository(Account).save(
-        db.uow.getRepository(Account).create({
-          organizationId, code: '1103', name: { es: 'Cuentas por cobrar' }, type: AccountType.ASSET,
-          category: AccountCategory.CURRENT_ASSET, nature: AccountNature.DEBIT, isPostable: true, isActive: true,
+      const glAccount = await db.uow.getRepository(ACCOUNTS).save(
+        db.uow.getRepository(ACCOUNTS).create({
+          organizationId, code: '1103', name: { es: 'Cuentas por cobrar' }, type: 'ASSET',
+          category: 'CURRENT_ASSET', nature: 'DEBIT', isPostable: true, isActive: true,
         }),
       );
 

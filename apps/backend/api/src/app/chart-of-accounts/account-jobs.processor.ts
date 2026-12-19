@@ -6,8 +6,7 @@ import { EntityManager, In } from 'typeorm';
 import { Account } from './entities/account.entity';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { EventsGateway } from '../websockets/events.gateway';
-import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { MergeAccountsDto } from './dto/merge-accounts.dto';
 import { LocalizedMessage } from '../i18n/localized-message';
 import { JournalEntry, LEDGER_STATUSES } from '../journal-entries/entities/journal-entry.entity';
@@ -34,7 +33,7 @@ export class AccountJobsProcessor extends WorkerHost {
   constructor(
     private readonly db: TenantUnitOfWork,
     private readonly eventsGateway: EventsGateway,
-    private readonly auditTrailService: AuditTrailService,
+    private readonly changeAudit: ChangeAuditPort,
     private readonly journalQuery: JournalQueryService,
     private readonly ledger: LedgerPostingRegistry,
   ) {
@@ -175,15 +174,15 @@ export class AccountJobsProcessor extends WorkerHost {
         // In the merge's transaction, with its company: the merge moves postings between accounts,
         // and its row commits with it or not at all. `record` wrote it outside, with no company, so
         // it appeared in no company's trail and could survive a merge that rolled back.
-        await this.auditTrailService.recordWithManager(manager, {
+        await this.changeAudit.recordChangesWithin(manager, [{
           userId,
           organizationId,
           entity: 'accounts',
           entityId: sourceAccountId,
-          actionType: ActionType.UPDATE,
-          newValue: { status: 'MERGED', mergedInto: destinationAccountId, reason, reclassificationId, linesMoved: moved.affected ?? 0 },
-          previousValue: { status: 'ACTIVE' },
-        });
+          action: 'UPDATE',
+          after: { status: 'MERGED', mergedInto: destinationAccountId, reason, reclassificationId, linesMoved: moved.affected ?? 0 },
+          before: { status: 'ACTIVE' },
+        }]);
       });
 
       await job.updateProgress(100);

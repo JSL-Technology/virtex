@@ -15,7 +15,7 @@ Decisión en [ADR-0038](../adr/0038-configuracion-por-dominio.md).
 | Cambio | Estado | Evidencia |
 |---|---|---|
 | Ocho tablas propias (`account_defaults`, `ledger_settings`, `fixed_asset_settings`, `procurement_settings`, `budget_settings`, `collections_settings`, `invoicing_settings`, `security_policies`). Cada una con PK por empresa, FK, RLS con `FORCE` y permisos de `virtex_app` | I · PG | migración `1790000000000-DomainOwnedSettings` con `down`; suites de cada dominio como `virtex_app` |
-| Las cuentas por defecto con FK a `accounts` y guarda de mismo inquilino; los límites de la API como `CHECK` | I · PG | `database/same-tenant-references.spec.ts`; `organization-settings-sections.spec.ts` (`CHK_collections_settings_reminder_days`) |
+| Las cuentas por defecto con FK a `accounts` y guarda de mismo inquilino; los límites de la API como `CHECK` | I · PG | `database/same-tenant-references.spec.ts`; `organization-settings-sections.composition.spec.ts` (`CHK_collections_settings_reminder_days`) |
 | `EntitySettingsStore` y `DomainSettingsProvider`: un registro que la pantalla de configuración resuelve; los valores por defecto salen del esquema | I · PG | suites de configuración y `verify:*` adaptados (`90c099b5`) |
 | Las pruebas escriben la configuración donde vive (`setCompanySettings` por metadatos) | I · PG | tsc de specs de 97 errores a 0; suite completa de la API en verde en `9afc87b4` |
 

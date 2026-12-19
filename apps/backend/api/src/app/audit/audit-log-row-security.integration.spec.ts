@@ -55,8 +55,8 @@ describeWithDb('the audit trail under row-level security', () => {
   it("shows a company its own trail, and no other company's", async () => {
     const ofA = entityId();
     const ofB = entityId();
-    await db.asTenant(companyA, (manager) => trail.recordWithManager(manager, event(companyA, ofA)));
-    await db.asTenant(companyB, (manager) => trail.recordWithManager(manager, event(companyB, ofB)));
+    await db.asTenant(companyA, (manager) => trail.recordManyWithManager(manager, [event(companyA, ofA)]));
+    await db.asTenant(companyB, (manager) => trail.recordManyWithManager(manager, [event(companyB, ofB)]));
 
     expect(await db.asTenant(companyA, async () => [await visible(ofA), await visible(ofB)])).toEqual([1, 0]);
     expect(await db.asTenant(companyB, async () => [await visible(ofA), await visible(ofB)])).toEqual([0, 1]);
@@ -69,7 +69,7 @@ describeWithDb('the audit trail under row-level security', () => {
     const intoB = entityId();
     await db.asTenant(companyA, async (manager) => {
       // The service hands the database the company the event names; the policy refuses it.
-      await expect(trail.recordWithManager(manager, event(companyB, intoB))).rejects.toMatchObject({ code: '42501' });
+      await expect(trail.recordManyWithManager(manager, [event(companyB, intoB)])).rejects.toMatchObject({ code: '42501' });
       // And for a write that does not go through the service.
       await expect(
         manager.query(
@@ -99,7 +99,7 @@ describeWithDb('the audit trail under row-level security', () => {
   it('never lets the application change or delete a row of the trail', async () => {
     const id = entityId();
     await db.asTenant(companyA, async (manager) => {
-      await trail.recordWithManager(manager, event(companyA, id));
+      await trail.recordManyWithManager(manager, [event(companyA, id)]);
       await expect(manager.query(`UPDATE audit_logs SET entity = 'rewritten' WHERE entity_id = $1`, [id])).rejects.toMatchObject({ code: '42501' });
       await expect(manager.query(`DELETE FROM audit_logs WHERE entity_id = $1`, [id])).rejects.toMatchObject({ code: '42501' });
     });
@@ -113,7 +113,7 @@ describeWithDb('the audit trail under row-level security', () => {
     const failed = entityId();
     await db.asTenant(companyA, () =>
       db.uow.transaction(async (manager) => {
-        await trail.recordWithManager(manager, event(companyA, kept));
+        await trail.recordManyWithManager(manager, [event(companyA, kept)]);
         // Not a uuid: PostgreSQL refuses the row.
         await trail.record('not-a-uuid', 'qa_trail', failed, ActionType.READ, { probe: true });
       }),

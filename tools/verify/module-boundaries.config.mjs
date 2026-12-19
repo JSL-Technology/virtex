@@ -240,6 +240,36 @@ export const PUBLIC_SURFACE = [
   /^[^/]+\/events\//,
 ];
 
+/**
+ * Ayudantes de acceso a datos de la plataforma que reciben el `EntityManager` del llamador para
+ * escribir una entidad **que el propio llamador les da al construirlos**: son a esa tabla lo que el
+ * `Repository` de TypeORM es a la suya, no un servicio de otro módulo.
+ *
+ * `cross-module-transaction` resuelve el destino de `this.x.metodo(…, manager)` por el import del
+ * tipo de `x`, así que `this.store.write(manager, …)` sobre un `EntitySettingsStore` —que vive en
+ * `shared/`— se contaba como una transacción entregada a la plataforma aunque la fila escrita fuera
+ * del mismo módulo (la política de acceso de `auth`, ARQ-03). La puerta lee la entidad del
+ * `new EntitySettingsStore(…, { entity: X })` del mismo archivo: si `X` es del módulo que lo
+ * construye, no sale ninguna transacción; si es de otro, la transacción se reporta **contra el dueño
+ * de `X`**, que es a quien de verdad se entrega; si no se puede leer, cuenta como antes, contra la
+ * plataforma.
+ */
+export const ENTITY_SCOPED_HELPERS = [
+  { path: 'shared/settings/entity-settings.store', className: 'EntitySettingsStore' },
+];
+
+/**
+ * La raíz de composición: los archivos sueltos de `apps/backend/api/src/app/` —`app.module.ts`, que
+ * importa todos los módulos, y las pruebas de la aplicación compuesta (`module-graph.spec.ts`, la
+ * pantalla de configuración con la configuración real de todos los dominios)—.
+ *
+ * Puede depender de todo: componer es eso, y por eso ninguna regla mira lo que importa. Lo que no
+ * puede pasar es lo contrario: un módulo que importe de la raíz depende de la aplicación entera, y
+ * un ayudante puesto allí lavaría cualquier dependencia prohibida. Ese import se reporta como
+ * `forbidden-dependency` hacia este nombre, que ningún módulo tiene en `ALLOWED_DEPENDENCIES`.
+ */
+export const COMPOSITION_ROOT = 'aplicacion';
+
 /** Módulos cuyo interior se puede importar por ruta: solo la infraestructura. */
 export const PUBLIC_SURFACE_EXEMPT_TARGETS = ['plataforma'];
 

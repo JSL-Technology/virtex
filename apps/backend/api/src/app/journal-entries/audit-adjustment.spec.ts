@@ -24,6 +24,7 @@ import { JournalEntriesService } from './journal-entries.service';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { AdjustmentsService } from './adjustments.service';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { CreateAuditAdjustmentDto } from './dto/audit-adjustment.dto';
@@ -74,7 +75,7 @@ describeWithDb('audit adjustments to a closed year', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      new AuditTrailService(db.uow.getRepository(AuditLog)),
+      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
       testExchangeRateResolver(db.uow),
     );
     adjustments = new AdjustmentsService(entries, db.uow);
@@ -294,7 +295,7 @@ describeWithDb('audit adjustments to a closed year', () => {
         new EventEmitter2(),
         { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
         new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-        new AuditTrailService(db.uow.getRepository(AuditLog)),
+        new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
         testExchangeRateResolver(db.uow),
       );
 

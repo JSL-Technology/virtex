@@ -14,6 +14,7 @@ import { JournalEntryAttachment } from './entities/journal-entry-attachment.enti
 import { JournalEntriesService } from './journal-entries.service';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { CreateJournalEntryDto, CreateJournalEntryLineDto } from './dto/create-journal-entry.dto';
 import {
@@ -58,7 +59,7 @@ describeWithDb('journal entry lines in their own currency', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      new AuditTrailService(db.uow.getRepository(AuditLog)),
+      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
       testExchangeRateResolver(db.uow),
     );
     for (const code of [FOREIGN, LOCKED]) {

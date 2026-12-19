@@ -7,7 +7,6 @@ import {
   newId,
   openTestDataSource,
 } from '../../common/database/testing/integration-db';
-import { Dimension } from '../../dimensions/entities/dimension.entity';
 import { openTenantConnection, returnTenantConnection } from './tenant-connection';
 import { currentTenantStore, runInTenantContext } from './tenant-context';
 import {
@@ -18,6 +17,13 @@ import {
   SimulationNotIsolatedError,
 } from '../transactions/simulation';
 import { TenantUnitOfWork } from './tenant-unit-of-work';
+
+/**
+ * The tenant table these writes go to, named by table: what is under test is the platform's unit of
+ * work, not a domain, so the suite borrows a table with the usual company policy and imports none
+ * of its owner's code (`verify:boundaries`). TypeORM resolves the name to the same entity metadata.
+ */
+const DIMENSIONS = 'dimensions';
 
 /**
  * The transactional guarantees of a tenant unit of work, proven on PostgreSQL as the application role
@@ -73,7 +79,7 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
     const [{ role }] = await app.query(`SELECT current_user AS role`);
     expect(role).toBe(APPLICATION_ROLE);
     // Without a tenant, the application role sees no tenant rows at all.
-    expect(await app.getRepository(Dimension).count()).toBe(0);
+    expect(await app.getRepository(DIMENSIONS).count()).toBe(0);
   });
 
   it('undoes, on ROLLBACK, a write through every entry point of a transaction opened inside a request', async () => {
@@ -84,25 +90,25 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
     await inRequest(() =>
       expect(
         uow.transaction(async (m) => {
-          await m.getRepository(Dimension).save(m.getRepository(Dimension).create(row('repo-save')));
-          await m.getRepository(Dimension).insert(row('repo-insert'));
-          await m.insert(Dimension, row('manager-insert'));
-          await m.withRepository(uow.getRepository(Dimension)).insert(row('with-repository'));
-          await m.createQueryBuilder().insert().into(Dimension).values(row('query-builder')).execute();
+          await m.getRepository(DIMENSIONS).save(m.getRepository(DIMENSIONS).create(row('repo-save')));
+          await m.getRepository(DIMENSIONS).insert(row('repo-insert'));
+          await m.insert(DIMENSIONS, row('manager-insert'));
+          await m.withRepository(uow.getRepository(DIMENSIONS)).insert(row('with-repository'));
+          await m.createQueryBuilder().insert().into(DIMENSIONS).values(row('query-builder')).execute();
           await m.query(`INSERT INTO dimensions (name, description, organization_id) VALUES ($1, $2, $3)`, [
             `${marker}-raw`,
             marker,
             organizationId,
           ]);
-          await m.getRepository(Dimension).update({ name: `${marker}-repo-save` }, { name: `${marker}-updated` });
+          await m.getRepository(DIMENSIONS).update({ name: `${marker}-repo-save` }, { name: `${marker}-updated` });
 
           // Every entry point reads what the transaction wrote.
-          expect(await m.getRepository(Dimension).count({ where: { description: marker } })).toBe(6);
-          expect(await m.count(Dimension, { where: { description: marker } })).toBe(6);
-          expect(await m.withRepository(uow.getRepository(Dimension)).count({ where: { description: marker } })).toBe(6);
-          expect(await uow.getRepository(Dimension).count({ where: { description: marker } })).toBe(6);
+          expect(await m.getRepository(DIMENSIONS).count({ where: { description: marker } })).toBe(6);
+          expect(await m.count(DIMENSIONS, { where: { description: marker } })).toBe(6);
+          expect(await m.withRepository(uow.getRepository(DIMENSIONS)).count({ where: { description: marker } })).toBe(6);
+          expect(await uow.getRepository(DIMENSIONS).count({ where: { description: marker } })).toBe(6);
           expect(
-            await m.createQueryBuilder(Dimension, 'd').where('d.description = :marker', { marker }).getCount(),
+            await m.createQueryBuilder(DIMENSIONS, 'd').where('d.description = :marker', { marker }).getCount(),
           ).toBe(6);
           throw failure;
         }),
@@ -118,17 +124,17 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
     await inRequest(async () => {
       await expect(
         uow.transaction(async (m) => {
-          await m.getRepository(Dimension).insert({ name: `${marker}-a`, description: marker, organizationId });
-          await m.withRepository(uow.getRepository(Dimension)).insert({ name: `${marker}-b`, description: marker, organizationId });
+          await m.getRepository(DIMENSIONS).insert({ name: `${marker}-a`, description: marker, organizationId });
+          await m.withRepository(uow.getRepository(DIMENSIONS)).insert({ name: `${marker}-b`, description: marker, organizationId });
           // A repository as Nest injects it (`@InjectTenantRepository`) inside the transaction callback.
-          await uow.getRepository(Dimension).insert({ name: `${marker}-c`, description: marker, organizationId });
-          expect(await m.count(Dimension, { where: { description: marker } })).toBe(3);
+          await uow.getRepository(DIMENSIONS).insert({ name: `${marker}-c`, description: marker, organizationId });
+          expect(await m.count(DIMENSIONS, { where: { description: marker } })).toBe(3);
           throw failure;
         }),
       ).rejects.toBe(failure);
       await expect(
         uow.manager.transaction(async (m) => {
-          await m.insert(Dimension, { name: `${marker}-d`, description: marker, organizationId });
+          await m.insert(DIMENSIONS, { name: `${marker}-d`, description: marker, organizationId });
           throw failure;
         }),
       ).rejects.toBe(failure);
@@ -139,7 +145,7 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
   it('keeps what a committed transaction wrote, and only for its own tenant', async () => {
     const marker = `commit-${await newId(admin)}`;
     await inRequest(() =>
-      uow.transaction((m) => m.insert(Dimension, { name: `${marker}-a`, description: marker, organizationId })),
+      uow.transaction((m) => m.insert(DIMENSIONS, { name: `${marker}-a`, description: marker, organizationId })),
     );
     expect(await countMarked(marker)).toBe(1);
     await admin.query(`DELETE FROM dimensions WHERE description = $1`, [marker]);
@@ -149,7 +155,7 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
     const other = await createTestOrganization(admin, 'tenant-transactions-other');
     try {
       await expect(
-        inRequest(() => uow.getRepository(Dimension).insert({ name: 'foreign', organizationId: other })),
+        inRequest(() => uow.getRepository(DIMENSIONS).insert({ name: 'foreign', organizationId: other })),
       ).rejects.toThrow(/row-level security/);
     } finally {
       await admin.query(`DELETE FROM organizations WHERE id = $1`, [other]);
@@ -179,12 +185,12 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
     await inRequest(async () => {
       const [{ role: viaApp }] = await uow.query(`SELECT current_user AS role`);
       expect(viaApp).toBe(APPLICATION_ROLE);
-      expect(admin.getRepository(Dimension).manager.connection).toBe(admin);
-      expect(admin.getRepository(Dimension).manager.queryRunner).toBeUndefined();
+      expect(admin.getRepository(DIMENSIONS).manager.connection).toBe(admin);
+      expect(admin.getRepository(DIMENSIONS).manager.queryRunner).toBeUndefined();
       await admin.transaction(async (manager) => {
         const [{ role }] = await manager.query(`SELECT current_user AS role`);
         expect(role).not.toBe(APPLICATION_ROLE);
-        await manager.getRepository(Dimension).save({ name: marker, description: marker, organizationId });
+        await manager.getRepository(DIMENSIONS).save({ name: marker, description: marker, organizationId });
       });
       const runner = admin.createQueryRunner();
       try {
@@ -195,8 +201,8 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
       }
       // The application's own repository is still the unit of work's; a repository of the raw data
       // source is routed by nothing — it would read no tenant row, not another tenant's.
-      expect(uow.getRepository(Dimension).manager.queryRunner).toBe(currentTenantStore()?.manager.queryRunner);
-      expect(app.getRepository(Dimension).manager.queryRunner).toBeUndefined();
+      expect(uow.getRepository(DIMENSIONS).manager.queryRunner).toBe(currentTenantStore()?.manager.queryRunner);
+      expect(app.getRepository(DIMENSIONS).manager.queryRunner).toBeUndefined();
     });
     expect(await countMarked(marker)).toBe(1);
   });
@@ -205,7 +211,7 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
     await inRequest(async () => {
       const runner = currentTenantStore()!.manager.queryRunner!;
       await runner.startTransaction(); // left open on purpose — returning the connection must settle it
-      await uow.manager.insert(Dimension, { name: `left-open-${await newId(admin)}`, description: 'left-open', organizationId });
+      await uow.manager.insert(DIMENSIONS, { name: `left-open-${await newId(admin)}`, description: 'left-open', organizationId });
     });
     // Drain the whole pool and look at every connection.
     const runners = [app.createQueryRunner(), app.createQueryRunner(), app.createQueryRunner()];
@@ -228,11 +234,11 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
       const seen = await inRequest(() =>
         simulate(new TenantUnitOfWork(app), organizationId, 'test', async (m) => {
           expect(isSimulating()).toBe(true);
-          await m.insert(Dimension, { name: `${marker}-a`, description: marker, organizationId });
+          await m.insert(DIMENSIONS, { name: `${marker}-a`, description: marker, organizationId });
           // A repository as Nest injects it: the unit of work's, not `m`.
-          await uow.getRepository(Dimension).insert({ name: `${marker}-b`, description: marker, organizationId });
-          await uow.transaction((inner) => inner.insert(Dimension, { name: `${marker}-c`, description: marker, organizationId }));
-          return m.count(Dimension, { where: { description: marker } });
+          await uow.getRepository(DIMENSIONS).insert({ name: `${marker}-b`, description: marker, organizationId });
+          await uow.transaction((inner) => inner.insert(DIMENSIONS, { name: `${marker}-c`, description: marker, organizationId }));
+          return m.count(DIMENSIONS, { where: { description: marker } });
         }),
       );
       expect(seen).toBe(3);
@@ -243,7 +249,7 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
     it('undoes them outside a request too, as a unit of work of its own', async () => {
       const marker = `simulate-job-${await newId(admin)}`;
       await simulate(new TenantUnitOfWork(app), organizationId, 'test', async () => {
-        await uow.getRepository(Dimension).insert({ name: `${marker}-a`, description: marker, organizationId });
+        await uow.getRepository(DIMENSIONS).insert({ name: `${marker}-a`, description: marker, organizationId });
       });
       expect(await countMarked(marker)).toBe(0);
     });
@@ -254,7 +260,7 @@ describeWithDb('tenant unit of work on PostgreSQL (as the application role)', ()
       await expect(
         inRequest(() =>
           simulate(new TenantUnitOfWork(app), organizationId, 'test', async (m) => {
-            await m.insert(Dimension, { name: marker, description: marker, organizationId });
+            await m.insert(DIMENSIONS, { name: marker, description: marker, organizationId });
             throw failure;
           }),
         ),

@@ -107,7 +107,8 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
     const entityId = record?.['id'] ?? (record && primary ? primary.getEntityValue(record) : undefined);
     // A bulk update through the query builder carries no entity. There is nothing to identify, and
     // a row saying "some rows in this table changed" is not an audit trail. Those paths write
-    // their own rows through `AuditTrailService.recordWithManager`.
+    // their own rows through `ChangeAuditPort.recordChangesWithin`, and the table's trigger records
+    // every row they change (ADR-0042).
     if (typeof entityId !== 'string') return;
 
     // The request's actor, from the context the tenant interceptor opens around every request.

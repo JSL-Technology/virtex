@@ -91,7 +91,7 @@ describeWithDb('system narratives: the record in the books language, the message
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       // The audit trail is configuration's: what it records is not what this suite is about.
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
+      { recordChangesWithin: jest.fn().mockResolvedValue(undefined) } as never,
       testExchangeRateResolver(db.uow),
       undefined,
       narrative,

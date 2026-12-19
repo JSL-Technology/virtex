@@ -73,6 +73,8 @@ const {
   PUBLIC_SURFACE_EXEMPT_TARGETS,
   RULES,
   VENDOR_SDKS,
+  ENTITY_SCOPED_HELPERS = [],
+  COMPOSITION_ROOT = null,
 } = await import(pathToFileURL(CONFIG_PATH).href);
 
 const args = new Set(process.argv.slice(2));
@@ -161,13 +163,27 @@ for (const file of files) {
       violations.push({ rule: RULES.TESTING_HELPER_IN_PRODUCTION, file: rel, line: i + 1, spec: m[1], from: fromModule, to, isSpec });
     }
 
+    const scoped = (rule) => (isSpec ? `${rule}:spec` : rule);
+
+    // Un archivo suelto de la raíz es la raíz de composición: nadie depende de ella (config).
+    if (COMPOSITION_ROOT && !targetRel.includes('/') && existsSync(join(APP, `${targetRel.replace(/\.ts$/, '')}.ts`))) {
+      violations.push({
+        rule: scoped(RULES.FORBIDDEN_DEPENDENCY),
+        file: rel,
+        line: i + 1,
+        spec: m[1],
+        from: fromModule,
+        to: COMPOSITION_ROOT,
+        isSpec,
+      });
+      return;
+    }
+
     const toFolder = targetRel.split('/')[0];
     const toModule = MODULE_OF_FOLDER[toFolder];
     if (!toModule || toModule === fromModule) return;
 
     const where = { file: rel, line: i + 1, spec: m[1], from: fromModule, to: toModule, isSpec };
-
-    const scoped = (rule) => (isSpec ? `${rule}:spec` : rule);
 
     if (!(ALLOWED_DEPENDENCIES[fromModule] ?? []).includes(toModule)) {
       violations.push({ rule: scoped(RULES.FORBIDDEN_DEPENDENCY), ...where });
@@ -287,6 +303,28 @@ for (const file of files) {
 const HANDOFF =
   /this\.(\w+)\s*\.\s*(\w+)\s*\(([^;]{0,400}?)\b(manager|em|entityManager|queryRunner|outerManager|trxManager)\b/g;
 
+/** The text between the parenthesis at `open` and the one that closes it. */
+function argumentsAt(source, open) {
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '(') depth++;
+    else if (source[i] === ')' && --depth === 0) return source.slice(open + 1, i);
+  }
+  return '';
+}
+
+/**
+ * The module owning the entity a helper held in `this.<prop>` is built over — `this.store = new
+ * EntitySettingsStore(db, { entity: SecurityPolicy, … })`, or the same as a field initialiser — or
+ * `null` when the file does not say.
+ */
+function entityOwnerOfHelper(source, prop, className) {
+  const built = new RegExp(`(?:this\\.${prop}|\\b${prop}\\s*(?::[^=;]+)?)\\s*=\\s*new\\s+${className}\\s*(?:<[^>]*>)?\\s*\\(`).exec(source);
+  if (!built) return null;
+  const entity = /\bentity\s*:\s*(\w+)/.exec(argumentsAt(source, built.index + built[0].length - 1));
+  return (entity && entityOwner.get(entity[1])?.module) || null;
+}
+
 for (const file of files) {
   const rel = relative(APP, file).split('\\').join('/');
   if (isTestCode(rel)) continue;
@@ -296,7 +334,13 @@ for (const file of files) {
 
   /** propiedad inyectada → módulo, leído del constructor y de los imports del archivo. */
   const propModule = new Map();
-  for (const m of source.matchAll(/(?:private|public|protected)\s+(?:readonly\s+)?(\w+)\s*:\s*(\w+)/g)) {
+  // Declared with its type (`private readonly x: T`, the constructor's injections) or built in place
+  // without one (`private readonly x = new T(…)`): the second was invisible to this rule.
+  const declared = [
+    ...source.matchAll(/(?:private|public|protected)\s+(?:readonly\s+)?(\w+)\s*:\s*(\w+)/g),
+    ...source.matchAll(/(?:private|public|protected)\s+(?:readonly\s+)?(\w+)\s*=\s*new\s+(\w+)/g),
+  ];
+  for (const m of declared) {
     const [, prop, type] = m;
     const imp = source.match(new RegExp(`import\\s*\\{[^}]*\\b${type}\\b[^}]*\\}\\s*from\\s*['"](\\.[^'"]+)['"]`));
     if (!imp) continue;
@@ -312,6 +356,17 @@ for (const file of files) {
     // `this.db.transaction(async (manager) => …)` is what `this.dataSource.transaction(…)` was, and
     // TypeORM's own `DataSource` never resolved to a module here either.
     if (t === 'shared/tenancy/tenant-unit-of-work') continue;
+    // A data-access helper over an entity the caller names (config `ENTITY_SCOPED_HELPERS`): the
+    // transaction goes where that entity lives.
+    const helper = ENTITY_SCOPED_HELPERS.find((h) => h.path === t && h.className === type);
+    if (helper) {
+      const owner = entityOwnerOfHelper(source, prop, helper.className);
+      if (owner === fromModule) continue;
+      if (owner) {
+        propModule.set(prop, owner);
+        continue;
+      }
+    }
     const mod = MODULE_OF_FOLDER[t.split('/')[0]];
     if (mod) propModule.set(prop, mod);
   }

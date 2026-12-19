@@ -1,22 +1,6 @@
-import { DataSource, EntityManager, EntityTarget, ObjectLiteral } from 'typeorm';
-import { AccountDefaults } from '../../../chart-of-accounts/entities/account-defaults.entity';
-import { SecurityPolicy } from '../../../auth/security-policy/security-policy.entity';
-import { InvoicingSettings } from '../../../invoices/settings/invoicing-settings.entity';
-import { ProcurementSettings } from '../../../procurement/settings/procurement-settings.entity';
-import { FixedAssetSettings } from '../../../fixed-assets/settings/fixed-asset-settings.entity';
-import { LedgerSettings } from '../../../accounting/settings/ledger-settings.entity';
-import { BudgetSettings } from '../../../budgets/settings/budget-settings.entity';
-import { CollectionsSettings } from '../../../collections/settings/collections-settings.entity';
-import { OrganizationSettings } from '../../../organizations/entities/organization-settings.entity';
-import { DomainSettingsRegistry } from '../../../contracts/settings/domain-settings.contract';
-import { AccountDefaultsService } from '../../../chart-of-accounts/services/account-defaults.service';
-import { LedgerSettingsService } from '../../../accounting/settings/ledger-settings.service';
-import { FixedAssetSettingsService } from '../../../fixed-assets/settings/fixed-asset-settings.service';
-import { ProcurementSettingsService } from '../../../procurement/settings/procurement-settings.service';
-import { BudgetSettingsService } from '../../../budgets/settings/budget-settings.service';
-import { CollectionsSettingsService } from '../../../collections/settings/collections-settings.service';
-import { InvoicingSettingsService } from '../../../invoices/settings/invoicing-settings.service';
-import { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
+import { DataSource, EntityManager } from 'typeorm';
+import type { EntityMetadata } from 'typeorm';
+import { DomainSettingsEntity } from '../../../shared/settings/domain-settings.entity';
 
 /**
  * The company's configuration for a test, written where each field lives (ARQ-03, ADR-0038).
@@ -24,42 +8,53 @@ import { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
  * Since ARQ-03 a company's settings are spread over the general `organization_settings` and one
  * table per owning domain. A suite that sets up «a company with these accounts and this tolerance»
  * names the fields; this routes each to the entity that owns it, from TypeORM's own metadata — not
- * from a list kept by hand — and refuses a field no entity has, so a misspelt or retired field is
- * an error and not a silent no-op.
+ * from a list kept by hand.
+ *
+ * ## Why it names no domain
+ *
+ * This is the platform's test scaffolding, and the platform knows no domain (`verify:boundaries`).
+ * It imported the nine settings entities and the seven domains' services, which made the platform's
+ * tests depend on accounting, sales, finance, purchasing and identity at once. The settings tables
+ * are found instead in the data source the suite opened: every entity that extends
+ * {@link DomainSettingsEntity}, the platform's own base class, and the general row every company
+ * has, by its table name. A domain that adds its settings table is then routed here without anyone
+ * editing this file.
+ *
+ * What a typed list of fields gave, the routing keeps at run time and more strictly: a field no
+ * settings entity has is refused (a misspelt or retired field is an error, not a silent no-op), and
+ * so is a field two of them have (the old list wrote it to whichever came first).
  */
-const OWNERS: EntityTarget<ObjectLiteral>[] = [
-  OrganizationSettings,
-  AccountDefaults,
-  LedgerSettings,
-  FixedAssetSettings,
-  ProcurementSettings,
-  BudgetSettings,
-  CollectionsSettings,
-  InvoicingSettings,
-  SecurityPolicy,
-];
+const GENERAL_SETTINGS_TABLE = 'organization_settings';
 
-export type CompanySettingsFields = Partial<
-  Omit<OrganizationSettings, 'organizationId' | 'id'> &
-    Omit<AccountDefaults, 'organizationId' | 'updatedAt'> &
-    Omit<LedgerSettings, 'organizationId' | 'updatedAt'> &
-    Omit<FixedAssetSettings, 'organizationId' | 'updatedAt'> &
-    Omit<ProcurementSettings, 'organizationId' | 'updatedAt'> &
-    Omit<BudgetSettings, 'organizationId' | 'updatedAt'> &
-    Omit<CollectionsSettings, 'organizationId' | 'updatedAt'> &
-    Omit<InvoicingSettings, 'organizationId' | 'updatedAt'> &
-    Omit<SecurityPolicy, 'organizationId' | 'updatedAt'>
->;
+/** Bookkeeping columns every settings row has: never a setting of its own. */
+const ROW_COLUMNS = new Set(['organizationId', 'updatedAt', 'id']);
 
-function route(manager: EntityManager, fields: Record<string, unknown>): Map<EntityTarget<ObjectLiteral>, Record<string, unknown>> {
-  const byOwner = new Map<EntityTarget<ObjectLiteral>, Record<string, unknown>>();
+/** A company's settings, field by field, as their entities name them. */
+export type CompanySettingsFields = Readonly<Record<string, unknown>>;
+
+function settingsTablesOf(manager: EntityManager): { general: EntityMetadata; domains: EntityMetadata[] } {
+  const general = manager.connection.entityMetadatas.find((meta) => meta.tableName === GENERAL_SETTINGS_TABLE);
+  if (!general) throw new Error(`The data source has no "${GENERAL_SETTINGS_TABLE}" entity`);
+  const domains = manager.connection.entityMetadatas.filter(
+    (meta) => typeof meta.target === 'function' && meta.target.prototype instanceof DomainSettingsEntity,
+  );
+  return { general, domains };
+}
+
+function route(tables: EntityMetadata[], fields: CompanySettingsFields): Map<EntityMetadata, Record<string, unknown>> {
+  const byOwner = new Map<EntityMetadata, Record<string, unknown>>();
   for (const [field, value] of Object.entries(fields)) {
-    const owner = OWNERS.find((target) =>
-      manager.connection.getMetadata(target).columns.some((c) => c.propertyName === field),
-    );
-    if (!owner) throw new Error(`No settings entity has a field "${field}"`);
-    if (!byOwner.has(owner)) byOwner.set(owner, {});
-    byOwner.get(owner)![field] = value;
+    const owners = ROW_COLUMNS.has(field)
+      ? []
+      : tables.filter((meta) => meta.columns.some((column) => column.propertyName === field));
+    if (owners.length === 0) throw new Error(`No settings entity has a field "${field}"`);
+    if (owners.length > 1) {
+      throw new Error(`The field "${field}" is in more than one settings table: ${owners.map((o) => o.tableName).join(', ')}`);
+    }
+    const [owner] = owners;
+    const values = byOwner.get(owner) ?? {};
+    values[field] = value;
+    byOwner.set(owner, values);
   }
   return byOwner;
 }
@@ -74,35 +69,15 @@ export async function setCompanySettings(
   fields: CompanySettingsFields,
 ): Promise<void> {
   const manager = target instanceof DataSource ? target.manager : target;
-  const byOwner = route(manager, fields as Record<string, unknown>);
-  if (!byOwner.has(OrganizationSettings)) byOwner.set(OrganizationSettings, {});
+  const { general, domains } = settingsTablesOf(manager);
+  const byOwner = route([general, ...domains], fields);
+  if (!byOwner.has(general)) byOwner.set(general, {});
   for (const [owner, values] of byOwner) {
     // Loaded and saved, as the settings stores write: an UPDATE with its previous row, which is
     // what the audit subscriber records.
-    const repository = manager.getRepository(owner);
+    const repository = manager.getRepository<Record<string, unknown>>(owner.target);
     const existing = await repository.findOne({ where: { organizationId } });
     if (existing && !Object.keys(values).length) continue;
     await repository.save(Object.assign(existing ?? repository.create({ organizationId }), values));
   }
-}
-
-/**
- * The registry of every domain's settings, wired as the application wires it: each domain's own
- * provider registers its store. For a spec that builds the settings screen's service by hand — a
- * stub registry would let it agree with sections the product does not have.
- */
-export function domainSettingsRegistryFor(dataSource: DataSource): DomainSettingsRegistry {
-  const registry = new DomainSettingsRegistry();
-  for (const provider of [
-    new AccountDefaultsService(new TenantUnitOfWork(dataSource), registry),
-    new LedgerSettingsService(new TenantUnitOfWork(dataSource), registry),
-    new FixedAssetSettingsService(new TenantUnitOfWork(dataSource), registry),
-    new ProcurementSettingsService(new TenantUnitOfWork(dataSource), registry),
-    new BudgetSettingsService(new TenantUnitOfWork(dataSource), registry),
-    new CollectionsSettingsService(new TenantUnitOfWork(dataSource), registry),
-    new InvoicingSettingsService(new TenantUnitOfWork(dataSource), registry),
-  ]) {
-    provider.onModuleInit();
-  }
-  return registry;
 }

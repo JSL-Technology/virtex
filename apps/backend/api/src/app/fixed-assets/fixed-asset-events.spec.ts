@@ -76,7 +76,7 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
+      { recordChangesWithin: jest.fn().mockResolvedValue(undefined) } as never,
       testExchangeRateResolver(db.uow),
     );
     posting = new AssetPostingService(entries);

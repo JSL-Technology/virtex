@@ -86,7 +86,7 @@ Decidir qué control terminó corresponde a una persona.
 | Defecto | Impacto | Corrección |
 |---|---|---|
 | Un error tragado dentro de una transacción. Tras un INSERT fallido, PostgreSQL deja la transacción abortada y el `COMMIT` responde `ROLLBACK` sin error; TypeORM no mira esa respuesta. Comprobado en PostgreSQL 16 con el rol de la aplicación. | El subscriber y `record` registraban el fallo y seguían. Un cambio dado por guardado podía desaparecer, con su rastro, sin que nadie lo supiera. | El subscriber propaga el error dentro de una transacción; fuera de ella el cambio ya está confirmado y se registra el fallo. `record` usa un savepoint. |
-| La fusión de cuentas escribía su fila con `record`, fuera de su transacción y sin empresa. | La fusión no aparecía en el rastro de la empresa y su fila podía sobrevivir a una fusión revertida. | `recordWithManager` en la transacción de la fusión, con la empresa del trabajo. |
+| La fusión de cuentas escribía su fila con `record`, fuera de su transacción y sin empresa. | La fusión no aparecía en el rastro de la empresa y su fila podía sobrevivir a una fusión revertida. | Una fila en la transacción de la fusión, con la empresa del trabajo (hoy por `ChangeAuditPort.recordChangesWithin`, ver «Fronteras»). |
 | Bloquear y desbloquear una cuenta para contabilizar no pasaban la empresa. | Esos cambios no aparecían en el rastro de la empresa. | Pasan la empresa. Además, `record` toma la de la unidad de trabajo cuando no se nombra. |
 | `actAsTenantWithin` cambiaba la empresa de la conexión y dejaba la del contexto. | Un `TenantRepository` o `organizationId()` respondía otra empresa que la de la conexión: la fila de auditoría de una línea habría tomado la empresa equivocada, y `withTenant` habría abierto una segunda conexión fuera de la transacción. | El trabajo corre en una unidad de trabajo de la empresa de la conexión, sobre el mismo manager. |
 
@@ -168,6 +168,32 @@ recuento las encuentra: `SELECT count(*) FROM audit_logs WHERE organization_id I
   copiarlas: `COPY audit.row_changes TO …`.
 - **Borrado de una empresa:** su rastro anterior se queda. Si se decide eliminarlo, como rol de
   migraciones: `DELETE FROM audit.row_changes WHERE organization_id = $1`.
+
+## Fronteras entre módulos: las regresiones de las fases 2 a 5, corregidas
+
+`verify:boundaries` fallaba: 779 violaciones frente a una línea base de 761, con 14 pares peor que
+antes. Las 18 de más venían de esta remediación, no de código anterior, y se corrigieron sin subir
+la línea base: quedan 723, y la línea base baja a esa cifra.
+
+| Arista | Causa | Corrección | Estado |
+|---|---|---|---|
+| contabilidad y configuración → plataforma, `cross-module-transaction` (7 + 2) | Los cierres de período y de año, la fusión de cuentas, los asientos y las aprobaciones entregaban su `EntityManager` a `AuditTrailService.recordWithManager`: una transacción compartida con el interior de otro módulo. La fusión era nueva (5c-1). | Las nueve escriben por `ChangeAuditPort.recordChangesWithin` (`contracts/audit`), el contrato que ya existía para eso; `recordWithManager` se retira. El rastro sigue en la misma transacción y su fallo sigue haciendo fallar el cambio. | I · P · PG |
+| identidad → plataforma, `cross-module-transaction` (1) | Falso positivo: la política de MFA escribe su propia tabla con un `EntitySettingsStore` de `shared/`. | La puerta lee la entidad del `new EntitySettingsStore(…, { entity })`. Si es del mismo módulo, no sale ninguna transacción. Si es de otro, se reporta contra el dueño de esa entidad. Si no se puede leer, cuenta como antes. También ve ahora los campos construidos sin anotación de tipo (`private readonly x = new T(…)`), que antes no veía. | I · P |
+| plataforma → contabilidad, ventas, finanzas, compras e identidad, `:spec` (32) | `common/database/testing/company-settings.ts` importaba 9 entidades y 7 servicios de cinco dominios. | Encuentra las tablas de configuración en los metadatos de TypeORM: toda entidad que extiende `DomainSettingsEntity`, más `organization_settings` por su nombre. Rechaza un campo que no está en ninguna y, a diferencia de antes, también uno que está en dos. | I · P · PG |
+| identidad → contabilidad, `:spec` (1) | La prueba de la pantalla de configuración necesita la configuración real de todos los dominios y el registro contable real. | Se mueve a la raíz de composición (`organization-settings-sections.composition.spec.ts`). La puerta declara esa raíz (`COMPOSITION_ROOT`): puede depender de todo, y un módulo que importe de ella es `forbidden-dependency`. Antes no se comprobaba. | I · P · PG |
+| compras → contabilidad, `:spec` (1) | La importación de facturas de proveedor usaba la determinación de cuentas real. | Un doble del contrato que responde solo «la cuenta por pagar de esta empresa» y falla ante cualquier otra pregunta. La regla real de determinación se prueba en su propia suite. | I · P · PG |
+| plataforma → contabilidad, ventas, identidad, `:spec` (6) | Las pruebas de la unidad de trabajo y del rastro importaban `Ledger`, `Dimension`, `Account`, `Invoice` y `Role`. | Nombran la tabla en lugar de importar la entidad (TypeORM resuelve el mismo metadato), o declaran sus propias clases `@Audited()`. Qué entidades reales se auditan lo sigue comprobando `audit-declarations.spec.ts`. | I · P · PG |
+
+Evidencia (PostgreSQL 16 local, no CI):
+
+- `verify:boundaries`: 723, sin regresiones. Las transacciones compartidas bajan de 48 a 38, por
+  debajo de la meta de la fase 1 (40).
+- `verify:boundaries:test`: 11 de 11, con una prueba nueva para cada regla.
+- `tsc` de las specs: 0 errores.
+- Regresión completa de la API: 430 de 430 suites, 5444 de 5444 pruebas.
+- También pasan `verify:boot` (la inyección de `ChangeAuditPort`), `verify:architecture-docs`,
+  `verify:app-role-suites`, `verify:data-access`, `verify:tenant-scope`, `verify:ledger`,
+  `verify:journal-api`, `verify:fixed-assets`, `verify:purchasing` y `verify:group-operations`.
 
 ## Tablas que siguen sin política propia
 

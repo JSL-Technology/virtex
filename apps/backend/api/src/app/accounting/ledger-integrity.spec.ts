@@ -28,6 +28,7 @@ import { JournalEntryAttachment } from '../journal-entries/entities/journal-entr
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
@@ -104,7 +105,7 @@ describeWithDb('the accounting core', () => {
       new EventEmitter2(),
       saas as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      audit,
+      new ChangeAuditAdapter(audit),
       testExchangeRateResolver(db.uow),
     );
 
@@ -114,7 +115,7 @@ describeWithDb('the accounting core', () => {
       entries,
       balances,
       db.uow,
-      audit,
+      new ChangeAuditAdapter(audit),
       // Depreciation and revaluation are exercised by their own suites; the close's contract here
       // is that it runs them before reading balances, which the stub records.
       { runPreClosingTasks: jest.fn().mockResolvedValue(undefined) } as never,

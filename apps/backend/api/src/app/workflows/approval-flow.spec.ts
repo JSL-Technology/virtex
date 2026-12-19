@@ -12,6 +12,7 @@ import { JournalEntriesService } from '../journal-entries/journal-entries.servic
 import { JournalEntryApprovalHandler } from '../journal-entries/journal-entry-approval.handler';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
@@ -157,7 +158,7 @@ describeWithDb('approval flow', () => {
       db.uow.getRepository(ApprovalPolicy),
       db.uow.getRepository(ApprovalRequest),
       registry,
-      audit,
+      new ChangeAuditAdapter(audit),
       db.uow,
     );
     entries = new JournalEntriesService(
@@ -169,7 +170,7 @@ describeWithDb('approval flow', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      audit,
+      new ChangeAuditAdapter(audit),
       testExchangeRateResolver(db.uow),
     );
     // The real handler, registered exactly as the module does it.

@@ -75,7 +75,7 @@ describeWithDb('fixed-asset capitalization and the register against the ledger',
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
+      { recordChangesWithin: jest.fn().mockResolvedValue(undefined) } as never,
       testExchangeRateResolver(db.uow),
     );
     posting = new AssetPostingService(entries);

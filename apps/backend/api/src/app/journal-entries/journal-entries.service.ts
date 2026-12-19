@@ -47,8 +47,7 @@ import {
   toCents,
 } from '../common/money';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { ExchangeRates, type ResolvedRate } from '../contracts/exchange-rates/exchange-rates.contract';
 import { LedgerNarrativeService } from './ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
@@ -78,7 +77,7 @@ export class JournalEntriesService {
     private readonly eventEmitter: EventEmitter2,
     private readonly saasService: SaasService,
     private readonly numbering: JournalEntryNumberingService,
-    private readonly auditTrail: AuditTrailService,
+    private readonly changeAudit: ChangeAuditPort,
     private readonly rates: ExchangeRates,
     /**
      * Optional so the cycle stays broken and so a caller constructing this service directly — the
@@ -163,7 +162,7 @@ export class JournalEntriesService {
         prepared.entry,
         organizationId,
         context,
-        ActionType.CREATE,
+        'CREATE',
         'submitted-for-approval',
       );
       this.logger.log(`Asiento ${prepared.entry.id} enviado para aprobación.`);
@@ -733,7 +732,7 @@ export class JournalEntriesService {
       posted,
       organizationId,
       context,
-      ActionType.CREATE,
+      'CREATE',
       'posted',
     );
 
@@ -746,26 +745,26 @@ export class JournalEntriesService {
   /**
    * Audit rows for accounting events are written *in the transaction*, not fired and forgotten.
    *
-   * `AuditTrailService.record` deliberately does not await its own save so an HTTP request is not
-   * held up by logging. For a ledger that trade is wrong: if the audit row is lost the posting it
-   * describes still exists, and the book has an entry nobody is accountable for. Here the row and
-   * the entry commit together or not at all.
+   * A trail row written outside the posting's transaction can be lost while the posting commits —
+   * the book then has an entry nobody is accountable for — or survive a posting that rolled back.
+   * Through `ChangeAuditPort.recordChangesWithin` the row and the entry commit together or not at
+   * all, and a row that cannot be written fails the posting.
    */
   private async recordAudit(
     manager: EntityManager,
     entry: JournalEntry,
     organizationId: string,
     context: PostingContext,
-    action: ActionType,
+    action: TransactionalChange['action'],
     event: string,
   ): Promise<void> {
-    await this.auditTrail.recordWithManager(manager, {
+    await this.changeAudit.recordChangesWithin(manager, [{
       userId: context.actorUserId ?? null,
       organizationId,
       entity: 'journal_entries',
       entityId: entry.id,
-      actionType: action,
-      newValue: {
+      action,
+      after: {
         event,
         entryNumber: entry.entryNumber,
         status: entry.status,
@@ -774,7 +773,8 @@ export class JournalEntriesService {
         description: entry.description,
         systemReason: context.systemReason ?? null,
       },
-    });
+      before: null,
+    }]);
   }
 
   /**
@@ -1334,7 +1334,7 @@ export class JournalEntriesService {
       original,
       organizationId,
       context,
-      ActionType.UPDATE,
+      'UPDATE',
       `reversed-by:${reversal.entryNumber}`,
     );
     return reversal;

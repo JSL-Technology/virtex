@@ -1,5 +1,6 @@
-import { domainSettingsRegistryFor, setCompanySettings } from '../common/database/testing/company-settings';
-import { accountDeterminationFor, ledgerPostingFor } from '../journal-entries/contracts/ledger-posting.testing';
+import { DataSource } from 'typeorm';
+import { setCompanySettings } from './common/database/testing/company-settings';
+import { accountDeterminationFor, ledgerPostingFor } from './journal-entries/contracts/ledger-posting.testing';
 import {
   AppRoleHarness,
   createTestOrganization,
@@ -7,10 +8,46 @@ import {
   dropTestOrganization,
   newId,
   openAppRoleHarness,
-} from '../common/database/testing/integration-db';
-import { OrganizationSettings } from './entities/organization-settings.entity';
-import { OrgSettingsService } from './services/org-settings.service';
-import { OrganizationSettingsSectionsService } from './services/organization-settings-sections.service';
+} from './common/database/testing/integration-db';
+import { DomainSettingsRegistry } from './contracts/settings/domain-settings.contract';
+import { TenantUnitOfWork } from './shared/tenancy/tenant-unit-of-work';
+import { AccountDefaultsService } from './chart-of-accounts/services/account-defaults.service';
+import { LedgerSettingsService } from './accounting/settings/ledger-settings.service';
+import { FixedAssetSettingsService } from './fixed-assets/settings/fixed-asset-settings.service';
+import { ProcurementSettingsService } from './procurement/settings/procurement-settings.service';
+import { BudgetSettingsService } from './budgets/settings/budget-settings.service';
+import { CollectionsSettingsService } from './collections/settings/collections-settings.service';
+import { InvoicingSettingsService } from './invoices/settings/invoicing-settings.service';
+import { OrganizationSettings } from './organizations/entities/organization-settings.entity';
+import { OrgSettingsService } from './organizations/services/org-settings.service';
+import { OrganizationSettingsSectionsService } from './organizations/services/organization-settings-sections.service';
+
+/**
+ * The «Configuración» screen as the application composes it.
+ *
+ * `OrganizationSettingsSectionsService` is identity's, and it knows no domain: it resolves each
+ * section through the settings registry (`contracts/settings`), which every domain's own provider
+ * fills. What this suite checks is that composition — accounting's default accounts and fixed-asset
+ * convention, collections' reminder days, the real account determination and the real ledger
+ * gateway — so it lives where the application is composed, beside `AppModule`, and not in any one
+ * module: no module may depend on all of these (`verify:boundaries`, `COMPOSITION_ROOT`), and a
+ * stub registry would let it agree with sections the product does not have.
+ */
+function domainSettingsRegistryFor(dataSource: DataSource): DomainSettingsRegistry {
+  const registry = new DomainSettingsRegistry();
+  for (const provider of [
+    new AccountDefaultsService(new TenantUnitOfWork(dataSource), registry),
+    new LedgerSettingsService(new TenantUnitOfWork(dataSource), registry),
+    new FixedAssetSettingsService(new TenantUnitOfWork(dataSource), registry),
+    new ProcurementSettingsService(new TenantUnitOfWork(dataSource), registry),
+    new BudgetSettingsService(new TenantUnitOfWork(dataSource), registry),
+    new CollectionsSettingsService(new TenantUnitOfWork(dataSource), registry),
+    new InvoicingSettingsService(new TenantUnitOfWork(dataSource), registry),
+  ]) {
+    provider.onModuleInit();
+  }
+  return registry;
+}
 
 /** «Configuración» sections that said «En desarrollo» edit the real settings row (QA M-09). */
 describeWithDb('organization settings sections', () => {

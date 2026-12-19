@@ -24,6 +24,7 @@ import {
 } from './entities/journal-entry-import-batch.entity';
 import { FileParserService } from './parsers/file-parser.service';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { PreviewImportRequestDto } from './dto/journal-entry-import.dto';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
@@ -163,7 +164,7 @@ describeWithDb('journal entry import', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      audit,
+      new ChangeAuditAdapter(audit),
       testExchangeRateResolver(db.uow),
     );
 

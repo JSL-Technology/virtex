@@ -69,7 +69,7 @@ describeWithDb('fixed-asset categories and the tax book', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     // The audit trail is the journal's concern, not the register's: recorded nowhere here.
-    const audit = { recordWithManager: jest.fn().mockResolvedValue(undefined) };
+    const audit = { recordChangesWithin: jest.fn().mockResolvedValue(undefined) };
     balances = new AccountBalancesService(db.uow);
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),

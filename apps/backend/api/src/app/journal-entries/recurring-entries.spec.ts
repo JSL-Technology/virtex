@@ -28,6 +28,7 @@ import { JournalEntriesService } from './journal-entries.service';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { RecurringEntriesProcessor } from './recurring-entries.processor';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { RecurringJournalEntriesService } from './recurring-journal-entries.service';
 import { JournalEntryTemplatesService } from './journal-entry-templates.service';
@@ -73,7 +74,7 @@ describeWithDb('recurring journal entries', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      new AuditTrailService(db.uow.getRepository(AuditLog)),
+      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
       testExchangeRateResolver(db.uow),
     );
     processor = new RecurringEntriesProcessor(db.uow, entries);

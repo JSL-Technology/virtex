@@ -82,7 +82,7 @@ impuesto selectivo, así que podían apuntar a una cuenta borrada o de otra empr
   solo sube.
 - `audit/financial-audit.spec.ts`, como `virtex_app`: el cambio de MFA y de una cuenta por defecto
   deja una fila de auditoría con autor, valor anterior y valor nuevo, en la tabla del dominio.
-- `organizations/organization-settings-sections.spec.ts` y las suites de cada dominio, como
-  `virtex_app`.
+- `organization-settings-sections.composition.spec.ts` (la pantalla con la configuración real de
+  todos los dominios, en la raíz de composición) y las suites de cada dominio, como `virtex_app`.
 - `verify:invoicing`, `verify:purchasing`, `verify:ledger` y `verify:fixed-assets` leen la
   configuración en la tabla de cada dominio.

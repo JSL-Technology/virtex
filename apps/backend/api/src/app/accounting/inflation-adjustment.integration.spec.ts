@@ -65,7 +65,7 @@ describeWithDb('restatement for inflation (FIN-AC-04)', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     // The audit trail is not what is under test: the posting writes to it, nothing here reads it.
-    const audit = { recordWithManager: jest.fn().mockResolvedValue(undefined) };
+    const audit = { recordChangesWithin: jest.fn().mockResolvedValue(undefined) };
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),

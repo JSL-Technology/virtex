@@ -28,6 +28,7 @@ import { JournalEntryAttachment } from '../journal-entries/entities/journal-entr
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
+import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
@@ -143,7 +144,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       new EventEmitter2(),
       saas as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      audit,
+      new ChangeAuditAdapter(audit),
       testExchangeRateResolver(db.uow),
     );
 
@@ -196,12 +197,12 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       entries,
       balances,
       db.uow,
-      audit,
+      new ChangeAuditAdapter(audit),
       new ClosingAutomationService(depreciation, revaluation, inflation),
     );
     yearEnd = new YearEndCloseService(
       db.uow,
-      audit,
+      new ChangeAuditAdapter(audit),
       new ResultTransferService(entries, balances),
       entries,
     );
