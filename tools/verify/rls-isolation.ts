@@ -71,7 +71,13 @@ async function main() {
     INSERT INTO users (id, email, "firstName", "lastName")
     VALUES ($1, 'persona-a-rls@example.com', 'Persona', 'A'), ($2, 'persona-b-rls@example.com', 'Persona', 'B')
     ON CONFLICT (id) DO NOTHING`, [PERSON_A, PERSON_B]);
-  // Each a member of one company: what a company's reach over its members' rows is measured by.
+  // Each a member of one company, and of no other: what a company's reach over its members' rows is
+  // measured by. A run against a database without the policies may have left one more behind.
+  await owner.query(
+    `DELETE FROM user_organizations
+      WHERE (user_id = $1 AND organization_id <> $2) OR (user_id = $3 AND organization_id <> $4)`,
+    [PERSON_A, ORG_A, PERSON_B, ORG_B],
+  );
   await owner.query(`
     INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($3, $4)
     ON CONFLICT (user_id, organization_id) DO NOTHING`, [PERSON_A, ORG_A, PERSON_B, ORG_B]);

@@ -7,7 +7,7 @@ import { User } from '../../users/entities/user.entity/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { RoleEnum } from '../../roles/enums/role.enum';
 import { PERMISSIONS } from '../../shared/permissions';
-import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * M-05 FIX: Correct, effective ABAC ownership/tenant policy.
@@ -32,6 +32,7 @@ export class IsOrganizationOwnerPolicy implements IPolicy {
         private readonly userRepository: Repository<User>,
         @InjectTenantRepository(UserOrganization)
         private readonly membershipRepository: Repository<UserOrganization>,
+        private readonly db: TenantUnitOfWork,
     ) {}
 
     async can(user: any, request: AuthenticatedRequest): Promise<boolean> {
@@ -55,9 +56,17 @@ export class IsOrganizationOwnerPolicy implements IPolicy {
             });
 
             if (targetUser) {
-                const allowed = await this.membershipRepository.exist({
-                    where: { userId: resourceId, organizationId: user.organizationId },
-                });
+                // No company, no members to administer. (Without this the condition below lost its
+                // `organizationId` — TypeORM drops an undefined field — and asked only whether the
+                // target belonged to ANY company.)
+                if (!user.organizationId) return false;
+                // As the actor's company: a guard runs before the request's unit of work exists,
+                // and the company's members are what it may see of the membership table (AUDIT-008).
+                const allowed = await this.db.within(user.organizationId, () =>
+                    this.membershipRepository.exist({
+                        where: { userId: resourceId, organizationId: user.organizationId },
+                    }),
+                );
                 if (!allowed) {
                     this.logger.warn(
                         `IsOrganizationOwnerPolicy denied: user ${user.id} (org ${user.organizationId}) attempted cross-tenant access to user ${resourceId}.`,

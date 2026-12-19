@@ -46,9 +46,10 @@ export class UserCacheService {
    * this module is deliberately low-level and must not pull the organizations module in behind it.
    */
   async clearOrganizationMembers(organizationId: string): Promise<void> {
-    const rows: Array<{ user_id: string }> = await this.db.query(
-      'SELECT user_id FROM user_organizations WHERE organization_id = $1',
-      [organizationId],
+    // As that company: its members are what it may see of the membership table (AUDIT-008), and a
+    // billing webhook that calls this has no company of its own.
+    const rows: Array<{ user_id: string }> = await this.db.within(organizationId, () =>
+      this.db.query('SELECT user_id FROM user_organizations WHERE organization_id = $1', [organizationId]),
     );
 
     await Promise.all(rows.map((row) => this.clearUserSession(row.user_id)));

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory, Reflector } from '@nestjs/core';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, Like, Repository } from 'typeorm';
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { Customer } from '../../apps/backend/api/src/app/customers/entities/customer.entity';
 import { OrganizationDomain } from '../../apps/backend/api/src/app/organizations/entities/organization-domain.entity';
@@ -15,6 +15,7 @@ import { TenantConnectionInterceptor } from '../../apps/backend/api/src/app/shar
 import { openTenantConnection, returnTenantConnection } from '../../apps/backend/api/src/app/shared/tenancy/tenant-connection';
 import { NotificationsService } from '../../apps/backend/api/src/app/notifications/notifications.service';
 import { PushNotificationsController } from '../../apps/backend/api/src/app/push-notifications/push-notifications.controller';
+import { UsersService } from '../../apps/backend/api/src/app/users/users.service';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
 
@@ -227,6 +228,14 @@ async function main() {
   const idps = app.get<Repository<IdentityProvider>>(tenantRepositoryToken(IdentityProvider));
   const sso = app.get(EnterpriseSsoService);
   const ssoDomain = `rls-runtime-${Date.now()}.example`;
+  // What an earlier run left if it stopped before its clean-up (a check that threw): a second IdP
+  // of A would make the discovery below answer with that one instead.
+  for (const org of [ORG_A, ORG_B]) {
+    await asTenant(org, async () => {
+      await idps.delete({ organizationId: org, name: 'IdP de A' });
+      await domains.delete({ organizationId: org, domain: Like('rls-runtime-%.example') });
+    });
+  }
 
   const idpOfA = await asTenant(ORG_A, async () => {
     await domains.save(
@@ -422,6 +431,34 @@ async function main() {
   check('push: otra empresa no lo alcanza', await reachableFrom(ORG_B), false);
   await asRequest(ORG_A, PERSON_A, () => push.unsubscribe({ endpoint: browser } as never, { id: PERSON_A } as never));
   check('push: la persona retira su suscripción', await asRequest(ORG_A, PERSON_A, countBrowser), 0);
+
+  // 17. Las pertenencias (AUDIT-008): el cargador real de la autenticación, llamado fuera de toda
+  // unidad de trabajo como lo llama el guard del JWT, lista las empresas de la persona porque las
+  // lee en la unidad de trabajo de ella; una empresa ve a sus miembros y no los de otra, no concede
+  // pertenencias en otra, y `membership_leave` no dice nada de quien no es su miembro.
+  const users = app.get(UsersService);
+  const forAuth = await users.findUserByIdForAuth(PERSON_A);
+  check('pertenencias: la autenticación lista las empresas de la persona', (forAuth?.organizations ?? []).map((o) => o.id), [ORG_A]);
+  const membersOf = (organizationId: string) =>
+    asTenant(ORG_A, async () =>
+      ((await uow.query(`SELECT count(*)::int AS n FROM user_organizations WHERE organization_id = $1`, [organizationId])) as Array<{ n: number }>)[0].n,
+    );
+  check('pertenencias: la empresa ve a sus miembros', (await membersOf(ORG_A)) > 0, true);
+  check('pertenencias: la empresa no ve los de otra', await membersOf(ORG_B), 0);
+  const grantedElsewhere = await asTenant(ORG_A, () =>
+    uow
+      .query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [PERSON_A, ORG_B])
+      .then(
+        () => 'aceptada',
+        (error: Error & { code?: string }) => (error.code === '42501' ? 'rechazada' : error.message),
+      ),
+  );
+  check('pertenencias: una empresa no concede pertenencias en otra', grantedElsewhere, 'rechazada');
+  check(
+    'pertenencias: retirar a quien no es miembro no cambia nada ni dice nada',
+    await asTenant(ORG_A, () => uow.query(`SELECT public.membership_leave($1) AS outcome`, [PERSON_B]).then((rows: Array<{ outcome: string }>) => rows[0].outcome)),
+    'not_member',
+  );
 
     // Clean up under each tenant's own policy.
   for (const org of [ORG_A, ORG_B]) {

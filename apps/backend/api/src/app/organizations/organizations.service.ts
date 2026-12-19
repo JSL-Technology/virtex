@@ -263,8 +263,10 @@ export class OrganizationsService {
 
       const moved = await this.controlPlane.joinGroup(manager, parentOrganizationId, targetId, actorUserId);
 
-      // The person who linked it must be able to act in it from the parent too.
-      await this.membershipService.grant(actorUserId, targetId, manager);
+      // The person who linked it must be able to act in it from the parent too. Written AS the
+      // company linked, whose membership it is: a company grants memberships in itself only
+      // (AUDIT-008), and the person administers this one (checked above).
+      await actAsTenantWithin(manager, targetId, () => this.membershipService.grant(actorUserId, targetId, manager));
 
       const saved = await manager.save(
         manager.create(OrganizationSubsidiary, {

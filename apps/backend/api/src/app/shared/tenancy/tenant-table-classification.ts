@@ -208,7 +208,6 @@ export const CROSS_TENANT_TABLES: readonly UnscopedTable[] = [
   { table: 'refresh_tokens', why: 'Sesiones. El refresco ocurre sin contexto de inquilino.' },
   { table: 'mcp_oauth_codes', why: 'Códigos OAuth de un solo uso de agentes MCP: se canjean por su hash antes de que haya contexto de inquilino. Toda consulta nombra el hash.' },
   { table: 'mcp_oauth_tokens', why: 'Tokens OAuth de agentes MCP (solo el hash): se resuelven en cada llamada antes del contexto de inquilino, como refresh_tokens. Toda consulta nombra el hash, la persona o la empresa.' },
-  { table: 'user_organizations', why: 'Pertenencia de una PERSONA a varias empresas. Se lee en el camino de autenticación, antes de que haya inquilino, para saber en qué empresas puede actuar; con política solo se veía la del contexto y el modelo multiempresa no funcionaba para `virtex_app`. Toda consulta filtra por `user_id` o por `organization_id`.' },
   { table: 'organization_invitations', why: 'La lee su DESTINATARIO desde la empresa en la que esté actuando, que no es la que invita; una política de inquilino se la ocultaría justo a quien debe responderla. Toda consulta filtra por empresa o por destinatario.' },
   { table: 'passkeys', why: 'Credencial WebAuthn de una persona, no de una empresa.' },
   { table: 'verification_codes', why: 'Códigos de un solo uso emitidos durante la autenticación.' },
@@ -308,6 +307,20 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
     scope:
       'Su persona: solo ella ve y retira sus navegadores. Se registran solo por `push_subscription_claim`, para la persona de la conexión, que mueve a ella un navegador que estaba a nombre de otra sin leer las claves de nadie. Una empresa alcanza los navegadores de sus miembros sin suspender, y de nadie más, por `push_endpoints_of`. Esa función lee `user_organizations` como `virtex_push_delivery`, así que si esa tabla recibe políticas propias necesita una para este rol.',
     migration: '1790200500000-PushSubscriptionRowSecurity',
+  },
+  {
+    table: 'user_organizations',
+    policies: [
+      'memberships_own_reads',
+      'memberships_company_reads',
+      'memberships_company_grants',
+      'memberships_company_updates',
+      'memberships_company_revokes',
+      'memberships_leave_finds',
+    ],
+    scope:
+      'Su persona la ve en todas sus empresas (la autenticación las lista en la unidad de trabajo de la persona), y la empresa en la que está ve a sus miembros. Solo esa empresa concede, suspende o retira la pertenencia: aceptar una invitación escribe como la empresa que invita, y crear o vincular una empresa escribe como ella. Al retirar a alguien, `membership_leave` le dice a la empresa si la identidad sigue en otra, y nada más sobre dónde.',
+    migration: '1790200600000-MembershipRowSecurity',
   },
 ];
 

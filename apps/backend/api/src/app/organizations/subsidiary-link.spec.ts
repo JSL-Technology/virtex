@@ -88,7 +88,9 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
       subscriptions,
     );
     service = {
-      linkSubsidiary: (parent, dto, actor) => db.asTenant(parent, () => organizations.linkSubsidiary(parent, dto, actor)),
+      // As the request that links it: the parent's company AND the person, whose authority over
+      // the company linked is read from their own memberships (AUDIT-008).
+      linkSubsidiary: (parent, dto, actor) => db.asRequest(parent, actor, () => organizations.linkSubsidiary(parent, dto, actor)),
     };
   });
 

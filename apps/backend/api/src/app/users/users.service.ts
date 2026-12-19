@@ -435,27 +435,18 @@ export class UsersService extends UserProfilePort {
     }
 
     await this.db.transaction(async (manager) => {
-      await this.membershipService.revoke(id, organizationId, manager);
-
       // Drop only the roles scoped to this tenant. A platform role (null organization) and roles
       // held in other tenants are none of this tenant's business, and the scoped writer never
       // reads them.
       // role-assignment-allow: an empty list only REMOVES this tenant's roles; it grants nothing.
       await replaceRolesInOrganization(manager, id, organizationId, []);
-      const fresh = await manager.findOne(User, { where: { id }, select: ['id', 'organizationId'] });
 
-      const stillBelongsSomewhere = await manager.count(UserOrganization, { where: { userId: id } });
-      if (stillBelongsSomewhere === 0) {
+      // The membership goes; if they belong to another company, their home company moves to one
+      // of those (otherwise `resolveOrganizationContext` would reject every request they make),
+      // and this company is not told which (`MembershipService.leave`).
+      if ((await this.membershipService.leave(id, organizationId, manager)) === 'gone') {
         // Nothing else refers to this person; the identity itself goes.
         await manager.delete(User, { id });
-      } else if (fresh?.organizationId === organizationId) {
-        // Their "home" tenant was the one they just left. Point it at one they still belong to,
-        // otherwise `resolveOrganizationContext` rejects every request they make: it requires a
-        // linked organization and would find one they can no longer access.
-        const next = await manager.findOne(UserOrganization, { where: { userId: id } });
-        if (next) {
-          await manager.update(User, { id }, { organizationId: next.organizationId });
-        }
       }
     });
 
@@ -1195,7 +1186,10 @@ export class UsersService extends UserProfilePort {
     userId: string,
     activeOrg?: Organization,
   ): Promise<Array<{ id: string; legalName: string; slug: string }>> {
-    const memberships = await this.membershipService.listFor(userId, activeOrg?.id ?? null);
+    // In the person's unit of work: their memberships are theirs (AUDIT-008), and authentication
+    // runs before any company is in play — in a request of one company, the policies would show
+    // only that one's. Inside a unit that already acts for this person, it is reused.
+    const memberships = await this.db.withinPerson(userId, () => this.membershipService.listFor(userId, activeOrg?.id ?? null));
     return memberships.map(({ id, legalName, slug }) => ({ id, legalName, slug }));
   }
 

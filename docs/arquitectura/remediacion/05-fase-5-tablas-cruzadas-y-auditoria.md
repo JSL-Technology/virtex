@@ -317,6 +317,107 @@ Estado: I · P · PG. Pendientes: CI y despliegue.
 - **Recuperación:** primero se revierte la aplicación y después la migración. `down` deja la tabla
   como estaba y conserva los roles.
 
+## 5d-3 · Las pertenencias (`user_organizations`)
+
+Una pertenencia dice que una persona puede actuar en una empresa. La tabla no tenía política, así
+que cualquier petición de cualquier empresa podía hacer cuatro cosas:
+
+- ver quién pertenece a todas las demás empresas;
+- concederse una pertenencia en otra empresa;
+- levantar la suspensión que otra empresa le había puesto a alguien;
+- retirar a una persona de una empresa ajena.
+
+Lo único que lo impedía era el `WHERE organization_id = …` de cada uno de los ~40 sitios que la
+leen.
+
+Migración `1790200600000-MembershipRowSecurity`:
+
+| Política | Quién | Qué |
+|---|---|---|
+| `memberships_own_reads` | La persona | Ve sus pertenencias en todas sus empresas. |
+| `memberships_company_reads` | La empresa | Ve a sus miembros. |
+| `memberships_company_grants` / `_updates` / `_revokes` | La empresa | Concede, suspende, rehabilita y retira pertenencias solo en sí misma. Una persona no se concede nada. |
+| `memberships_leave_finds` | `virtex_memberships` | La usa solo `membership_leave` para saber dónde más pertenece la persona. Solo lee quién pertenece a qué empresa. |
+
+### Defectos encontrados al ponerle RLS
+
+Cuatro de estos defectos los habría introducido la propia RLS; el quinto ya existía:
+
+- **Quitar a un miembro habría borrado identidades ajenas.** Al retirar a alguien,
+  `UsersService.remove` contaba sus pertenencias para decidir si borraba la identidad. Desde la
+  empresa que lo retira, la política solo deja ver las de esa empresa. El recuento habría dado 0 y
+  se habría borrado la cuenta de alguien que sigue trabajando en otra. Ahora decide
+  `membership_leave(person)`, que solo actúa para la empresa reclamada:
+  - retira la pertenencia;
+  - devuelve `not_member` si la persona no era miembro, de modo que de un desconocido no se
+    averigua nada;
+  - devuelve `gone` si la persona ya no pertenece a ninguna empresa;
+  - si no, devuelve `stays` y cambia su empresa principal si era la que dejó. Elige primero una
+    pertenencia activa antes que una suspendida y, entre ellas, la más antigua.
+
+  La empresa no se entera de cuáles son las otras empresas.
+- **La autenticación habría quedado sin empresas.** `findUserByIdForAuth` y `findUserForAuth`
+  corren antes de que haya empresa. Ahora listan las pertenencias en la unidad de trabajo de la
+  persona (`withinPerson`), que se reutiliza si ya actúa por ella.
+- **`IsOrganizationOwnerPolicy` habría negado siempre.** Es un guard, así que corre antes del
+  interceptor y sin unidad de trabajo. Ahora consulta como la empresa del actor.
+- **Un defecto que ya existía, en la misma política.** Con un principal sin empresa, TypeORM
+  descartaba la condición `organizationId: undefined`, y la comprobación acababa preguntando si el
+  destinatario pertenecía a cualquier empresa. Ahora deniega.
+- **Vincular una filial habría fallado.** La pertenencia del actor en la empresa vinculada se
+  escribía como la matriz. Ahora se escribe como la empresa vinculada (`actAsTenantWithin`), cuyo
+  administrador ya se había comprobado.
+
+`UserCacheService.clearOrganizationMembers` lee a los miembros como esa empresa: el webhook de
+facturación que la llama no tiene empresa propia.
+
+### Pruebas que se corrigieron, y por qué no se debilitan
+
+`subsidiary-link.spec.ts` ejecutaba `linkSubsidiary` como un trabajo, sin persona. En producción
+lo ejecuta una petición, y la autoridad del actor sobre la empresa vinculada se lee de sus propias
+pertenencias. La prueba ahora corre como esa petición (`asRequest`). Sus aserciones no cambian.
+
+### Evidencia
+
+PostgreSQL 16 local, no CI.
+
+- `membership-row-security.integration.spec.ts`, como `virtex_app`: 7 pruebas. Cubren:
+  - qué ve cada uno: la persona, la empresa, la petición y quien está fuera de una unidad;
+  - `listFor` desde la unidad de la persona;
+  - conceder, suspender y retirar, solo en la empresa propia, con 42501 y 0 filas fuera de ella;
+  - `membership_leave`: identidad conservada, empresa principal reasignada y su orden, `gone`,
+    `not_member`, y el rechazo sin empresa;
+  - los privilegios del rol dueño.
+- `verify:rls-runtime` tiene 5 comprobaciones nuevas. Una de ellas llama a `findUserByIdForAuth`
+  real, fuera de toda unidad, como lo llama el guard del JWT.
+- `verify:rls`: la tabla tiene sus 6 políticas y RLS forzado.
+- Con la migración revertida, el verificador detecta el cambio: 2 comprobaciones fallan y la
+  tercera aborta.
+- Los verificadores se arreglaron para poder repetirse:
+  - `verify:rls` borra las pertenencias sobrantes de sus dos personas fijas. Una ejecución sin las
+    políticas había dejado una.
+  - `verify:rls-runtime` limpia al empezar los IdP y dominios de prueba de ejecuciones anteriores.
+    Una ejecución que abortaba antes de su limpieza final dejaba un segundo IdP de A, y la
+    comprobación de descubrimiento SSO fallaba de forma intermitente.
+- Regresión completa de la API, con 5d-1, 5d-2 y 5d-3 aplicadas: 432 de 432 suites y 5464 de 5464
+  pruebas.
+- También pasan el `tsc` de las specs (0 errores), `verify:boot`, `verify:boundaries` (723, sin
+  cambio), `verify:app-role-suites`, `verify:tenancy`, `verify:function-bodies` y
+  `verify:migration-identities`.
+
+Estado: I · P · PG. Pendientes: CI y despliegue.
+
+### Despliegue
+
+- **Datos:** la migración no cambia datos.
+- **Orden:** esta migración y la aplicación tienen que desplegarse juntas. Con la versión anterior
+  de la aplicación, las personas inician sesión sin empresas, y retirar a alguien borraría su
+  identidad aunque pertenezca a otra empresa.
+- **Recuperación:** primero se revierte la aplicación y después la migración. `down` deja la tabla
+  como estaba y no pierde filas.
+- **5e:** `membership_leave` actualiza `users.organization_id`. Cuando `users` reciba políticas, la
+  migración que las añada tiene que dar a `virtex_memberships` su lectura y esa actualización.
+
 ## Fronteras entre módulos: las regresiones de las fases 2 a 5, corregidas
 
 `verify:boundaries` fallaba: 779 violaciones frente a una línea base de 761, con 14 pares peor que
@@ -345,12 +446,12 @@ Evidencia (PostgreSQL 16 local, no CI):
 
 ## Tablas que siguen sin política propia
 
-Las 20 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
+Las 19 que quedan en `CROSS_TENANT_TABLES`, por tanda. Esta sección se actualiza a medida que
 avanza la fase.
 
 | Tanda | Tablas | Plan |
 |---|---|---|
 | C | ~~`audit_logs`~~ | Hecho en 5c-1. |
-| D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), `user_organizations`, `organization_invitations`, `legal_acceptances`, `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
+| D | ~~`notification`~~ (5d-1), ~~`push_subscription`~~ (5d-2), ~~`user_organizations`~~ (5d-3), `organization_invitations`, `legal_acceptances`, `roles`, `user_roles` | Persona (`app.current_user_id`) o empresa (`app.current_organization`), según de quién sea la fila. |
 | E | `users`, `user_security`, `refresh_tokens`, `passkeys`, `verification_codes`, `mcp_oauth_codes`, `mcp_oauth_tokens`, `pending_registrations`, `market_waitlist` | Se leen antes de la autenticación. Funciones de acceso acotadas y, después, la unidad de trabajo de la persona. |
 | F | `organizations` y las cinco del plano de control | Directorio y plano de control: lectura para la aplicación y escritura solo mediante sus funciones. |
