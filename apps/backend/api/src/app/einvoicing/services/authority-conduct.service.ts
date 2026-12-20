@@ -30,6 +30,11 @@ export interface AuthoritySuspension {
  *
  * The suspension is stored on the settings row rather than in memory, so every replica honours it
  * and a restart does not resume the requests the authority is refusing.
+ *
+ *  - **Recovering from an outage** (`markUnreachable`, `markAnswered`, `outage`): an exchange that
+ *    finds the authority unreachable starts or extends an outage; a verdict on a document sent after
+ *    it ends it (R-09, the standards' §5.2). Stored in `fiscal_authority_reachability` for the same
+ *    reason, and apart from the settings: recording an outage must not pin an environment.
  */
 @Injectable()
 export class AuthorityConductService {
@@ -118,6 +123,55 @@ export class AuthorityConductService {
     const lifted = affectedRows(result) > 0;
     if (lifted) this.logger.log(`${countryCode.toUpperCase()}: exchange with the authority resumed for ${organizationId} (${why})`);
     return lifted;
+  }
+
+  // ── recovery after the authority could not be reached (R-09) ─────────────────────────────────
+
+  /**
+   * An exchange found the authority unreachable: an outage starts, or goes on. From now, what is
+   * owed from it is sent a few documents at a time until the authority decides on one sent after
+   * this moment (`services/contingency-recovery.ts`).
+   */
+  async markUnreachable(organizationId: string, countryCode: string): Promise<void> {
+    await this.dataSource.query(
+      `INSERT INTO "fiscal_authority_reachability" ("organization_id", "country_code", "unreachable_since", "unreachable_at", "updated_at")
+       VALUES ($1, $2, now(), now(), now())
+       ON CONFLICT ("organization_id", "country_code") DO UPDATE SET
+              "unreachable_since" = COALESCE("fiscal_authority_reachability"."unreachable_since", now()),
+              "unreachable_at" = GREATEST(COALESCE("fiscal_authority_reachability"."unreachable_at", now()), now()),
+              "updated_at" = now()`,
+      [organizationId, countryCode.toUpperCase()],
+    );
+  }
+
+  /**
+   * The authority decided on a document sent at `sentAt`. Sent after the latest finding that it was
+   * unreachable, the verdict ends the outage: the authority received and processed it. True when it
+   * did end one. A verdict on a document sent before says nothing of the reception now.
+   */
+  async markAnswered(organizationId: string, countryCode: string, sentAt: Date): Promise<boolean> {
+    const result = await this.dataSource.query(
+      `UPDATE "fiscal_authority_reachability"
+          SET "unreachable_since" = NULL, "unreachable_at" = NULL, "recovered_at" = now(), "updated_at" = now()
+        WHERE "organization_id" = $1 AND "country_code" = $2
+          AND "unreachable_at" IS NOT NULL AND "unreachable_at" < $3
+        RETURNING "organization_id"`,
+      [organizationId, countryCode.toUpperCase(), sentAt],
+    );
+    const ended = affectedRows(result) > 0;
+    if (ended) this.logger.log(`${countryCode.toUpperCase()}: the authority decided on a document sent after the outage; ${organizationId} drains what it owes`);
+    return ended;
+  }
+
+  /** Since when, and until when last, the authority was found unreachable; null while it is not. */
+  async outage(organizationId: string, countryCode: string): Promise<{ since: Date; latest: Date } | null> {
+    const rows: Array<{ since: Date | null; latest: Date | null }> = await this.dataSource.query(
+      `SELECT "unreachable_since" AS since, "unreachable_at" AS latest FROM "fiscal_authority_reachability"
+        WHERE "organization_id" = $1 AND "country_code" = $2`,
+      [organizationId, countryCode.toUpperCase()],
+    );
+    const row = rows[0];
+    return row?.since && row.latest ? { since: new Date(row.since), latest: new Date(row.latest) } : null;
   }
 
   private async activeCertificateId(organizationId: string, countryCode: string): Promise<string | null> {

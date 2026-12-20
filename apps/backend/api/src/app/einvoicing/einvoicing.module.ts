@@ -57,6 +57,7 @@ import { FiscalContingencyService } from './services/fiscal-contingency.service'
 import { ReceivedDocumentVerificationService } from './services/received-document-verification.service';
 import { FiscalContingencyController } from './fiscal-contingency.controller';
 import { FiscalCounterpartyDelivery } from './entities/fiscal-counterparty-delivery.entity';
+import { FiscalAuthorityReachability } from './entities/fiscal-authority-reachability.entity';
 import { DgiiDirectoryService } from './regimes/do/dgii-directory.service';
 import { DgiiCounterpartyClient } from './regimes/do/dgii-counterparty-client';
 import { DgiiCounterpartyDeliveryService } from './regimes/do/dgii-counterparty-delivery.service';
@@ -100,6 +101,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
       FiscalSubmissionTransition,
       FiscalReusableNumber,
       FiscalCounterpartyDelivery,
+      FiscalAuthorityReachability,
     ]),
   ],
   // FiscalRegimeSettingsController lives in EinvoicingAdminModule: it needs AuthModule (step-up),

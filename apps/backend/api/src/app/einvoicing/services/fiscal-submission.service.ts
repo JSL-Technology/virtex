@@ -28,6 +28,7 @@ import { PosSaleReturn } from '../../pos/entities/pos-sale-return.entity';
 import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
 import { adjustmentCodeFor, fiscalAuthorityOf, knownMarket } from '../../markets';
 import { AuthorityConductService } from './authority-conduct.service';
+import { AUTHORITY_VERDICTS, OwedBacklog, PROBE_PATIENCE_MINUTES, QueuePosition } from './contingency-recovery';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -42,6 +43,8 @@ const POLL_MINUTES = 10;
 const MODIFIED_DOCUMENT_WAIT_MINUTES = 15;
 /** The key a note waiting for the document it modifies carries as its last error. */
 export const NOTE_AWAITS_MODIFIED_DOCUMENT = 'einvoicing.note_awaits_modified_document';
+/** A document sealed and waiting behind others issued before it and owed from an outage (R-09). */
+export const WAITS_FOR_EARLIER = 'einvoicing.submission_waits_for_earlier';
 /**
  * The key a document its regime refused to build carries as its last error (QA-05): stopped, and
  * waiting for a person to correct or withdraw it, never retried on its own.
@@ -175,6 +178,38 @@ export interface RunOptions {
    * where the regime can restore a stored seal (`restoreSealed`); elsewhere the run goes on.
    */
   sealOnly?: boolean;
+  /**
+   * The run takes the document in its place in the company's queue: what the reconciler's recovery
+   * gate already decided (`services/contingency-recovery.ts`). Any other run — right after the
+   * commit, a person's «send now», a replacement — seals the document and stops there when others
+   * issued before it are still owed from an outage: the authority receives them in the order they
+   * were issued (R-09; DGII, «Estándares de Comportamiento», §5.2), and this one is sent after them.
+   */
+  inQueueOrder?: boolean;
+}
+
+/**
+ * The documents owed from an outage (R-09): not received because the authority could not be
+ * reached — in contingency, or surfaced as an error once the outage outlived a day, which leaves no
+ * error of ours — and not left for a person. What is issued after them goes after them. The same
+ * predicate as `IDX_fiscal_submissions_owed_from_outage`, so the planner reads that small index.
+ */
+export function owedFromOutageSql(alias: string): string {
+  const c = (column: string) => `${alias}."${column}"`;
+  return `${c('contingency_since')} IS NOT NULL AND ${c('review_required_at')} IS NULL AND (${c('status')} = 'CONTINGENCY' OR (${c('status')} = 'ERROR' AND ${c('last_error')} IS NULL))`;
+}
+
+/** A document's place in its company's queue as text: UTC to the microsecond, fixed width (see `QueuePosition`). */
+const QUEUED_AT = (alias: string) => `to_char(${alias}."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US')`;
+
+/** A due document as the reconciler reads it, in queue order. */
+export type DueSubmission = Pick<FiscalSubmission, 'id' | 'invoiceId' | 'posSaleId' | 'status' | 'countryCode'> & QueuePosition;
+
+/** Where the last batch of due documents ended: the next batch starts after it. */
+export interface DueCursor {
+  poll: boolean;
+  queuedAt: string;
+  id: string;
 }
 
 /**
@@ -393,10 +428,10 @@ export class FiscalSubmissionService {
   }
 
   /** The same, by the submission's own id, whichever document it carries. */
-  async processSubmission(submissionId: string, organizationId: string): Promise<FiscalSubmission | null> {
+  async processSubmission(submissionId: string, organizationId: string, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const claimed = await this.claim(organizationId, `id = $2`, submissionId, RETRIABLE);
     if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId } });
-    return this.run(claimed);
+    return this.run(claimed, undefined, options);
   }
 
   /**
@@ -408,7 +443,10 @@ export class FiscalSubmissionService {
    */
   private async run(claimed: FiscalSubmission, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     try {
-      return await this.runClaimed(claimed, onSealed, options);
+      const after = await this.runClaimed(claimed, onSealed, options);
+      // The outage, recorded where every replica and the next pass read it (R-09).
+      if (foundAuthorityUnreachable(after)) await this.noteReachability(() => this.conduct.markUnreachable(claimed.organizationId, claimed.countryCode));
+      return after;
     } catch (error) {
       if (error instanceof LeaseLostError) {
         // Another worker owns the document now: nothing this one learnt is written over it.
@@ -507,6 +545,13 @@ export class FiscalSubmissionService {
     }
     if (modified && !ACCEPTED_STATUSES.includes(modified.status)) {
       return this.awaitModified(claimed, modified.fiscalNumber);
+    }
+
+    // The authority receives what was owed from an outage in the order it was issued (R-09): a
+    // document issued since waits behind it, sealed — printed, and in the queue in its place.
+    if (!options.inQueueOrder) {
+      const earlier = await this.owedBefore(claimed);
+      if (earlier > 0) return this.waitForEarlier(claimed, earlier);
     }
 
     const prior = await this.priorDelivery(claimed);
@@ -795,6 +840,43 @@ export class FiscalSubmissionService {
   }
 
   /**
+   * How many documents of the company and market, issued before this one, are still owed from an
+   * outage (`owedFromOutageSql`). Compared in the database, where the creation times are exact.
+   */
+  private async owedBefore(claimed: FiscalSubmission): Promise<number> {
+    const [row]: Array<{ n: number }> = await this.dataSource.query(
+      `SELECT count(*)::int AS n FROM fiscal_submissions o
+        WHERE o.organization_id = $1 AND o.country_code = $2 AND o.id <> $3 AND ${owedFromOutageSql('o')}
+          AND (o.created_at, o.id) < (SELECT s.created_at, s.id FROM fiscal_submissions s WHERE s.id = $3 AND s.organization_id = $1)`,
+      [claimed.organizationId, claimed.countryCode, claimed.id],
+    );
+    return row?.n ?? 0;
+  }
+
+  /**
+   * Hand the claim back, sealed, and say why it waits (R-09). Not an attempt: the count goes back to
+   * where it was, so the document's first transmission is still its first, and a regime that reads
+   * a later attempt as «possibly delivered» does not ask the authority about a document never sent.
+   * Due at once: the reconciler sends it in its place, after the ones owed before it.
+   */
+  private waitForEarlier(claimed: FiscalSubmission, earlier: number): Promise<FiscalSubmission> {
+    return this.finish(
+      claimed,
+      { attempts: Math.max(0, claimed.attempts - 1), nextAttemptAt: null },
+      { messageKey: WAITS_FOR_EARLIER, params: { count: earlier } },
+    );
+  }
+
+  /** Record what an exchange learnt of the authority's reachability; a failure to is logged, never the run's. */
+  private async noteReachability(write: () => Promise<unknown>): Promise<void> {
+    try {
+      await write();
+    } catch (error) {
+      this.logger.warn({ event: 'fiscal_reachability_not_recorded' }, `the authority's reachability was not recorded: ${(error as Error)?.message ?? String(error)}`);
+    }
+  }
+
+  /**
    * The authority gave its verdict on a document: the notes waiting for it are due now (QA-03). To
    * be sent where it accepted it, to be held for a person where it rejected it.
    */
@@ -1044,21 +1126,119 @@ export class FiscalSubmissionService {
     });
   }
 
-  /** What is due now in a tenant: to transmit, and to ask about. */
-  async findDue(
-    organizationId: string,
-    limit = 50,
-  ): Promise<Array<Pick<FiscalSubmission, 'id' | 'invoiceId' | 'posSaleId' | 'status' | 'countryCode'>>> {
+  /**
+   * What is due now in a tenant, in queue order (R-09): the questions about documents the authority
+   * received first — how the first ones sent after an outage are verified — then the documents to
+   * send, in the order they were issued. The old order, by next attempt time, sent what was owed in
+   * whatever order its retries happened to fall.
+   *
+   * Read in batches: `after` is where the last one ended, so a batch never repeats a document the
+   * pass already looked at, sent or not; `skipCountries` are the markets the pass is done with.
+   */
+  async findDue(organizationId: string, limit = 50, after?: DueCursor, skipCountries: readonly string[] = []): Promise<DueSubmission[]> {
     return this.dataSource.query(
-      `SELECT id, invoice_id AS "invoiceId", pos_sale_id AS "posSaleId", status, country_code AS "countryCode" FROM fiscal_submissions
-        WHERE organization_id = $1
-          AND status IN ('PENDING', 'ERROR', 'NOT_CONFIGURED', 'CONTINGENCY', 'SENT', 'UNKNOWN')
-          AND review_required_at IS NULL
-          AND (next_attempt_at IS NULL OR next_attempt_at <= now())
-        ORDER BY next_attempt_at NULLS FIRST, created_at
+      `SELECT s.id, s.invoice_id AS "invoiceId", s.pos_sale_id AS "posSaleId", s.status, s.country_code AS "countryCode",
+              ${QUEUED_AT('s')} AS "queuedAt"
+         FROM fiscal_submissions s
+        WHERE s.organization_id = $1
+          AND s.status IN ('PENDING', 'ERROR', 'NOT_CONFIGURED', 'CONTINGENCY', 'SENT', 'UNKNOWN')
+          AND s.review_required_at IS NULL
+          AND (s.next_attempt_at IS NULL OR s.next_attempt_at <= now())
+          AND s.country_code <> ALL($3::varchar[])
+          AND ($4::int IS NULL
+               OR (CASE WHEN s.status = 'SENT' THEN 0 ELSE 1 END, s.created_at, s.id)
+                  > ($4::int, ($5::timestamp AT TIME ZONE 'UTC'), $6::uuid))
+        ORDER BY CASE WHEN s.status = 'SENT' THEN 0 ELSE 1 END, s.created_at, s.id
         LIMIT $2`,
-      [organizationId, limit],
+      [organizationId, limit, [...skipCountries], after ? (after.poll ? 0 : 1) : null, after?.queuedAt ?? null, after?.id ?? null],
     );
+  }
+
+  /**
+   * What the company owes each market's authority from an outage (R-09), for the reconciler's gate:
+   * how many, the oldest of them not due yet, the outage, and the probes awaiting a verdict.
+   * `countryCode` narrows it to one market.
+   */
+  async owedBacklogs(organizationId: string, countryCode?: string): Promise<OwedBacklog[]> {
+    const rows: Array<{
+      countryCode: string;
+      owed: number;
+      waitingAt: string | null;
+      waitingId: string | null;
+      unreachableAt: Date | null;
+      probesInFlight: number;
+    }> = await this.dataSource.query(
+      `WITH owed AS (
+         SELECT o.country_code, o.created_at, o.id, o.next_attempt_at FROM fiscal_submissions o
+          WHERE o.organization_id = $1 AND ${owedFromOutageSql('o')} AND ($2::varchar IS NULL OR o.country_code = $2)
+       ), markets AS (
+         SELECT country_code, count(*)::int AS owed FROM owed GROUP BY country_code
+       )
+       SELECT m.country_code AS "countryCode", m.owed,
+              w.queued_at AS "waitingAt", w.id AS "waitingId",
+              r.unreachable_at AS "unreachableAt",
+              (SELECT count(*)::int FROM fiscal_submissions f
+                WHERE f.organization_id = $1 AND f.country_code = m.country_code AND f.status = 'SENT'
+                  AND r.unreachable_at IS NOT NULL AND f.sent_at > r.unreachable_at
+                  AND f.sent_at > now() - interval '${PROBE_PATIENCE_MINUTES} minutes') AS "probesInFlight"
+         FROM markets m
+         LEFT JOIN LATERAL (
+           SELECT ${QUEUED_AT('w')} AS queued_at, w.id FROM owed w
+            WHERE w.country_code = m.country_code AND w.next_attempt_at > now()
+            ORDER BY w.created_at, w.id LIMIT 1
+         ) w ON true
+         LEFT JOIN fiscal_authority_reachability r ON r.organization_id = $1 AND r.country_code = m.country_code`,
+      [organizationId, countryCode?.toUpperCase() ?? null],
+    );
+    return rows.map((row) => ({
+      countryCode: row.countryCode,
+      owed: row.owed,
+      waiting: row.waitingAt && row.waitingId ? { queuedAt: row.waitingAt, id: row.waitingId } : null,
+      unreachableAt: row.unreachableAt ? new Date(row.unreachableAt) : null,
+      probesInFlight: row.probesInFlight,
+    }));
+  }
+
+  /**
+   * Make what is owed from an outage due now (R-09): all of it once the authority has decided on a
+   * document sent since, or the oldest `limit` to probe it. Never a document in the middle of an
+   * exchange (an attempt still open): that one is in flight, and making it due would only have it
+   * asked about. A document claimed and still sealing may lose its claim to the reconciler; the
+   * claim's fence stops the worker that lost it before anything leaves. Returns how many.
+   */
+  async rearmOwed(organizationId: string, countryCode: string, limit?: number): Promise<number> {
+    const result = await this.dataSource.query(
+      `UPDATE fiscal_submissions s SET next_attempt_at = NULL, updated_at = now()
+        WHERE s.id IN (
+          SELECT o.id FROM fiscal_submissions o
+           WHERE o.organization_id = $1 AND o.country_code = $2 AND ${owedFromOutageSql('o')}
+           ORDER BY o.created_at, o.id
+           LIMIT $3
+        )
+          AND s.organization_id = $1
+          AND s.next_attempt_at > now()
+          AND NOT EXISTS (
+            SELECT 1 FROM fiscal_submission_attempts a
+             WHERE a.organization_id = s.organization_id AND a.submission_id = s.id AND a.finished_at IS NULL
+          )
+        RETURNING s.id`,
+      [organizationId, countryCode.toUpperCase(), limit ?? null],
+    );
+    return returnedRows(result).length;
+  }
+
+  /**
+   * What the market's authority says of its services for this tenant's environment: up, down, or
+   * unknown (null) where it offers no status channel or it could not be read (L-11, R-09).
+   */
+  async authorityAvailability(organizationId: string, countryCode: string): Promise<boolean | null> {
+    const adapter = this.registry.forCountry(countryCode);
+    if (!adapter?.authorityAvailable) return null;
+    try {
+      return await adapter.authorityAvailable(organizationId);
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -1066,13 +1246,7 @@ export class FiscalSubmissionService {
    * Unknown counts as up: only an explicit announcement holds the queue back (L-11).
    */
   async authorityAnnouncedDown(organizationId: string, countryCode: string): Promise<boolean> {
-    const adapter = this.registry.forCountry(countryCode);
-    if (!adapter?.authorityAvailable) return false;
-    try {
-      return (await adapter.authorityAvailable(organizationId)) === false;
-    } catch {
-      return false;
-    }
+    return (await this.authorityAvailability(organizationId, countryCode)) === false;
   }
 
   /** Documents left for a person to review, oldest first (F-01, F-03). */
@@ -1232,6 +1406,12 @@ export class FiscalSubmissionService {
     }
     const recorded = await this.recorded(submission, result, documentKey, assigned, extra);
     if (FINAL.includes(recorded.status)) await this.releaseNotesAwaiting(submission);
+    // A verdict on a document sent after the authority was last found unreachable ends the outage:
+    // what is owed from it may go now, oldest first (R-09).
+    if (AUTHORITY_VERDICTS.includes(recorded.status)) {
+      const sentAt = recorded.sentAt ? new Date(recorded.sentAt) : new Date();
+      await this.noteReachability(() => this.conduct.markAnswered(submission.organizationId, submission.countryCode, sentAt));
+    }
     return recorded;
   }
 

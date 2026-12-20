@@ -3784,6 +3784,7 @@
   "einvoicing.submission_tracking_id_invalid": "The handle is not in the format the authority gives its submissions.",
   "einvoicing.submission_tracking_id_recorded": "Authority handle {{trackingId}} recorded by hand: {{reason}}. It will be confirmed with the authority before it is relied on.",
   "einvoicing.submission_verdict_overdue": "The authority has given no verdict after {{polls}} queries. It is no longer queried automatically: check it on the authority's portal or ask for another query.",
+  "einvoicing.submission_waits_for_earlier": "Sealed and waiting its turn: it is sent after the documents issued before it that are still pending because the tax authority was unavailable (pending: {{count}}). They are transmitted in the order they were issued, with nothing for you to do.",
   "einvoicing.transmission.basic_credential_format": "Write the credential as user:password.",
   "einvoicing.transmission.credential_scheme_required": "Say whether the credential is a token or a user and password.",
   "einvoicing.transmission.endpoint_not_allowed": "That address is not allowed ({{reason}}): it must be HTTPS, on port 443 or 8443, with no user in the URL, on a public address.",

@@ -969,6 +969,11 @@
     "en": "The note waits for the tax authority to accept the document it modifies ({{document}}): it is sent as soon as that one is accepted. If that document was left in error or untransmitted, resolve it first.",
     "pt": "A nota aguarda que a autoridade fiscal aceite o comprovante que ela modifica ({{document}}): é enviada assim que ele for aceito. Se esse comprovante ficou com erro ou sem transmissão, resolva-o primeiro."
   },
+  "einvoicing.submission_waits_for_earlier": {
+    "es": "Sellado y en espera de su turno: se envía después de los documentos emitidos antes que siguen pendientes por la indisponibilidad de la autoridad fiscal (pendientes: {{count}}). Se transmiten en el orden en que se emitieron, sin que tengas que hacer nada.",
+    "en": "Sealed and waiting its turn: it is sent after the documents issued before it that are still pending because the tax authority was unavailable (pending: {{count}}). They are transmitted in the order they were issued, with nothing for you to do.",
+    "pt": "Selado e aguardando sua vez: é enviado depois dos documentos emitidos antes que continuam pendentes pela indisponibilidade da autoridade fiscal (pendentes: {{count}}). São transmitidos na ordem em que foram emitidos, sem que você precise fazer nada."
+  },
   "einvoicing.note_modifies_rejected_document": {
     "es": "La nota no se envía: el comprobante que modifica ({{document}}) fue rechazado por la autoridad fiscal y no es válido. Corrige y reemite ese comprobante, o anúlalo; la nota debe modificar un comprobante válido.",
     "en": "The note is not sent: the document it modifies ({{document}}) was rejected by the tax authority and is not valid. Correct and reissue that document, or annul it; the note must modify a valid document.",

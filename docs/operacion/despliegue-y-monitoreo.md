@@ -41,6 +41,14 @@ Métricas fiscales, publicadas por el reconciliador:
 
 El reconciliador procesa varias empresas a la vez (`FISCAL_RECONCILE_CONCURRENCY`, 4 por defecto, máximo 16). Cada empresa usa su propia conexión, así que el valor debe quedar muy por debajo del tamaño del pool de PostgreSQL. Dentro de una empresa los documentos siguen en orden, y una pasada trabaja hasta 4,5 minutos.
 
+### Recuperación tras una indisponibilidad de la autoridad (R-09)
+
+Los «Estándares de Comportamiento Esperado en la Integración» de la DGII (§5.2) piden cuatro cosas al recuperarse de una indisponibilidad: verificar que el servicio esté disponible antes de enviar la cola, transmitir en orden cronológico, hacerlo de forma sostenida y no en ráfaga, y verificar el estado de los primeros comprobantes enviados antes de continuar. El plazo para transmitir lo emitido sin conexión es de 72 horas (Decreto 587-24, art. 40.1). El producto lo aplica por empresa y mercado (`services/contingency-recovery.ts`):
+
+- **Orden.** La cola se lee por fecha de emisión: primero las consultas de estado y después los envíos. Un comprobante emitido mientras hay otros pendientes por la indisponibilidad se sella, así que el ticket y el QR existen, pero no se envía antes que ellos. Lleva el aviso `einvoicing.submission_waits_for_earlier` y sale después, en su turno.
+- **Sondeo.** Mientras la autoridad no haya dado veredicto (aceptado o rechazado) sobre un comprobante enviado después de la última vez que no respondió, solo salen los 3 más antiguos por pasada. El estado se guarda en `fiscal_authority_reachability`. Esos 3 salen en cuanto el portal de estado de la DGII dice que el servicio está arriba; sin portal, salen a su hora de reintento. El resto espera el veredicto. Si una de esas consultas pasa 30 minutos sin veredicto, deja de retener el resto.
+- **Vaciado.** Con el primer veredicto, lo pendiente se reprograma para ya y sale del más antiguo al más reciente. Cada pasada envía como máximo `FISCAL_RECOVERY_PER_PASS` comprobantes (200 por defecto, máximo 2000). Si la autoridad vuelve a no responder, la empresa vuelve a sondeo.
+
 Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`.
 
 ## Fuera del código (responsabilidad de infraestructura)

@@ -15,7 +15,8 @@ describe('FiscalSubmissionReconciler.reconcileTenant', () => {
     let call = 0;
     const submissions = {
       findDue: jest.fn(async () => options.batches[call++] ?? []),
-      authorityAnnouncedDown: jest.fn(async () => false),
+      owedBacklogs: jest.fn(async () => []),
+      authorityAvailability: jest.fn(async () => null),
       authoritySuspension: jest.fn(async () => (options.suspended ? { since: new Date() } : null)),
       processSubmission: jest.fn(async (id: string) => {
         processed.push(id);

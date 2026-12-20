@@ -5,8 +5,9 @@ import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
 import { externalEffectAllowed, ExternalEffect } from '../../config/external-effects';
-import { FiscalSubmissionService, foundAuthorityUnreachable } from './fiscal-submission.service';
+import { DueCursor, FiscalSubmissionService, foundAuthorityUnreachable } from './fiscal-submission.service';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import { OwedBacklog, RECOVERY_PROBES, RecoveryGate } from './contingency-recovery';
 import {
   fiscalBacklog,
   fiscalOldestPendingSeconds,
@@ -82,50 +83,134 @@ export class FiscalSubmissionReconciler {
    * One company's due documents, batch after batch until none is due or the pass's time is spent.
    * Each document is claimed before it is worked on, so a document is never sent twice whatever
    * else runs at the same time.
+   *
+   * In queue order (R-09): the questions about documents already received first, then the documents
+   * to send in the order they were issued, each market through its recovery gate
+   * (`contingency-recovery.ts`): after an outage, the oldest few first, the rest once the authority
+   * has decided on one of them, and then at a sustained pace.
    */
   async reconcileTenant(organizationId: string, unreachable: Set<string>, deadline = Date.now() + PASS_BUDGET_MS): Promise<void> {
-    const announcedDown = new Map<string, boolean>();
+    const availability = new Map<string, boolean | null>();
     const suspended = new Map<string, boolean>();
+    const gates = new Map<string, RecoveryGate>();
+    // The markets this pass is done with: announced down, suspended, unreachable, or every document
+    // left waits behind an earlier one. Not read again.
+    const done = new Set<string>();
     const seen = new Set<string>();
+    const availabilityOf = async (country: string) => {
+      if (!availability.has(country)) availability.set(country, await this.submissions.authorityAvailability(organizationId, country));
+      return availability.get(country) ?? null;
+    };
+
+    // What is owed from an outage is made due first, as its mode says, before anything is read.
+    for (const backlog of await this.submissions.owedBacklogs(organizationId)) {
+      if (unreachable.has(backlog.countryCode)) continue;
+      gates.set(backlog.countryCode, (await this.recoveryGate(organizationId, backlog, await availabilityOf(backlog.countryCode))).gate);
+    }
+
+    let cursor: DueCursor | undefined;
     while (Date.now() < deadline) {
-      const due = (await this.submissions.findDue(organizationId, BATCH)).filter((row) => !seen.has(row.id));
+      const due = (await this.submissions.findDue(organizationId, BATCH, cursor, [...done])).filter((row) => !seen.has(row.id));
       if (due.length === 0) return;
+      // Documents were made due behind the cursor's batch: the rest of it is read again, so they go
+      // in their place rather than after it.
+      let readAgain = false;
       for (const row of due) {
         seen.add(row.id);
-        if (Date.now() >= deadline || unreachable.has(row.countryCode)) return;
+        cursor = { poll: row.status === FiscalSubmissionStatus.SENT, queuedAt: row.queuedAt, id: row.id };
+        if (Date.now() >= deadline) return;
+        const country = row.countryCode;
+        if (done.has(country)) continue;
+        if (unreachable.has(country)) {
+          done.add(country);
+          continue;
+        }
         // The authority's own status channel said it is down: keep the queue, spend no retries
         // (Estándares de Comportamiento, §5.1–5.3). Unknown is not down.
-        if (!announcedDown.has(row.countryCode)) {
-          announcedDown.set(row.countryCode, await this.submissions.authorityAnnouncedDown(organizationId, row.countryCode));
+        if ((await availabilityOf(country)) === false) {
+          done.add(country);
+          continue;
         }
-        if (announcedDown.get(row.countryCode)) continue;
         // The authority refused this company's credentials: nothing is sent, nothing is asked, and
         // no attempt is spent, until someone fixes them (audit 2026-12-13, F-02).
-        if (!suspended.has(row.countryCode)) {
-          suspended.set(row.countryCode, Boolean(await this.submissions.authoritySuspension(organizationId, row.countryCode)));
+        if (!suspended.has(country)) {
+          suspended.set(country, Boolean(await this.submissions.authoritySuspension(organizationId, country)));
         }
-        if (suspended.get(row.countryCode)) continue;
+        if (suspended.get(country)) {
+          done.add(country);
+          continue;
+        }
+        const gate = gates.get(country) ?? gates.set(country, new RecoveryGate(null)).get(country)!;
+        const admission = gate.admits(row);
+        if (admission !== 'go') {
+          // Every document after this one is queued after it, and waits for the same reason.
+          if (row.status !== FiscalSubmissionStatus.SENT) done.add(country);
+          continue;
+        }
         try {
-          const after =
-            row.status === FiscalSubmissionStatus.SENT
-              ? await this.submissions.poll(row.id, organizationId)
-              : await this.submissions.processSubmission(row.id, organizationId);
+          const poll = row.status === FiscalSubmissionStatus.SENT;
+          const after = poll
+            ? await this.submissions.poll(row.id, organizationId)
+            : await this.submissions.processSubmission(row.id, organizationId, { inQueueOrder: true });
+          if (!poll) gate.transmitted();
           if (foundAuthorityUnreachable(after)) {
-            unreachable.add(row.countryCode);
-            this.logger.warn(`${row.countryCode}: authority unreachable; the rest of this pass waits for the next one`);
-            return;
+            unreachable.add(country);
+            done.add(country);
+            this.logger.warn(`${country}: authority unreachable; the rest of this pass waits for the next one`);
+            continue;
           }
           // The attempt found the credentials refused: the rest of the company's documents wait.
           if (after?.status === FiscalSubmissionStatus.NOT_CONFIGURED || after?.status === FiscalSubmissionStatus.SENT) {
-            if (await this.submissions.authoritySuspension(organizationId, row.countryCode)) suspended.set(row.countryCode, true);
+            if (await this.submissions.authoritySuspension(organizationId, country)) {
+              suspended.set(country, true);
+              done.add(country);
+              continue;
+            }
+          }
+          // A verdict while probing may have ended the outage: the backlog is read again, and made
+          // due if it did. What follows in this pass is queued after what was just made due.
+          if (gate.mayHaveVerified(after)) {
+            const [backlog] = await this.submissions.owedBacklogs(organizationId, country);
+            const { armed } = await this.recoveryGate(organizationId, backlog ?? null, await availabilityOf(country), gate);
+            if (armed > 0) {
+              readAgain = true;
+              break;
+            }
           }
         } catch (error) {
           this.logger.warn(`Fiscal submission ${row.id} could not be reconciled: ${(error as Error).message}`);
         }
       }
-      // Every document due was skipped (announced down, suspended): reading again finds the same.
-      if (due.length < BATCH) return;
+      if (!readAgain && due.length < BATCH) return;
     }
+  }
+
+  /**
+   * The gate for one market's queue, with what its mode calls for made due (R-09): draining, every
+   * document owed; probing, with no probe awaiting a verdict and the authority's status channel
+   * saying it is up, the oldest few. Probing otherwise, the oldest is tried at its own retry time.
+   * `reuse` keeps the count of what this pass already sent, against its pace.
+   */
+  private async recoveryGate(
+    organizationId: string,
+    backlog: OwedBacklog | null,
+    available: boolean | null,
+    reuse?: RecoveryGate,
+  ): Promise<{ gate: RecoveryGate; armed: number }> {
+    const gate = (reuse ?? new RecoveryGate(null)).refreshed(backlog);
+    if (!backlog || gate.mode === 'normal') return { gate, armed: 0 };
+    const country = backlog.countryCode;
+    const probing = gate.mode === 'probing';
+    if (probing && (backlog.probesInFlight > 0 || available !== true)) return { gate, armed: 0 };
+    const armed = await this.submissions.rearmOwed(organizationId, country, probing ? RECOVERY_PROBES : undefined);
+    this.logger.log(
+      probing
+        ? `${country}: ${organizationId} owes ${backlog.owed} document(s) from an outage; the authority says it is up, the oldest ${armed} go first`
+        : `${country}: ${organizationId} drains ${backlog.owed} document(s) owed from an outage, oldest first (${armed} made due)`,
+    );
+    if (armed === 0) return { gate, armed };
+    const [reread] = await this.submissions.owedBacklogs(organizationId, country);
+    return { gate: gate.refreshed(reread ?? null), armed };
   }
 
   /** What this tenant has not settled with its authority, counted before this pass works on it. */

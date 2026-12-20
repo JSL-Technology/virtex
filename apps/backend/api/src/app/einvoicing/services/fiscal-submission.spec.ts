@@ -291,6 +291,11 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     expect(stored.status).toBe('ERROR');
     expect(stored.next_attempt_at).not.toBeNull();
     expect(foundAuthorityUnreachable(after)).toBe(true);
+
+    // Back up: the document owed since then is received, and nothing issued after it waits on it.
+    await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
+    next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-D', messages: [] });
+    expect((await service.process(id, organizationId))?.status).toBe(FiscalSubmissionStatus.ACCEPTED);
   });
 
   // ── audit 2026-12-13 ──────────────────────────────────────────────────────────────────────────
@@ -389,6 +394,11 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
     await service.process(id, organizationId);
     expect(calls).toEqual(['build', 'certificate', 'seal', 'transmit']);
+
+    // Back up: received, so nothing issued after it waits on it (R-09).
+    await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
+    next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-F10b', messages: [] });
+    expect((await service.process(id, organizationId))?.status).toBe(FiscalSubmissionStatus.ACCEPTED);
   });
 
   it('F-10: a stored payload is a sealed one by construction', async () => {

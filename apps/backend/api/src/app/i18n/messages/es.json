@@ -3784,6 +3784,7 @@
   "einvoicing.submission_tracking_id_invalid": "El identificador no tiene el formato que la autoridad asigna a los envíos.",
   "einvoicing.submission_tracking_id_recorded": "Identificador {{trackingId}} de la autoridad registrado a mano: {{reason}}. Se confirmará con la autoridad antes de darlo por bueno.",
   "einvoicing.submission_verdict_overdue": "La autoridad no ha dado un veredicto tras {{polls}} consultas. Ya no se consulta automáticamente: revísalo en el portal de la autoridad o pide otra consulta.",
+  "einvoicing.submission_waits_for_earlier": "Sellado y en espera de su turno: se envía después de los documentos emitidos antes que siguen pendientes por la indisponibilidad de la autoridad fiscal (pendientes: {{count}}). Se transmiten en el orden en que se emitieron, sin que tengas que hacer nada.",
   "einvoicing.transmission.basic_credential_format": "Escribe la credencial como usuario:contraseña.",
   "einvoicing.transmission.credential_scheme_required": "Indica si la credencial es un token o usuario y contraseña.",
   "einvoicing.transmission.endpoint_not_allowed": "La dirección no está permitida ({{reason}}): debe ser HTTPS, en el puerto 443 u 8443, sin usuario en la URL y en una dirección pública.",

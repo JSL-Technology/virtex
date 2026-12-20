@@ -383,6 +383,9 @@ export const envValidation = Joi.object({
   // Companies the fiscal outbox reconciler and the counterparty delivery work on at once, each on
   // its own connection (audit 2026-12-13, A-03). Keep it well under the database pool.
   FISCAL_RECONCILE_CONCURRENCY: Joi.number().integer().min(1).max(16).default(4),
+  // Documents owed from an outage sent per company and market in one pass once the authority is
+  // back: a sustained pace, not the backlog in a burst (R-09; services/contingency-recovery.ts).
+  FISCAL_RECOVERY_PER_PASS: Joi.number().integer().min(1).max(2000).default(200),
   // Bearer token the metrics scraper presents at GET /metrics. Unset: the route answers 404.
   METRICS_TOKEN: Joi.string().min(24).optional(),
   // How long a decrypted signing certificate stays in memory (certificate-vault.service.ts). 0 turns

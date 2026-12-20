@@ -126,6 +126,10 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
 @Check('CHK_fiscal_submissions_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id") = 1`)
 @Index('IDX_fiscal_submissions_due', ['organizationId', 'status', 'nextAttemptAt'])
 @Index('IDX_fiscal_submissions_contingency', ['organizationId', 'contingencySince'], { where: '"contingency_since" IS NOT NULL' })
+// What is owed from an outage, in the order it was issued (R-09): small, as `owedFromOutageSql` reads it.
+@Index('IDX_fiscal_submissions_owed_from_outage', ['organizationId', 'countryCode', 'createdAt', 'id'], {
+  where: `"contingency_since" IS NOT NULL AND "review_required_at" IS NULL AND ("status" = 'CONTINGENCY' OR ("status" = 'ERROR' AND "last_error" IS NULL))`,
+})
 @Check('CHK_fiscal_submissions_attempts', `"attempts" >= 0`)
 @Check('CHK_fiscal_submissions_status_polls', `"status_polls" >= 0`)
 @Check(
