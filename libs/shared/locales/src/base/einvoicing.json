@@ -659,6 +659,11 @@
     "en": "the range's authorization has no expiry date on record; add it under Settings › Fiscal documents",
     "pt": "a autorização da faixa não tem data de vencimento registrada; adicione-a em Configurações › Comprovantes fiscais"
   },
+  "einvoicing.do.range_void_in_flight": {
+    "es": "La anulación de {{from}} a {{to}} ya se está enviando a la DGII; espera su respuesta antes de pedirla otra vez.",
+    "en": "The annulment of {{from}} to {{to}} is already being sent to the DGII; wait for its answer before asking again.",
+    "pt": "A anulação de {{from}} a {{to}} já está sendo enviada à DGII; aguarde a resposta antes de pedi-la de novo."
+  },
   "einvoicing.do.received_document_declares_doctype": {
     "es": "el documento recibido declara un DOCTYPE o una entidad, que ningún documento de la DGII lleva; no se procesa",
     "en": "the received document declares a DOCTYPE or an entity, which no DGII document carries; it is not processed",
@@ -853,6 +858,16 @@
     "es": "El establecimiento debe tener tres dígitos.",
     "en": "The establishment must be three digits.",
     "pt": "O estabelecimento deve ter três dígitos."
+  },
+  "einvoicing.events.authority_unreachable": {
+    "es": "No se pudo contactar a la autoridad fiscal: la declaración no llegó.",
+    "en": "The tax authority could not be reached: the declaration did not arrive.",
+    "pt": "Não foi possível contatar a autoridade fiscal: a declaração não chegou."
+  },
+  "einvoicing.events.step_failed": {
+    "es": "Falló un paso de esta aplicación al preparar o enviar la declaración ({{detail}}). Si se repite, avisa a soporte con este detalle.",
+    "en": "A step of this application failed while preparing or sending the declaration ({{detail}}). If it keeps happening, tell support with this detail.",
+    "pt": "Falhou uma etapa desta aplicação ao preparar ou enviar a declaração ({{detail}}). Se se repetir, avise o suporte com este detalhe."
   },
   "einvoicing.invoice_not_found": {
     "es": "No se encontró la factura del documento electrónico.",

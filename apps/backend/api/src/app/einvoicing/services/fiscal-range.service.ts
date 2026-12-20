@@ -277,9 +277,16 @@ export class FiscalRangeService {
     if (to > end) throw new BadRequestError('einvoicing.range_stretch_beyond_end', { endsAt: end });
   }
 
-  /** Advance the locked range's cursor through `to`; a range with nothing left is retired. */
+  /**
+   * Advance the locked range's cursor through `to`; a range with nothing left is retired.
+   *
+   * Never backwards. Asked again for a stretch whose numbers were already declared void, after
+   * more were drawn past it, it used to set the cursor back to the stretch's end, and the next
+   * document took a number already on a customer's invoice.
+   */
   async closeThrough(manager: EntityManager, range: FiscalDocumentRange, to: number): Promise<FiscalDocumentRange> {
-    const { end } = this.cursorOf(range);
+    const { current, end } = this.cursorOf(range);
+    if (to <= current) return range;
     range.currentSequence = to;
     if (to >= end) range.isActive = false;
     return manager.save(range);

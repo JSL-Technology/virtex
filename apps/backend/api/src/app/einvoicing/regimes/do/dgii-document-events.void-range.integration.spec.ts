@@ -22,8 +22,9 @@ import { FiscalRangeService } from '../../services/fiscal-range.service';
  * against the number LAST issued as if it were the next one, so the DGII was told that an e-NCF
  * already on a customer's invoice did not exist — and the cursor then skipped one number nobody
  * declared. What is pinned here is what an annulment must never do: name an issued number, leave a
- * declared one drawable, close numbers the DGII did not take, or let an invoice be numbered from
- * the stretch while the DGII is being asked.
+ * declared one drawable, move the cursor back, or let an invoice be numbered from the stretch while
+ * the DGII is being asked — and, since R-18, hold the range's lock while it is: the numbers are
+ * closed first, in a short transaction, and the DGII is told after, until it takes the declaration.
  *
  * The exchange with the DGII is a test double — nothing leaves this process. The ranges, their
  * lock and the message rows are the real ones.
@@ -95,12 +96,18 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
   const messages = () =>
     dataSource.getRepository(FiscalDocumentEvent).find({ where: { organizationId, kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID }, order: { createdAt: 'ASC' } });
 
-  it('declares exactly the stretch asked for, as the DGII writes it, and closes it once the DGII takes it', async () => {
-    voidAtDgii.mockResolvedValue(ACCEPTED);
+  it('declares exactly the stretch asked for, as the DGII writes it, and closes it here first', async () => {
+    voidAtDgii.mockImplementation(async () => {
+      // Closed and committed before the DGII is asked.
+      expect(await cursor()).toBe(10);
+      return ACCEPTED;
+    });
 
     const message = await service.voidRange(organizationId, { type: 'e31', from: 2, to: 10 });
 
     expect(message).toMatchObject({ status: FiscalSubmissionStatus.ACCEPTED, documentType: 'E31', sequenceFrom: '2', sequenceTo: '10', trackingId: 'trk-1' });
+    expect(message.stretchClosedAt).toBeInstanceOf(Date);
+    expect(message).toMatchObject({ attempts: 1, inFlightUntil: null, notice: null });
     const xml = voidAtDgii.mock.calls[0][2];
     // The issued number (1) is not in the declaration, and nine numbers are: 2 through 10.
     expect(xml).toContain('<SecuenciaeNCFDesde>E310000000002</SecuenciaeNCFDesde>');
@@ -127,45 +134,106 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
     expect(await cursor()).toBe(1);
   });
 
-  it('leaves the numbers as they were when the DGII refuses the declaration', async () => {
-    voidAtDgii.mockResolvedValue(REJECTED);
+  /**
+   * R-18: from the closure on, the stretch is the company's decision. A refusal used to hand the
+   * numbers back — after the range had been held, and every invoice of the type with it, for the
+   * whole exchange. Now they stay closed, and the same stretch asked again is declared again, never
+   * closed again.
+   */
+  it('keeps the numbers closed when the DGII refuses, and declares the same stretch again on request', async () => {
+    voidAtDgii.mockResolvedValueOnce(REJECTED);
 
-    const message = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
+    const refused = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
 
-    expect(message.status).toBe(FiscalSubmissionStatus.REJECTED);
-    expect(await cursor()).toBe(1);
-    expect((await draw()).number).toBe(2);
+    expect(refused.status).toBe(FiscalSubmissionStatus.REJECTED);
+    expect(refused.messages).toEqual(['Secuencia inválida']);
+    expect(await cursor()).toBe(10);
+    expect((await draw()).number).toBe(11);
+
+    voidAtDgii.mockResolvedValueOnce(ACCEPTED);
+    const again = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
+
+    expect(again).toMatchObject({ id: refused.id, status: FiscalSubmissionStatus.ACCEPTED, attempts: 2 });
+    expect(voidAtDgii).toHaveBeenCalledTimes(2);
+    expect(await messages()).toHaveLength(1);
+    // Number 11 was drawn meanwhile: nothing moved back.
+    expect((await draw()).number).toBe(12);
   });
 
-  it('leaves the numbers as they were when the DGII cannot be reached, and says it can be retried', async () => {
-    voidAtDgii.mockRejectedValue(new ServiceUnavailableException('DGII no disponible'));
+  it('keeps the numbers closed when the DGII cannot be reached, says so as its own notice, and the reconciler declares them', async () => {
+    voidAtDgii.mockRejectedValueOnce(new ServiceUnavailableException('DGII no disponible'));
 
     const message = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
 
     // An outage is retriable; a refusal is not.
     expect(message.status).toBe(FiscalSubmissionStatus.CONTINGENCY);
-    expect(await cursor()).toBe(1);
+    expect(await cursor()).toBe(10);
+    // This application's notice, never among the authority's words (QA-25); one transmission opened.
+    expect(message.messages ?? []).toEqual([]);
+    expect(message.notice).toMatchObject({ messageKey: 'einvoicing.events.authority_unreachable', occurrences: 1 });
+    expect(message.attempts).toBe(1);
+
+    voidAtDgii.mockResolvedValueOnce(ACCEPTED);
+    expect(await service.redeclareUndeclaredVoids(organizationId)).toBe(1);
+    const [declared] = await messages();
+    expect(declared).toMatchObject({ status: FiscalSubmissionStatus.ACCEPTED, attempts: 2, notice: null, inFlightUntil: null });
+    // Taken: nothing is left for the next pass.
+    expect(await service.redeclareUndeclaredVoids(organizationId)).toBe(0);
+    expect(voidAtDgii).toHaveBeenCalledTimes(2);
   });
 
-  it('does not record a taken declaration as failed when closing it here fails, and resumes without declaring twice', async () => {
-    voidAtDgii.mockResolvedValue(ACCEPTED);
+  it('declares nothing, and records nothing, when closing the numbers here fails', async () => {
     jest.spyOn(ranges, 'closeThrough').mockRejectedValueOnce(new Error('connection lost'));
 
     await expect(service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 })).rejects.toThrow('connection lost');
-    // The DGII took it: that is what the record says, whatever happened here afterwards.
-    expect((await messages()).map((message) => message.status)).toEqual([FiscalSubmissionStatus.ACCEPTED]);
+
+    expect(voidAtDgii).not.toHaveBeenCalled();
+    expect(await messages()).toHaveLength(0);
     expect(await cursor()).toBe(1);
+  });
+
+  it('closes, without declaring twice, a stretch the DGII took before the closure came first', async () => {
+    // A declaration from before R-18: taken by the DGII, and its closure here never committed.
+    await dataSource.getRepository(FiscalDocumentEvent).save({
+      organizationId,
+      countryCode: 'DO',
+      regime: 'DGII e-CF',
+      kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID,
+      documentType: 'E31',
+      sequenceFrom: '2',
+      sequenceTo: '10',
+      status: FiscalSubmissionStatus.ACCEPTED,
+      attempts: 1,
+    });
 
     const resumed = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
 
     expect(resumed.status).toBe(FiscalSubmissionStatus.ACCEPTED);
-    // Closed now, with no second declaration and no second record.
-    expect(voidAtDgii).toHaveBeenCalledTimes(1);
+    expect(voidAtDgii).not.toHaveBeenCalled();
     expect(await messages()).toHaveLength(1);
     expect((await draw()).number).toBe(11);
   });
 
-  it('keeps every invoice of the type waiting while the DGII is asked, so none is numbered from the stretch', async () => {
+  // It set the cursor back to the stretch's end: the next invoice took a number already issued.
+  it('never moves the cursor back when a declared stretch is asked for again after more numbers were drawn', async () => {
+    voidAtDgii.mockResolvedValue(ACCEPTED);
+    await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
+    expect((await draw()).number).toBe(11);
+    expect((await draw()).number).toBe(12);
+
+    const again = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
+
+    expect(again.status).toBe(FiscalSubmissionStatus.ACCEPTED);
+    expect(voidAtDgii).toHaveBeenCalledTimes(1);
+    expect(await cursor()).toBe(12);
+    expect((await draw()).number).toBe(13);
+  });
+
+  /**
+   * R-18: the range's lock was held for the whole exchange, and every invoice of the type waited
+   * behind it — with a pooled connection each — for as long as the DGII took to answer.
+   */
+  it('holds no lock while the DGII is asked: an invoice drawn meanwhile takes the first number past the stretch at once', async () => {
     let answer: (result: DgiiReceptionResult) => void = () => undefined;
     let asked: () => void = () => undefined;
     const dgiiAsked = new Promise<void>((resolve) => (asked = resolve));
@@ -182,15 +250,20 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
     const drawing = draw();
     const state = await Promise.race([
       drawing.then(() => 'numbered'),
-      new Promise<string>((resolve) => setTimeout(() => resolve('waiting'), 400)),
+      new Promise<string>((resolve) => setTimeout(() => resolve('waiting'), 2_000)),
     ]);
-    // Without the lock held across the exchange this invoice takes number 2 — one the DGII is
-    // being told, at this very moment, will never exist.
-    expect(state).toBe('waiting');
+    expect(state).toBe('numbered');
+    // Never from the stretch the DGII is being told about at this very moment.
+    expect((await drawing).number).toBe(11);
+    // Asked again while the first transmission is in flight: refused, not sent twice.
+    await expect(service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 })).rejects.toMatchObject({
+      messageKey: 'einvoicing.do.range_void_in_flight',
+    });
+    expect(await service.redeclareUndeclaredVoids(organizationId)).toBe(0);
 
     answer(ACCEPTED);
-    await voiding;
-    expect((await drawing).number).toBe(11);
+    expect((await voiding).status).toBe(FiscalSubmissionStatus.ACCEPTED);
+    expect(voidAtDgii).toHaveBeenCalledTimes(1);
   });
 
   it('retires a range whose last numbers were declared void', async () => {

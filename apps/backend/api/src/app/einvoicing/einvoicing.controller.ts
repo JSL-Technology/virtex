@@ -213,11 +213,16 @@ export class EinvoicingController {
       documentType: event.documentType ?? null,
       sequenceFrom: event.sequenceFrom ?? null,
       sequenceTo: event.sequenceTo ?? null,
+      // Closed here already: the numbers are never drawn, whatever the authority answers (R-18).
+      stretchClosedAt: event.stretchClosedAt ?? null,
       verdict: event.verdict ?? null,
       rejectionReason: event.rejectionReason ?? null,
       status: event.status,
       trackingId: event.trackingId ?? null,
       messages: event.messages ?? [],
+      // This application's notice, apart from the authority's words (QA-25).
+      notice: event.notice ?? null,
+      attempts: event.attempts,
       sentAt: event.sentAt ?? null,
       respondedAt: event.respondedAt ?? null,
       createdAt: event.createdAt,

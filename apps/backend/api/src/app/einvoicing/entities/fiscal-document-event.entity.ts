@@ -10,7 +10,7 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { FiscalSubmissionStatus } from './fiscal-submission.entity';
+import { FiscalSubmissionStatus, StoredFiscalNotice } from './fiscal-submission.entity';
 
 /**
  * Something a taxpayer tells its authority ABOUT documents, rather than a document itself.
@@ -65,6 +65,11 @@ export enum CounterpartyVerdict {
 @Index('UQ_fiscal_document_events_verdict', ['organizationId', 'counterpartyTaxId', 'documentNumber'], {
   unique: true,
   where: `"kind" = 'COUNTERPARTY_VERDICT'`,
+})
+// The voids whose numbers are closed here and that the authority has yet to take: what the
+// reconciler declares again (R-18).
+@Index('IDX_fiscal_document_events_void_undeclared', ['organizationId'], {
+  where: `"kind" = 'NUMBER_RANGE_VOID' AND "stretch_closed_at" IS NOT NULL AND "status" IN ('PENDING', 'CONTINGENCY')`,
 })
 export class FiscalDocumentEvent {
   @PrimaryGeneratedColumn('uuid')
@@ -131,6 +136,20 @@ export class FiscalDocumentEvent {
   @Column({ name: 'sequence_to', type: 'bigint', nullable: true })
   sequenceTo?: string | null;
 
+  /**
+   * When the stretch was closed here, in the short transaction that recorded this declaration and
+   * before the authority was told (R-18). From then on its numbers are never drawn, whatever the
+   * authority answers or however long it takes to: the declaration is retried until it is taken.
+   * Null for a verdict, and for a void from before the closure came first.
+   */
+  @Column({
+    name: 'stretch_closed_at',
+    type: 'timestamptz',
+    nullable: true,
+    comment: 'When the stretch was closed here, before the authority was told; null for a verdict and for a void from before closing came first.',
+  })
+  stretchClosedAt?: Date | null;
+
   // ── Transmission ───────────────────────────────────────────────────────────
 
   /** The sealed declaration as sent: the evidence of what was declared. */
@@ -152,12 +171,37 @@ export class FiscalDocumentEvent {
   @Column({ name: 'response', type: 'jsonb', nullable: true })
   response?: unknown;
 
-  /** Every message the authority sent, verbatim. */
+  /** Every message the authority sent, verbatim; never this application's own (QA-25). */
   @Column({ name: 'messages', type: 'jsonb', nullable: true })
   messages?: string[] | null;
 
+  /**
+   * This application's notice on the declaration — the authority could not be reached, a step of
+   * its own failed — one per cause, counted when repeated, cleared by an answer (QA-25).
+   */
+  @Column({
+    name: 'notice',
+    type: 'jsonb',
+    nullable: true,
+    comment: "This application's notice on the declaration, one per cause (key, params, since, at, occurrences); never the authority's words.",
+  })
+  notice?: StoredFiscalNotice | null;
+
+  /** Transmissions opened: a step that failed before one was opened is not an attempt. */
   @Column({ name: 'attempts', type: 'int', default: 0 })
   attempts: number;
+
+  /**
+   * Until when a transmission of this declaration is in progress (R-18): no second one starts
+   * before it lapses, whoever asks — the person again, or the reconciler. Null when none is.
+   */
+  @Column({
+    name: 'in_flight_until',
+    type: 'timestamptz',
+    nullable: true,
+    comment: 'Until when a transmission of this declaration is in progress; no second one starts before it lapses.',
+  })
+  inFlightUntil?: Date | null;
 
   @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
   sentAt?: Date | null;

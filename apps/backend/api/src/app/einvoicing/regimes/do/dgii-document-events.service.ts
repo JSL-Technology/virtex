@@ -1,12 +1,12 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import {
   CounterpartyVerdict,
   FiscalDocumentEvent,
   FiscalDocumentEventKind,
 } from '../../entities/fiscal-document-event.entity';
-import { FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
+import { FiscalNotice, FiscalSubmissionStatus, noticeAfter } from '../../entities/fiscal-submission.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { counterpartyVerdictCodeFor, isElectronicDocumentType, knownMarket } from '../../../markets';
@@ -165,15 +165,22 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
   // ── Anulación de e-NCF ─────────────────────────────────────────────────────
 
   /**
-   * Declare a stretch of an authorized range as annulled, and close it locally so the numbers
-   * cannot be issued afterwards.
+   * Declare a stretch of an authorized range as annulled, and close it here so its numbers are never
+   * issued.
    *
    * Voiding at the authority while the range keeps handing the numbers out would produce documents
-   * the authority has already been told do not exist — worse than not voiding at all. So the range
-   * is locked for the whole exchange, the stretch must start at its next unissued number (a hole in
-   * the middle cannot be expressed by a single cursor), and the numbers are closed in the same
-   * transaction once the authority has taken the message. Nothing can be drawn from the range while
-   * it is asked, which a rare, deliberate act can afford and a duplicated or undeclared number cannot.
+   * the authority has been told do not exist — worse than not voiding at all. So the numbers are
+   * closed FIRST, in one short transaction that locks the range, checks the stretch starts at its
+   * next unissued number (a hole in the middle cannot be expressed by a single cursor) and records
+   * the declaration; and the authority is told AFTER, with no transaction open (R-18). The range's
+   * lock used to be held for the whole HTTP exchange: every invoice of the type, and a pooled
+   * connection each, waited behind it for as long as the authority took to answer. Now an invoice
+   * drawn meanwhile takes the first number past the stretch, at once.
+   *
+   * From the closure on, the stretch is the company's decision, not the authority's: its numbers stay
+   * closed whatever the authority answers, and the declaration is sent again until it is taken —
+   * by the reconciler after an outage, or when the person asks again for the same stretch after a
+   * refusal. Asking again never closes anything a second time, and never moves the cursor back.
    *
    * The stretch used to be checked against the number LAST issued as if it were the next one: the
    * authority was told an issued number did not exist, and the cursor then skipped one number nobody
@@ -191,90 +198,148 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
       throw new BadRequestError('einvoicing.do.type_not_electronic_type_voiding_ranges', { type });
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    const prepared = await this.dataSource.transaction(async (manager) => {
+      const events = manager.getRepository(FiscalDocumentEvent);
+      // Locked first, so two requests for one stretch are answered one after the other.
       const range = await this.ranges.lockActive(manager, { organizationId, countryCode, documentType: type, series: '' });
+      const sameStretch = {
+        organizationId,
+        kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID,
+        documentType: type,
+        sequenceFrom: String(request.from),
+        sequenceTo: String(request.to),
+      };
+
+      // The authority already took this very stretch. A declaration from before the closure came
+      // first may not have closed it here (the connection dropped between the two): what is still
+      // open of it is closed now — never backwards — and nothing is declared a second time.
+      const taken = await events.findOne({ where: { ...sameStretch, status: In(TAKEN_BY_THE_AUTHORITY) }, order: { createdAt: 'DESC' } });
+      if (taken) {
+        if (range) await this.ranges.closeThrough(manager, range, request.to);
+        return { event: taken, declare: false };
+      }
+
+      // Closed here already and not taken yet (an outage, a refusal): declared again, never closed again.
+      const undeclared = await events.findOne({ where: { ...sameStretch, stretchClosedAt: Not(IsNull()) }, order: { createdAt: 'DESC' } });
+      if (undeclared) return { event: undeclared, declare: true };
+
       if (!range) {
         throw new NotFoundError('einvoicing.do.no_active_type_sequence_organization', { type });
       }
       this.ranges.assertClosableStretch(range, request.from, request.to);
-
-      // The authority already took this very stretch and its closure here did not commit (the
-      // connection dropped between the two): close it now, and do not declare it a second time.
-      const taken = await this.messageRepo.findOne({
-        where: {
-          organizationId,
-          kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID,
-          documentType: type,
-          sequenceFrom: String(request.from),
-          sequenceTo: String(request.to),
-          status: In(TAKEN_BY_THE_AUTHORITY),
-        },
-        order: { createdAt: 'DESC' },
-      });
-      if (taken) {
-        await this.ranges.closeThrough(manager, range, request.to);
-        return taken;
-      }
-
-      const stretch: VoidedSequenceRange = {
-        tipoECF: type.substring(1),
-        desde: this.fiscalNumberOf(countryCode, type, request.from),
-        hasta: this.fiscalNumberOf(countryCode, type, request.to),
-      };
-
-      // Saved outside the transaction, so the attempt is on record whatever happens to it.
-      const message = await this.messageRepo.save(
-        this.messageRepo.create({
-          organizationId,
+      await this.ranges.closeThrough(manager, range, request.to);
+      const now = new Date();
+      const event = await events.save(
+        events.create({
+          ...sameStretch,
           countryCode: this.countryCode,
           regime: this.regime,
-          kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID,
-          documentType: type,
-          sequenceFrom: String(request.from),
-          sequenceTo: String(request.to),
           status: FiscalSubmissionStatus.PENDING,
           attempts: 0,
+          stretchClosedAt: now,
+          // Claimed by this request from the start: the reconciler never takes a declaration whose
+          // first transmission has yet to open.
+          inFlightUntil: new Date(now.getTime() + TRANSMISSION_LEASE_MS),
         }),
       );
-
-      let recorded: FiscalDocumentEvent;
-      try {
-        const { loaded, taxId } = await this.credentials(organizationId, org);
-        const xml = this.builder.buildSequenceVoid({
-          rnc: taxId,
-          fechaHoraAnulacion: dayFirstTimestamp(organizationTimeZone(org)),
-          ranges: [stretch],
-        });
-
-        await this.schema.assertValidUnsigned(xml, 'ANECF v.1.0.xsd', 'ANECF');
-        const signedXml = this.signer.sign(xml, loaded, 'ANECF');
-        message.payload = signedXml;
-        message.status = FiscalSubmissionStatus.PENDING;
-        message.attempts += 1;
-        await this.messageRepo.save(message);
-
-        const session = new DgiiSession(this.auth, organizationId, loaded);
-        const result = await session.call((token) => this.transport.voidSequenceRange(organizationId, token, signedXml));
-        recorded = await this.recordResult(message, result);
-      } catch (error) {
-        // Nothing reached the authority, or it could not be reached: the numbers stay as they were.
-        return this.recordFailure(message, error);
-      }
-
-      // Only close the numbers once the authority has taken the message. Closing first would strand
-      // them if the transmission failed — unusable here and still live there. And outside the `try`:
-      // a failure to close after the message was taken is not a failed annulment, so it must not be
-      // recorded as one. It surfaces as an error, the message keeps the answer it received, and
-      // asking again for the same stretch closes it without declaring it twice.
-      if (!this.isRejected(recorded)) {
-        await this.ranges.closeThrough(manager, range, request.to);
-        this.logger.log(
-          `Anulados ${request.to - request.from + 1} e-NCF de ${type} (${stretch.desde}–${stretch.hasta}).`,
-        );
-      }
-
-      return recorded;
+      this.logger.log(`Cerrados ${request.to - request.from + 1} e-NCF de ${type} (${request.from}–${request.to}); se declaran a la DGII.`);
+      return { event, declare: true, claimed: true };
     });
+
+    if (!prepared.declare) return prepared.event;
+    return this.declareVoid(org, prepared.event, 'claimed' in prepared && prepared.claimed === true);
+  }
+
+  /**
+   * Declare again the voids closed here that the authority has yet to take after an outage: what the
+   * reconciler runs for each company. A refusal waits for a person, who sees why and asks again.
+   */
+  async redeclareUndeclaredVoids(organizationId: string, limit = 10): Promise<number> {
+    const due = await this.messageRepo.find({
+      where: {
+        organizationId,
+        kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID,
+        stretchClosedAt: Not(IsNull()),
+        status: In([FiscalSubmissionStatus.PENDING, FiscalSubmissionStatus.CONTINGENCY]),
+      },
+      order: { createdAt: 'ASC' },
+      take: limit,
+    });
+    if (!due.length) return 0;
+    const org = await this.requireIssuer(organizationId);
+    let declared = 0;
+    for (const event of due) {
+      const outcome = await this.declareVoid(org, event, false).catch((error) => {
+        // Another transmission of it is in flight: it is that one's to finish.
+        if (error instanceof ConflictError) return null;
+        throw error;
+      });
+      if (!outcome) continue;
+      declared += 1;
+      // The authority cannot be reached: the rest wait for the next pass.
+      if (outcome.status === FiscalSubmissionStatus.CONTINGENCY) break;
+    }
+    return declared;
+  }
+
+  /**
+   * Build, sign and send the declaration of a stretch already closed here, with no transaction open,
+   * under a lease (`in_flight_until`) so it is never in flight twice at once.
+   */
+  private async declareVoid(org: Organization, event: FiscalDocumentEvent, claimed: boolean): Promise<FiscalDocumentEvent> {
+    if (!claimed && !(await this.claim(event))) {
+      throw new ConflictError('einvoicing.do.range_void_in_flight', { from: String(event.sequenceFrom), to: String(event.sequenceTo) });
+    }
+    const message = await this.messageRepo.findOneByOrFail({ id: event.id, organizationId: event.organizationId });
+    const countryCode = (org.country ?? '').toUpperCase();
+    const type = message.documentType as string;
+    const stretch: VoidedSequenceRange = {
+      tipoECF: type.substring(1),
+      desde: this.fiscalNumberOf(countryCode, type, Number(message.sequenceFrom)),
+      hasta: this.fiscalNumberOf(countryCode, type, Number(message.sequenceTo)),
+    };
+    try {
+      const { loaded, taxId } = await this.credentials(org.id, org);
+      const xml = this.builder.buildSequenceVoid({
+        rnc: taxId,
+        fechaHoraAnulacion: dayFirstTimestamp(organizationTimeZone(org)),
+        ranges: [stretch],
+      });
+
+      await this.schema.assertValidUnsigned(xml, 'ANECF v.1.0.xsd', 'ANECF');
+      const signedXml = this.signer.sign(xml, loaded, 'ANECF');
+      message.payload = signedXml;
+      message.status = FiscalSubmissionStatus.PENDING;
+      message.attempts += 1;
+      await this.messageRepo.save(message);
+
+      const session = new DgiiSession(this.auth, org.id, loaded);
+      const result = await session.call((token) => this.transport.voidSequenceRange(org.id, token, signedXml));
+      const recorded = await this.recordResult(message, result);
+      if (!this.isRejected(recorded)) {
+        this.logger.log(`Declarados a la DGII ${stretch.desde}–${stretch.hasta}.`);
+      }
+      return recorded;
+    } catch (error) {
+      // The numbers stay closed: the declaration is what failed, and it is sent again.
+      return this.recordFailure(message, error);
+    }
+  }
+
+  /** Take the lease of a declaration's transmission; false when one is in flight. */
+  private async claim(event: FiscalDocumentEvent): Promise<boolean> {
+    const claimed: unknown[] = await this.dataSource.query(
+      `UPDATE "fiscal_document_events"
+          SET "in_flight_until" = now() + make_interval(secs => $3), "updated_at" = now()
+        WHERE "id" = $1 AND "organization_id" = $2
+          AND "status" <> ALL($4::"fiscal_document_events_status_enum"[])
+          AND ("in_flight_until" IS NULL OR "in_flight_until" < now())
+        RETURNING "id"`,
+      [event.id, event.organizationId, TRANSMISSION_LEASE_MS / 1000, TAKEN_BY_THE_AUTHORITY],
+    );
+    // `UPDATE … RETURNING` answers [rows, count] through the pg driver.
+    const rows = Array.isArray(claimed[0]) ? (claimed[0] as unknown[]) : claimed;
+    return rows.length > 0;
   }
 
   /** The number as the market writes it (`E31` + ten digits), by the market's own mask. */
@@ -334,6 +399,9 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
     message.trackingId = result.trackId ?? null;
     message.response = result.raw;
     message.messages = result.mensajes;
+    // The authority answered: whatever this application had noticed before is over.
+    message.notice = null;
+    message.inFlightUntil = null;
     message.sentAt = new Date();
     message.status = result.estado ? dgiiStatus(result.estado) : FiscalSubmissionStatus.SENT;
     if (isTerminalStatus(message.status)) message.respondedAt = new Date();
@@ -350,15 +418,38 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
   ): Promise<FiscalDocumentEvent> {
     // An outage is retriable; a refusal is not. Conflating them either retries forever or gives up
     // on a message that would have gone through on the next attempt.
-    message.status =
-      error instanceof ServiceUnavailableException ? FiscalSubmissionStatus.CONTINGENCY : FiscalSubmissionStatus.ERROR;
-    message.messages = [(error as Error).message];
-    message.attempts += 1;
+    const unreachable = error instanceof ServiceUnavailableException;
+    message.status = unreachable ? FiscalSubmissionStatus.CONTINGENCY : FiscalSubmissionStatus.ERROR;
+    // This application's words, apart from the authority's (QA-25): what the authority last said
+    // stays as it said it. `attempts` counts transmissions, and was counted when one opened.
+    message.notice = noticeAfter(message.notice, failureNotice(error, unreachable));
+    message.inFlightUntil = null;
     this.logger.error(
       `Evento ${message.kind} (${message.documentNumber ?? message.documentType}) falló: ${(error as Error).message}`,
     );
     return this.messageRepo.save(message);
   }
+}
+
+/**
+ * How long one transmission of a declaration may take before another may start: the session's
+ * authentication and the transport's own timeouts, with room to spare.
+ */
+const TRANSMISSION_LEASE_MS = 5 * 60 * 1000;
+
+const CATALOGUE_KEY = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;
+
+/** This application's notice for a step that failed: the error's own key, or what kind of failure it was. */
+function failureNotice(error: unknown, unreachable: boolean): FiscalNotice {
+  const localized = error as { messageKey?: unknown; params?: Record<string, unknown>; message?: unknown };
+  if (typeof localized?.messageKey === 'string' && CATALOGUE_KEY.test(localized.messageKey)) {
+    return { messageKey: localized.messageKey, params: localized.params ?? {} };
+  }
+  const text = typeof localized?.message === 'string' ? localized.message : String(error);
+  if (CATALOGUE_KEY.test(text)) return { messageKey: text, params: {} };
+  return unreachable
+    ? { messageKey: 'einvoicing.events.authority_unreachable', params: {} }
+    : { messageKey: 'einvoicing.events.step_failed', params: { detail: text } };
 }
 
 /** The states of a message the authority has taken: transmitted and not refused. */
