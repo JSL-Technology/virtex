@@ -214,6 +214,22 @@ describe('AuthorityConductCardComponent', () => {
       expect(reason.textContent).not.toContain('contingencia');
     });
 
+    it('gives this application\'s notice as the reason, and never the authority\'s words as if they were the cause (QA-25)', () => {
+      const noticed = {
+        ...unknownSale,
+        lastError: 'einvoicing.do.send_outcome_unknown',
+        messages: ['Recibido'],
+        notice: { messageKey: 'einvoicing.submission_outcome_unknown_overdue', params: { hours: 30 }, since: '2026-12-14T10:00:00Z', at: '2026-12-15T16:00:00Z', occurrences: 3 },
+      } as SubmissionForReview;
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [noticed]);
+      const reason = fixture.nativeElement.querySelector('.authority-review__reason') as HTMLElement;
+      expect(reason.textContent).toContain('einvoicing.submission_outcome_unknown_overdue');
+      expect(reason.textContent).not.toContain('Recibido');
+
+      const refused = { ...unknownSale, status: 'ERROR', lastError: 'einvoicing.document_refused_by_regime_rules', messages: [], notice: null } as SubmissionForReview;
+      expect(fixture.componentInstance.reasonOf(refused)).toBe('settings.fiscal.authority.reason_refused');
+    });
+
     it("names the authority from the company's invoicing context, before any country is loaded", () => {
       countries.currentCountry.set(null as never);
       try {

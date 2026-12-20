@@ -617,6 +617,16 @@
     "en": "Messages from {{authority}}",
     "pt": "Mensagens de {{authority}}"
   },
+  "invoices.detail.regime.notice_from_product": {
+    "es": "Aviso de Virtex",
+    "en": "Notice from Virtex",
+    "pt": "Aviso do Virtex"
+  },
+  "invoices.detail.regime.notice_repeated": {
+    "es": "Se repitió {{count}} veces seguidas desde el {{since}}; la última, el {{at}}.",
+    "en": "Raised {{count}} times in a row since {{since}}; last on {{at}}.",
+    "pt": "Repetiu-se {{count}} vezes seguidas desde {{since}}; a última, em {{at}}."
+  },
   "invoices.detail.no_signed_xml_available": {
     "es": "No hay XML firmado disponible.",
     "en": "There is no signed XML available.",
@@ -688,9 +698,9 @@
     "pt": "A autoridade não respondia; o documento é válido e será enviado assim que estiver disponível."
   },
   "invoices.detail.regime.hint.error": {
-    "es": "Se reintenta automáticamente; el detalle está en el registro del envío.",
-    "en": "It is retried automatically; the detail is in the submission record.",
-    "pt": "É reenviado automaticamente; o detalhe está no registo do envio."
+    "es": "Se reintenta solo; el próximo intento es el {{when}}. El motivo está en el aviso de abajo.",
+    "en": "It is retried on its own; the next attempt is on {{when}}. The reason is in the notice below.",
+    "pt": "É reenviado automaticamente; a próxima tentativa é em {{when}}. O motivo está no aviso abaixo."
   },
   "invoices.detail.regime.hint.not_configured": {
     "es": "Revisa el certificado y la transmisión en Ajustes › Facturación electrónica; al guardarlos se reintenta solo.",
@@ -2688,6 +2698,11 @@
     "es": "No cumple las reglas de {{authority}}, así que no se envió y no se reintenta solo: cada intento fallaría igual. Corrígelo y reenvíalo, o retíralo sin enviarlo.",
     "en": "It breaks {{authority}}'s rules, so it was not sent and is not retried on its own: every attempt would fail the same way. Correct and resend it, or withdraw it unsent.",
     "pt": "Não cumpre as regras de {{authority}}, por isso não foi enviado e não é reenviado sozinho: cada tentativa falharia igual. Corrija-o e reenvie-o, ou retire-o sem enviá-lo."
+  },
+  "invoices.detail.regime.hint.review": {
+    "es": "Ya no se reintenta solo: una persona tiene que revisarlo. El motivo está en el aviso de abajo; cuando lo resuelvas, vuelve a intentarlo desde aquí o desde Ajustes › Comprobantes fiscales.",
+    "en": "It is no longer retried on its own: a person has to review it. The reason is in the notice below; once you have resolved it, try again from here or from Settings › Fiscal documents.",
+    "pt": "Já não é reenviado automaticamente: uma pessoa tem de o rever. O motivo está no aviso abaixo; quando o resolveres, tenta de novo a partir daqui ou de Ajustes › Comprovantes fiscais."
   },
   "invoices.detail.reconcile.ask_again": {
     "es": "Consultar de nuevo a {{authority}}",

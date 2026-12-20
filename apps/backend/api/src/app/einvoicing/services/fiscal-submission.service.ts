@@ -1,7 +1,7 @@
 import { fiscalQrDataUri } from '../fiscal-qr';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../entities/fiscal-submission.entity';
+import { FiscalNotice, FiscalSubmission, FiscalSubmissionStatus, noticeAfter, receivedByAuthority } from '../entities/fiscal-submission.entity';
 import { Invoice, InvoiceType } from '../../invoices/entities/invoice.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import {
@@ -49,6 +49,22 @@ export const NOTE_AWAITS_MODIFIED_DOCUMENT = 'einvoicing.note_awaits_modified_do
 export const DOCUMENT_REFUSED = 'einvoicing.document_refused_by_regime_rules';
 /** The refusal of an issue whose document its regime would not build: nothing was issued. */
 export const DOCUMENT_REFUSED_BEFORE_ISSUE = 'einvoicing.document_refused_before_numbering';
+
+// What this application says of a document, as its notice (QA-25): keys, never prose.
+/** The authority could not be reached; the document is owed and retried. */
+const AUTHORITY_UNREACHABLE = 'einvoicing.transport.authority_unreachable';
+/** The exchange with the authority is suspended for the company's credentials (F-02). */
+const EXCHANGE_SUSPENDED = 'einvoicing.authority_exchange_suspended';
+/** An exchange broke off midway: the authority may hold the document, and is asked before any resend. */
+const EXCHANGE_INTERRUPTED = 'einvoicing.submission_exchange_interrupted';
+/** The authority gave no verdict within the budget of status queries (F-03). */
+const VERDICT_OVERDUE = 'einvoicing.submission_verdict_overdue';
+/** The document's fate has been unknown for a day (H-02). */
+const OUTCOME_UNKNOWN_OVERDUE = 'einvoicing.submission_outcome_unknown_overdue';
+/** A step on our side failed for a reason no catalogue key names. */
+const STEP_FAILED = 'einvoicing.submission_step_failed';
+/** The company's market has no regime this product can transmit to. */
+const NO_REGIME_FOR_COUNTRY = 'einvoicing.no_regime_for_country';
 
 /** Which document a submission carries, and of which market. */
 type DocumentRef = Pick<FiscalSubmission, 'organizationId' | 'countryCode'> &
@@ -422,7 +438,13 @@ export class FiscalSubmissionService {
   private async runClaimed(claimed: FiscalSubmission, onSealed?: () => void, options: RunOptions = {}): Promise<FiscalSubmission | null> {
     const organizationId = claimed.organizationId;
     const adapter = this.registry.forCountry(claimed.countryCode);
-    if (!adapter) return this.finish(claimed, { status: FiscalSubmissionStatus.ERROR, lastError: `No regime for ${claimed.countryCode}` });
+    if (!adapter) {
+      return this.finish(
+        claimed,
+        { status: FiscalSubmissionStatus.ERROR, lastError: NO_REGIME_FOR_COUNTRY },
+        { messageKey: NO_REGIME_FOR_COUNTRY, params: { country: claimed.countryCode } },
+      );
+    }
 
     // A document belongs to the environment it was first sent to (audit 2026-12-13, F-01): a test
     // document is never sent to production because the company moved there, nor the other way.
@@ -600,7 +622,8 @@ export class FiscalSubmissionService {
     await this.dataSource.query(
       `UPDATE "fiscal_submission_attempts"
           SET "finished_at" = now(), "delivery" = $3, "outcome" = $4, "http_status" = $5, "tracking_id" = $6,
-              "evidence" = COALESCE("evidence", '{}'::jsonb) || $7::jsonb
+              "evidence" = COALESCE("evidence", '{}'::jsonb) || $7::jsonb,
+              "messages" = $8::jsonb, "notice" = $9::jsonb
         WHERE "id" = $1 AND "organization_id" = $2 AND "finished_at" IS NULL`,
       [
         opened.id,
@@ -610,6 +633,8 @@ export class FiscalSubmissionService {
         result.httpStatus ?? null,
         result.trackingId ?? null,
         JSON.stringify(result.evidence ?? {}),
+        JSON.stringify(spoken(result).words),
+        spoken(result).notice ? JSON.stringify(spoken(result).notice) : null,
       ],
     );
   }
@@ -641,7 +666,9 @@ export class FiscalSubmissionService {
     }
     const result: FiscalTransmissionResult = {
       status: 'UNKNOWN',
-      messages: [String(detail.error)],
+      // The exchange broke off: whatever the authority said, if anything, never arrived (QA-25).
+      messages: [],
+      notice: { messageKey: EXCHANGE_INTERRUPTED, params: { detail: citedOrText(String(detail.error)) } },
       delivery: FiscalDelivery.UNKNOWN,
       evidence: { ...detail, reason: 'transmit_threw' },
     };
@@ -702,13 +729,15 @@ export class FiscalSubmissionService {
    * is due again at once when the suspension is lifted (`resumeAuthority`, a new certificate).
    */
   private suspended(claimed: FiscalSubmission, environment: string): Promise<FiscalSubmission> {
-    const message = this.i18n.t('einvoicing.authority_exchange_suspended', { environment });
-    return this.finish(claimed, {
-      status: FiscalSubmissionStatus.NOT_CONFIGURED,
-      lastError: 'einvoicing.authority_exchange_suspended',
-      messages: appendOnce(claimed.messages, message),
-      nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
-    });
+    return this.finish(
+      claimed,
+      {
+        status: FiscalSubmissionStatus.NOT_CONFIGURED,
+        lastError: EXCHANGE_SUSPENDED,
+        nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
+      },
+      { messageKey: EXCHANGE_SUSPENDED, params: { environment } },
+    );
   }
 
   /**
@@ -752,15 +781,17 @@ export class FiscalSubmissionService {
    * stuck, and is theirs to unblock.
    */
   private awaitModified(claimed: FiscalSubmission, document: string | null): Promise<FiscalSubmission> {
-    const message = this.i18n.t(NOTE_AWAITS_MODIFIED_DOCUMENT, { document: document ?? '—' });
     const waitedTooLong = claimed.createdAt && Date.now() - new Date(claimed.createdAt).getTime() >= UNKNOWN_SURFACED_AFTER_MS;
-    return this.finish(claimed, {
-      lastError: NOTE_AWAITS_MODIFIED_DOCUMENT,
-      messages: appendOnce(claimed.messages, message),
-      ...(waitedTooLong
-        ? { reviewRequiredAt: new Date(), nextAttemptAt: null }
-        : { nextAttemptAt: minutesFromNow(MODIFIED_DOCUMENT_WAIT_MINUTES) }),
-    });
+    return this.finish(
+      claimed,
+      {
+        lastError: NOTE_AWAITS_MODIFIED_DOCUMENT,
+        ...(waitedTooLong
+          ? { reviewRequiredAt: new Date(), nextAttemptAt: null }
+          : { nextAttemptAt: minutesFromNow(MODIFIED_DOCUMENT_WAIT_MINUTES) }),
+      },
+      { messageKey: NOTE_AWAITS_MODIFIED_DOCUMENT, params: { document: document ?? '—' } },
+    );
   }
 
   /**
@@ -791,13 +822,16 @@ export class FiscalSubmissionService {
 
   /** Stop retrying this document automatically, and say why: a person has to look at it. */
   private needsReview(claimed: FiscalSubmission, messageKey: string, params: Record<string, unknown> = {}): Promise<FiscalSubmission> {
-    return this.finish(claimed, {
-      status: claimed.status === FiscalSubmissionStatus.SENT ? FiscalSubmissionStatus.SENT : FiscalSubmissionStatus.ERROR,
-      lastError: messageKey,
-      messages: appendOnce(claimed.messages, this.i18n.t(messageKey, params)),
-      reviewRequiredAt: new Date(),
-      nextAttemptAt: null,
-    });
+    return this.finish(
+      claimed,
+      {
+        status: claimed.status === FiscalSubmissionStatus.SENT ? FiscalSubmissionStatus.SENT : FiscalSubmissionStatus.ERROR,
+        lastError: messageKey,
+        reviewRequiredAt: new Date(),
+        nextAttemptAt: null,
+      },
+      { messageKey, params },
+    );
   }
 
   /**
@@ -878,7 +912,7 @@ export class FiscalSubmissionService {
       return this.needsReview(claimed, 'einvoicing.submission_environment_changed', { sentTo: claimed.environment, current: environment });
     }
     if (await this.conduct.activeSuspension(organizationId, claimed.countryCode)) {
-      return this.finish(claimed, { nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES) });
+      return this.finish(claimed, { nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES) }, { messageKey: EXCHANGE_SUSPENDED, params: { environment } });
     }
     const counted = { ...claimed, statusPolls: (claimed.statusPolls ?? 0) + 1 } as FiscalSubmission;
     await this.patch(claimed.id, organizationId, { statusPolls: counted.statusPolls });
@@ -924,7 +958,8 @@ export class FiscalSubmissionService {
           retransmissionAuthorizationReason: why,
           reviewRequiredAt: null,
           nextAttemptAt: null,
-          messages: appendOnce(submission.messages, this.i18n.t('einvoicing.submission_retransmission_authorized', { reason: why })),
+          // A jsonb document, written whole: TypeORM's partial-entity typing would read into its params.
+          notice: noticeAfter(submission.notice, { messageKey: 'einvoicing.submission_retransmission_authorized', params: { reason: why } }) as never,
         },
       ),
     );
@@ -961,7 +996,7 @@ export class FiscalSubmissionService {
           reviewRequiredAt: null,
           nextAttemptAt: null,
           statusPolls: 0,
-          messages: appendOnce(submission.messages, this.i18n.t('einvoicing.submission_tracking_id_recorded', { trackingId: handle, reason: why })),
+          notice: noticeAfter(submission.notice, { messageKey: 'einvoicing.submission_tracking_id_recorded', params: { trackingId: handle, reason: why } }) as never,
         },
       ),
     );
@@ -1234,9 +1269,10 @@ export class FiscalSubmissionService {
     // A document whose fate is unknown stays so until the authority settles it: a later attempt that
     // could not even reach the authority (a contingency) does not make it «just owed» again.
     const stillUnknown = submission.status === FiscalSubmissionStatus.UNKNOWN;
+    const said = spoken(result);
     const base = {
       ...extra,
-      messages: [...(submission.messages ?? []), ...result.messages.map((message) => this.readable(message))],
+      messages: authorityWordsAfter(submission, result),
       response: result.raw ?? null,
       lastError: null,
       // What the authority said of the number, kept until it says otherwise (audit 2026-12-12, N-02).
@@ -1260,7 +1296,7 @@ export class FiscalSubmissionService {
           respondedAt: new Date(),
           nextAttemptAt: null,
           outcomeUnknownSince: null,
-        });
+        }, said.notice);
       case 'CONTINGENCY': {
         // The document is issued and owed (Decreto 587-24, arts. 40.1 and 43): kept, retried with a
         // growing interval, and surfaced as an error once the outage has outlived a day.
@@ -1274,7 +1310,7 @@ export class FiscalSubmissionService {
               ? FiscalSubmissionStatus.ERROR
               : FiscalSubmissionStatus.CONTINGENCY,
           nextAttemptAt: minutesFromNow(contingencyRetryMinutes(submission.attempts)),
-        });
+        }, said.notice ?? { messageKey: AUTHORITY_UNREACHABLE });
       }
       case 'UNKNOWN':
         return this.unknownOutcome(submission, result, base);
@@ -1290,7 +1326,7 @@ export class FiscalSubmissionService {
           respondedAt: new Date(),
           nextAttemptAt: null,
           outcomeUnknownSince: null,
-        });
+        }, said.notice);
       case 'NOT_CONFIGURED':
         // Refused credentials stop the exchange for the whole company, not just this document: the
         // next authentication would be refused the same way (F-02).
@@ -1304,7 +1340,7 @@ export class FiscalSubmissionService {
           status:
             submission.status === FiscalSubmissionStatus.SENT || stillUnknown ? submission.status : FiscalSubmissionStatus.NOT_CONFIGURED,
           nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
-        });
+        }, said.notice);
       case 'PENDING':
       default: {
         const handle = result.trackingId ?? submission.trackingId ?? documentKey;
@@ -1318,12 +1354,11 @@ export class FiscalSubmissionService {
             status: FiscalSubmissionStatus.SENT,
             trackingId: result.trackingId ?? submission.trackingId ?? null,
             sentAt,
-            lastError: 'einvoicing.submission_verdict_overdue',
-            messages: appendOnce(base.messages, this.i18n.t('einvoicing.submission_verdict_overdue', { polls: submission.statusPolls ?? 0 })),
+            lastError: VERDICT_OVERDUE,
             reviewRequiredAt: new Date(),
             nextAttemptAt: null,
             outcomeUnknownSince: null,
-          });
+          }, { messageKey: VERDICT_OVERDUE, params: { polls: submission.statusPolls ?? 0 } });
         }
         return this.finish(submission, {
           ...base,
@@ -1333,7 +1368,7 @@ export class FiscalSubmissionService {
           nextAttemptAt: minutesFromNow(handle ? statusPollMinutes(submission.statusPolls ?? 0) : backoffMinutes(submission.attempts)),
           // Received, with a handle to ask by: no longer of unknown fate.
           ...(handle ? { outcomeUnknownSince: null } : {}),
-        });
+        }, said.notice);
       }
     }
   }
@@ -1349,9 +1384,10 @@ export class FiscalSubmissionService {
     const since = submission.outcomeUnknownSince && submission.status === FiscalSubmissionStatus.UNKNOWN ? new Date(submission.outcomeUnknownSince) : new Date();
     const overdue = Date.now() - since.getTime() >= UNKNOWN_SURFACED_AFTER_MS;
     const reason = typeof result.evidence?.['reason'] === 'string' ? (result.evidence['reason'] as string) : 'einvoicing.do.send_outcome_unknown';
-    const messages = overdue
-      ? appendOnce(base.messages, this.i18n.t('einvoicing.submission_outcome_unknown_overdue', { hours: Math.floor((Date.now() - since.getTime()) / 3_600_000) }))
-      : base.messages;
+    const said = spoken(result).notice ?? (isCatalogueKey(reason) ? { messageKey: reason } : { messageKey: EXCHANGE_INTERRUPTED, params: { detail: reason } });
+    const notice: FiscalNotice = overdue
+      ? { messageKey: OUTCOME_UNKNOWN_OVERDUE, params: { hours: Math.floor((Date.now() - since.getTime()) / 3_600_000), cause: said } }
+      : said;
     const review = Boolean(result.requiresReview) || overdue;
     this.logger.warn(
       { event: 'fiscal_outcome_unknown', submissionId: submission.id, country: submission.countryCode, reason, review },
@@ -1359,18 +1395,12 @@ export class FiscalSubmissionService {
     );
     return this.finish(submission, {
       ...base,
-      messages,
       status: FiscalSubmissionStatus.UNKNOWN,
       lastError: reason,
       outcomeUnknownSince: since,
       contingencySince: submission.contingencySince ?? since,
       ...(review ? { reviewRequiredAt: new Date(), nextAttemptAt: null } : { nextAttemptAt: minutesFromNow(reconcileMinutes(submission.attempts)) }),
-    });
-  }
-
-  /** A message the regime gave as a catalogue key, in the reader's words; the authority's own, verbatim. */
-  private readable(message: string): string {
-    return /^einvoicing\.[a-z_.]+$/.test(message) ? this.i18n.t(message) : message;
+    }, notice);
   }
 
   private async failure(
@@ -1383,30 +1413,37 @@ export class FiscalSubmissionService {
       const message = error.messageKey;
       const detail = [...error.authorityMessages];
       await this.conduct.suspend(submission.organizationId, submission.countryCode, detail.join(' · ') || message);
-      return this.finish(submission, {
-        status: keep ?? FiscalSubmissionStatus.NOT_CONFIGURED,
-        lastError: message,
-        messages: [...(submission.messages ?? []), ...detail],
-        nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
-      });
+      return this.finish(
+        submission,
+        {
+          status: keep ?? FiscalSubmissionStatus.NOT_CONFIGURED,
+          lastError: message,
+          // The authority's answer to the authentication: its words, replacing an earlier answer's.
+          messages: detail.length ? detail : submission.messages ?? [],
+          nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
+        },
+        { messageKey: message, params: { detail: detail.join(' · ') } },
+      );
     }
     if (error instanceof RegimeNotConfigured) {
-      return this.finish(submission, {
-        status: keep ?? FiscalSubmissionStatus.NOT_CONFIGURED,
-        lastError: error.message,
-        messages: [...(submission.messages ?? []), error.message],
-        nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
-      });
+      return this.finish(
+        submission,
+        {
+          status: keep ?? FiscalSubmissionStatus.NOT_CONFIGURED,
+          lastError: error.messageKey,
+          nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
+        },
+        error.notice,
+      );
     }
     if (error instanceof FiscalDocumentRefusedError) return this.refused(submission, error, adapter, keep);
     const message = (error as { messageKey?: string; message?: string })?.messageKey ?? (error as Error)?.message ?? String(error);
     this.logger.warn(`${adapter.regime}: submission ${submission.id} failed — ${message}`);
-    // A document refused by a pre-flight check is refused for named reasons, and the tenant has to
-    // read every one of them to correct it: a list is kept as a list, not flattened into one line.
-    const detail = (error as { issues?: Array<{ field: string; messageKey: string; params?: Record<string, unknown> }> }).issues;
-    const messages = detail?.length
-      ? [...(submission.messages ?? []), ...detail.map((issue) => `${issue.field}: ${this.i18n.t(issue.messageKey, issue.params ?? {})}`)]
-      : submission.messages;
+    // Ours to say, never among the authority's words (QA-25): a catalogue key with its data, or an
+    // unforeseen failure quoted as what it is.
+    const notice: FiscalNotice = isCatalogueKey(message)
+      ? { messageKey: message, params: { ...((error as { params?: Record<string, unknown> }).params ?? {}) } }
+      : { messageKey: STEP_FAILED, params: { detail: message.slice(0, 300) } };
     // Retries are not endless (the standards: suspend and escalate once they are spent). A status
     // query counts against its own budget; a send, against the attempts.
     const exhausted =
@@ -1417,7 +1454,6 @@ export class FiscalSubmissionService {
       // A failure on our side after the fate became unknown leaves it unknown (H-02).
       status: keep ?? (submission.status === FiscalSubmissionStatus.UNKNOWN ? FiscalSubmissionStatus.UNKNOWN : FiscalSubmissionStatus.ERROR),
       lastError: message,
-      messages,
       ...(exhausted
         ? { reviewRequiredAt: new Date(), nextAttemptAt: null }
         : {
@@ -1425,7 +1461,7 @@ export class FiscalSubmissionService {
               keep === FiscalSubmissionStatus.SENT ? statusPollMinutes(submission.statusPolls ?? 0) : backoffMinutes(submission.attempts),
             ),
           }),
-    });
+    }, notice);
   }
 
   /**
@@ -1455,7 +1491,8 @@ export class FiscalSubmissionService {
       },
       reviewRequiredAt: new Date(),
       nextAttemptAt: null,
-    });
+      // The refusal is its own record, worded reason by reason: no notice repeats it.
+    }, null);
   }
 
   /**
@@ -1463,7 +1500,13 @@ export class FiscalSubmissionService {
    * was taken over writes nothing over the worker that holds it now, and is answered with the row as
    * that worker left it (audit 2026-12-13, H-02).
    */
-  private async finish(submission: FiscalSubmission, changes: Partial<FiscalSubmission>): Promise<FiscalSubmission> {
+  /**
+   * The end of a step: what it learnt, written under the claim. `notice` is what this application has
+   * to say of where the document now stands — required, so no step can end without deciding it: the
+   * same cause as before counts another occurrence, another cause replaces it, none clears it (QA-25).
+   */
+  private async finish(submission: FiscalSubmission, outcome: Partial<FiscalSubmission>, notice: FiscalNotice | null | undefined): Promise<FiscalSubmission> {
+    const changes: Partial<FiscalSubmission> = { ...outcome, notice: noticeAfter(submission.notice, notice) };
     const written = await this.writeFenced(submission, changes);
     if (!written) {
       this.logger.warn({ event: 'fiscal_claim_lost', submissionId: submission.id, attempt: submission.attempts }, 'outcome not written: the claim was lost');
@@ -1555,10 +1598,39 @@ function returnedRows<T>(result: unknown): T[] {
   return Array.isArray(result) ? (result as T[]) : [];
 }
 
-/** The messages with this one added, unless it is already the last: a retry does not repeat it. */
-function appendOnce(messages: string[] | null | undefined, message: string): string[] {
-  const list = messages ?? [];
-  return list[list.length - 1] === message ? list : [...list, message];
+/** Whether a text is a catalogue key of this module, as opposed to anyone's prose. */
+function isCatalogueKey(text: string): boolean {
+  return /^einvoicing\.[a-z_.]+$/.test(text);
+}
+
+/** A key cited as a message of its own, worded by the reader; any other text quoted as it is. */
+function citedOrText(text: string): string | { messageKey: string } {
+  return isCatalogueKey(text) ? { messageKey: text } : text.slice(0, 300);
+}
+
+/**
+ * What a result says, by who says it (QA-25): the authority's words, and the regime's own notice. A
+ * catalogue key among the messages is the regime speaking, not the authority — a regime that put one
+ * there has it taken as its notice, never shown as the authority's.
+ */
+export function spoken(result: FiscalTransmissionResult): { words: string[]; notice: FiscalNotice | null } {
+  const messages = (result.messages ?? []).filter((message) => typeof message === 'string' && message.trim() !== '');
+  const words = [...new Set(messages.filter((message) => !isCatalogueKey(message)))];
+  const stray = messages.find(isCatalogueKey);
+  return { words, notice: result.notice ?? (stray ? { messageKey: stray } : null) };
+}
+
+/**
+ * The authority's words a document carries after an exchange (QA-25). An answer that says something
+ * replaces what an earlier one said; a verdict replaces it even when it says nothing, because the
+ * earlier words were about an exchange the verdict superseded. An exchange that did not reach the
+ * authority, or in which it only said «still working», leaves what it last said.
+ */
+export function authorityWordsAfter(submission: Pick<FiscalSubmission, 'messages'>, result: FiscalTransmissionResult): string[] {
+  const { words } = spoken(result);
+  if (words.length) return words;
+  const verdict = result.status === 'ACCEPTED' || result.status === 'ACCEPTED_WITH_OBSERVATIONS' || result.status === 'REJECTED';
+  return verdict ? [] : submission.messages ?? [];
 }
 
 /** SHA-256 of a sealed document, as the database computes `payload_sha256`. */

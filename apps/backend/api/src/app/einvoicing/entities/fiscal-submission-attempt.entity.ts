@@ -1,5 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { FiscalSubmission } from './fiscal-submission.entity';
+import { FiscalNotice, FiscalSubmission } from './fiscal-submission.entity';
 
 /** What an exchange with the authority was. */
 export enum FiscalAttemptKind {
@@ -100,6 +100,14 @@ export class FiscalSubmissionAttempt {
   /** What the decision was based on: the lookups made and what they answered, the error. No secrets. */
   @Column({ type: 'jsonb', nullable: true })
   evidence?: Record<string, unknown> | null;
+
+  /** What the authority said in this exchange, verbatim; empty where it said nothing or was not reached (QA-25). */
+  @Column({ type: 'jsonb', default: () => `'[]'`, comment: 'What the authority said in this exchange, verbatim; empty where it said nothing or was not reached.' })
+  messages: string[];
+
+  /** What this application had to say of the exchange (the authority was unreachable, a lookup failed…). */
+  @Column({ type: 'jsonb', nullable: true, comment: "This application's own notice on the exchange (catalogue key and params), never the authority's words." })
+  notice?: FiscalNotice | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

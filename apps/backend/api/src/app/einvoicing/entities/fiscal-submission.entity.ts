@@ -71,6 +71,42 @@ export interface FiscalRefusal {
 }
 
 /**
+ * Something this application — not the authority — has to say about where a document stands (QA-25):
+ * the authority could not be reached, the exchange is suspended, the verdict is overdue, a note
+ * waits for the document it modifies. A catalogue key and its data, worded in the reader's language
+ * by whoever shows it; never prose stored in the language of whoever ran the job.
+ */
+export interface FiscalNotice {
+  messageKey: string;
+  params?: Record<string, unknown>;
+}
+
+/**
+ * The notice a submission carries: one per cause. The same cause raised again does not add a line:
+ * it counts (`occurrences`) and moves `at`, keeping `since` — «seven attempts since 10:02» is one
+ * fact, not seven. A different cause replaces it, and a step that ends with no cause clears it.
+ */
+export interface StoredFiscalNotice extends FiscalNotice {
+  /** When this cause was first raised, ISO 8601. */
+  since: string;
+  /** When it was last raised, ISO 8601. */
+  at: string;
+  /** How many steps in a row raised it. */
+  occurrences: number;
+}
+
+/** The notice after a step that raised `next` (or none), given the one the document carried. */
+export function noticeAfter(previous: StoredFiscalNotice | null | undefined, next: FiscalNotice | null | undefined, now = new Date()): StoredFiscalNotice | null {
+  if (!next) return null;
+  const at = now.toISOString();
+  const params = { ...(next.params ?? {}) };
+  if (previous && previous.messageKey === next.messageKey) {
+    return { messageKey: next.messageKey, params, since: previous.since, at, occurrences: (previous.occurrences ?? 1) + 1 };
+  }
+  return { messageKey: next.messageKey, params, since: at, at, occurrences: 1 };
+}
+
+/**
  * Whether the authority has the document: it answered on it, or holds it and has yet to. What a
  * document issued in contingency stops saying about itself once true (Decreto 587-24, art. 40.1).
  */
@@ -105,6 +141,7 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
 @Index('IDX_fiscal_submissions_unknown', ['organizationId', 'outcomeUnknownSince'], { where: `"status" = 'UNKNOWN'` })
 @Index('IDX_fiscal_submissions_review', ['organizationId', 'reviewRequiredAt'], { where: '"review_required_at" IS NOT NULL' })
 @Check('CHK_fiscal_submissions_refusal', `"refusal" IS NULL OR jsonb_typeof("refusal" -> 'issues') = 'array'`)
+@Check('CHK_fiscal_submissions_notice', `"notice" IS NULL OR jsonb_typeof("notice" -> 'messageKey') = 'string'`)
 @Check(
   'CHK_fiscal_submissions_replacement',
   `("replaces_fiscal_number" IS NULL AND "replaces_issued_on" IS NULL AND "contingency_id" IS NULL) OR ("replaces_fiscal_number" IS NOT NULL AND "replaces_issued_on" IS NOT NULL AND "contingency_id" IS NOT NULL)`,
@@ -248,9 +285,21 @@ export class FiscalSubmission {
   @Column({ name: 'retransmission_authorization_reason', type: 'text', nullable: true })
   retransmissionAuthorizationReason?: string | null;
 
-  /** Every message the authority sent, verbatim, accumulated across attempts. */
-  @Column({ type: 'jsonb', default: () => `'[]'` })
+  /**
+   * What the authority said, verbatim, on its latest answer about the document — and only what it
+   * said (QA-25). Replaced by each answer, so a verdict is not read beside the words of an exchange
+   * it superseded; kept while an attempt does not reach the authority, which says nothing new. Every
+   * exchange's own words stay on its attempt (`fiscal_submission_attempts.messages`).
+   */
+  @Column({ type: 'jsonb', default: () => `'[]'`, comment: "The authority's own words on its latest answer about the document, verbatim; each exchange's are on its attempt." })
   messages: string[];
+
+  /**
+   * What this application has to say about where the document stands, one cause at a time (QA-25);
+   * null when nothing does. Never among `messages`: those are the authority's.
+   */
+  @Column({ type: 'jsonb', nullable: true, comment: 'This application\'s notice on where the document stands, one per cause (key, params, since, at, occurrences); null when there is none.' })
+  notice?: StoredFiscalNotice | null;
 
   /**
    * Why the regime refused to build the document, the last time it did (QA-05); null once it

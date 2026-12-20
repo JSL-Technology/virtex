@@ -98,10 +98,57 @@ describe('InvoiceDetailPage', () => {
     const refused = { status: 'ERROR', lastError: 'einvoicing.document_refused_by_regime_rules' } as never;
     const failed = { status: 'ERROR', lastError: 'einvoicing.transport_failed' } as never;
     expect(component.refusedByRules(refused)).toBe(true);
-    expect(component.submissionHint(refused)).toBe('invoices.detail.regime.hint.refused');
+    expect(component.submissionHint(refused).key).toBe('invoices.detail.regime.hint.refused');
     expect(component.refusedByRules(failed)).toBe(false);
-    expect(component.submissionHint(failed)).toBe('invoices.detail.regime.hint.error');
-    expect(component.submissionHint({ status: 'WITHDRAWN' } as never)).toBe('invoices.detail.regime.hint.withdrawn');
+    expect(component.submissionHint(failed).key).toBe('invoices.detail.regime.hint.error');
+    expect(component.submissionHint({ status: 'WITHDRAWN' } as never).key).toBe('invoices.detail.regime.hint.withdrawn');
+  });
+
+  /**
+   * QA-25: «Se reintenta automáticamente» was said of a document the outbox had stopped retrying,
+   * the same error was listed once per attempt under «Mensajes de DGII», and «No se pudo contactar…»
+   * stayed beside the acceptance. The hint says what happens next, as it is; this application's
+   * notice is one line, apart and labelled as its own, with how often it was raised; the authority's
+   * words are only its own.
+   */
+  describe('who says what about the document (QA-25)', () => {
+    const submission = (changes: Record<string, unknown>) =>
+      ({ id: 's1', status: 'ERROR', messages: [], lastError: 'einvoicing.submission_step_failed', reviewRequiredAt: null, nextAttemptAt: null, ...changes }) as never;
+
+    it('says when the next attempt is, and that none comes once the outbox stopped', () => {
+      const retried = component.submissionHint(submission({ nextAttemptAt: '2026-12-19T16:00:00Z' }));
+      expect(retried.key).toBe('invoices.detail.regime.hint.error');
+      expect(retried.params['when']).toEqual(expect.any(String));
+      expect(String(retried.params['when'])).not.toBe('');
+      expect(component.submissionHint(submission({ reviewRequiredAt: '2026-12-19T15:00:00Z' })).key).toBe('invoices.detail.regime.hint.review');
+      expect(component.submissionHint(submission({ status: 'SENT', reviewRequiredAt: '2026-12-19T15:00:00Z' })).key).toBe('invoices.detail.regime.hint.review');
+      // A verdict is final: a review mark left on it does not reopen it.
+      expect(component.submissionHint(submission({ status: 'ACCEPTED', reviewRequiredAt: '2026-12-19T15:00:00Z' })).key).toBe('invoices.detail.regime.hint.accepted');
+    });
+
+    it('shows this application\'s notice once, labelled as its own, with how often it was raised', () => {
+      const notice = {
+        messageKey: 'einvoicing.transport.authority_unreachable',
+        params: {},
+        since: '2026-12-19T10:02:00Z',
+        at: '2026-12-19T16:00:00Z',
+        occurrences: 7,
+      };
+      const worded = component.submissionNotice(submission({ status: 'CONTINGENCY', notice }));
+      expect(worded?.text).toBe('einvoicing.transport.authority_unreachable');
+      expect(worded?.repeated).toBe('invoices.detail.regime.notice_repeated');
+      expect(component.submissionNotice(submission({ notice: { ...notice, occurrences: 1 } }))?.repeated).toBeNull();
+      expect(component.submissionNotice(submission({ status: 'ACCEPTED', notice: null }))).toBeNull();
+
+      component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+      component.submission.set(submission({ status: 'CONTINGENCY', notice, messages: [] }));
+      fixture.detectChanges();
+      const panel = fixture.nativeElement.querySelector('.product-notice') as HTMLElement;
+      expect(panel.textContent).toContain('invoices.detail.regime.notice_from_product');
+      expect(panel.textContent).toContain('einvoicing.transport.authority_unreachable');
+      // The authority said nothing: no «Mensajes de …» list, and never our notice inside one.
+      expect(fixture.nativeElement.querySelector('.authority-messages')).toBeNull();
+    });
   });
 
   it('proposes a service for a charge and goods for a price increase, without deciding the tax', () => {

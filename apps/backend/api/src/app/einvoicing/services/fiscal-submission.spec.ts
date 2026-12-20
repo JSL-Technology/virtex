@@ -115,7 +115,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     return id;
   };
   const row = async (invoiceId: string) =>
-    (await ds.query(`SELECT status, attempts, tracking_id, payload, messages, next_attempt_at, contingency_since FROM fiscal_submissions WHERE invoice_id = $1`, [invoiceId]))[0];
+    (await ds.query(`SELECT status, attempts, tracking_id, payload, messages, notice, next_attempt_at, contingency_since FROM fiscal_submissions WHERE invoice_id = $1`, [invoiceId]))[0];
 
   beforeAll(async () => {
     ds = await openTestDataSource();
@@ -546,7 +546,10 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
       expect(waiting.payload).toBe('<cfdi Sello="x"/>');
       expect(new Date(waiting.next_attempt_at).getTime()).toBeGreaterThan(Date.now() + 10 * 60_000);
       expect((await review(note)).last_error).toBe('einvoicing.note_awaits_modified_document');
-      expect(waiting.messages).toEqual(['einvoicing.note_awaits_modified_document']);
+      // Why it waits is this application's notice, with the document it waits for; the authority,
+      // which has not seen the note, said nothing (QA-25).
+      expect(waiting.messages).toEqual([]);
+      expect(waiting.notice).toMatchObject({ messageKey: 'einvoicing.note_awaits_modified_document', occurrences: 1 });
 
       // The original's verdict makes the note due at once.
       calls = [];

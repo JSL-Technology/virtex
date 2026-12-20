@@ -29,6 +29,18 @@ export type FiscalSubmissionStatus =
   | 'WITHDRAWN';
 
 /**
+ * A notice of this application's about a document (QA-25): a catalogue key and its data, with how
+ * often the same cause was raised in a row. Never the authority's words, which are `messages`.
+ */
+export interface FiscalNoticeView {
+  messageKey: string;
+  params?: Record<string, unknown>;
+  since: string;
+  at: string;
+  occurrences: number;
+}
+
+/**
  * One document's transmission to its authority, in any market with a regime.
  *
  * `fiscalNumber` is the number that authority gave it (an e-NCF, a folio, a CAE); `documentKey` the
@@ -49,7 +61,10 @@ export interface FiscalSubmissionView {
   trackingId: string | null;
   verificationUrl: string | null;
   authorization: string | null;
+  /** What the authority said on its latest answer, verbatim: its words, and only its (QA-25). */
   messages: string[];
+  /** What this application has to say of where the document stands, one cause at a time (QA-25). */
+  notice?: FiscalNoticeView | null;
   attempts: number;
   nextAttemptAt: string | null;
   lastError: string | null;

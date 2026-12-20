@@ -327,7 +327,9 @@ export class DgiiCounterpartyDeliveryService {
       acknowledgementVerified: reading.verified,
       acknowledgedAt: reading.xml ? new Date() : null,
       reasonCode: reading.motive,
-      messages: [...(delivery.messages ?? []), ...reading.notes],
+      // What this answer showed, not every answer's (QA-25): a retry that reads the same thing does not
+      // say it twice, and a later answer does not carry the remarks of one it superseded.
+      messages: [...new Set(reading.notes)],
       lastError: null,
     };
     if (reading.mismatch) {

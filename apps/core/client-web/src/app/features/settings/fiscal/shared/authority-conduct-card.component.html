@@ -69,9 +69,7 @@
                 @if (row.status === 'UNKNOWN') {
                   <vx-badge tone="warning" size="sm">{{ 'settings.fiscal.authority.status_unknown' | translate }}</vx-badge>
                 }
-                <span class="authority-review__reason">{{
-                  row.status === 'UNKNOWN' && row.lastError ? (row.lastError | translate) : (row.messages[row.messages.length - 1] ?? row.lastError)
-                }}</span>
+                <span class="authority-review__reason">{{ reasonOf(row) }}</span>
                 <span class="authority-review__actions">
                   <button type="button" class="link-button" [attr.aria-expanded]="historyOf() === row.id" (click)="toggleHistory(row)">
                     {{ (historyOf() === row.id ? 'settings.fiscal.authority.history_hide' : 'settings.fiscal.authority.history') | translate }}
@@ -113,6 +111,13 @@
                               }
                               @if (a.trackingId) {
                                 · {{ a.trackingId }}
+                              }
+                              <!-- Quién dijo qué en cada intercambio (QA-25): la autoridad, con sus palabras; Virtex, con su aviso. -->
+                              @for (said of a.messages ?? []; track $index) {
+                                <div class="field-hint">{{ 'settings.fiscal.authority.attempt_said' | translate: { authority: fiscalAuthority(), text: said } }}</div>
+                              }
+                              @if (a.notice?.messageKey) {
+                                <div class="field-hint">{{ 'settings.fiscal.authority.attempt_notice' | translate: { text: noticeText(a.notice!) } }}</div>
                               }
                             </li>
                           }

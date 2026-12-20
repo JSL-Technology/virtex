@@ -190,6 +190,7 @@ export class FiscalRejectionService {
         response: () => 'NULL',
         messages: [],
         refusal: null,
+        notice: null,
         attempts: 0,
         nextAttemptAt: null,
         lastError: null,

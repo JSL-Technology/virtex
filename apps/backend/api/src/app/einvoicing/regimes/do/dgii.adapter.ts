@@ -198,7 +198,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       },
       order: { createdAt: 'DESC' },
     });
-    if (!stored) throw new RegimeNotConfigured(this.regime, 'tu certificado digital de la DGII');
+    if (!stored) throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.do.certificate');
     if (stored.notAfter && stored.notAfter.getTime() < Date.now()) {
       // Dated in the company's calendar, read only on this path: a valid certificate costs no query.
       const timeZone = await organizationTimeZoneOf(context.manager, context.organizationId);
@@ -431,7 +431,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         decided: {
           status: verdict,
           trackingId: null,
-          messages: [`La DGII ya había recibido el resumen de este e-NCF (${status.estado}); se adoptó en lugar de retransmitir.`, ...(status.mensajes ?? [])],
+          messages: status.mensajes ?? [],
+          notice: { messageKey: 'einvoicing.do.adopted_existing_summary', params: { state: status.estado ?? '—' } },
           sequenceConsumed: status.secuenciaUtilizada ?? null,
           raw: status.raw,
           delivery: FiscalDelivery.NOT_DELIVERED,
@@ -620,7 +621,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       decided: {
         status: dgiiVerdict(existing.estado),
         trackingId: existing.trackId,
-        messages: [`La DGII ya había recibido este e-NCF (trackId ${existing.trackId}); se adoptó en lugar de retransmitir.`],
+        messages: [],
+        notice: { messageKey: 'einvoicing.do.adopted_existing_submission', params: { trackingId: existing.trackId } },
         raw: existing,
         // Nothing was sent in this attempt: the handle is the DGII's own.
         delivery: FiscalDelivery.NOT_DELIVERED,
@@ -686,7 +688,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     this.logger.warn({ event: 'dgii_outcome_unknown', reason: messageKey }, `e-CF ${eNcf}: resultado desconocido (${messageKey}); no se retransmite a ciegas.`);
     return {
       status: 'UNKNOWN',
-      messages: [...(options.messages ?? []), messageKey],
+      messages: [...(options.messages ?? [])],
+      notice: { messageKey },
       raw: options.raw ?? null,
       delivery: options.delivery,
       httpStatus: options.httpStatus ?? null,
@@ -706,6 +709,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       return {
         status: 'NOT_CONFIGURED',
         messages: [...error.authorityMessages],
+        notice: { messageKey: error.messageKey, params: { detail: error.authorityMessages.join(' · ') } },
         raw: null,
         credentialsRefused: true,
         delivery: FiscalDelivery.NOT_DELIVERED,
@@ -718,7 +722,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       this.logger.warn({ event: 'dgii_session_refused' }, `e-CF ${eNcf}: la DGII rechazó una sesión recién emitida — ${error.detail}`);
       return {
         status: 'NOT_CONFIGURED',
-        messages: [error.messageKey],
+        messages: [],
+        notice: { messageKey: error.messageKey },
         raw: null,
         delivery: FiscalDelivery.NOT_DELIVERED,
         httpStatus: 401,
@@ -729,7 +734,9 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     this.logger.warn(`e-CF ${eNcf} en contingencia: ${message}`);
     return {
       status: 'CONTINGENCY',
-      messages: [message],
+      // Nothing reached the DGII, so it said nothing: why the document is owed is ours to say.
+      messages: [],
+      notice: { messageKey: /^einvoicing\.[a-z_.]+$/.test(message) ? message : 'einvoicing.transport.authority_unreachable' },
       raw: null,
       delivery: FiscalDelivery.NOT_DELIVERED,
       httpStatus: error instanceof DgiiTransportError ? error.httpStatus : null,

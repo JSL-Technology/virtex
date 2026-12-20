@@ -21,7 +21,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService, InvoiceStatus, PaymentMethod } from '../../../core/services/invoices';
 import { CounterpartyDeliveryView, EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
 import { NotificationService } from '../../../core/services/notification';
-import { translateOrLiteral } from '@virtex/shared/ui-i18n';
+import { translateOrLiteral, wordCitedParams } from '@virtex/shared/ui-i18n';
 import { InvoiceToolbarComponent } from '../components/invoice-toolbar/invoice-toolbar.component';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { saveFile } from '../../../core/files/browser-files';
@@ -42,6 +42,9 @@ import { finalize } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { IdentityDocumentsService } from '../../../core/api/identity-documents.service';
 import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-badge.component';
+
+/** The statuses the outbox can stop at and hand to a person (`reviewRequiredAt`); the others are final. */
+const STOPPABLE: readonly FiscalSubmissionView['status'][] = ['PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ERROR', 'UNKNOWN'];
 
 @Component({
   selector: 'app-invoice-detail-page',
@@ -444,11 +447,36 @@ export class InvoiceDetailPage implements OnInit {
     return submission.status === 'ERROR' && submission.lastError === 'einvoicing.document_refused_by_regime_rules';
   }
 
-  /** The hint under the status: a refused document is not «retried automatically» (QA-05). */
-  submissionHint(submission: FiscalSubmissionView): string {
-    return this.refusedByRules(submission)
-      ? 'invoices.detail.regime.hint.refused'
-      : `invoices.detail.regime.hint.${submission.status.toLowerCase()}`;
+  /**
+   * The hint under the status, saying what happens next as it is: a refused document is not
+   * «retried automatically» (QA-05), one the outbox stopped at waits for a person, and one still
+   * retried says when (QA-25).
+   */
+  submissionHint(submission: FiscalSubmissionView): { key: string; params: Record<string, unknown> } {
+    const params: Record<string, unknown> = { authority: this.fiscalAuthority() };
+    if (this.refusedByRules(submission)) return { key: 'invoices.detail.regime.hint.refused', params };
+    if (submission.reviewRequiredAt && STOPPABLE.includes(submission.status)) return { key: 'invoices.detail.regime.hint.review', params };
+    if (submission.status === 'ERROR' && submission.nextAttemptAt) {
+      return { key: 'invoices.detail.regime.hint.error', params: { ...params, when: this.format.date(submission.nextAttemptAt, 'dateTime') } };
+    }
+    return { key: `invoices.detail.regime.hint.${submission.status.toLowerCase()}`, params };
+  }
+
+  /** This application's notice on the document, in the reader's words; null when it has none (QA-25). */
+  submissionNotice(submission: FiscalSubmissionView): { text: string; repeated: string | null } | null {
+    const notice = submission.notice;
+    if (!notice?.messageKey) return null;
+    const localize = (params: Record<string, unknown>) => this.format.localizeParams(params);
+    const text = this.translate.instant(notice.messageKey, localize(wordCitedParams(this.translate, notice.params ?? {}, localize))) as string;
+    const repeated =
+      (notice.occurrences ?? 1) > 1
+        ? (this.translate.instant('invoices.detail.regime.notice_repeated', {
+            count: notice.occurrences,
+            since: this.format.date(notice.since, 'dateTime'),
+            at: this.format.date(notice.at, 'dateTime'),
+          }) as string)
+        : null;
+    return { text, repeated };
   }
 
   openReissue(invoice: Invoice): void {

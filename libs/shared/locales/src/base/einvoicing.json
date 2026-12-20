@@ -374,6 +374,16 @@
     "en": "Line {{line}}: rate {{rate}} of tax {{code}} is not Table I's ({{expected}}).",
     "pt": "Linha {{line}}: a taxa {{rate}} do imposto {{code}} não é a da Tabela I ({{expected}})."
   },
+  "einvoicing.do.adopted_existing_summary": {
+    "es": "La DGII ya tenía el resumen de este e-NCF ({{state}}): se adoptó su veredicto en lugar de enviarlo otra vez.",
+    "en": "The DGII already held this e-NCF's summary ({{state}}): its verdict was adopted instead of sending it again.",
+    "pt": "A DGII já tinha o resumo deste e-NCF ({{state}}): adotou-se o seu veredicto em vez de o enviar outra vez."
+  },
+  "einvoicing.do.adopted_existing_submission": {
+    "es": "La DGII ya había recibido este e-NCF (Track ID {{trackingId}}): se adoptó ese envío en lugar de enviarlo otra vez.",
+    "en": "The DGII had already received this e-NCF (Track ID {{trackingId}}): that submission was adopted instead of sending it again.",
+    "pt": "A DGII já tinha recebido este e-NCF (Track ID {{trackingId}}): adotou-se esse envio em vez de o enviar outra vez."
+  },
   "einvoicing.do.authority_refused_credentials": {
     "es": "La DGII rechazó las credenciales de firma de la empresa: {{detail}}. Revisa que el certificado esté vigente y delegado para el RNC en la Oficina Virtual; los comprobantes se enviarán cuando se corrija.",
     "en": "The DGII refused the company's signing credentials: {{detail}}. Check that the certificate is valid and delegated for the RNC in the Oficina Virtual; the documents will be sent once it is fixed.",
@@ -819,6 +829,11 @@
     "en": "The SRI establishment and point of issue are missing.",
     "pt": "Faltam o estabelecimento e o ponto de emissão do SRI."
   },
+  "einvoicing.ec.received_awaiting_authorization": {
+    "es": "El SRI lo recibió. La autorización, que es la que le da efecto fiscal, se consulta por separado.",
+    "en": "The SRI received it. The authorization, which is what gives it fiscal effect, is queried separately.",
+    "pt": "O SRI recebeu-o. A autorização, que é a que lhe dá efeito fiscal, é consultada à parte."
+  },
   "einvoicing.electronic_document_could_not_signed_detail": {
     "es": "No se pudo firmar el documento electrónico: {{detail}}",
     "en": "The electronic document could not be signed: {{detail}}",
@@ -903,6 +918,16 @@
     "es": "Falta el código postal del lugar de expedición.",
     "en": "The postal code of the place of issue is missing.",
     "pt": "Falta o código postal do local de emissão."
+  },
+  "einvoicing.mx.pac_not_configured": {
+    "es": "El PAC de la empresa no está configurado: el CFDI queda sellado, sin timbrar. Configúralo en Ajustes › Facturación electrónica; al guardarlo se reintenta solo.",
+    "en": "The company's PAC is not configured: the CFDI is sealed, not stamped. Configure it in Settings › Electronic invoicing; it is retried as soon as it is saved.",
+    "pt": "O PAC da empresa não está configurado: o CFDI fica selado, sem carimbo. Configura-o em Ajustes › Faturação eletrónica; é reenviado assim que for guardado."
+  },
+  "einvoicing.mx.stamping_is_synchronous": {
+    "es": "El timbrado es síncrono y no hay estado que consultar: si la respuesta anterior se perdió, consulta el UUID con tu PAC.",
+    "en": "Stamping is synchronous and there is no status to query: if the earlier answer was lost, look the UUID up with your PAC.",
+    "pt": "O carimbo é síncrono e não há estado a consultar: se a resposta anterior se perdeu, consulta o UUID com o teu PAC."
   },
   "einvoicing.no_active_authorized_range_document_type": {
     "es": "No hay un rango autorizado activo para el tipo de documento {{type}} en {{country}}. Registra el rango que te autorizó la autoridad antes de emitir.",
@@ -1144,6 +1169,21 @@
     "en": "The tax authority could not be reached. The document is left pending and is retried automatically.",
     "pt": "Não foi possível contactar a autoridade fiscal. O documento fica pendente e é reenviado automaticamente."
   },
+  "einvoicing.transport.transmission_not_configured": {
+    "es": "La transmisión a {{regime}} no está configurada para la empresa: el documento queda construido y firmado, sin enviar. Configúrala en Ajustes › Facturación electrónica; al guardarla se reintenta solo.",
+    "en": "Transmission to {{regime}} is not configured for the company: the document is built and signed, not sent. Configure it in Settings › Electronic invoicing; it is retried as soon as it is saved.",
+    "pt": "A transmissão para {{regime}} não está configurada para a empresa: o documento fica construído e assinado, sem envio. Configura-a em Ajustes › Faturação eletrónica; é reenviado assim que for guardada."
+  },
+  "einvoicing.transport.no_answer": {
+    "es": "La autoridad no respondió ({{detail}}). El documento no se da por rechazado: se le consulta de nuevo antes de cualquier reenvío.",
+    "en": "The authority did not answer ({{detail}}). The document is not taken as rejected: the authority is asked again before any resend.",
+    "pt": "A autoridade não respondeu ({{detail}}). O documento não é dado como rejeitado: pergunta-se de novo à autoridade antes de qualquer reenvio."
+  },
+  "einvoicing.transport.refused_without_reasons": {
+    "es": "La autoridad rechazó el documento sin dar motivos ({{detail}}). Revísalo en su portal antes de corregirlo.",
+    "en": "The authority refused the document without giving reasons ({{detail}}). Check it at its portal before correcting it.",
+    "pt": "A autoridade rejeitou o documento sem indicar motivos ({{detail}}). Verifica-o no portal dela antes de o corrigir."
+  },
   "einvoicing.unknown_message_type_kind_use_commercial": {
     "es": "Tipo de mensaje desconocido: {{kind}}. Usa COMMERCIAL_APPROVAL o SEQUENCE_VOID.",
     "en": "Unknown message type: {{kind}}. Use COMMERCIAL_APPROVAL or SEQUENCE_VOID.",
@@ -1230,9 +1270,9 @@
     "pt": "A DGII não reconhece o Track ID deste documento. Não é tomado como rejeição: revise-o e registre o Track ID correto, ou autorize o reenvio."
   },
   "einvoicing.submission_outcome_unknown_overdue": {
-    "es": "El resultado de este documento ante la autoridad sigue sin conocerse después de {{hours}} horas. Requiere revisión.",
-    "en": "This document's outcome with the authority is still unknown after {{hours}} hours. It requires review.",
-    "pt": "O resultado deste documento perante a autoridade continua desconhecido após {{hours}} horas. Requer revisão."
+    "es": "El resultado de este documento ante la autoridad sigue sin conocerse después de {{hours}} horas y ya no se consulta solo: requiere revisión. Causa: {{cause}}",
+    "en": "This document's outcome with the authority is still unknown after {{hours}} hours and is no longer queried on its own: it requires review. Cause: {{cause}}",
+    "pt": "O resultado deste documento perante a autoridade continua desconhecido após {{hours}} horas e já não é consultado automaticamente: requer revisão. Causa: {{cause}}"
   },
   "einvoicing.sealed_payload_tampered": {
     "es": "El documento sellado guardado no coincide con su huella digital: no se transmite. Requiere revisión inmediata.",
@@ -1263,5 +1303,145 @@
     "es": "Identificador {{trackingId}} de la autoridad registrado a mano: {{reason}}. Se confirmará con la autoridad antes de darlo por bueno.",
     "en": "Authority handle {{trackingId}} recorded by hand: {{reason}}. It will be confirmed with the authority before it is relied on.",
     "pt": "Identificador {{trackingId}} da autoridade registrado manualmente: {{reason}}. Será confirmado com a autoridade antes de ser considerado válido."
+  },
+  "einvoicing.regime_not_configured": {
+    "es": "Falta para {{regime}}: {{missing}}. El documento queda sin enviar y se reintenta solo cada hora; lo que es de la empresa se completa en Ajustes › Facturación electrónica.",
+    "en": "Missing for {{regime}}: {{missing}}. The document is left unsent and is retried every hour; what is the company's to supply goes in Settings › Electronic invoicing.",
+    "pt": "Falta para {{regime}}: {{missing}}. O documento fica sem envio e é reenviado a cada hora; o que cabe à empresa completa-se em Ajustes › Faturação eletrónica."
+  },
+  "einvoicing.missing.cl.acteco": {
+    "es": "el código de actividad económica (Acteco)",
+    "en": "the economic activity code (Acteco)",
+    "pt": "o código de atividade económica (Acteco)"
+  },
+  "einvoicing.missing.cl.origin_commune": {
+    "es": "la comuna y la ciudad de origen",
+    "en": "the commune and city of origin",
+    "pt": "a comuna e a cidade de origem"
+  },
+  "einvoicing.missing.cl.caf_for_folio": {
+    "es": "el archivo CAF que autoriza este folio",
+    "en": "the CAF file that authorizes this folio",
+    "pt": "o ficheiro CAF que autoriza este folio"
+  },
+  "einvoicing.missing.cl.dte_document_id": {
+    "es": "el identificador del documento en el DTE",
+    "en": "the document identifier in the DTE",
+    "pt": "o identificador do documento no DTE"
+  },
+  "einvoicing.missing.cl.stamp_dd_block": {
+    "es": "el bloque DD del timbre",
+    "en": "the DD block of the stamp",
+    "pt": "o bloco DD do timbre"
+  },
+  "einvoicing.missing.cl.caf_private_key": {
+    "es": "la clave privada (RSASK) del archivo CAF",
+    "en": "the private key (RSASK) of the CAF file",
+    "pt": "a chave privada (RSASK) do ficheiro CAF"
+  },
+  "einvoicing.missing.cl.certificate": {
+    "es": "tu certificado digital del SII",
+    "en": "your SII digital certificate",
+    "pt": "o teu certificado digital do SII"
+  },
+  "einvoicing.missing.pe.document_type": {
+    "es": "el tipo de comprobante del documento",
+    "en": "the receipt type of the document",
+    "pt": "o tipo de comprovante do documento"
+  },
+  "einvoicing.missing.pe.certificate_and_sol": {
+    "es": "tu certificado digital y tus claves SOL",
+    "en": "your digital certificate and your SOL credentials",
+    "pt": "o teu certificado digital e as tuas chaves SOL"
+  },
+  "einvoicing.missing.mx.csd": {
+    "es": "el Certificado de Sello Digital (CSD)",
+    "en": "the Digital Seal Certificate (CSD)",
+    "pt": "o Certificado de Selo Digital (CSD)"
+  },
+  "einvoicing.missing.ec.establishment_and_point": {
+    "es": "el establecimiento y el punto de emisión del SRI",
+    "en": "the SRI establishment and issuing point",
+    "pt": "o estabelecimento e o ponto de emissão do SRI"
+  },
+  "einvoicing.missing.numeric_code": {
+    "es": "el código numérico de ocho dígitos",
+    "en": "the eight-digit numeric code",
+    "pt": "o código numérico de oito dígitos"
+  },
+  "einvoicing.missing.ec.certificate": {
+    "es": "tu certificado de firma electrónica",
+    "en": "your electronic signature certificate",
+    "pt": "o teu certificado de assinatura eletrónica"
+  },
+  "einvoicing.missing.co.technical_key": {
+    "es": "la ClaveTécnica de la resolución de facturación",
+    "en": "the ClaveTécnica of the invoicing resolution",
+    "pt": "a ClaveTécnica da resolução de faturação"
+  },
+  "einvoicing.missing.co.certificate": {
+    "es": "tu certificado de firma digital",
+    "en": "your digital signature certificate",
+    "pt": "o teu certificado de assinatura digital"
+  },
+  "einvoicing.missing.do.certificate": {
+    "es": "tu certificado digital de la DGII",
+    "en": "your DGII digital certificate",
+    "pt": "o teu certificado digital da DGII"
+  },
+  "einvoicing.missing.ar.point_of_sale": {
+    "es": "el punto de venta habilitado por AFIP",
+    "en": "the point of sale enabled by AFIP",
+    "pt": "o ponto de venda habilitado pela AFIP"
+  },
+  "einvoicing.missing.ar.transmission": {
+    "es": "la transmisión de AFIP en Ajustes › Facturación electrónica",
+    "en": "the AFIP transmission in Settings › Electronic invoicing",
+    "pt": "a transmissão da AFIP em Ajustes › Faturação eletrónica"
+  },
+  "einvoicing.missing.ar.last_authorized_number": {
+    "es": "el último número autorizado por AFIP",
+    "en": "the last number authorized by AFIP",
+    "pt": "o último número autorizado pela AFIP"
+  },
+  "einvoicing.missing.ar.certificate": {
+    "es": "tu certificado de AFIP",
+    "en": "your AFIP certificate",
+    "pt": "o teu certificado da AFIP"
+  },
+  "einvoicing.missing.br.ibge_codes": {
+    "es": "los códigos IBGE del estado y del municipio del emisor",
+    "en": "the IBGE codes of the issuer's state and municipality",
+    "pt": "os códigos IBGE do estado e do município do emitente"
+  },
+  "einvoicing.missing.br.infnfe_id": {
+    "es": "el atributo Id de infNFe",
+    "en": "the Id attribute of infNFe",
+    "pt": "o atributo Id de infNFe"
+  },
+  "einvoicing.missing.br.certificate": {
+    "es": "tu certificado A1 o A3",
+    "en": "your A1 or A3 certificate",
+    "pt": "o teu certificado A1 ou A3"
+  },
+  "einvoicing.missing.document_fiscal_number": {
+    "es": "el número fiscal del documento",
+    "en": "the document's fiscal number",
+    "pt": "o número fiscal do documento"
+  },
+  "einvoicing.no_regime_for_country": {
+    "es": "Esta aplicación no transmite documentos a la autoridad fiscal del país {{country}}: el documento queda sin enviar. Revisa el país de la empresa.",
+    "en": "This application does not transmit documents to the tax authority of country {{country}}: the document is left unsent. Check the company's country.",
+    "pt": "Esta aplicação não transmite documentos à autoridade fiscal do país {{country}}: o documento fica sem envio. Verifica o país da empresa."
+  },
+  "einvoicing.submission_exchange_interrupted": {
+    "es": "El envío a la autoridad se interrumpió antes de recibir su respuesta ({{detail}}), y pudo haberle llegado. No se reenvía a ciegas: primero se le consulta qué tiene.",
+    "en": "The exchange with the authority broke off before its answer arrived ({{detail}}), and the document may have reached it. It is not resent blind: the authority is asked first what it holds.",
+    "pt": "O envio à autoridade foi interrompido antes de chegar a resposta ({{detail}}), e o documento pode tê-la alcançado. Não é reenviado às cegas: primeiro pergunta-se à autoridade o que tem."
+  },
+  "einvoicing.submission_step_failed": {
+    "es": "Falló un paso de esta aplicación al preparar o enviar el documento ({{detail}}). Se reintenta solo; si se repite, avisa a soporte con este detalle.",
+    "en": "A step of this application failed while preparing or sending the document ({{detail}}). It is retried on its own; if it keeps happening, tell support with this detail.",
+    "pt": "Um passo desta aplicação falhou ao preparar ou enviar o documento ({{detail}}). É reenviado automaticamente; se se repetir, avisa o suporte com este detalhe."
   }
 }

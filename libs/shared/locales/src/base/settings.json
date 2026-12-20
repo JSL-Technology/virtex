@@ -5868,6 +5868,21 @@
     "en": "Changes of state",
     "pt": "Mudanças de estado"
   },
+  "settings.fiscal.authority.reason_refused": {
+    "es": "No cumple las reglas de la autoridad y no se envió: ábrelo para ver los motivos, corrígelo y reenvíalo, o retíralo.",
+    "en": "It does not meet the authority's rules and was not sent: open it to see the reasons, then correct and resend it, or withdraw it.",
+    "pt": "Não cumpre as regras da autoridade e não foi enviado: abre-o para ver os motivos, corrige-o e reenvia-o, ou retira-o."
+  },
+  "settings.fiscal.authority.attempt_said": {
+    "es": "{{authority}} dijo: «{{text}}»",
+    "en": "{{authority}} said: “{{text}}”",
+    "pt": "{{authority}} disse: «{{text}}»"
+  },
+  "settings.fiscal.authority.attempt_notice": {
+    "es": "Aviso de Virtex: {{text}}",
+    "en": "Notice from Virtex: {{text}}",
+    "pt": "Aviso do Virtex: {{text}}"
+  },
   "settings.fiscal.authority.history_failed": {
     "es": "No se pudo cargar el historial.",
     "en": "The history could not be loaded.",

@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRe
 import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { TranslateModule, VxDatePipe } from '@virtex/shared/ui-i18n';
+import { FormatService, TranslateModule, VxDatePipe, translateOrLiteral, wordCitedParams } from '@virtex/shared/ui-i18n';
+import { TranslateService } from '@ngx-translate/core';
 import {
   AuthorityEnvironment,
   AuthoritySuspension,
@@ -64,6 +65,8 @@ export class AuthorityConductCardComponent implements OnInit {
   private readonly stepUp = inject(StepUpService);
   private readonly viewContainerRef = inject(ViewContainerRef);
   private readonly countries = inject(CountryService);
+  private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatService);
 
   readonly readonly = input(false);
   /** What the page already knows of the company's market: the authority is named from it. */
@@ -177,6 +180,24 @@ export class AuthorityConductCardComponent implements OnInit {
           this.notifications.showHttpError(error, 'settings.fiscal.authority.resume_failed');
         },
       });
+  }
+
+  /**
+   * Why the document waits for a person, in the reader's words (QA-25): this application's notice
+   * where it has one — never the authority's last words read as if they were the cause — then the
+   * refusal, then the cause's key, and only then the authority's last message.
+   */
+  reasonOf(row: SubmissionForReview): string {
+    if (row.notice?.messageKey) return this.noticeText(row.notice);
+    if (row.lastError === 'einvoicing.document_refused_by_regime_rules') return this.translate.instant('settings.fiscal.authority.reason_refused');
+    if (row.lastError && /^einvoicing\.[a-z_.]+$/.test(row.lastError)) return this.translate.instant(row.lastError);
+    return row.messages[row.messages.length - 1] ?? (row.lastError ? translateOrLiteral(this.translate, row.lastError) : '—');
+  }
+
+  /** A notice of this application's, worded in the reader's language with its cited messages. */
+  noticeText(notice: { messageKey: string; params?: Record<string, unknown> }): string {
+    const localize = (params: Record<string, unknown>) => this.format.localizeParams(params);
+    return this.translate.instant(notice.messageKey, localize(wordCitedParams(this.translate, notice.params ?? {}, localize)));
   }
 
   /** What the row is: an invoice, a till's sale or a till's return. */

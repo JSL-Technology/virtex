@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import type { FiscalNoticeView } from '../../../core/services/einvoicing';
 
 /** Where the tenant is registered to collect tax, and at what rate. */
 export interface TaxJurisdiction {
@@ -127,7 +128,10 @@ export interface SubmissionForReview {
   status: string;
   environment: FiscalEnvironment | null;
   lastError: string | null;
+  /** The authority's words on its latest answer, verbatim (QA-25). */
   messages: string[];
+  /** This application's notice on where the document stands, if any (QA-25). */
+  notice?: FiscalNoticeView | null;
   statusPolls: number;
   reviewRequiredAt: string;
   sentAt: string | null;
@@ -146,6 +150,10 @@ export interface SubmissionAttempt {
   httpStatus: number | null;
   trackingId: string | null;
   authorizedBy: string | null;
+  /** What the authority said in this exchange, verbatim (QA-25). */
+  messages?: string[];
+  /** This application's own word on the exchange (QA-25). */
+  notice?: { messageKey: string; params?: Record<string, unknown> } | null;
 }
 
 /** One change of state of a document, written by the database itself. */

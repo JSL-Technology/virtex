@@ -1,4 +1,5 @@
 import { FiscalDelivery } from '../entities/fiscal-submission-attempt.entity';
+import type { FiscalNotice } from '../entities/fiscal-submission.entity';
 import { EntityManager } from 'typeorm';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { Invoice, PaymentMethod } from '../../invoices/entities/invoice.entity';
@@ -126,8 +127,19 @@ export interface FiscalTransmissionResult {
   trackingId?: string | null;
   /** The stamp the authority returned, where it returns one to keep. */
   authorization?: string | null;
-  /** Every message the authority sent, verbatim. Never summarised: they are the audit evidence. */
+  /**
+   * What the AUTHORITY said in this exchange, verbatim, and nothing else (QA-25). Never summarised:
+   * they are the audit evidence. Empty where it said nothing or was not reached — what the regime
+   * itself has to say goes in `notice`, which a screen labels as this application's, not the
+   * authority's.
+   */
   messages: string[];
+  /**
+   * The regime's own word on the outcome, where it has one: the authority could not be reached, a
+   * lookup failed, the document was found already filed and adopted, communication is switched off
+   * in this environment. A catalogue key and its data; never prose, and never the authority's words.
+   */
+  notice?: FiscalNotice | null;
   /**
    * Whether the authority counts the document's number as spent, where it says (the DGII's
    * `secuenciaUtilizada`). False on a rejection: the number may carry the corrected document.
@@ -421,11 +433,23 @@ export abstract class FiscalCredentialsRefusedError extends BadRequestError {
   }
 }
 
+/**
+ * The regime lacks something of the company's to build or send the document. `missing` is the
+ * catalogue key naming what (`einvoicing.missing.*`), so the notice the outbox keeps is worded in the
+ * reader's language (QA-25); the error's own message is for the logs.
+ */
 export class RegimeNotConfigured extends Error {
+  readonly messageKey = 'einvoicing.regime_not_configured';
   constructor(
     readonly regime: string,
     readonly missing: string,
+    readonly missingParams: Record<string, unknown> = {},
   ) {
-    super(`${regime}: falta configurar ${missing}`);
+    super(`${regime}: not configured (${missing})`);
+  }
+
+  /** The notice the outbox keeps: what is missing, as a cited message the reader's language words. */
+  get notice(): FiscalNotice {
+    return { messageKey: this.messageKey, params: { regime: this.regime, missing: { messageKey: this.missing, params: this.missingParams } } };
   }
 }

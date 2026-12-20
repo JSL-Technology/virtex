@@ -294,7 +294,7 @@ describe('the DGII regime, as an adapter', () => {
     const { adapter, context } = build({ certificate: null });
     await expect(adapter.loadCertificate(context)).rejects.toMatchObject({
       regime: 'DGII e-CF',
-      missing: 'tu certificado digital de la DGII',
+      missing: 'einvoicing.missing.do.certificate',
     });
   });
 
@@ -364,7 +364,9 @@ describe('the DGII regime, as an adapter', () => {
         const result = await transmit(sendThrowing(tokenRefused()));
         expect(result.status).toBe('NOT_CONFIGURED');
         expect(result).toMatchObject({ delivery: FiscalDelivery.NOT_DELIVERED, httpStatus: 401 });
-        expect(result.messages).toEqual(['einvoicing.transport.authority_session_refused']);
+        // Ours to say (QA-25): the DGII's words are what it said, and here it said nothing.
+        expect(result.messages).toEqual([]);
+        expect(result.notice).toEqual({ messageKey: 'einvoicing.transport.authority_session_refused' });
         expect(result.credentialsRefused).toBeFalsy();
       });
 
@@ -386,7 +388,8 @@ describe('the DGII regime, as an adapter', () => {
       expect(result).toMatchObject({ status: 'UNKNOWN', delivery: FiscalDelivery.UNKNOWN });
       expect(result.trackingId ?? null).toBeNull();
       expect(result.status).not.toBe('REJECTED');
-      expect(result.messages).toContain('einvoicing.do.send_outcome_unknown');
+      expect(result.messages).toEqual([]);
+      expect(result.notice).toEqual({ messageKey: 'einvoicing.do.send_outcome_unknown' });
     });
 
     it('a disconnection mid-exchange is not a rejection: UNKNOWN', async () => {
@@ -502,7 +505,9 @@ describe('the DGII regime, as an adapter', () => {
     // The DGII already had it: adopted, and NOT transmitted a second time.
     expect(result).toMatchObject({ status: 'ACCEPTED', trackingId: 'trk-prev' });
     expect(second.transport.sendEcf).not.toHaveBeenCalled();
-    expect(result.messages[0]).toContain('trk-prev');
+    // That the DGII's own submission was adopted is ours to say, with its handle; the DGII said nothing (QA-25).
+    expect(result.messages).toEqual([]);
+    expect(result.notice).toEqual({ messageKey: 'einvoicing.do.adopted_existing_submission', params: { trackingId: 'trk-prev' } });
   });
 
   describe('a retry when the DGII cannot be asked first (audit 2026-12-13, H-02)', () => {
@@ -524,7 +529,7 @@ describe('the DGII regime, as an adapter', () => {
       );
 
       // UNKNOWN, not CONTINGENCY (owed: send again) and never REJECTED.
-      await expect(result).resolves.toMatchObject({ status: 'UNKNOWN', messages: expect.arrayContaining(['einvoicing.do.lookup_failed']) });
+      await expect(result).resolves.toMatchObject({ status: 'UNKNOWN', messages: [], notice: { messageKey: 'einvoicing.do.lookup_failed' } });
       expect(transport.sendEcf).not.toHaveBeenCalled();
     });
 
@@ -591,7 +596,8 @@ describe('the DGII regime, as an adapter', () => {
       await expect(result).resolves.toMatchObject({
         status: 'UNKNOWN',
         requiresReview: true,
-        messages: expect.arrayContaining(['einvoicing.do.cannot_reconcile_in_environment']),
+        messages: [],
+        notice: { messageKey: 'einvoicing.do.cannot_reconcile_in_environment' },
       });
       expect(transport.sendEcf).not.toHaveBeenCalled();
     });
@@ -732,7 +738,7 @@ describe('the DGII regime, as an adapter', () => {
       transport.queryConsumoSummary.mockRejectedValueOnce(outage);
       await expect(
         adapter.transmit({ payload: E32_SIGNED('1180.00'), contentType: 'application/xml', documentKey: 'A1B2C3' }, consumer(context)),
-      ).resolves.toMatchObject({ status: 'UNKNOWN', messages: expect.arrayContaining(['einvoicing.do.lookup_failed']) });
+      ).resolves.toMatchObject({ status: 'UNKNOWN', messages: [], notice: { messageKey: 'einvoicing.do.lookup_failed' } });
       expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
     });
 

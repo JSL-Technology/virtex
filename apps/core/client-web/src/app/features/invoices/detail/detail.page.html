@@ -454,7 +454,8 @@
           <div class="detail-item">
             <span class="detail-label">{{ 'invoices.detail.authority_status' | translate: { authority: fiscalAuthority() } }}</span>
             <vx-badge [tone]="submissionTone(s.status)">{{ 'invoices.detail.regime.status.' + s.status | translate }}</vx-badge>
-            <p class="detail-hint">{{ submissionHint(s) | translate: { authority: fiscalAuthority() } }}</p>
+            @let hint = submissionHint(s);
+            <p class="detail-hint">{{ hint.key | translate: hint.params }}</p>
           </div>
           @if (s.trackingId) {
             <div class="detail-item">
@@ -469,6 +470,20 @@
             </div>
           }
         </div>
+
+        <!--
+          Quién dice qué (QA-25): el aviso es de esta aplicación, una línea por causa, y se borra al
+          resolverse; los mensajes son las palabras de la autoridad en su última respuesta.
+        -->
+        @if (submissionNotice(s); as notice) {
+          <div class="product-notice" role="status">
+            <span class="detail-label">{{ 'invoices.detail.regime.notice_from_product' | translate }}</span>
+            <p>{{ notice.text }}</p>
+            @if (notice.repeated) {
+              <p class="detail-hint">{{ notice.repeated }}</p>
+            }
+          </div>
+        }
 
         @if (s.messages.length) {
           <div class="authority-messages">
