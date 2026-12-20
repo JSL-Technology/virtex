@@ -6,17 +6,7 @@ import {
   numericTransformer,
   numericTransformerNotNull,
 } from '../../common/database/numeric.transformer';
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  JoinColumn,
-  Index,
-  OneToMany,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, Index, OneToMany, Check } from 'typeorm';
 import type { ProductUnitConversion } from './product-unit-conversion.entity';
 
 export enum ProductStatus {
@@ -52,6 +42,7 @@ export enum CostingMethod {
 }
 
 @Entity({ name: 'products' })
+@Check('CHK_products_tracks_expiry', `"tracks_expiry" = false OR "trackingMethod" <> 'NONE'`)
 @Index(['organizationId', 'sku'], { unique: true, where: '"sku" IS NOT NULL' })
 @Index(['organizationId', 'name'], { unique: true })
 @Index('UQ_products_organization_barcode', ['organizationId', 'barcode'], {
@@ -283,6 +274,14 @@ export class Product {
       'Define si el producto se traza por lote, número de serie o ninguno.',
   })
   trackingMethod: TrackingMethod;
+
+  /**
+   * Whether its lots carry an expiry date (V4): a lot received without one is refused, goods leave
+   * first-expired-first-out, and an expired lot is never sold. Only for a product tracked by lot or
+   * serial — a product without lots has nowhere to keep the date.
+   */
+  @Column({ name: 'tracks_expiry', type: 'boolean', default: false })
+  tracksExpiry: boolean;
 
   @Column({
     type: 'enum',

@@ -64,6 +64,11 @@ export class StockMovementsQueryDto {
   @IsOptional()
   warehouseId?: string;
 
+  /** One lot's or serial number's movements (V4). */
+  @IsUUID()
+  @IsOptional()
+  lotId?: string;
+
   @IsDateString({ strict: true })
   @IsOptional()
   from?: string;

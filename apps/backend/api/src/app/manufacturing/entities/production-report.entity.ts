@@ -1,3 +1,4 @@
+import type { MovedLot } from '../../inventory/contracts/stock-lots.contract';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -70,6 +71,10 @@ export class ProductionReport extends BaseEntity {
 
   @Column({ name: 'reported_by', type: 'uuid', nullable: true })
   reportedBy: string | null;
+
+  /** The lots the output entered in, in stock units, as the kardex recorded them (V4). */
+  @Column({ name: 'output_lots', type: 'jsonb', nullable: true })
+  outputLots: MovedLot[] | null;
 
   // Tenant-owned: deleting the tenant deletes this row (see TenantOwned).
   @TenantOwned('FK_production_reports_organization')

@@ -13,6 +13,8 @@ import {
   lineSubtotal,
   lineTax,
   lineTotal,
+  needsSerial,
+  normaliseSerial,
   normalizeDiscount,
   priceLines,
   repriceCart,
@@ -73,7 +75,7 @@ describe('cart', () => {
   it('setting a quantity of zero removes the line; above stock is refused', () => {
     const lines = addToCart([], item()).lines;
     expect(setQuantity(lines, 'p1', 0).lines).toEqual([]);
-    expect(setQuantity(lines, 'p1', 9).refused?.available).toBe(3);
+    expect(setQuantity(lines, 'p1', 9).refused).toEqual({ reason: 'not_enough_stock', available: 3 });
     expect(setQuantity(lines, 'p1', 2).lines[0].quantity).toBe(2);
   });
 
@@ -249,6 +251,52 @@ describe('cart', () => {
       // 10.01 % rounds to within the limit on the first two lines (0.02 of 0.15; 9.99 of 99.85), and
       // past it on the third (10.01 of 99.99, where 10 % allows 10.00): that line is named.
       expect(firstPastDiscountLimit(lines, { kind: 'percent', value: 10.01 }, 1000)?.line.productId).toBe('p3');
+    });
+  });
+  describe('serial numbers (V4)', () => {
+    const phone = (over: Partial<CatalogueItem> = {}) =>
+      item({ id: 'ph', name: 'Teléfono X', trackingMethod: 'SERIAL_NUMBER', stock: 3, ...over });
+
+    it('only a product tracked by serial number asks for one', () => {
+      expect(needsSerial(phone())).toBe(true);
+      expect(needsSerial(item({ trackingMethod: 'LOT' }))).toBe(false);
+      expect(needsSerial(item())).toBe(false);
+      expect(normaliseSerial('  imei-001 ')).toBe('IMEI-001');
+    });
+
+    it('a unit goes on the ticket only with its serial, one unit per serial', () => {
+      expect(addToCart([], phone()).refused).toEqual({ reason: 'serial_required' });
+      expect(addToCart([], phone(), 1, '   ').refused).toEqual({ reason: 'serial_required' });
+      let lines = addToCart([], phone(), 5, ' imei-001').lines;
+      // However many were asked, a serial is one unit.
+      expect(lines[0]).toMatchObject({ quantity: 1, serials: ['IMEI-001'] });
+      lines = addToCart(lines, phone(), 1, 'IMEI-002').lines;
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({ quantity: 2, serials: ['IMEI-001', 'IMEI-002'] });
+    });
+
+    it('the same serial cannot be sold twice on one ticket', () => {
+      const lines = addToCart([], phone(), 1, 'IMEI-001').lines;
+      const again = addToCart(lines, phone(), 1, 'imei-001 ');
+      expect(again.refused).toEqual({ reason: 'serial_repeated', serial: 'IMEI-001' });
+      expect(again.lines).toEqual(lines);
+    });
+
+    it('stock still caps a serial line', () => {
+      let lines = addToCart([], phone({ stock: 1 }), 1, 'A').lines;
+      const over = addToCart(lines, phone({ stock: 1 }), 1, 'B');
+      expect(over.refused?.reason).toBe('not_enough_stock');
+      lines = over.lines;
+      expect(lines[0].serials).toEqual(['A']);
+    });
+
+    it('a serial line grows only by scanning, and shrinking lets go of the last serials', () => {
+      let lines = addToCart([], phone(), 1, 'A').lines;
+      lines = addToCart(lines, phone(), 1, 'B').lines;
+      expect(setQuantity(lines, 'ph', 3).refused).toEqual({ reason: 'serial_required' });
+      const less = setQuantity(lines, 'ph', 1);
+      expect(less.lines[0]).toMatchObject({ quantity: 1, serials: ['A'] });
+      expect(setQuantity(lines, 'ph', 0).lines).toEqual([]);
     });
   });
 });

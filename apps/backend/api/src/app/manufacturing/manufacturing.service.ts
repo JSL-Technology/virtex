@@ -1,3 +1,4 @@
+import { normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
@@ -273,7 +274,9 @@ export class ManufacturingService {
           components: components.map((component) => ({
             productId: component.componentProductId,
             quantity: round6(component.quantityPerUnit * quantity),
+            lots: normaliseDocumentLots(dto.componentLots?.find((named) => named.productId === component.componentProductId)?.lots),
           })),
+          outputLots: normaliseDocumentLots(dto.outputLots),
         },
         actorUserId,
       );
@@ -290,6 +293,7 @@ export class ManufacturingService {
         unitCost: run.unitCost,
         journalEntryId: run.journalEntryId,
         reportedBy: actorUserId,
+        outputLots: run.outputLots.length ? [...run.outputLots] : null,
       });
 
       const issued = new Map(run.issued.map((line) => [line.productId, line]));

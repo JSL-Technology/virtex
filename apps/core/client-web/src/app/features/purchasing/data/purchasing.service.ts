@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import type { DocumentLot, MovedLot } from '../../inventory/data/stock.service';
 
 export type PurchaseRequisitionStatus =
   | 'DRAFT'
@@ -132,6 +133,8 @@ export interface GoodsReceipt {
     value: number;
     stocked: boolean;
     returnedQuantity?: number;
+    /** The lots or serial numbers it brought in, in stock units (V4). */
+    lots?: MovedLot[];
     ordered: number | null;
     receivedOnOrder: number | null;
     billedOnOrder: number | null;
@@ -176,7 +179,8 @@ export interface GoodsReceiptQuery {
 
 export interface CreateGoodsReceipt {
   orderId: string;
-  lines: { lineId: string; quantity: number }[];
+  /** `lots`: for a product tracked by lot or serial, the lots that arrived, in the line's unit (V4). */
+  lines: { lineId: string; quantity: number; lots?: DocumentLot[] }[];
   receivedAt?: string;
   warehouseId?: string;
   notes?: string;

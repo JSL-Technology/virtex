@@ -6,6 +6,8 @@ export const INVENTORY_PERMISSIONS = {
   INVENTORY_VIEW_STOCK: 'inventory:view_stock',
   INVENTORY_ADJUST: 'inventory:adjust',
   INVENTORY_TRANSFER: 'inventory:transfer',
+  /** Hold, release and recall lots, and correct their dates (V4). Reading them is `view_stock`. */
+  INVENTORY_MANAGE_LOTS: 'inventory:manage_lots',
 
   PRICE_LISTS_VIEW: 'price_lists:view',
   PRICE_LISTS_CREATE: 'price_lists:create',

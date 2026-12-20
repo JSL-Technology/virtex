@@ -1,4 +1,6 @@
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
+import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.component';
+import type { DocumentLot } from '../../inventory/data/stock.service';
 import {
   Component,
   DestroyRef,
@@ -68,7 +70,7 @@ import { VxFiscalFieldsComponent, answeredFiscalFields, syncFiscalFieldControls 
 @Component({
   selector: 'app-new-invoice-page',
   standalone: true,
-  imports: [VxNumberInputDirective, PercentInputDirective, VxFiscalFieldsComponent,
+  imports: [LotLinesEditorComponent, VxNumberInputDirective, PercentInputDirective, VxFiscalFieldsComponent,
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
@@ -737,6 +739,7 @@ export class NewInvoicePage implements OnInit {
           autoPrice: false,
           unitOfMeasure: item.unitOfMeasure ?? '',
           unitFactor: Number(item.stockFactor) || 1,
+          lots: item.lots ?? [],
         },
         { emitEvent: false },
       );
@@ -838,6 +841,8 @@ export class NewInvoicePage implements OnInit {
       unitOfMeasure: [''],
       unitFactor: [1],
       stockUnitPrice: [null as number | null],
+      //  Lotes o series que toma la línea (V4); vacío, el servidor toma los que vencen primero.
+      lots: [[] as DocumentLot[]],
     });
     group
       .get('quantity')!
@@ -1091,6 +1096,7 @@ export class NewInvoicePage implements OnInit {
           taxTreatment: line['taxTreatment'] as TaxTreatment,
           taxRate: numberOrUndefined(line['taxRate']),
           unitOfMeasure: (line['unitOfMeasure'] as string) || undefined,
+          lots: (line['lots'] as DocumentLot[] | undefined)?.length ? (line['lots'] as DocumentLot[]) : undefined,
         }),
       ),
     };

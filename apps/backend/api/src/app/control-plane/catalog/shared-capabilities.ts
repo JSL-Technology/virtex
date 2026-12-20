@@ -118,8 +118,22 @@ export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCa
   // A patient, a guest, a tenant or a driver is a party with a role and its own data; today there
   // are customers, suppliers and employees.
   'party-roles': { code: 'party-roles', owner: 'ventas', status: 'missing', evidence: [] },
-  // `products.tracking_method` says LOT or SERIAL_NUMBER, and no balance or movement records either.
-  'inventory-traceability': { code: 'inventory-traceability', owner: 'inventario', status: 'missing', evidence: [] },
+  // Balances and movements by lot and serial number (V4): every movement of a tracked product
+  // carries its lot, FEFO, quarantine, recall and date corrections with their reason, and the lot's
+  // trace back to its supplier and forward to the customers who hold it. Every document that moves
+  // stock names or receives its lots, the till asks for each unit's serial, and the reconciliation
+  // lot = warehouse = product = movements runs in CI (`verify:stock-lots`).
+  'inventory-traceability': {
+    code: 'inventory-traceability',
+    owner: 'inventario',
+    status: 'available',
+    evidence: [
+      `${API}/inventory/stock-lot-allocation.ts`,
+      `${API}/inventory/stock-lots.service.ts`,
+      'apps/core/client-web/src/app/features/inventory/lots',
+      'tools/verify/stock-lots.ts',
+    ],
+  },
   // Warehouses with their own stock, kardex, counts and transfers; goods set aside for accepted
   // quotes and the invoices they become, which no other sale can take, and the till selling what
   // its terminal's warehouse has free (audit 2026-11-07, INV-07). Bin locations inside a warehouse

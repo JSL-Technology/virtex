@@ -111,6 +111,10 @@ export interface StockMovementRow {
   unitCost: number;
   value: number;
   balance: number;
+  /** The lot or serial number it moved, for a product tracked by lot or serial (V4). */
+  lotId?: string | null;
+  lotCode?: string | null;
+  lotExpiryDate?: string | null;
 }
 
 export interface StockOnHandQuery {
@@ -128,6 +132,8 @@ export interface StockMovementsQuery {
   from?: string | null;
   to?: string | null;
   type?: StockMovementType | null;
+  /** One lot's movements only (V4). */
+  lotId?: string | null;
   page?: number;
   limit?: number;
   sort?: StockMovementSort | null;
@@ -159,6 +165,14 @@ export interface InventoryAdjustmentLine {
   onHand?: number | null;
   /** The product's average unit cost now; only on a draft. */
   currentUnitCost?: number | null;
+  /** The lot or serial number it counts or moves (V4): an existing lot, or a new one by code. */
+  lotId?: string | null;
+  lotCode?: string | null;
+  lotExpiryDate?: string | null;
+  lotManufacturedOn?: string | null;
+  /** The lot's code and expiry as the server reads them, whichever way the line named it. */
+  lotDisplayCode?: string | null;
+  lotDisplayExpiry?: string | null;
 }
 
 /** Whether a date can carry an adjustment, and why not. */
@@ -219,6 +233,10 @@ export interface SaveInventoryAdjustment {
     quantityChange?: number | null;
     unitCost?: number | null;
     newUnitCost?: number | null;
+    lotId?: string | null;
+    lotCode?: string | null;
+    lotExpiryDate?: string | null;
+    lotManufacturedOn?: string | null;
   }>;
 }
 
@@ -230,6 +248,10 @@ export interface StockTransferLine {
   quantity: number;
   /** What the origin holds now; only on a draft. */
   available?: number | null;
+  /** The lots it names (V4); none, the server takes the first to expire. */
+  lots?: DocumentLot[] | null;
+  /** The lots it moved, once posted, in stock units. */
+  movedLots?: MovedLot[] | null;
 }
 
 export interface StockTransfer {
@@ -252,7 +274,132 @@ export interface SaveStockTransfer {
   fromWarehouseId: string;
   toWarehouseId: string;
   notes?: string;
-  lines: Array<{ productId: string; quantity: number }>;
+  lines: Array<{ productId: string; quantity: number; lots?: DocumentLot[] | null }>;
+}
+
+
+// ── Lots, serial numbers and expiry (V4) ────────────────────────────────────────────────────────
+
+/** How a product is followed through the warehouse: not at all, by lot, or one serial per unit. */
+export type TrackingMethod = 'NONE' | 'LOT' | 'SERIAL_NUMBER';
+export const TRACKING_METHODS: readonly TrackingMethod[] = ['NONE', 'LOT', 'SERIAL_NUMBER'];
+
+export type StockLotStatus = 'ACTIVE' | 'QUARANTINE' | 'RECALLED';
+export const STOCK_LOT_STATUSES: readonly StockLotStatus[] = ['ACTIVE', 'QUARANTINE', 'RECALLED'];
+
+/**
+ * A lot on a document line, in the line's own unit: an existing lot by id (as the picker returns
+ * it) or a code — the lot printed on the goods, or the serial number. Dates as `AAAA-MM-DD`, for a
+ * lot that arrives for the first time.
+ */
+export interface DocumentLot {
+  lotId?: string | null;
+  code?: string | null;
+  quantity: number;
+  expiryDate?: string | null;
+  manufacturedOn?: string | null;
+}
+
+/** A lot a movement moved, as the server reports it on the document: in stock units, signed. */
+export interface MovedLot {
+  lotId: string;
+  code: string;
+  quantity: number;
+  expiryDate: string | null;
+  manufacturedOn: string | null;
+}
+
+export interface StockLotRow {
+  id: string;
+  productId: string;
+  sku: string | null;
+  productName: string;
+  trackingMethod: 'LOT' | 'SERIAL_NUMBER';
+  code: string;
+  expiryDate: string | null;
+  manufacturedOn: string | null;
+  status: StockLotStatus;
+  statusReason: string | null;
+  quantityOnHand: number;
+  daysToExpiry: number | null;
+  expired: boolean;
+  createdAt: string;
+}
+
+export interface StockLotsQuery {
+  productId?: string | null;
+  warehouseId?: string | null;
+  status?: StockLotStatus | null;
+  /** `AAAA-MM-DD`: lots that expire before it (the expired ones included). */
+  expiringBefore?: string | null;
+  search?: string | null;
+  includeEmpty?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface StockDocumentParty {
+  number: string | null;
+  partyKind: 'customer' | 'supplier' | null;
+  partyId: string | null;
+  partyName: string | null;
+  partyEmail: string | null;
+  partyPhone: string | null;
+}
+
+export interface StockLotMovementRow {
+  id: string;
+  date: string;
+  type: StockMovementType;
+  warehouseId: string;
+  warehouseName: string;
+  reference: string;
+  sourceType: string | null;
+  sourceId: string | null;
+  quantity: number;
+  party: StockDocumentParty | null;
+}
+
+export interface StockLotPartySummary {
+  partyKind: 'customer' | 'supplier';
+  partyId: string | null;
+  partyName: string;
+  partyEmail: string | null;
+  partyPhone: string | null;
+  quantity: number;
+  documents: string[];
+}
+
+export interface LinkedLot {
+  lotId: string;
+  code: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  reference: string;
+}
+
+export type StockLotEventKind = 'QUARANTINED' | 'RELEASED' | 'RECALLED' | 'DATES_CORRECTED';
+
+/** One lot, traced: where it came from, where each unit is, who has it, and its history. */
+export interface StockLotTrace {
+  lot: StockLotRow;
+  balances: Array<{ warehouseId: string; warehouseName: string; quantity: number }>;
+  movements: StockLotMovementRow[];
+  suppliers: StockLotPartySummary[];
+  customers: StockLotPartySummary[];
+  components: LinkedLot[];
+  derived: LinkedLot[];
+  events: Array<{
+    kind: StockLotEventKind;
+    statusBefore: StockLotStatus;
+    statusAfter: StockLotStatus;
+    reason: string;
+    details: Record<string, unknown> | null;
+    actorUserId: string | null;
+    occurredAt: string;
+  }>;
+  quantityWithCustomers: number;
 }
 
 function toParams(query: object): HttpParams {
@@ -281,6 +428,46 @@ export class StockService {
   /** Who holds what: the reservations per document, product and warehouse (INV-07). */
   reservations(query: StockReservationsQuery = {}): Observable<Paged<StockReservationRow>> {
     return this.http.get<Paged<StockReservationRow>>(`${this.url}/reservations`, { params: toParams(query) });
+  }
+
+  // ── Lots (V4) ──────────────────────────────────────────────────────────────────────────────
+
+  lots(query: StockLotsQuery = {}): Observable<Paged<StockLotRow>> {
+    return this.http.get<Paged<StockLotRow>>(`${this.url}/lots`, { params: toParams(query) });
+  }
+
+  /**
+   * The lots of a product a document may take from a warehouse, in the order they are taken (the
+   * first to expire first). `sellableOnly` leaves out expired, held and recalled lots: for a sale.
+   * With no warehouse, the one a document of `branchId` moves its stock in, by the server's rule.
+   */
+  availableLots(
+    productId: string,
+    where: { warehouseId?: string | null; branchId?: string | null; sellableOnly?: boolean } = {},
+  ): Observable<StockLotRow[]> {
+    return this.http.get<StockLotRow[]>(`${this.url}/lots/available`, {
+      params: toParams({ productId, warehouseId: where.warehouseId, branchId: where.branchId, sellableOnly: where.sellableOnly ?? true }),
+    });
+  }
+
+  lot(id: string): Observable<StockLotTrace> {
+    return this.http.get<StockLotTrace>(`${this.url}/lots/${id}`);
+  }
+
+  quarantineLot(id: string, reason: string): Observable<StockLotTrace> {
+    return this.http.post<StockLotTrace>(`${this.url}/lots/${id}/quarantine`, { reason });
+  }
+
+  releaseLot(id: string, reason: string): Observable<StockLotTrace> {
+    return this.http.post<StockLotTrace>(`${this.url}/lots/${id}/release`, { reason });
+  }
+
+  recallLot(id: string, reason: string): Observable<StockLotTrace> {
+    return this.http.post<StockLotTrace>(`${this.url}/lots/${id}/recall`, { reason });
+  }
+
+  correctLot(id: string, body: { reason: string; expiryDate?: string | null; manufacturedOn?: string | null }): Observable<StockLotTrace> {
+    return this.http.patch<StockLotTrace>(`${this.url}/lots/${id}`, body);
   }
 
   movements(query: StockMovementsQuery = {}): Observable<Paged<StockMovementRow> & { openingBalance: number | null }> {

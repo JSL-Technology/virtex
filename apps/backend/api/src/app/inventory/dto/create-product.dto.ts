@@ -16,9 +16,11 @@ import {
   Matches,
   IsPositive,
   ValidateNested,
+  IsBoolean,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { ProductKind, ProductStatus } from '../entities/product.entity';
+import { ProductKind, ProductStatus, TrackingMethod } from '../entities/product.entity';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../contracts/document-lot.dto';
 
 /** Upper case and trimmed; blank is «none». */
 const unitSymbol = ({ value }: { value: unknown }) =>
@@ -97,6 +99,30 @@ export class CreateProductDto {
   @IsUUID()
   @IsOptional()
   warehouseId?: string;
+
+  /**
+   * Whether its stock is held by lot, by serial number, or neither (V4). Changes only while the
+   * product holds nothing: stock already counted one way cannot be split into lots after the fact.
+   */
+  @IsEnum(TrackingMethod)
+  @IsOptional()
+  trackingMethod?: TrackingMethod;
+
+  /** Whether its lots carry an expiry date: required at receipt, FEFO and no sale once expired. */
+  @IsBoolean()
+  @IsOptional()
+  tracksExpiry?: boolean;
+
+  /**
+   * The lots the opening stock is in, for a product tracked by lot or serial — in the stock unit,
+   * adding up to `stock`.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  openingLots?: DocumentLotDto[];
 
   @IsNumber()
   @IsOptional()

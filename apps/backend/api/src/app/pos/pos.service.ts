@@ -1,3 +1,4 @@
+import type { MovedLot } from '../inventory/contracts/stock-lots.contract';
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -366,6 +367,7 @@ export class PosService {
       // The sale's id is chosen before its stock moves, so the kardex can point at the sale.
       const saleId = randomUUID();
       const lines: PosSaleItem[] = [];
+      const movedLots = new Map<number, MovedLot[]>();
       // What the books need beyond the ticket: revenue split by goods and services, net of the
       // discounts, the discounts on each, and the cost of the goods at the unit cost the kardex
       // used (QA R3-C02, INV-04).
@@ -432,15 +434,18 @@ export class PosService {
         if (product.stocked) {
           goodsRevenue += lineSubtotal;
           goodsDiscount += discountAmount;
-          const { unitCost } = await this.inventory.decreaseStock(product.id, item.quantity, manager, organizationId, {
+          const { unitCost, lots: moved } = await this.inventory.decreaseStock(product.id, item.quantity, manager, organizationId, {
             // The till's shift belongs to a branch; its warehouse is where the goods leave from.
             place: { branchId: shift.branchId },
             type: 'SALE_DISPATCH',
             reference: `POS ${dto.terminalId}`,
             sourceType: 'pos_sale',
             sourceId: saleId,
+            // The lots or serials scanned at the till; none, the ones that expire first (V4).
+            lots: item.lots,
           });
           costOfSale += unitCost * item.quantity;
+          if (moved.length) movedLots.set(itemIndex, moved);
         } else {
           servicesRevenue += lineSubtotal;
           servicesDiscount += discountAmount;
@@ -458,6 +463,7 @@ export class PosService {
           lineSubtotal,
           lineTax,
           isService: !product.stocked,
+          ...(movedLots.has(itemIndex) ? { lots: movedLots.get(itemIndex) } : {}),
         });
       }
 
@@ -960,6 +966,8 @@ export class PosService {
           reference: `POS void ${sale.terminalId}`,
           sourceType: 'pos_sale_void',
           sourceId: sale.id,
+          // The very lots the sale took come back (V4).
+          reverseOf: { sourceType: 'pos_sale', sourceId: sale.id },
         });
       }
 

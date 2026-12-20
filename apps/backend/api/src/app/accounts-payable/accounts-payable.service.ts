@@ -1,3 +1,4 @@
+import { normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
 import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
@@ -220,6 +221,7 @@ export class AccountsPayableService {
         ...line,
         expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : terms.defaultExpenseAccountId ?? undefined),
         total: roundAmount(line.quantity * line.unitPrice),
+        lots: normaliseDocumentLots(line.lots),
       }));
       const subtotal = sumAmounts(lines.map((line) => line.total));
 
@@ -1139,6 +1141,7 @@ export class AccountsPayableService {
         quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
         unitCost: roundAmount(Number(line.unitPrice) * rate),
         stockFactor: Number(line.stockFactor) || 1,
+        lots: line.lots ?? null,
         reference,
       }))
       .filter((line) => line.productId && line.quantity > 0);
@@ -1161,6 +1164,8 @@ export class AccountsPayableService {
             description: reference,
             // In the unit billed; Inventory counts it in stock units (INV-14).
             stockFactor: line.stockFactor,
+            // The lots the bill brings in, in the unit billed (V4).
+            lots: line.lots,
           })),
         },
         actorUserId,
@@ -2169,6 +2174,8 @@ export class AccountsPayableService {
               place: { branchId: bill.branchId ?? null },
               // The reversal of the bill's entry gives the value back; nothing to post here.
               posted: false,
+              // The lots the bill brought in go back out (V4).
+              reverseOf: { sourceType: 'vendor_bill', sourceId: bill.id },
               lines: voidLines.map((line) => ({
                 productId: line.productId as string,
                 quantity: line.quantity,

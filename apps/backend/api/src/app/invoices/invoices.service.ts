@@ -1,3 +1,4 @@
+import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
@@ -1124,6 +1125,7 @@ export class InvoicesService {
         quantity: line.quantity,
         unitOfMeasure: line.unitOfMeasure,
         stockFactor: line.stockFactor,
+        lots: line.movesStock ? line.lots : null,
         price: line.unitPrice,
         priceListId: line.priceListId,
         listPrice: line.listPrice,
@@ -1555,6 +1557,7 @@ export class InvoicesService {
       unitOfMeasure: pricing.unit?.unitOfMeasure ?? dto.unitOfMeasure ?? product?.unitOfMeasure ?? 'UND',
       stockUnit: pricing.unit?.stockUnit ?? product?.unitOfMeasure ?? 'UND',
       stockFactor: factor,
+      lots: normaliseDocumentLots(dto.lots),
       unitCost: perLineUnit(Number(product?.cost ?? 0), factor),
       // Only a stocked good moves inventory. A service, or a free-text concept, does not.
       movesStock: Boolean(product) && !isService && product?.kind === ProductKind.GOOD,
@@ -1657,6 +1660,8 @@ export class InvoicesService {
         sourceType,
         sourceId: invoice.id,
         stockFactor: Number(line.stockFactor) || 1,
+        // The very lots the invoice took come back (V4).
+        reverseOf: { sourceType: 'invoice', sourceId: invoice.id },
       });
     }
   }
@@ -1674,6 +1679,11 @@ export class InvoicesService {
     reservations?: 'honour' | 'override',
     /** Stock units in one unit of `quantity` (INV-14); the unit cost returned is per that unit. */
     stockFactor = 1,
+    /**
+     * The lots the line names (in its unit), or the document whose lots leave again (V4). Neither,
+     * the lots that expire first.
+     */
+    lots: { lots?: ReadonlyArray<DocumentLot> | null; reverseOf?: { sourceType: string; sourceId: string } } = {},
   ): Promise<{ unitCost: number }> {
     return this.inventoryService.decreaseStock(productId, quantity, manager, document.organizationId, {
       place: { branchId: document.branchId },
@@ -1683,6 +1693,8 @@ export class InvoicesService {
       sourceId: document.id,
       reservations,
       stockFactor,
+      lots: lots.lots,
+      reverseOf: lots.reverseOf,
     });
   }
 
@@ -1705,6 +1717,8 @@ export class InvoicesService {
         manager,
         undefined,
         Number(line.stockFactor) || 1,
+        // The lots or serial numbers the line names; none, the ones that expire first (V4).
+        { lots: line.lots },
       );
       line.unitCost = relieved.unitCost;
       costOfSale += line.quantity * relieved.unitCost;
@@ -2035,6 +2049,9 @@ export class InvoicesService {
               sourceId: issuedNote.id,
               // In the unit the invoice sold them in (INV-14).
               stockFactor: Number(selection.line.stockFactor) || 1,
+              // The lots the note names, else the very lots the invoice took (V4).
+              lots: selection.lots,
+              reverseOf: { sourceType: 'invoice', sourceId: original.id },
             },
           );
         }
@@ -2386,7 +2403,7 @@ export class InvoicesService {
           invoiced: line.quantity,
         });
       }
-      selections.push({ line, quantity: item.quantity });
+      selections.push({ line, quantity: item.quantity, lots: normaliseDocumentLots(item.lots) });
     }
     return selections;
   }
@@ -3003,6 +3020,8 @@ interface ResolvedLine {
   /** The product's stock unit, and how many of it one `unitOfMeasure` holds (INV-14). */
   stockUnit: string;
   stockFactor: number;
+  /** The lots or serials the line names, in its unit (V4); null, the ones that expire first. */
+  lots: DocumentLot[] | null;
   unitCost: number;
   movesStock: boolean;
 }
@@ -3010,6 +3029,8 @@ interface ResolvedLine {
 interface CreditSelection {
   line: InvoiceLineItem;
   quantity: number;
+  /** The lots that came back, when the note names them (V4); else the invoice's own. */
+  lots?: DocumentLot[] | null;
 }
 
 /** Safe ratio: zero when the denominator is zero, which is the correct rate for "nothing charged". */

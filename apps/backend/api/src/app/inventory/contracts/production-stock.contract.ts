@@ -1,3 +1,4 @@
+import type { DocumentLot, MovedLot } from './stock-lots.contract';
 import { EntityManager } from 'typeorm';
 
 /** One line of a bill of materials, per unit of output, in the unit the bill states it in. */
@@ -18,6 +19,8 @@ export interface StockedComponent {
 export interface ProductionComponentDemand {
   productId: string;
   quantity: number;
+  /** The component lots to consume, in its stock unit (V4); omitted, the ones that expire first. */
+  lots?: ReadonlyArray<DocumentLot> | null;
 }
 
 /** A run of production to bring into stock: what went in, and what came out. */
@@ -36,6 +39,11 @@ export interface ProductionRun {
   /** Where the components leave from. Omitted, the same warehouse as the finished good. */
   componentsWarehouseId?: string | null;
   components: ReadonlyArray<ProductionComponentDemand>;
+  /**
+   * The lots the finished good enters in, in its stock unit, adding up to `quantity` — required
+   * when it is tracked by lot or serial (V4). Its expiry, when it tracks one, is stated here.
+   */
+  outputLots?: ReadonlyArray<DocumentLot> | null;
 }
 
 /** One component as it left the warehouse. */
@@ -44,6 +52,8 @@ export interface ProductionIssue {
   quantity: number;
   unitCost: number;
   value: number;
+  /** The component lots consumed, in stock units (V4); empty for a component without lots. */
+  lots: ReadonlyArray<MovedLot>;
 }
 
 export interface ProductionRunResult {
@@ -57,6 +67,8 @@ export interface ProductionRunResult {
   journalEntryId: string | null;
   /** The components that held stock and left it; a service holds none and is not issued. */
   issued: ReadonlyArray<ProductionIssue>;
+  /** The lots the finished good entered in (V4); empty for a product without lots. */
+  outputLots: ReadonlyArray<MovedLot>;
 }
 
 /**

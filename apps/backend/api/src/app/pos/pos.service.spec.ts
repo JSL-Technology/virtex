@@ -62,7 +62,7 @@ describe('PosService', () => {
       save: jest.fn(async (v) => ({ id: 'shift-1', ...v })),
     };
     const salesRepo: any = { find: jest.fn(), findOne: jest.fn(async () => overrides.received ?? null), create: jest.fn(), save: jest.fn() };
-    const inventory: any = overrides.inventory ?? { decreaseStock: jest.fn().mockResolvedValue({ unitCost: 4 }) };
+    const inventory: any = overrides.inventory ?? { decreaseStock: jest.fn().mockResolvedValue({ unitCost: 4, lots: [] }) };
     const lockedQuery: any = {
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),

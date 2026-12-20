@@ -28,6 +28,12 @@ export interface CatalogueItem {
   imageUrl: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  /**
+   * How the warehouse follows it (V4). A serial product is sold only with each unit's serial
+   * scanned; a lot product needs nothing — the server takes the lot that expires first. Absent
+   * from an older server: none.
+   */
+  trackingMethod?: 'NONE' | 'LOT' | 'SERIAL_NUMBER';
 }
 
 /** `GET /pos/context`. */
@@ -117,6 +123,8 @@ export interface PosSaleItemPayload {
   quantity: number;
   /** The line's discount with its share of the ticket's, off `price × quantity`; absent: none. */
   discountAmount?: number;
+  /** For a serial product, the serial of each unit (V4); the server refuses one without them. */
+  lots?: Array<{ code: string; quantity: number }>;
 }
 
 export interface ProcessSalePayload {

@@ -1,4 +1,5 @@
 import { ResolvedUnit, UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
+import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -463,7 +464,7 @@ export class PurchaseOrdersService {
       const overTolerance = Math.max(0, Number(tolerance?.bps ?? 0)) / 10_000;
 
       const byId = new Map(order.lines.map((line) => [line.id, line]));
-      const requested = dto.lines?.length
+      const requested: ReadonlyArray<{ lineId: string; quantity: number; lots?: DocumentLot[] | null }> = dto.lines?.length
         ? dto.lines
         : order.lines.map((line) => ({
             lineId: line.id,
@@ -473,7 +474,13 @@ export class PurchaseOrdersService {
       // The day the goods arrived, as the company's books read it — not the server's UTC date.
       const receivedOn = dto.receivedAt ? toIsoDate(dto.receivedAt) : await organizationToday(manager, organizationId);
       const rate = await this.receiptRate(manager, order, organizationId, receivedOn);
-      const arriving: Array<{ line: PurchaseOrderLine; quantity: number; unitCost: number; stockFactor: number }> = [];
+      const arriving: Array<{
+        line: PurchaseOrderLine;
+        quantity: number;
+        unitCost: number;
+        stockFactor: number;
+        lots: DocumentLot[] | null;
+      }> = [];
       for (const received of requested) {
         const line = byId.get(received.lineId);
         if (!line) throw new BadRequestError('procurement.order_line_not_found', { id: received.lineId });
@@ -493,6 +500,7 @@ export class PurchaseOrdersService {
           quantity: received.quantity,
           unitCost: roundAmount(line.unitPrice * rate, 6),
           stockFactor: Number(line.stockFactor) || 1,
+          lots: normaliseDocumentLots(received.lots),
         });
       }
       if (arriving.length === 0) {
@@ -524,7 +532,7 @@ export class PurchaseOrdersService {
         }),
       );
 
-      const { journalEntryId, stocked, warehouseId } = await this.inventory.receiveGoods(
+      const { journalEntryId, stocked, warehouseId, lots } = await this.inventory.receiveGoods(
         manager,
         organizationId,
         {
@@ -534,12 +542,14 @@ export class PurchaseOrdersService {
           date: receivedOn,
           place: { warehouseId: dto.warehouseId ?? null, branchId: order.branchId },
           // In the order's units; Inventory counts them in stock units by the line's factor.
-          lines: arriving.map(({ line, quantity, unitCost, stockFactor }) => ({
+          lines: arriving.map(({ line, quantity, unitCost, stockFactor, lots }) => ({
             productId: line.productId,
             quantity,
             unitCost,
             description: line.description,
             stockFactor,
+            // The lots printed on the goods, in the order's unit (V4).
+            lots,
           })),
         },
         actorUserId,
@@ -561,6 +571,7 @@ export class PurchaseOrdersService {
         unitOfMeasure: line.unitOfMeasure,
         stockFactor,
         stocked: stocked[index] ?? false,
+        ...(lots[index]?.length ? { lots: lots[index] } : {}),
       }));
       await manager.save(receipt);
 

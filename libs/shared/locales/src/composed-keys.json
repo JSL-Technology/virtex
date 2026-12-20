@@ -842,6 +842,22 @@
       "PRODUCTION_ISSUE",
       "PRODUCTION_RECEIPT"
     ],
+    "inventory.lots.status": [
+      "ACTIVE",
+      "QUARANTINE",
+      "RECALLED"
+    ],
+    "inventory.lots.event": [
+      "QUARANTINED",
+      "RELEASED",
+      "RECALLED",
+      "DATES_CORRECTED"
+    ],
+    "inventory.product_form.tracking": [
+      "NONE",
+      "LOT",
+      "SERIAL_NUMBER"
+    ],
     "inventory.reservations.reason": [
       "consumed",
       "issued",

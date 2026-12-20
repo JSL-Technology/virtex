@@ -1,3 +1,4 @@
+import { MovedLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
@@ -56,6 +57,8 @@ export interface GoodsReceiptLineView {
   stocked: boolean;
   /** Units of this line already sent back to the supplier (CMP-15). */
   returnedQuantity?: number;
+  /** The lots or serial numbers it brought in, in stock units (V4); absent for an untracked product. */
+  lots?: MovedLot[];
   ordered: number | null;
   receivedOnOrder: number | null;
   billedOnOrder: number | null;
@@ -294,6 +297,8 @@ export class GoodsReceiptsService {
           lines: receipt.lines
             .filter((line) => line.stocked && line.productId && stillIn(line) > QUANTITY_EPSILON)
             .map((line) => ({ productId: line.productId as string, quantity: stillIn(line), unitCost: line.unitCost, stockFactor: line.stockFactor ?? 1 })),
+          // The lots this receipt brought in and are still in go back out (V4).
+          reverseOf: { sourceType: 'purchase_order_receipt', sourceId: receipt.id },
         },
         actorUserId,
       );
@@ -364,7 +369,14 @@ export class GoodsReceiptsService {
         if (orderLine && Number(orderLine.billedQuantity) - roundQuantity(Number(orderLine.receivedQuantity) - requested.quantity) > QUANTITY_EPSILON) {
           throw new BadRequestError('procurement.return_of_billed_goods_needs_debit_note', { description: line.description });
         }
-        returned.push({ lineId: line.lineId, productId: line.productId, description: line.description, quantity: requested.quantity, unitCost: line.unitCost });
+        returned.push({
+          lineId: line.lineId,
+          productId: line.productId,
+          description: line.description,
+          quantity: requested.quantity,
+          unitCost: line.unitCost,
+          ...(requested.lots?.length ? { lots: normaliseDocumentLots(requested.lots) ?? undefined } : {}),
+        });
       }
 
       const date = dto.date ? dto.date.slice(0, 10) : await organizationToday(manager, organizationId);
@@ -388,7 +400,10 @@ export class GoodsReceiptsService {
               unitCost: line.unitCost,
               // In the unit the goods were received in (INV-14).
               stockFactor: receipt.lines.find((l) => l.lineId === line.lineId)?.stockFactor ?? 1,
+              // The lots going back, when the return names them; otherwise the receipt's own (V4).
+              lots: line.lots ?? null,
             })),
+          reverseOf: { sourceType: 'purchase_order_receipt', sourceId: receipt.id },
         },
         actorUserId,
       );

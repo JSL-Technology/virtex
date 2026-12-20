@@ -12,7 +12,9 @@ import {
   Min,
   MinLength,
   ValidateNested,
+  IsOptional,
 } from 'class-validator';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 
 /** One line coming back: its position on the sale's ticket and how many. */
 export class ReturnSaleLineDto {
@@ -25,6 +27,16 @@ export class ReturnSaleLineDto {
   @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
   @Max(100_000, { message: 'validation.constraints.max|{"max":100000}' })
   quantity: number;
+  /**
+   * The lots or serial numbers that came back (V4), when the customer returns specific ones.
+   * Omitted, the lots the sale took, net of earlier returns.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 }
 
 /**

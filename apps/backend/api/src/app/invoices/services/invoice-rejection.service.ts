@@ -287,6 +287,9 @@ export class InvoiceRejectionService {
         // A correction of goods that already left once, not a new sale: it does not wait for the
         // goods other documents have set aside (INV-07).
         'override',
+        1,
+        // The very lots the note brought back leave again (V4).
+        { reverseOf: { sourceType: 'credit_note', sourceId: note.id } },
       );
     }
   }

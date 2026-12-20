@@ -1,3 +1,4 @@
+import { PosStockDocuments } from './pos.stock-documents';
 import { PosRejectionService } from './pos-rejection.service';
 import { EinvoicingModule } from '../einvoicing/einvoicing.module';
 import { PriceListsModule } from '../price-lists/price-lists.module';
@@ -30,7 +31,9 @@ import { PosOfflineNumbersService } from './pos-offline-numbers.service';
   controllers: [PosController],
   // The sales history's export (QA A-13).
   // The receipts already drawn, for the ranges registered after them.
-  providers: [PosService, PosReturnsService, TillStockService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers, PosOfflineNumbersService, PosRejectionService],
+  providers: [
+    // Who its stock documents were with, for the lot trace (V4).
+    PosStockDocuments,PosService, PosReturnsService, TillStockService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers, PosOfflineNumbersService, PosRejectionService],
   exports: [PosService],
 })
 export class PosModule {}

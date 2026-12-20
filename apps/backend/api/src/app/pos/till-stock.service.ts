@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { InventoryService, StockMovementContext } from '../inventory/inventory.service';
+import { InventoryService, StockMovementContext, StockMovementOutcome } from '../inventory/inventory.service';
 
 /**
  * The till's one door to the stock ledger: goods out on a sale, back in on a void or a return.
@@ -14,14 +14,14 @@ import { InventoryService, StockMovementContext } from '../inventory/inventory.s
 export class TillStockService {
   constructor(private readonly inventory: InventoryService) {}
 
-  /** Goods leaving on a sale; the unit cost they left at, as the kardex valued them. */
+  /** Goods leaving on a sale; the unit cost they left at, as the kardex valued them, and the lots. */
   decreaseStock(
     productId: string,
     quantity: number,
     manager: EntityManager,
     organizationId: string,
     movement: StockMovementContext,
-  ): Promise<{ unitCost: number }> {
+  ): Promise<StockMovementOutcome> {
     return this.inventory.decreaseStock(productId, quantity, manager, organizationId, movement);
   }
 
@@ -40,7 +40,7 @@ export class TillStockService {
     manager: EntityManager,
     organizationId: string,
     movement: StockMovementContext,
-  ): Promise<{ unitCost: number }> {
+  ): Promise<StockMovementOutcome> {
     return this.inventory.increaseStock(productId, quantity, manager, organizationId, movement);
   }
 }

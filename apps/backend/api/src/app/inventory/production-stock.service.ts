@@ -1,3 +1,4 @@
+import type { DocumentLot } from './contracts/stock-lots.contract';
 import { Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import { CostingMethod, Product, ProductKind } from './entities/product.entity';
@@ -135,6 +136,8 @@ export class ProductionStockService extends ProductionStockPort {
     if (!(quantity > 0)) throw new BadRequestError('inventory.production_quantity_must_be_positive');
 
     const demand = new Map<string, number>();
+    // The component lots a run names, merged per component like the quantities (V4).
+    const namedLots = new Map<string, DocumentLot[]>();
     for (const component of run.components) {
       if (component.productId === run.finishedProductId) {
         throw new BadRequestError('inventory.production_consumes_its_own_output');
@@ -142,6 +145,9 @@ export class ProductionStockService extends ProductionStockPort {
       const needed = round6(component.quantity);
       if (needed <= 0) continue;
       demand.set(component.productId, round6((demand.get(component.productId) ?? 0) + needed));
+      if (component.lots?.length) {
+        namedLots.set(component.productId, [...(namedLots.get(component.productId) ?? []), ...component.lots]);
+      }
     }
 
     const warehouseId = await this.ledger.resolveWarehouse(manager, organizationId, { warehouseId: run.warehouseId ?? null });
@@ -169,7 +175,7 @@ export class ProductionStockService extends ProductionStockPort {
       if (component.kind === ProductKind.SERVICE) continue;
       const unitCost = Number(component.cost);
       const value = roundAmount(needed * unitCost);
-      await this.ledger.move(manager, organizationId, {
+      const { lots } = await this.ledger.move(manager, organizationId, {
         productId,
         warehouseId: componentsWarehouseId,
         quantity: -needed,
@@ -179,8 +185,11 @@ export class ProductionStockService extends ProductionStockPort {
         sourceType: PRODUCTION_REPORT_SOURCE,
         sourceId: run.sourceId,
         value: -value,
+        // The lots named; none, the sellable ones that expire first (V4). Kept on the kardex with
+        // the finished lots of the same report: the genealogy a recall follows.
+        lots: namedLots.get(productId),
       });
-      issued.push({ productId, quantity: needed, unitCost, value });
+      issued.push({ productId, quantity: needed, unitCost, value, lots });
     }
     if (issued.length === 0) {
       throw new BadRequestError('inventory.production_needs_a_stocked_component', { name: finished.name });
@@ -197,7 +206,7 @@ export class ProductionStockService extends ProductionStockPort {
       await manager.save(Product, finished);
     }
 
-    await this.ledger.move(manager, organizationId, {
+    const { lots: outputLots } = await this.ledger.move(manager, organizationId, {
       productId: finished.id,
       warehouseId,
       quantity,
@@ -207,6 +216,8 @@ export class ProductionStockService extends ProductionStockPort {
       sourceType: PRODUCTION_REPORT_SOURCE,
       sourceId: run.sourceId,
       value: materialValue,
+      // The lot the run made, with its expiry (V4).
+      lots: run.outputLots ?? undefined,
     });
 
     const journalEntryId = await this.posting.postProduction(
@@ -222,6 +233,6 @@ export class ProductionStockService extends ProductionStockPort {
       actorUserId,
     );
 
-    return { warehouseId, componentsWarehouseId, materialValue, unitCost, journalEntryId, issued };
+    return { warehouseId, componentsWarehouseId, materialValue, unitCost, journalEntryId, issued, outputLots };
   }
 }

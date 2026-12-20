@@ -30,6 +30,11 @@ export interface CartLine {
   priceBreaks?: ReadonlyArray<{ minQuantity: number; price: number }>;
   /** The line's own discount; absent or null: none. Kept as granted when the quantity changes. */
   discount?: Discount | null;
+  /**
+   * For a product tracked by serial number (V4): the serial of each unit, as scanned — one per
+   * unit, so the line's quantity is their count. Absent for any other product.
+   */
+  serials?: string[];
 }
 
 /**
@@ -238,8 +243,23 @@ export function isOutOfStock(
 
 export type CartChange = {
   lines: CartLine[];
-  refused?: { reason: 'not_enough_stock'; available: number };
+  refused?:
+    | { reason: 'not_enough_stock'; available: number }
+    /** A serial product takes a unit only with its serial scanned. */
+    | { reason: 'serial_required' }
+    /** That serial is already on the ticket: one unit cannot be sold twice. */
+    | { reason: 'serial_repeated'; serial: string };
 };
+
+/** Whether the till must scan each unit's serial number before it is sold (V4). */
+export function needsSerial(item: Pick<CatalogueItem, 'trackingMethod'>): boolean {
+  return item.trackingMethod === 'SERIAL_NUMBER';
+}
+
+/** A serial as the server keeps it: trimmed, in capitals. */
+export function normaliseSerial(serial: string): string {
+  return serial.trim().toUpperCase();
+}
 
 /**
  * Add `quantity` of a product. A good cannot be sold beyond what is on hand — the server refuses
@@ -250,8 +270,18 @@ export function addToCart(
   lines: readonly CartLine[],
   item: CatalogueItem,
   quantity = 1,
+  /** For a serial product: the unit's serial; it then adds exactly that one unit. */
+  serial?: string,
 ): CartChange {
   const existing = lines.find((line) => line.productId === item.id);
+  if (needsSerial(item)) {
+    const code = normaliseSerial(serial ?? '');
+    if (!code) return { lines: [...lines], refused: { reason: 'serial_required' } };
+    if (lines.some((line) => line.serials?.includes(code))) {
+      return { lines: [...lines], refused: { reason: 'serial_repeated', serial: code } };
+    }
+    quantity = 1;
+  }
   const wanted = (existing?.quantity ?? 0) + quantity;
   if (item.kind !== 'SERVICE' && wanted > Number(item.stock ?? 0)) {
     return {
@@ -262,10 +292,18 @@ export function addToCart(
       },
     };
   }
+  const serials = needsSerial(item) ? [normaliseSerial(serial ?? '')] : undefined;
   if (existing) {
     return {
       lines: lines.map((line) =>
-        line.productId === item.id ? { ...line, quantity: wanted, price: unitPriceAt(line, wanted) } : line,
+        line.productId === item.id
+          ? {
+              ...line,
+              quantity: wanted,
+              price: unitPriceAt(line, wanted),
+              ...(serials ? { serials: [...(line.serials ?? []), ...serials] } : {}),
+            }
+          : line,
       ),
     };
   }
@@ -283,6 +321,7 @@ export function addToCart(
         taxRate: Number(item.taxRate) || 0,
         kind: item.kind,
         stock: Number(item.stock ?? 0),
+        ...(serials ? { serials } : {}),
       },
     ],
   };
@@ -299,6 +338,10 @@ export function setQuantity(
   const qty = Math.floor(Number(quantity) || 0);
   if (qty <= 0)
     return { lines: lines.filter((l) => l.productId !== productId) };
+  if (line.serials) {
+    // A serial line grows only by scanning; lowering it lets go of the last units scanned.
+    if (qty > line.serials.length) return { lines: [...lines], refused: { reason: 'serial_required' } };
+  }
   if (line.kind !== 'SERVICE' && qty > line.stock) {
     return {
       lines: [...lines],
@@ -307,7 +350,9 @@ export function setQuantity(
   }
   return {
     lines: lines.map((l) =>
-      l.productId === productId ? { ...l, quantity: qty, price: unitPriceAt(l, qty) } : l,
+      l.productId === productId
+        ? { ...l, quantity: qty, price: unitPriceAt(l, qty), ...(l.serials ? { serials: l.serials.slice(0, qty) } : {}) }
+        : l,
     ),
   };
 }

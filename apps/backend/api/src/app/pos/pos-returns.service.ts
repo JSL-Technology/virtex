@@ -216,14 +216,18 @@ export class PosReturnsService {
       let cost = 0;
       for (const item of items) {
         if (item.isService || !(await isStockedProduct(manager, organizationId, item.productId))) continue;
-        const { unitCost } = await this.inventory.increaseStock(item.productId, Number(item.quantity), manager, organizationId, {
+        const { unitCost, lots } = await this.inventory.increaseStock(item.productId, Number(item.quantity), manager, organizationId, {
           place: { branchId: saleReturn.branchId },
           type: 'SALE_RETURN',
           reference: `POS return ${dto.terminalId}`,
           sourceType: 'pos_sale_return',
           sourceId: saleReturn.id,
+          // The lots the customer brought back when named; else the very lots the sale took (V4).
+          lots: dto.lines.find((line) => line.lineIndex === item.lineIndex)?.lots,
+          reverseOf: { sourceType: 'pos_sale', sourceId: sale.id },
         });
         item.unitCost = unitCost;
+        if (lots.length) item.lots = lots;
         cost = sumAmounts([cost, roundAmount(unitCost * Number(item.quantity))]);
       }
       saleReturn.costOfReturn = cost;

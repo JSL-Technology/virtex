@@ -16,11 +16,13 @@ import {
   Matches,
   IsObject,
   IsIn,
+  ArrayMaxSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { OmitType } from '@nestjs/mapped-types';
 import { TaxTreatment } from '../entities/invoice-line-item.entity';
 import { INVOICE_CONSIDERATIONS, InvoiceConsideration, PaymentMethod } from '../entities/invoice.entity';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 
 export class InvoiceLineDto {
   /**
@@ -80,6 +82,18 @@ export class InvoiceLineDto {
   @IsOptional()
   @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
   unitOfMeasure?: string;
+
+  /**
+   * The lots or serial numbers the line sells, in its unit, adding up to its quantity (V4).
+   * Omitted, the lots that expire first leave at issuance — except a product tracked by serial
+   * number, whose line always names its serials.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 
   /** Overrides the catalogue's goods/service classification for this line. */
   @IsBoolean()

@@ -1,3 +1,4 @@
+import { InvoicesStockDocuments } from './invoices.stock-documents';
 import { ExciseCatalogueWatchService } from './excise-catalogue-watch.service';
 import { InvoicesCopilotTools } from './invoices.copilot-tools';
 import { InvoicesDataTransferProvider, SalesLinesDataTransferProvider } from './invoices-data-transfer.provider';
@@ -65,6 +66,8 @@ import { InvoicesSearchSource } from './invoices-search.source';
   ],
   controllers: [InvoicesController],
   providers: [
+    // Who its stock documents were with, for the lot trace (V4).
+    InvoicesStockDocuments,
     // Makes this module searchable without the search knowing it (contracts/search).
     InvoicesSearchSource,InvoicesCopilotTools,
     ExciseCatalogueWatchService,

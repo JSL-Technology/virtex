@@ -1,3 +1,4 @@
+import { DocumentLot, MovedLot } from './stock-lots.contract';
 import { EntityManager } from 'typeorm';
 
 /** One line of goods arriving from a supplier. */
@@ -12,6 +13,11 @@ export interface GoodsReceiptLine {
    * 1: the line is in the product's stock unit.
    */
   stockFactor?: number;
+  /**
+   * The lots or serial numbers of the goods, in the line's unit, adding up to its quantity —
+   * required for a product tracked by lot or serial (V4).
+   */
+  lots?: ReadonlyArray<DocumentLot> | null;
 }
 
 export interface GoodsReceiptRequest {
@@ -39,6 +45,8 @@ export interface GoodsReceiptResult {
   stocked: boolean[];
   /** The warehouse the goods went into; null when nothing was stocked. */
   warehouseId: string | null;
+  /** Per line, the lots it brought in (in stock units); empty for a product without lots. */
+  lots: MovedLot[][];
 }
 
 /** Goods that arrived going back out, because the receipt that brought them in is voided. */
@@ -56,8 +64,19 @@ export interface GoodsReturnRequest {
   place?: { warehouseId?: string | null; branchId?: string | null };
   /** Whether the receipt posted an entry: a receipt that booked nothing returns without one. */
   posted: boolean;
-  /** Only the lines that moved stock, at the cost they came in at. */
-  lines: ReadonlyArray<{ productId: string; quantity: number; unitCost: number; stockFactor?: number }>;
+  /**
+   * Only the lines that moved stock, at the cost they came in at. `lots`, in the line's unit,
+   * names what goes back; omitted, the lots the receipt brought in (`reverseOf`).
+   */
+  lines: ReadonlyArray<{
+    productId: string;
+    quantity: number;
+    unitCost: number;
+    stockFactor?: number;
+    lots?: ReadonlyArray<DocumentLot> | null;
+  }>;
+  /** The receipt whose goods go back: its lots are the ones that leave (V4). */
+  reverseOf?: { sourceType: string; sourceId: string };
 }
 
 /**

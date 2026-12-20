@@ -35,6 +35,7 @@ describeWithDb('purchasing', () => {
     receiveGoods: jest.fn(async (_m: unknown, _org: string, receipt: { lines: readonly unknown[] }) => ({
       journalEntryId: null,
       stocked: receipt.lines.map(() => false),
+      lots: receipt.lines.map(() => []),
       warehouseId: null,
     })),
     returnGoods: jest.fn(async () => null),
@@ -470,7 +471,7 @@ describeWithDb('purchasing', () => {
 
     it('voids: the order is owed the goods again and the stock goes back out', async () => {
       const order = await sentOrder();
-      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [true, true], warehouseId: null });
+      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [true, true], lots: [[], []], warehouseId: null });
       const receipt = await receipts.create({ orderId: order.id }, organizationId, REQUESTER);
       expect((await orders.findOne(order.id, organizationId)).status).toBe(PurchaseOrderStatus.RECEIVED);
 
@@ -511,7 +512,7 @@ describeWithDb('purchasing', () => {
     });
     it('returns part of a line: stock goes back out, the order is owed it again, and billed goods need a debit note (CMP-15)', async () => {
       const order = await sentOrder();
-      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [false], warehouseId: null });
+      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [false], lots: [[]], warehouseId: null });
       const receipt = await receipts.create(
         { orderId: order.id, lines: [{ lineId: order.lines[0].id, quantity: 10 }] },
         organizationId,

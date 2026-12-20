@@ -226,7 +226,7 @@ describe('PosReturnsService.returnSale', () => {
       createEntityManager: jest.fn(() => manager),
       getRepository: jest.fn(() => ({ findOne: jest.fn(async () => sale), find: jest.fn(async () => []) })),
     };
-    const inventory = { increaseStock: jest.fn(async () => ({ unitCost: 120 })) };
+    const inventory = { increaseStock: jest.fn(async () => ({ unitCost: 120, lots: [] })) };
     const posting = { postReturn: jest.fn(async (...args: unknown[]) => Object.assign(args[1] as PosSaleReturn, { journalEntryId: 'je-1' })) };
     const assignCreditNoteNumber = jest.fn(async () => ({ fiscalNumber: 'E340000000003', documentType: 'E34', expiresAt: null, sequence: 3, series: '' }));
     const numbering = { forCountry: jest.fn(() => ({ assignCreditNoteNumber })) };

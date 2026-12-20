@@ -15,6 +15,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 
 /**
  * One line as the till SENDS it: which product, how many, and the price it SHOWED.
@@ -49,6 +50,16 @@ export class PosSaleItemDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   discountAmount?: number;
+  /**
+   * The lots or serial numbers of the line (V4) — scanned at the till. Omitted for a product
+   * tracked by lot, the lots that expire first; a product tracked by serial always names them.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 }
 
 /** One tender: how part (or all) of the sale was paid. */

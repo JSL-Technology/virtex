@@ -723,6 +723,22 @@ jobs:
         env:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+      # V4 (Retail): lots, serial numbers and expiry kept by the stock ledger itself. A receipt
+      # states its lots and their expiry (one code, one expiry); an invoice that names none takes the
+      # lot that expires first, never an expired, held or recalled one; a credit note puts back the
+      # lots its invoice took; a transfer carries them; a serial is named, one unit each, never in
+      # stock twice; a recall names the supplier and the customers who have it, and is final; lots
+      # add up to the warehouse level and to the product, and each lot to its movements — and again
+      # as `virtex_app`.
+      - name: npm run verify:stock-lots
+        if: ${{ !cancelled() }}
+        run: npm run verify:stock-lots
+      - name: npm run verify:stock-lots (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:stock-lots
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
       # INV-14: a line in any unit the product converts to; the warehouse, the kardex and the cost
       # see it in the stock unit. The catalogue relates the units of one kind and a company adds its
       # own with an equivalence; a product declares its packagings (1 CJ = 24) and the units it is

@@ -33,6 +33,7 @@ import { DEFAULT_TERMINAL_ID, TerminalConfigService } from '../../core/terminal-
 import { TillStore } from '../../state/till.store';
 import { CatalogPanelComponent } from './components/catalog-panel.component';
 import { DiscountDialogComponent, DiscountTarget } from './components/discount-dialog.component';
+import { SerialDialogComponent } from './components/serial-dialog.component';
 import { JournalDialogComponent } from './components/journal-dialog.component';
 import { ParkedDialogComponent } from './components/parked-dialog.component';
 import { PaymentDialogComponent } from './components/payment-dialog.component';
@@ -73,6 +74,7 @@ type Dialog =
     ShortcutsDialogComponent,
     ParkedDialogComponent,
     DiscountDialogComponent,
+    SerialDialogComponent,
     ToastsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

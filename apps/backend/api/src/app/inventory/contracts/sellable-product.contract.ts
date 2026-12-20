@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
 import type { ProductPicturesPort } from './product-pictures.contract';
-import { Product, ProductKind, ProductStatus } from '../entities/product.entity';
+import { Product, ProductKind, ProductStatus, TrackingMethod } from '../entities/product.entity';
 import { marketExcise } from '../../markets';
 
 /**
@@ -137,6 +137,11 @@ export interface SellableCatalogueItem {
   imageUrl: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  /**
+   * How the warehouse follows it (V4). A till sells a lot product without asking — the server takes
+   * the lot that expires first — but a serial product only with the serial scanned, one per unit.
+   */
+  trackingMethod: TrackingMethod;
 }
 
 /** The most a till downloads at once. A shop with more than this sells by search and barcode. */
@@ -183,6 +188,7 @@ export async function listSellableCatalogue(
     imageUrl: imageUrls.get(product.id) ?? null,
     categoryId: product.categoryId ?? null,
     categoryName: product.category?.name ?? null,
+    trackingMethod: product.trackingMethod,
   }));
 }
 

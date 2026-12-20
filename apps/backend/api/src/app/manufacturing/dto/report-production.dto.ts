@@ -1,4 +1,18 @@
-import { IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsNumber, IsOptional, IsUUID, Min, ValidateNested } from 'class-validator';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+
+/** The lots one component is taken from, in its stock unit (V4). */
+export class ComponentLotsDto {
+  @IsUUID()
+  productId: string;
+
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots: DocumentLotDto[];
+}
 
 /**
  * Output reported against a released order: how much of the finished good came off the floor.
@@ -21,4 +35,23 @@ export class ReportProductionDto {
   @IsUUID()
   @IsOptional()
   componentsWarehouseId?: string;
+
+  /**
+   * The lots the output enters in, in the finished good's stock unit, adding up to `quantity` —
+   * required when it is tracked by lot or serial; its expiry, when it tracks one (V4).
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  outputLots?: DocumentLotDto[];
+
+  /** The lots each component is taken from; a component not named takes its FEFO lots (V4). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => ComponentLotsDto)
+  componentLots?: ComponentLotsDto[];
 }

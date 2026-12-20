@@ -1204,6 +1204,46 @@
     "en": "Enter the code from your authenticator app or one of your backup codes.",
     "pt": "Digite o código do seu aplicativo autenticador ou um dos seus códigos de backup."
   },
+  "pos.serial.add": {
+    "es": "Añadir unidad",
+    "en": "Add unit",
+    "pt": "Adicionar unidade"
+  },
+  "pos.serial.hint": {
+    "es": "Cada unidad se vende con su serie: garantía, devolución y retiro dependen de ella.",
+    "en": "Each unit is sold with its serial: warranty, return and recall depend on it.",
+    "pt": "Cada unidade é vendida com sua série: garantia, devolução e recolhimento dependem dela."
+  },
+  "pos.serial.label": {
+    "es": "Escanea o escribe la serie de la unidad",
+    "en": "Scan or type the unit’s serial",
+    "pt": "Escaneie ou digite a série da unidade"
+  },
+  "pos.serial.on_line": {
+    "es": "Series: {{serials}}",
+    "en": "Serials: {{serials}}",
+    "pt": "Séries: {{serials}}"
+  },
+  "pos.serial.repeated_here": {
+    "es": "La serie {{serial}} ya está en el ticket.",
+    "en": "Serial {{serial}} is already on the ticket.",
+    "pt": "A série {{serial}} já está no tíquete."
+  },
+  "pos.serial.title": {
+    "es": "Número de serie",
+    "en": "Serial number",
+    "pt": "Número de série"
+  },
+  "pos.serial_repeated": {
+    "es": "La serie {{serial}} de «{{name}}» ya está en el ticket.",
+    "en": "Serial {{serial}} of “{{name}}” is already on the ticket.",
+    "pt": "A série {{serial}} de “{{name}}” já está no tíquete."
+  },
+  "pos.serial_scan_each": {
+    "es": "«{{name}}» se vende escaneando el número de serie de cada unidad.",
+    "en": "“{{name}}” is sold by scanning each unit’s serial number.",
+    "pt": "“{{name}}” é vendido escaneando o número de série de cada unidade."
+  },
   "pos.session_expired": {
     "es": "Tu sesión terminó. Vuelve a iniciar sesión: el turno de la caja sigue abierto.",
     "en": "Your session ended. Sign in again: the till’s shift is still open.",

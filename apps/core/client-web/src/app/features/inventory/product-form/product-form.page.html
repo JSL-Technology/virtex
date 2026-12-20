@@ -326,6 +326,43 @@
               }
               <button type="button" class="secondary-button" (click)="addPackaging()">{{ 'inventory.product_form.packaging_add' | translate }}</button>
             </fieldset>
+            <!-- Lotes, números de serie y vencimiento (V4): fijos mientras haya existencias. -->
+            <fieldset class="unit-conversions">
+              <legend>{{ 'inventory.product_form.tracking_section' | translate }}</legend>
+              <p class="field-hint">{{ 'inventory.product_form.tracking_help' | translate }}</p>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="trackingMethod">{{ 'inventory.product_form.tracking_method' | translate }}</label>
+                  <select id="trackingMethod" formControlName="trackingMethod">
+                    @for (method of trackingMethods; track method) {
+                      <option [value]="method">{{ trackingKey(method) | translate }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="form-field form-field--check">
+                  <label>
+                    <input type="checkbox" formControlName="tracksExpiry" />
+                    {{ 'inventory.product_form.tracks_expiry' | translate }}
+                  </label>
+                </div>
+              </div>
+              @if (isEditMode() && productForm.get('trackingMethod')?.disabled) {
+                <p class="field-hint">{{ 'inventory.product_form.tracking_fixed_with_stock' | translate }}</p>
+              }
+              @if (isEditMode() && trackingValue() !== 'NONE') {
+                <a routerLink="/inventory/lots" [queryParams]="{ productId: id() }">{{ 'inventory.product_form.see_lots' | translate }}</a>
+              }
+              @if (needsOpeningLots()) {
+                <p class="field-hint">{{ 'inventory.product_form.opening_lots_help' | translate }}</p>
+                <vx-lot-lines
+                  formControlName="openingLots"
+                  direction="in"
+                  [trackingMethod]="trackingValue()"
+                  [tracksExpiry]="expiryValue()"
+                  [quantity]="openingStock()"
+                />
+              }
+            </fieldset>
           }
           @if (productForm.get('taxTreatment')?.value === 'TAXED') {
             <div class="form-field">

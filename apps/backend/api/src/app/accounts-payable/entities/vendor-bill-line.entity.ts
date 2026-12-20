@@ -1,3 +1,4 @@
+import type { DocumentLot } from '../../inventory/contracts/stock-lots.contract';
 import { Check, Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { PurchaseOrderLine } from '../../procurement/entities/purchase-order-line.entity';
 import type { VendorBill } from './vendor-bill.entity';
@@ -52,6 +53,14 @@ export class VendorBillLine {
    */
   @Column('decimal', { name: 'stock_factor', precision: 24, scale: 12, default: 1, transformer: numericTransformerWithDefault })
   stockFactor: number;
+
+  /**
+   * The lots or serial numbers the bill brings in, in the line's unit — for goods it receives itself
+   * (not against an order receipt) of a product tracked by lot or serial (V4). Moved when the bill
+   * is approved; a void sends back the same lots.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  lots?: DocumentLot[] | null;
 
   @Column('decimal', { precision: 10, scale: 2, transformer: numericTransformerNotNull })
   unitPrice: number;

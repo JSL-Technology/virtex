@@ -83,7 +83,7 @@ describe('credit note: the tax-refund window of the market', () => {
       documentSequencesService: { getNextNumber: async () => 'NC-1' },
       fiscalToday: async () => today,
       issueWithin: async (note: Invoice) => ({ ...note, id: 'note-1', fiscalNumber: 'E340000000001' }),
-      inventoryService: { increaseStock: jest.fn(async () => ({ unitCost: 600 })) },
+      inventoryService: { increaseStock: jest.fn(async () => ({ unitCost: 600, lots: [] })) },
       eventEmitter: { emit: jest.fn() },
       triggerFiscalTransmission: jest.fn(),
     });

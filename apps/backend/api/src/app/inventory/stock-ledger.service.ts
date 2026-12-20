@@ -4,10 +4,14 @@ import { Product, ProductKind } from './entities/product.entity';
 import { StockMovement, StockMovementType } from '../supply-chain/entities/stock-movement.entity';
 import { StockLevel } from '../supply-chain/entities/stock-level.entity';
 import { StockReservation, StockReservationStatus } from './entities/stock-reservation.entity';
+import { StockLot } from './entities/stock-lot.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { branchDefaultWarehouseId } from '../organizations/contracts/branch.contract';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { roundAmount } from '../common/money';
+import { isLotTracked, StockLotAllocation, StockLotInput, StockLotMoved, StockReversalOf } from './stock-lot-allocation';
+
+export type { StockLotInput, StockLotMoved, StockReversalOf } from './stock-lot-allocation';
 
 /** Quantities are stored to six decimals; anything smaller is rounding, not stock. */
 const QUANTITY_EPSILON = 1e-9;
@@ -49,7 +53,35 @@ export interface StockMove {
    * out goods a rejected credit note had brought in).
    */
   reservations?: 'honour' | 'override';
+  /**
+   * The lots or serial numbers it moves, for a product tracked by lot or serial (V4); quantities in
+   * the stock unit, unsigned, adding up to the movement. Required on the way in, unless `reverseOf`
+   * says which lots come back. Omitted on the way out, the lots that expire first (FEFO). Must be
+   * empty for a product without lots.
+   */
+  lots?: ReadonlyArray<StockLotInput>;
+  /**
+   * The document this movement undoes — the invoice a credit note returns goods of, the receipt a
+   * void sends back. Recorded on the kardex line; for a tracked product it moves the very lots that
+   * document moved, net of earlier reversals.
+   */
+  reverseOf?: StockReversalOf;
 }
+
+/** What one movement did: the product after it, the warehouse balance, and the lots it moved. */
+export interface StockMoveResult {
+  product: Product;
+  balanceAfter: number;
+  /** One entry per lot moved, signed like the movement; empty for a product without lots. */
+  lots: StockLotMoved[];
+}
+
+/** The movements that take goods for use, and so only from lots that may be sold (V4). */
+const SELLABLE_ONLY_TYPES: ReadonlySet<StockMovementType> = new Set<StockMovementType>([
+  'SALE_DISPATCH',
+  'TRANSFER_OUT',
+  'PRODUCTION_ISSUE',
+]);
 
 /**
  * The movement types that are new demands on the goods: they take only what is not reserved for
@@ -129,7 +161,7 @@ export class StockLedgerService {
     manager: EntityManager,
     organizationId: string,
     move: StockMove,
-  ): Promise<{ product: Product; balanceAfter: number }> {
+  ): Promise<StockMoveResult> {
     const quantity = roundQuantity(move.quantity);
     const product = await this.lockProduct(manager, organizationId, move.productId);
     if (product.kind === ProductKind.SERVICE) {
@@ -183,29 +215,70 @@ export class StockLedgerService {
       }
     }
 
+    // Lots (V4): which ones move, checked and written under the locks already held.
+    let lots: StockLotMoved[] = [];
+    if (isLotTracked(product)) {
+      if (Math.abs(quantity) > QUANTITY_EPSILON) {
+        lots = await StockLotAllocation.apply(manager, {
+          organizationId,
+          product,
+          warehouseId: move.warehouseId,
+          warehouseName: async () =>
+            (await manager.findOne(Warehouse, { where: { id: move.warehouseId, organizationId } }))?.name ?? '',
+          quantity,
+          type: move.type,
+          sellableOnly: quantity < 0 && SELLABLE_ONLY_TYPES.has(move.type) && !move.reverseOf,
+          lots: move.lots,
+          reverseOf: move.reverseOf,
+        });
+      }
+    } else if (move.lots?.length) {
+      throw new BadRequestError('inventory.product_not_lot_tracked', { name: product.name });
+    }
+
     level.quantityOnHand = after;
     await manager.save(StockLevel, level);
 
     product.stock = roundQuantity(Number(product.stock) + quantity);
     await manager.save(Product, product);
 
-    await manager.save(
-      manager.create(StockMovement, {
-        productId: product.id,
-        organizationId,
-        warehouseId: move.warehouseId,
-        quantity,
-        cost: move.unitCost ?? Number(product.cost),
-        type: move.type,
-        reference: move.reference.slice(0, 255),
-        sourceType: move.sourceType,
-        sourceId: move.sourceId,
-        value: move.value ?? null,
-        ...(move.date ? { date: move.date } : {}),
-      }),
-    );
+    // One kardex line per lot (or one line, for a product without lots). A value the document
+    // booked is split across them by quantity, the rounding left on the last, so they add up.
+    const cost = move.unitCost ?? Number(product.cost);
+    const parts: Array<{ lotId: string | null; quantity: number }> = lots.length
+      ? lots.map((lot) => ({ lotId: lot.lotId, quantity: lot.quantity }))
+      : [{ lotId: null, quantity }];
+    let valueLeft = move.value ?? null;
+    for (const [index, part] of parts.entries()) {
+      let value: number | null = null;
+      if (move.value !== undefined && valueLeft !== null) {
+        value =
+          index === parts.length - 1 || Math.abs(quantity) <= QUANTITY_EPSILON
+            ? roundAmount(valueLeft, 2)
+            : roundAmount((move.value * part.quantity) / quantity, 2);
+        valueLeft = roundAmount(valueLeft - value, 2);
+      }
+      await manager.save(
+        manager.create(StockMovement, {
+          productId: product.id,
+          organizationId,
+          warehouseId: move.warehouseId,
+          quantity: part.quantity,
+          cost,
+          type: move.type,
+          reference: move.reference.slice(0, 255),
+          sourceType: move.sourceType,
+          sourceId: move.sourceId,
+          value,
+          lotId: part.lotId,
+          reversesSourceType: move.reverseOf?.sourceType ?? null,
+          reversesSourceId: move.reverseOf?.sourceId ?? null,
+          ...(move.date ? { date: move.date } : {}),
+        }),
+      );
+    }
 
-    return { product, balanceAfter: after };
+    return { product, balanceAfter: after, lots };
   }
 
   /**
@@ -432,6 +505,39 @@ export class StockLedgerService {
     const product = await this.lockProduct(manager, organizationId, productId);
     const level = await this.lockLevel(manager, organizationId, productId, warehouseId);
     return { product, balance: Number(level.quantityOnHand) };
+  }
+
+  /**
+   * What one warehouse holds of one lot, under the locks a movement takes (product, level, then the
+   * lot's level) — for a count by lot (V4). The product is returned for the caller's checks.
+   */
+  async lockedLotBalance(
+    manager: EntityManager,
+    organizationId: string,
+    productId: string,
+    warehouseId: string,
+    lotId: string,
+  ): Promise<{ product: Product; balance: number }> {
+    const product = await this.lockProduct(manager, organizationId, productId);
+    await this.lockLevel(manager, organizationId, productId, warehouseId);
+    const lot = await manager.findOne(StockLot, { where: { id: lotId, organizationId, productId } });
+    if (!lot) throw new BadRequestError('inventory.lot_not_found', { name: product.name, lot: lotId });
+    const [row]: Array<{ quantity: string }> = await manager.query(
+      `SELECT "quantity_on_hand"::text AS "quantity" FROM "stock_lot_levels"
+        WHERE "organization_id" = $1 AND "lot_id" = $2 AND "warehouse_id" = $3 FOR UPDATE`,
+      [organizationId, lotId, warehouseId],
+    );
+    return { product, balance: Number(row?.quantity ?? 0) };
+  }
+
+  /** What one warehouse holds of one lot, read without locking (V4). */
+  async lotBalance(manager: EntityManager, organizationId: string, lotId: string, warehouseId: string): Promise<number> {
+    const [row]: Array<{ quantity: string }> = await manager.query(
+      `SELECT "quantity_on_hand"::text AS "quantity" FROM "stock_lot_levels"
+        WHERE "organization_id" = $1 AND "lot_id" = $2 AND "warehouse_id" = $3`,
+      [organizationId, lotId, warehouseId],
+    );
+    return Number(row?.quantity ?? 0);
   }
 
   /** What one warehouse holds of one product, read without locking. */

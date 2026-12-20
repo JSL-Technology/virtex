@@ -496,6 +496,8 @@
   "page_titles.search": "Búsqueda",
   "page_titles.segment_configuration": "Configuración de segmentos",
   "page_titles.statement_import": "Importar estado de cuenta",
+  "page_titles.stock_lot": "Lote",
+  "page_titles.stock_lots": "Lotes y series",
   "page_titles.stock_movements": "Kárdex",
   "page_titles.stock_on_hand": "Existencias",
   "page_titles.stock_reservations": "Reservas de existencias",

@@ -144,6 +144,11 @@
     "en": "Manage ledgers",
     "pt": "Gerir livros contábeis"
   },
+  "permissions.actions.manage_lots": {
+    "es": "Gestionar lotes y retiros",
+    "en": "Manage lots and recalls",
+    "pt": "Gerir lotes e recolhimentos"
+  },
   "permissions.actions.manage_price_indices": {
     "es": "Registrar índices de precios",
     "en": "Record price indices",

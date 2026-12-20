@@ -1,3 +1,4 @@
+import { AccountsPayableStockDocuments } from './accounts-payable.stock-documents';
 import { BillMailHandler } from './inbox/bill-mail.handler';
 import { InventoryModule } from '../inventory/inventory.module';
 import { AccountsPayableCopilotTools } from './accounts-payable.copilot-tools';
@@ -76,7 +77,9 @@ import { ReceivedBillsService } from './received-bills.service';
     UploadsModule,
   ],
   controllers: [BillCaptureController, ReceivedBillsController, AccountsPayableController, VendorDebitNotesController, VendorPaymentsController, SupplierStatementsController],
-  providers: [AccountsPayableCopilotTools,
+  providers: [
+    // Who its stock documents were with, for the lot trace (V4).
+    AccountsPayableStockDocuments,AccountsPayableCopilotTools,
     BillCaptureService,
     // A supplier's e-CF the receptor accepted, read into a suggested bill.
     ReceivedBillsService,

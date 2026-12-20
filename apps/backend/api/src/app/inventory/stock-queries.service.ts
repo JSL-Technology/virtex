@@ -60,6 +60,10 @@ export interface StockMovementRow {
   value: number;
   /** What was held after this movement — in the warehouse when one is filtered, else company-wide. */
   balance: number;
+  /** The lot or serial the line moved (V4); null for a product without lots. */
+  lotId: string | null;
+  lotCode: string | null;
+  lotExpiryDate: string | null;
 }
 
 const page = (query: { page?: number; limit?: number }) => {
@@ -228,6 +232,11 @@ export class StockQueriesService {
       params.push(query.warehouseId);
       scope.push(`m."warehouse_id" = $${params.length}`);
     }
+    // One lot's kardex (V4): its balance runs on its own lines.
+    if (query.lotId) {
+      params.push(query.lotId);
+      scope.push(`m."lot_id" = $${params.length}`);
+    }
     // The balance runs per warehouse when one is asked for, else per product across the company.
     const partition = query.warehouseId ? `m."product_id", m."warehouse_id"` : `m."product_id"`;
 
@@ -248,7 +257,7 @@ export class StockQueriesService {
     const ledger = `
       WITH ledger AS (
         SELECT m."id", m."date", m."product_id", m."warehouse_id", m."type", m."reference",
-               m."source_type", m."source_id", m."quantity", m."cost", m."value",
+               m."source_type", m."source_id", m."quantity", m."cost", m."value", m."lot_id",
                SUM(m."quantity") OVER (PARTITION BY ${partition} ORDER BY m."date", m."id"
                                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS "balance"
           FROM "stock_movements" m
@@ -261,10 +270,12 @@ export class StockQueriesService {
         `${ledger}
          SELECT l."id", l."date", l."product_id" AS "productId", p."sku", p."name" AS "productName",
                 l."warehouse_id" AS "warehouseId", w."name" AS "warehouseName", l."type", l."reference",
-                l."source_type" AS "sourceType", l."source_id" AS "sourceId", l."quantity", l."cost", l."value", l."balance"
+                l."source_type" AS "sourceType", l."source_id" AS "sourceId", l."quantity", l."cost", l."value", l."balance",
+                l."lot_id" AS "lotId", lot."code" AS "lotCode", lot."expiry_date"::text AS "lotExpiryDate"
            FROM (SELECT * ${filtered}) l
            JOIN "products" p ON p."id" = l."product_id"
            JOIN "warehouses" w ON w."id" = l."warehouse_id"
+           LEFT JOIN "stock_lots" lot ON lot."id" = l."lot_id"
           ORDER BY ${movementOrder(query)}
           LIMIT ${limit} OFFSET ${offset}`,
         params,
@@ -276,14 +287,19 @@ export class StockQueriesService {
     let openingBalance: number | null = null;
     if (query.productId && query.from) {
       const openingParams: unknown[] = [organizationId, query.productId, query.from];
-      let warehouseClause = '';
+      let narrowing = '';
       if (query.warehouseId) {
         openingParams.push(query.warehouseId);
-        warehouseClause = `AND "warehouse_id" = $4`;
+        narrowing += ` AND "warehouse_id" = $${openingParams.length}`;
+      }
+      // One lot's kardex opens with what that lot held, not the product.
+      if (query.lotId) {
+        openingParams.push(query.lotId);
+        narrowing += ` AND "lot_id" = $${openingParams.length}`;
       }
       const [opening] = await this.dataSource.query(
         `SELECT COALESCE(SUM("quantity"), 0) AS "balance" FROM "stock_movements"
-          WHERE "organization_id" = $1 AND "product_id" = $2 AND "date" < $3::date ${warehouseClause}`,
+          WHERE "organization_id" = $1 AND "product_id" = $2 AND "date" < $3::date${narrowing}`,
         openingParams,
       );
       openingBalance = Number(opening?.balance ?? 0);
@@ -309,6 +325,9 @@ export class StockQueriesService {
         // The value the posting booked, when it stated one; otherwise the row's own product.
         value: row['value'] === null || row['value'] === undefined ? roundAmount(quantity * unitCost) : Number(row['value']),
         balance: Number(row['balance']),
+        lotId: (row['lotId'] as string | null) ?? null,
+        lotCode: (row['lotCode'] as string | null) ?? null,
+        lotExpiryDate: (row['lotExpiryDate'] as string | null) ?? null,
       };
     });
     const total = Number(count?.count ?? 0);

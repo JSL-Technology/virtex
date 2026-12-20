@@ -1,3 +1,4 @@
+import type { MovedLot } from '../../inventory/contracts/stock-lots.contract';
 import {
   Check,
   Column,
@@ -39,6 +40,8 @@ export interface PosSaleItem {
   lineTax: number;
   /** A service line: reported as services in the 607 and credited to service revenue. */
   isService?: boolean;
+  /** The lots or serial numbers the line took, in stock units, as the kardex recorded them (V4). */
+  lots?: MovedLot[];
 }
 
 /** One tender of a till sale. */

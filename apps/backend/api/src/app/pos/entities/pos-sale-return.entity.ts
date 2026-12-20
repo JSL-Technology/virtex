@@ -1,3 +1,4 @@
+import type { MovedLot } from '../../inventory/contracts/stock-lots.contract';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
@@ -27,6 +28,8 @@ export interface PosSaleReturnItem {
   isService?: boolean;
   /** What the returned goods are worth back on the shelf, at the cost the kardex takes them in at. */
   unitCost?: number;
+  /** The lots or serial numbers that came back, in stock units, as the kardex recorded them (V4). */
+  lots?: MovedLot[];
 }
 
 /**

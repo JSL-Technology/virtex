@@ -33,12 +33,14 @@ import { ToastService } from '../core/toast.service';
 import {
   CartLine,
   Discount,
+  CartChange,
   PricedLine,
   addToCart,
   cartTotals,
   firstPastDiscountLimit,
   findByCode,
   isOutOfStock,
+  needsSerial,
   normalizeDiscount,
   priceLines,
   repriceCart,
@@ -397,23 +399,41 @@ export class TillStore {
 
   // ── Ticket editing ───────────────────────────────────────────────────────────
 
-  add(item: CatalogueItem, quantity = 1): boolean {
+  add(item: CatalogueItem, quantity = 1, serial?: string): boolean {
     if (isOutOfStock(item)) {
       this.toast.warning('pos.out_of_stock_named', { name: item.name });
       return false;
     }
-    const change = addToCart(this.lines(), item, quantity);
+    // A serial product waits for its serial: the till asks for it, and `addSerial` adds the unit.
+    if (needsSerial(item) && !serial) {
+      this.serialPending.set(item);
+      return true;
+    }
+    const change = addToCart(this.lines(), item, quantity, serial);
     if (change.refused) {
-      this.toast.warning('pos.not_enough_stock', {
-        name: item.name,
-        available: change.refused.available,
-      });
+      this.refusedChange(change.refused, item.name);
       return false;
     }
     this.lines.set(change.lines);
     this.selectedId.set(item.id);
     this.cartChanged();
     return true;
+  }
+
+  /** The serial product the till is asking a serial for (V4); null when it is asking for none. */
+  readonly serialPending = signal<CatalogueItem | null>(null);
+
+  /** The serial scanned for the pending product: adds that unit, and stops asking. */
+  addSerial(serial: string): boolean {
+    const item = this.serialPending();
+    if (!item) return false;
+    const added = this.add(item, 1, serial);
+    if (added) this.serialPending.set(null);
+    return added;
+  }
+
+  cancelSerial(): void {
+    this.serialPending.set(null);
   }
 
   /** A scan or a typed code: adds the exact match, if there is one. */
@@ -427,10 +447,7 @@ export class TillStore {
     const change = setQuantity(this.lines(), productId, quantity);
     if (change.refused) {
       const line = this.lines().find((l) => l.productId === productId);
-      this.toast.warning('pos.not_enough_stock', {
-        name: line?.name ?? '',
-        available: change.refused.available,
-      });
+      this.refusedChange(change.refused, line?.name ?? '');
       return;
     }
     this.lines.set(change.lines);
@@ -442,7 +459,16 @@ export class TillStore {
 
   increment(productId: string, delta: number): void {
     const line = this.lines().find((l) => l.productId === productId);
-    if (line) this.setQuantity(productId, line.quantity + delta);
+    if (!line) return;
+    // One more unit of a serial product is one more scanned serial: ask for it (V4).
+    if (line.serials && delta > 0) {
+      const item = this.catalogue().find((i) => i.id === productId);
+      if (item) {
+        this.serialPending.set(item);
+        return;
+      }
+    }
+    this.setQuantity(productId, line.quantity + delta);
   }
 
   remove(productId: string): void {
@@ -1018,6 +1044,21 @@ export class TillStore {
       : key;
   }
 
+  /** Why the ticket did not change, said at the counter. */
+  private refusedChange(refused: NonNullable<CartChange['refused']>, name: string): void {
+    switch (refused.reason) {
+      case 'not_enough_stock':
+        this.toast.warning('pos.not_enough_stock', { name, available: refused.available });
+        return;
+      case 'serial_required':
+        this.toast.warning('pos.serial_scan_each', { name });
+        return;
+      case 'serial_repeated':
+        this.toast.warning('pos.serial_repeated', { name, serial: refused.serial });
+        return;
+    }
+  }
+
   private cartChanged(): void {
     this.saleKey = newIdempotencyKey();
   }
@@ -1030,6 +1071,7 @@ export class TillStore {
       price: line.price,
       quantity: line.quantity,
       ...(discount > 0 ? { discountAmount: discount } : {}),
+      ...(line.serials?.length ? { lots: line.serials.map((code) => ({ code, quantity: 1 })) } : {}),
     }));
   }
 

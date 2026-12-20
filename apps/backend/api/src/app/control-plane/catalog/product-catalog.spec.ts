@@ -63,8 +63,10 @@ describe('product catalogue', () => {
         for (const path of capability.evidence) expect([path, existsSync(join(REPOSITORY, path))]).toEqual([path, true]);
       }
     }
-    // Something every vertical builds on is still missing: no vertical is ready, and the registry says so.
-    expect(SHARED_CAPABILITIES['inventory-traceability'].status).toBe('missing');
+    // Lots, serials and expiry are built (V4); selling without a connection is not, and Retail
+    // needs it: no vertical is ready yet, and the registry says so.
+    expect(SHARED_CAPABILITIES['inventory-traceability'].status).toBe('available');
+    expect(SHARED_CAPABILITIES['offline-sales'].status).toBe('missing');
   });
 
   it('names every product and says what it is for, in every language', () => {
@@ -131,7 +133,8 @@ describeWithDb('product catalogue in the control plane', () => {
     await ds.query(`UPDATE "control_plane"."products" SET "lifecycle" = 'ga' WHERE "code" = 'retail'`);
     try {
       const unmet = PRODUCT_DEFINITIONS.retail.requires.filter((code) => SHARED_CAPABILITIES[code].status !== 'available');
-      expect(unmet).toEqual(expect.arrayContaining(['offline-sales', 'promotions', 'inventory-traceability']));
+      expect(unmet).toEqual(expect.arrayContaining(['offline-sales', 'promotions']));
+      expect(unmet).not.toContain('inventory-traceability');
       expect(await service().inconsistencies()).toEqual([
         `retail is generally available but requires ${unmet.join(', ')}, which the platform does not have yet`,
       ]);

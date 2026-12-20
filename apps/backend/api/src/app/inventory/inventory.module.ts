@@ -38,6 +38,11 @@ import { StockReservationsService } from './stock-reservations.service';
 import { ProductUnitConversion } from './entities/product-unit-conversion.entity';
 import { UnitConversionService } from './unit-conversion.service';
 import { UnitConversionPort } from './contracts/unit-conversion.contract';
+import { StockLot } from './entities/stock-lot.entity';
+import { StockLotLevel } from './entities/stock-lot-level.entity';
+import { StockLotEvent } from './entities/stock-lot-event.entity';
+import { StockLotsService } from './stock-lots.service';
+import { StockLotsController } from './stock-lots.controller';
 
 @Module({
   imports: [
@@ -51,6 +56,9 @@ import { UnitConversionPort } from './contracts/unit-conversion.contract';
       StockLevel,
       StockMovement,
       StockReservation,
+      StockLot,
+      StockLotLevel,
+      StockLotEvent,
       Warehouse,
       InventoryAdjustment,
       InventoryAdjustmentLine,
@@ -61,7 +69,7 @@ import { UnitConversionPort } from './contracts/unit-conversion.contract';
     JournalEntriesModule,
   ],
   // The stock controller first: its literal paths must win over the catalogue's `inventory/:id`.
-  controllers: [StockController, InventoryController, ProductCategoriesController],
+  controllers: [StockLotsController, StockController, InventoryController, ProductCategoriesController],
   providers: [
     // Makes this module searchable without the search knowing it (contracts/search).
     ProductsSearchSource,ProductsDuplicatesSource, InventoryCopilotTools, 
@@ -80,6 +88,8 @@ import { UnitConversionPort } from './contracts/unit-conversion.contract';
     { provide: ProductionStockPort, useExisting: ProductionStockService },
     // Sales sets goods aside for an accepted quote and the invoice it becomes (INV-07).
     StockReservationsService,
+    // Lots, serials and expiry: list, trace, hold and recall (V4).
+    StockLotsService,
     // Units that convert: documents of other modules resolve their lines through the port (INV-14).
     UnitConversionService,
     { provide: UnitConversionPort, useExisting: UnitConversionService },

@@ -207,6 +207,11 @@ import type { DiscountTarget } from './discount-dialog.component';
               <lucide-icon [img]="TrashIcon" size="16" aria-hidden="true" />
             </button>
           </div>
+          @if (line.serials?.length) {
+            <span class="line__serials" [attr.data-testid]="'pos-line-serials-' + line.productId">
+              {{ 'pos.serial.on_line' | translate: { serials: line.serials!.join(', ') } }}
+            </span>
+          }
         </div>
       } @empty {
         <div class="empty">
@@ -520,6 +525,13 @@ import type { DiscountTarget } from './discount-dialog.component';
         font-weight: 700;
         min-width: 84px;
         text-align: right;
+      }
+      .line__serials {
+        grid-column: 1 / -1;
+        color: var(--pos-faint);
+        font-size: 0.75rem;
+        font-family: var(--pos-font-mono, ui-monospace, monospace);
+        overflow-wrap: anywhere;
       }
       .line__discount {
         color: var(--pos-success);

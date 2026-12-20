@@ -44,6 +44,10 @@ export interface InventoryAdjustmentLineView extends InventoryAdjustmentLine {
   onHand: number | null;
   /** The product's average unit cost now (drafts only): what a shortfall would leave at. */
   currentUnitCost: number | null;
+  /** The lot the line is about, as printed on the goods (V4); null for a line about no lot. */
+  lotDisplayCode: string | null;
+  /** That lot's expiry date. */
+  lotDisplayExpiry: string | null;
 }
 
 export interface InventoryAdjustmentView extends Omit<InventoryAdjustment, 'lines'> {
@@ -127,20 +131,26 @@ export class InventoryAdjustmentsService {
   async findOne(id: string, organizationId: string, manager: EntityManager = this.dataSource.manager): Promise<InventoryAdjustmentView> {
     const adjustment = await manager.findOne(InventoryAdjustment, {
       where: { id, organizationId },
-      relations: { lines: { product: true }, warehouse: true },
+      relations: { lines: { product: true, lot: true }, warehouse: true },
       order: { lines: { position: 'ASC', id: 'ASC' } },
     });
     if (!adjustment) throw new NotFoundError('inventory.adjustment_not_found');
     const draft = adjustment.status === InventoryAdjustmentStatus.DRAFT;
     const lines: InventoryAdjustmentLineView[] = [];
     for (const line of adjustment.lines) {
-      const { product, ...rest } = line;
+      const { product, lot, ...rest } = line;
       lines.push({
         ...rest,
         productName: product?.name ?? '',
         sku: product?.sku ?? null,
         unitOfMeasure: product?.unitOfMeasure ?? null,
-        onHand: draft ? await this.ledger.balance(manager, line.productId, adjustment.warehouseId, organizationId) : null,
+        lotDisplayCode: lot?.code ?? line.lotCode ?? null,
+        lotDisplayExpiry: lot?.expiryDate ?? line.lotExpiryDate ?? null,
+        onHand: draft
+          ? line.lotId
+            ? await this.ledger.lotBalance(manager, organizationId, line.lotId, adjustment.warehouseId)
+            : await this.ledger.balance(manager, line.productId, adjustment.warehouseId, organizationId)
+          : null,
         currentUnitCost: draft && product ? Number(product.cost) : null,
       });
     }
@@ -295,6 +305,11 @@ export class InventoryAdjustmentsService {
         lines.push({
           productId: line.productId,
           position,
+          // The same lot back; a line that named none is reversed with the lots it moved (V4).
+          lotId: line.lotId,
+          lotCode: null,
+          lotExpiryDate: null,
+          lotManufacturedOn: null,
           countedQuantity: null,
           expectedQuantity: null,
           quantityChange: quantity,
@@ -357,9 +372,15 @@ export class InventoryAdjustmentsService {
 
     // Read every balance under the ledger's locks first, so the decision about moved balances is
     // made on all of them at once and nothing has moved yet if the posting is refused.
+    // A line about one lot reads that lot's balance in the warehouse (V4).
     const balances = new Map<string, { product: Product; balance: number }>();
     for (const line of lines) {
-      balances.set(line.id, await this.ledger.lockedBalance(manager, organizationId, line.productId, adjustment.warehouseId));
+      balances.set(
+        line.id,
+        line.lotId
+          ? await this.ledger.lockedLotBalance(manager, organizationId, line.productId, adjustment.warehouseId, line.lotId)
+          : await this.ledger.lockedBalance(manager, organizationId, line.productId, adjustment.warehouseId),
+      );
     }
     const conflicts: BalanceConflict[] = [];
     for (const line of lines) {
@@ -441,6 +462,23 @@ export class InventoryAdjustmentsService {
           sourceId: adjustment.id,
           date: movedAt,
           value: quantityValue,
+          // The lot the line is about (V4); none, a shortfall takes the lots that expire first and
+          // a reversal the very lots its original moved.
+          lots:
+            line.lotId || line.lotCode
+              ? [
+                  {
+                    lotId: line.lotId,
+                    code: line.lotCode,
+                    quantity: Math.abs(change),
+                    expiryDate: line.lotExpiryDate,
+                    manufacturedOn: line.lotManufacturedOn,
+                  },
+                ]
+              : undefined,
+          reverseOf: adjustment.reversesAdjustmentId
+            ? { sourceType: 'inventory_adjustment', sourceId: adjustment.reversesAdjustmentId }
+            : undefined,
         });
       }
 
@@ -555,6 +593,10 @@ export class InventoryAdjustmentsService {
       quantityChange: counted === null ? Number(line.quantityChange ?? 0) : 0,
       unitCost: line.unitCost ?? null,
       newUnitCost: line.newUnitCost ?? null,
+      lotId: line.lotId ?? null,
+      lotCode: line.lotId ? null : line.lotCode?.trim().toUpperCase() || null,
+      lotExpiryDate: line.lotId ? null : line.lotExpiryDate?.slice(0, 10) ?? null,
+      lotManufacturedOn: line.lotId ? null : line.lotManufacturedOn?.slice(0, 10) ?? null,
     };
   }
 

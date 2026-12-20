@@ -1,3 +1,4 @@
+import type { DocumentLot } from '../../inventory/contracts/stock-lots.contract';
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index, Check } from 'typeorm';
 import type { Invoice } from './invoice.entity';
 import { Product } from '../../inventory/entities/product.entity';
@@ -95,6 +96,13 @@ export class InvoiceLineItem {
    */
   @Column('decimal', { name: 'stock_factor', precision: 24, scale: 12, default: 1, transformer: numericTransformerWithDefault })
   stockFactor: number;
+
+  /**
+   * The lots or serial numbers the line sells, in its unit, as the draft named them (V4). Null, the
+   * lots that expire first left at issuance; the kardex records the ones that did, in any case.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  lots?: DocumentLot[] | null;
 
   /** Unit price before discount, at six decimals: fuel and pharma routinely need more than two. */
   @Column('decimal', {
