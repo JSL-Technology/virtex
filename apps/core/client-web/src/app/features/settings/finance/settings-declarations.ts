@@ -417,6 +417,13 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
         kind: 'basis-points',
         min: 0,
         max: 10000
+      },
+      {
+        // The drawer counted note by note and coin by coin, at opening and closing (V5).
+        field: 'posRequireCashCountByDenomination',
+        labelKey: 'settings.sections.fields.cash_count_by_denomination',
+        helpKey: 'settings.sections.fields.cash_count_by_denomination_help',
+        kind: 'toggle'
       }
     ],
   },

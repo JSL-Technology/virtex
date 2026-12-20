@@ -853,6 +853,11 @@
       "RECALLED",
       "DATES_CORRECTED"
     ],
+    "pos.cash_count": [
+      "unknown_denomination",
+      "repeated_denomination",
+      "invalid_quantity"
+    ],
     "inventory.product_form.tracking": [
       "NONE",
       "LOT",

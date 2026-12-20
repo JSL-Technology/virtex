@@ -297,6 +297,9 @@ async function main(): Promise<void> {
   // ── INV-04: discounts at the till ────────────────────────────────────────────────────────────────
   await discounts(app, company, cashier, terminal, productId, stockOf);
 
+  // ── V5: the drawer counted by denomination, and each cashier sees their own ─────────────────────
+  await cashSessions(app, company, cashier, terminal);
+
   await app.close();
   if (failures.length) {
     console.error(`\n${failures.length} comprobación(es) fallaron.`);
@@ -479,6 +482,124 @@ async function discounts(
     report.discountsCount === 2 && Number(report.discountsTotal) === 35,
     JSON.stringify(report),
   );
+}
+
+/**
+ * Doc 15, V5 over HTTP: the float and the cash-up counted note by note, kept with the shift and
+ * refused when they do not add up; the company may require the count; and a cashier reads neither
+ * the takings nor the sales of another cashier's shift.
+ */
+async function cashSessions(
+  app: Parameters<typeof qaMemberSession>[0],
+  company: Session,
+  cashier: Member,
+  terminal: string,
+): Promise<void> {
+  const { call } = company;
+  const till = `${terminal}-v5`;
+  const note = (value: number, quantity: number) => ({ value, form: 'NOTE', quantity });
+  const coin = (value: number, quantity: number) => ({ value, form: 'COIN', quantity });
+  const countsOf = (shiftId: string) =>
+    company.query<{ stage: string; form: string; denomination: string; quantity: number }>(
+      `SELECT stage, form, denomination, quantity FROM pos_shift_cash_counts WHERE shift_id = $1 ORDER BY stage, form DESC, denomination DESC`,
+      [shiftId],
+    );
+
+  // ── The float, counted ───────────────────────────────────────────────────────────────────────────
+  const wrongFloat = await cashier.call('POST', '/api/v1/pos/shifts', { terminalId: till, openingBalance: 600, openingCount: [note(200, 2), note(100, 1)] });
+  const [noShift] = await company.query<{ n: string }>(`SELECT count(*) AS n FROM pos_shifts WHERE organization_id = $1 AND "terminalId" = $2`, [company.organizationId, till]);
+  check(
+    'a float whose count adds up to 500 is refused as 600, and no shift is opened',
+    wrongFloat.statusCode === 400 && wrongFloat.json<Refusal>().messageKey === 'pos.cash_count.total_mismatch' && Number(noShift.n) === 0,
+    `HTTP ${wrongFloat.statusCode} ${wrongFloat.body.slice(0, 200)} / ${noShift.n}`,
+  );
+  const opened = await cashier.call('POST', '/api/v1/pos/shifts', { terminalId: till, openingBalance: 500, openingCount: [note(200, 2), note(100, 1), coin(25, 0)] });
+  const shift = opened.json<Shift>();
+  const openingRows = await countsOf(shift.id);
+  check(
+    'the cashier opens with 2 × 200 and 1 × 100 counted: the float is 500 and the count is kept, lines of 0 dropped',
+    opened.statusCode === 201 &&
+      JSON.stringify(openingRows.map((r) => [r.stage, r.form, Number(r.denomination), r.quantity])) ===
+        JSON.stringify([['OPENING', 'NOTE', 200, 2], ['OPENING', 'NOTE', 100, 1]]),
+    `HTTP ${opened.statusCode} ${JSON.stringify(openingRows)}`,
+  );
+
+  // ── Another cashier sees whose the shift is, not its money ────────────────────────────────────────
+  const other = await qaMemberSession(app, company, 'CajeroDos', ['pos:view', 'pos:operate']);
+  check('a second cashier signs in', other.signedIn);
+  const seen = (await other.call('GET', `/api/v1/pos/shifts/active?terminalId=${encodeURIComponent(till)}`)).json<Record<string, unknown>>();
+  check(
+    'the second cashier sees that the till is open and by whom, and none of its money',
+    seen['id'] === shift.id && typeof seen['userId'] === 'string' && !('openingBalance' in seen) && !('cashSalesTotal' in seen),
+    JSON.stringify(seen),
+  );
+  const foreignReport = await other.call('GET', `/api/v1/pos/shifts/${shift.id}/report`);
+  check(
+    'the second cashier cannot read the first one’s shift report',
+    foreignReport.statusCode === 403 && foreignReport.json<Refusal>().messageKey === 'pos.shift_belongs_to_another_cashier',
+    `HTTP ${foreignReport.statusCode}`,
+  );
+  const mine = (await cashier.call('GET', '/api/v1/pos/sales')).json<Sale[]>();
+  const theirs = (await other.call('GET', '/api/v1/pos/sales')).json<Sale[]>();
+  const foreignSale = mine[0] ? await other.call('GET', `/api/v1/pos/sales/${mine[0].id}`) : null;
+  check(
+    'the first cashier lists the sales of their shifts; the second lists none of them, nor opens one',
+    mine.length > 0 && theirs.every((sale) => !mine.some((own) => own.id === sale.id)) &&
+      foreignSale?.statusCode === 403 && foreignSale.json<Refusal>().messageKey === 'pos.sale_belongs_to_another_cashier',
+    `${mine.length} / ${theirs.length} / HTTP ${foreignSale?.statusCode}`,
+  );
+  const supervisorReport = await call('GET', `/api/v1/pos/shifts/${shift.id}/report`);
+  check('a supervisor reads any shift’s report', supervisorReport.statusCode === 200, `HTTP ${supervisorReport.statusCode}`);
+
+  // ── The company requires the count ────────────────────────────────────────────────────────────────
+  const required = await call('PATCH', '/api/v1/organizations/settings/pos', { fields: { posRequireCashCountByDenomination: true } });
+  const context = (await cashier.call('GET', '/api/v1/pos/context')).json<{ requireCashCountByDenomination?: boolean }>();
+  check('the company requires the count, and the till reads it', required.statusCode === 200 && context.requireCashCountByDenomination === true, `HTTP ${required.statusCode}`);
+  const close = (body: Record<string, unknown>) => cashier.call('POST', `/api/v1/pos/shifts/${shift.id}/close`, body);
+  const totalOnly = await close({ closingBalance: 500 });
+  check('a cash-up by total alone is refused', totalOnly.statusCode === 400 && totalOnly.json<Refusal>().messageKey === 'pos.cash_count.required', `HTTP ${totalOnly.statusCode}`);
+  const unknown = await close({ closingBalance: 300, closingCount: [note(300, 1)] });
+  check(
+    'a 300 note, which the peso does not have, is refused',
+    unknown.statusCode === 400 && unknown.json<Refusal>().messageKey === 'pos.cash_count.unknown_denomination',
+    `HTTP ${unknown.statusCode}`,
+  );
+  const mismatch = await close({ closingBalance: 500, closingCount: [note(200, 2), coin(25, 3)] });
+  check(
+    'a count of 475 stated as 500 is refused with both amounts',
+    mismatch.statusCode === 400 &&
+      mismatch.json<Refusal>().messageKey === 'pos.cash_count.total_mismatch' &&
+      mismatch.json<Refusal>().params?.['counted'] === 475 &&
+      mismatch.json<Refusal>().params?.['stated'] === 500,
+    mismatch.body.slice(0, 200),
+  );
+  const [stillOpen] = await company.query<{ status: string }>(`SELECT status FROM pos_shifts WHERE id = $1`, [shift.id]);
+  check('none of the refusals closed the shift', stillOpen?.status === 'OPEN', JSON.stringify(stillOpen));
+  const closed = await close({ closingBalance: 500, closingCount: [note(200, 2), note(50, 1), coin(25, 2)] });
+  const report = (await cashier.call('GET', `/api/v1/pos/shifts/${shift.id}/report`)).json<{
+    cashCounts?: { opening: Array<{ value: number; quantity: number }>; closing: Array<{ value: number; quantity: number }> };
+  }>();
+  check(
+    'counted as 2 × 200, 1 × 50 and 2 × 25 coins, the drawer closes balanced and its report shows both counts',
+    closed.statusCode === 201 &&
+      Number(closed.json<Shift>().closingVariance) === 0 &&
+      report.cashCounts?.opening.length === 2 &&
+      JSON.stringify(report.cashCounts?.closing.map((l) => [l.value, l.quantity])) === JSON.stringify([[200, 2], [50, 1], [25, 2]]),
+    `HTTP ${closed.statusCode} ${JSON.stringify(report.cashCounts)}`,
+  );
+
+  // ── A count is kept as it was made ────────────────────────────────────────────────────────────────
+  const [{ role }] = await company.query<{ role: string }>(`SELECT current_user AS role`);
+  if (role === 'virtex_app') {
+    let refused = '';
+    try {
+      await company.query(`UPDATE pos_shift_cash_counts SET quantity = 9 WHERE shift_id = $1`, [shift.id]);
+    } catch (error) {
+      refused = (error as Error).message;
+    }
+    check('the application cannot retouch a count: append-only for virtex_app', /permission denied/i.test(refused), refused || 'updated');
+  }
+  await call('PATCH', '/api/v1/organizations/settings/pos', { fields: { posRequireCashCountByDenomination: false } });
 }
 
 /** An entry's lines as `[code, debit, credit]`, debits first. */

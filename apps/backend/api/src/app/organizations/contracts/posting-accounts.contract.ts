@@ -47,18 +47,21 @@ export interface OrganizationTillPolicy {
   cashVarianceApprovalThreshold: number | null;
   /** The largest discount a cashier grants on a line, in basis points of its amount; 0: none. */
   cashierDiscountLimitBps: number;
+  /** Whether the drawer is counted by denomination at opening and closing (V5). */
+  requireCashCountByDenomination: boolean;
 }
 
 /** Read inside the caller's transaction, like the accounts. */
 export async function organizationTillPolicy(manager: EntityManager, organizationId: string): Promise<OrganizationTillPolicy> {
   const settings = await manager.findOne(OrganizationSettings, {
     where: { organizationId },
-    select: { organizationId: true, posCashVarianceApprovalThreshold: true, posCashierDiscountLimitBps: true },
+    select: { organizationId: true, posCashVarianceApprovalThreshold: true, posCashierDiscountLimitBps: true, posRequireCashCountByDenomination: true },
   });
   const threshold = settings?.posCashVarianceApprovalThreshold;
   return {
     cashVarianceApprovalThreshold: threshold === null || threshold === undefined ? null : Number(threshold),
     // A company without settings gives a cashier no discount of their own, as the column's default.
     cashierDiscountLimitBps: Number(settings?.posCashierDiscountLimitBps ?? 0),
+    requireCashCountByDenomination: settings?.posRequireCashCountByDenomination === true,
   };
 }

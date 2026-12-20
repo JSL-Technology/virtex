@@ -15,6 +15,8 @@ import { ToastService } from '../../../core/toast.service';
 import { round2 } from '../../../domain/money';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
+import { CashCount, CashCountComponent } from './cash-count.component';
+import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
 
 /**
  * The shift: its X report while open, the cash-up, and the Z report once closed.
@@ -29,6 +31,7 @@ import { DialogComponent } from './dialog.component';
     LucideAngularModule,
     TranslateModule,
     DialogComponent,
+    CashCountComponent,
     ...FORMAT_PIPES,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +44,9 @@ import { DialogComponent } from './dialog.component';
     >
       @if (loading()) {
         <p class="muted">{{ 'pos.report.loading' | translate }}</p>
+      } @else if (unavailable(); as key) {
+        <!-- Another cashier's shift, or a report that could not be read: said here, not an empty dialog (V5). -->
+        <p class="alert alert-info" role="status" data-testid="pos-report-unavailable">{{ key | translate }}</p>
       } @else if (report(); as r) {
         <div class="stats">
           <div class="stat">
@@ -166,23 +172,70 @@ import { DialogComponent } from './dialog.component';
               </div>
             }
           </dl>
+          @for (stage of countStages(r); track stage.key) {
+            <!-- The drawer as it was counted, note by note (V5). -->
+            <section class="counted" [attr.data-testid]="'pos-report-count-' + stage.key">
+              <h4>{{ stage.titleKey | translate }}</h4>
+              <ul>
+                @for (line of stage.lines; track line.form + line.value) {
+                  <li>
+                    <span class="num">{{ line.quantity }} × {{ line.value | vxMoney: till.currency() }}</span>
+                    <span class="num">{{ line.quantity * line.value | vxMoney: till.currency() }}</span>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
           @if (!closedReport()) {
             @if (mayClose()) {
-              <label class="field">
-                {{ 'pos.counted_cash' | translate }}
-                <input
-                  class="count num"
-                  cdkFocusInitial
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  inputmode="decimal"
-                  [value]="counted() ?? ''"
-                  (input)="setCounted($event)"
-                  (keydown.enter)="close()"
-                  data-testid="pos-counted-cash"
-                />
-              </label>
+              @if (countable()) {
+                <!-- The drawer counted note by note (V5): required by the company, or the cashier's choice. -->
+                <div class="mode" role="group" [attr.aria-label]="'pos.cash_count.mode' | translate">
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-primary]="byDenomination()"
+                    [attr.aria-pressed]="byDenomination()"
+                    (click)="setByDenomination(true)"
+                    data-testid="pos-count-by-denomination"
+                  >
+                    {{ 'pos.cash_count.by_denomination' | translate }}
+                  </button>
+                  @if (!countRequired()) {
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [class.btn-primary]="!byDenomination()"
+                      [attr.aria-pressed]="!byDenomination()"
+                      (click)="setByDenomination(false)"
+                      data-testid="pos-count-by-total"
+                    >
+                      {{ 'pos.cash_count.by_total' | translate }}
+                    </button>
+                  } @else {
+                    <span class="field-hint">{{ 'pos.cash_count.required_hint' | translate }}</span>
+                  }
+                </div>
+              }
+              @if (byDenomination()) {
+                <pos-cash-count [currency]="till.currency()" (changed)="setCount($event)" />
+              } @else {
+                <label class="field">
+                  {{ 'pos.counted_cash' | translate }}
+                  <input
+                    class="count num"
+                    cdkFocusInitial
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputmode="decimal"
+                    [value]="counted() ?? ''"
+                    (input)="setCounted($event)"
+                    (keydown.enter)="close()"
+                    data-testid="pos-counted-cash"
+                  />
+                </label>
+              }
               @if (variance() !== null) {
                 <p
                   class="variance"
@@ -351,6 +404,30 @@ import { DialogComponent } from './dialog.component';
       .alert {
         margin: 0;
       }
+      .mode {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .counted h4 {
+        margin: 0 0 6px;
+        font-size: 0.85rem;
+        color: var(--pos-muted);
+      }
+      .counted ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+        gap: 4px 16px;
+      }
+      .counted li {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
       @media (max-width: 720px) {
         .stats {
           grid-template-columns: repeat(2, 1fr);
@@ -379,7 +456,17 @@ export class ShiftDialogComponent {
 
   protected readonly loading = signal(true);
   protected readonly report = signal<ShiftReport | null>(null);
+  /** Why there is no report to show. */
+  protected readonly unavailable = signal<string | null>(null);
   protected readonly counted = signal<number | null>(null);
+  /** The count note by note, when the drawer is counted that way (V5). */
+  protected readonly countLines = signal<CashCountLine[]>([]);
+  /** The company's currency has notes and coins to count. */
+  protected readonly countable = computed(() => cashDenominationsOf(this.till.currency()).length > 0);
+  /** The company requires the count note by note; the server refuses a total alone. */
+  protected readonly countRequired = computed(() => this.countable() && this.till.context()?.requireCashCountByDenomination === true);
+  private readonly countChoice = signal<boolean | null>(null);
+  protected readonly byDenomination = computed(() => this.countRequired() || (this.countable() && this.countChoice() === true));
   protected readonly notes = signal('');
   /** A matching count needs no words; a variance needs a reason, as the server requires. */
   protected readonly explained = computed(() => this.variance() === 0 || this.notes().trim().length >= 3);
@@ -409,7 +496,35 @@ export class ShiftDialogComponent {
       this.loading.set(false);
       return;
     }
+    // Another cashier's takings are a supervisor's to read; the server refuses them as well (V5).
+    if (!this.till.shiftIsMine()) {
+      this.loading.set(false);
+      this.unavailable.set('pos.shift_belongs_to_another_cashier');
+      return;
+    }
     this.load(shift.id);
+  }
+
+  protected setByDenomination(on: boolean): void {
+    this.countChoice.set(on);
+    this.counted.set(null);
+    this.countLines.set([]);
+  }
+
+  /** The counter's total is the counted cash; a count of nothing is no count yet. */
+  protected setCount(count: CashCount): void {
+    this.countLines.set(count.lines);
+    this.counted.set(count.lines.length ? count.total : null);
+  }
+
+  /** The counts the report shows: the float handed over and the cash-up, those that were made. */
+  protected countStages(report: ShiftReport): Array<{ key: string; titleKey: string; lines: CashCountLine[] }> {
+    const counts = report.cashCounts;
+    if (!counts) return [];
+    return [
+      { key: 'opening', titleKey: 'pos.report.count_opening', lines: counts.opening },
+      { key: 'closing', titleKey: 'pos.report.count_closing', lines: counts.closing },
+    ].filter((stage) => stage.lines.length > 0);
   }
 
   protected setCounted(event: Event): void {
@@ -422,7 +537,8 @@ export class ShiftDialogComponent {
     const shiftId = this.report()?.shift.id;
     if (counted === null || this.closing() || !shiftId || !this.explained()) return;
     this.closing.set(true);
-    this.till.closeShift(round2(counted), this.variance() === 0 ? undefined : this.notes().trim()).subscribe({
+    const lines = this.byDenomination() ? this.countLines() : undefined;
+    this.till.closeShift(round2(counted), this.variance() === 0 ? undefined : this.notes().trim(), lines).subscribe({
       next: () => {
         this.closing.set(false);
         // The Z report: the closed shift, with its counted cash and variance.
@@ -446,7 +562,9 @@ export class ShiftDialogComponent {
       },
       error: (err) => {
         this.loading.set(false);
-        this.toast.error(this.till.errorKey(err, 'pos.report.error'));
+        const key = this.till.errorKey(err, 'pos.report.error');
+        this.unavailable.set(key);
+        this.toast.error(key);
       },
     });
   }

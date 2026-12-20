@@ -66,7 +66,7 @@ export class PosController {
   @Get('shifts/active')
   @HasPermission(PERMISSIONS.POS_VIEW)
   activeShift(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.pos.getActiveShift(user.organizationId, terminalId ?? 'main');
+    return this.pos.activeShiftFor(user.organizationId, terminalId ?? 'main', user);
   }
 
   @Post('shifts')
@@ -91,7 +91,7 @@ export class PosController {
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosShift)
   shiftReport(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.pos.shiftReport(user.organizationId, id);
+    return this.pos.shiftReport(user.organizationId, id, user);
   }
 
   /** The comprobantes this terminal keeps for the sales it may ring offline. */
@@ -141,7 +141,7 @@ export class PosController {
   ) {
     // A return is rung on a later shift than its sale: the till finds the ticket by the
     // comprobante printed on it (audit 2026-12-10, #18).
-    return this.pos.listSales(user.organizationId, shiftId || undefined, { branchId, actorUserId: user.id, fiscalNumber });
+    return this.pos.listSales(user.organizationId, shiftId || undefined, { branchId, actorUserId: user.id, fiscalNumber, actor: user });
   }
 
   @Get('sales/:id')
@@ -150,6 +150,7 @@ export class PosController {
   async getSale(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     // A reprint carries the e-CF's verification as it stands now: sealed, and the contingency
     // legend gone once the DGII has the document.
+    await this.pos.assertMaySeeSale(user.organizationId, { saleId: id }, user);
     return this.pos.withFiscalStamp(user.organizationId, await this.pos.getSale(user.organizationId, id));
   }
 
@@ -190,7 +191,8 @@ export class PosController {
   @Get('sales/:id/rejection')
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosSale)
-  saleRejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+  async saleRejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.pos.assertMaySeeSale(user.organizationId, { saleId: id }, user);
     return this.rejections.state(user.organizationId, { posSaleId: id });
   }
 
@@ -211,7 +213,8 @@ export class PosController {
   @Get('returns/:id/rejection')
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosSaleReturn)
-  returnRejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+  async returnRejection(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.pos.assertMaySeeSale(user.organizationId, { returnId: id }, user);
     return this.rejections.state(user.organizationId, { posSaleReturnId: id });
   }
 
@@ -232,7 +235,8 @@ export class PosController {
   @Get('sales/:id/returns')
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosSale)
-  listReturns(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+  async listReturns(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.pos.assertMaySeeSale(user.organizationId, { saleId: id }, user);
     return this.returns.listReturns(user.organizationId, id);
   }
 }

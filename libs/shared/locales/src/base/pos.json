@@ -54,6 +54,96 @@
     "en": "Cancel",
     "pt": "Cancelar"
   },
+  "pos.cash_count.by_denomination": {
+    "es": "Contar billetes y monedas",
+    "en": "Count notes and coins",
+    "pt": "Contar notas e moedas"
+  },
+  "pos.cash_count.by_total": {
+    "es": "Escribir solo el total",
+    "en": "Type the total only",
+    "pt": "Digitar só o total"
+  },
+  "pos.cash_count.coins": {
+    "es": "Monedas",
+    "en": "Coins",
+    "pt": "Moedas"
+  },
+  "pos.cash_count.count_float": {
+    "es": "Contar el fondo",
+    "en": "Count the float",
+    "pt": "Contar o fundo"
+  },
+  "pos.cash_count.edit_count": {
+    "es": "Corregir el conteo",
+    "en": "Correct the count",
+    "pt": "Corrigir a contagem"
+  },
+  "pos.cash_count.invalid_quantity": {
+    "es": "La cantidad de {{value}} debe ser un número entero, de 0 en adelante.",
+    "en": "The quantity of {{value}} must be a whole number, 0 or more.",
+    "pt": "A quantidade de {{value}} deve ser um número inteiro, de 0 em diante."
+  },
+  "pos.cash_count.mode": {
+    "es": "Cómo contar el efectivo",
+    "en": "How to count the cash",
+    "pt": "Como contar o dinheiro"
+  },
+  "pos.cash_count.notes": {
+    "es": "Billetes",
+    "en": "Notes",
+    "pt": "Notas"
+  },
+  "pos.cash_count.opening_hint": {
+    "es": "Cuenta lo que recibes en la gaveta: cuántos billetes y monedas hay de cada valor.",
+    "en": "Count what you receive in the drawer: how many notes and coins of each value.",
+    "pt": "Conte o que você recebe na gaveta: quantas notas e moedas há de cada valor."
+  },
+  "pos.cash_count.opening_title": {
+    "es": "Fondo de caja por denominación",
+    "en": "Opening float by denomination",
+    "pt": "Fundo de caixa por denominação"
+  },
+  "pos.cash_count.quantity_of": {
+    "es": "Cantidad de {{value}}",
+    "en": "Quantity of {{value}}",
+    "pt": "Quantidade de {{value}}"
+  },
+  "pos.cash_count.repeated_denomination": {
+    "es": "{{value}} aparece dos veces en el conteo: cuéntalo en una sola línea.",
+    "en": "{{value}} appears twice in the count: count it on one line.",
+    "pt": "{{value}} aparece duas vezes na contagem: conte-o em uma só linha."
+  },
+  "pos.cash_count.required": {
+    "es": "La empresa pide contar la caja billete por billete y moneda por moneda: cuenta el efectivo por denominación.",
+    "en": "The company requires the drawer counted note by note and coin by coin: count the cash by denomination.",
+    "pt": "A empresa exige contar o caixa nota por nota e moeda por moeda: conte o dinheiro por denominação."
+  },
+  "pos.cash_count.required_hint": {
+    "es": "La empresa pide contar la caja billete por billete y moneda por moneda.",
+    "en": "The company requires the drawer counted note by note and coin by coin.",
+    "pt": "A empresa exige contar o caixa nota por nota e moeda por moeda."
+  },
+  "pos.cash_count.total": {
+    "es": "Total contado",
+    "en": "Total counted",
+    "pt": "Total contado"
+  },
+  "pos.cash_count.total_mismatch": {
+    "es": "El conteo suma {{counted}}, pero el total indicado es {{stated}}: revisa el conteo.",
+    "en": "The count adds up to {{counted}}, but the stated total is {{stated}}: check the count.",
+    "pt": "A contagem soma {{counted}}, mas o total informado é {{stated}}: revise a contagem."
+  },
+  "pos.cash_count.unknown_denomination": {
+    "es": "{{value}} no es un billete ni una moneda de la moneda de la empresa.",
+    "en": "{{value}} is not a note or coin of the company's currency.",
+    "pt": "{{value}} não é uma nota nem uma moeda da moeda da empresa."
+  },
+  "pos.cash_count.use_count": {
+    "es": "Usar este conteo",
+    "en": "Use this count",
+    "pt": "Usar esta contagem"
+  },
   "pos.cash_variance_account_missing": {
     "es": "No se puede cerrar el turno: la diferencia de caja no tiene dónde contabilizarse. Configura las cuentas de caja y de faltantes y sobrantes de caja en Ajustes › Cuentas predeterminadas.",
     "en": "The shift cannot be closed: the cash difference has nowhere to be posted. Set the cash account and the cash over and short account in Settings › Default accounts.",
@@ -869,6 +959,16 @@
     "en": "Closed: {{when}}",
     "pt": "Fechado: {{when}}"
   },
+  "pos.report.count_closing": {
+    "es": "Conteo al cerrar",
+    "en": "Count at closing",
+    "pt": "Contagem no fechamento"
+  },
+  "pos.report.count_opening": {
+    "es": "Fondo contado al abrir",
+    "en": "Float counted at opening",
+    "pt": "Fundo contado na abertura"
+  },
   "pos.report.discounts": {
     "es": "Descuentos ({{count}})",
     "en": "Discounts ({{count}})",
@@ -1134,6 +1234,11 @@
     "en": "That sale is already voided.",
     "pt": "Essa venda já está anulada."
   },
+  "pos.sale_belongs_to_another_cashier": {
+    "es": "Esta venta es de otro cajero: la ven quien la cobró, el cajero de su turno y un supervisor.",
+    "en": "This sale belongs to another cashier: it is seen by whoever rang it, the cashier of its shift and a supervisor.",
+    "pt": "Esta venda é de outro operador: quem a vê é quem a registrou, o operador do turno e um supervisor."
+  },
   "pos.sale_completed": {
     "es": "Venta registrada.",
     "en": "Sale recorded.",
@@ -1333,6 +1438,11 @@
     "en": "We could not find that shift.",
     "es": "No encontramos el turno.",
     "pt": "Não encontrámos esse turno."
+  },
+  "pos.shift_open_by_another": {
+    "es": "Turno abierto por otro cajero",
+    "en": "Shift open by another cashier",
+    "pt": "Turno aberto por outro operador"
   },
   "pos.shift_open_summary": {
     "es": "Turno abierto · {{count}} ventas · {{amount}}",

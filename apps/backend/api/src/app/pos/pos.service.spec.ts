@@ -53,7 +53,7 @@ describe('PosService', () => {
   type TillOrganization = { id: string; country: string | null; taxId: string | null; taxpayerKind?: string; legalName?: string; fiscalProfile?: Record<string, string> };
 
   const makeService = (
-    overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization; submissions?: any; signing?: any; contingencies?: any; offlineNumbers?: any; received?: any; varianceThreshold?: number | null; discountLimitBps?: number } = {},
+    overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization; submissions?: any; signing?: any; contingencies?: any; offlineNumbers?: any; received?: any; varianceThreshold?: number | null; discountLimitBps?: number; requireCount?: boolean; saleOwners?: { cashier: string | null; owner: string | null } | null } = {},
   ) => {
     const shift = overrides.activeShift ?? null;
     const shiftsRepo: any = {
@@ -71,7 +71,10 @@ describe('PosService', () => {
     };
     const manager: any = {
       create: jest.fn((_e, v) => ({ id: 'sale-1', ...v })),
-      save: jest.fn(async (_e, v) => v),
+      save: jest.fn(async (_e, v) => ({ id: 'shift-1', ...v })),
+      // The drawer's count, note by note (V5).
+      insert: jest.fn(async () => undefined),
+      find: jest.fn(async () => []),
       findOne: jest.fn(async (entity: { name?: string }, options: { where: { id?: string; organizationId?: string } }) => {
         // The company's settings: the books' currency, which every sale is stated in, and its till
         // policy, what a cashier may close (INV-03) and discount (INV-04) without a supervisor. Told
@@ -82,6 +85,7 @@ describe('PosService', () => {
             baseCurrency: 'DOP',
             posCashVarianceApprovalThreshold: overrides.varianceThreshold ?? null,
             posCashierDiscountLimitBps: overrides.discountLimitBps ?? 0,
+            posRequireCashCountByDenomination: overrides.requireCount ?? false,
           };
         }
         const id = options.where.id ?? '';
@@ -95,6 +99,8 @@ describe('PosService', () => {
       // Reads outside a sale (the till's context) go through the same manager.
       manager,
       transaction: jest.fn(async (cb) => cb(manager)),
+      // Whose a sale is: who rang it and whose shift it was on (V5).
+      query: jest.fn(async () => (overrides.saleOwners === null ? [] : [overrides.saleOwners ?? { cashier: 'cashier-1', owner: 'cashier-1' }])),
       // The tenant-scoped connection the e-CF is sent on, after the sale commits.
       createQueryRunner: jest.fn(() => ({ connect: jest.fn(), query: jest.fn(), release: jest.fn() })),
       createEntityManager: jest.fn(() => manager),
@@ -834,6 +840,98 @@ describe('PosService', () => {
       await expect(balanced.service.closeShift('org-1', 's1', { closingBalance: 350 }, cashier)).resolves.toMatchObject({
         closingVariance: 0,
       });
+    });
+  });
+
+  /**
+   * Doc 15, V5: the drawer counted note by note and coin by coin, kept with the shift, and a
+   * cashier who sees only their own shift.
+   */
+  describe('the drawer counted by denomination (V5)', () => {
+    const count = (...lines: Array<[number, 'NOTE' | 'COIN', number]>) => lines.map(([value, form, quantity]) => ({ value, form, quantity }));
+
+    it('keeps the closing count in the close\'s transaction, lines of zero dropped, largest first', async () => {
+      const { service, manager } = makeService({ activeShift: openShift({ cashSalesTotal: 250 }) });
+      await service.closeShift('org-1', 's1', { closingBalance: 350, closingCount: count([25, 'COIN', 2], [100, 'NOTE', 3], [50, 'NOTE', 0]) }, cashier);
+      expect(manager.insert).toHaveBeenCalledWith(expect.anything(), [
+        expect.objectContaining({ organizationId: 'org-1', shiftId: 's1', stage: 'CLOSING', form: 'NOTE', denomination: 100, quantity: 3, countedBy: 'cashier-1' }),
+        expect.objectContaining({ stage: 'CLOSING', form: 'COIN', denomination: 25, quantity: 2 }),
+      ]);
+    });
+
+    it('refuses a count that does not add up to the total, and closes nothing', async () => {
+      const { service, manager, posting } = makeService({ activeShift: openShift({ cashSalesTotal: 250 }) });
+      await expect(
+        service.closeShift('org-1', 's1', { closingBalance: 350, closingCount: count([100, 'NOTE', 3]) }, cashier),
+      ).rejects.toMatchObject({ messageKey: 'pos.cash_count.total_mismatch', params: { counted: 300, stated: 350 } });
+      expect(posting.postCashVariance).not.toHaveBeenCalled();
+      expect(manager.insert).not.toHaveBeenCalled();
+    });
+
+    it('refuses a note the currency does not have, or one counted twice', async () => {
+      const { service } = makeService({ activeShift: openShift({ cashSalesTotal: 250 }) });
+      await expect(
+        service.closeShift('org-1', 's1', { closingBalance: 300, closingCount: count([300, 'NOTE', 1]) }, cashier),
+      ).rejects.toMatchObject({ messageKey: 'pos.cash_count.unknown_denomination', params: { value: 300 } });
+      await expect(
+        service.closeShift('org-1', 's1', { closingBalance: 300, closingCount: count([100, 'NOTE', 1], [100, 'NOTE', 2]) }, cashier),
+      ).rejects.toMatchObject({ messageKey: 'pos.cash_count.repeated_denomination' });
+    });
+
+    it('when the company requires it, a total alone is refused at closing and at opening', async () => {
+      const closing = makeService({ activeShift: openShift({ cashSalesTotal: 250 }), requireCount: true });
+      await expect(closing.service.closeShift('org-1', 's1', { closingBalance: 350 }, cashier)).rejects.toMatchObject({
+        messageKey: 'pos.cash_count.required',
+      });
+      const opening = makeService({ requireCount: true });
+      await expect(opening.service.openShift('org-1', 'cashier-1', { terminalId: 'main', openingBalance: 500 })).rejects.toMatchObject({
+        messageKey: 'pos.cash_count.required',
+      });
+      const counted = makeService({ requireCount: true });
+      await expect(
+        counted.service.openShift('org-1', 'cashier-1', { terminalId: 'main', openingBalance: 500, openingCount: count([200, 'NOTE', 2], [100, 'NOTE', 1]) }),
+      ).resolves.toMatchObject({ openingBalance: 500 });
+      expect(counted.manager.insert).toHaveBeenCalledWith(expect.anything(), [
+        expect.objectContaining({ stage: 'OPENING', denomination: 200, quantity: 2, countedBy: 'cashier-1' }),
+        expect.objectContaining({ stage: 'OPENING', denomination: 100, quantity: 1 }),
+      ]);
+    });
+
+    it('opens with a float whose count does not add up: refused, and no shift is saved', async () => {
+      const { service, manager } = makeService();
+      await expect(
+        service.openShift('org-1', 'cashier-1', { terminalId: 'main', openingBalance: 500, openingCount: count([200, 'NOTE', 1]) }),
+      ).rejects.toMatchObject({ messageKey: 'pos.cash_count.total_mismatch' });
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a cashier sees their own shift, not another\'s (V5)', () => {
+    it('the terminal\'s open shift shows another cashier only whose it is, none of its money', async () => {
+      const { service } = makeService({ activeShift: openShift({ userId: 'someone-else', cashSalesTotal: 250, salesTotal: 400 }) });
+      const seen = await service.activeShiftFor('org-1', 'main', cashier);
+      expect(seen).toMatchObject({ id: 's1', userId: 'someone-else', status: PosShiftStatus.OPEN });
+      expect(seen).not.toHaveProperty('cashSalesTotal');
+      expect(seen).not.toHaveProperty('openingBalance');
+      expect(await service.activeShiftFor('org-1', 'main', supervisor)).toHaveProperty('cashSalesTotal', 250);
+    });
+
+    it('the report of another cashier\'s shift is a supervisor\'s', async () => {
+      const { service } = makeService({ activeShift: openShift({ userId: 'someone-else' }) });
+      await expect(service.shiftReport('org-1', 's1', cashier)).rejects.toMatchObject({ messageKey: 'pos.shift_belongs_to_another_cashier' });
+      const own = makeService({ activeShift: openShift() });
+      own.salesRepo.find.mockResolvedValue([]);
+      await expect(own.service.shiftReport('org-1', 's1', cashier)).resolves.toMatchObject({ cashCounts: { opening: [], closing: [] } });
+    });
+
+    it('a sale is seen by who rang it, by its shift\'s cashier and by a supervisor', async () => {
+      const foreign = makeService({ saleOwners: { cashier: 'someone-else', owner: 'someone-else' } });
+      await expect(foreign.service.assertMaySeeSale('org-1', { saleId: 'sale-1' }, cashier)).rejects.toMatchObject({
+        messageKey: 'pos.sale_belongs_to_another_cashier',
+      });
+      await expect(foreign.service.assertMaySeeSale('org-1', { saleId: 'sale-1' }, supervisor)).resolves.toBeUndefined();
+      const onMyShift = makeService({ saleOwners: { cashier: 'someone-else', owner: 'cashier-1' } });
+      await expect(onMyShift.service.assertMaySeeSale('org-1', { returnId: 'ret-1' }, cashier)).resolves.toBeUndefined();
     });
   });
 

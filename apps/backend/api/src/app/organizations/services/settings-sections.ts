@@ -183,6 +183,7 @@ export const SETTINGS_SECTIONS = {
     fields: {
       posCashVarianceApprovalThreshold: optionalIntField(0, 1_000_000_000),
       posCashierDiscountLimitBps: intField(0, 10_000),
+      posRequireCashCountByDenomination: booleanField(),
     },
   },
   inventory: {

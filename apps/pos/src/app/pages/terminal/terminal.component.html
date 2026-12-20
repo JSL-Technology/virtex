@@ -28,15 +28,20 @@
           data-testid="pos-shift-chip"
         >
           <span class="dot dot--open" aria-hidden="true"></span>
-          {{
-            'pos.shift_open_summary'
-              | translate
-                : {
-                    count: till.shift()!.salesCount,
-                    amount:
-                      (till.shift()!.salesTotal | vxMoney: till.currency()),
-                  }
-          }}
+          @if (till.shiftIsMine()) {
+            {{
+              'pos.shift_open_summary'
+                | translate
+                  : {
+                      count: till.shift()!.salesCount,
+                      amount:
+                        (till.shift()!.salesTotal | vxMoney: till.currency()),
+                    }
+            }}
+          } @else {
+            <!-- Another cashier's shift: whose it is, none of its takings (V5). -->
+            {{ 'pos.shift_open_by_another' | translate }}
+          }
         </button>
         @if (till.shiftBranchName(); as branch) {
           <span class="chip">{{ branch }}</span>

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   output,
   signal,
@@ -26,6 +27,9 @@ import { lineDiscount, lineTotal } from '../../../domain/cart';
 import { TillStore } from '../../../state/till.store';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import type { DiscountTarget } from './discount-dialog.component';
+import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
+import type { CashCount } from './cash-count.component';
+import { OpeningCountDialogComponent } from './opening-count-dialog.component';
 
 /**
  * The open ticket: who it is for, what is on it, what it comes to — and, while the till has no
@@ -36,7 +40,7 @@ import type { DiscountTarget } from './discount-dialog.component';
 @Component({
   selector: 'pos-ticket-panel',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
+  imports: [FormsModule, ...VX_FORM_A11Y, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, OpeningCountDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="head">
@@ -334,10 +338,22 @@ import type { DiscountTarget } from './discount-dialog.component';
                 step="0.01"
                 inputmode="decimal"
                 [(ngModel)]="openingFloat"
+                [readonly]="openingCount().length > 0 || countRequired()"
                 required
                 data-testid="pos-opening-float"
               />
             </label>
+            @if (countable()) {
+              <!-- The float counted note by note (V5): required by the company, or the cashier's choice. -->
+              <button
+                type="button"
+                class="btn btn-sm open-shift__count"
+                (click)="countingFloat.set(true)"
+                data-testid="pos-count-float"
+              >
+                {{ (openingCount().length ? 'pos.cash_count.edit_count' : 'pos.cash_count.count_float') | translate }}
+              </button>
+            }
             @if (till.branches().length > 1) {
               <label class="field">
                 {{ 'pos.branch' | translate }}
@@ -360,6 +376,9 @@ import type { DiscountTarget } from './discount-dialog.component';
               </label>
             }
           </div>
+          @if (countRequired() && !openingCount().length) {
+            <p class="field-hint">{{ 'pos.cash_count.required_hint' | translate }}</p>
+          }
           @if (!auth.canOperate()) {
             <p class="alert alert-info">{{ 'pos.view_only' | translate }}</p>
           }
@@ -418,6 +437,13 @@ import type { DiscountTarget } from './discount-dialog.component';
         </div>
       }
     </footer>
+    @if (countingFloat()) {
+      <pos-opening-count-dialog
+        [initial]="openingCount()"
+        (confirmed)="useOpeningCount($event)"
+        (closed)="countingFloat.set(false)"
+      />
+    }
   `,
   styles: [
     `
@@ -698,6 +724,18 @@ export class TicketPanelComponent {
 
   protected openingFloat: number | null = 0;
   protected readonly opening = signal(false);
+  /** The float counted note by note, when it was (V5). */
+  protected readonly openingCount = signal<CashCountLine[]>([]);
+  protected readonly countingFloat = signal(false);
+  protected readonly countable = computed(() => cashDenominationsOf(this.till.currency()).length > 0);
+  /** The company requires the float counted note by note; the server refuses a total alone. */
+  protected readonly countRequired = computed(() => this.countable() && this.till.context()?.requireCashCountByDenomination === true);
+
+  protected useOpeningCount(count: CashCount): void {
+    this.openingCount.set(count.lines);
+    this.openingFloat = count.total;
+    this.countingFloat.set(false);
+  }
 
   protected total = lineTotal;
   /** The line's own discount; its share of the ticket's shows in the totals. */
@@ -705,6 +743,7 @@ export class TicketPanelComponent {
 
   protected validFloat(): boolean {
     const value = Number(this.openingFloat);
+    if (this.countRequired() && !this.openingCount().length) return false;
     return this.openingFloat !== null && Number.isFinite(value) && value >= 0;
   }
 
@@ -712,9 +751,12 @@ export class TicketPanelComponent {
     if (this.opening() || !this.validFloat()) return;
     this.opening.set(true);
     this.till
-      .openShift(Math.round(Number(this.openingFloat) * 100) / 100)
+      .openShift(Math.round(Number(this.openingFloat) * 100) / 100, this.openingCount())
       .subscribe({
-        next: () => this.opening.set(false),
+        next: () => {
+          this.opening.set(false);
+          this.openingCount.set([]);
+        },
         error: () => this.opening.set(false),
       });
   }

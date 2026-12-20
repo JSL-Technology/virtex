@@ -289,6 +289,14 @@ export class OrganizationSettings {
   @Column({ name: 'pos_cashier_discount_limit_bps', type: 'int', default: 0 })
   posCashierDiscountLimitBps!: number;
 
+  /**
+   * Whether the till's drawer is counted note by note and coin by coin, at opening and at closing
+   * (doc 15, V5). False, the default: a total is enough, and a cashier may still count by
+   * denomination. A currency with no list of denominations is counted by its total whatever this says.
+   */
+  @Column({ name: 'pos_require_cash_count_by_denomination', type: 'boolean', default: false })
+  posRequireCashCountByDenomination!: boolean;
+
   /** Exchange differences realised on settlement (`AccountRole.FOREX_GAIN_LOSS`). */
   @Column({ name: 'default_forex_gain_loss_account_id', type: 'uuid', nullable: true })
   defaultForexGainLossAccountId: string | null = null;

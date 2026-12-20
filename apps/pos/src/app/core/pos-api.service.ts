@@ -1,5 +1,6 @@
 import type { OfflineHolding } from '../domain/offline-sale';
 import { Injectable, inject } from '@angular/core';
+import { CashCountLine } from '@virtex/shared/types';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -69,6 +70,8 @@ export interface PosContext {
    * no discounts, and the till offers none (audit 2026-11-07, INV-04).
    */
   cashierDiscountLimitBps?: number;
+  /** Whether the drawer is counted note by note at opening and closing (V5; absent: an older server). */
+  requireCashCountByDenomination?: boolean;
 }
 
 export interface MyBranches {
@@ -277,6 +280,8 @@ export interface ShiftReport {
     quantity: number;
     total: number;
   }>;
+  /** The drawer counted note by note at opening and closing (V5; absent from an older server). */
+  cashCounts?: { opening: CashCountLine[]; closing: CashCountLine[] };
 }
 
 /**
@@ -318,18 +323,21 @@ export class PosApiService {
     terminalId: string,
     openingBalance: number,
     branchId?: string | null,
+    openingCount?: CashCountLine[],
   ): Observable<PosShift> {
     return this.http.post<PosShift>(`${this.api}/shifts`, {
       terminalId,
       openingBalance,
       ...(branchId ? { branchId } : {}),
+      ...(openingCount?.length ? { openingCount } : {}),
     });
   }
 
-  closeShift(shiftId: string, closingBalance: number, closingNotes?: string): Observable<PosShift> {
+  closeShift(shiftId: string, closingBalance: number, closingNotes?: string, closingCount?: CashCountLine[]): Observable<PosShift> {
     return this.http.post<PosShift>(`${this.api}/shifts/${shiftId}/close`, {
       closingBalance,
       ...(closingNotes ? { closingNotes } : {}),
+      ...(closingCount?.length ? { closingCount } : {}),
     });
   }
 

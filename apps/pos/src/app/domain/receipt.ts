@@ -360,6 +360,15 @@ export function shiftReportHtml(
       ? `<tr class="big"><td>${escapeHtml(f.t('pos.report.variance'))}</td><td class="r">${escapeHtml(f.money(shift.closingVariance))}</td></tr>`
       : '',
     `</table>`,
+    // The drawer as it was counted, note by note, at opening and at closing (V5).
+    ...(['opening', 'closing'] as const).map((stage) => {
+      const lines = report.cashCounts?.[stage] ?? [];
+      if (!lines.length) return '';
+      const title = f.t(stage === 'opening' ? 'pos.report.count_opening' : 'pos.report.count_closing');
+      return `<hr><p><strong>${escapeHtml(title)}</strong></p><table>${lines
+        .map((line) => row(`${line.quantity} × ${f.money(line.value)}`, f.money((Math.round(line.value * 100) * line.quantity) / 100)))
+        .join('')}</table>`;
+    }),
     report.topProducts.length
       ? `<hr><p><strong>${escapeHtml(f.t('pos.report.top_products'))}</strong></p><table>${report.topProducts
           .map((p) => row(`${p.quantity} × ${p.productName}`, f.money(p.total)))

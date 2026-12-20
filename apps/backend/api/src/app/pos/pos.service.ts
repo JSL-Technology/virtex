@@ -5,6 +5,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
+import { PosCashCountStage } from './entities/pos-shift-cash-count.entity';
+import { cashCountsOf, checkCashCount, keepCashCount, PosShiftCashCounts } from './pos-cash-counts';
 import { PosPayment, PosSale, PosSaleItem, PosSaleStatus } from './entities/pos-sale.entity';
 import { TillStockService } from './till-stock.service';
 import { PosPostingService } from './pos-posting.service';
@@ -127,6 +129,8 @@ export interface PosContext {
    * for a supervisor past it; the server decides.
    */
   cashierDiscountLimitBps: number;
+  /** Whether the drawer is counted note by note at opening and closing; the server refuses a total alone (V5). */
+  requireCashCountByDenomination: boolean;
 }
 
 /**
@@ -159,6 +163,8 @@ export interface PosShiftReport {
   expectedCash: number;
   /** The best sellers on the shift, by amount. */
   topProducts: Array<{ productId: string; productName: string; quantity: number; total: number }>;
+  /** The drawer counted note by note and coin by coin, at opening and at closing (V5); empty when counted by total. */
+  cashCounts: PosShiftCashCounts;
 }
 
 /** The largest difference, in the currency's units, still treated as the same amount. */
@@ -224,6 +230,18 @@ export class PosService {
   }
 
   /**
+   * The terminal's open shift as the asker may see it (V5): whole to the cashier who opened it and
+   * to a supervisor; to another cashier, only that it is open and whose it is, so the till can say
+   * so, and none of its money.
+   */
+  async activeShiftFor(organizationId: string, terminalId: string, actor: AuthenticatedUser): Promise<PosShift | Partial<PosShift> | null> {
+    const shift = await this.getActiveShift(organizationId, terminalId);
+    if (!shift || PosService.maySeeShift(shift, actor)) return shift;
+    const { id, terminalId: terminal, userId, branchId, status, openedAt } = shift;
+    return { id, organizationId, terminalId: terminal, userId, branchId, status, openedAt };
+  }
+
+  /**
    * Open a shift. At most one per terminal: the database enforces it with a partial unique index,
    * so two concurrent opens cannot both succeed the way two passes of a read-then-insert could.
    */
@@ -237,16 +255,30 @@ export class PosService {
       throw new ConflictError('pos.there_already_active_shift_for_this_terminal');
     }
     const branchId = await resolveDocumentBranch(this.dataSource.manager, organizationId, userId, dto.branchId);
-    const shift = this.shifts.create({
-      organizationId,
-      branchId,
-      userId,
-      terminalId: dto.terminalId,
-      openingBalance: roundAmount(dto.openingBalance),
-      status: PosShiftStatus.OPEN,
-    });
     try {
-      return await this.shifts.save(shift);
+      // The float and its count are kept together, or neither is (V5).
+      return await this.dataSource.transaction(async (manager) => {
+        const { requireCashCountByDenomination } = await organizationTillPolicy(manager, organizationId);
+        const count = checkCashCount(
+          await organizationBaseCurrency(manager, organizationId),
+          dto.openingBalance,
+          dto.openingCount,
+          requireCashCountByDenomination,
+        );
+        const shift = await manager.save(
+          PosShift,
+          manager.create(PosShift, {
+            organizationId,
+            branchId,
+            userId,
+            terminalId: dto.terminalId,
+            openingBalance: roundAmount(dto.openingBalance),
+            status: PosShiftStatus.OPEN,
+          }),
+        );
+        await keepCashCount(manager, organizationId, shift.id, PosCashCountStage.OPENING, count, userId);
+        return shift;
+      });
     } catch (error) {
       if (PosService.isUniqueViolation(error)) {
         throw new ConflictError('pos.there_already_active_shift_for_this_terminal');
@@ -273,6 +305,14 @@ export class PosService {
       PosService.assertMayActOnShift(shift, actor);
 
       const counted = roundAmount(dto.closingBalance);
+      // The count note by note, when given or required, must add up to the total (V5).
+      const till = await organizationTillPolicy(manager, organizationId);
+      const count = checkCashCount(
+        await organizationBaseCurrency(manager, organizationId),
+        counted,
+        dto.closingCount,
+        till.requireCashCountByDenomination,
+      );
       // Cash refunded for returns left the drawer (audit 2026-12-10, #18).
       const expected = roundAmount(
         sumAmounts([Number(shift.openingBalance), Number(shift.cashSalesTotal)]) - Number(shift.cashRefundsTotal ?? 0),
@@ -286,7 +326,7 @@ export class PosService {
         throw new BadRequestError('pos.variance_needs_explanation', { variance });
       }
       // Above the company's threshold, the difference is a supervisor's to accept (INV-03).
-      const { cashVarianceApprovalThreshold: threshold } = await organizationTillPolicy(manager, organizationId);
+      const threshold = till.cashVarianceApprovalThreshold;
       if (threshold !== null && Math.abs(variance) > threshold && !hasPermission(actor.permissions ?? [], [PERMISSIONS.POS_MANAGE_SHIFTS])) {
         throw new ForbiddenError('pos.variance_needs_supervisor', { variance, threshold });
       }
@@ -302,6 +342,7 @@ export class PosService {
       // shift is closed exactly when its cash is in the ledger as counted.
       await this.postingService.postCashVariance(manager, shift, variance, await organizationToday(manager, organizationId), actor.id);
       const saved = await manager.save(PosShift, shift);
+      await keepCashCount(manager, organizationId, shift.id, PosCashCountStage.CLOSING, count, actor.id);
 
       if (shift.closingVariance !== 0) {
         this.logger.warn(
@@ -830,7 +871,7 @@ export class PosService {
       creditNoteTaxRefundWindowDays: marketFor(country).taxes.creditNoteTaxRefundWindowDays?.days ?? null,
       buyerTaxIdAccepted: tillReceiptPolicyOf(country).taxpayerTypes.length > 0,
       fiscalReceipt: await this.fiscalReceiptReadiness(manager, organizationId, identity),
-      cashierDiscountLimitBps: (await organizationTillPolicy(manager, organizationId)).cashierDiscountLimitBps,
+      ...(await PosService.tillRules(manager, organizationId)),
     };
   }
 
@@ -847,15 +888,20 @@ export class PosService {
    * Computed from the sales themselves rather than from the shift's running totals, so the report
    * breaks the takings down (by tender, by product) and is its own cross-check of those totals.
    */
-  async shiftReport(organizationId: string, shiftId: string): Promise<PosShiftReport> {
+  async shiftReport(organizationId: string, shiftId: string, actor?: AuthenticatedUser): Promise<PosShiftReport> {
     const shift = await this.shifts.findOne({ where: { id: shiftId, organizationId } });
     if (!shift) throw new NotFoundError('pos.shift_not_found');
-    const sales = await this.sales.find({ where: { organizationId, shiftId } });
-    return PosService.buildReport(shift, sales);
+    // A cashier reads the report of their own shift; another's is a supervisor's (V5).
+    if (actor) PosService.assertMaySeeShift(shift, actor);
+    const [sales, cashCounts] = await Promise.all([
+      this.sales.find({ where: { organizationId, shiftId } }),
+      cashCountsOf(this.dataSource.manager, organizationId, shiftId),
+    ]);
+    return { ...PosService.buildReport(shift, sales), cashCounts };
   }
 
   /** The report's arithmetic, apart from the database so it can be checked on its own. */
-  static buildReport(shift: PosShift, sales: PosSale[]): PosShiftReport {
+  static buildReport(shift: PosShift, sales: PosSale[]): Omit<PosShiftReport, 'cashCounts'> {
     const standing = sales.filter((sale) => sale.status === PosSaleStatus.PAID);
     const voided = sales.filter((sale) => sale.status === PosSaleStatus.CANCELLED);
     const byMethod: Record<TenderMethod, number> = { cash: 0, card: 0, transfer: 0, other: 0 };
@@ -1029,11 +1075,19 @@ export class PosService {
   async listSales(
     organizationId: string,
     shiftId?: string,
-    options: { branchId?: string; actorUserId?: string; fiscalNumber?: string } = {},
+    options: { branchId?: string; actorUserId?: string; fiscalNumber?: string; actor?: AuthenticatedUser } = {},
   ): Promise<Array<PosSale & { fiscalStatus: FiscalSubmissionStatus | null }>> {
     const query = this.sales
       .createQueryBuilder('sale')
       .where('sale.organizationId = :organizationId', { organizationId });
+    // A cashier lists the sales they rang and those of their own shifts; the rest are a
+    // supervisor's (V5).
+    if (options.actor && !PosService.supervises(options.actor)) {
+      query.andWhere(
+        `(sale.cashierId = :viewer OR sale.shiftId IN (SELECT s."id" FROM "pos_shifts" s WHERE s."organization_id" = :organizationId AND s."userId" = :viewer))`,
+        { viewer: options.actor.id },
+      );
+    }
     if (options.fiscalNumber !== undefined) {
       // Exact match on the printed comprobante (B02…, E32…): any shift, at most one sale.
       const fiscalNumber = options.fiscalNumber.trim().toUpperCase();
@@ -1096,10 +1150,55 @@ export class PosService {
   /**
    * A shift is its cashier's. Somebody else may ring on it or close it only as a supervisor.
    */
+  /** What the till enforces itself, as the company set it: the discount limit and the drawer count (V5). */
+  private static async tillRules(manager: EntityManager, organizationId: string) {
+    const { cashierDiscountLimitBps, requireCashCountByDenomination } = await organizationTillPolicy(manager, organizationId);
+    return { cashierDiscountLimitBps, requireCashCountByDenomination };
+  }
+
   private static assertMayActOnShift(shift: PosShift, actor: AuthenticatedUser): void {
     if (shift.userId === actor.id) return;
     if (hasPermission(actor.permissions ?? [], [PERMISSIONS.POS_MANAGE_SHIFTS])) return;
     throw new ForbiddenError('pos.shift_belongs_to_another_cashier');
+  }
+
+  /** Whether the actor sees all of a shift: its cashier, or a supervisor (V5). */
+  static maySeeShift(shift: Pick<PosShift, 'userId'>, actor: AuthenticatedUser): boolean {
+    return shift.userId === actor.id || PosService.supervises(actor);
+  }
+
+  private static supervises(actor: AuthenticatedUser): boolean {
+    return hasPermission(actor.permissions ?? [], [PERMISSIONS.POS_MANAGE_SHIFTS]);
+  }
+
+  /** A cashier reads their own shift; another cashier's takings and count are a supervisor's (V5). */
+  private static assertMaySeeShift(shift: PosShift, actor: AuthenticatedUser): void {
+    if (!PosService.maySeeShift(shift, actor)) throw new ForbiddenError('pos.shift_belongs_to_another_cashier');
+  }
+
+  /**
+   * A sale, or a return of one, is seen by the cashier of the shift it was rung on, by whoever rang
+   * it, and by a supervisor (V5). A sale on no shift (an offline hand-over before one was known) is
+   * its cashier's.
+   */
+  async assertMaySeeSale(
+    organizationId: string,
+    target: { saleId: string } | { returnId: string },
+    actor: AuthenticatedUser,
+  ): Promise<void> {
+    if (PosService.supervises(actor)) return;
+    const [row]: Array<{ cashier: string | null; owner: string | null }> = await this.dataSource.query(
+      `SELECT sale."cashierId" AS "cashier", shift."userId" AS "owner"
+         FROM "pos_sales" sale
+         LEFT JOIN "pos_shifts" shift ON shift."id" = sale."shiftId" AND shift."organization_id" = sale."organization_id"
+        WHERE sale."organization_id" = $1
+          AND sale."id" = ${'saleId' in target ? '$2' : `(SELECT r."pos_sale_id" FROM "pos_sale_returns" r WHERE r."id" = $2 AND r."organization_id" = $1)`}`,
+      [organizationId, 'saleId' in target ? target.saleId : target.returnId],
+    );
+    // Not found stays the route's own answer.
+    if (!row) return;
+    if (row.cashier === actor.id || row.owner === actor.id) return;
+    throw new ForbiddenError('pos.sale_belongs_to_another_cashier');
   }
 
   /**

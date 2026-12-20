@@ -71,13 +71,20 @@ export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCa
     evidence: [`${API}/pos/pos.service.ts`, `${API}/pos/pos-posting.service.ts`, 'apps/pos/src/app/pages/terminal'],
   },
   // The drawer is counted, a difference explained and posted to cash over and short in the close's
-  // own transaction, a supervisor's past the company's threshold (audit 2026-11-07, INV-03). Not
-  // yet counted by denomination.
+  // own transaction, a supervisor's past the company's threshold (audit 2026-11-07, INV-03). The
+  // float and the cash-up are counted note by note, kept with the shift, and required where the
+  // company says so; a cashier sees their own shift only (V5).
   'cash-sessions': {
     code: 'cash-sessions',
     owner: 'ventas',
-    status: 'partial',
-    evidence: [`${API}/pos/entities/pos-shift.entity.ts`, `${API}/pos/pos-posting.service.ts`],
+    status: 'available',
+    evidence: [
+      `${API}/pos/entities/pos-shift.entity.ts`,
+      `${API}/pos/pos-posting.service.ts`,
+      `${API}/pos/pos-cash-counts.ts`,
+      'libs/shared/types/src/lib/money/cash-denominations.contract.ts',
+      'apps/pos/src/app/pages/terminal/components/cash-count.component.ts',
+    ],
   },
   // The till shows whether it is online; it cannot sell when it is not.
   'offline-sales': { code: 'offline-sales', owner: 'ventas', status: 'missing', evidence: [] },

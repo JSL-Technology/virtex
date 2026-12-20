@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
+import { CashCountLine } from '@virtex/shared/types';
 import { FormatService, errorParamsOf, resolveErrorKey } from '@virtex/shared/ui-i18n';
 import {
   Observable,
@@ -148,6 +149,9 @@ export class TillStore {
   readonly shiftError = signal<string | null>(null);
   readonly shiftReady = computed(() => this.shift()?.status === 'OPEN');
   /** The open shift was opened by someone else: only a supervisor may ring on it or close it. */
+  /** The asker sees the shift whole: theirs, or theirs to supervise. Another's comes without its money (V5). */
+  readonly shiftIsMine = computed(() => !this.shiftIsForeign() || this.auth.canSupervise());
+
   readonly shiftIsForeign = computed(() => {
     const shift = this.shift();
     const user = this.auth.user();
@@ -342,10 +346,10 @@ export class TillStore {
   // ── Shift ────────────────────────────────────────────────────────────────────
 
   /** Open a shift with the float the cashier counted into the drawer. */
-  openShift(openingBalance: number): Observable<PosShift> {
+  openShift(openingBalance: number, openingCount?: CashCountLine[]): Observable<PosShift> {
     this.shiftError.set(null);
     return this.api
-      .openShift(this.terminalId(), openingBalance, this.branchId())
+      .openShift(this.terminalId(), openingBalance, this.branchId(), openingCount)
       .pipe(
         tap((shift) => {
           this.shift.set(shift);
@@ -362,7 +366,8 @@ export class TillStore {
           if (key === 'pos.there_already_active_shift_for_this_terminal')
             this.loadShift();
           this.shiftError.set(key);
-          this.toast.error(key, errorParamsOf(err));
+          // A count that does not add up names both amounts (V5).
+          this.toast.error(key, this.inCurrency(errorParamsOf(err), ['value', 'counted', 'stated']));
           return throwError(() => err);
         }),
       );
@@ -372,10 +377,10 @@ export class TillStore {
    * Close with the cash the cashier COUNTED. The till once sent the shift's sales total as the
    * closing balance, so the cash-up compared the takings with themselves and always balanced.
    */
-  closeShift(countedCash: number, notes?: string): Observable<PosShift> {
+  closeShift(countedCash: number, notes?: string, count?: CashCountLine[]): Observable<PosShift> {
     const shift = this.shift();
     if (!shift) return throwError(() => new Error('no shift'));
-    return this.api.closeShift(shift.id, countedCash, notes).pipe(
+    return this.api.closeShift(shift.id, countedCash, notes, count).pipe(
       tap((closed) => {
         this.shift.set(null);
         const variance = Number(closed?.closingVariance ?? 0);
@@ -386,7 +391,7 @@ export class TillStore {
         // A difference above what a cashier may close with names both amounts.
         this.toast.error(
           this.errorKey(err, 'pos.close_shift_error'),
-          this.inCurrency(errorParamsOf(err), ['variance', 'threshold']),
+          this.inCurrency(errorParamsOf(err), ['variance', 'threshold', 'value', 'counted', 'stated']),
         );
         return throwError(() => err);
       }),

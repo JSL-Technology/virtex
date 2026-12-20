@@ -5942,5 +5942,15 @@
     "es": "Recibe el costo de los bienes entregados gratis y el impuesto que tu empresa asume sobre ellos.",
     "en": "Receives the cost of goods given away and the tax your company bears on them.",
     "pt": "Recebe o custo dos bens entregues gratuitamente e o imposto que sua empresa assume sobre eles."
+  },
+  "settings.sections.fields.cash_count_by_denomination": {
+    "es": "Contar la caja por billetes y monedas",
+    "en": "Count the drawer by notes and coins",
+    "pt": "Contar o caixa por notas e moedas"
+  },
+  "settings.sections.fields.cash_count_by_denomination_help": {
+    "es": "Al abrir y al cerrar un turno, el cajero indica cuántos billetes y monedas hay de cada valor, y el conteo queda con el turno. Si está apagado, basta el total. Una moneda sin lista de denominaciones se cuenta por su total.",
+    "en": "When a shift opens and closes, the cashier says how many notes and coins of each value there are, and the count is kept with the shift. Off: the total is enough. A currency without a list of denominations is counted by its total.",
+    "pt": "Na abertura e no fechamento de um turno, o operador informa quantas notas e moedas há de cada valor, e a contagem fica com o turno. Desligado: basta o total. Uma moeda sem lista de denominações é contada pelo total."
   }
 }
