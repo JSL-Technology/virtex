@@ -157,7 +157,7 @@
                   @for (line of billData.lines ?? []; track line.id ?? $index) {
                     <tr>
                       <td>{{ line.product }}</td>
-                      <td class="text-right">{{ line.quantity | vxNumber:'1.0-4' }}</td>
+                      <td class="text-right">{{ line.quantity | vxNumber:'1.0-4' }}@if (line.unitOfMeasure) { {{ line.unitOfMeasure }}}</td>
                       <td class="text-right">{{ line.unitPrice | vxNumber:'1.2-2' }}</td>
                       <td class="text-right">{{ line.total | vxNumber:'1.2-2' }}</td>
                     </tr>

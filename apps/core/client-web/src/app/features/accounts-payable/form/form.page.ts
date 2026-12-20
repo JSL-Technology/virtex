@@ -556,6 +556,9 @@ export class VendorBillFormPage implements OnInit {
       expenseAccountId: [seed.expenseAccountId ?? '', stocked ? [] : [Validators.required]],
       productId: [seed.productId ?? ''],
       purchaseOrderLineId: [seed.purchaseOrderLineId ?? ''],
+      //  La unidad de la línea de la orden: la factura la cobra en la misma (INV-14). Se muestra,
+      //  no se elige: la cantidad y el precio del proveedor vienen de ese documento.
+      unitOfMeasure: [seed.unitOfMeasure ?? ''],
       //  Bien o servicio: el 606 separa las dos bases y la retención de ISR solo grava servicios.
       //  Una línea de catálogo toma el tipo del producto en el servidor.
       nature: [seed.nature ?? 'SERVICES'],
@@ -633,6 +636,7 @@ export class VendorBillFormPage implements OnInit {
               unitPrice: Number(line.unitPrice),
               productId: line.productId ?? '',
               purchaseOrderLineId: line.id ?? '',
+              unitOfMeasure: line.unitOfMeasure ?? '',
               taxRate: Number(line.taxRate ?? 0),
             };
           })
@@ -804,8 +808,9 @@ export class VendorBillFormPage implements OnInit {
                 quantity: line.quantity,
                 unitPrice: line.unitPrice,
                 expenseAccountId: line.expenseAccountId ?? '',
-                productId: (line as { productId?: string }).productId ?? '',
-                purchaseOrderLineId: (line as { purchaseOrderLineId?: string }).purchaseOrderLineId ?? '',
+                productId: line.productId ?? '',
+                purchaseOrderLineId: line.purchaseOrderLineId ?? '',
+                unitOfMeasure: line.unitOfMeasure ?? '',
                 nature: (line as { nature?: 'GOODS' | 'SERVICES' | null }).nature ?? undefined,
               }),
             );
@@ -875,6 +880,7 @@ export class VendorBillFormPage implements OnInit {
           expenseAccountId: string;
           productId: string;
           purchaseOrderLineId: string;
+          unitOfMeasure: string;
           nature: 'GOODS' | 'SERVICES';
         }) => ({
           product: line.product,
@@ -884,6 +890,7 @@ export class VendorBillFormPage implements OnInit {
           expenseAccountId: line.expenseAccountId || undefined,
           productId: line.productId || undefined,
           purchaseOrderLineId: line.purchaseOrderLineId || undefined,
+          unitOfMeasure: line.unitOfMeasure || undefined,
           nature: line.productId ? undefined : line.nature,
         }),
       ),
@@ -978,6 +985,7 @@ interface BillLineSeed {
   expenseAccountId?: string;
   productId?: string;
   purchaseOrderLineId?: string;
+  unitOfMeasure?: string;
   taxRate?: number;
   nature?: 'GOODS' | 'SERVICES';
 }

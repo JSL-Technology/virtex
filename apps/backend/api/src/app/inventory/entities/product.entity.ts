@@ -15,7 +15,9 @@ import {
   ManyToOne,
   JoinColumn,
   Index,
+  OneToMany,
 } from 'typeorm';
+import type { ProductUnitConversion } from './product-unit-conversion.entity';
 
 export enum ProductStatus {
   ACTIVE = 'Active',
@@ -159,6 +161,21 @@ export class Product {
   /** Unit of measure code (`UND`, `KG`, `HR`, `LT`…), mapped to the authority's catalogue on send. */
   @Column({ name: 'unit_of_measure', type: 'varchar', length: 16, default: 'UND' })
   unitOfMeasure: string;
+
+  /**
+   * The unit a purchase line takes unless it says otherwise — a box bought from the supplier of
+   * a product stocked by the piece (INV-14). `null`: the stock unit. Always convertible to it.
+   */
+  @Column({ name: 'purchase_unit_of_measure', type: 'varchar', length: 16, nullable: true })
+  purchaseUnitOfMeasure?: string | null;
+
+  /** The unit a sales line takes unless it says otherwise; `null`: the stock unit. */
+  @Column({ name: 'sales_unit_of_measure', type: 'varchar', length: 16, nullable: true })
+  salesUnitOfMeasure?: string | null;
+
+  /** What its own packagings hold of the stock unit — «CJ = 24» (INV-14). Read with the product. */
+  @OneToMany('ProductUnitConversion', 'product')
+  unitConversions?: ProductUnitConversion[];
 
   /**
    * How this item is treated for consumption tax, and at what rate.

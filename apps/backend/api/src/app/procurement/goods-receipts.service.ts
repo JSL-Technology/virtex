@@ -293,7 +293,7 @@ export class GoodsReceiptsService {
           posted: receipt.journalEntryId !== null,
           lines: receipt.lines
             .filter((line) => line.stocked && line.productId && stillIn(line) > QUANTITY_EPSILON)
-            .map((line) => ({ productId: line.productId as string, quantity: stillIn(line), unitCost: line.unitCost })),
+            .map((line) => ({ productId: line.productId as string, quantity: stillIn(line), unitCost: line.unitCost, stockFactor: line.stockFactor ?? 1 })),
         },
         actorUserId,
       );
@@ -382,7 +382,13 @@ export class GoodsReceiptsService {
           posted: receipt.journalEntryId !== null,
           lines: returned
             .filter((line) => line.productId && receipt.lines.find((l) => l.lineId === line.lineId)?.stocked)
-            .map((line) => ({ productId: line.productId as string, quantity: line.quantity, unitCost: line.unitCost })),
+            .map((line) => ({
+              productId: line.productId as string,
+              quantity: line.quantity,
+              unitCost: line.unitCost,
+              // In the unit the goods were received in (INV-14).
+              stockFactor: receipt.lines.find((l) => l.lineId === line.lineId)?.stockFactor ?? 1,
+            })),
         },
         actorUserId,
       );

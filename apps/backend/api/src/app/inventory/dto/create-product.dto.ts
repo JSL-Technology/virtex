@@ -14,8 +14,32 @@ import {
   ArrayMaxSize,
   IsObject,
   Matches,
+  IsPositive,
+  ValidateNested,
 } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 import { ProductKind, ProductStatus } from '../entities/product.entity';
+
+/** Upper case and trimmed; blank is «none». */
+const unitSymbol = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? (value.trim() ? value.trim().toUpperCase() : null) : value;
+
+/**
+ * One packaging of the product: one `unitOfMeasure` holds `factor` of its stock unit — «CJ» holding
+ * 24 «UND» (audit 2026-11-07, INV-14).
+ */
+export class ProductUnitConversionDto {
+  @Transform(unitSymbol)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  unitOfMeasure: string;
+
+  @IsNumber({ maxDecimalPlaces: 12 })
+  @IsPositive()
+  @Max(1_000_000_000)
+  factor: number;
+}
 
 /** The largest unit price or cost a product's numeric(18,6) columns hold. */
 export const MAX_UNIT_AMOUNT = 999_999_999_999;
@@ -100,10 +124,36 @@ export class CreateProductDto {
   @IsOptional()
   kind?: ProductKind;
 
+  @Transform(unitSymbol)
   @IsString()
   @IsOptional()
   @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
   unitOfMeasure?: string;
+
+  /**
+   * The unit a purchase line takes unless it says otherwise; `null` or blank: the stock unit.
+   * Must convert to the stock unit (INV-14).
+   */
+  @Transform(unitSymbol)
+  @IsString()
+  @IsOptional()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  purchaseUnitOfMeasure?: string | null;
+
+  /** The unit a sales line takes unless it says otherwise; `null` or blank: the stock unit. */
+  @Transform(unitSymbol)
+  @IsString()
+  @IsOptional()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  salesUnitOfMeasure?: string | null;
+
+  /** Its packagings, all of them: what is sent replaces what there was (INV-14). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => ProductUnitConversionDto)
+  unitConversions?: ProductUnitConversionDto[];
 
   /**
    * How the item is treated for consumption tax. The form had no field for it — nor for the rate

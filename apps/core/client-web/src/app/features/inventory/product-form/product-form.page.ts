@@ -163,6 +163,48 @@ export class ProductFormPage implements OnInit {
       : units.length ? units : [{ symbol: 'UND', nameKey: 'uom.unit' }];
   });
   private readonly currentUnit = signal<string | null>(null);
+
+  /**
+   * Its packagings (audit 2026-11-07, INV-14): what one box, pack or sack holds of the unit stock
+   * is counted in. A row with no unit is ignored; one with a unit needs a positive quantity.
+   */
+  readonly packagings = signal<Array<{ unitOfMeasure: string; factor: number | null }>>([]);
+  /** The stock unit as the form has it now, for the «= 24 UND» beside each packaging. */
+  readonly stockUnit = signal<string>('UND');
+
+  /** Units a packaging, a purchase or a sales unit can be: any but the stock unit. */
+  readonly otherUnits = computed(() => this.unitOptions().filter((unit) => unit.symbol !== this.stockUnit()));
+
+  /** A packaging row the server would refuse: a unit with no positive quantity, or one repeated. */
+  readonly packagingProblem = computed<string | null>(() => {
+    const seen = new Set<string>();
+    for (const row of this.packagings()) {
+      if (!row.unitOfMeasure) continue;
+      if (!(Number(row.factor) > 0)) return 'inventory.product_form.packaging_needs_quantity';
+      if (seen.has(row.unitOfMeasure)) return 'inventory.product_form.packaging_repeated';
+      seen.add(row.unitOfMeasure);
+    }
+    return null;
+  });
+
+  addPackaging(): void {
+    this.packagings.update((rows) => [...rows, { unitOfMeasure: '', factor: null }]);
+  }
+
+  removePackaging(index: number): void {
+    this.packagings.update((rows) => rows.filter((_, i) => i !== index));
+  }
+
+  setPackaging(index: number, change: Partial<{ unitOfMeasure: string; factor: number | null }>): void {
+    this.packagings.update((rows) => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
+  }
+
+  /** `number` inputs give a string; blank is «not given». */
+  factorInput(value: string): number | null {
+    if (value === '' || value === null || value === undefined) return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
   isEditMode = signal(false);
   isLoading = signal(true);
   imagePreview = signal<string | ArrayBuffer | null>(null);
@@ -205,6 +247,9 @@ export class ProductFormPage implements OnInit {
       kind: ['GOOD'],
       //  Unit of measure, from the platform catalogue. `UND` is what the column defaults to.
       unitOfMeasure: ['UND'],
+      //  Las unidades en que se compra y se vende por defecto (INV-14): vacías, la de inventario.
+      purchaseUnitOfMeasure: [null as string | null],
+      salesUnitOfMeasure: [null as string | null],
       //  Tratamiento fiscal y tasa. El formulario no los tenía, así que todo producto nacía
       //  «gravado al 0 %» y el punto de venta cobraba sin impuesto (QA C-08). La tasa se elige de
       //  las que el mercado del inquilino aplica y viaja como fracción (0.18), nunca como 18.
@@ -217,6 +262,7 @@ export class ProductFormPage implements OnInit {
     });
 
     this.productForm.get('cost')?.valueChanges.subscribe((cost) => this.costValue.set(Number(cost) || 0));
+    this.productForm.get('unitOfMeasure')?.valueChanges.subscribe((unit) => this.stockUnit.set(unit || 'UND'));
     this.productForm.get('price')?.valueChanges.subscribe((price) => this.priceValue.set(Number(price) || 0));
 
     // A suggestion stops being one as soon as the person changes the field.
@@ -239,6 +285,7 @@ export class ProductFormPage implements OnInit {
     this.productForm.get('kind')?.valueChanges.subscribe((kind) => {
       // A service is sold by the service unless someone already chose a unit.
       const unit = this.productForm.get('unitOfMeasure');
+      if (kind === 'SERVICE') this.packagings.set([]);
       if (unit && !unit.dirty) unit.setValue(kind === 'SERVICE' ? 'SRV' : 'UND', { emitEvent: false });
       const stock = this.productForm.get('stock');
       if (kind === 'SERVICE') {
@@ -297,6 +344,10 @@ export class ProductFormPage implements OnInit {
         );
         this.fiscalCodes.set({ ...(product.fiscalCodes ?? {}) });
         this.currentUnit.set(product.unitOfMeasure ?? null);
+        this.stockUnit.set(product.unitOfMeasure ?? 'UND');
+        this.packagings.set(
+          (product.unitConversions ?? []).map((row) => ({ unitOfMeasure: row.unitOfMeasure, factor: Number(row.factor) })),
+        );
         this.onHand.set(Number(product.stock ?? 0));
         //  Las existencias son el saldo de los movimientos: se ven aquí y se cambian con un ajuste
         //  de inventario, que tiene almacén, motivo, número y asiento. El costo de lo que ya se tiene
@@ -511,7 +562,19 @@ export class ProductFormPage implements OnInit {
 
     this.problems.set([]);
 
+    const packagingProblem = this.packagingProblem();
+    if (packagingProblem) {
+      this.notificationService.showError(packagingProblem);
+      return;
+    }
+
     const formValue = this.productForm.getRawValue();
+    //  Todos los empaques: lo que se envía reemplaza lo que había (INV-14).
+    formValue.unitConversions = this.packagings()
+      .filter((row) => row.unitOfMeasure)
+      .map((row) => ({ unitOfMeasure: row.unitOfMeasure, factor: Number(row.factor) }));
+    formValue.purchaseUnitOfMeasure ||= null;
+    formValue.salesUnitOfMeasure ||= null;
     const productId = this.id();
     formValue.attributes = this.attributes().length
       ? Object.fromEntries(this.attributes().map((a) => [a.key, a.value]))

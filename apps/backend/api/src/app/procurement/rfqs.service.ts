@@ -111,6 +111,8 @@ export class RfqsService {
       if (lines.length === 0) throw new BadRequestError('procurement.rfq_needs_lines');
       const supplierIds = [...new Set(dto.supplierIds)];
       await this.assertSuppliers(manager, organizationId, supplierIds);
+      // Each line in a unit that converts to its product's stock unit (INV-14).
+      const units = await this.orders.resolvePurchaseUnits(organizationId, lines);
 
       const today = await organizationToday(manager, organizationId);
       const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_RFQ, 'RFQ', Number(today.slice(0, 4)));
@@ -131,7 +133,7 @@ export class RfqsService {
               productId: line.productId ?? null,
               description: line.description.trim(),
               quantity: line.quantity,
-              unitOfMeasure: line.unitOfMeasure ?? 'UND',
+              unitOfMeasure: units[index].unitOfMeasure,
               sortOrder: index,
             }),
           ),

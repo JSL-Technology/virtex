@@ -1,3 +1,4 @@
+import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
@@ -163,6 +164,7 @@ describeWithDb('accounts payable', () => {
       // carry rather than a stub's.
       new LedgerNarrativeService(new I18nService()),
       inventory as never,
+      unitConversionsFor(dataSource),
     );
 
     debitNotes = new VendorDebitNotesService(

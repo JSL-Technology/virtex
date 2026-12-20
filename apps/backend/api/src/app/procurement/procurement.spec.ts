@@ -1,3 +1,4 @@
+import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
@@ -63,12 +64,14 @@ describeWithDb('purchasing', () => {
     requisitions = new ProcurementService(
       dataSource.getRepository(PurchaseRequisition),
       dataSource,
+      unitConversionsFor(dataSource),
     );
     orders = new PurchaseOrdersService(
       dataSource.getRepository(PurchaseOrder),
       dataSource,
       requisitions,
       goodsReceipts,
+      unitConversionsFor(dataSource),
     );
   });
 
@@ -285,6 +288,7 @@ describeWithDb('purchasing', () => {
         dataSource,
         requisitions,
         goodsReceipts,
+        unitConversionsFor(dataSource),
         exchangeRates as never,
       );
       const order = await fx.create(

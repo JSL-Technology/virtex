@@ -4,9 +4,14 @@ import { EntityManager } from 'typeorm';
 export interface GoodsReceiptLine {
   productId: string | null;
   quantity: number;
-  /** Unit cost in the books' currency. */
+  /** Unit cost in the books' currency, per unit of `quantity`. */
   unitCost: number;
   description: string;
+  /**
+   * Stock units in one unit of `quantity` — the factor the document line froze (INV-14). Omitted,
+   * 1: the line is in the product's stock unit.
+   */
+  stockFactor?: number;
 }
 
 export interface GoodsReceiptRequest {
@@ -52,7 +57,7 @@ export interface GoodsReturnRequest {
   /** Whether the receipt posted an entry: a receipt that booked nothing returns without one. */
   posted: boolean;
   /** Only the lines that moved stock, at the cost they came in at. */
-  lines: ReadonlyArray<{ productId: string; quantity: number; unitCost: number }>;
+  lines: ReadonlyArray<{ productId: string; quantity: number; unitCost: number; stockFactor?: number }>;
 }
 
 /**
@@ -64,6 +69,8 @@ export interface ReceivedCostAdjustment {
   productId: string;
   quantity: number;
   amount: number;
+  /** Stock units in one unit of `quantity` (INV-14); omitted, 1. */
+  stockFactor?: number;
 }
 
 /**
@@ -103,7 +110,8 @@ export abstract class GoodsReceiptPort {
    * weighted-average item, the share of those goods still in the warehouse takes its share of the
    * difference into the average cost — so the kardex keeps describing what the inventory account
    * holds. The share already sold cannot be revalued: it is returned, for the caller to book to
-   * the cost of sales. Returns the part absorbed into stock and how many units carried it.
+   * the cost of sales. Returns the part absorbed into stock and how many units carried it — in the
+   * units of `quantity`, so the caller hands them back as they came.
    *
    * Giving a difference back (a negative `amount` with `quantity` the units that absorbed it)
    * comes out in full only while those units are still on hand; otherwise less comes back, and

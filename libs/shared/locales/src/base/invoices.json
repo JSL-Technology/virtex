@@ -2643,5 +2643,20 @@
     "es": "No se pudo registrar la conciliación.",
     "en": "The reconciliation could not be recorded.",
     "pt": "Não foi possível registrar a conciliação."
+  },
+  "invoices.new.unit": {
+    "es": "Unidad",
+    "en": "Unit",
+    "pt": "Unidade"
+  },
+  "invoices.new.unit_equivalence": {
+    "es": "= {{factor}} {{unit}} c/u",
+    "en": "= {{factor}} {{unit}} each",
+    "pt": "= {{factor}} {{unit}} cada"
+  },
+  "invoices.new.unit_free_placeholder": {
+    "es": "UND",
+    "en": "EA",
+    "pt": "UN"
   }
 }

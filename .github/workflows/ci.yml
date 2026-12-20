@@ -723,6 +723,22 @@ jobs:
         env:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+      # INV-14: a line in any unit the product converts to; the warehouse, the kardex and the cost
+      # see it in the stock unit. The catalogue relates the units of one kind and a company adds its
+      # own with an equivalence; a product declares its packagings (1 CJ = 24) and the units it is
+      # bought and sold in; a purchase of 10 CJ at 480 receives 240 pieces at 20; an invoice of 2 CJ
+      # takes 48 out at 960; a quote of 3 CJ reserves 72; a recipe in grams consumes flour kept in
+      # kilos; a unit that does not convert and a change of a used stock unit are refused — and again
+      # as `virtex_app`.
+      - name: npm run verify:units-of-measure
+        if: ${{ !cancelled() }}
+        run: npm run verify:units-of-measure
+      - name: npm run verify:units-of-measure (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:units-of-measure
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
 
       # Pictures kept as keys and shown through signed links (PLT-STO-01..04), over the HTTP API of a
       # QA company with the local driver in a folder of its own: no static server, a photo, a logo and

@@ -29,6 +29,16 @@ class CreateVendorBillLineDto {
   @Min(0.01)
   quantity: number;
 
+  /**
+   * The unit the supplier billed in — a box, for a product stocked by the piece (INV-14). Omitted:
+   * the order line's unit for a line against an order, else the product's purchase unit, else its
+   * stock unit. A line against an order line is in that line's unit.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  unitOfMeasure?: string;
+
   @IsNumber()
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   unitPrice: number;

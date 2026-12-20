@@ -29,6 +29,7 @@ describe('InventoryService — historial de precio y costo', () => {
       categories as never,
       {} as never,
       {} as never,
+      {} as never,
     );
     const history = () => saved.filter((e) => (e as { __entity?: unknown }).__entity === ProductPriceHistory);
     return { service, history };

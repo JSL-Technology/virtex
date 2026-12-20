@@ -167,7 +167,7 @@
               @for (line of rfq.lines ?? []; track line.id) {
                 <tr>
                   <td>{{ line.description }}</td>
-                  <td class="numeric">{{ line.quantity | vxNumber: '1.0-6' }}</td>
+                  <td class="numeric">{{ line.quantity | vxNumber: '1.0-6' }} <span class="muted">{{ line.unitOfMeasure }}</span></td>
                   <td class="numeric">
                     <input type="number" min="0" step="any" [attr.aria-label]="'purchasing.rfqs.unit_price' | translate"
                       [ngModel]="quote().prices[line.id]?.unitPrice ?? null" (ngModelChange)="patchPrice(line.id, { unitPrice: $event })" />

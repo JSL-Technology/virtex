@@ -64,6 +64,8 @@ export interface InvoiceLineItem {
   sortOrder: number;
   quantity: number;
   unitOfMeasure?: string | null;
+  /** Stock units in one unit of the line, frozen when it was written (INV-14). */
+  stockFactor?: number;
   price: number;
   discountRate: number;
   discountAmount: number;

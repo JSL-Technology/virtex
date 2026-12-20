@@ -209,8 +209,9 @@ export class ManufacturingService {
    * PLANNED → RELEASED: the bill of materials is copied onto the order.
    *
    * The bill is the one the order names, or else the product's only active bill. Its lines become
-   * the order's components, each component once and in its stock unit (`ProductionStockPort`
-   * refuses a line in another unit until conversions exist — INV-14). Nothing moves yet: stock is
+   * the order's components, each component once and in its stock unit: `ProductionStockPort`
+   * converts a line stated in another unit of the same kind or in one of the component's
+   * packagings, and refuses one that does not convert (INV-14). Nothing moves yet: stock is
    * issued when output is reported, in proportion to what was made.
    */
   async releaseOrder(id: string, organizationId: string): Promise<ProductionOrder> {

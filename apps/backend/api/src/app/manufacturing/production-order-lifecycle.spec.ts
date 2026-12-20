@@ -1,3 +1,4 @@
+import { UnitConversionService } from '../inventory/unit-conversion.service';
 import { DataSource } from 'typeorm';
 import { ManufacturingService } from './manufacturing.service';
 import { ProductionOrder, ProductionStatus } from './entities/production-order.entity';
@@ -41,7 +42,7 @@ describeWithDb('production order lifecycle', () => {
       dataSource.getRepository(BillOfMaterial),
       dataSource.getRepository(BillOfMaterialItem),
       dataSource.getRepository(WorkCenter),
-      new ProductionStockService(ledger, { postProduction: jest.fn().mockResolvedValue(null) } as never),
+      new ProductionStockService(ledger, { postProduction: jest.fn().mockResolvedValue(null) } as never, new UnitConversionService(dataSource)),
     );
   });
 

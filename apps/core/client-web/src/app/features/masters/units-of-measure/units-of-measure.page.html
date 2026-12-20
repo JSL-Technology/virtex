@@ -36,6 +36,13 @@
           }
         </select>
       </label>
+      <label class="field field--short">
+        <span>{{ 'masters.units_of_measure.ratio_label' | translate: { reference: referenceOf(draftCategory()) } }}</span>
+        <input id="uom-ratio" name="ratio" type="number" min="0" step="any" inputmode="decimal"
+          [placeholder]="'masters.units_of_measure.ratio_placeholder' | translate"
+          [attr.aria-invalid]="!validRatio(draftRatio())"
+          [ngModel]="draftRatio()" (ngModelChange)="draftRatio.set(ratioInput($event))" />
+      </label>
       <button type="submit" class="primary-button" [disabled]="!canSave()">
         {{ 'common.save' | translate }}
       </button>
@@ -57,6 +64,7 @@
           <th appSortHeader="category">{{ 'masters.units_of_measure.type' | translate }}</th>
           <th appSortHeader="name">{{ 'masters.units_of_measure.name' | translate }}</th>
           <th appSortHeader="symbol" class="text-center">{{ 'masters.units_of_measure.symbol' | translate }}</th>
+          <th>{{ 'masters.units_of_measure.equivalence' | translate }}</th>
           <th class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
         </tr>
       </thead>
@@ -71,7 +79,36 @@
               }
             </td>
             <td class="text-center">{{ unit.symbol }}</td>
+            <td>
+              @if (editingId() === unit.id) {
+                <form class="ratio-edit" (ngSubmit)="saveRatio(unit)">
+                  <span>1 {{ unit.symbol }} =</span>
+                  <input [id]="'uom-ratio-' + unit.id" name="ratio" type="number" min="0" step="any" inputmode="decimal"
+                    [attr.aria-label]="'masters.units_of_measure.ratio_label' | translate: { reference: referenceOf(unit.category) }"
+                    [attr.aria-invalid]="!validRatio(editRatio())"
+                    [ngModel]="editRatio()" (ngModelChange)="editRatio.set(ratioInput($event))" />
+                  <span>{{ referenceOf(unit.category) }}</span>
+                  <button type="submit" class="icon-button" [disabled]="saving() || !validRatio(editRatio())"
+                    [attr.aria-label]="'common.save' | translate">
+                    <lucide-icon [img]="CheckIcon" size="16" aria-hidden="true"></lucide-icon>
+                  </button>
+                  <button type="button" class="icon-button" (click)="cancelEdit()" [attr.aria-label]="'common.cancel' | translate">
+                    <lucide-icon [img]="CancelIcon" size="16" aria-hidden="true"></lucide-icon>
+                  </button>
+                </form>
+              } @else if (unit.ratio !== null && unit.ratio !== undefined) {
+                <span class="equivalence">1 {{ unit.symbol }} = {{ unit.ratio | vxNumber: '1.0-12' }} {{ referenceOf(unit.category) }}</span>
+              } @else {
+                <span class="muted" [title]="'masters.units_of_measure.per_product_hint' | translate">{{ 'masters.units_of_measure.per_product' | translate }}</span>
+              }
+            </td>
             <td class="actions-column">
+              @if (unit.scope === 'company' && canManage() && editingId() !== unit.id) {
+                <button type="button" class="icon-button" (click)="startEdit(unit)"
+                  [attr.aria-label]="'masters.units_of_measure.edit_ratio_named' | translate: { name: nameOf(unit) }">
+                  <lucide-icon [img]="PencilIcon" size="16" aria-hidden="true"></lucide-icon>
+                </button>
+              }
               @if (unit.scope === 'company' && canManage()) {
                 <button type="button" class="icon-button delete" (click)="remove(unit)"
                   [attr.aria-label]="'masters.units_of_measure.delete_named' | translate: { name: nameOf(unit) }">

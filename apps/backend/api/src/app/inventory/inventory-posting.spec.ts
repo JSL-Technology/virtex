@@ -1,3 +1,4 @@
+import { UnitConversionService } from './unit-conversion.service';
 import { PeriodGateRegistry } from '../contracts/closing/period-gate.contract';
 import { PeriodGateSourceService } from '../accounting/period-gate.source';
 import { DataSource } from 'typeorm';
@@ -128,6 +129,7 @@ describeWithDb('inventory posting', () => {
       ledger,
       // No photos are attached in these scenarios; the claim is a no-op.
       { claimImages: jest.fn().mockResolvedValue(null) } as never,
+      new UnitConversionService(dataSource),
     );
     // Stock counts and revaluations are documents now, not edits of the product.
     adjustments = new InventoryAdjustmentsService(
@@ -289,6 +291,7 @@ describeWithDb('inventory posting', () => {
         ),
         ledger,
         { claimImages: jest.fn().mockResolvedValue(null) } as never,
+        new UnitConversionService(dataSource),
       );
 
     /** The most recent entry's narrative — the one the test just caused. */
@@ -697,6 +700,7 @@ describeWithDb('inventory posting', () => {
           new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
           new JournalLookupService(dataSource.getRepository(Journal)),
         ),
+        new UnitConversionService(dataSource),
       );
     const run = (finishedProductId: string, quantity: number, components: Array<{ productId: string; quantity: number }>, sourceId: string) =>
       dataSource.transaction((manager) =>

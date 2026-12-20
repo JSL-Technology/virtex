@@ -77,9 +77,10 @@ export abstract class ProductionStockPort {
    * quantity per unit of output in the unit the component is stocked in. Used when an order is
    * released, so what the floor is committed to is what the kardex will issue.
    *
-   * Refused when a component is not the company's product, or a line is stated in a unit other
-   * than the component's stock unit: issuing «500» of a component bought by the kilogram because
-   * the bill said grams would take a thousand times too much (unit conversions: INV-14).
+   * A line stated in another unit is converted: 500 G of a component kept in kilos is 0.5 KG, two
+   * boxes of one packed by 24 are 48 (INV-14). Refused when a component is not the company's
+   * product, or a line's unit does not convert to its stock unit — issuing «500» of it as kilos
+   * would take a thousand times too much.
    */
   abstract componentsInStockUnits(
     manager: EntityManager,

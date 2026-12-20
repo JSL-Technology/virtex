@@ -47,6 +47,7 @@ import { fiscalReasonsOn, type FiscalReason } from '../localization/contracts/fi
 import { CustomersService } from '../customers/customers.service';
 import { StockReservationRegistry } from '../contracts/stock-reservations/stock-reservation.contract';
 import { InventoryService } from '../inventory/inventory.service';
+import { ResolvedUnit, UnitConversionPort, perLineUnit, toStockQuantity } from '../inventory/contracts/unit-conversion.contract';
 import { Product, ProductKind } from '../inventory/entities/product.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
@@ -78,6 +79,9 @@ export interface LinePricing {
   unitPrice: number;
   priceListId: string | null;
   listPrice: number | null;
+  /** The unit the line is in, and the stock units one of it holds (INV-14). */
+  unitOfMeasure: string;
+  stockFactor: number;
 }
 
 /** A preview: the computed figures, and the price each line will carry. */
@@ -313,6 +317,8 @@ export class InvoicesService {
     private readonly contingencies: FiscalContingencyService,
     /** Goods set aside for the invoice: taken over from its quote, consumed or given back (INV-07). */
     private readonly reservations: StockReservationRegistry,
+    /** The unit each line is in, and the stock units one of it holds (INV-14). */
+    private readonly units: UnitConversionPort,
   ) {}
 
   /** Invoices whose regime submission was registered in this process, to transmit after commit. */
@@ -917,7 +923,10 @@ export class InvoicesService {
       manager,
       dto.branchId ?? null,
     );
-    const listPrices = await this.listPrices(dto, organizationId, customer.id, currencyCode, manager);
+    // Each line's unit, and the stock units one of it holds: prices, list tiers, fixed taxes and
+    // costs are kept per stock unit and scale by it (INV-14).
+    const lineUnits = await this.lineUnits(dto, organizationId);
+    const listPrices = await this.listPrices(dto, organizationId, customer.id, currencyCode, manager, lineUnits);
     const standardRate = await standardSalesTaxRate(manager, organizationId);
     const determined = await this.determinedTaxRate(
       organizationId,
@@ -934,6 +943,7 @@ export class InvoicesService {
         catalogueApplies: currencyCode === baseCurrency,
         // A line whose excise the market computes takes no per-unit amount of the tenant's own.
         exciseUnitAmount: this.marketComputesExcise(excise, products, lineDto.productId) ? 0 : fixedTaxPerUnit.perUnit(lineDto.productId),
+        unit: lineUnits[index],
       });
       this.applyMarketExcise(line, index, excise, {
         electronic,
@@ -980,6 +990,8 @@ export class InvoicesService {
         unitPrice: line.unitPrice,
         priceListId: line.priceListId,
         listPrice: line.listPrice,
+        unitOfMeasure: line.unitOfMeasure,
+        stockFactor: line.stockFactor,
       })),
     };
   }
@@ -1031,7 +1043,10 @@ export class InvoicesService {
       manager,
       dto.branchId ?? null,
     );
-    const listPrices = await this.listPrices(dto, organizationId, customer.id, currencyCode, manager);
+    // Each line's unit, and the stock units one of it holds: prices, list tiers, fixed taxes and
+    // costs are kept per stock unit and scale by it (INV-14).
+    const lineUnits = await this.lineUnits(dto, organizationId);
+    const listPrices = await this.listPrices(dto, organizationId, customer.id, currencyCode, manager, lineUnits);
     const standardRate = await standardSalesTaxRate(manager, organizationId);
     const determined = await this.determinedTaxRate(
       organizationId,
@@ -1050,6 +1065,7 @@ export class InvoicesService {
         catalogueApplies: currencyCode === baseCurrency,
         // A line whose excise the market computes takes no per-unit amount of the tenant's own.
         exciseUnitAmount: this.marketComputesExcise(excise, products, lineDto.productId) ? 0 : fixedTaxPerUnit.perUnit(lineDto.productId),
+        unit: lineUnits[index],
       });
       this.applyMarketExcise(line, index, excise, {
         electronic,
@@ -1107,6 +1123,7 @@ export class InvoicesService {
         sortOrder: index,
         quantity: line.quantity,
         unitOfMeasure: line.unitOfMeasure,
+        stockFactor: line.stockFactor,
         price: line.unitPrice,
         priceListId: line.priceListId,
         listPrice: line.listPrice,
@@ -1256,9 +1273,11 @@ export class InvoicesService {
     customerId: string,
     currencyCode: string,
     manager: EntityManager,
+    lineUnits: ReadonlyArray<ResolvedUnit>,
   ): Promise<Array<ResolvedPrice | undefined>> {
+    // A list's tiers and prices are per stock unit: ten boxes of 24 reach the 240-piece tier.
     const queries = dto.lineItems
-      .map((line, index) => ({ index, productId: line.productId, quantity: Number(line.quantity) }))
+      .map((line, index) => ({ index, productId: line.productId, quantity: toStockQuantity(Number(line.quantity), lineUnits[index]?.factor) }))
       .filter((q): q is { index: number; productId: string; quantity: number } => Boolean(q.productId));
     const out: Array<ResolvedPrice | undefined> = new Array(dto.lineItems.length).fill(undefined);
     if (queries.length === 0) return out;
@@ -1272,6 +1291,18 @@ export class InvoicesService {
       if (price.unitPrice !== null) out[queries[i].index] = price;
     });
     return out;
+  }
+
+  /**
+   * The unit of each line, and the stock units one of it holds (INV-14): the line's own unit, else
+   * the product's sales unit, else its stock unit. Refused when a product line names a unit that
+   * does not convert to the one the product is stocked in.
+   */
+  private lineUnits(dto: CreateInvoiceDto, organizationId: string): Promise<ResolvedUnit[]> {
+    return this.units.resolve(
+      organizationId,
+      dto.lineItems.map((line) => ({ productId: line.productId ?? null, unitOfMeasure: line.unitOfMeasure, purpose: 'sales' as const })),
+    );
   }
 
   /**
@@ -1356,11 +1387,15 @@ export class InvoicesService {
       }
       return;
     }
+    // The authority's rates are per unit of the product as catalogued — per bottle, per litre —
+    // so a line in another unit (a case of 12) is computed in stock units and its per-unit amounts
+    // brought back to the line's unit (INV-14).
+    const factor = line.stockFactor > 0 ? line.stockFactor : 1;
     const result = excise.compute({
       attributes,
-      quantity: line.quantity,
-      unitPrice: line.unitPrice,
-      unitOfMeasure: line.unitOfMeasure,
+      quantity: toStockQuantity(line.quantity, factor),
+      unitPrice: factor === 1 ? line.unitPrice : line.unitPrice / factor,
+      unitOfMeasure: factor === 1 ? line.unitOfMeasure : line.stockUnit,
       // The tenant's fixed tax is read (and held to its validity) only for a date the market's
       // official catalogue of specific amounts does not cover (audit 2026-12-13, R-07).
       specificRate: this.officialCatalogueCovers(excise, context.date) ? null : context.specificRate(),
@@ -1373,7 +1408,10 @@ export class InvoicesService {
     }
     line.exciseRate = 0;
     line.exciseUnitAmount = 0;
-    line.exciseComponents = result.components;
+    line.exciseComponents =
+      factor === 1
+        ? result.components
+        : result.components.map((component) => ({ ...component, perUnitAmount: perLineUnit(component.perUnitAmount, factor) }));
     line.exciseAttributes = result.attributes;
   }
 
@@ -1461,6 +1499,11 @@ export class InvoicesService {
       catalogueApplies: boolean;
       /** The product's fixed tax per unit, already in the document's currency (FAC-TX-01). */
       exciseUnitAmount?: number;
+      /**
+       * The line's unit and the stock units one of it holds (INV-14). The catalogue's and the
+       * list's price, the fixed tax and the cost are per stock unit; the line's are per its unit.
+       */
+      unit?: ResolvedUnit;
     } = { catalogueApplies: true },
   ): ResolvedLine {
     const product = dto.productId ? products.get(dto.productId) : undefined;
@@ -1470,9 +1513,13 @@ export class InvoicesService {
       throw new BadRequestError('invoices.line_p1_needs_description_product_from', { p1: index + 1 });
     }
 
-    const listed = pricing.listPrice?.unitPrice ?? null;
+    const factor = pricing.unit?.factor ?? 1;
+    const listedPerStockUnit = pricing.listPrice?.unitPrice ?? null;
+    const listed = listedPerStockUnit === null ? null : perLineUnit(listedPerStockUnit, factor);
     const unitPrice =
-      dto.unitPrice ?? listed ?? (pricing.catalogueApplies ? Number(product?.price ?? NaN) : NaN);
+      dto.unitPrice ??
+      listed ??
+      (pricing.catalogueApplies && product ? perLineUnit(Number(product.price ?? NaN), factor) : NaN);
     if (!Number.isFinite(unitPrice)) {
       throw new BadRequestError('invoices.line_p1_has_no_price_enter', { p1: index + 1 });
     }
@@ -1500,13 +1547,15 @@ export class InvoicesService {
       taxTreatment: treatment,
       taxRate,
       exciseRate: Number(product?.exciseRate ?? 0),
-      exciseUnitAmount: pricing.exciseUnitAmount ?? 0,
+      exciseUnitAmount: perLineUnit(pricing.exciseUnitAmount ?? 0, factor),
       exciseComponents: null,
       exciseAttributes: null,
       fiscalCodes: this.fiscalCodesOf(product),
       isService,
-      unitOfMeasure: dto.unitOfMeasure ?? product?.unitOfMeasure ?? 'UND',
-      unitCost: Number(product?.cost ?? 0),
+      unitOfMeasure: pricing.unit?.unitOfMeasure ?? dto.unitOfMeasure ?? product?.unitOfMeasure ?? 'UND',
+      stockUnit: pricing.unit?.stockUnit ?? product?.unitOfMeasure ?? 'UND',
+      stockFactor: factor,
+      unitCost: perLineUnit(Number(product?.cost ?? 0), factor),
       // Only a stocked good moves inventory. A service, or a free-text concept, does not.
       movesStock: Boolean(product) && !isService && product?.kind === ProductKind.GOOD,
     };
@@ -1607,6 +1656,7 @@ export class InvoicesService {
         reference: invoice.fiscalNumber ?? invoice.invoiceNumber,
         sourceType,
         sourceId: invoice.id,
+        stockFactor: Number(line.stockFactor) || 1,
       });
     }
   }
@@ -1622,6 +1672,8 @@ export class InvoicesService {
     sourceType: string,
     manager: EntityManager,
     reservations?: 'honour' | 'override',
+    /** Stock units in one unit of `quantity` (INV-14); the unit cost returned is per that unit. */
+    stockFactor = 1,
   ): Promise<{ unitCost: number }> {
     return this.inventoryService.decreaseStock(productId, quantity, manager, document.organizationId, {
       place: { branchId: document.branchId },
@@ -1630,6 +1682,7 @@ export class InvoicesService {
       sourceType,
       sourceId: document.id,
       reservations,
+      stockFactor,
     });
   }
 
@@ -1644,7 +1697,15 @@ export class InvoicesService {
       // the inventory account at 160,00 while stock × cost said 150,00 (audit 2026-10-31,
       // inventory INV-01). The line keeps the cost it actually left at, for the credit note that
       // will one day bring it back.
-      const relieved = await this.relieveStock(invoice, line.productId, line.quantity, 'invoice', manager);
+      const relieved = await this.relieveStock(
+        invoice,
+        line.productId,
+        line.quantity,
+        'invoice',
+        manager,
+        undefined,
+        Number(line.stockFactor) || 1,
+      );
       line.unitCost = relieved.unitCost;
       costOfSale += line.quantity * relieved.unitCost;
     }
@@ -1876,6 +1937,7 @@ export class InvoicesService {
           sortOrder: index,
           quantity: s.quantity,
           unitOfMeasure: s.line.unitOfMeasure,
+          stockFactor: Number(s.line.stockFactor) || 1,
           price: s.line.price,
           discountRate: s.line.discountRate,
           discountAmount: c.discountAmount,
@@ -1971,6 +2033,8 @@ export class InvoicesService {
               reference: issuedNote.fiscalNumber ?? issuedNote.invoiceNumber,
               sourceType: 'credit_note',
               sourceId: issuedNote.id,
+              // In the unit the invoice sold them in (INV-14).
+              stockFactor: Number(selection.line.stockFactor) || 1,
             },
           );
         }
@@ -2934,7 +2998,11 @@ interface ResolvedLine {
   /** The catalogue values the market's regime needs on this line, from the product. */
   fiscalCodes: Record<string, string> | null;
   isService: boolean;
+  /** The unit the line is in; its quantity, price and cost are per one of it. */
   unitOfMeasure: string;
+  /** The product's stock unit, and how many of it one `unitOfMeasure` holds (INV-14). */
+  stockUnit: string;
+  stockFactor: number;
   unitCost: number;
   movesStock: boolean;
 }

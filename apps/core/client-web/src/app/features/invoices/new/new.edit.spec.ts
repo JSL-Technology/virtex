@@ -4,6 +4,8 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideTranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 import { NewInvoicePage } from './new.page';
+import { LineUnits, ProductUnits, ProductUnitsService } from '../../inventory/data/product-units.service';
+
 import { Invoice, InvoicesService, InvoicingContext } from '../../../core/services/invoices';
 import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
 import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
@@ -109,6 +111,8 @@ describe('NewInvoicePage, editing a draft', () => {
             },
           },
           { provide: CurrenciesService, useValue: { getCurrencies: () => of([]) } },
+          //  Mercancía (p-2) se guarda por unidad y se empaca en cajas de 24 (INV-14).
+          { provide: ProductUnitsService, useValue: productUnitsStub() },
           { provide: PriceListsService, useValue: { resolvePrices: jest.fn(() => of([])) } },
           { provide: NotificationService, useValue: notifications },
         ],
@@ -195,3 +199,16 @@ describe('NewInvoicePage, editing a draft', () => {
     expect(navigate).toHaveBeenCalledWith(['/invoices', 'inv-9']);
   });
 });
+
+/** The units the server would offer: p-2 by the piece or by the box of 24; anything else, its own. */
+function productUnitsStub(): Pick<ProductUnitsService, 'unitsOf' | 'forForm'> {
+  const unitsOf = (productId: string) =>
+    of<ProductUnits | null>(
+      productId === 'p-2'
+        ? { productId, stockUnit: 'UND', purchaseUnit: 'CJ', salesUnit: 'UND', units: [{ unitOfMeasure: 'UND', factor: 1 }, { unitOfMeasure: 'CJ', factor: 24 }] }
+        : { productId, stockUnit: 'UND', purchaseUnit: 'UND', salesUnit: 'UND', units: [{ unitOfMeasure: 'UND', factor: 1 }] },
+    );
+  const stub = { unitsOf } as Pick<ProductUnitsService, 'unitsOf' | 'forForm'>;
+  stub.forForm = () => new LineUnits(stub as ProductUnitsService);
+  return stub;
+}

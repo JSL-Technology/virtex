@@ -1,3 +1,4 @@
+import { toStockQuantity } from '../../inventory/contracts/unit-conversion.contract';
 import { Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../../contracts/business-events/business-events.contract';
@@ -215,7 +216,10 @@ export class QuotesService {
           manager,
           organizationId,
           { sourceType: QUOTE_DEMAND, sourceId: quote.id, reference: quote.quoteNumber },
-          (quote.lines ?? []).filter((line) => line.product?.id).map((line) => ({ productId: line.product.id, quantity: Number(line.quantity) })),
+          // In stock units: ten boxes of 24 set aside 240 pieces (INV-14).
+          (quote.lines ?? [])
+            .filter((line) => line.product?.id)
+            .map((line) => ({ productId: line.product.id, quantity: toStockQuantity(Number(line.quantity), line.stockFactor) })),
           { branchId: quote.branchId },
         );
       },
@@ -276,6 +280,8 @@ export class QuotesService {
           productId: line.product?.id,
           description: line.description,
           quantity: Number(line.quantity),
+          // The unit the quote stated; a line written before units converted is in the stock unit.
+          unitOfMeasure: line.unitOfMeasure ?? undefined,
           unitPrice: Number(line.unitPrice),
           discountRate: Number(line.discountRate) || undefined,
         })),
@@ -338,6 +344,8 @@ export class QuotesService {
             productId: line.product?.id,
             description: line.description,
             quantity: Number(line.quantity),
+            // The unit the quote stated; a line written before units converted is in the stock unit.
+            unitOfMeasure: line.unitOfMeasure ?? undefined,
             unitPrice: Number(line.unitPrice),
             discountRate: Number(line.discountRate) || undefined,
           })),
@@ -378,6 +386,7 @@ export class QuotesService {
         productId: line.productId,
         description: line.description,
         quantity: line.quantity,
+        unitOfMeasure: line.unitOfMeasure,
         unitPrice: line.unitPrice,
         discountRate: line.discountRate,
       })),
@@ -399,6 +408,9 @@ export class QuotesService {
         product: line.productId ? { id: line.productId } : null,
         description: line.description.trim(),
         quantity: line.quantity,
+        // The unit the preview resolved, and the stock units one of it holds — frozen (INV-14).
+        unitOfMeasure: priced?.unitOfMeasure ?? line.unitOfMeasure ?? null,
+        stockFactor: priced?.stockFactor ?? 1,
         // The price the preview settled on: the one sent, or the list's / catalogue's.
         unitPrice: priced?.unitPrice ?? line.unitPrice ?? 0,
         priceListId: priced?.priceListId ?? null,

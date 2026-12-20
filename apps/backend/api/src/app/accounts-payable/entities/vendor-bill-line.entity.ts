@@ -1,7 +1,7 @@
 import { Check, Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { PurchaseOrderLine } from '../../procurement/entities/purchase-order-line.entity';
 import type { VendorBill } from './vendor-bill.entity';
-import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
+import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 
 /**
  * Whether a bill line buys goods or services. The 606 reports the two bases separately and every
@@ -15,6 +15,7 @@ export enum VendorBillLineNature {
 
 @Entity()
 @Check('CHK_vendor_bill_line_nature', `"nature" IS NULL OR "nature" IN ('GOODS', 'SERVICES')`)
+@Check('CHK_vendor_bill_line_stock_factor', '"stock_factor" > 0')
 export class VendorBillLine {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -35,6 +36,22 @@ export class VendorBillLine {
 
   @Column('decimal', { precision: 10, scale: 2, transformer: numericTransformerNotNull })
   quantity: number;
+
+  /**
+   * The unit the supplier billed in; `null` on lines written before units converted — the stock
+   * unit. A line against an order line is in that line's unit.
+   */
+  @Column({ name: 'unit_of_measure', type: 'varchar', length: 16, nullable: true })
+  unitOfMeasure?: string | null;
+
+  /**
+   * Stock units one unit of this line holds — 24 for a box of 24 of a product stocked by the piece
+   * (INV-14). Resolved when the line is written and frozen: a packaging changed later does not
+   * change what the document moves. 1 for a line in the stock unit, and for every line written
+   * before conversions existed, which moved one-for-one.
+   */
+  @Column('decimal', { name: 'stock_factor', precision: 24, scale: 12, default: 1, transformer: numericTransformerWithDefault })
+  stockFactor: number;
 
   @Column('decimal', { precision: 10, scale: 2, transformer: numericTransformerNotNull })
   unitPrice: number;

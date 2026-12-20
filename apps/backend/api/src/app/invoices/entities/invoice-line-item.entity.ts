@@ -1,7 +1,7 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index, Check } from 'typeorm';
 import type { Invoice } from './invoice.entity';
 import { Product } from '../../inventory/entities/product.entity';
-import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
+import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 
 /**
  * How a line is treated for consumption tax. The distinction is not cosmetic: the DGII's
@@ -21,6 +21,7 @@ export enum TaxTreatment {
 
 @Entity({ name: 'invoice_line_item' })
 @Check('CHK_invoice_line_item_excise_unit_amount', '"excise_unit_amount" >= 0')
+@Check('CHK_invoice_line_item_stock_factor', '"stock_factor" > 0')
 @Check(
   'CHK_invoice_line_item_excise_details',
   `"excise_details" IS NULL OR (jsonb_typeof("excise_details") = 'object' AND jsonb_typeof("excise_details" -> 'excises') = 'array')`,
@@ -85,6 +86,15 @@ export class InvoiceLineItem {
   /** Unit of measure, as a code. Mapped to the fiscal authority's catalogue when transmitting. */
   @Column({ name: 'unit_of_measure', type: 'varchar', length: 16, nullable: true })
   unitOfMeasure?: string | null;
+
+  /**
+   * Stock units one unit of this line holds — 24 for a box of 24 of a product stocked by the piece
+   * (INV-14). Resolved when the line is written and frozen: a packaging changed later does not
+   * change what the document moves. 1 for a line in the stock unit, and for every line written
+   * before conversions existed, which moved one-for-one.
+   */
+  @Column('decimal', { name: 'stock_factor', precision: 24, scale: 12, default: 1, transformer: numericTransformerWithDefault })
+  stockFactor: number;
 
   /** Unit price before discount, at six decimals: fuel and pharma routinely need more than two. */
   @Column('decimal', {

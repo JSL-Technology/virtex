@@ -28,6 +28,7 @@ import {
 } from '../../../core/services/invoices';
 import { CustomersService } from '../../../core/api/customers.service';
 import { InventoryService } from '../../../core/api/inventory.service';
+import { ProductUnitsService, pricePerLineUnit, quantityInStockUnits } from '../../inventory/data/product-units.service';
 import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { Customer } from '../../../core/models/customer.model';
 import { Product } from '../../../core/models/product.model';
@@ -97,6 +98,11 @@ export class NewInvoicePage implements OnInit {
   private readonly draftKey = crypto.randomUUID();
   private customersService = inject(CustomersService);
   private inventoryService = inject(InventoryService);
+  /**
+   * The units each product's lines can be in (INV-14): the line's unit select offers
+   * them, and the catalogue's price — per stock unit — scales by the factor of the one chosen.
+   */
+  readonly lineUnits = inject(ProductUnitsService).forForm();
   private currenciesService = inject(CurrenciesService);
   private notificationService = inject(NotificationService);
   private readonly countryPack = inject(CountryPackService);
@@ -357,9 +363,10 @@ export class NewInvoicePage implements OnInit {
             (line) => line.get('productId')?.value && line.get('autoPrice')?.value,
           );
           if (targets.length === 0) return of(null);
+          //  Las listas tarifan por unidad de inventario: diez cajas de 24 alcanzan el tramo de 240.
           const lines = targets.map((line) => ({
             productId: line.get('productId')!.value as string,
-            quantity: Number(line.get('quantity')!.value) || 1,
+            quantity: quantityInStockUnits(Number(line.get('quantity')!.value) || 1, line.get('unitFactor')!.value),
           }));
           return this.priceListsApi
             .resolvePrices({ customerId, currencyCode, date: issueDate, lines })
@@ -377,7 +384,9 @@ export class NewInvoicePage implements OnInit {
           //  La línea pudo cambiar de producto, o alguien pudo escribir su precio, mientras tanto.
           if (!line.get('autoPrice')?.value || line.get('productId')?.value !== priced.productId) return;
           line.patchValue({
-            ...(priced.price !== null ? { unitPrice: priced.price } : {}),
+            ...(priced.price !== null
+              ? { unitPrice: pricePerLineUnit(priced.price, line.get('unitFactor')!.value), stockUnitPrice: priced.price }
+              : {}),
             priceListName: priced.source === 'PRICE_LIST' ? priced.priceListName : '',
           });
         });
@@ -726,10 +735,13 @@ export class NewInvoicePage implements OnInit {
           taxTreatment: item.taxTreatment,
           taxRate: item.taxRate,
           autoPrice: false,
+          unitOfMeasure: item.unitOfMeasure ?? '',
+          unitFactor: Number(item.stockFactor) || 1,
         },
         { emitEvent: false },
       );
       this.lineItems.push(group, { emitEvent: false });
+      this.lineUnits.load(item.productId);
     }
     if (this.lineItems.length === 0) this.lineItems.push(this.createLineItem(), { emitEvent: false });
   }
@@ -821,6 +833,11 @@ export class NewInvoicePage implements OnInit {
       //  qué lista lo puso. Escribir un precio a mano apaga lo primero (ver `onUnitPriceTyped`).
       autoPrice: [false],
       priceListName: [''],
+      //  La unidad de la línea (INV-14): vacía, la de venta del producto. Se envía; el factor y el
+      //  precio por unidad de inventario son de la página: escalan el precio al cambiar de unidad.
+      unitOfMeasure: [''],
+      unitFactor: [1],
+      stockUnitPrice: [null as number | null],
     });
     group
       .get('quantity')!
@@ -861,12 +878,52 @@ export class NewInvoicePage implements OnInit {
       description: product.name,
       //  The catalogue price at once, then the list's when the server answers.
       unitPrice: product.price,
+      stockUnitPrice: product.price,
+      unitOfMeasure: product.salesUnitOfMeasure || product.unitOfMeasure || '',
+      unitFactor: 1,
       autoPrice: true,
       priceListName: '',
       taxTreatment: treatment,
       taxRate: this.rateForProduct(product as { taxRate?: number }, treatment),
     });
+    //  Its units, then the line in its sales unit at the price of one of it (INV-14).
+    this.lineUnits.load(product.id, (units) => {
+      if (control.get('productId')?.value !== product.id) return;
+      this.applyUnit(index, units.salesUnit);
+    });
     this.repriceRequests.next();
+  }
+
+  /** The units a line's product can be in; the line's own alone while they load. */
+  unitOptionsFor(index: number): string[] {
+    const control = this.lineItems.at(index);
+    return this.lineUnits.options(control.get('productId')?.value, control.get('unitOfMeasure')?.value);
+  }
+
+  /** The stock unit of a line's product, for the «= 24 UND c/u» beside a line in boxes. */
+  stockUnitOf(index: number): string | null {
+    return this.lineUnits.stockUnit(this.lineItems.at(index).get('productId')?.value);
+  }
+
+  /** A line moved to another unit: its factor, and — unless its price was typed — its price. */
+  onUnitChange(index: number, unit: string): void {
+    this.applyUnit(index, unit);
+    this.repriceRequests.next();
+    this.requestPreview();
+  }
+
+  private applyUnit(index: number, unit: string): void {
+    const control = this.lineItems.at(index);
+    const factor = this.lineUnits.factor(control.get('productId')?.value, unit);
+    const perStockUnit = control.get('stockUnitPrice')?.value as number | null;
+    control.patchValue(
+      {
+        unitOfMeasure: unit,
+        unitFactor: factor,
+        ...(control.get('autoPrice')?.value && perStockUnit !== null ? { unitPrice: pricePerLineUnit(perStockUnit, factor) } : {}),
+      },
+      { emitEvent: false },
+    );
   }
 
   /**
@@ -897,7 +954,8 @@ export class NewInvoicePage implements OnInit {
     // A service is not stocked, so it can never be short: the line used to warn that billing one
     // hour of delivery was "1 units short of the stock on hand".
     if (!product || (product as { kind?: string }).kind === 'SERVICE') return 0;
-    const quantity = Number(control.get('quantity')?.value) || 0;
+    //  En unidades de inventario: dos cajas de 24 piden 48 piezas (INV-14).
+    const quantity = quantityInStockUnits(Number(control.get('quantity')?.value) || 0, control.get('unitFactor')?.value);
     const available = Number((product as { stock?: number }).stock ?? 0);
     return quantity > available ? quantity - available : 0;
   }
@@ -1032,6 +1090,7 @@ export class NewInvoicePage implements OnInit {
           discountRate: gratuitous ? undefined : numberOrUndefined(line['discountRate']),
           taxTreatment: line['taxTreatment'] as TaxTreatment,
           taxRate: numberOrUndefined(line['taxRate']),
+          unitOfMeasure: (line['unitOfMeasure'] as string) || undefined,
         }),
       ),
     };

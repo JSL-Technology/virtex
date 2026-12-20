@@ -1,3 +1,4 @@
+import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
@@ -60,8 +61,8 @@ describeWithDb('quotations and agreements', () => {
       entities: [`${__dirname}/../**/*.entity.{js,ts}`],
     });
     await dataSource.initialize();
-    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource);
-    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts);
+    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource, unitConversionsFor(dataSource));
+    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, unitConversionsFor(dataSource));
     rfqs = new RfqsService(dataSource, orders, requisitions);
     agreements = new PurchaseAgreementsService(dataSource, orders);
   });

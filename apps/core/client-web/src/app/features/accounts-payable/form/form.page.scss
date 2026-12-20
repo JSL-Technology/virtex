@@ -45,6 +45,23 @@
   //  La hoja estilizaba `.line-item` mientras la plantilla dibuja `.line-grid`: las
   //  cabeceras salían pegadas («DescripciónCant.PrecioCuenta…») y los controles
   //  apilados sin rejilla (QA M-11). El nombre es ahora el de la plantilla.
+  .quantity-cell {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+
+    input {
+      min-width: 0;
+      flex: 1;
+    }
+  }
+
+  .unit-tag {
+    color: var(--content-secondary);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+
   .line-grid {
     display: grid;
     grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) minmax(6rem, auto) auto;

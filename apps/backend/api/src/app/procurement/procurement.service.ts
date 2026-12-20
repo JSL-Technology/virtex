@@ -1,3 +1,4 @@
+import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -42,6 +43,8 @@ export class ProcurementService {
     @InjectRepository(PurchaseRequisition)
     private readonly requisitionRepository: Repository<PurchaseRequisition>,
     private readonly dataSource: DataSource,
+    /** The unit each line is requested in must convert to the product's stock unit (INV-14). */
+    private readonly units: UnitConversionPort,
     /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
     @Optional() private readonly events?: EventEmitter2,
   ) {}
@@ -299,6 +302,12 @@ export class ProcurementService {
     lines: CreatePurchaseRequisitionDto['lines'],
     organizationId: string,
   ): Promise<void> {
+    // Its own unit, else the product's purchase unit, else its stock unit; one that does not
+    // convert is refused here, where it is typed, not when the order is raised (INV-14).
+    const units = await this.units.resolve(
+      organizationId,
+      lines.map((line) => ({ productId: line.productId ?? null, unitOfMeasure: line.unitOfMeasure, purpose: 'purchase' as const })),
+    );
     await manager.delete(PurchaseRequisitionLine, { requisitionId: requisition.id });
 
     let total = 0;
@@ -312,7 +321,7 @@ export class ProcurementService {
         description: line.description,
         quantity: line.quantity,
         estimatedUnitPrice: line.estimatedUnitPrice ?? 0,
-        unitOfMeasure: line.unitOfMeasure ?? 'UND',
+        unitOfMeasure: units[index].unitOfMeasure,
         sortOrder: index,
       });
     });

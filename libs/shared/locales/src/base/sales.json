@@ -477,6 +477,16 @@
     "en": "Choose the customer and complete the lines to see the totals with tax.",
     "pt": "Escolha o cliente e complete as linhas para ver os totais com impostos."
   },
+  "sales.quotes.unit": {
+    "es": "Unidad",
+    "en": "Unit",
+    "pt": "Unidade"
+  },
+  "sales.quotes.unit_equivalence": {
+    "es": "= {{factor}} {{unit}} c/u",
+    "en": "= {{factor}} {{unit}} each",
+    "pt": "= {{factor}} {{unit}} cada"
+  },
   "sales.quotes.unit_price": {
     "es": "Precio unitario",
     "en": "Unit price",

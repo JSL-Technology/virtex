@@ -547,6 +547,16 @@
     "en": "Tax",
     "pt": "Imposto"
   },
+  "purchasing.orders.form.unit": {
+    "es": "Unidad",
+    "en": "Unit",
+    "pt": "Unidade"
+  },
+  "purchasing.orders.form.unit_equivalence": {
+    "es": "= {{factor}} {{unit}} c/u",
+    "en": "= {{factor}} {{unit}} each",
+    "pt": "= {{factor}} {{unit}} cada"
+  },
   "purchasing.orders.form.unit_price": {
     "es": "Precio acordado",
     "en": "Agreed price",
@@ -1074,6 +1084,16 @@
     "es": "Enviar a aprobación",
     "en": "Send for approval",
     "pt": "Enviar para aprovação"
+  },
+  "purchasing.requisitions.form.unit": {
+    "es": "Unidad",
+    "en": "Unit",
+    "pt": "Unidade"
+  },
+  "purchasing.requisitions.form.unit_equivalence": {
+    "es": "= {{factor}} {{unit}} c/u",
+    "en": "= {{factor}} {{unit}} each",
+    "pt": "= {{factor}} {{unit}} cada"
   },
   "purchasing.requisitions.items": {
     "es": "Artículos",

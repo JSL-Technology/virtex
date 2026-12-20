@@ -24,6 +24,7 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { clampLimit } from '../common/database/search-term';
 import { InModule } from '../shared/product-scope/product-scope';
+import { UnitConversionService } from './unit-conversion.service';
 
 @InModule('inventario')
 @Controller('inventory')
@@ -31,6 +32,7 @@ export class InventoryController {
   constructor(
     private readonly inventoryService: InventoryService,
     private readonly images: ProductImagesService,
+    private readonly unitConversions: UnitConversionService,
   ) {}
 
   /**
@@ -93,6 +95,16 @@ export class InventoryController {
   async update(@Param('id', UuidParamPipe) id: string, @Body() updateProductDto: UpdateProductDto, @CurrentUser() user: AuthenticatedUser) {
     const product = await this.inventoryService.update(id, updateProductDto, user.organizationId, user.id);
     return (await this.withPictures(user.organizationId, [product]))[0];
+  }
+
+  /**
+   * The units a document line of this product can be in, each with the stock units one of it
+   * holds, and its default purchase and sales unit (INV-14). What the line forms offer.
+   */
+  @Get(':id/units')
+  @HasPermission(PERMISSIONS.PRODUCTS_VIEW)
+  units(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.unitConversions.optionsFor(user.organizationId, id);
   }
 
   @Get(':id/dependents')

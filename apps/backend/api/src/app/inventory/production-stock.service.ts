@@ -4,6 +4,7 @@ import { CostingMethod, Product, ProductKind } from './entities/product.entity';
 import { UnitOfMeasure } from '../units-of-measure/entities/unit-of-measure.entity';
 import { TenantUnitOfMeasure } from '../units-of-measure/entities/tenant-unit-of-measure.entity';
 import { StockLedgerService } from './stock-ledger.service';
+import { UnitConversionService, factorBetween, normaliseUnit } from './unit-conversion.service';
 import { InventoryPostingService } from './inventory-posting.service';
 import {
   BillOfMaterialsLine,
@@ -48,6 +49,7 @@ export class ProductionStockService extends ProductionStockPort {
   constructor(
     private readonly ledger: StockLedgerService,
     private readonly posting: InventoryPostingService,
+    private readonly units: UnitConversionService,
   ) {
     super();
   }
@@ -70,6 +72,14 @@ export class ProductionStockService extends ProductionStockPort {
       organizationId,
       lines.map((line) => line.unitOfMeasureId).filter((id): id is string => !!id),
     );
+    // Only read when a line is in another unit than its component's stock unit.
+    const converts = lines.some((line) => {
+      const unit = line.unitOfMeasureId ? symbols.get(line.unitOfMeasureId) : undefined;
+      const product = byId.get(line.productId);
+      return unit !== undefined && product !== undefined && normaliseUnit(unit) !== normaliseUnit(product.unitOfMeasure);
+    });
+    const catalogue = converts ? await this.units.catalogue(manager, organizationId) : new Map();
+    const packagings = converts ? await this.units.packagings(manager, organizationId, ids) : new Map<string, Map<string, number>>();
 
     // Each component once, in the order the bill first names it: a bill that lists a component
     // twice consumes the sum, as the floor would.
@@ -77,18 +87,25 @@ export class ProductionStockService extends ProductionStockPort {
     for (const line of lines) {
       const product = byId.get(line.productId);
       if (!product) throw new BadRequestError('inventory.production_component_not_found', { id: line.productId });
+      // A bill may state a component in any unit that converts to the one it is stocked in: 500 g
+      // of a component stocked by the kilogram is 0.5 kg (INV-14). One that does not convert is
+      // refused — issuing «500» of it would take a thousand times too much.
+      let factor = 1;
       if (line.unitOfMeasureId) {
         const unit = symbols.get(line.unitOfMeasureId);
         if (!unit) throw new BadRequestError('inventory.production_unit_not_found', { id: line.unitOfMeasureId });
-        if (unit !== product.unitOfMeasure) {
+        const stockUnit = normaliseUnit(product.unitOfMeasure) ?? 'UND';
+        const converted = factorBetween(normaliseUnit(unit) ?? unit, stockUnit, catalogue, packagings.get(product.id) ?? new Map());
+        if (converted === null) {
           throw new BadRequestError('inventory.production_unit_differs_from_stock_unit', {
             name: product.name,
             unit,
             stockUnit: product.unitOfMeasure,
           });
         }
+        factor = converted;
       }
-      const quantity = round6(Number(line.quantity));
+      const quantity = round6(Number(line.quantity) * factor);
       if (!(quantity > 0)) continue;
       perUnit.set(product.id, round6((perUnit.get(product.id) ?? 0) + quantity));
     }

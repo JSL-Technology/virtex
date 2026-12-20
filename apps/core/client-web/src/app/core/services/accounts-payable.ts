@@ -48,6 +48,9 @@ export interface VendorBillLine {
   total: number;
   productId?: string | null;
   expenseAccountId?: string | null;
+  /** The unit `quantity` and `unitPrice` are in: an order line's own (INV-14). */
+  unitOfMeasure?: string | null;
+  purchaseOrderLineId?: string | null;
 }
 
 /** A discrepancy the three-way match found between a bill line and its order line (CMP-01). */
@@ -124,6 +127,11 @@ export interface CreateVendorBillLineDto {
   expenseAccountId?: string;
   /** The purchase-order line this bills (three-way match). */
   purchaseOrderLineId?: string;
+  /**
+   * The unit of the line. Against an order line it must be that line's (the server refuses any
+   * other); omitted, the order line's, else the product's purchase unit (INV-14).
+   */
+  unitOfMeasure?: string;
   /**
    * Goods or services. Left out for a catalogue product (the server takes the product's kind);
    * a free expense line states it. The 606 and the ISR withholding follow from it.

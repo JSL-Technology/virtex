@@ -1,3 +1,4 @@
+import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
 import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
@@ -127,6 +128,8 @@ export class AccountsPayableService {
      * receipt uses, so stock, average cost and kardex move with the entry or not at all.
      */
     private readonly goodsReceipt: GoodsReceiptPort,
+    /** The unit each line is billed in, and the stock units one of it holds (INV-14). */
+    private readonly units: UnitConversionPort,
   ) {}
 
   /**
@@ -257,6 +260,9 @@ export class AccountsPayableService {
         lines,
         subtotal,
       );
+      // Each line's unit, frozen with the stock units one of it holds — once the split has checked
+      // that every product named is the company's (INV-14).
+      const measuredLines = await this.measureLines(manager, organizationId, lines);
       // Services when the document contains any: every regime that distinguishes the two withholds
       // on services and not on goods, so treating a mixed bill as goods under-withholds.
       const scope: 'SERVICES' | 'GOODS' = servicesAmount > 0 ? 'SERVICES' : 'GOODS';
@@ -343,7 +349,7 @@ export class AccountsPayableService {
         supplierInvoiceNumber: dto.supplierInvoiceNumber?.trim() || null,
         supplierInvoiceKey: invoiceKey,
         organizationId,
-        lines,
+        lines: measuredLines,
         total: expectedTotal,
         balance: expectedTotal,
         status: VendorBillStatus.DRAFT,
@@ -1019,6 +1025,7 @@ export class AccountsPayableService {
             productId: line.productId,
             quantity: matched.grniQuantity,
             amount: roundAmount(priceDifference * rate),
+            stockFactor: Number(line.stockFactor) || 1,
           });
           const toInventory = roundAmount(absorbed / rate);
           const toCostOfSales = roundAmount(priceDifference - toInventory);
@@ -1131,6 +1138,7 @@ export class AccountsPayableService {
         productId: line.productId,
         quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
         unitCost: roundAmount(Number(line.unitPrice) * rate),
+        stockFactor: Number(line.stockFactor) || 1,
         reference,
       }))
       .filter((line) => line.productId && line.quantity > 0);
@@ -1151,6 +1159,8 @@ export class AccountsPayableService {
             quantity: line.quantity,
             unitCost: line.unitCost,
             description: reference,
+            // In the unit billed; Inventory counts it in stock units (INV-14).
+            stockFactor: line.stockFactor,
           })),
         },
         actorUserId,
@@ -1313,6 +1323,52 @@ export class AccountsPayableService {
       });
     }
     return { goodsAmount, servicesAmount };
+  }
+
+  /**
+   * The unit each bill line is in and the stock units one of it holds, frozen on the line
+   * (INV-14). A line against an order line is in that line's unit — the three-way match compares
+   * billed, ordered and received quantities, and they compare only in one unit — and one stating
+   * another is refused. Any other line: its own unit, else the product's purchase unit, else its
+   * stock unit, refused when it does not convert.
+   */
+  private async measureLines<L extends { productId?: string; purchaseOrderLineId?: string; unitOfMeasure?: string }>(
+    manager: EntityManager,
+    organizationId: string,
+    lines: L[],
+  ): Promise<Array<L & { unitOfMeasure: string; stockFactor: number }>> {
+    // In place: the lines carry what the steps before resolved (their nature) to the save.
+    const orderLineIds = lines.map((line) => line.purchaseOrderLineId).filter((id): id is string => !!id);
+    const orderLines = orderLineIds.length
+      ? await manager.find(PurchaseOrderLine, {
+          where: { id: In(orderLineIds), organizationId },
+          select: ['id', 'description', 'unitOfMeasure', 'stockFactor'],
+        })
+      : [];
+    const byId = new Map(orderLines.map((line) => [line.id, line]));
+    const resolved = await this.units.resolve(
+      organizationId,
+      lines.map((line) => ({
+        productId: line.purchaseOrderLineId && byId.has(line.purchaseOrderLineId) ? null : (line.productId ?? null),
+        unitOfMeasure: line.unitOfMeasure,
+        purpose: 'purchase' as const,
+      })),
+    );
+    return lines.map((line, index) => {
+      const ordered = line.purchaseOrderLineId ? byId.get(line.purchaseOrderLineId) : undefined;
+      if (ordered) {
+        const stated = line.unitOfMeasure?.trim().toUpperCase();
+        if (stated && stated !== ordered.unitOfMeasure.toUpperCase()) {
+          throw new BadRequestError('accounts_payable.purchase_order_line_unit_mismatch', {
+            description: ordered.description,
+            unit: stated,
+            ordered: ordered.unitOfMeasure,
+          });
+        }
+        return Object.assign(line, { unitOfMeasure: ordered.unitOfMeasure, stockFactor: Number(ordered.stockFactor) || 1 });
+      }
+      return Object.assign(line, { unitOfMeasure: resolved[index].unitOfMeasure, stockFactor: resolved[index].factor });
+    });
   }
 
   private async assertPurchaseOrderLinks(
@@ -2093,6 +2149,7 @@ export class AccountsPayableService {
               productId: line.productId,
               quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
               unitCost: roundAmount(Number(line.unitPrice) * rate),
+              stockFactor: Number(line.stockFactor) || 1,
             }))
             .filter((line) => line.productId && line.quantity > 0)
         : [];
@@ -2116,6 +2173,7 @@ export class AccountsPayableService {
                 productId: line.productId as string,
                 quantity: line.quantity,
                 unitCost: line.unitCost,
+                stockFactor: line.stockFactor,
               })),
             },
             actorUserId,
@@ -2131,6 +2189,7 @@ export class AccountsPayableService {
             productId: line.productId,
             quantity: Number(line.receivedCostUnits ?? 0),
             amount: -absorbed,
+            stockFactor: Number(line.stockFactor) || 1,
           });
           if (toCents(back.absorbed) !== toCents(-absorbed)) {
             throw new BadRequestError('accounts_payable.bill_price_difference_already_consumed', {

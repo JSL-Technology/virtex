@@ -12,6 +12,10 @@ export interface QuoteLine {
   product?: { id: string; name?: string } | null;
   description: string;
   quantity: number;
+  /** The unit `quantity` and `unitPrice` are in; null on lines written before INV-14. */
+  unitOfMeasure?: string | null;
+  /** Stock units in one unit of the line, frozen when it was written (INV-14). */
+  stockFactor?: number;
   unitPrice: number;
   discountRate: number;
   taxRate: number;
@@ -67,6 +71,8 @@ export interface QuoteLineInput {
   productId?: string;
   description: string;
   quantity: number;
+  /** Omitted: the product's sales unit (INV-14). */
+  unitOfMeasure?: string;
   unitPrice: number;
   discountRate?: number;
 }

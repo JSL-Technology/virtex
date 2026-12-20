@@ -57,7 +57,10 @@ export interface PurchaseOrderLine {
   billedQuantity?: number;
   unitPrice: number;
   taxRate?: number;
+  /** The unit `quantity` and `unitPrice` are in. Omitted on writing: the product's purchase unit. */
   unitOfMeasure?: string;
+  /** Stock units in one unit of the line, frozen when it was written (INV-14). Read-only. */
+  stockFactor?: number;
 }
 
 export type GoodsReceiptStatus = 'POSTED' | 'VOID';

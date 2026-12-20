@@ -293,7 +293,7 @@ async function main(): Promise<void> {
     cancelled.body.slice(0, 200),
   );
 
-  // ── A bill in another unit than the stock unit is refused until conversions exist (INV-14) ──────
+  // ── A bill in a unit that does not convert to the stock unit is refused (INV-14) ──────────────
   const [kilogram] = await company.query<{ id: string }>(`SELECT id FROM unit_of_measure WHERE symbol = 'KG'`);
   const inKilos = await call('POST', '/api/v1/manufacturing/bills-of-materials', {
     name: `QA LdM en kilos ${stamp}`,

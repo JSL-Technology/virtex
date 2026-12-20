@@ -19,6 +19,7 @@ import { PercentInputDirective } from '../../../../shared/directives/percent-inp
 import { CustomersService } from '../../../../core/api/customers.service';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
 import { InventoryService } from '../../../../core/api/inventory.service';
+import { ProductUnitsService, pricePerLineUnit, quantityInStockUnits } from '../../../inventory/data/product-units.service';
 import { Customer } from '../../../../core/models/customer.model';
 import { Product } from '../../../../core/models/product.model';
 import { DialogService } from '../../../../core/services/dialog.service';
@@ -95,6 +96,8 @@ export class QuoteFormPage implements OnInit {
   private readonly organization = inject(ActiveOrganizationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly priceListsApi = inject(PriceListsService);
+  /** The units each product's lines can be in (INV-14); prices scale by the factor of the one chosen. */
+  readonly lineUnits = inject(ProductUnitsService).forForm();
   /** Lines whose price follows the customer's price list (FAC-PL-01); see `onUnitPriceTyped`. */
   private readonly repriceRequests = new Subject<void>();
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
@@ -225,7 +228,11 @@ export class QuoteFormPage implements OnInit {
               customerId,
               currencyCode,
               date: issueDate,
-              lines: targets.map((line) => ({ productId: line.get('productId')!.value as string, quantity: Number(line.get('quantity')!.value) || 1 })),
+              //  Las listas tarifan por unidad de inventario (INV-14).
+              lines: targets.map((line) => ({
+                productId: line.get('productId')!.value as string,
+                quantity: quantityInStockUnits(Number(line.get('quantity')!.value) || 1, line.get('unitFactor')!.value),
+              })),
             })
             .pipe(
               map((priced) => ({ targets, priced })),
@@ -239,7 +246,9 @@ export class QuoteFormPage implements OnInit {
           const line = answer.targets[k];
           if (!line.get('autoPrice')?.value || line.get('productId')?.value !== priced.productId) return;
           line.patchValue({
-            ...(priced.price !== null ? { unitPrice: priced.price } : {}),
+            ...(priced.price !== null
+              ? { unitPrice: pricePerLineUnit(priced.price, line.get('unitFactor')!.value), stockUnitPrice: priced.price }
+              : {}),
             priceListName: priced.source === 'PRICE_LIST' ? priced.priceListName : '',
           });
         });
@@ -318,6 +327,7 @@ export class QuoteFormPage implements OnInit {
         productId: [''],
         description: ['', [Validators.required, Validators.maxLength(500)]],
         quantity: [1, [Validators.required, Validators.min(0.000001)]],
+        unitOfMeasure: [''],
         unitPrice: [0, [Validators.required, Validators.min(0)]],
         discountRate: [0, [Validators.min(0), Validators.max(0.999999)]],
       }),
@@ -325,11 +335,18 @@ export class QuoteFormPage implements OnInit {
   }
 
   /**
-   * A line, plus two page-only controls that are never sent: whether its price follows the list
-   * and which list set it. A quantity change on a following line asks again (quantity breaks).
+   * A line, plus page-only controls that are never sent: whether its price follows the list, which
+   * list set it, the factor of its unit and its price per stock unit (INV-14). A quantity change on
+   * a following line asks again (quantity breaks).
    */
-  private lineGroup(controls: Record<string, unknown>, autoPrice = false): FormGroup {
-    const group = this.fb.group({ ...controls, autoPrice: [autoPrice], priceListName: [''] });
+  private lineGroup(controls: Record<string, unknown>, autoPrice = false, unitFactor = 1): FormGroup {
+    const group = this.fb.group({
+      ...controls,
+      autoPrice: [autoPrice],
+      priceListName: [''],
+      unitFactor: [unitFactor],
+      stockUnitPrice: [null as number | null],
+    });
     group
       .get('quantity')!
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
@@ -352,14 +369,50 @@ export class QuoteFormPage implements OnInit {
   onProductChange(index: number, product: Product | null): void {
     if (!product) return;
     const line = this.lines.at(index);
+    const price = Number((product as { price?: number }).price) || 0;
     line.patchValue({
       description: line.value.description || product.name,
       // The catalogue price at once, then the customer's list price when the server answers.
-      unitPrice: Number((product as { price?: number }).price) || 0,
+      unitPrice: price,
+      stockUnitPrice: price,
+      unitOfMeasure: product.unitOfMeasure ?? '',
+      unitFactor: 1,
       autoPrice: true,
       priceListName: '',
     });
+    //  Then the line in the product's sales unit, at the price of one of it (INV-14).
+    this.lineUnits.load(product.id, (units) => {
+      if (line.get('productId')?.value !== product.id) return;
+      this.applyUnit(index, units.salesUnit);
+    });
     this.repriceRequests.next();
+  }
+
+  /** The units a line's product can be in; the line's own alone while they load. */
+  unitOptionsFor(index: number): string[] {
+    const line = this.lines.at(index);
+    return this.lineUnits.options(line.get('productId')?.value, line.get('unitOfMeasure')?.value);
+  }
+
+  stockUnitOf(index: number): string | null {
+    return this.lineUnits.stockUnit(this.lines.at(index).get('productId')?.value);
+  }
+
+  /** A line moved to another unit: its factor and — unless its price was typed — its price. */
+  onUnitChange(index: number, unit: string): void {
+    this.applyUnit(index, unit);
+    this.repriceRequests.next();
+  }
+
+  private applyUnit(index: number, unit: string): void {
+    const line = this.lines.at(index);
+    const factor = this.lineUnits.factor(line.get('productId')?.value, unit);
+    const perStockUnit = line.get('stockUnitPrice')?.value as number | null;
+    line.patchValue({
+      unitOfMeasure: unit,
+      unitFactor: factor,
+      ...(line.get('autoPrice')?.value && perStockUnit !== null ? { unitPrice: pricePerLineUnit(perStockUnit, factor) } : {}),
+    });
   }
 
   lineTax(index: number): number | null {
@@ -509,6 +562,7 @@ export class QuoteFormPage implements OnInit {
         productId: (line['productId'] as string) || undefined,
         description: String(line['description'] ?? '').trim(),
         quantity: Number(line['quantity']),
+        unitOfMeasure: (line['unitOfMeasure'] as string)?.trim() || undefined,
         unitPrice: Number(line['unitPrice']),
         discountRate: Number(line['discountRate']) || undefined,
       })),
@@ -557,11 +611,13 @@ export class QuoteFormPage implements OnInit {
           productId: [line.product?.id ?? ''],
           description: [line.description, [Validators.required, Validators.maxLength(500)]],
           quantity: [Number(line.quantity), [Validators.required, Validators.min(0.000001)]],
+          unitOfMeasure: [line.unitOfMeasure ?? ''],
           unitPrice: [Number(line.unitPrice), [Validators.required, Validators.min(0)]],
           discountRate: [Number(line.discountRate) || 0, [Validators.min(0), Validators.max(0.999999)]],
-        }),
+        }, false, Number(line.stockFactor) || 1),
         { emitEvent: false },
       );
+      this.lineUnits.load(line.product?.id);
     }
     this.form.patchValue(
       {

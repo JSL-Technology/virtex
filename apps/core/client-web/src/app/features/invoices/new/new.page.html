@@ -146,6 +146,7 @@
               <colgroup>
                 <col class="col-product" />
                 <col class="col-qty" />
+                <col class="col-unit" />
                 <col class="col-price" />
                 <col class="col-disc" />
                 <col class="col-treatment" />
@@ -157,6 +158,7 @@
                 <tr>
                   <th scope="col">{{ 'invoices.new.item_and_description' | translate }}</th>
                   <th scope="col" class="text-right">{{ 'invoices.new.quantity' | translate }}</th>
+                  <th scope="col">{{ 'invoices.new.unit' | translate }}</th>
                   <th scope="col" class="text-right">{{ 'invoices.new.price' | translate }}</th>
                   <th scope="col" class="text-right">{{ 'invoices.new.disc' | translate }}</th>
                   <th scope="col">{{ 'invoices.new.treatment' | translate }}</th>
@@ -196,6 +198,24 @@
                         <small class="field-error">
                           {{ 'invoices.new.stock_shortfall' | translate: { units: (stockShortfall(i) | vxNumber: '1.0-6') } }}
                         </small>
+                      }
+                    </td>
+                    <td>
+                      <!-- La unidad de la línea; el inventario se mueve en la suya por el factor (INV-14). -->
+                      @if (line.get('productId')?.value) {
+                        <select class="form-control line-unit" formControlName="unitOfMeasure"
+                                [attr.aria-label]="'invoices.new.unit' | translate"
+                                (change)="onUnitChange(i, $any($event.target).value)">
+                          @for (unit of unitOptionsFor(i); track unit) {
+                            <option [value]="unit">{{ unit }}</option>
+                          }
+                        </select>
+                        @if (line.get('unitFactor')?.value !== 1 && stockUnitOf(i); as stockUnit) {
+                          <small class="field-hint">{{ 'invoices.new.unit_equivalence' | translate: { factor: (line.get('unitFactor')?.value | vxNumber: '1.0-6'), unit: stockUnit } }}</small>
+                        }
+                      } @else {
+                        <input type="text" class="form-control line-unit" formControlName="unitOfMeasure" maxlength="16"
+                               [attr.aria-label]="'invoices.new.unit' | translate" [placeholder]="'invoices.new.unit_free_placeholder' | translate" />
                       }
                     </td>
                     <td>

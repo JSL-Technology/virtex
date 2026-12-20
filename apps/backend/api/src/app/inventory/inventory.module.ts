@@ -35,6 +35,9 @@ import { ProductCatalogPort } from './contracts/product-catalog.contract';
 import { ProductsSearchSource } from './products-search.source';
 import { StockReservation } from './entities/stock-reservation.entity';
 import { StockReservationsService } from './stock-reservations.service';
+import { ProductUnitConversion } from './entities/product-unit-conversion.entity';
+import { UnitConversionService } from './unit-conversion.service';
+import { UnitConversionPort } from './contracts/unit-conversion.contract';
 
 @Module({
   imports: [
@@ -43,6 +46,7 @@ import { StockReservationsService } from './stock-reservations.service';
       ProductCategory,
       ProductImage,
       ProductPriceHistory,
+      ProductUnitConversion,
       Location,
       StockLevel,
       StockMovement,
@@ -76,12 +80,15 @@ import { StockReservationsService } from './stock-reservations.service';
     { provide: ProductionStockPort, useExisting: ProductionStockService },
     // Sales sets goods aside for an accepted quote and the invoice it becomes (INV-07).
     StockReservationsService,
+    // Units that convert: documents of other modules resolve their lines through the port (INV-14).
+    UnitConversionService,
+    { provide: UnitConversionPort, useExisting: UnitConversionService },
     ProductImagesService,
     // Photo-assisted entry asks the catalogue through the port, not through the service.
     { provide: ProductCatalogPort, useExisting: ProductImagesService },
     // What a product shows as its picture: the till and every product read ask the same place.
     { provide: ProductPicturesPort, useExisting: ProductImagesService },
   ],
-  exports: [InventoryService, ProductCategoriesService, GoodsReceiptPort, ProductionStockPort, StockLedgerService, ProductCatalogPort, ProductPicturesPort],
+  exports: [InventoryService, ProductCategoriesService, GoodsReceiptPort, ProductionStockPort, StockLedgerService, ProductCatalogPort, ProductPicturesPort, UnitConversionPort],
 })
 export class InventoryModule {}

@@ -1,3 +1,4 @@
+import { ResolvedUnit, UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -71,6 +72,8 @@ export class PurchaseOrdersService {
     private readonly dataSource: DataSource,
     private readonly requisitions: ProcurementService,
     private readonly inventory: GoodsReceiptPort,
+    /** The unit each line is ordered in, and the stock units one of it holds (INV-14). */
+    private readonly units: UnitConversionPort,
     // Optional only so the suites that build this service by hand for domestic orders keep
     // compiling; the application always injects it.
     @Optional() private readonly exchangeRates?: ExchangeRates,
@@ -470,7 +473,7 @@ export class PurchaseOrdersService {
       // The day the goods arrived, as the company's books read it — not the server's UTC date.
       const receivedOn = dto.receivedAt ? toIsoDate(dto.receivedAt) : await organizationToday(manager, organizationId);
       const rate = await this.receiptRate(manager, order, organizationId, receivedOn);
-      const arriving: Array<{ line: PurchaseOrderLine; quantity: number; unitCost: number }> = [];
+      const arriving: Array<{ line: PurchaseOrderLine; quantity: number; unitCost: number; stockFactor: number }> = [];
       for (const received of requested) {
         const line = byId.get(received.lineId);
         if (!line) throw new BadRequestError('procurement.order_line_not_found', { id: received.lineId });
@@ -489,6 +492,7 @@ export class PurchaseOrdersService {
           line,
           quantity: received.quantity,
           unitCost: roundAmount(line.unitPrice * rate, 6),
+          stockFactor: Number(line.stockFactor) || 1,
         });
       }
       if (arriving.length === 0) {
@@ -529,11 +533,13 @@ export class PurchaseOrdersService {
           sourceId: receipt.id,
           date: receivedOn,
           place: { warehouseId: dto.warehouseId ?? null, branchId: order.branchId },
-          lines: arriving.map(({ line, quantity, unitCost }) => ({
+          // In the order's units; Inventory counts them in stock units by the line's factor.
+          lines: arriving.map(({ line, quantity, unitCost, stockFactor }) => ({
             productId: line.productId,
             quantity,
             unitCost,
             description: line.description,
+            stockFactor,
           })),
         },
         actorUserId,
@@ -546,12 +552,14 @@ export class PurchaseOrdersService {
 
       receipt.journalEntryId = journalEntryId;
       receipt.warehouseId = warehouseId;
-      receipt.lines = arriving.map(({ line, quantity, unitCost }, index) => ({
+      receipt.lines = arriving.map(({ line, quantity, unitCost, stockFactor }, index) => ({
         lineId: line.id,
         productId: line.productId,
         description: line.description,
         quantity,
         unitCost,
+        unitOfMeasure: line.unitOfMeasure,
+        stockFactor,
         stocked: stocked[index] ?? false,
       }));
       await manager.save(receipt);
@@ -627,6 +635,22 @@ export class PurchaseOrdersService {
     return order;
   }
 
+  /**
+   * The unit of each purchasing line — its own, else the product's purchase unit, else its stock
+   * unit — refused when a product line names one that does not convert to the stock unit (INV-14).
+   * Requisitions, requests for quotation and agreements check their lines with it when written,
+   * so a unit that could never be received is refused where it is typed, not at the order.
+   */
+  resolvePurchaseUnits(
+    organizationId: string,
+    lines: ReadonlyArray<{ productId?: string | null; unitOfMeasure?: string | null }>,
+  ): Promise<ResolvedUnit[]> {
+    return this.units.resolve(
+      organizationId,
+      lines.map((line) => ({ productId: line.productId ?? null, unitOfMeasure: line.unitOfMeasure, purpose: 'purchase' as const })),
+    );
+  }
+
   /** Wholesale replacement, and the document totals itself from what it now says. */
   private async replaceLines(
     manager: EntityManager,
@@ -635,6 +659,10 @@ export class PurchaseOrdersService {
     organizationId: string,
     lineLinks?: ReadonlyArray<string | null>,
   ): Promise<void> {
+    // Each line's unit — its own, else the product's purchase unit, else its stock unit — and the
+    // stock units one of it holds, frozen on the line: what a receipt moves is fixed when the order
+    // is written, whatever later happens to the packaging (INV-14).
+    const units = await this.resolvePurchaseUnits(organizationId, lines);
     await manager.delete(PurchaseOrderLine, { orderId: order.id });
 
     let subtotal = 0;
@@ -653,7 +681,8 @@ export class PurchaseOrdersService {
         receivedQuantity: 0,
         unitPrice: line.unitPrice,
         taxRate: line.taxRate ?? 0,
-        unitOfMeasure: line.unitOfMeasure ?? 'UND',
+        unitOfMeasure: units[index].unitOfMeasure,
+        stockFactor: units[index].factor,
         sortOrder: index,
         agreementLineId: lineLinks?.[index] ?? null,
       });

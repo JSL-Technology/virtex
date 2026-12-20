@@ -1109,6 +1109,46 @@
     "en": "Organization",
     "pt": "Organização"
   },
+  "inventory.product_form.packaging_add": {
+    "es": "Agregar empaque",
+    "en": "Add packaging",
+    "pt": "Adicionar embalagem"
+  },
+  "inventory.product_form.packaging_choose": {
+    "es": "Elige una unidad",
+    "en": "Choose a unit",
+    "pt": "Escolha uma unidade"
+  },
+  "inventory.product_form.packaging_holds": {
+    "es": "Contiene ({{unit}})",
+    "en": "Holds ({{unit}})",
+    "pt": "Contém ({{unit}})"
+  },
+  "inventory.product_form.packaging_needs_quantity": {
+    "es": "Indica cuánto contiene cada empaque: un número mayor que cero.",
+    "en": "State what each packaging holds: a number greater than zero.",
+    "pt": "Indique quanto contém cada embalagem: um número maior que zero."
+  },
+  "inventory.product_form.packaging_remove": {
+    "es": "Quitar empaque",
+    "en": "Remove packaging",
+    "pt": "Remover embalagem"
+  },
+  "inventory.product_form.packaging_repeated": {
+    "es": "Un empaque está repetido: cada unidad va una sola vez.",
+    "en": "A packaging is repeated: each unit goes only once.",
+    "pt": "Uma embalagem está repetida: cada unidade vai uma só vez."
+  },
+  "inventory.product_form.packaging_unit": {
+    "es": "Empaque",
+    "en": "Packaging",
+    "pt": "Embalagem"
+  },
+  "inventory.product_form.packagings": {
+    "es": "Empaques del producto",
+    "en": "Product packagings",
+    "pt": "Embalagens do produto"
+  },
   "inventory.product_form.preview": {
     "es": "Vista previa",
     "en": "Preview",
@@ -1144,6 +1184,11 @@
     "en": "Product updated.",
     "pt": "Produto atualizado."
   },
+  "inventory.product_form.purchase_unit": {
+    "es": "Unidad de compra",
+    "en": "Purchase unit",
+    "pt": "Unidade de compra"
+  },
   "inventory.product_form.quantity_stock": {
     "es": "Existencias",
     "en": "Quantity in stock",
@@ -1158,6 +1203,16 @@
     "es": "Precio de venta",
     "en": "Sale price",
     "pt": "Preço de venda"
+  },
+  "inventory.product_form.sales_unit": {
+    "es": "Unidad de venta",
+    "en": "Sales unit",
+    "pt": "Unidade de venda"
+  },
+  "inventory.product_form.same_as_stock_unit": {
+    "es": "La de inventario ({{unit}})",
+    "en": "The stock unit ({{unit}})",
+    "pt": "A de estoque ({{unit}})"
   },
   "inventory.product_form.save_product": {
     "es": "Guardar producto",
@@ -1224,6 +1279,16 @@
     "en": "Unit of measure",
     "pt": "Unidade de medida"
   },
+  "inventory.product_form.units_and_packagings": {
+    "es": "Unidades de compra, de venta y empaques",
+    "en": "Purchase and sales units, and packagings",
+    "pt": "Unidades de compra, de venda e embalagens"
+  },
+  "inventory.product_form.units_and_packagings_help": {
+    "es": "Las existencias se cuentan en {{unit}}. Compra o vende en otra unidad y cada documento la convierte a {{unit}} al mover inventario: una caja de 24 recibida son 24 {{unit}}.",
+    "en": "Stock is counted in {{unit}}. Buy or sell in another unit and each document converts it to {{unit}} when it moves stock: one box of 24 received is 24 {{unit}}.",
+    "pt": "O estoque é contado em {{unit}}. Compre ou venda em outra unidade e cada documento a converte em {{unit}} ao movimentar o estoque: uma caixa de 24 recebida são 24 {{unit}}."
+  },
   "inventory.product_form.upload_image": {
     "es": "Subir imagen",
     "en": "Upload an image",
@@ -1285,9 +1350,9 @@
     "pt": "A quantidade produzida deve ser maior que zero."
   },
   "inventory.production_unit_differs_from_stock_unit": {
-    "es": "La lista de materiales expresa «{{name}}» en {{unit}}, pero ese producto se lleva en inventario en {{stockUnit}}. Expresa la línea en {{stockUnit}}: aún no hay conversión entre unidades, y consumir la cantidad en otra unidad movería una cantidad equivocada.",
-    "en": "The bill of materials states «{{name}}» in {{unit}}, but that product is stocked in {{stockUnit}}. State the line in {{stockUnit}}: there is no conversion between units yet, and issuing the quantity in another unit would move the wrong amount.",
-    "pt": "A lista de materiais expressa «{{name}}» em {{unit}}, mas esse produto é controlado em estoque em {{stockUnit}}. Expresse a linha em {{stockUnit}}: ainda não há conversão entre unidades, e consumir a quantidade em outra unidade moveria uma quantidade errada."
+    "es": "La lista de materiales expresa «{{name}}» en {{unit}}, que no se convierte a {{stockUnit}}, la unidad en que ese producto se lleva en inventario. Define el empaque {{unit}} en el producto, dale una razón a la unidad o expresa la línea en {{stockUnit}}.",
+    "en": "The bill of materials states «{{name}}» in {{unit}}, which does not convert to {{stockUnit}}, the unit that product is stocked in. Define packaging {{unit}} on the product, give the unit a ratio, or state the line in {{stockUnit}}.",
+    "pt": "A lista de materiais expressa «{{name}}» em {{unit}}, que não se converte em {{stockUnit}}, a unidade em que esse produto é controlado em estoque. Defina a embalagem {{unit}} no produto, dê uma razão à unidade ou expresse a linha em {{stockUnit}}."
   },
   "inventory.production_unit_not_found": {
     "es": "La unidad de medida «{{id}}» de la lista de materiales no existe.",
@@ -1668,6 +1733,11 @@
     "es": "«{{name}}» en {{warehouse}} está apartado para otros documentos: hay {{available}} disponibles ({{reserved}} reservados) y se necesitan {{quantity}}.",
     "en": "«{{name}}» in {{warehouse}} is set aside for other documents: {{available}} available ({{reserved}} reserved), {{quantity}} needed.",
     "pt": "«{{name}}» em {{warehouse}} está reservado para outros documentos: há {{available}} disponíveis ({{reserved}} reservados) e são necessários {{quantity}}."
+  },
+  "inventory.stock_unit_fixed_once_used": {
+    "es": "La unidad de inventario de «{{name}}» ({{stockUnit}}) ya no se puede cambiar: hay movimientos o documentos con cantidades en esa unidad, y pasarían a significar otra cosa. Usa empaques o unidades de compra y venta para comprar o vender en otra unidad.",
+    "en": "The stock unit of «{{name}}» ({{stockUnit}}) can no longer change: movements or documents hold quantities in it, and they would come to mean something else. Use packagings, or purchase and sales units, to buy or sell in another unit.",
+    "pt": "A unidade de estoque de «{{name}}» ({{stockUnit}}) já não pode mudar: há movimentos ou documentos com quantidades nessa unidade, que passariam a significar outra coisa. Use embalagens ou unidades de compra e venda para comprar ou vender em outra unidade."
   },
   "inventory.transfer_not_draft": {
     "es": "La transferencia {{number}} ya no es un borrador.",

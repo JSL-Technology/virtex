@@ -20,7 +20,14 @@ export interface Product {
   status: 'Active' | 'Inactive';
 
   kind?: 'GOOD' | 'SERVICE';
+  /** The unit stock is counted in. Fixed once anything was counted in it (INV-14). */
   unitOfMeasure?: string;
+  /** The unit purchase lines take unless they say otherwise; `null`: the stock unit. */
+  purchaseUnitOfMeasure?: string | null;
+  /** The unit sales lines take unless they say otherwise; `null`: the stock unit. */
+  salesUnitOfMeasure?: string | null;
+  /** Its packagings: one `unitOfMeasure` holds `factor` stock units — «CJ» = 24 (INV-14). */
+  unitConversions?: ProductUnitConversion[];
   /** `TAXED`, `EXEMPT`, `ZERO_RATED`… as the fiscal regime names it. */
   taxTreatment?: string;
   /** A fraction, not a percentage: 0.18, never 18. */
@@ -44,4 +51,10 @@ export interface Product {
   organizationId: string;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** One packaging of a product: what one of a unit holds of its stock unit (INV-14). */
+export interface ProductUnitConversion {
+  unitOfMeasure: string;
+  factor: number;
 }
