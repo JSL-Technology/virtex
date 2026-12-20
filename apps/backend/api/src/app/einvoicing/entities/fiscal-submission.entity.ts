@@ -123,7 +123,8 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
 @Index('UQ_fiscal_submissions_invoice', ['invoiceId'], { unique: true })
 @Index('UQ_fiscal_submissions_pos_sale', ['posSaleId'], { unique: true })
 @Index('UQ_fiscal_submissions_pos_sale_return', ['posSaleReturnId'], { unique: true })
-@Check('CHK_fiscal_submissions_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id") = 1`)
+@Index('UQ_fiscal_submissions_vendor_bill', ['vendorBillId'], { unique: true })
+@Check('CHK_fiscal_submissions_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id", "vendor_bill_id") = 1`)
 @Index('IDX_fiscal_submissions_due', ['organizationId', 'status', 'nextAttemptAt'])
 @Index('IDX_fiscal_submissions_contingency', ['organizationId', 'contingencySince'], { where: '"contingency_since" IS NOT NULL' })
 // What is owed from an outage, in the order it was issued (R-09): small, as `owedFromOutageSql` reads it.
@@ -199,6 +200,19 @@ export class FiscalSubmission {
   @ManyToOne('PosSaleReturn', { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'pos_sale_return_id', foreignKeyConstraintName: 'FK_fiscal_submissions_pos_sale_return' })
   posSaleReturn?: unknown;
+
+  /**
+   * The purchase whose document the COMPANY issues and this submission transmits (QA-01): a
+   * supplier bill backed by an E41, E43 or E47 the buyer issues for it. Read through the
+   * `vendor_bill` source of `SelfIssuedPurchaseRegistry`, never copied into an invoice.
+   */
+  @Column({ name: 'vendor_bill_id', type: 'uuid', nullable: true })
+  vendorBillId?: string | null;
+
+  // By name: the entity is Accounts Payable's (verify:boundaries).
+  @ManyToOne('VendorBill', { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'vendor_bill_id', foreignKeyConstraintName: 'FK_fiscal_submissions_vendor_bill' })
+  vendorBill?: unknown;
 
   @Column({ name: 'country_code', type: 'varchar', length: 2 })
   countryCode: string;

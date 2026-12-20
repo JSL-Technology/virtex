@@ -838,7 +838,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       tipoECF,
       eNCF: invoice.fiscalNumber as string,
       fechaVencimientoSecuencia: invoice.fiscalNumberExpiresAt ? toDgiiDate(invoice.fiscalNumberExpiresAt) : undefined,
-      tipoIngresos: incomeTypeOf(invoice),
+      // Only where the type's schema has it: the 41, 43 and 47 a buyer issues earn it nothing.
+      tipoIngresos: EcfXmlBuilderService.declaresIncomeType(tipoECF) ? incomeTypeOf(invoice) : undefined,
       tipoPago: isGratuitous ? '3' : isCredit ? '2' : '1',
       // A till sale paid partly in cash and partly by card declares each form with its own amount.
       formasPago: isCredit || isGratuitous

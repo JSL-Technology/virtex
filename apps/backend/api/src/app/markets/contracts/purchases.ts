@@ -94,6 +94,36 @@ export interface ReceivedDocumentReading {
   total: number | null;
 }
 
+/**
+ * A document the BUYER issues to back a purchase, where its authority has one: the Dominican E41
+ * (purchase from someone who issues none), E43 (minor expenses) and E47 (payments abroad).
+ *
+ * Without it a company that buys from an informal supplier, records a toll or pays a foreign
+ * provider has nothing valid to back the expense with: it is the document that makes the purchase
+ * deductible and reportable (Ley 32-23, art. 37). The product issues it like any document of its
+ * own — numbered from the company's range, signed, sent and followed up (QA-01, R-02).
+ */
+export interface MarketSelfIssuedPurchaseDocument {
+  /** The authority's type code, as ranges and the document catalogue name it: `E41`. */
+  code: string;
+  /** Catalogue key of the document's name. */
+  labelKey: string;
+  /**
+   * Who sells, as the document requires them:
+   *
+   * - `UNREGISTERED`: a person or business at home that issues no document of its own, named on
+   *   the document by its identifier (the 41's informal supplier, by cédula or RNC);
+   * - `NONE`: nobody is named (the 43's minor expenses: a toll, a parking meter);
+   * - `FOREIGN`: a supplier established abroad (the 47), named by its own identifier.
+   */
+  counterparty: 'UNREGISTERED' | 'NONE' | 'FOREIGN';
+  /**
+   * Whether the document may declare consumption tax. The 43 and the 47 are exempt by definition:
+   * their schema forces every line exempt, so a purchase taxed otherwise cannot be backed by them.
+   */
+  carriesConsumptionTax: boolean;
+}
+
 export interface MarketPurchases {
   /**
    * A purchase must record the supplier's authority-issued document number, in the authority's
@@ -114,4 +144,9 @@ export interface MarketPurchases {
    * be columns of `vendor_bills` holding DGII codes, on every purchase of every market.
    */
   fiscalAttributes: readonly FiscalFieldSpec[];
+  /**
+   * The documents the company issues ITSELF for a purchase (see {@link MarketSelfIssuedPurchaseDocument}).
+   * Absent or empty where its authority has none: the supplier's own document is all there is.
+   */
+  selfIssuedDocuments?: readonly MarketSelfIssuedPurchaseDocument[];
 }

@@ -154,8 +154,12 @@ export interface EcfBuildContext {
   eNCF: string;
   /** Expiry of the authorized range, DD-MM-YYYY. Mandatory except in the 32 and the 34. */
   fechaVencimientoSecuencia?: string;
-  /** Tipo de ingresos (DGII catalogue: 01, 02, …). */
-  tipoIngresos: string;
+  /**
+   * Tipo de ingresos (DGII catalogue: 01, 02, …): what the ISSUER earns by the document. Only the
+   * types whose schema has the field carry it — a sale's; the 41, 43 and 47 the buyer issues for a
+   * purchase earn it nothing and have no such element (Formato e-CF, IdDoc 8).
+   */
+  tipoIngresos?: string;
   /** 1 = contado, 2 = crédito, 3 = gratuito. */
   tipoPago: string;
   formasPago?: EcfFormaPago[];
@@ -383,6 +387,12 @@ export class EcfXmlBuilderService {
     };
     const ordered = this.layOut({ Encabezado: encabezado }, 'RFCE', layout, tipo);
     return xmlbuilder.create({ RFCE: ordered }, { encoding: 'UTF-8' }).end({ pretty: false });
+  }
+
+  /** Whether a document of this type states its `TipoIngresos`: whether its schema has the element. */
+  static declaresIncomeType(tipoECF: string): boolean {
+    if (!isEcfType(tipoECF)) return false;
+    return (schemaLayout(ecfSchemaName(tipoECF)).get('ECF/Encabezado/IdDoc') ?? []).some((child) => child.name === 'TipoIngresos');
   }
 
   /** True when an E32 of this total is declared through the summary service rather than reception. */
@@ -660,7 +670,10 @@ export class EcfXmlBuilderService {
     // refuses a line whose recorded ITBIS shows its price already included it. Conditional on a
     // gravado line (Formato e-CF, IdDoc 7), so it is left out where nothing is gravado.
     if (allows('IndicadorMontoGravado') && totals.gravadoTotal > 0) idDoc.IndicadorMontoGravado = 0;
-    if (allows('TipoIngresos')) idDoc.TipoIngresos = ctx.tipoIngresos;
+    if (allows('TipoIngresos')) {
+      if (!ctx.tipoIngresos) throw new EcfBuildError('TipoIngresos', 'einvoicing.do.income_type_required', { type: tipo });
+      idDoc.TipoIngresos = ctx.tipoIngresos;
+    }
     if (allows('TipoPago')) idDoc.TipoPago = Number(ctx.tipoPago);
     if (allows('FechaLimitePago') && ctx.fechaLimitePago) idDoc.FechaLimitePago = ctx.fechaLimitePago;
     if (allows('TerminoPago') && ctx.terminoPago) idDoc.TerminoPago = this.clip(ctx.terminoPago, 15);

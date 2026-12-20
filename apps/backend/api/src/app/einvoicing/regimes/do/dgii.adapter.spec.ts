@@ -188,6 +188,21 @@ describe('the DGII regime, as an adapter', () => {
     expect(transport.queryEcfValidity).not.toHaveBeenCalled();
   });
 
+  // QA-01: the 41, 43 and 47 a buyer issues for a purchase earn it nothing and have no TipoIngresos;
+  // requiring one refused every such document before it was built.
+  it('asks a sale for the income it declares, and a purchase document for none', async () => {
+    const purchase = build();
+    purchase.context.invoice = invoice({ fiscalDocumentType: 'E41', fiscalNumber: 'E410000000001', fiscalAttributes: {} });
+    await purchase.adapter.build(purchase.context);
+    expect(purchase.builder.build).toHaveBeenCalledWith(expect.objectContaining({ tipoECF: '41', tipoIngresos: undefined }));
+
+    const sale = build();
+    sale.context.invoice = invoice({ fiscalAttributes: {} });
+    await expect(sale.adapter.build(sale.context)).rejects.toMatchObject({
+      issues: [expect.objectContaining({ field: 'TipoIngresos', messageKey: 'einvoicing.do.document_has_no_income_type' })],
+    });
+  });
+
   it('validates the comprobante before it is built, and never signs an invalid one', async () => {
     const refusal = new Error('e-CF rejected by pre-flight validation');
     const { adapter, context, signer } = build({

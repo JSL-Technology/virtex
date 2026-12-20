@@ -33,8 +33,9 @@ export enum FiscalRejectionResolution {
 @Entity({ name: 'fiscal_submission_rejections' })
 @Index('IDX_fiscal_submission_rejections_submission', ['submissionId', 'rejectedAt'])
 @Index('IDX_fiscal_submission_rejections_invoice', ['invoiceId'], { where: '"invoice_id" IS NOT NULL' })
+@Index('IDX_fiscal_submission_rejections_vendor_bill', ['vendorBillId'], { where: '"vendor_bill_id" IS NOT NULL' })
 @Check('CHK_fiscal_submission_rejections_resolution', `"resolution" IS NULL OR "resolution" IN ('REISSUED', 'ANNULLED')`)
-@Check('CHK_fiscal_submission_rejections_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id") = 1`)
+@Check('CHK_fiscal_submission_rejections_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id", "vendor_bill_id") = 1`)
 @Check('CHK_fiscal_submission_rejections_resolved', `("resolution" IS NULL) = ("resolved_at" IS NULL)`)
 @Check('CHK_fiscal_submission_rejections_cause', `"cause" IN ('REJECTED', 'NEVER_DELIVERED')`)
 export class FiscalSubmissionRejection {
@@ -76,6 +77,15 @@ export class FiscalSubmissionRejection {
   @ManyToOne('PosSaleReturn', { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'pos_sale_return_id', foreignKeyConstraintName: 'FK_fiscal_submission_rejections_pos_sale_return' })
   posSaleReturn?: unknown;
+
+  /** The purchase whose self-issued document was rejected (QA-01). */
+  @Column({ name: 'vendor_bill_id', type: 'uuid', nullable: true })
+  vendorBillId: string | null;
+
+  // By name: the entity is Accounts Payable's (verify:boundaries).
+  @ManyToOne('VendorBill', { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'vendor_bill_id', foreignKeyConstraintName: 'FK_fiscal_submission_rejections_vendor_bill' })
+  vendorBill?: unknown;
 
   @Column({ name: 'fiscal_number', type: 'varchar', length: 64, nullable: true })
   fiscalNumber: string | null;

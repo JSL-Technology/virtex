@@ -15,8 +15,8 @@ export interface LockedUnreceived {
   cause: UnreceivedCause;
 }
 
-/** Which document's rejection: an invoice's, a till sale's or a till return's. */
-export type RejectedDocumentRef = { invoiceId: string } | { posSaleId: string } | { posSaleReturnId: string };
+/** Which document's rejection: an invoice's, a till sale's, a till return's or a self-issued purchase document's. */
+export type RejectedDocumentRef = { invoiceId: string } | { posSaleId: string } | { posSaleReturnId: string } | { vendorBillId: string };
 
 /** A number given back to the range's pool. */
 export interface ReleasedNumber {
@@ -38,7 +38,7 @@ export interface RedrawnNumber {
 }
 
 /** A rejected attempt as a screen may see it: without the signed document and the raw answer. */
-export type VisibleRejection = Omit<FiscalSubmissionRejection, 'payload' | 'response' | 'submission' | 'organization' | 'invoice' | 'posSale' | 'posSaleReturn'>;
+export type VisibleRejection = Omit<FiscalSubmissionRejection, 'payload' | 'response' | 'submission' | 'organization' | 'invoice' | 'posSale' | 'posSaleReturn' | 'vendorBill'>;
 
 /**
  * What happens to a document its authority holds no valid document for (audit 2026-12-12, N-02;
@@ -122,6 +122,7 @@ export class FiscalRejectionService {
       invoiceId: submission.invoiceId ?? null,
       posSaleId: submission.posSaleId ?? null,
       posSaleReturnId: submission.posSaleReturnId ?? null,
+      vendorBillId: submission.vendorBillId ?? null,
       fiscalNumber: submission.fiscalNumber ?? null,
       documentType: submission.documentType ?? null,
       trackingId: submission.trackingId ?? null,
@@ -409,9 +410,10 @@ export async function unreceivedCauseOf(
   return row?.cause ?? null;
 }
 
-function refColumn(ref: RejectedDocumentRef): ['invoice_id' | 'pos_sale_id' | 'pos_sale_return_id', string] {
+function refColumn(ref: RejectedDocumentRef): ['invoice_id' | 'pos_sale_id' | 'pos_sale_return_id' | 'vendor_bill_id', string] {
   if ('invoiceId' in ref) return ['invoice_id', ref.invoiceId];
   if ('posSaleId' in ref) return ['pos_sale_id', ref.posSaleId];
+  if ('vendorBillId' in ref) return ['vendor_bill_id', ref.vendorBillId];
   return ['pos_sale_return_id', ref.posSaleReturnId];
 }
 

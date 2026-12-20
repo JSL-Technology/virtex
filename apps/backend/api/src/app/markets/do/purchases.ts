@@ -265,9 +265,22 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
 ];
 
 /** Dominican Republic: what a supplier's document carries, and how a purchase is recorded. */
+/**
+ * The e-CF the buyer issues for a purchase, as the DGII's «Formato Comprobante Fiscal Electrónico»
+ * v1.0 defines them: the 41 to someone who issues no comprobante, the 43 for minor expenses, the 47
+ * for a payment abroad. Their paper equivalents (B11, B13, B17) are typed in as the supplier's document;
+ * these the company issues from its own ranges (QA-01).
+ */
+const SELF_ISSUED_DOCUMENTS: MarketPurchases['selfIssuedDocuments'] = [
+  { code: 'E41', labelKey: 'fiscal.do.E41', counterparty: 'UNREGISTERED', carriesConsumptionTax: true },
+  { code: 'E43', labelKey: 'fiscal.do.E43', counterparty: 'NONE', carriesConsumptionTax: false },
+  { code: 'E47', labelKey: 'fiscal.do.E47', counterparty: 'FOREIGN', carriesConsumptionTax: false },
+];
+
 export const purchases: MarketPurchases = {
   supplierFiscalNumber: true,
   purchaseClassification: true,
   receivedDocument: RECEIVED_DOCUMENT,
   fiscalAttributes: FISCAL_ATTRIBUTES,
+  selfIssuedDocuments: SELF_ISSUED_DOCUMENTS,
 };

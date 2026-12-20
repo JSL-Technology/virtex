@@ -894,6 +894,16 @@
     "en": "The numbers already issued cannot be checked, so the range is not registered. Try again or contact support.",
     "pt": "Não é possível verificar os números já emitidos, então a faixa não é registrada. Tente novamente ou contate o suporte."
   },
+  "einvoicing.self_issued_purchase_issuer_unavailable": {
+    "es": "No se puede emitir el comprobante de la compra porque la facturación electrónica no está disponible. Inténtalo de nuevo o contacta a soporte.",
+    "en": "The purchase's document cannot be issued because electronic invoicing is not available. Try again or contact support.",
+    "pt": "Não é possível emitir o comprovante da compra porque o faturamento eletrônico não está disponível. Tente novamente ou contate o suporte."
+  },
+  "einvoicing.self_issued_purchase_source_unavailable": {
+    "es": "No se puede leer la compra ({{source}}) para emitir su comprobante. Inténtalo de nuevo o contacta a soporte.",
+    "en": "The purchase ({{source}}) cannot be read to issue its document. Try again or contact support.",
+    "pt": "Não é possível ler a compra ({{source}}) para emitir seu comprovante. Tente novamente ou contate o suporte."
+  },
   "einvoicing.issuing_organization_not_found": {
     "es": "No se encontró la organización emisora del documento.",
     "en": "The issuing organization was not found.",
@@ -1268,6 +1278,11 @@
     "es": "El comprobante {{document}} no registra el tipo de ingreso que declara (TipoIngresos), y no se firma un e-CF con un tipo que nadie declaró.",
     "en": "Document {{document}} does not record the income type it declares (TipoIngresos), and an e-CF is not signed with a type nobody declared.",
     "pt": "O comprovante {{document}} não registra o tipo de receita que declara (TipoIngresos), e não se assina um e-CF com um tipo que ninguém declarou."
+  },
+  "einvoicing.do.income_type_required": {
+    "es": "es obligatorio en un comprobante tipo {{type}}: dice qué ingreso declara quien lo emite",
+    "en": "is required on a type {{type}} document: it states which income the issuer declares",
+    "pt": "é obrigatório em um comprovante tipo {{type}}: diz qual receita declara quem o emite"
   },
   "einvoicing.do.gratuitous_not_fiscal_credit": {
     "es": "una entrega gratuita (tipo de pago 3) no es válida para crédito fiscal: emítela en un comprobante de consumo",

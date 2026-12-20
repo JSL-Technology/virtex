@@ -204,6 +204,30 @@ describe('e-CF XML builder', () => {
    * so 0 never declares a price that included the tax. Where nothing is gravado the field, which is
    * conditional on a gravado line, is left out.
    */
+  describe('TipoIngresos (QA-01)', () => {
+    it('is stated where the type has it, and refused missing there', () => {
+      expect(value(builder.build(context()), 'TipoIngresos')).toBe('01');
+      expect(() => builder.build(context({ tipoIngresos: undefined }))).toThrow(
+        expect.objectContaining({ field: 'TipoIngresos', messageKey: 'einvoicing.do.income_type_required' }),
+      );
+    });
+
+    it('is absent from the documents a buyer issues for a purchase, whose schema has no such element', () => {
+      expect(EcfXmlBuilderService.declaresIncomeType('31')).toBe(true);
+      for (const type of ['41', '43', '47']) expect(EcfXmlBuilderService.declaresIncomeType(type)).toBe(false);
+      const xml = builder.build(
+        context({
+          tipoECF: '41',
+          eNCF: 'E410000000001',
+          tipoIngresos: undefined,
+          comprador: { rnc: '00114567894', razonSocial: 'Proveedor Informal' },
+          itbisRetenido: 180,
+        }),
+      );
+      expect(xml).not.toContain('<TipoIngresos>');
+    });
+  });
+
   describe('IndicadorMontoGravado (R-21)', () => {
     it('declares net prices on a document with gravado lines', () => {
       expect(value(builder.build(context()), 'IndicadorMontoGravado')).toBe('0');
