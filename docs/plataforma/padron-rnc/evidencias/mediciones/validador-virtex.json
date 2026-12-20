@@ -1,0 +1,35 @@
+{
+  "fecha": "2026-12-20",
+  "funcion": "isValidDominicanTaxId",
+  "archivo": "apps/backend/api/src/app/markets/do/identity.ts",
+  "ultimo_cambio_del_validador": "afdff8021dd7be38d3a70fb4d055f4dc8b052a8d (2026-12-13)",
+  "regla": "RNC de 9 dígitos: módulo 11 con pesos 7,9,8,6,5,4,3,2; cédula de 11 dígitos: Luhn",
+  "padron": {
+    "archivo": "RNC_Contribuyentes_Actualizado_19_Dic_2026.csv",
+    "sha256": "ccb5efaeef5e470712f98d23d1c6ce57d5deedff93ccb5a63faddcb1afc0e0c5",
+    "identificadores": 803417
+  },
+  "resultado": {
+    "rechazados_total": 45,
+    "rechazados_rnc_9_digitos": 5,
+    "rechazados_cedula_11_digitos": 40,
+    "no_evaluados_por_longitud": 1
+  },
+  "rnc_rechazados": [
+    { "rnc": "101582245", "razon_social": "SF MFG S A", "estado": "DADO DE BAJA" },
+    { "rnc": "101595785", "razon_social": "MARTHOL C POR A", "estado": "DADO DE BAJA" },
+    { "rnc": "101595422", "razon_social": "MOLI-CAFE S A", "estado": "DADO DE BAJA" },
+    { "rnc": "101581601", "razon_social": "LA MAGNIFICA S A", "estado": "ANULADO" },
+    { "rnc": "401007374", "razon_social": "PROCURADURIA GRAL DE LA REPUBLICA", "estado": "SUSPENDIDO" }
+  ],
+  "identificador_de_otra_longitud": { "rnc": "10233317", "razon_social": "NAVARRETE MOTORS Y/O ANADIVE", "estado": "SUSPENDIDO" },
+  "cedulas_rechazadas": {
+    "nota": "Datos personales: no se publican los números, solo agregados.",
+    "total": 40,
+    "serie": { "402": 40 },
+    "estado": { "ACTIVO": 36, "SUSPENDIDO": 3, "CESE TEMPORAL": 1 },
+    "regimen": { "NORMAL": 35, "RST": 5 },
+    "fecha_de_inicio": { "decada_2020": 15, "sin_fecha": 25 },
+    "en_la_lista_de_excepciones_de_python_stdnum": 0
+  }
+}

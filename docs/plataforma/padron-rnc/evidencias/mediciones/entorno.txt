@@ -1,0 +1,11 @@
+Entorno en el que se tomaron las mediciones (20/12/2026)
+
+- Contenedor Linux de desarrollo de VIRTEX (sesión remota), sin acceso a dgii.gov.do.
+- Python 3.13.18, ejecutado siempre con `-I` (modo aislado) sobre datos no confiables.
+- Node.js v22.23.5; validador empaquetado con esbuild desde el código del repositorio.
+- PostgreSQL 16 (cliente psql 16.15) con las extensiones pg_trgm y unaccent.
+- Código de VIRTEX: rama ccr-9b0cad08-7j3bvn en 0d960104; el validador
+  (apps/backend/api/src/app/markets/do/identity.ts y markets/kit/check-digits.ts)
+  no cambia desde afdff8021dd7be38d3a70fb4d055f4dc8b052a8d (13/12/2026).
+- Archivo de la DGII extraído en una carpeta nueva y vacía del área temporal de la sesión,
+  borrado al terminar. Nunca se copió al repositorio.
