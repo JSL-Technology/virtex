@@ -37,6 +37,7 @@ import {
 import { AutomaticRemindersService } from '../../apps/backend/api/src/app/collections/automatic-reminders.service';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
+import { shiftDay } from './support/company-calendar';
 import { purgeProbeAccounts } from './probe-cleanup';
 
 const failures: string[] = [];
@@ -65,12 +66,6 @@ function cookiesOf(raw: string | string[] | undefined): Record<string, string> {
   return jar;
 }
 
-/** `YYYY-MM-DD`, `days` from `today`. */
-function shift(today: string, days: number): string {
-  const date = new Date(`${today}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
 
 async function main() {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), { logger: ['error'] });
@@ -174,7 +169,7 @@ async function main() {
       `INSERT INTO invoices (organization_id, customer_id, "customerName", "invoiceNumber", "issueDate", "dueDate", status, type,
                              currency_code, exchange_rate, subtotal, tax, total, net_receivable, balance, total_in_base_currency, version)
        VALUES ($1, $2, 'QA Cliente', $3, $4, $5, 'Pending', 'INVOICE', 'DOP', 1, 1000, 0, 1000, 1000, 600, 1000, 1) RETURNING id`,
-      [organizationId, customer.id, `QA-${stamp}-${daysOverdue}`, shift(today, -daysOverdue - 30), shift(today, -daysOverdue)],
+      [organizationId, customer.id, `QA-${stamp}-${daysOverdue}`, shiftDay(today, -daysOverdue - 30), shiftDay(today, -daysOverdue)],
     ));
     return row.id;
   };

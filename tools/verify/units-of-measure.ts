@@ -77,8 +77,9 @@ async function main(): Promise<void> {
   const { call } = company;
   const post = (url: string, payload?: unknown) => call('POST', url, payload, freshKey());
   const stamp = Date.now();
-  const today = new Date().toISOString().slice(0, 10);
-  const inAMonth = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  // Dated on the company's own calendar, as the server validates them (`organizationToday`).
+  const today = company.day(0);
+  const inAMonth = company.day(30);
 
   // ── The catalogue relates the units of one kind ───────────────────────────────────────────────
   const catalogue = (await call('GET', '/api/v1/units-of-measure')).json<UnitRow[] | { items: UnitRow[] }>();

@@ -26,6 +26,8 @@ import {
   PendingRegistrationStatus,
 } from '../../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
 import { runAsTenantJob } from '../../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { organizationTimeZone } from '../../../apps/backend/api/src/app/shared/fiscal-clock';
+import { companyDay } from './company-calendar';
 import { purgeProbeAccounts } from '../probe-cleanup';
 import { Test } from '@nestjs/testing';
 
@@ -145,6 +147,8 @@ export interface QaCompanySession {
   query<T = Record<string, string>>(sql: string, params?: unknown[]): Promise<T[]>;
   /** Whether the owner signed in (the first check every verifier makes). */
   signedIn: boolean;
+  /** A calendar day as the company's books read it, `offset` days from its today (`support/company-calendar.ts`). */
+  day(offset?: number): string;
 }
 
 /**
@@ -214,9 +218,12 @@ export async function qaCompanySession(
   }
 
   const session = await signIn(app, email, password, remoteAddress);
+  const [organization] = await ds.query(`SELECT country, timezone FROM organizations WHERE id = $1`, [organizationId]);
+  const timeZone = organizationTimeZone(organization);
   return {
     organizationId,
     signedIn: session.signedIn,
+    day: (offset = 0) => companyDay(timeZone, offset),
     call: session.call,
     query: <T>(sql: string, params: unknown[] = []) => runAsTenantJob(ds, organizationId, () => ds.query(sql, params)) as Promise<T[]>,
   };

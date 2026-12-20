@@ -70,8 +70,9 @@ async function main(): Promise<void> {
   const { call } = company;
   // Every write carries its own idempotency key, as the clients send one.
   const post = (url: string, payload?: unknown, headers: Record<string, string> = freshKey()) => call('POST', url, payload, headers);
-  const today = new Date().toISOString().slice(0, 10);
-  const inAMonth = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  // Dated on the company's own calendar, as the server validates them (`organizationToday`).
+  const today = company.day(0);
+  const inAMonth = company.day(30);
   const terminal = `qa-reservas-${Date.now()}`;
 
   // ── A good with 10 units, and a customer ───────────────────────────────────────────────────────

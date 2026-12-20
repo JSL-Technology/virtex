@@ -67,10 +67,6 @@ interface KardexRow {
 }
 
 const near = (a: unknown, b: number, tolerance = 0.000001) => Math.abs(Number(a) - b) <= tolerance;
-/** A calendar day counted from the company's own today: the QA company is Dominican (UTC−4). */
-const day = (offset: number) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santo_Domingo', year: 'numeric', month: '2-digit', day: '2-digit' })
-    .format(new Date(Date.now() + offset * 86_400_000));
 
 async function main(): Promise<void> {
   const app = await bootApplication();
@@ -79,6 +75,8 @@ async function main(): Promise<void> {
   const { call } = company;
   const post = (url: string, payload?: unknown) => call('POST', url, payload, freshKey());
   const stamp = Date.now();
+  /** A calendar day counted from the company's own today, in its fiscal time zone. */
+  const day = company.day;
   const today = day(0);
   const refusal = (response: { json: <T>() => T }) => response.json<Refusal>().messageKey;
 

@@ -5,6 +5,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of, switchMap } from 'rxjs';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { ProductTracking, ProductTrackingService } from '../data/product-tracking.service';
@@ -42,7 +43,7 @@ interface EditableLot {
 @Component({
   selector: 'vx-lot-lines',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslateModule, ...FORMAT_PIPES, VxDateFieldComponent, VxBadgeComponent],
+  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, VxDateFieldComponent, VxBadgeComponent],
   templateUrl: './lot-lines-editor.component.html',
   styleUrls: ['./lot-lines-editor.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
