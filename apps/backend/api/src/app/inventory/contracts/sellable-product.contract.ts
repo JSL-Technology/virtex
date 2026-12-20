@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import { isMassUnit } from '@virtex/shared/types';
 import type { ProductPicturesPort } from './product-pictures.contract';
 import { Product, ProductKind, ProductStatus, TrackingMethod } from '../entities/product.entity';
 import { marketExcise } from '../../markets';
@@ -142,6 +143,13 @@ export interface SellableCatalogueItem {
    * the lot that expires first — but a serial product only with the serial scanned, one per unit.
    */
   trackingMethod: TrackingMethod;
+  /** Its code in the shop's scales, read back from a scale label (V6); null when it has none. */
+  scalePlu: string | null;
+  /**
+   * Whether it is sold by weight — its unit is a weight (`isMassUnit`) — so the till takes a
+   * fractional quantity from the scale or the label instead of counting units (V6).
+   */
+  weighed: boolean;
 }
 
 /** The most a till downloads at once. A shop with more than this sells by search and barcode. */
@@ -189,6 +197,8 @@ export async function listSellableCatalogue(
     categoryId: product.categoryId ?? null,
     categoryName: product.category?.name ?? null,
     trackingMethod: product.trackingMethod,
+    scalePlu: product.scalePlu ?? null,
+    weighed: isMassUnit(product.unitOfMeasure),
   }));
 }
 

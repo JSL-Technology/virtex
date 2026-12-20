@@ -11,6 +11,7 @@ import {
   from,
   map,
   of,
+  switchMap,
   tap,
   throwError,
 } from 'rxjs';
@@ -39,16 +40,18 @@ import {
   addToCart,
   cartTotals,
   firstPastDiscountLimit,
-  findByCode,
   isOutOfStock,
   needsSerial,
   normalizeDiscount,
   priceLines,
   repriceCart,
+  roundQuantity,
   setQuantity,
 } from '../domain/cart';
 import { newIdempotencyKey } from '../domain/idempotency';
 import { TenderDraft, tenders } from '../domain/payment';
+import { resolveScan } from '../domain/scan';
+import { DevicesService } from '../devices/devices.service';
 import {
   ContingencyAttestation,
   OfflineHolding,
@@ -113,6 +116,7 @@ export class TillStore {
   private readonly format = inject(FormatService);
   private readonly connectivity = inject(ConnectivityService);
   private readonly offlineStore = inject(OfflineStore);
+  private readonly devices = inject(DevicesService);
 
   readonly terminalId = this.config.terminalId;
 
@@ -354,6 +358,8 @@ export class TillStore {
         tap((shift) => {
           this.shift.set(shift);
           this.toast.success('pos.shift_opened');
+          // The float goes in the drawer (V6).
+          void this.devices.openDrawer();
           this.topUpOfflineNumbers();
           // A new shift re-reads what the till may issue: a range registered since is now in force.
           this.loadContext();
@@ -374,6 +380,26 @@ export class TillStore {
   }
 
   /**
+   * A supervisor opens the drawer with no sale (V6): the opening and its reason are recorded on the
+   * shift first, and the drawer opens only once the server has them. True when it opened.
+   */
+  openDrawerWithoutSale(reason: string): Observable<boolean> {
+    const shift = this.shift();
+    if (!shift) return throwError(() => new Error('no shift'));
+    return this.api.recordDrawerOpening(shift.id, reason).pipe(
+      switchMap(() => from(this.devices.openDrawer())),
+      tap((opened) => {
+        if (opened) this.toast.success('pos.drawer.opened');
+        else this.toast.warning('pos.drawer.recorded_not_opened');
+      }),
+      catchError((err) => {
+        this.toast.error(this.errorKey(err, 'pos.drawer.open_error'));
+        return throwError(() => err);
+      }),
+    );
+  }
+
+  /**
    * Close with the cash the cashier COUNTED. The till once sent the shift's sales total as the
    * closing balance, so the cash-up compared the takings with themselves and always balanced.
    */
@@ -383,6 +409,8 @@ export class TillStore {
     return this.api.closeShift(shift.id, countedCash, notes, count).pipe(
       tap((closed) => {
         this.shift.set(null);
+        // The counted cash comes out of the drawer (V6).
+        void this.devices.openDrawer();
         const variance = Number(closed?.closingVariance ?? 0);
         if (variance === 0) this.toast.success('pos.shift_closed');
         else this.toast.warning('pos.shift_closed_with_variance');
@@ -404,7 +432,17 @@ export class TillStore {
 
   // ── Ticket editing ───────────────────────────────────────────────────────────
 
-  add(item: CatalogueItem, quantity = 1, serial?: string): boolean {
+  add(item: CatalogueItem, quantity?: number, serial?: string): boolean {
+    // A weighed product waits for its weight: the scale, or the cashier where there is none (V6).
+    if (item.weighed && quantity === undefined) {
+      if (isOutOfStock(item)) {
+        this.toast.warning('pos.out_of_stock_named', { name: item.name });
+        return false;
+      }
+      this.weighPending.set(item);
+      return true;
+    }
+    quantity ??= 1;
     if (isOutOfStock(item)) {
       this.toast.warning('pos.out_of_stock_named', { name: item.name });
       return false;
@@ -441,11 +479,37 @@ export class TillStore {
     this.serialPending.set(null);
   }
 
-  /** A scan or a typed code: adds the exact match, if there is one. */
+  /** The weighed product the till is asking a weight for (V6); null when it is asking for none. */
+  readonly weighPending = signal<CatalogueItem | null>(null);
+
+  /** The weight for the pending product, from the scale or typed: adds the line, and stops asking. */
+  addWeighed(quantity: number): boolean {
+    const item = this.weighPending();
+    if (!item || !(quantity > 0)) return false;
+    const added = this.add(item, roundQuantity(quantity));
+    if (added) this.weighPending.set(null);
+    return added;
+  }
+
+  cancelWeigh(): void {
+    this.weighPending.set(null);
+  }
+
+  /**
+   * A scan or a typed code (V6): an exact barcode or SKU; a scale label, whose weight or price is
+   * the line's quantity; a GS1 2D code, whose serial fills a serial product's line. True when the
+   * code was handled — added, or refused with a reason the cashier is told — so the box is cleared
+   * for the next scan; false when nothing answers to it.
+   */
   addByCode(code: string): boolean {
-    const item = findByCode(this.catalogue(), code);
-    if (!item) return false;
-    return this.add(item);
+    const scan = resolveScan(code, this.catalogue(), this.context()?.scaleLabelFormats ?? []);
+    if (scan.kind === 'unknown') return false;
+    if (scan.kind === 'refused') {
+      this.toast.warning(`pos.scan.${scan.reason}`, scan.params);
+      return true;
+    }
+    if (scan.serial && needsSerial(scan.item)) return this.add(scan.item, 1, scan.serial);
+    return this.add(scan.item, scan.quantity);
   }
 
   setQuantity(productId: string, quantity: number): void {
@@ -466,6 +530,13 @@ export class TillStore {
     const line = this.lines().find((l) => l.productId === productId);
     if (!line) return;
     // One more unit of a serial product is one more scanned serial: ask for it (V4).
+    // A weighed line grows by weighing more, never by a whole kilo; it shrinks by removing it (V6).
+    if (line.weighed) {
+      const item = this.catalogue().find((i) => i.id === productId);
+      if (delta > 0 && item) this.weighPending.set(item);
+      else if (delta < 0) this.toast.info('pos.weigh.remove_to_reweigh', { name: line.name });
+      return;
+    }
     if (line.serials && delta > 0) {
       const item = this.catalogue().find((i) => i.id === productId);
       if (item) {

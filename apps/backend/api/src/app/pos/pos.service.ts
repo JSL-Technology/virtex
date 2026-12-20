@@ -5,6 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
+import { PosDrawerOpening } from './entities/pos-drawer-opening.entity';
 import { PosCashCountStage } from './entities/pos-shift-cash-count.entity';
 import { cashCountsOf, checkCashCount, keepCashCount, PosShiftCashCounts } from './pos-cash-counts';
 import { PosPayment, PosSale, PosSaleItem, PosSaleStatus } from './entities/pos-sale.entity';
@@ -57,6 +58,8 @@ import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../org
 // Payment methods that put money in the drawer, and the tender methods a report breaks takings down by.
 import { CASH_METHODS, TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
 import { bpsAsPercent, exceedsCashierDiscountLimit } from './till-discounts';
+import { replaceScaleLabelFormats, scaleLabelFormatsOf, type ScaleLabelFormat } from './pos-scale-labels';
+import type { ScaleLabelFormatDto } from './dto/scale-label-format.dto';
 
 
 /**
@@ -131,6 +134,8 @@ export interface PosContext {
   cashierDiscountLimitBps: number;
   /** Whether the drawer is counted note by note at opening and closing; the server refuses a total alone (V5). */
   requireCashCountByDenomination: boolean;
+  /** How the company's scales lay out their labels, by prefix (V6); empty: none are read. */
+  scaleLabelFormats: ScaleLabelFormat[];
 }
 
 /**
@@ -165,6 +170,8 @@ export interface PosShiftReport {
   topProducts: Array<{ productId: string; productName: string; quantity: number; total: number }>;
   /** The drawer counted note by note and coin by coin, at opening and at closing (V5); empty when counted by total. */
   cashCounts: PosShiftCashCounts;
+  /** Each time a supervisor opened the drawer with no sale, and why (V6); oldest first. */
+  drawerOpenings: Array<{ openedAt: Date; openedBy: string; reason: string }>;
 }
 
 /** The largest difference, in the currency's units, still treated as the same amount. */
@@ -872,7 +879,18 @@ export class PosService {
       buyerTaxIdAccepted: tillReceiptPolicyOf(country).taxpayerTypes.length > 0,
       fiscalReceipt: await this.fiscalReceiptReadiness(manager, organizationId, identity),
       ...(await PosService.tillRules(manager, organizationId)),
+      scaleLabelFormats: await scaleLabelFormatsOf(manager, organizationId),
     };
+  }
+
+  /** How the company's scales lay out their labels (V6). */
+  scaleLabelFormats(organizationId: string): Promise<ScaleLabelFormat[]> {
+    return scaleLabelFormatsOf(this.dataSource.manager, organizationId);
+  }
+
+  /** Replaces the company's scale label layouts (V6). */
+  replaceScaleLabelFormats(organizationId: string, formats: ScaleLabelFormatDto[], actorId: string | null): Promise<ScaleLabelFormat[]> {
+    return replaceScaleLabelFormats(this.dataSource.manager, organizationId, formats, actorId);
   }
 
   /** One sale, for a reprint. */
@@ -893,15 +911,53 @@ export class PosService {
     if (!shift) throw new NotFoundError('pos.shift_not_found');
     // A cashier reads the report of their own shift; another's is a supervisor's (V5).
     if (actor) PosService.assertMaySeeShift(shift, actor);
-    const [sales, cashCounts] = await Promise.all([
+    const [sales, cashCounts, drawerOpenings] = await Promise.all([
       this.sales.find({ where: { organizationId, shiftId } }),
       cashCountsOf(this.dataSource.manager, organizationId, shiftId),
+      this.dataSource.manager.find(PosDrawerOpening, {
+        where: { organizationId, shiftId },
+        order: { openedAt: 'ASC' },
+        select: ['openedAt', 'openedBy', 'reason'],
+      }),
     ]);
-    return { ...PosService.buildReport(shift, sales), cashCounts };
+    return {
+      ...PosService.buildReport(shift, sales),
+      cashCounts,
+      drawerOpenings: drawerOpenings.map(({ openedAt, openedBy, reason }) => ({ openedAt, openedBy, reason })),
+    };
+  }
+
+  /**
+   * A supervisor opens the drawer of an open shift with no sale (V6): change for the next
+   * cashier, a note taken out to the bank. The controller requires `pos:manage_shifts`; the
+   * opening, its reason and who made it are kept and printed on the shift's report. The till
+   * pulses the drawer only once this has been recorded.
+   */
+  async recordDrawerOpening(
+    organizationId: string,
+    shiftId: string,
+    reason: string,
+    actor: AuthenticatedUser,
+  ): Promise<{ id: string; openedAt: Date }> {
+    const shift = await this.shifts.findOne({ where: { id: shiftId, organizationId } });
+    if (!shift) throw new NotFoundError('pos.shift_not_found');
+    if (shift.status !== PosShiftStatus.OPEN) throw new BadRequestError('pos.shift_already_closed');
+    const trimmed = reason.trim();
+    if (trimmed.length < 3) throw new BadRequestError('pos.drawer.reason_required');
+    const saved = await this.dataSource.manager.save(
+      this.dataSource.manager.create(PosDrawerOpening, {
+        organizationId,
+        shiftId,
+        terminalId: shift.terminalId,
+        openedBy: actor.id,
+        reason: trimmed,
+      }),
+    );
+    return { id: saved.id, openedAt: saved.openedAt };
   }
 
   /** The report's arithmetic, apart from the database so it can be checked on its own. */
-  static buildReport(shift: PosShift, sales: PosSale[]): Omit<PosShiftReport, 'cashCounts'> {
+  static buildReport(shift: PosShift, sales: PosSale[]): Omit<PosShiftReport, 'cashCounts' | 'drawerOpenings'> {
     const standing = sales.filter((sale) => sale.status === PosSaleStatus.PAID);
     const voided = sales.filter((sale) => sale.status === PosSaleStatus.CANCELLED);
     const byMethod: Record<TenderMethod, number> = { cash: 0, card: 0, transfer: 0, other: 0 };

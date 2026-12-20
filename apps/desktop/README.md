@@ -26,6 +26,8 @@ nx serve desktop
 | `src/main.js` | Main process: window, navigation guard, session hardening, menu, updater wiring. |
 | `src/preload.js` | The only bridge to the page (`window.virtexDesktop`), through `contextBridge`. |
 | `src/security-policy.js` | Trust decisions as pure functions: origins, external links, permissions, baseline CSP, TLS pins. |
+| `src/device-policy.js` | The till's devices as pure decisions: which hosts and ports a receipt may be printed to, who may use serial ports, where the customer display opens. |
+| `src/network-printer.js` | Raw TCP printing (9100–9109) on the till's behalf: validates, resolves, re-checks the resolved address, writes, closes (5 s timeout). |
 | `src/app-config.js` | Loads and validates the configuration (built-in when packaged, environment in development). |
 | `src/release-verification.js` | Verifies signed release statements (DSSE, Ed25519) before an update is downloaded. |
 | `src/updater.js` | Check → verify → download → ask → install. |
@@ -41,7 +43,8 @@ nx serve desktop
 | Renderer | `app.enableSandbox()` for every renderer, context isolation, no Node, no `<webview>`, DevTools off when packaged, narrow preload; IPC accepted only from trusted frames. |
 | Navigation | Only the two configured origins (exact origin match); redirects guarded; links leave only for `https:` / `mailto:` without credentials. |
 | Network | OS certificate verification always applies; errors are refused and logged; optional SPKI pinning (≥2 pins) for the configured hosts; an additive baseline CSP (`object-src 'none'; base-uri 'self'; frame-ancestors 'none'`). |
-| Permissions | Denied except clipboard-write, fullscreen and notifications, and only to trusted origins. |
+| Permissions | Denied except clipboard-write, fullscreen and notifications, and only to trusted origins. Serial ports only to the point-of-sale origin. |
+| Till devices | `window.virtexDesktop.devices` serves the point-of-sale origin only: `printRaw` sends at most 256 KiB to a private IPv4 address (or a name that resolves to one; loopback in development only) on ports 9100–9109, and returns nothing the printer says; `openCustomerDisplay` opens the POS `/display` page fullscreen on the second screen, unfocusable, with the same renderer hardening. See [dispositivos de tienda](../../docs/arquitectura/dispositivos-de-tienda.md). |
 | Binary | Electron fuses: no `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no `--inspect`, asar integrity validation, app code only from the asar, cookie encryption, no `file://` privileges. Verified on the shipped binary in the release workflow. |
 | Signing | macOS: Developer ID, hardened runtime, minimal entitlements (`allow-jit` only), notarised and stapled. Windows: Authenticode via Azure Trusted Signing (HSM), SHA-256 with RFC 3161 timestamp. |
 | Updates | HTTPS feed; every update must match a release statement signed offline with Ed25519 (DSSE) for this product, channel, platform, architecture and version; no downgrades, no expired statements; platform signature checked again at install; fails closed on Windows without a configured publisher. |
@@ -50,7 +53,7 @@ nx serve desktop
 ## Tests
 
 ```bash
-nx test desktop                    # 57 tests: policy, verification, config, updater, logger, build invariants, supply-chain rules, release tooling
+nx test desktop                    # 65 tests: policy, devices, verification, config, updater, logger, build invariants, supply-chain rules, release tooling
 npm run verify:desktop-supply-chain    # Electron and the installer: no advisory at all
 npm run verify:dependency-advisories   # the build tooling, with every other copy of the monorepo's locked tree
 ```

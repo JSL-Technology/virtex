@@ -31,9 +31,15 @@ import { DocumentsService } from '../../core/documents.service';
 import { PosSale } from '../../core/pos-api.service';
 import { DEFAULT_TERMINAL_ID, TerminalConfigService } from '../../core/terminal-config.service';
 import { TillStore } from '../../state/till.store';
+import { ToastService } from '../../core/toast.service';
+import { DevicesService } from '../../devices/devices.service';
+import { CustomerDisplayPublisher } from '../../devices/customer-display-publisher.service';
+import { TranslateService } from '@ngx-translate/core';
 import { CatalogPanelComponent } from './components/catalog-panel.component';
 import { DiscountDialogComponent, DiscountTarget } from './components/discount-dialog.component';
 import { SerialDialogComponent } from './components/serial-dialog.component';
+import { WeighDialogComponent } from './components/weigh-dialog.component';
+import { DevicesDialogComponent } from './components/devices-dialog.component';
 import { JournalDialogComponent } from './components/journal-dialog.component';
 import { ParkedDialogComponent } from './components/parked-dialog.component';
 import { PaymentDialogComponent } from './components/payment-dialog.component';
@@ -45,7 +51,7 @@ import { TicketPanelComponent } from './components/ticket-panel.component';
 import { ToastsComponent } from './components/toasts.component';
 
 type Dialog =
-  'payment' | 'receipt' | 'shift' | 'journal' | 'settings' | 'shortcuts' | 'parked' | 'discount' | null;
+  'payment' | 'receipt' | 'shift' | 'journal' | 'settings' | 'devices' | 'shortcuts' | 'parked' | 'discount' | null;
 
 /**
  * The till: one full-screen surface — catalogue on the left, ticket on the right, the whole
@@ -75,6 +81,8 @@ type Dialog =
     ParkedDialogComponent,
     DiscountDialogComponent,
     SerialDialogComponent,
+    WeighDialogComponent,
+    DevicesDialogComponent,
     ToastsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -87,6 +95,11 @@ export class TerminalComponent {
   protected readonly connectivity = inject(ConnectivityService);
   private readonly config = inject(TerminalConfigService);
   private readonly documents = inject(DocumentsService);
+  private readonly devices = inject(DevicesService);
+  private readonly toast = inject(ToastService);
+  private readonly translate = inject(TranslateService);
+  /** Keeps the customer's screen in step with the ticket, when this till has one (V6). */
+  private readonly customerDisplay = inject(CustomerDisplayPublisher);
   private readonly router = inject(Router);
 
   private readonly catalog = viewChild(CatalogPanelComponent);
@@ -122,6 +135,7 @@ export class TerminalComponent {
 
   constructor() {
     this.till.init();
+    this.customerDisplay.start();
     const clock = setInterval(() => this.now.set(new Date()), 30_000);
     const onFullscreen = () =>
       this.fullscreen.set(!!document.fullscreenElement);
@@ -164,7 +178,17 @@ export class TerminalComponent {
 
   protected saleCompleted(sale: PosSale): void {
     this.dialog.set('receipt');
-    if (this.config.autoPrint()) void this.documents.printReceipt(sale);
+    // Cash goes in the drawer: it opens with the ticket, or on its own when tickets are not
+    // printed automatically (V6). A sale paid otherwise never opens it.
+    const cash = (sale.payments ?? []).some((payment) => payment.method === 'cash');
+    if (this.config.autoPrint()) void this.documents.printReceipt(sale, { openDrawer: cash }).catch(() => this.deviceFailed());
+    else if (cash) void this.devices.openDrawer();
+  }
+
+  /** A ticket that did not print: said once, the sale stands and the cashier reprints. */
+  private deviceFailed(): void {
+    const failure = this.devices.lastFailure();
+    if (failure) this.toast.warning('pos.devices.print_failed', { reason: this.translate.instant('pos.devices.' + failure) });
   }
 
   protected newSale(): void {

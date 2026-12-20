@@ -249,6 +249,246 @@
     "en": "Remove one {{name}}",
     "pt": "Diminuir uma unidade de {{name}}"
   },
+  "pos.devices.baud": {
+    "es": "Velocidad (baudios)",
+    "en": "Speed (baud)",
+    "pt": "Velocidade (baud)"
+  },
+  "pos.devices.choose_port": {
+    "es": "Elegir puerto",
+    "en": "Choose port",
+    "pt": "Escolher porta"
+  },
+  "pos.devices.columns": {
+    "es": "Ancho del papel",
+    "en": "Paper width",
+    "pt": "Largura do papel"
+  },
+  "pos.devices.columns_32": {
+    "es": "58 mm (32 caracteres)",
+    "en": "58 mm (32 characters)",
+    "pt": "58 mm (32 caracteres)"
+  },
+  "pos.devices.columns_42": {
+    "es": "80 mm (42 caracteres)",
+    "en": "80 mm (42 characters)",
+    "pt": "80 mm (42 caracteres)"
+  },
+  "pos.devices.columns_48": {
+    "es": "80 mm (48 caracteres)",
+    "en": "80 mm (48 characters)",
+    "pt": "80 mm (48 caracteres)"
+  },
+  "pos.devices.device_timeout": {
+    "es": "El dispositivo no respondió a tiempo.",
+    "en": "The device did not answer in time.",
+    "pt": "O dispositivo não respondeu a tempo."
+  },
+  "pos.devices.device_unavailable": {
+    "es": "El dispositivo no está disponible.",
+    "en": "The device is not available.",
+    "pt": "O dispositivo não está disponível."
+  },
+  "pos.devices.display": {
+    "es": "Pantalla del cliente",
+    "en": "Customer display",
+    "pt": "Tela do cliente"
+  },
+  "pos.devices.display_enabled": {
+    "es": "Mostrar el ticket en una segunda pantalla",
+    "en": "Show the ticket on a second screen",
+    "pt": "Mostrar o cupom em uma segunda tela"
+  },
+  "pos.devices.drawer": {
+    "es": "Gaveta de dinero",
+    "en": "Cash drawer",
+    "pt": "Gaveta de dinheiro"
+  },
+  "pos.devices.drawer_needs_printer": {
+    "es": "La gaveta se abre a través de una impresora ESC/POS.",
+    "en": "The drawer opens through an ESC/POS printer.",
+    "pt": "A gaveta abre através de uma impressora ESC/POS."
+  },
+  "pos.devices.drawer_none": {
+    "es": "Sin gaveta automática",
+    "en": "No automatic drawer",
+    "pt": "Sem gaveta automática"
+  },
+  "pos.devices.drawer_printer": {
+    "es": "Conectada a la impresora",
+    "en": "Connected to the printer",
+    "pt": "Conectada à impressora"
+  },
+  "pos.devices.drawer_test_shift_open": {
+    "es": "Con un turno abierto, la gaveta solo la abre un supervisor desde el turno, con motivo.",
+    "en": "With a shift open, only a supervisor opens the drawer, from the shift, with a reason.",
+    "pt": "Com um turno aberto, só um supervisor abre a gaveta, pelo turno, com motivo."
+  },
+  "pos.devices.host": {
+    "es": "Dirección de la impresora",
+    "en": "Printer address",
+    "pt": "Endereço da impressora"
+  },
+  "pos.devices.host_invalid": {
+    "es": "Escribe una dirección de la red local (192.168.x.x, 10.x.x.x…) o el nombre del equipo.",
+    "en": "Type an address on the local network (192.168.x.x, 10.x.x.x…) or the device's name.",
+    "pt": "Digite um endereço da rede local (192.168.x.x, 10.x.x.x…) ou o nome do equipamento."
+  },
+  "pos.devices.network_refused": {
+    "es": "La impresora de red no aceptó el trabajo. Revisa la dirección y que esté encendida.",
+    "en": "The network printer did not accept the job. Check the address and that it is on.",
+    "pt": "A impressora de rede não aceitou o trabalho. Verifique o endereço e se está ligada."
+  },
+  "pos.devices.network_unsupported": {
+    "es": "Imprimir por la red necesita la aplicación de escritorio de virtex.",
+    "en": "Printing over the network needs the virtex desktop app.",
+    "pt": "Imprimir pela rede precisa do aplicativo desktop do virtex."
+  },
+  "pos.devices.note": {
+    "es": "Estos ajustes se guardan en este equipo: cada caja tiene los suyos.",
+    "en": "These settings are kept on this device: each till has its own.",
+    "pt": "Estes ajustes ficam neste equipamento: cada caixa tem os seus."
+  },
+  "pos.devices.open_display": {
+    "es": "Abrir pantalla del cliente",
+    "en": "Open customer display",
+    "pt": "Abrir tela do cliente"
+  },
+  "pos.devices.port": {
+    "es": "Puerto",
+    "en": "Port",
+    "pt": "Porta"
+  },
+  "pos.devices.port_chosen": {
+    "es": "Puerto elegido · cambiar",
+    "en": "Port chosen · change",
+    "pt": "Porta escolhida · trocar"
+  },
+  "pos.devices.print_failed": {
+    "es": "La venta quedó registrada, pero el ticket no se imprimió: {{reason}} Reimprímelo desde el ticket.",
+    "en": "The sale was recorded, but the ticket did not print: {{reason}} Reprint it from the ticket.",
+    "pt": "A venda ficou registrada, mas o cupom não foi impresso: {{reason}} Reimprima pelo cupom."
+  },
+  "pos.devices.printer": {
+    "es": "Impresora de tickets",
+    "en": "Receipt printer",
+    "pt": "Impressora de cupons"
+  },
+  "pos.devices.printer_transport": {
+    "es": "Cómo imprime",
+    "en": "How it prints",
+    "pt": "Como imprime"
+  },
+  "pos.devices.printer_via.browser": {
+    "es": "Con el diálogo de impresión del sistema",
+    "en": "Through the system's print dialog",
+    "pt": "Pelo diálogo de impressão do sistema"
+  },
+  "pos.devices.printer_via.network": {
+    "es": "ESC/POS por la red de la tienda (escritorio)",
+    "en": "ESC/POS over the shop's network (desktop)",
+    "pt": "ESC/POS pela rede da loja (desktop)"
+  },
+  "pos.devices.printer_via.serial": {
+    "es": "ESC/POS por puerto serie o USB",
+    "en": "ESC/POS over a serial or USB port",
+    "pt": "ESC/POS por porta serial ou USB"
+  },
+  "pos.devices.printer_via.simulator": {
+    "es": "Simulador (pruebas)",
+    "en": "Simulator (testing)",
+    "pt": "Simulador (testes)"
+  },
+  "pos.devices.scale": {
+    "es": "Balanza",
+    "en": "Scale",
+    "pt": "Balança"
+  },
+  "pos.devices.scale_command": {
+    "es": "Comando de lectura",
+    "en": "Read command",
+    "pt": "Comando de leitura"
+  },
+  "pos.devices.scale_transport": {
+    "es": "Conexión",
+    "en": "Connection",
+    "pt": "Conexão"
+  },
+  "pos.devices.scale_unit": {
+    "es": "Unidad de la balanza",
+    "en": "Scale unit",
+    "pt": "Unidade da balança"
+  },
+  "pos.devices.scale_via.none": {
+    "es": "Sin balanza",
+    "en": "No scale",
+    "pt": "Sem balança"
+  },
+  "pos.devices.scale_via.serial": {
+    "es": "Puerto serie o USB",
+    "en": "Serial or USB port",
+    "pt": "Porta serial ou USB"
+  },
+  "pos.devices.scale_via.simulator": {
+    "es": "Simulador (pruebas)",
+    "en": "Simulator (testing)",
+    "pt": "Simulador (testes)"
+  },
+  "pos.devices.serial_port_missing": {
+    "es": "El puerto elegido no está conectado. Conéctalo o elige otro.",
+    "en": "The chosen port is not connected. Plug it in or choose another.",
+    "pt": "A porta escolhida não está conectada. Conecte-a ou escolha outra."
+  },
+  "pos.devices.serial_unsupported": {
+    "es": "Este navegador no abre puertos serie: usa la aplicación de escritorio o Chrome/Edge.",
+    "en": "This browser cannot open serial ports: use the desktop app or Chrome/Edge.",
+    "pt": "Este navegador não abre portas seriais: use o aplicativo desktop ou Chrome/Edge."
+  },
+  "pos.devices.simulated_paper": {
+    "es": "Lo que salió en papel (pulsos de gaveta: {{pulses}})",
+    "en": "What came out on paper (drawer pulses: {{pulses}})",
+    "pt": "O que saiu no papel (pulsos de gaveta: {{pulses}})"
+  },
+  "pos.devices.simulated_weight": {
+    "es": "Peso en la balanza simulada",
+    "en": "Weight on the simulated scale",
+    "pt": "Peso na balança simulada"
+  },
+  "pos.devices.simulator": {
+    "es": "Simuladores",
+    "en": "Simulators",
+    "pt": "Simuladores"
+  },
+  "pos.devices.simulator_hint": {
+    "es": "Solo en desarrollo: una impresora y una balanza que responden como las reales.",
+    "en": "Development only: a printer and a scale that answer like real ones.",
+    "pt": "Só em desenvolvimento: uma impressora e uma balança que respondem como as reais."
+  },
+  "pos.devices.test_drawer": {
+    "es": "Probar gaveta",
+    "en": "Test drawer",
+    "pt": "Testar gaveta"
+  },
+  "pos.devices.test_print": {
+    "es": "Imprimir prueba",
+    "en": "Print a test",
+    "pt": "Imprimir teste"
+  },
+  "pos.devices.test_printed": {
+    "es": "Prueba enviada a la impresora.",
+    "en": "Test sent to the printer.",
+    "pt": "Teste enviado à impressora."
+  },
+  "pos.devices.test_scale": {
+    "es": "Leer balanza",
+    "en": "Read scale",
+    "pt": "Ler balança"
+  },
+  "pos.devices.title": {
+    "es": "Dispositivos de esta caja",
+    "en": "This till's devices",
+    "pt": "Dispositivos deste caixa"
+  },
   "pos.discount.amount": {
     "es": "Importe del descuento",
     "en": "Discount amount",
@@ -388,6 +628,56 @@
     "es": "En esta empresa los descuentos los concede un supervisor (descuento de {{product}}).",
     "en": "At this company, discounts are granted by a supervisor (discount on {{product}}).",
     "pt": "Nesta empresa, os descontos são concedidos por um supervisor (desconto de {{product}})."
+  },
+  "pos.display.discount": {
+    "es": "Descuento",
+    "en": "Discount",
+    "pt": "Desconto"
+  },
+  "pos.display.paid": {
+    "es": "Pagado",
+    "en": "Paid",
+    "pt": "Pago"
+  },
+  "pos.display.thanks": {
+    "es": "¡Gracias por tu compra!",
+    "en": "Thank you for your purchase!",
+    "pt": "Obrigado pela sua compra!"
+  },
+  "pos.display.welcome": {
+    "es": "¡Bienvenido!",
+    "en": "Welcome!",
+    "pt": "Bem-vindo!"
+  },
+  "pos.drawer.open_error": {
+    "es": "No se pudo registrar la apertura de la gaveta.",
+    "en": "The drawer opening could not be recorded.",
+    "pt": "Não foi possível registrar a abertura da gaveta."
+  },
+  "pos.drawer.open_without_sale": {
+    "es": "Abrir gaveta sin venta",
+    "en": "Open drawer with no sale",
+    "pt": "Abrir gaveta sem venda"
+  },
+  "pos.drawer.opened": {
+    "es": "Gaveta abierta.",
+    "en": "Drawer opened.",
+    "pt": "Gaveta aberta."
+  },
+  "pos.drawer.reason": {
+    "es": "Motivo para abrir la gaveta sin venta",
+    "en": "Why open the drawer with no sale",
+    "pt": "Motivo para abrir a gaveta sem venda"
+  },
+  "pos.drawer.reason_required": {
+    "es": "Di por qué abres la gaveta sin una venta (al menos 3 caracteres).",
+    "en": "Say why you are opening the drawer with no sale (at least 3 characters).",
+    "pt": "Diga por que você abre a gaveta sem uma venda (pelo menos 3 caracteres)."
+  },
+  "pos.drawer.recorded_not_opened": {
+    "es": "Quedó registrado, pero la gaveta no respondió. Ábrela con la llave.",
+    "en": "It was recorded, but the drawer did not respond. Open it with the key.",
+    "pt": "Ficou registrado, mas a gaveta não respondeu. Abra com a chave."
   },
   "pos.electronic_sale_needs_credit_note": {
     "es": "La venta tiene el comprobante electrónico {{fiscalNumber}}, que ya se debe a la autoridad fiscal y no se puede anular desde la caja. Regístrala como devolución: se emite la nota de crédito electrónica que lo referencia.",
@@ -979,6 +1269,11 @@
     "en": "Done",
     "pt": "Concluído"
   },
+  "pos.report.drawer_openings": {
+    "es": "Gaveta abierta sin venta ({{count}})",
+    "en": "Drawer opened with no sale ({{count}})",
+    "pt": "Gaveta aberta sem venda ({{count}})"
+  },
   "pos.report.error": {
     "es": "No pudimos cargar el reporte del turno.",
     "en": "We could not load the shift report.",
@@ -1289,6 +1584,66 @@
     "en": "Use your ERP account. If you are already signed in there on this device, you go straight in.",
     "pt": "Use a mesma conta do ERP. Se já tem sessão iniciada lá neste dispositivo, entra diretamente."
   },
+  "pos.scale_label.invalid_decimals": {
+    "es": "Los decimales del prefijo {{prefix}} no caben en los dígitos que deja el PLU (de 0 a 3).",
+    "en": "The decimals of prefix {{prefix}} do not fit in the digits the PLU leaves (0 to 3).",
+    "pt": "As casas decimais do prefixo {{prefix}} não cabem nos dígitos que o PLU deixa (de 0 a 3)."
+  },
+  "pos.scale_label.invalid_plu_digits": {
+    "es": "El PLU del prefijo {{prefix}} debe tener de 4 a 6 dígitos.",
+    "en": "The PLU of prefix {{prefix}} must have 4 to 6 digits.",
+    "pt": "O PLU do prefixo {{prefix}} deve ter de 4 a 6 dígitos."
+  },
+  "pos.scale_label.invalid_prefix": {
+    "es": "El prefijo {{prefix}} no es de balanza: debe ser de 20 a 29.",
+    "en": "Prefix {{prefix}} is not a scale prefix: it must be 20 to 29.",
+    "pt": "O prefixo {{prefix}} não é de balança: deve ser de 20 a 29."
+  },
+  "pos.scale_label.invalid_weight_unit": {
+    "es": "Indica en qué unidad pesa la balanza del prefijo {{prefix}} (g, kg, lb, oz…).",
+    "en": "Say which unit the scale of prefix {{prefix}} weighs in (g, kg, lb, oz…).",
+    "pt": "Indique em que unidade pesa a balança do prefixo {{prefix}} (g, kg, lb, oz…)."
+  },
+  "pos.scale_label.repeated_prefix": {
+    "es": "El prefijo {{prefix}} está dos veces. Cada prefijo tiene un solo formato.",
+    "en": "Prefix {{prefix}} appears twice. Each prefix has one format.",
+    "pt": "O prefixo {{prefix}} aparece duas vezes. Cada prefixo tem um só formato."
+  },
+  "pos.scale_label.value_check_digit_needs_4_or_5_digits": {
+    "es": "El dígito de control del precio del prefijo {{prefix}} solo existe con un valor de 4 o 5 dígitos.",
+    "en": "The price check digit of prefix {{prefix}} only exists with a 4- or 5-digit value.",
+    "pt": "O dígito de controle do preço do prefixo {{prefix}} só existe com um valor de 4 ou 5 dígitos."
+  },
+  "pos.scan.gs1_expired": {
+    "es": "{{name}} venció el {{expiry}}: no se vende.",
+    "en": "{{name}} expired on {{expiry}}: it is not sold.",
+    "pt": "{{name}} venceu em {{expiry}}: não é vendido."
+  },
+  "pos.scan.gs1_unknown_gtin": {
+    "es": "Ningún producto tiene el código GTIN {{gtin}}.",
+    "en": "No product has GTIN {{gtin}}.",
+    "pt": "Nenhum produto tem o GTIN {{gtin}}."
+  },
+  "pos.scan.scale_label_no_price": {
+    "es": "{{name}} no tiene precio: la etiqueta de precio no se puede convertir en cantidad.",
+    "en": "{{name}} has no price: the price label cannot be turned into a quantity.",
+    "pt": "{{name}} não tem preço: a etiqueta de preço não pode virar quantidade."
+  },
+  "pos.scan.scale_label_not_weighed": {
+    "es": "{{name}} no se vende por peso: su etiqueta de peso no aplica.",
+    "en": "{{name}} is not sold by weight: its weight label does not apply.",
+    "pt": "{{name}} não é vendido por peso: a etiqueta de peso não se aplica."
+  },
+  "pos.scan.scale_label_unreadable": {
+    "es": "La etiqueta de balanza {{code}} se leyó mal (dígito de control). Vuelve a escanearla.",
+    "en": "Scale label {{code}} was misread (check digit). Scan it again.",
+    "pt": "A etiqueta de balança {{code}} foi lida errado (dígito de controle). Escaneie de novo."
+  },
+  "pos.scan.scale_plu_unknown": {
+    "es": "Ningún producto tiene el PLU de balanza {{plu}}.",
+    "en": "No product has scale PLU {{plu}}.",
+    "pt": "Nenhum produto tem o PLU de balança {{plu}}."
+  },
   "pos.scan_hint": {
     "es": "Escanea un código de barras o toca un producto.",
     "en": "Scan a barcode or tap a product.",
@@ -1373,6 +1728,11 @@
     "es": "Ajustes guardados.",
     "en": "Settings saved.",
     "pt": "Configurações guardadas."
+  },
+  "pos.settings.see_devices": {
+    "es": "Dispositivos de esta caja",
+    "en": "This till's devices",
+    "pt": "Dispositivos deste caixa"
   },
   "pos.settings.see_shortcuts": {
     "es": "Ver los atajos de teclado (F1)",
@@ -1775,5 +2135,75 @@
     "es": "Consumidor final",
     "en": "Walk-in customer",
     "pt": "Consumidor final"
+  },
+  "pos.weigh.add": {
+    "es": "Agregar",
+    "en": "Add",
+    "pt": "Adicionar"
+  },
+  "pos.weigh.place": {
+    "es": "Coloca el producto en la balanza.",
+    "en": "Put the product on the scale.",
+    "pt": "Coloque o produto na balança."
+  },
+  "pos.weigh.read_again": {
+    "es": "Volver a pesar",
+    "en": "Weigh again",
+    "pt": "Pesar de novo"
+  },
+  "pos.weigh.reading": {
+    "es": "Leyendo la balanza…",
+    "en": "Reading the scale…",
+    "pt": "Lendo a balança…"
+  },
+  "pos.weigh.remove_to_reweigh": {
+    "es": "{{name}} se vende por peso: quítalo y vuelve a pesarlo para cambiar la cantidad.",
+    "en": "{{name}} is sold by weight: remove it and weigh it again to change the quantity.",
+    "pt": "{{name}} é vendido por peso: remova e pese de novo para mudar a quantidade."
+  },
+  "pos.weigh.status.overload": {
+    "es": "Sobrecarga: el peso pasa la capacidad de la balanza.",
+    "en": "Overload: the weight exceeds the scale's capacity.",
+    "pt": "Sobrecarga: o peso passa a capacidade da balança."
+  },
+  "pos.weigh.status.stable": {
+    "es": "Peso estable",
+    "en": "Stable weight",
+    "pt": "Peso estável"
+  },
+  "pos.weigh.status.underload": {
+    "es": "La balanza marca menos de cero. Pon la tara a cero.",
+    "en": "The scale reads below zero. Zero the tare.",
+    "pt": "A balança marca menos de zero. Zere a tara."
+  },
+  "pos.weigh.status.unreadable": {
+    "es": "No se entendió la respuesta de la balanza. Revisa la velocidad y el comando.",
+    "en": "The scale's reply could not be read. Check the speed and the command.",
+    "pt": "A resposta da balança não foi entendida. Verifique a velocidade e o comando."
+  },
+  "pos.weigh.status.unstable": {
+    "es": "El peso se está moviendo. Espera a que se quede quieto.",
+    "en": "The weight is still moving. Wait until it settles.",
+    "pt": "O peso ainda está mudando. Espere estabilizar."
+  },
+  "pos.weigh.status.zero": {
+    "es": "La balanza marca cero. Coloca el producto.",
+    "en": "The scale reads zero. Put the product on it.",
+    "pt": "A balança marca zero. Coloque o produto."
+  },
+  "pos.weigh.title": {
+    "es": "Pesar",
+    "en": "Weigh",
+    "pt": "Pesar"
+  },
+  "pos.weigh.typed": {
+    "es": "Peso en {{unit}}",
+    "en": "Weight in {{unit}}",
+    "pt": "Peso em {{unit}}"
+  },
+  "pos.weigh.typed_hint": {
+    "es": "Esta caja no tiene balanza: escribe el peso que marca la balanza de la tienda.",
+    "en": "This till has no scale: type the weight the shop's scale shows.",
+    "pt": "Este caixa não tem balança: digite o peso que a balança da loja mostra."
   }
 }

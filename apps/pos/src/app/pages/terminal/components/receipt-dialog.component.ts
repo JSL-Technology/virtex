@@ -64,7 +64,7 @@ import { DialogComponent } from './dialog.component';
         }
       </dl>
       <ng-container dialog-actions>
-        <button type="button" class="btn" (click)="print()">
+        <button type="button" class="btn" (click)="print()" data-testid="pos-receipt-print">
           <lucide-icon [img]="PrintIcon" size="16" aria-hidden="true" />
           {{ 'pos.ticket.print' | translate }}
         </button>

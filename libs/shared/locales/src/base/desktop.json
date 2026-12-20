@@ -4,6 +4,16 @@
     "en": "Version {{version}} · Electron {{electron}} · build {{commit}}",
     "pt": "Versão {{version}} · Electron {{electron}} · compilação {{commit}}"
   },
+  "desktop.devices.cancel": {
+    "es": "Cancelar",
+    "en": "Cancel",
+    "pt": "Cancelar"
+  },
+  "desktop.devices.choose_serial_port": {
+    "es": "Elige el puerto serie del dispositivo",
+    "en": "Choose the device's serial port",
+    "pt": "Escolha a porta serial do dispositivo"
+  },
   "desktop.menu.about": {
     "es": "Acerca de Virtex Desktop",
     "en": "About Virtex Desktop",

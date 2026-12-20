@@ -2,6 +2,7 @@
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ProductCategory } from './product-category.entity';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
+import { scalePluTransformer } from '../contracts/scale-plu';
 import {
   numericTransformer,
   numericTransformerNotNull,
@@ -49,6 +50,11 @@ export enum CostingMethod {
   unique: true,
   where: '"barcode" IS NOT NULL',
 })
+@Index('UQ_products_organization_scale_plu', ['organizationId', 'scalePlu'], {
+  unique: true,
+  where: '"scale_plu" IS NOT NULL',
+})
+@Check('CHK_products_scale_plu', `"scale_plu" IS NULL OR "scale_plu" ~ '^(0|[1-9][0-9]{0,5})$'`)
 // Filing the register by category is the first thing anybody does with one.
 @Index('IDX_products_category_id', ['categoryId'])
 @Index('IDX_products_excise_tax', ['exciseTaxId'], { where: '"excise_tax_id" IS NOT NULL' })
@@ -79,6 +85,15 @@ export class Product {
    */
   @Column({ type: 'varchar', length: 64, nullable: true, transformer: blankToNullTransformer })
   barcode?: string | null;
+
+  /**
+   * The item's code in the shop's scales — its PLU — when it is weighed or priced at a
+   * label-printing scale (doc 15, V6). The till reads it back from the label's EAN-13
+   * (`readScaleLabel`). Digits only, kept without leading zeros, unique among the company's
+   * products: `00123` on a label and `123` here are the same item.
+   */
+  @Column({ name: 'scale_plu', type: 'varchar', length: 6, nullable: true, transformer: scalePluTransformer })
+  scalePlu?: string | null;
 
   @Column({ type: 'varchar', length: 120, nullable: true, transformer: blankToNullTransformer })
   brand?: string | null;

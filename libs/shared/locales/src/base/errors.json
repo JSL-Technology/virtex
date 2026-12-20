@@ -142,6 +142,11 @@
     "en": "The user could not be deleted.",
     "pt": "Não foi possível excluir o usuário."
   },
+  "errors.duplicate_field": {
+    "es": "Ya existe un registro con ese {{field}}.",
+    "en": "A record with that {{field}} already exists.",
+    "pt": "Já existe um registro com esse {{field}}."
+  },
   "errors.duplicate_value": {
     "es": "Ya existe un registro con {{field}} «{{value}}».",
     "en": "A record with {{field}} “{{value}}” already exists.",

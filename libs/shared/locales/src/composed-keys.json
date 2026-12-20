@@ -853,6 +853,39 @@
       "RECALLED",
       "DATES_CORRECTED"
     ],
+    "pos.scale_label": [
+      "invalid_prefix",
+      "invalid_plu_digits",
+      "invalid_decimals",
+      "invalid_weight_unit",
+      "value_check_digit_needs_4_or_5_digits"
+    ],
+    "pos.scan": [
+      "scale_label_unreadable",
+      "scale_plu_unknown",
+      "scale_label_not_weighed",
+      "scale_label_no_price",
+      "gs1_unknown_gtin",
+      "gs1_expired"
+    ],
+    "pos.weigh.status": [
+      "unstable",
+      "overload",
+      "underload",
+      "zero",
+      "unreadable",
+      "stable"
+    ],
+    "pos.devices": [
+      "device_timeout",
+      "device_unavailable",
+      "serial_unsupported",
+      "serial_port_missing",
+      "network_unsupported",
+      "network_refused"
+    ],
+    "pos.devices.printer_via": ["browser", "serial", "network", "simulator"],
+    "pos.devices.scale_via": ["none", "serial", "simulator"],
     "pos.cash_count": [
       "unknown_denomination",
       "repeated_denomination",

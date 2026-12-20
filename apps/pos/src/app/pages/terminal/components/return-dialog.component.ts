@@ -265,7 +265,8 @@ export class ReturnDialogComponent implements OnInit {
     this.till.returnSale(this.sale(), lines, this.method(), reason, this.attempt.key).subscribe({
       next: (saleReturn) => {
         this.busy.set(false);
-        void this.documents.printReturn(saleReturn, this.sale());
+        // Cash going back to the customer leaves the drawer: it opens with the slip (V6).
+        void this.documents.printReturn(saleReturn, this.sale(), { openDrawer: saleReturn.refundMethod === 'cash' }).catch(() => undefined);
         this.returned.emit(saleReturn);
         this.closed.emit();
       },

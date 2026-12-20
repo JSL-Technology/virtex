@@ -48,6 +48,11 @@ export interface Product {
 
   /** The code on the packaging (EAN/UPC/GTIN), unique among the tenant's products. */
   barcode?: string | null;
+  /**
+   * The item's code in the shop's scales (1–6 digits, kept without leading zeros): a label printed
+   * by a scale carries it, and the till finds the item by it (doc 15, V6).
+   */
+  scalePlu?: string | null;
   brand?: string | null;
   /** Size, colour, weight… free descriptive pairs. */
   attributes?: Record<string, string> | null;

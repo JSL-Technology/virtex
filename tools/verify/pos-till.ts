@@ -20,6 +20,11 @@
  *    revenue gross and the discount to «Descuentos sobre ventas» (4300); a return gives back the
  *    goods less their share of the discount, and the shift's report counts the discounted sales.
  *
+ * Doc 15, V6 (store devices): the company sets how its scales lay out their labels and each weighed
+ * item's PLU; the till reads both from the catalogue and the context, and rings a weight to the
+ * gram; a drawer opened with no sale is recorded on the shift — by a supervisor, never by a
+ * cashier — before it opens, and the record cannot be retouched.
+ *
  * The float a shift opens with is not posted, by design: it is money already in the same cash
  * account, and a float brought from the bank is a treasury transfer between the company's own
  * accounts (`POST /treasury/bank-transfers`).
@@ -299,6 +304,9 @@ async function main(): Promise<void> {
 
   // ── V5: the drawer counted by denomination, and each cashier sees their own ─────────────────────
   await cashSessions(app, company, cashier, terminal);
+
+  // ── V6: scale labels, products sold by weight, and the drawer opened with no sale ───────────────
+  await storeDevices(company, cashier, terminal);
 
   await app.close();
   if (failures.length) {
@@ -600,6 +608,119 @@ async function cashSessions(
     check('the application cannot retouch a count: append-only for virtex_app', /permission denied/i.test(refused), refused || 'updated');
   }
   await call('PATCH', '/api/v1/organizations/settings/pos', { fields: { posRequireCashCountByDenomination: false } });
+}
+
+/**
+ * V6 over HTTP: the scales' label layouts, a product's PLU (unique, kept without leading zeros), a
+ * sale by weight, and the drawer opened with no sale.
+ */
+async function storeDevices(company: Session, cashier: Member, terminal: string): Promise<void> {
+  const { call } = company;
+  const till = `${terminal}-v6`;
+  const weight = { prefix: '20', pluDigits: 5, value: 'WEIGHT', decimals: 3, weightUnit: 'KG', valueCheckDigit: false };
+  const price = { prefix: '22', pluDigits: 4, value: 'PRICE', decimals: 2, valueCheckDigit: true };
+
+  // ── The label layouts ───────────────────────────────────────────────────────────────────────────
+  const none = await cashier.call('GET', '/api/v1/pos/scale-label-formats');
+  check('a new company has no scale label layouts: the till reads no labels', none.statusCode === 200 && none.json<unknown[]>().length === 0, none.body.slice(0, 200));
+  const byCashier = await cashier.call('PUT', '/api/v1/pos/scale-label-formats', { formats: [weight] });
+  check('a cashier cannot change the layouts', byCashier.statusCode === 403, `HTTP ${byCashier.statusCode}`);
+  const badUnit = await call('PUT', '/api/v1/pos/scale-label-formats', { formats: [{ ...weight, weightUnit: 'UND' }] });
+  const twice = await call('PUT', '/api/v1/pos/scale-label-formats', { formats: [weight, { ...weight }] });
+  const noRoom = await call('PUT', '/api/v1/pos/scale-label-formats', { formats: [{ ...price, pluDigits: 6 }] });
+  check(
+    'a layout no scale prints is refused: a weight unit that is not a mass, a prefix twice, a price check digit with no room',
+    badUnit.statusCode === 400 &&
+      twice.statusCode === 400 && twice.json<Refusal>().messageKey === 'pos.scale_label.repeated_prefix' &&
+      noRoom.statusCode === 400 && noRoom.json<Refusal>().messageKey === 'pos.scale_label.value_check_digit_needs_4_or_5_digits',
+    `${badUnit.statusCode} ${twice.body.slice(0, 120)} ${noRoom.body.slice(0, 120)}`,
+  );
+  const saved = await call('PUT', '/api/v1/pos/scale-label-formats', { formats: [price, weight] });
+  const context = (await cashier.call('GET', '/api/v1/pos/context')).json<{ scaleLabelFormats?: Array<{ prefix: string; weightUnit: string }> }>();
+  check(
+    'the owner saves a weight layout (20) and a price layout (22); the till reads them, by prefix, with its context',
+    saved.statusCode === 200 && JSON.stringify(context.scaleLabelFormats?.map((f) => [f.prefix, f.weightUnit])) === JSON.stringify([['20', 'KG'], ['22', '']]),
+    `HTTP ${saved.statusCode} ${JSON.stringify(context.scaleLabelFormats)}`,
+  );
+
+  // ── A product sold by weight, with its PLU ──────────────────────────────────────────────────────
+  const cheese = await call('POST', '/api/v1/inventory', {
+    name: 'QA Queso de freír',
+    sku: `QA-QSO-${Date.now()}`,
+    price: 400,
+    cost: 250,
+    stock: 20,
+    kind: 'GOOD',
+    unitOfMeasure: 'KG',
+    taxTreatment: 'EXEMPT',
+    taxRate: 0,
+    scalePlu: '00123',
+  });
+  const cheeseId = cheese.json<{ id: string; scalePlu?: string }>().id;
+  check(
+    'a cheese sold by the kilo is created with PLU «00123», kept as «123»',
+    cheese.statusCode === 201 && cheese.json<{ scalePlu?: string }>().scalePlu === '123',
+    cheese.body.slice(0, 200),
+  );
+  const clash = await call('POST', '/api/v1/inventory', { name: 'QA Jamón', sku: `QA-JAM-${Date.now()}`, price: 300, stock: 1, kind: 'GOOD', unitOfMeasure: 'KG', taxTreatment: 'EXEMPT', taxRate: 0, scalePlu: '0123' });
+  check(
+    'a second product with the same PLU written another way is refused, naming the field',
+    clash.statusCode === 409 &&
+      clash.json<{ fieldErrors?: Array<{ property: string }> }>().fieldErrors?.[0]?.property === 'scalePlu',
+    `HTTP ${clash.statusCode} ${clash.body.slice(0, 200)}`,
+  );
+  const malformed = await call('POST', '/api/v1/inventory', { name: 'QA Mal', sku: `QA-MAL-${Date.now()}`, price: 1, kind: 'GOOD', scalePlu: '12A' });
+  check('a PLU that is not 1 to 6 digits is refused', malformed.statusCode === 400 && /scale_plu_format|PLU/i.test(malformed.body), `HTTP ${malformed.statusCode}`);
+
+  const opened = await call('POST', '/api/v1/pos/shifts', { terminalId: till, openingBalance: 0 });
+  const shift = opened.json<Shift>();
+  const catalogue = (await call('GET', `/api/v1/pos/catalog?terminalId=${encodeURIComponent(till)}`)).json<Array<{ id: string; weighed?: boolean; scalePlu?: string | null }>>();
+  const listed = catalogue.find((item) => item.id === cheeseId);
+  check('the till\'s catalogue says the cheese is weighed, with its PLU', listed?.weighed === true && listed?.scalePlu === '123', JSON.stringify(listed));
+
+  // A label 2000123012353 read as 1.235 kg: the till sends that quantity, the server prices it.
+  const sale = await call('POST', '/api/v1/pos/sales', {
+    terminalId: till,
+    items: [{ productId: cheeseId, price: 400, quantity: 1.235 }],
+    subtotal: 494,
+    tax: 0,
+    total: 494,
+    payments: [{ method: 'cash', amount: 500 }],
+  }, freshKey());
+  const [stock] = await company.query<{ stock: string }>(`SELECT stock FROM products WHERE id = $1`, [cheeseId]);
+  const soldLine = sale.json<{ items?: Array<{ quantity: number | string }> }>().items?.[0];
+  check(
+    'a weighed sale of 1.235 kg is charged 494.00 and takes 1.235 kg from stock',
+    sale.statusCode === 201 && Number(stock.stock) === 18.765 && Number(soldLine?.quantity) === 1.235,
+    `HTTP ${sale.statusCode} stock ${stock?.stock} ${sale.statusCode !== 201 ? sale.body.slice(0, 300) : ''}`,
+  );
+
+  // ── The drawer opened with no sale ──────────────────────────────────────────────────────────────
+  const byCashierOpening = await cashier.call('POST', `/api/v1/pos/shifts/${shift.id}/drawer-openings`, { reason: 'QA cambio' });
+  check('a cashier cannot open the drawer with no sale', byCashierOpening.statusCode === 403, `HTTP ${byCashierOpening.statusCode}`);
+  const noReason = await call('POST', `/api/v1/pos/shifts/${shift.id}/drawer-openings`, { reason: ' ' });
+  check('an opening needs a reason', noReason.statusCode === 400, `HTTP ${noReason.statusCode}`);
+  const opening = await call('POST', `/api/v1/pos/shifts/${shift.id}/drawer-openings`, { reason: 'QA cambio para el cliente' });
+  const report = (await call('GET', `/api/v1/pos/shifts/${shift.id}/report`)).json<{ drawerOpenings?: Array<{ reason: string; openedBy: string }> }>();
+  check(
+    'a supervisor opens it with a reason, and the shift\'s report lists the opening',
+    opening.statusCode === 201 && report.drawerOpenings?.length === 1 && report.drawerOpenings[0].reason === 'QA cambio para el cliente',
+    `HTTP ${opening.statusCode} ${JSON.stringify(report.drawerOpenings)}`,
+  );
+  const [{ role }] = await company.query<{ role: string }>(`SELECT current_user AS role`);
+  if (role === 'virtex_app') {
+    let refused = '';
+    try {
+      await company.query(`UPDATE pos_drawer_openings SET reason = 'otro' WHERE shift_id = $1`, [shift.id]);
+    } catch (error) {
+      refused = (error as Error).message;
+    }
+    check('the application cannot retouch an opening: append-only for virtex_app', /permission denied/i.test(refused), refused || 'updated');
+  }
+  await call('POST', `/api/v1/pos/shifts/${shift.id}/close`, { closingBalance: 494 });
+  const closed = await call('POST', `/api/v1/pos/shifts/${shift.id}/drawer-openings`, { reason: 'QA tarde' });
+  check('no opening is recorded on a closed shift', closed.statusCode === 400 && closed.json<Refusal>().messageKey === 'pos.shift_already_closed', `HTTP ${closed.statusCode}`);
+  await call('PUT', '/api/v1/pos/scale-label-formats', { formats: [] });
 }
 
 /** An entry's lines as `[code, debit, credit]`, debits first. */

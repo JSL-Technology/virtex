@@ -59,6 +59,13 @@
                 <small class="field-hint field-hint--warning">{{ 'ai.photo.barcode_check_failed' | translate: { code: suggestion()?.barcode?.value } }}</small>
               }
             </div>
+            @if (productForm.get('kind')?.value !== 'SERVICE') {
+              <div class="form-field">
+                <label for="scalePlu">{{ 'inventory.product_form.scale_plu' | translate }}</label>
+                <input id="scalePlu" formControlName="scalePlu" maxlength="6" inputmode="numeric" autocomplete="off" data-testid="product-scale-plu" />
+                <small class="field-hint">{{ 'inventory.product_form.scale_plu_hint' | translate }}</small>
+              </div>
+            }
           </div>
         </section>
 

@@ -1,0 +1,18 @@
+@use '../../../../../assets/styles/design-system' as ds;
+
+// Width and padding are the settings window's (`.sm-page`).
+.s-page { display: flex; flex-direction: column; gap: var(--space-5); }
+
+.table-container { overflow-x: auto; }
+.card { @include ds.surface-card; }
+.sl__table { width: 100%; border-collapse: collapse; }
+.sl__table th, .sl__table td { padding: var(--space-2) var(--space-3); text-align: left; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+.sl__table thead th { font-size: var(--text-xs); font-weight: var(--font-semibold); color: var(--content-secondary); }
+.sl__table tbody tr:last-child > * { border-bottom: none; }
+.sl__row--invalid > * { background: var(--error-surface); }
+.sl__input { @include ds.input-base; width: auto; min-width: 5.5rem; max-width: 10rem; }
+.sl__muted { display: block; margin-top: var(--space-1); font-size: var(--text-xs); color: var(--content-secondary); }
+.sl__error { display: block; margin-top: var(--space-1); font-size: var(--text-sm); color: var(--error-text); }
+.sl__intro, .sl__note { margin: 0; font-size: var(--text-sm); color: var(--content-secondary); }
+.sl__state { color: var(--content-secondary); }
+.sl__state--error { color: var(--error-text); }

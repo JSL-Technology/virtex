@@ -4,7 +4,6 @@ import { Router, RouterLink } from '@angular/router';
 import { Ban, CalendarCog, CirclePause, CirclePlay, LucideAngularModule } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { DocumentShellComponent } from '../../../shared/components/gestures';
-import { VxBadgeComponent } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -27,7 +26,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 @Component({
   selector: 'app-stock-lot-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, VxBadgeComponent, HasPermissionDirective],
+  imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
   templateUrl: './lot.page.html',
   styleUrls: ['../../../shared/styles/document-form.scss', './lot.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

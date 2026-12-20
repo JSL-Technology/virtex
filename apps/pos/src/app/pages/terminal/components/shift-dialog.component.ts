@@ -14,6 +14,7 @@ import { ShiftReport, TenderMethod } from '../../../core/pos-api.service';
 import { ToastService } from '../../../core/toast.service';
 import { round2 } from '../../../domain/money';
 import { TillStore } from '../../../state/till.store';
+import { DevicesService } from '../../../devices/devices.service';
 import { DialogComponent } from './dialog.component';
 import { CashCount, CashCountComponent } from './cash-count.component';
 import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
@@ -184,6 +185,31 @@ import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
                   </li>
                 }
               </ul>
+            </section>
+          }
+          @if (r.drawerOpenings?.length) {
+            <!-- Each time a supervisor opened the drawer with no sale (V6). -->
+            <section class="counted" data-testid="pos-report-drawer-openings">
+              <h4>{{ 'pos.report.drawer_openings' | translate: { count: r.drawerOpenings!.length } }}</h4>
+              <ul>
+                @for (opening of r.drawerOpenings; track opening.openedAt) {
+                  <li><span>{{ opening.reason }}</span><span class="num">{{ opening.openedAt | vxDate: 'time' }}</span></li>
+                }
+              </ul>
+            </section>
+          }
+          @if (!closedReport() && mayOpenDrawer()) {
+            <!-- A supervisor opens the drawer with no sale, saying why; recorded before it opens (V6). -->
+            <section class="drawer" data-testid="pos-drawer-open-section">
+              <label class="field">
+                {{ 'pos.drawer.reason' | translate }}
+                <input type="text" maxlength="200" autocomplete="off" [value]="drawerReason()"
+                  (input)="drawerReason.set($any($event.target).value)" data-testid="pos-drawer-reason" />
+              </label>
+              <button type="button" class="btn" [disabled]="drawerReason().trim().length < 3 || openingDrawer()"
+                (click)="openDrawer()" data-testid="pos-drawer-open">
+                {{ 'pos.drawer.open_without_sale' | translate }}
+              </button>
             </section>
           }
           @if (!closedReport()) {
@@ -444,6 +470,7 @@ export class ShiftDialogComponent {
   private readonly auth = inject(AuthService);
   private readonly documents = inject(DocumentsService);
   private readonly toast = inject(ToastService);
+  private readonly devices = inject(DevicesService);
   readonly closed = output<void>();
 
   protected readonly PrintIcon = Printer;
@@ -468,6 +495,10 @@ export class ShiftDialogComponent {
   private readonly countChoice = signal<boolean | null>(null);
   protected readonly byDenomination = computed(() => this.countRequired() || (this.countable() && this.countChoice() === true));
   protected readonly notes = signal('');
+  /** A supervisor, at this till's own open shift, with a drawer the till can open (V6). */
+  protected readonly mayOpenDrawer = computed(() => this.auth.canSupervise() && this.till.shiftReady() && this.devices.canPulseDrawer());
+  protected readonly drawerReason = signal('');
+  protected readonly openingDrawer = signal(false);
   /** A matching count needs no words; a variance needs a reason, as the server requires. */
   protected readonly explained = computed(() => this.variance() === 0 || this.notes().trim().length >= 3);
   protected readonly closing = signal(false);
@@ -566,6 +597,22 @@ export class ShiftDialogComponent {
         this.unavailable.set(key);
         this.toast.error(key);
       },
+    });
+  }
+
+  /** Records the opening and its reason, then opens the drawer; the report shows it at once. */
+  protected openDrawer(): void {
+    const reason = this.drawerReason().trim();
+    if (reason.length < 3 || this.openingDrawer()) return;
+    this.openingDrawer.set(true);
+    this.till.openDrawerWithoutSale(reason).subscribe({
+      next: () => {
+        this.openingDrawer.set(false);
+        this.drawerReason.set('');
+        const shiftId = this.report()?.shift.id;
+        if (shiftId) this.load(shiftId);
+      },
+      error: () => this.openingDrawer.set(false),
     });
   }
 }

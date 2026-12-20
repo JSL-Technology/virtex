@@ -300,3 +300,29 @@ describe('cart', () => {
     });
   });
 });
+
+/** V6: products sold by weight carry the fraction the scale read, to the server's six decimals. */
+describe('weighed lines', () => {
+  const cheese = item({ id: 'w1', name: 'QA-Queso', unitOfMeasure: 'KG', price: 400, taxRate: 0, stock: 10, weighed: true, scalePlu: '123' });
+
+  it('adds the weight as the quantity, marks the line weighed in its unit, and adds a second weighing', () => {
+    const first = addToCart([], cheese, 1.2345678);
+    expect(first.lines[0]).toMatchObject({ quantity: 1.234568, weighed: true, unit: 'KG' });
+    const second = addToCart(first.lines, cheese, 0.5);
+    expect(second.lines).toHaveLength(1);
+    expect(second.lines[0].quantity).toBe(1.734568);
+    expect(lineSubtotal(second.lines[0])).toBeCloseTo(693.83, 2);
+  });
+
+  it('keeps a weighed line\'s fraction when its quantity is set, while other lines count units', () => {
+    const lines = [...addToCart([], cheese, 1).lines, ...addToCart([], item()).lines];
+    expect(setQuantity(lines, 'w1', 0.755).lines[0].quantity).toBe(0.755);
+    expect(setQuantity(lines, 'p1', 2.7).lines[1].quantity).toBe(2);
+    expect(setQuantity(lines, 'w1', 0).lines.map((l) => l.productId)).toEqual(['p1']);
+  });
+
+  it('refuses a weight beyond the stock held', () => {
+    expect(addToCart([], cheese, 10.001).refused).toEqual({ reason: 'not_enough_stock', available: 10 });
+  });
+});
+

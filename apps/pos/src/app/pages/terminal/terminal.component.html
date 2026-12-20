@@ -215,7 +215,10 @@
     <pos-journal-dialog (closed)="closeDialog()" />
   }
   @case ('settings') {
-    <pos-settings-dialog (closed)="closeDialog()" (showShortcuts)="open('shortcuts')" />
+    <pos-settings-dialog (closed)="closeDialog()" (showShortcuts)="open('shortcuts')" (showDevices)="open('devices')" />
+  }
+  @case ('devices') {
+    <pos-devices-dialog (closed)="closeDialog()" />
   }
   @case ('shortcuts') {
     <pos-shortcuts-dialog (closed)="closeDialog()" />
@@ -230,6 +233,10 @@
 
 @if (till.serialPending()) {
   <pos-serial-dialog />
+}
+
+@if (till.weighPending()) {
+  <pos-weigh-dialog />
 }
 
 <pos-toasts />

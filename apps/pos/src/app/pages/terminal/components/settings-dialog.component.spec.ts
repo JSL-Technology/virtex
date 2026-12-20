@@ -63,8 +63,13 @@ describe('SettingsDialogComponent', () => {
     expect(root.querySelector('.note')?.textContent).toContain('pos.settings.device_note');
     const opened = jest.fn();
     fixture.componentInstance.showShortcuts.subscribe(opened);
-    (root.querySelector('.link') as HTMLButtonElement).click();
+    (root.querySelector('[data-testid="pos-settings-shortcuts"]') as HTMLButtonElement).click();
     expect(opened).toHaveBeenCalled();
+    // The printer, drawer, scale and customer display are their own dialog (V6).
+    const devices = jest.fn();
+    fixture.componentInstance.showDevices.subscribe(devices);
+    (root.querySelector('[data-testid="pos-settings-devices"]') as HTMLButtonElement).click();
+    expect(devices).toHaveBeenCalled();
     expect(TestBed.inject(TerminalConfigService).terminalId()).toBe('main');
   });
 });

@@ -41,6 +41,7 @@ const PRODUCT_FIELD_LABELS: Record<string, string> = {
   reorderLevel: 'inventory.product_form.reorder_level',
   categoryId: 'inventory.product_form.category',
   status: 'inventory.product_form.status',
+  scalePlu: 'inventory.product_form.scale_plu',
 };
 
 /** What a product's numeric(18,6) price and cost columns hold; the API refuses more. */
@@ -268,6 +269,9 @@ export class ProductFormPage implements OnInit {
       exciseTaxId: [null as string | null],
       barcode: ['', [Validators.maxLength(64), Validators.pattern(/^[0-9A-Za-z-]*$/)]],
       brand: ['', [Validators.maxLength(120)]],
+      //  El código del artículo en las balanzas de la tienda (V6): la etiqueta que imprime la
+      //  balanza lo lleva y la caja lo reconoce. De 1 a 6 dígitos; los ceros a la izquierda no cuentan.
+      scalePlu: ['', [Validators.pattern(/^\s*\d{0,6}\s*$/)]],
     });
 
     this.productForm.get('cost')?.valueChanges.subscribe((cost) => this.costValue.set(Number(cost) || 0));
@@ -623,6 +627,7 @@ export class ProductFormPage implements OnInit {
       .map((row) => ({ unitOfMeasure: row.unitOfMeasure, factor: Number(row.factor) }));
     formValue.purchaseUnitOfMeasure ||= null;
     formValue.salesUnitOfMeasure ||= null;
+    formValue.scalePlu = String(formValue.scalePlu ?? '').trim() || null;
     const productId = this.id();
     //  Los lotes del saldo inicial solo existen al crear un artículo con lotes y con saldo.
     if (productId || !this.needsOpeningLots() || !formValue.openingLots?.length) delete (formValue as { openingLots?: unknown }).openingLots;

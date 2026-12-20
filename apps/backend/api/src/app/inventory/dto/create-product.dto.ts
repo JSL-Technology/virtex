@@ -218,6 +218,15 @@ export class CreateProductDto {
   @Matches(/^[0-9A-Za-z-]*$/, { message: 'validation.product.barcode_format' })
   barcode?: string | null;
 
+  /**
+   * The item's code in the shop's scales (doc 15, V6): 1–6 digits, kept without leading zeros;
+   * blank or `null` removes it. See `Product.scalePlu`.
+   */
+  @IsString()
+  @IsOptional()
+  @Matches(/^\s*(\d{1,6})?\s*$/, { message: 'validation.product.scale_plu_format' })
+  scalePlu?: string | null;
+
   @IsString()
   @IsOptional()
   @MaxLength(120, { message: 'validation.constraints.max_length|{"max":120}' })

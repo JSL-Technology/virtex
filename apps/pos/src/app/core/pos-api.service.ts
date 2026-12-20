@@ -1,6 +1,6 @@
 import type { OfflineHolding } from '../domain/offline-sale';
 import { Injectable, inject } from '@angular/core';
-import { CashCountLine } from '@virtex/shared/types';
+import { CashCountLine, ScaleLabelLayout } from '@virtex/shared/types';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -35,6 +35,10 @@ export interface CatalogueItem {
    * from an older server: none.
    */
   trackingMethod?: 'NONE' | 'LOT' | 'SERIAL_NUMBER';
+  /** Its code in the shop's scales, read back from a scale label (V6). Absent from an older server. */
+  scalePlu?: string | null;
+  /** Sold by weight: its unit is a weight, so its quantity comes from the scale or the label (V6). */
+  weighed?: boolean;
 }
 
 /** `GET /pos/context`. */
@@ -72,6 +76,8 @@ export interface PosContext {
   cashierDiscountLimitBps?: number;
   /** Whether the drawer is counted note by note at opening and closing (V5; absent: an older server). */
   requireCashCountByDenomination?: boolean;
+  /** How the company's scales lay out their labels, one per prefix (V6; absent: none are read). */
+  scaleLabelFormats?: Array<ScaleLabelLayout & { prefix: string }>;
 }
 
 export interface MyBranches {
@@ -282,6 +288,8 @@ export interface ShiftReport {
   }>;
   /** The drawer counted note by note at opening and closing (V5; absent from an older server). */
   cashCounts?: { opening: CashCountLine[]; closing: CashCountLine[] };
+  /** Each time a supervisor opened the drawer with no sale (V6). */
+  drawerOpenings?: Array<{ openedAt: string; openedBy: string; reason: string }>;
 }
 
 /**
@@ -339,6 +347,11 @@ export class PosApiService {
       ...(closingNotes ? { closingNotes } : {}),
       ...(closingCount?.length ? { closingCount } : {}),
     });
+  }
+
+  /** A supervisor opens the drawer with no sale, and says why (V6). */
+  recordDrawerOpening(shiftId: string, reason: string): Observable<{ id: string; openedAt: string }> {
+    return this.http.post<{ id: string; openedAt: string }>(`${this.api}/shifts/${shiftId}/drawer-openings`, { reason });
   }
 
   shiftReport(shiftId: string): Observable<ShiftReport> {

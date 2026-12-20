@@ -125,7 +125,7 @@ estar disponible.
 | Punto de venta | `ventas` | ✅ | ● |  | ● |  |  |  | ● |  |  |  |  | ● |  |
 | Sesiones de caja | `ventas` | ✅ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
 | Venta sin conexión | `ventas` | — | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
-| Dispositivos de tienda | `ventas` | ◐ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
+| Dispositivos de tienda | `ventas` | ✅ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
 | Promociones | `ventas` | ◐ | ● | ● |  |  |  |  |  |  |  |  |  |  |  |
 | Listas de precios | `ventas` | ✅ | ● | ● |  |  |  |  |  |  |  |  |  |  |  |
 | Facturación electrónica | `ventas` | ✅ | ● | ● | ● |  | ● | ● | ● | ● | ● | ● |  | ● | ● |
@@ -153,9 +153,9 @@ estar disponible.
 
 | Producto | Requiere | ✅ | ◐ | — | Lo que le falta para estar disponible |
 |---|:-:|:-:|:-:|:-:|---|
-| Retail | 9 | 5 | 3 | 1 | Venta sin conexión, Dispositivos de tienda, Promociones, Almacenes y ubicaciones |
+| Retail | 9 | 6 | 2 | 1 | Venta sin conexión, Promociones, Almacenes y ubicaciones |
 | Trade | 6 | 3 | 2 | 1 | Promociones, Almacenes y ubicaciones, Movilidad en campo |
-| Food | 8 | 4 | 2 | 2 | Venta sin conexión, Dispositivos de tienda, Listas de materiales, Agenda y reservas |
+| Food | 8 | 5 | 1 | 2 | Venta sin conexión, Listas de materiales, Agenda y reservas |
 | Factory | 6 | 1 | 3 | 2 | Listas de materiales, Planificación (MRP), Control de calidad, Almacenes y ubicaciones, Activos operativos |
 | Build | 4 | 1 | 3 | 0 | Costeo por proyecto, Activos operativos, Almacenes y ubicaciones |
 | Estate | 6 | 2 | 0 | 4 | Facturación recurrente, Órdenes de trabajo, Agenda y reservas, Terceros con rol |
@@ -164,7 +164,7 @@ estar disponible.
 | Auto | 5 | 3 | 0 | 2 | Órdenes de trabajo, Agenda y reservas |
 | Health | 6 | 3 | 0 | 3 | Agenda y reservas, Terceros con rol, Protección de datos sensibles |
 | Agro | 5 | 1 | 3 | 1 | Costeo por proyecto, Activos operativos, Movilidad en campo, Almacenes y ubicaciones |
-| Pharma | 8 | 4 | 1 | 3 | Venta sin conexión, Dispositivos de tienda, Control de calidad, Protección de datos sensibles |
+| Pharma | 8 | 5 | 0 | 3 | Venta sin conexión, Control de calidad, Protección de datos sensibles |
 | Accounting | 9 | 2 | 4 | 3 | Acceso delegado, Gestión documental, Firma electrónica, Revisión y aprobación, Calendario de obligaciones, Facturación recurrente, Costeo por proyecto |
 <!-- matriz-verticales:fin -->
 
@@ -250,7 +250,8 @@ producto fije su lugar.
 | | **Fase 3 — Retail** | | | |
 | **V4** | Lotes, series y caducidad | Retail, Pharma, Food | — | ✅ Saldos y movimientos por lote y serie; FEFO; retiro con trazabilidad hacia atrás (proveedor, recepción) y hacia adelante (clientes con su contacto y la cantidad que tienen) en una pantalla; el valor de cada movimiento se reparte entre sus lotes sin perder un centavo, así que el mayor no cambia; `stock-lots.spec.ts` (PostgreSQL, 7: concurrencia de recepciones y de la última serie, reverso exacto, reparto del valor) y `verify:stock-lots` como dueño y como `virtex_app` en CI, con la conciliación lote = almacén = producto = suma de movimientos. La caja pide el número de serie de cada unidad |
 | **V5** | Sesiones de caja completas | Retail, Pharma, Food | — | ✅ Arqueo por denominación al abrir y al cerrar: el catálogo de billetes y monedas por moneda (`cash-denominations.contract.ts`, compartido por el servidor y la caja) suma en centavos; el conteo queda en `pos_shift_cash_counts` (RLS, solo inserción para `virtex_app`) y debe sumar el total, o se rechaza; la empresa puede exigirlo. La diferencia se contabiliza (INV-03). Un cajero no ve lo de otro: el turno abierto de otro sin su dinero, ni su reporte, ni sus ventas (403). `verify:pos` como dueño y como `virtex_app` en CI |
-| **V6** | Dispositivos de tienda | Retail, Pharma, Food | — | Balanza y etiquetas con peso (PLU), cajón, pantalla del cliente y lector, por el escritorio y un protocolo documentado; probados con simuladores |
+| **V6** | Dispositivos de tienda | Retail, Pharma, Food | — | ✅ Impresora ESC/POS (serie, red por el escritorio o navegador), cajón por la impresora con cada cobro en efectivo y, sin venta, solo un supervisor con motivo registrado antes (`pos_drawer_openings`, solo inserción), balanza (lectura estable o nada) y etiquetas 20–29 por formato de la empresa con el PLU único del producto, lector con GS1 (serie del código, vencido rechazado en el mostrador), pantalla del cliente en la segunda pantalla. Protocolo en [dispositivos de tienda](dispositivos-de-tienda.md); probados con simuladores y `verify:pos` como `virtex_app` |
+| **V6b** | Terminales de pago | Retail, Pharma, Food | V6 | Verifone, Ingenico y PAX detrás de un contrato común de controlador (venta, anulación, devolución, cierre de lote, estado); el cobro con tarjeta se confirma con la terminal antes de registrarse; nada de datos de tarjeta en la caja ni en el servidor (PCI: solo el comprobante enmascarado); simuladores por marca; certificación con el adquirente **verificar con el adquirente local** |
 | **V7** | Promociones | Retail | — | Reglas con vigencia, prioridad y exclusividad; el precio de cada línea se explica; el descuento se contabiliza bien |
 | **V8** | Módulo `retail` | Retail | V3 | El POS y la caja pasan de `ventas` a `retail`, un módulo de la puerta de fronteras, y sus rutas sirven solo a quien tiene Retail |
 | **V9** | Venta sin conexión | Retail, Pharma, Food | V5, V8 | Vender, cobrar en efectivo y emitir con la numeración reservada de la caja; sincronizar sin perder ni duplicar; contingencia fiscal **verificada con contador local** |

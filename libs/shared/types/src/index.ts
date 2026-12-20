@@ -16,3 +16,7 @@ export * from './lib/contracts/plan-features.contract';
 export * from './lib/contracts/product-catalog.contract';
 export * from './lib/contracts/request-notices.contract';
 export * from './lib/money/cash-denominations.contract';
+export * from './lib/store-devices/mass-units.contract';
+export * from './lib/store-devices/scale-label.contract';
+export * from './lib/store-devices/gs1-element-string.contract';
+export * from './lib/store-devices/scale-reading.contract';

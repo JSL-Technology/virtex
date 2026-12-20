@@ -8,6 +8,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   ParseUUIDPipe,
   Headers,
@@ -19,6 +20,8 @@ import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
 import { PosService } from './pos.service';
 import { OpenShiftDto } from './dto/open-shift.dto';
+import { ReplaceScaleLabelFormatsDto } from './dto/scale-label-format.dto';
+import { DrawerOpeningDto } from './dto/drawer-opening.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
 import { ProcessSaleDto, ReserveOfflineNumbersDto } from './dto/process-sale.dto';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
@@ -63,6 +66,20 @@ export class PosController {
     return this.pos.context(user.organizationId);
   }
 
+  /** How the company's scales lay out their labels, by prefix (doc 15, V6). The till reads them with the context. */
+  @Get('scale-label-formats')
+  @HasPermission(PERMISSIONS.POS_VIEW)
+  scaleLabelFormats(@CurrentUser() user: AuthenticatedUser) {
+    return this.pos.scaleLabelFormats(user.organizationId);
+  }
+
+  /** Replaces the layouts: part of setting up the company, as its other settings are. */
+  @Put('scale-label-formats')
+  @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
+  replaceScaleLabelFormats(@Body() dto: ReplaceScaleLabelFormatsDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.pos.replaceScaleLabelFormats(user.organizationId, dto.formats, user.id);
+  }
+
   @Get('shifts/active')
   @HasPermission(PERMISSIONS.POS_VIEW)
   activeShift(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
@@ -87,6 +104,17 @@ export class PosController {
   }
 
   /** The X report of an open shift, the Z report of a closed one. */
+  /** A supervisor opens the drawer with no sale, and says why (V6). Recorded before the till pulses it. */
+  @Post('shifts/:id/drawer-openings')
+  @HasPermission(PERMISSIONS.POS_MANAGE_SHIFTS)
+  recordDrawerOpening(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: DrawerOpeningDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pos.recordDrawerOpening(user.organizationId, id, dto.reason, user);
+  }
+
   @Get('shifts/:id/report')
   @HasPermission(PERMISSIONS.POS_VIEW)
   @BranchScoped(PosShift)

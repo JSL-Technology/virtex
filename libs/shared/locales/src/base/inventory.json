@@ -1829,6 +1829,16 @@
     "en": "Save product",
     "pt": "Salvar produto"
   },
+  "inventory.product_form.scale_plu": {
+    "es": "PLU de balanza",
+    "en": "Scale PLU",
+    "pt": "PLU da balança"
+  },
+  "inventory.product_form.scale_plu_hint": {
+    "es": "El código de este artículo en tus balanzas (1 a 6 dígitos). La caja lo reconoce en la etiqueta que imprime la balanza.",
+    "en": "This item's code in your scales (1 to 6 digits). The till recognises it on the label the scale prints.",
+    "pt": "O código deste item nas suas balanças (1 a 6 dígitos). O caixa o reconhece na etiqueta que a balança imprime."
+  },
   "inventory.product_form.see_lots": {
     "es": "Ver lotes y series",
     "en": "See lots and serials",

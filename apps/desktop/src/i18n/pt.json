@@ -1,5 +1,7 @@
 {
   "desktop.about.detail": "Versão {{version}} · Electron {{electron}} · compilação {{commit}}",
+  "desktop.devices.cancel": "Cancelar",
+  "desktop.devices.choose_serial_port": "Escolha a porta serial do dispositivo",
   "desktop.menu.about": "Sobre o Virtex Desktop",
   "desktop.menu.check_for_updates": "Procurar atualizações…",
   "desktop.menu.go": "Ir",

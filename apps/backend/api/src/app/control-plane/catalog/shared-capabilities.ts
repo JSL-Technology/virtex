@@ -88,12 +88,19 @@ export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCa
   },
   // The till shows whether it is online; it cannot sell when it is not.
   'offline-sales': { code: 'offline-sales', owner: 'ventas', status: 'missing', evidence: [] },
-  // A receipt printer; no scale, drawer or customer display.
+  // The receipt printer (ESC/POS, serial or network), the drawer, the scale and its labels, the
+  // 1D/2D reader with GS1 and the customer display (doc 15, V6). Payment terminals are V6b.
   'store-devices': {
     code: 'store-devices',
     owner: 'ventas',
-    status: 'partial',
-    evidence: ['apps/pos/src/app/core/printer.service.ts', 'apps/desktop'],
+    status: 'available',
+    evidence: [
+      'docs/arquitectura/dispositivos-de-tienda.md',
+      'apps/pos/src/app/devices/devices.service.ts',
+      'apps/pos/src/app/domain/scan.ts',
+      'apps/desktop/src/device-policy.js',
+      'tools/verify/pos-till.ts',
+    ],
   },
   // A discount granted by hand at the till, on a line or on the ticket, within the cashier's limit
   // or by a supervisor, booked to sales discounts and carried by the receipt, the credit note and

@@ -709,4 +709,76 @@ describe('TillStore', () => {
       await settle();
     });
   });
+
+  // ── Store devices (V6) ────────────────────────────────────────────────────────────────────
+
+  describe('weighed products and scanned labels (V6)', () => {
+    const cheese: CatalogueItem = { ...coffee, id: 'w1', name: 'QA-Queso', barcode: null, sku: 'QA-QSO', unitOfMeasure: 'KG', price: 400, taxRate: 0, stock: 10, weighed: true, scalePlu: '123' };
+    const pills: CatalogueItem = { ...coffee, id: 's1', name: 'QA-Tabletas', barcode: '7460000000017', trackingMethod: 'SERIAL_NUMBER', stock: 3 };
+
+    beforeEach(() => {
+      till.catalogue.set([coffee, cheese, pills]);
+      till.context.set({ scaleLabelFormats: [{ prefix: '20', prefixes: ['20'], pluDigits: 5, value: 'WEIGHT', decimals: 3, weightUnit: 'KG', valueCheckDigit: false }] } as never);
+    });
+
+    it('asks for a weight before adding a product sold by weight, and adds what the scale read', () => {
+      expect(till.add(cheese)).toBe(true);
+      expect(till.lines()).toHaveLength(0);
+      expect(till.weighPending()).toBe(cheese);
+      expect(till.addWeighed(0)).toBe(false);
+      expect(till.addWeighed(1.235)).toBe(true);
+      expect(till.weighPending()).toBeNull();
+      expect(till.lines()[0]).toMatchObject({ productId: 'w1', quantity: 1.235, weighed: true });
+    });
+
+    it('re-weighs to grow a weighed line, and says how to make it smaller', () => {
+      till.add(cheese, 1);
+      till.increment('w1', 1);
+      expect(till.weighPending()).toBe(cheese);
+      till.cancelWeigh();
+      till.increment('w1', -1);
+      expect(till.lines()[0].quantity).toBe(1);
+      expect(toast['info']).toHaveBeenCalledWith('pos.weigh.remove_to_reweigh', { name: 'QA-Queso' });
+    });
+
+    it('adds a scale label with its weight, and a GS1 code with its serial, in one scan', () => {
+      expect(till.addByCode('2000123012353')).toBe(true);
+      expect(till.lines()[0]).toMatchObject({ productId: 'w1', quantity: 1.235 });
+      expect(till.addByCode('(01)07460000000017(21)QA-S-1')).toBe(true);
+      expect(till.lines()[1]).toMatchObject({ productId: 's1', serials: ['QA-S-1'] });
+      expect(till.serialPending()).toBeNull();
+    });
+
+    it('tells the cashier why a label was refused, and leaves unknown codes to the search', () => {
+      expect(till.addByCode('2009999012351')).toBe(true);
+      expect(toast['warning']).toHaveBeenCalledWith('pos.scan.scale_plu_unknown', { plu: '9999' });
+      expect(till.addByCode('(01)07460000000017(17)200101')).toBe(true);
+      expect(toast['warning']).toHaveBeenCalledWith('pos.scan.gs1_expired', { name: 'QA-Tabletas', expiry: '2020-01-01' });
+      expect(till.addByCode('NADA')).toBe(false);
+      expect(till.lines()).toHaveLength(0);
+    });
+  });
+
+  describe('opening the drawer with no sale (V6)', () => {
+    it('records the opening on the shift first, and says when no drawer is wired to pulse', () => {
+      let opened: boolean | undefined;
+      till.openDrawerWithoutSale('QA-cambio para el cliente').subscribe((result) => (opened = result));
+      const request = http.expectOne(`${POS}/shifts/s1/drawer-openings`);
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ reason: 'QA-cambio para el cliente' });
+      request.flush({ id: 'o1' });
+      return settle().then(() => {
+        expect(opened).toBe(false);
+        expect(toast['warning']).toHaveBeenCalledWith('pos.drawer.recorded_not_opened');
+      });
+    });
+
+    it('does not open the drawer when the server refuses to record it', () => {
+      till.openDrawerWithoutSale('QA-sin permiso').subscribe({ error: () => undefined });
+      http.expectOne(`${POS}/shifts/s1/drawer-openings`).flush({ message: 'pos.forbidden' }, { status: 403, statusText: 'Forbidden' });
+      expect(toast['error']).toHaveBeenCalled();
+      expect(toast['warning']).not.toHaveBeenCalled();
+    });
+  });
 });
+

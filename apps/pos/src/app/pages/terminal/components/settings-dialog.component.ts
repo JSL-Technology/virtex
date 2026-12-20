@@ -66,7 +66,8 @@ import { DialogComponent } from './dialog.component';
           <span>{{ 'pos.settings.auto_print' | translate }}</span>
         </label>
       </form>
-      <button type="button" class="link" (click)="showShortcuts.emit()">{{ 'pos.settings.see_shortcuts' | translate }}</button>
+      <button type="button" class="link" (click)="showDevices.emit()" data-testid="pos-settings-devices">{{ 'pos.settings.see_devices' | translate }}</button>
+      <button type="button" class="link" (click)="showShortcuts.emit()" data-testid="pos-settings-shortcuts">{{ 'pos.settings.see_shortcuts' | translate }}</button>
       <ng-container dialog-actions>
         <button type="button" class="btn" (click)="closed.emit()">
           {{ 'pos.cancel' | translate }}
@@ -110,7 +111,7 @@ import { DialogComponent } from './dialog.component';
       }
       .link {
         align-self: flex-start;
-        margin-top: 12px;
+        margin-top: 4px;
         padding: 0;
         border: none;
         background: none;
@@ -132,6 +133,8 @@ export class SettingsDialogComponent {
   private readonly toast = inject(ToastService);
   readonly closed = output<void>();
   readonly showShortcuts = output<void>();
+  /** This till's printer, drawer, scale and customer screen (V6). */
+  readonly showDevices = output<void>();
 
   protected readonly terminal = signal(this.config.terminalId());
   protected readonly autoPrint = signal(this.config.autoPrint());

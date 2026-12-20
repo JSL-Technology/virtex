@@ -12,6 +12,11 @@ export interface Discount {
   value: number;
 }
 
+/** A quantity as the server keeps it: six decimals at most. */
+export function roundQuantity(value: number): number {
+  return Math.round(value * 1e6) / 1e6;
+}
+
 /** One line of the open ticket. */
 export interface CartLine {
   productId: string;
@@ -35,6 +40,13 @@ export interface CartLine {
    * unit, so the line's quantity is their count. Absent for any other product.
    */
   serials?: string[];
+  /**
+   * Sold by weight (V6): its quantity is what the scale or the label said, to the thousandth or
+   * finer, never rounded to a whole unit.
+   */
+  weighed?: boolean;
+  /** The unit a weighed line is measured in (`KG`, `LB`…), for the screen and the ticket. */
+  unit?: string;
 }
 
 /**
@@ -282,7 +294,7 @@ export function addToCart(
     }
     quantity = 1;
   }
-  const wanted = (existing?.quantity ?? 0) + quantity;
+  const wanted = roundQuantity((existing?.quantity ?? 0) + quantity);
   if (item.kind !== 'SERVICE' && wanted > Number(item.stock ?? 0)) {
     return {
       lines: [...lines],
@@ -316,12 +328,14 @@ export function addToCart(
         name: item.name,
         sku: item.sku,
         ...pricing,
-        price: unitPriceAt(pricing, quantity),
-        quantity,
+        // The quantity as the server keeps it (six decimals): a scale reading can carry more.
+        price: unitPriceAt(pricing, wanted),
+        quantity: wanted,
         taxRate: Number(item.taxRate) || 0,
         kind: item.kind,
         stock: Number(item.stock ?? 0),
         ...(serials ? { serials } : {}),
+        ...(item.weighed ? { weighed: true, unit: item.unitOfMeasure } : {}),
       },
     ],
   };
@@ -335,7 +349,8 @@ export function setQuantity(
 ): CartChange {
   const line = lines.find((l) => l.productId === productId);
   if (!line) return { lines: [...lines] };
-  const qty = Math.floor(Number(quantity) || 0);
+  // A weighed line keeps its fraction (to the server's six decimals); any other counts units.
+  const qty = line.weighed ? roundQuantity(Number(quantity) || 0) : Math.floor(Number(quantity) || 0);
   if (qty <= 0)
     return { lines: lines.filter((l) => l.productId !== productId) };
   if (line.serials) {

@@ -1301,6 +1301,11 @@
     "en": "Sale price",
     "pt": "Preço de venda"
   },
+  "validation.fields.scale_plu": {
+    "es": "PLU de balanza",
+    "en": "Scale PLU",
+    "pt": "PLU da balança"
+  },
   "validation.fields.sku": {
     "es": "SKU",
     "en": "SKU",
@@ -1780,6 +1785,11 @@
     "es": "El código de barras solo puede tener números, letras y guiones.",
     "en": "The barcode may only contain digits, letters and dashes.",
     "pt": "O código de barras só pode conter números, letras e hífenes."
+  },
+  "validation.product.scale_plu_format": {
+    "es": "El PLU de balanza tiene de 1 a 6 dígitos, sin letras ni signos.",
+    "en": "The scale PLU has 1 to 6 digits, with no letters or signs.",
+    "pt": "O PLU da balança tem de 1 a 6 dígitos, sem letras nem sinais."
   },
   "validation.product.tax_rate_is_a_fraction": {
     "es": "La tasa de impuesto se indica como fracción: 0.18 para un 18 %.",
