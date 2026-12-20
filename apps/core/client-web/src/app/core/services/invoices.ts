@@ -134,6 +134,12 @@ export interface Invoice {
   /** The withholding rates stated against the regime, with the reason above; null otherwise. */
   withholdingOverrideTaxRate?: number | null;
   withholdingOverrideIncomeTaxRate?: number | null;
+  /**
+   * Why the authority holds no valid document for it — it rejected it, or never received it — or
+   * null where it may hold one. The register's rows carry it (QA-20); a single document reads its
+   * `rejection` instead.
+   */
+  fiscalCause?: UnreceivedCause | null;
 }
 
 /** The server derives every amount; the request carries intent, never totals. */
@@ -325,6 +331,11 @@ export interface InvoiceQuery {
   page?: number;
   limit?: number;
   status?: InvoiceStatus;
+  /**
+   * `none`: only the live documents the authority holds nothing valid for. `valid`: every other
+   * one — what a filter on a stored status asks for, so its rows read what was asked for (QA-20).
+   */
+  fiscalValidity?: 'none' | 'valid';
   customerId?: string;
   from?: string;
   to?: string;

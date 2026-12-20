@@ -4,7 +4,8 @@ import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { InvoicesListPage } from './list.page';
-import { InvoicesService, PaginatedInvoices } from '../../../core/services/invoices';
+import { Invoice, InvoicesService, PaginatedInvoices } from '../../../core/services/invoices';
+import { CountryService } from '../../../core/services/country.service';
 import { NotificationService } from '../../../core/services/notification';
 
 /**
@@ -122,12 +123,79 @@ describe('InvoicesListPage', () => {
     // used keys, kept its OWN five-case map whose default was `invoices.list.status_filter` — the
     // column heading "Estado". Every draft invoice in the register therefore wore a badge reading
     // "Status". One shared table now answers for every screen that shows an invoice status.
-    expect(component.statusKey('Paid')).toBe('invoices.status.paid');
-    expect(component.statusKey('Pending')).toBe('invoices.status.pending');
-    expect(component.statusKey('Void')).toBe('invoices.status.void');
-    expect(component.statusKey('Draft')).toBe('invoices.status.draft');
-    expect(component.statusKey('Partially Paid')).toBe('invoices.status.partially_paid');
-    expect(component.statusKey('Credit Note')).toBe('invoices.status.credit_note');
+    const key = (status: Invoice['status']) => component.standingOf({ status }).key;
+    expect(key('Paid')).toBe('invoices.status.paid');
+    expect(key('Pending')).toBe('invoices.status.pending');
+    expect(key('Void')).toBe('invoices.status.void');
+    expect(key('Draft')).toBe('invoices.status.draft');
+    expect(key('Partially Paid')).toBe('invoices.status.partially_paid');
+    expect(key('Credit Note')).toBe('invoices.status.credit_note');
+  });
+
+  describe('a document without fiscal validity (QA-20)', () => {
+    // E310000000004 of the QA run: the authority rejected it, and the register still read «Por cobrar».
+    const rejected = {
+      id: 'inv-4',
+      invoiceNumber: 'FAC-4',
+      fiscalNumber: 'E310000000004',
+      customerName: 'Comercial Alfa SRL',
+      status: 'Pending',
+      fiscalCause: 'REJECTED',
+      total: 11800,
+      balance: 11800,
+      currencyCode: 'DOP',
+      issueDate: '2026-12-18',
+      dueDate: '2026-12-18',
+    } as unknown as Invoice;
+
+    beforeEach(() => {
+      TestBed.inject(TranslateService).setTranslation(
+        'es',
+        {
+          'invoices.status.pending': 'Por cobrar',
+          'invoices.status.no_fiscal_validity': 'Sin validez fiscal',
+          'invoices.status.no_fiscal_validity_rejected': '{{authority}} lo rechazó: no es un comprobante válido.',
+        },
+        true,
+      );
+      TestBed.inject(CountryService).currentCountry.set({ fiscalAuthority: 'DGII' } as never);
+    });
+
+    it('reads «Sin validez fiscal» in the register, not «Por cobrar», and says why on hover', () => {
+      invoicesService.getInvoices.mockReturnValue(of(page({ items: [rejected], total: 1 })));
+      component.loadInvoices();
+      fixture.detectChanges();
+      const badge = (fixture.nativeElement as HTMLElement).querySelector('vx-badge') as HTMLElement;
+      expect(badge.textContent?.trim()).toBe('Sin validez fiscal');
+      expect(badge.className).toContain('vx-badge--danger');
+      expect(badge.getAttribute('title')).toBe('DGII lo rechazó: no es un comprobante válido.');
+    });
+
+    it('keeps the status of a document already annulled, and of one the authority holds', () => {
+      expect(component.standingOf({ status: 'Void', fiscalCause: 'REJECTED' }).key).toBe('invoices.status.void');
+      expect(component.standingOf({ status: 'Pending', fiscalCause: null }).key).toBe('invoices.status.pending');
+      expect(component.standingOf({ status: 'Paid', fiscalCause: 'NEVER_DELIVERED' })).toEqual({
+        key: 'invoices.status.no_fiscal_validity',
+        tone: 'danger',
+        reasonKey: 'invoices.status.no_fiscal_validity_never_delivered',
+      });
+    });
+
+    it('filters on it, and a filter on a stored status asks only for the documents with fiscal validity', () => {
+      component.statusFilter.set(component['withoutFiscalValidity']);
+      component.applyFilters();
+      const asked = invoicesService.getInvoices.mock.lastCall?.[0];
+      expect(asked).toEqual(expect.objectContaining({ fiscalValidity: 'none' }));
+      expect(asked.status).toBeUndefined();
+
+      component.statusFilter.set('Pending');
+      component.applyFilters();
+      expect(invoicesService.getInvoices).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'Pending', fiscalValidity: 'valid' }));
+
+      component.statusFilter.set('Void');
+      component.applyFilters();
+      expect(invoicesService.getInvoices.mock.lastCall?.[0].fiscalValidity).toBeUndefined();
+    });
   });
 
   it('surfaces a load failure instead of showing an empty list', () => {

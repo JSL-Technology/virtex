@@ -2509,6 +2509,21 @@
     "en": "Draft",
     "pt": "Rascunho"
   },
+  "invoices.status.no_fiscal_validity": {
+    "es": "Sin validez fiscal",
+    "en": "No fiscal validity",
+    "pt": "Sem validade fiscal"
+  },
+  "invoices.status.no_fiscal_validity_never_delivered": {
+    "es": "{{authority}} nunca lo recibió: no es un comprobante válido. Corrígelo y reenvíalo, o retíralo sin enviarlo, desde su detalle.",
+    "en": "{{authority}} never received it: it is not a valid fiscal document. Correct and resend it, or withdraw it unsent, from its detail.",
+    "pt": "{{authority}} nunca o recebeu: não é um comprovante válido. Corrija-o e reenvie-o, ou retire-o sem enviá-lo, a partir do seu detalhe."
+  },
+  "invoices.status.no_fiscal_validity_rejected": {
+    "es": "{{authority}} lo rechazó: no es un comprobante válido. Reemítelo corregido, o anúlalo por rechazo, desde su detalle.",
+    "en": "{{authority}} rejected it: it is not a valid fiscal document. Reissue it corrected, or annul it as rejected, from its detail.",
+    "pt": "{{authority}} o rejeitou: não é um comprovante válido. Reemita-o corrigido, ou anule-o por rejeição, a partir do seu detalhe."
+  },
   "invoices.status.paid": {
     "es": "Cobrada",
     "en": "Paid",

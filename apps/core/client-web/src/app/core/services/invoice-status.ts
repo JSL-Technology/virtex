@@ -1,5 +1,5 @@
 import { DocumentTone } from '../../shared/components/gestures';
-import { InvoiceStatus } from './invoices';
+import { InvoiceStatus, UnreceivedCause } from './invoices';
 
 /**
  * How an invoice's stored status is shown: its catalogue key, its badge class and its tone.
@@ -45,4 +45,47 @@ export function invoiceStatusClass(status: InvoiceStatus | string | null | undef
 export function invoiceStatusTone(status: InvoiceStatus | string | null | undefined): DocumentTone {
   if (!status) return 'neutral';
   return STATUS[status as InvoiceStatus]?.tone ?? 'neutral';
+}
+
+/**
+ * The stored statuses under which a document the authority holds nothing valid for still shows as
+ * its status: a draft has no number, and an annulled document already left every book the
+ * authority reads. The server filters by the same rule (`STATUSES_WITHOUT_STANDING`).
+ */
+const STANDLESS: readonly string[] = ['Draft', 'Void'];
+
+/** The register's filter value for the documents without fiscal validity (QA-20). */
+export const WITHOUT_FISCAL_VALIDITY = 'WithoutFiscalValidity' as const;
+
+/** How a document stands, as a screen shows it: its label, its tone, and why, when it is not its status. */
+export interface InvoiceStanding {
+  key: string;
+  tone: DocumentTone;
+  /** The catalogue key of why, where the label is not the stored status; it takes `{{authority}}`. */
+  reasonKey: string | null;
+}
+
+/**
+ * Where a document stands: its stored status, unless the authority holds no valid document for it
+ * (QA-20).
+ *
+ * In the QA run the authority rejected E310000000004, and its header and the register still read
+ * «Por cobrar», the badge of any sale on the books, beside a card that said it had to be reissued
+ * or annulled. A rejected document, or one the authority never received, is not a valid
+ * comprobante, whatever is owed on it: that is what a reader has to see first, because it governs
+ * what can be done with it. What it still owes is in its balance, unchanged.
+ */
+export function invoiceStanding(invoice: {
+  status: InvoiceStatus | string | null | undefined;
+  fiscalCause?: UnreceivedCause | null;
+}): InvoiceStanding {
+  const cause = invoice.fiscalCause ?? null;
+  if (cause && invoice.status && !STANDLESS.includes(invoice.status)) {
+    return {
+      key: 'invoices.status.no_fiscal_validity',
+      tone: 'danger',
+      reasonKey: cause === 'REJECTED' ? 'invoices.status.no_fiscal_validity_rejected' : 'invoices.status.no_fiscal_validity_never_delivered',
+    };
+  }
+  return { key: invoiceStatusKey(invoice.status), tone: invoiceStatusTone(invoice.status), reasonKey: null };
 }

@@ -4,8 +4,9 @@
   [relationshipMapId]="inv.id"
   [title]="documentTitle(inv)"
   [subtitle]="inv.customerName"
-  [statusKey]="statusKey(inv.status)"
-  [statusTone]="statusTone(inv.status)"
+  [statusKey]="standing().key"
+  [statusTone]="standing().tone"
+  [statusReason]="standingReason()"
 >
   <!--
     La barra de acciones del documento, en el encabezado del armazón. El ESTADO va con ella y no

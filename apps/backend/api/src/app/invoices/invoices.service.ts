@@ -66,7 +66,7 @@ import { convertToCurrency, roundAmount, roundToCurrency, toMinorUnits } from '.
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
-import { UnreceivedCause, unreceivedCauseOf } from '../einvoicing/services/fiscal-rejection.service';
+import { UnreceivedCause, unreceivedCauseOf, unreceivedCauseSql } from '../einvoicing/services/fiscal-rejection.service';
 import { InvoiceRenderContext, PrintedReference } from './services/invoice-renderer.service';
 import { EmissionKind, FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/fiscal-adapter.interface';
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
@@ -138,10 +138,38 @@ import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
+/**
+ * Whether the authority holds a valid document for an invoice, as the list filters on it (QA-20).
+ *
+ * `NONE`: the authority rejected it, or never received it (`unreceivedCauseSql`), and it is still a
+ * live document — not a draft, which has no number, nor annulled, which already left every book
+ * the authority reads. `VALID`: every other one. The register shows the first as «Sin validez
+ * fiscal» rather than by its stored status, so a filter on a stored status (Por cobrar, Pagada)
+ * asks for `VALID` too and the rows it returns read what was asked for.
+ */
+export enum InvoiceFiscalValidity {
+  NONE = 'none',
+  VALID = 'valid',
+}
+
+/** The stored statuses under which an invoice the authority holds nothing valid for still stands so. */
+export const STATUSES_WITHOUT_STANDING: readonly InvoiceStatus[] = [InvoiceStatus.DRAFT, InvoiceStatus.VOID];
+
+/** An invoice as the register lists it: with where it stands with its authority. */
+export type ListedInvoice = Invoice & {
+  /**
+   * Why the authority holds no valid document for it — it rejected it, or never received it — or
+   * null where it may hold one, or where the invoice was never sent to one.
+   */
+  fiscalCause: UnreceivedCause | null;
+};
+
 export interface InvoiceListQuery {
   page?: number;
   limit?: number;
   status?: InvoiceStatus;
+  /** Only the invoices the authority holds no valid document for, or only the others (QA-20). */
+  fiscalValidity?: InvoiceFiscalValidity;
   customerId?: string;
   /** Leave drafts out: what a customer sees of their own documents (CS-01). */
   excludeDrafts?: boolean;
@@ -255,7 +283,7 @@ export interface InvoicingContext {
 }
 
 export interface PaginatedInvoices {
-  items: Invoice[];
+  items: ListedInvoice[];
   total: number;
   page: number;
   limit: number;
@@ -2392,6 +2420,18 @@ export class InvoicesService {
       const scope = await loadBranchScope(this.dataSource.manager, organizationId, query.actorUserId ?? null);
       applyBranchScope(qb, 'invoice', scope, query.branchId);
     }
+    if (query.fiscalValidity) {
+      // The same definition the document's own card reads (`unreceivedCauseSql`), asked per row of
+      // the page through the unique index on the submission's invoice.
+      const unreceived = `EXISTS (SELECT 1 FROM "fiscal_submissions" fs
+          WHERE fs."invoice_id" = "invoice"."id" AND fs."organization_id" = "invoice"."organization_id"
+            AND (${unreceivedCauseSql('fs')}) IS NOT NULL)`;
+      if (query.fiscalValidity === InvoiceFiscalValidity.NONE) {
+        qb.andWhere(unreceived).andWhere('invoice.status NOT IN (:...standless)', { standless: STATUSES_WITHOUT_STANDING });
+      } else {
+        qb.andWhere(`(NOT ${unreceived} OR invoice.status IN (:...standless))`, { standless: STATUSES_WITHOUT_STANDING });
+      }
+    }
     if (query.from) qb.andWhere('invoice.issueDate >= :from', { from: query.from });
     if (query.to) qb.andWhere('invoice.issueDate <= :to', { to: query.to });
     // `likeTerm` escapes `%` and `_`: a search for "50%" is a search for those characters.
@@ -2419,7 +2459,27 @@ export class InvoicesService {
       .take(limit)
       .getManyAndCount();
 
-    return { items, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
+    const causes = await this.fiscalCausesOf(organizationId, items);
+    const listed = items.map((invoice) => Object.assign(invoice, { fiscalCause: causes.get(invoice.id) ?? null }));
+    return { items: listed, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
+  }
+
+  /**
+   * Why the authority holds no valid document for each invoice of a page that it does not (QA-20):
+   * the register showed a rejected e-CF as «Por cobrar», as if it were a sale on the books like any
+   * other. One query for the page, and none where no invoice of it carries a fiscal number.
+   */
+  private async fiscalCausesOf(organizationId: string, invoices: Invoice[]): Promise<Map<string, UnreceivedCause>> {
+    const numbered = invoices.filter((invoice) => invoice.fiscalNumber).map((invoice) => invoice.id);
+    const causes = new Map<string, UnreceivedCause>();
+    if (!numbered.length) return causes;
+    const rows: Array<{ invoice_id: string; cause: UnreceivedCause | null }> = await this.dataSource.query(
+      `SELECT fs."invoice_id", ${unreceivedCauseSql('fs')} AS cause
+         FROM "fiscal_submissions" fs WHERE fs."organization_id" = $1 AND fs."invoice_id" = ANY($2::uuid[])`,
+      [organizationId, numbered],
+    );
+    for (const row of rows) if (row.cause) causes.set(row.invoice_id, row.cause);
+    return causes;
   }
 
   async findOne(id: string, organizationId: string, actorUserId?: string): Promise<Invoice> {

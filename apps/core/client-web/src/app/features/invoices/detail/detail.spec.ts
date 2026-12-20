@@ -151,6 +151,35 @@ describe('InvoiceDetailPage', () => {
     });
   });
 
+  /**
+   * QA-20: the authority rejected E310000000004 and its header still read «Por cobrar», above the
+   * card that asked for it to be reissued or annulled. A document the authority holds nothing valid
+   * for reads «Sin validez fiscal», with why on hover; one it holds reads its status again.
+   */
+  it('heads a document without fiscal validity as such, not as owed, and says why', () => {
+    const header = () => (fixture.nativeElement as HTMLElement).querySelector('.ds__status') as HTMLElement;
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+    fixture.detectChanges();
+    expect(header().textContent?.trim()).toBe('invoices.status.pending');
+
+    component.rejection.set({ cause: 'REJECTED', numberReusable: true, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
+    fixture.detectChanges();
+    expect(header().textContent?.trim()).toBe('invoices.status.no_fiscal_validity');
+    expect(header().className).toContain('vx-badge--danger');
+    expect(header().getAttribute('title')).toBe('invoices.status.no_fiscal_validity_rejected');
+    expect(component.standing().reasonKey).toBe('invoices.status.no_fiscal_validity_rejected');
+
+    component.rejection.set({ cause: 'NEVER_DELIVERED', numberReusable: true, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
+    expect(component.standing().reasonKey).toBe('invoices.status.no_fiscal_validity_never_delivered');
+
+    // Annulled, it is what its status says.
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Void', total: 118, balance: 0, lineItems: [] } as never);
+    component.rejection.set({ cause: 'REJECTED', numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
+    fixture.detectChanges();
+    expect(header().textContent?.trim()).toBe('invoices.status.void');
+    expect(header().getAttribute('title')).toBeNull();
+  });
+
   it('proposes a service for a charge and goods for a price increase, without deciding the tax', () => {
     component.startDebitNote();
     expect(component.debitLines()[0]).toMatchObject({ taxTreatment: 'TAXED', isService: true });

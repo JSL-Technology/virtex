@@ -9,16 +9,12 @@ import { CommonModule, Location } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../core/services/dialog.service';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
-import {
-  invoiceStatusClass,
-  invoiceStatusKey,
-  invoiceStatusTone,
-} from '../../../core/services/invoice-status';
+import { invoiceStanding } from '../../../core/services/invoice-status';
 import { FormsModule } from '@angular/forms';
 // Se importa ActivatedRoute para acceder a los parámetros de la URL.
 import { Router, ActivatedRoute } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
-import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService, InvoiceStatus, PaymentMethod } from '../../../core/services/invoices';
+import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService, PaymentMethod } from '../../../core/services/invoices';
 import { CounterpartyDeliveryView, EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
 import { NotificationService } from '../../../core/services/notification';
 import { translateOrLiteral, wordCitedParams } from '@virtex/shared/ui-i18n';
@@ -30,7 +26,7 @@ import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/services/auth';
 import { InvoiceEmailDialogComponent } from '../components/invoice-email-dialog/invoice-email-dialog.component';
-import { DocumentShellComponent, DocumentTone } from '../../../shared/components/gestures';
+import { DocumentShellComponent } from '../../../shared/components/gestures';
 import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
 import { TransitionPreview } from '../../../shared/components/transition-preview/transition-preview.model';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -155,33 +151,26 @@ export class InvoiceDetailPage implements OnInit {
   }
 
   /**
-   * The status, as a catalogue key, a badge class and a tone.
+   * Lo que el encabezado dice del documento: su estado guardado, salvo que la autoridad no tenga de
+   * él un comprobante válido (QA-20). En la prueba de QA, el E310000000004 rechazado decía «Por
+   * cobrar» encima de la tarjeta que pedía reemitirlo o anularlo; ahora dice «Sin validez fiscal», y
+   * el motivo, al pasar el cursor. Lo que todavía se debe sigue en su saldo.
    *
-   * `InvoiceStatus` is a set of English stored values — `'Partially Paid'`, `'Credit Note'` — and
-   * the badge printed them straight through, so a Spanish screen said "Partially Paid" and the CSS
-   * class was built by lowercasing and replacing spaces in the same string. The three maps this
-   * page kept now live in `core/services/invoice-status`, shared with the register and the
-   * dashboard, because three copies of one table is three chances for them to disagree — and they
-   * already had.
+   * Semántico, no decorativo: el tono dice si el documento todavía admite trabajo, y es lo primero
+   * que hay que saber al abrirlo. La tabla de estados es la de `core/services/invoice-status`,
+   * compartida con el registro, porque tres copias de una tabla son tres ocasiones de discrepar, y
+   * ya lo habían hecho.
    */
-  statusKey(status: InvoiceStatus): string {
-    return invoiceStatusKey(status);
-  }
+  readonly standing = computed(() => {
+    const invoice = this.invoice();
+    return invoiceStanding({ status: invoice?.status, fiscalCause: this.rejection()?.cause ?? null });
+  });
 
-  statusClass(status: InvoiceStatus): string {
-    return invoiceStatusClass(status);
-  }
-
-  /**
-   * Cómo se pinta el estado en el encabezado del documento.
-   *
-   * Semántico, no decorativo: el tono dice si el documento todavía admite trabajo. Una factura
-   * emitida no se edita y una anulada no se cobra, y eso es lo primero que hay que saber al abrirla
-   * — hasta ahora estaba dentro de la pestaña «Finanzas», a dos clics de la pregunta.
-   */
-  statusTone(status: InvoiceStatus): DocumentTone {
-    return invoiceStatusTone(status);
-  }
+  /** Por qué el encabezado no dice el estado guardado; null cuando lo dice. */
+  readonly standingReason = computed(() => {
+    const reason = this.standing().reasonKey;
+    return reason ? (this.translate.instant(reason, { authority: this.fiscalAuthority() }) as string) : null;
+  });
 
   /** Nombre del documento, ya compuesto: es lo que el armazón pone junto al estado. */
   documentTitle(invoice: Invoice): string {

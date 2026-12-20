@@ -14,10 +14,11 @@ import {
   HttpStatus,
   Res,
   ParseUUIDPipe,
+  ParseEnumPipe,
   StreamableFile,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import { InvoicesService, InvoiceListQuery } from './invoices.service';
+import { InvoicesService, InvoiceListQuery, InvoiceFiscalValidity } from './invoices.service';
 import { InvoiceRendererService } from './services/invoice-renderer.service';
 import { CreateInvoiceDto, UpdateInvoiceDraftDto } from './dto/create-invoice.dto';
 import { CreditNoteBodyDto } from './dto/create-credit-note.dto';
@@ -166,11 +167,14 @@ export class InvoicesController {
     @CurrentUser() user: AuthenticatedUser,
     // The rest of the query is an untyped shape; a branch id reaches SQL, so it is checked here.
     @Query('branchId', new ParseUUIDPipe({ optional: true })) branchId?: string,
+    // A filter that is not understood would return more than was asked for, so it is refused.
+    @Query('fiscalValidity', new ParseEnumPipe(InvoiceFiscalValidity, { optional: true })) fiscalValidity?: InvoiceFiscalValidity,
   ) {
     return this.invoicesService.findAll(user.organizationId, {
       page: query.page ? Number(query.page) : undefined,
       limit: query.limit ? Number(query.limit) : undefined,
       status: query.status as InvoiceStatus | undefined,
+      fiscalValidity,
       customerId: query.customerId,
       branchId,
       actorUserId: user.id,
