@@ -1,6 +1,20 @@
-import { elementTexts, withoutComments, withoutProlog } from './xml-scan';
+import { declaresDocumentType, elementTexts, withoutComments, withoutProlog } from './xml-scan';
 
 describe('xml-scan', () => {
+  // R-23: no document of the DGII's exchange declares a type or an entity.
+  it('tells a document that declares a type or an entity, in any case, wherever it is', () => {
+    expect(declaresDocumentType('<?xml version="1.0"?><ECF><eNCF>E310000000001</eNCF></ECF>')).toBe(false);
+    expect(declaresDocumentType('<?xml version="1.0"?><!DOCTYPE ECF [<!ENTITY a "b">]><ECF/>')).toBe(true);
+    expect(declaresDocumentType('<!doctype ECF SYSTEM "http://169.254.169.254/"><ECF/>')).toBe(true);
+    expect(declaresDocumentType('<ECF><!ENTITY a "b"></ECF>')).toBe(true);
+    // A value that only mentions the word is not a declaration.
+    expect(declaresDocumentType('<ECF><Nota>DOCTYPE y ENTITY</Nota></ECF>')).toBe(false);
+    // Linear on input crafted to backtrack.
+    const started = Date.now();
+    expect(declaresDocumentType('<!'.repeat(200_000))).toBe(false);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
   it('reads every element by local name, with or without a prefix', () => {
     const xml = '<a><ds:X509Certificate>AA\n</ds:X509Certificate><X509Certificate>BB</X509Certificate></a>';
     expect(elementTexts(xml, 'X509Certificate')).toEqual(['AA\n', 'BB']);

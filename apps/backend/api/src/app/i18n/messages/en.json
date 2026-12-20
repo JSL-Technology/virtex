@@ -3643,6 +3643,7 @@
   "einvoicing.do.payments_do_not_match_total": "the payment methods add up to {{declared}} while the document total is {{total}}",
   "einvoicing.do.province_code_not_in_dgii_catalogue": "\"{{value}}\" is not a province code in the DGII catalogue (six digits, e.g. 320000); check the province under Settings › Company",
   "einvoicing.do.range_authorization_has_no_expiry_date": "the range's authorization has no expiry date on record; add it under Settings › Fiscal documents",
+  "einvoicing.do.received_document_declares_doctype": "the received document declares a DOCTYPE or an entity, which no DGII document carries; it is not processed",
   "einvoicing.do.received_document_fails_schema": "the received document does not conform to the official DGII {{schema}} schema",
   "einvoicing.do.received_document_signature_invalid": "the digital signature of the received document is not valid",
   "einvoicing.do.received_document_signer_not_counterparty": "The document is not signed with a certificate of the buyer issued by a DGII-authorised provider.",

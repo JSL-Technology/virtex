@@ -93,6 +93,16 @@ describe('EcfSignerService', () => {
     expect(signer.verify(signed.replace('<Reference URI="">', '<Reference URI="#otro">'))).toBe(false);
   });
 
+  // R-23: the prolog is outside what the signature covers, so a declaration there kept it valid.
+  it('refuses an authentic signature on a document that declares a type or an entity, and never parses one', () => {
+    const signed = signer.sign(ecf(), certificate, 'ECF');
+    expect(signer.verify(signed)).toBe(true);
+    const declared = signed.replace(/^(<\?xml[^>]*\?>)/, '$1<!DOCTYPE ECF [<!ENTITY x "x">]>');
+    expect(declared).not.toBe(signed);
+    expect(signer.verify(declared)).toBe(false);
+    expect(() => compactXml(declared)).toThrow(/document type/);
+  });
+
   it('refuses malformed XML instead of signing it', () => {
     expect(() => signer.sign('<ECF><Encabezado></ECF>', certificate, 'ECF')).toThrow();
   });

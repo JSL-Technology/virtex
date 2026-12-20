@@ -7,6 +7,7 @@ import { DgiiConfigService } from './dgii-config.service';
 import { EcfSignerService } from './ecf-signer.service';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { DOMParser } from '@xmldom/xmldom';
+import { declaresDocumentType } from './xml-scan';
 
 /** The standard resources every electronic receptor exposes under its host (*Descripción Técnica Emisores Electrónicos*). */
 export const RECEPTOR_PATHS = {
@@ -232,6 +233,7 @@ export function tokenOf(body: string): ReceptorToken | null {
 export function rootElementOf(xml: string): string | null {
   // Read by a parser, not by stripping markup with patterns: a pattern can be fooled by nested or
   // unterminated comments, a parser cannot.
+  if (declaresDocumentType(xml ?? '')) return null;
   let failed = false;
   const doc = new DOMParser({ errorHandler: { warning: () => undefined, error: () => (failed = true), fatalError: () => (failed = true) } }).parseFromString(
     (xml ?? '').replace(/^\uFEFF/, ''),

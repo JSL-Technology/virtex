@@ -23,7 +23,7 @@ import { ecfSchemaName, isEcfType } from './dgii-xsd';
 import { isDevLikeEnvironment } from '../../../config/environment';
 import { loadTrustAnchors } from '../../services/certificate-trust';
 import { assessSigner, certificatesOf, dominicanSigningTime, SignerVerdict } from '../../services/signer-identity';
-import { elementTexts } from './xml-scan';
+import { declaresDocumentType, elementTexts } from './xml-scan';
 import type * as forge from 'node-forge';
 
 const COUNTRY = 'DO';
@@ -109,6 +109,7 @@ export class DgiiReceptorService {
   /** «Recepción»: keep the e-CF and answer with the signed ARECF. */
   async receiveEcf(rnc: string, xml: string, authorization?: string): Promise<string> {
     this.admit();
+    refuseDeclarations(xml);
     const receptor = await this.receptor(rnc);
     await this.assertAuthenticated(receptor, authorization);
 
@@ -170,6 +171,7 @@ export class DgiiReceptorService {
    */
   async receiveCommercialApproval(rnc: string, xml: string, authorization?: string): Promise<void> {
     this.admit();
+    refuseDeclarations(xml);
     const receptor = await this.receptor(rnc);
     await this.assertAuthenticated(receptor, authorization);
     const issuer = digitsOf(tagOf(xml, 'RNCEmisor'));
@@ -288,6 +290,7 @@ export class DgiiReceptorService {
   /** `POST validacioncertificado`. */
   async authenticate(rnc: string, signedSeed: string) {
     this.admit();
+    refuseDeclarations(signedSeed);
     await this.receptor(rnc);
     return this.authentication.exchange(rnc, signedSeed);
   }
@@ -438,4 +441,14 @@ function isoDateOf(value: string | null): string | null {
 
 function amountOf(value: string | null): string | null {
   return value && /^-?\d{1,16}(\.\d{1,2})?$/.test(value) ? value : null;
+}
+
+/**
+ * Refuse, before anything reads it, a document that declares a document type or an entity (R-23):
+ * no e-CF, approval or seed of the DGII's exchange declares one, and a declaration is what an
+ * entity expansion or an external-entity read needs. The issuer is answered that the document is
+ * malformed; nothing is kept and no acuse is signed for it.
+ */
+function refuseDeclarations(xml: string): void {
+  if (declaresDocumentType(xml ?? '')) throw new BadRequestError('einvoicing.do.received_document_declares_doctype');
 }

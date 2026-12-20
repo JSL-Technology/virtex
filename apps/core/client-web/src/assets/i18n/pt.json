@@ -3693,6 +3693,7 @@
   "einvoicing.do.payments_do_not_match_total": "as formas de pagamento somam {{declared}} e o total do documento é {{total}}",
   "einvoicing.do.province_code_not_in_dgii_catalogue": "\"{{value}}\" não é um código de província do catálogo da DGII (seis dígitos, p. ex. 320000); verifique a província em Configurações › Empresa",
   "einvoicing.do.range_authorization_has_no_expiry_date": "a autorização da faixa não tem data de vencimento registrada; adicione-a em Configurações › Comprovantes fiscais",
+  "einvoicing.do.received_document_declares_doctype": "o documento recebido declara um DOCTYPE ou uma entidade, que nenhum documento da DGII contém; não é processado",
   "einvoicing.do.received_document_fails_schema": "o documento recebido não está conforme o esquema oficial {{schema}} da DGII",
   "einvoicing.do.received_document_signature_invalid": "a assinatura digital do documento recebido não é válida",
   "einvoicing.do.received_document_signer_not_counterparty": "O documento não está assinado com um certificado do comprador emitido por uma entidade autorizada pela DGII.",

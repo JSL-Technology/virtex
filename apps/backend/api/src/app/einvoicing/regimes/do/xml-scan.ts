@@ -80,3 +80,17 @@ function stripComments(xml: string): string {
   }
   return out + xml.slice(from);
 }
+
+/**
+ * Whether the text declares a document type or an entity, anywhere in it (R-23).
+ *
+ * No document of the DGII's exchange declares one: its schemas define every e-CF, acuse, approval
+ * and seed. A declaration is how an XML document gets a parser to expand entities without bound
+ * («billion laughs») or to read files and addresses on the reader's side (XXE). Three parsers read
+ * the XML that reaches this application from outside — xmldom, xml-crypto through it, and libxml2
+ * for the schema — each with defaults of its own; a document that declares a type is refused before
+ * any of them sees it, rather than trusting all three. A linear scan, like the rest of this file.
+ */
+export function declaresDocumentType(xml: string): boolean {
+  return /<!\s*(?:DOCTYPE|ENTITY)\b/i.test(xml);
+}

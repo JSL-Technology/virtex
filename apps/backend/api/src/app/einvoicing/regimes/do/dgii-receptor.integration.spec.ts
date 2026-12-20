@@ -160,6 +160,27 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
     ]);
   });
 
+  /**
+   * R-23: a document type declared in the prolog rides outside what the signature covers, so an
+   * authentic e-CF carrying one was received, kept and acknowledged — and handed, declaration and
+   * all, to three parsers. Refused before any of them reads it; nothing is kept, no acuse signed.
+   */
+  it('refuses, before reading it, an authentic e-CF that declares a document type or an entity', async () => {
+    const authentic = supplierEcf();
+    const declared = authentic.replace(/^(<\?xml[^>]*\?>)/, '$1<!DOCTYPE ECF [<!ENTITY lol "lol">]>');
+    expect(declared).not.toBe(authentic);
+    await expect(service.receiveEcf(RECEPTOR, declared)).rejects.toMatchObject({ messageKey: 'einvoicing.do.received_document_declares_doctype' });
+    const external = authentic.replace(/^(<\?xml[^>]*\?>)/, '$1<!DOCTYPE ECF SYSTEM "file:///etc/passwd">');
+    await expect(service.receiveEcf(RECEPTOR, external)).rejects.toMatchObject({ messageKey: 'einvoicing.do.received_document_declares_doctype' });
+    await expect(service.receiveCommercialApproval(RECEPTOR, declared)).rejects.toMatchObject({
+      messageKey: 'einvoicing.do.received_document_declares_doctype',
+    });
+    await expect(service.authenticate(RECEPTOR, declared)).rejects.toMatchObject({ messageKey: 'einvoicing.do.received_document_declares_doctype' });
+    expect(await rows()).toEqual([]);
+    // The same document without the declaration is received as ever.
+    expect(tag(await service.receiveEcf(RECEPTOR, authentic), 'Estado')).toBe('0');
+  });
+
   it('refuses a document altered after it was signed (motive 2)', async () => {
     const forged = supplierEcf().replace('<MontoTotal>1180.00</MontoTotal>', '<MontoTotal>118.00</MontoTotal>');
     const ack = await service.receiveEcf(RECEPTOR, forged);

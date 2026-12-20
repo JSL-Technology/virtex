@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SignedXml } from 'xml-crypto';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { InternalServerError } from '../../../i18n/localized.exception';
-import { elementTexts } from './xml-scan';
+import { declaresDocumentType, elementTexts } from './xml-scan';
 import { withDgiiCharacterReferences } from './xml-dgii-references';
 import { compactXml } from './xml-whitespace';
 
@@ -85,6 +85,9 @@ export class EcfSignerService {
    * still fails.
    */
   verify(signedXml: string): boolean {
+    // The prolog is outside what the signature covers: a document type declared there would ride
+    // along with an authentic signature into xml-crypto's parser (R-23).
+    if (declaresDocumentType(signedXml)) return false;
     if (this.verifyExactly(signedXml)) return true;
     let compact: string;
     try {

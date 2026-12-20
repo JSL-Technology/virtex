@@ -659,6 +659,11 @@
     "en": "the range's authorization has no expiry date on record; add it under Settings › Fiscal documents",
     "pt": "a autorização da faixa não tem data de vencimento registrada; adicione-a em Configurações › Comprovantes fiscais"
   },
+  "einvoicing.do.received_document_declares_doctype": {
+    "es": "el documento recibido declara un DOCTYPE o una entidad, que ningún documento de la DGII lleva; no se procesa",
+    "en": "the received document declares a DOCTYPE or an entity, which no DGII document carries; it is not processed",
+    "pt": "o documento recebido declara um DOCTYPE ou uma entidade, que nenhum documento da DGII contém; não é processado"
+  },
   "einvoicing.do.received_document_fails_schema": {
     "es": "el documento recibido no cumple el esquema oficial {{schema}} de la DGII",
     "en": "the received document does not conform to the official DGII {{schema}} schema",
