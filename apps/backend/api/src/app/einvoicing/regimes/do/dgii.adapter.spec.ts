@@ -4,7 +4,7 @@ import { EntityManager } from 'typeorm';
 import { ServiceUnavailableError } from '../../../i18n/localized.exception';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
-import { FiscalCredentialsRefusedError, FiscalRegimeContext } from '../fiscal-regime.types';
+import { AuthorityServiceNotOfferedError, FiscalCredentialsRefusedError, FiscalRegimeContext } from '../fiscal-regime.types';
 import { DgiiRegimeAdapter } from './dgii.adapter';
 import { DgiiTransportError } from './dgii-delivery';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
@@ -144,6 +144,9 @@ describe('the DGII regime, as an adapter', () => {
       queryStatus: options.status ?? jest.fn(async () => ({ estado: 'EnProceso', mensajes: [], raw: {} })),
       sendConsumoSummary: jest.fn(async () => ({ estado: 'Aceptado', mensajes: [], raw: { codigo: 1 } })),
       queryConsumoSummary: jest.fn(async () => ({ estado: 'Aceptado Condicional', mensajes: ['obs'], raw: {} })),
+      // The context's environment is certification (its addresses below), where no status query is published.
+      offers: jest.fn(async () => ({ offered: false, environment: 'CerteCF' })),
+      queryEcfValidity: jest.fn(),
     };
     const adapter = new DgiiRegimeAdapter(
       { load: jest.fn(() => ({ privateKeyPem: '', certificatePem: '' })) } as never,
@@ -170,6 +173,19 @@ describe('the DGII regime, as an adapter', () => {
     const { adapter } = build();
     expect(adapter.countryCode).toBe('DO');
     expect(adapter.regime).toBe('DGII e-CF');
+  });
+
+  it('asks nothing about a supplier\'s document where certification publishes no status query (R-21)', async () => {
+    const getToken = jest.fn(async () => 'token');
+    const { adapter, context, transport } = build({ token: getToken });
+
+    const asked = adapter.verifyReceived('org-1', context.manager, { issuerTaxId: '130862346', documentNumber: 'E310000000124' } as never);
+
+    await expect(asked).rejects.toBeInstanceOf(AuthorityServiceNotOfferedError);
+    await expect(asked).rejects.toMatchObject({ messageKey: 'einvoicing.do.ecf_validity_not_offered_in_environment', environment: 'CerteCF' });
+    // No handshake is spent on a question nobody can answer.
+    expect(getToken).not.toHaveBeenCalled();
+    expect(transport.queryEcfValidity).not.toHaveBeenCalled();
   });
 
   it('validates the comprobante before it is built, and never signs an invalid one', async () => {

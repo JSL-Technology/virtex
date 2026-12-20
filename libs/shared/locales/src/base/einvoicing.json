@@ -614,6 +614,11 @@
     "en": "it must be in DD-MM-YYYY HH:MM:SS format",
     "pt": "deve estar no formato DD-MM-AAAA HH:MM:SS"
   },
+  "einvoicing.do.signing_time_required": {
+    "es": "es obligatoria: se fija al firmar el comprobante, nunca se supone",
+    "en": "is required: it is set when the document is signed, never assumed",
+    "pt": "é obrigatória: é definida ao assinar o comprovante, nunca presumida"
+  },
   "einvoicing.do.no_active_type_sequence_organization": {
     "es": "No hay una secuencia activa de {{type}} para esta organización.",
     "en": "There is no active {{type}} sequence for this organization.",
@@ -663,6 +668,16 @@
     "es": "La anulación de {{from}} a {{to}} ya se está enviando a la DGII; espera su respuesta antes de pedirla otra vez.",
     "en": "The annulment of {{from}} to {{to}} is already being sent to the DGII; wait for its answer before asking again.",
     "pt": "A anulação de {{from}} a {{to}} já está sendo enviada à DGII; aguarde a resposta antes de pedi-la de novo."
+  },
+  "einvoicing.do.range_void_not_offered_in_environment": {
+    "es": "La DGII no ofrece la anulación de e-NCF en el ambiente {{environment}}, solo en pre-certificación (TesteCF) y producción. En certificación los números no tienen validez fiscal y no hay nada que declarar.",
+    "en": "The DGII does not offer the annulment of e-NCF in the {{environment}} environment, only in pre-certification (TesteCF) and production. In certification the numbers carry no fiscal validity, and there is nothing to declare.",
+    "pt": "A DGII não oferece a anulação de e-NCF no ambiente {{environment}}, apenas em pré-certificação (TesteCF) e produção. Na certificação os números não têm validade fiscal e não há nada a declarar."
+  },
+  "einvoicing.do.ecf_validity_not_offered_in_environment": {
+    "es": "La DGII no ofrece la consulta de estado de e-CF en el ambiente {{environment}}, solo en pre-certificación (TesteCF) y producción.",
+    "en": "The DGII does not offer the e-CF status query in the {{environment}} environment, only in pre-certification (TesteCF) and production.",
+    "pt": "A DGII não oferece a consulta de situação de e-CF no ambiente {{environment}}, apenas em pré-certificação (TesteCF) e produção."
   },
   "einvoicing.do.received_document_declares_doctype": {
     "es": "el documento recibido declara un DOCTYPE o una entidad, que ningún documento de la DGII lleva; no se procesa",

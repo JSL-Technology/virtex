@@ -138,7 +138,10 @@ export class EcfValidatorService {
         messageKey: 'einvoicing.do.date_must_dd_mm_yyyy_format',
       });
     }
-    if (ctx.fechaHoraFirma && !/^\d{2}-\d{2}-\d{4} \d{2}:\d{2}:\d{2}$/.test(ctx.fechaHoraFirma)) {
+    // The signing time is printed for the buyer: stated by whoever signs, never left to a default (R-21).
+    if (!ctx.fechaHoraFirma) {
+      issues.push({ field: 'FechaHoraFirma', messageKey: 'einvoicing.do.signing_time_required' });
+    } else if (!/^\d{2}-\d{2}-\d{4} \d{2}:\d{2}:\d{2}$/.test(ctx.fechaHoraFirma)) {
       issues.push({
         field: 'FechaHoraFirma',
         messageKey: 'einvoicing.do.must_dd_mm_yyyy_hh_mm',

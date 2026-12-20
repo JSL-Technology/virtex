@@ -196,7 +196,8 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
     const unsigned = builder
       .build({
         tipoECF: '31', eNCF: 'E310000099999', fechaVencimientoSecuencia: '31-12-2027', tipoIngresos: '01', tipoPago: '1',
-        fechaEmision: '09-11-2026', emisor: { rnc: SUPPLIER, razonSocial: 'P', direccion: 'D' }, comprador: { rnc: RECEPTOR, razonSocial: 'R' },
+        fechaEmision: '09-11-2026', fechaHoraFirma: '09-11-2026 10:15:00', emisor: { rnc: SUPPLIER, razonSocial: 'P', direccion: 'D' },
+        comprador: { rnc: RECEPTOR, razonSocial: 'R' },
         items: [{ nombre: 'X', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1, itbisTasa: 0.18 }],
       })
       .replace('<TipoIngresos>01</TipoIngresos>', '<TipoIngresos>99</TipoIngresos>');

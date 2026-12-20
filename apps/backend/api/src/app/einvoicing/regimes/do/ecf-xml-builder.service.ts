@@ -183,8 +183,12 @@ export interface EcfBuildContext {
   /** When set, the line amounts are in this currency and the totals are converted to pesos. */
   otraMoneda?: EcfOtraMoneda;
   modifica?: EcfModifica;
-  /** DD-MM-YYYY HH:mm:ss. Defaults to the emission date at midnight when omitted. */
-  fechaHoraFirma?: string;
+  /**
+   * DD-MM-YYYY HH:mm:ss: the moment the issuer signs, in its own time zone. Required, and never
+   * invented: it is printed for the buyer and in the QR, so a default would print a signing time
+   * nobody signed at. The emission date at midnight used to stand in for it (R-21).
+   */
+  fechaHoraFirma: string;
 }
 
 /** The amounts a comprobante declares, in pesos and in the currency the sale was recorded in. */
@@ -333,7 +337,8 @@ export class EcfXmlBuilderService {
 
     if (ctx.modifica) ecf.InformacionReferencia = this.buildReferencia(ctx.modifica, layout);
 
-    ecf.FechaHoraFirma = ctx.fechaHoraFirma ?? `${ctx.fechaEmision} 00:00:00`;
+    if (!ctx.fechaHoraFirma) throw new EcfBuildError('FechaHoraFirma', 'einvoicing.do.signing_time_required');
+    ecf.FechaHoraFirma = ctx.fechaHoraFirma;
 
     const ordered = this.layOut(ecf, 'ECF', layout, tipo);
     return xmlbuilder.create({ ECF: ordered }, { encoding: 'UTF-8' }).end({ pretty: false });
@@ -650,7 +655,10 @@ export class EcfXmlBuilderService {
       idDoc.IndicadorNotaCredito = this.indicadorNotaCredito(ctx);
     }
     if (ctx.envioDiferido) idDoc.IndicadorEnvioDiferido = 1;
-    // The prices this product sends never include ITBIS: the tax is computed on top of them.
+    // 0 = the line amounts carry no ITBIS (R-21). It holds by construction, not by habit: every
+    // amount this product sends is net (the sale computes the tax on top of it), and `lineItbis`
+    // refuses a line whose recorded ITBIS shows its price already included it. Conditional on a
+    // gravado line (Formato e-CF, IdDoc 7), so it is left out where nothing is gravado.
     if (allows('IndicadorMontoGravado') && totals.gravadoTotal > 0) idDoc.IndicadorMontoGravado = 0;
     if (allows('TipoIngresos')) idDoc.TipoIngresos = ctx.tipoIngresos;
     if (allows('TipoPago')) idDoc.TipoPago = Number(ctx.tipoPago);

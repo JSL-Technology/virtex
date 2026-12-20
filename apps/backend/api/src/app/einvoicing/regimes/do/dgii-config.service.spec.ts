@@ -1,5 +1,6 @@
 import { DgiiConfigService, dgiiEnvironmentOf } from './dgii-config.service';
 import { FiscalEnvironment } from '../../entities/fiscal-regime-settings.entity';
+import { resolveDgiiEndpoints } from './dgii-endpoints';
 
 /**
  * EINV-04 (audit 2026-10-31): the DGII environment was one per process, CerteCF when unset, so a
@@ -145,6 +146,27 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
     expect((await dev.endpointsFor('any')).directory).toBe(
       'https://ecf.dgii.gov.do/testecf/consultadirectorio/api/consultas/obtenerdirectorioporrnc',
     );
+  });
+
+  it('builds no status query and no range annulment for certification, where the DGII publishes neither (R-21)', async () => {
+    // *Descripción Técnica Servicios DGII*, bitácora of 28-12-2020: «Se quitaron las URL del servicio
+    // de anulación rangos, consulta estado, consulta trackids y consulta directorio para el ambiente
+    // de certificación».
+    const svc = service({ NODE_ENV: 'production' }, saved);
+    const cert = await svc.endpointsFor('cert');
+    expect(cert.ecfValidity).toBeNull();
+    expect(cert.voidRange).toBeNull();
+    // What certification does publish is still there.
+    expect(cert.status).toBe('https://ecf.dgii.gov.do/certecf/consultaresultado/api/consultas/estado');
+    expect(cert.commercialApproval).toBe('https://ecf.dgii.gov.do/certecf/aprobacioncomercial/api/aprobacioncomercial');
+    const prod = await svc.endpointsFor('prod');
+    expect(prod.ecfValidity).toBe('https://ecf.dgii.gov.do/ecf/consultaestado/api/consultas/estado');
+    expect(prod.voidRange).toBe('https://ecf.dgii.gov.do/ecf/anulacionrangos/api/operaciones/anularrango');
+    expect(resolveDgiiEndpoints('TesteCF').voidRange).toBe('https://ecf.dgii.gov.do/testecf/anulacionrangos/api/operaciones/anularrango');
+    // A pinned host (a simulator) answers every service, certification included.
+    const pinned = resolveDgiiEndpoints('CerteCF', { baseUrl: 'http://simulador.local/certecf' });
+    expect(pinned.ecfValidity).toBe('http://simulador.local/certecf/consultaestado/api/consultas/estado');
+    expect(pinned.voidRange).toBe('http://simulador.local/certecf/anulacionrangos/api/operaciones/anularrango');
   });
 });
 

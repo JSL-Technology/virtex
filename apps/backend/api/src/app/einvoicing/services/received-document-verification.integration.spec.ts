@@ -8,7 +8,7 @@ import {
 import { ExternalEffectDisabledError } from '../../config/external-effects';
 import { ReceivedDocumentVerifierRegistry } from '../../contracts/fiscal-records/received-document-verification.contract';
 import { ReceivedFiscalDocument } from '../entities/received-fiscal-document.entity';
-import type { ReceivedDocumentVerdict } from '../regimes/fiscal-regime.types';
+import { AuthorityServiceNotOfferedError, type ReceivedDocumentVerdict } from '../regimes/fiscal-regime.types';
 import { ReceivedDocumentVerificationService } from './received-document-verification.service';
 
 /**
@@ -109,6 +109,18 @@ describeWithDb('received document verification, against the real schema', () => 
     });
     verifyReceived.mockRejectedValueOnce(new Error('ECONNRESET'));
     await expect(service.verify(organizationId, ids.document)).rejects.toThrow('ECONNRESET');
+    expect((await stored()).authority_status).toBeNull();
+  });
+
+  it('says no question could be asked where the environment publishes no status query, and stores no answer (R-21)', async () => {
+    // The DGII's certification publishes no «Consulta de estado»: the adapter says so, sending nothing.
+    verifyReceived.mockRejectedValueOnce(
+      new AuthorityServiceNotOfferedError('einvoicing.do.ecf_validity_not_offered_in_environment', 'CerteCF'),
+    );
+    await expect(service.verify(organizationId, ids.document)).resolves.toEqual({
+      checked: false,
+      reason: 'not_offered_in_environment',
+    });
     expect((await stored()).authority_status).toBeNull();
   });
 

@@ -415,6 +415,27 @@ export class FiscalDocumentRefusedError extends Error {
   }
 }
 
+/**
+ * The authority publishes no such service in the environment the company works in (R-21): the DGII
+ * withdrew «Consulta de estado e-CF» and «Anulación de rangos» from its certification environment
+ * (*Descripción Técnica Servicios DGII*, bitácora of 28-12-2020). An answer about the environment,
+ * not a failure: nothing was sent, no retry changes it, and asking an address the authority does
+ * not publish only ever answered 404. `messageKey` is the regime's own, worded for the reader.
+ */
+export class AuthorityServiceNotOfferedError extends Error {
+  constructor(
+    readonly messageKey: string,
+    readonly environment: string,
+  ) {
+    super(`${messageKey}: not offered in the ${environment} environment`);
+    this.name = 'AuthorityServiceNotOfferedError';
+  }
+
+  get params(): Record<string, unknown> {
+    return { environment: this.environment };
+  }
+}
+
 /** Thrown by a regime when the tenant has not configured what it needs. Never a 500. */
 /**
  * The authority refused the company's CREDENTIALS, not a document: a certificate not delegated for

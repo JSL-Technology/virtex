@@ -19,11 +19,12 @@ import { DgiiEventXmlBuilder, VoidedSequenceRange } from './dgii-event-xml.build
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiSession } from './dgii-session';
-import { DgiiTransportService } from './dgii-transport.service';
+import { DgiiTransportService, RANGE_VOID_NOT_OFFERED } from './dgii-transport.service';
+import { AuthorityServiceNotOfferedError } from '../fiscal-regime.types';
 import { dgiiStatus, isTerminalStatus } from './dgii-estado';
 import type { CounterpartyVerdictRequest, FiscalDocumentEventsPort, SequenceVoidRequest } from '../fiscal-document-events.port';
 import { dayFirstTimestamp, isoToDayFirstDate, organizationTimeZone } from '../../../shared/fiscal-clock';
-import { BadRequestError, ConflictError, NotFoundError } from '../../../i18n/localized.exception';
+import { BadRequestError, ConflictError, NotFoundError, UnprocessableEntityError } from '../../../i18n/localized.exception';
 
 /**
  * The half of the e-CF cycle that is not about issuing: answering what suppliers send, and
@@ -197,6 +198,10 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
     if (!isElectronicDocumentType(countryCode, type)) {
       throw new BadRequestError('einvoicing.do.type_not_electronic_type_voiding_ranges', { type });
     }
+    // The DGII publishes no «Anulación de rangos» in certification (R-21): nothing is closed for a
+    // declaration that could never be sent.
+    const service = await this.transport.offers(organizationId, 'voidRange');
+    if (!service.offered) throw new UnprocessableEntityError(RANGE_VOID_NOT_OFFERED, { environment: service.environment });
 
     const prepared = await this.dataSource.transaction(async (manager) => {
       const events = manager.getRepository(FiscalDocumentEvent);
@@ -299,6 +304,10 @@ export class DgiiDocumentEventsService implements FiscalDocumentEventsPort {
       hasta: this.fiscalNumberOf(countryCode, type, Number(message.sequenceTo)),
     };
     try {
+      // A declaration closed in an environment the company has since left for certification, where
+      // the DGII publishes no such service (R-21): stopped with that reason, nothing signed or sent.
+      const service = await this.transport.offers(org.id, 'voidRange');
+      if (!service.offered) throw new AuthorityServiceNotOfferedError(RANGE_VOID_NOT_OFFERED, service.environment);
       const { loaded, taxId } = await this.credentials(org.id, org);
       const xml = this.builder.buildSequenceVoid({
         rnc: taxId,

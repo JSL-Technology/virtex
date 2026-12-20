@@ -14,6 +14,7 @@ import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
 import { DgiiDocumentEventsService } from './dgii-document-events.service';
 import { EcfSignerService } from './ecf-signer.service';
 import { FiscalRangeService } from '../../services/fiscal-range.service';
+import { UnprocessableEntityError } from '../../../i18n/localized.exception';
 
 /**
  * Declaring to the DGII the numbers of a range that will never be used, against a real PostgreSQL.
@@ -41,6 +42,8 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
   let service: DgiiDocumentEventsService;
   let organizationId: string;
   const voidAtDgii = jest.fn<Promise<DgiiReceptionResult>, [string, string, string]>();
+  // Where the company works: the DGII publishes the annulment of ranges everywhere but certification.
+  const offeredAtDgii = jest.fn<Promise<{ offered: boolean; environment: string }>, [string, string]>();
 
   beforeAll(async () => {
     dataSource = await openTestDataSource();
@@ -59,7 +62,7 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
       { sign: (xml: string) => xml } as unknown as EcfSignerService,
       new DgiiEventXmlBuilder(),
       { getToken: async () => 'token' } as unknown as DgiiAuthService,
-      { voidSequenceRange: voidAtDgii } as unknown as DgiiTransportService,
+      { voidSequenceRange: voidAtDgii, offers: offeredAtDgii } as unknown as DgiiTransportService,
       ranges,
       dataSource,
       new DgiiSchemaValidatorService(),
@@ -72,6 +75,8 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
 
   beforeEach(async () => {
     voidAtDgii.mockReset();
+    offeredAtDgii.mockReset();
+    offeredAtDgii.mockResolvedValue({ offered: true, environment: 'TesteCF' });
     organizationId = await createTestOrganization(dataSource, 'QA-ANECF');
     await dataSource.query(`UPDATE "organizations" SET "country" = 'DO', "tax_id" = $2 WHERE "id" = $1`, [
       organizationId,
@@ -180,6 +185,41 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
     // Taken: nothing is left for the next pass.
     expect(await service.redeclareUndeclaredVoids(organizationId)).toBe(0);
     expect(voidAtDgii).toHaveBeenCalledTimes(2);
+  });
+
+  /**
+   * R-21: the DGII publishes no «Anulación de rangos» for certification. The numbers used to be
+   * closed and the declaration sent to an address that does not exist, to fail as an outage and be
+   * retried for ever; now nothing is closed, and the company is told why.
+   */
+  it('closes nothing and declares nothing in certification, where the DGII publishes no annulment of ranges', async () => {
+    offeredAtDgii.mockResolvedValue({ offered: false, environment: 'CerteCF' });
+
+    const refusal = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 }).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(UnprocessableEntityError);
+    expect(refusal).toMatchObject({ messageKey: 'einvoicing.do.range_void_not_offered_in_environment', params: { environment: 'CerteCF' } });
+
+    expect(voidAtDgii).not.toHaveBeenCalled();
+    expect(await messages()).toHaveLength(0);
+    expect(await cursor()).toBe(1);
+    expect((await draw()).number).toBe(2);
+  });
+
+  it('stops, with that reason and without retrying, a declaration closed before the company moved to certification', async () => {
+    voidAtDgii.mockRejectedValueOnce(new ServiceUnavailableException('DGII no disponible'));
+    const closed = await service.voidRange(organizationId, { type: 'E31', from: 2, to: 10 });
+    expect(closed.status).toBe(FiscalSubmissionStatus.CONTINGENCY);
+
+    offeredAtDgii.mockResolvedValue({ offered: false, environment: 'CerteCF' });
+    expect(await service.redeclareUndeclaredVoids(organizationId)).toBe(1);
+
+    const [stopped] = await messages();
+    expect(stopped).toMatchObject({ status: FiscalSubmissionStatus.ERROR, attempts: 1, inFlightUntil: null });
+    expect(stopped.notice).toMatchObject({ messageKey: 'einvoicing.do.range_void_not_offered_in_environment', params: { environment: 'CerteCF' } });
+    expect(voidAtDgii).toHaveBeenCalledTimes(1);
+    // Not picked again by the next pass: it waits for a person, and the numbers stay closed.
+    expect(await service.redeclareUndeclaredVoids(organizationId)).toBe(0);
+    expect(await cursor()).toBe(10);
   });
 
   it('declares nothing, and records nothing, when closing the numbers here fails', async () => {

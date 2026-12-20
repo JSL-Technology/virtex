@@ -1,6 +1,7 @@
 import axios, { AxiosError, AxiosHeaders } from 'axios';
 import { ServiceUnavailableError } from '../../../i18n/localized.exception';
-import { DgiiTransportService } from './dgii-transport.service';
+import { DgiiTransportService, ECF_VALIDITY_NOT_OFFERED, RANGE_VOID_NOT_OFFERED } from './dgii-transport.service';
+import { AuthorityServiceNotOfferedError } from '../fiscal-regime.types';
 import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { DGII_HTTPS_AGENT } from './dgii-http';
 import { decisiveTrackId } from './dgii.adapter';
@@ -87,6 +88,24 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
     );
     await expect(certification.queryTrackIds('org', 'tok', '131190316', 'E310000000001')).resolves.toBeNull();
     expect(mocked.get).not.toHaveBeenCalled();
+  });
+
+  it('refuses, without calling anything, the status query and the range annulment where certification publishes neither (R-21)', async () => {
+    const certification = new DgiiTransportService({
+      httpTimeoutMs: 1_000,
+      transmissionEndpointsFor: async () => ({ ...endpoints, environment: 'CerteCF', ecfValidity: null, voidRange: null }),
+      endpointsFor: async () => ({ ...endpoints, environment: 'CerteCF', ecfValidity: null, voidRange: null }),
+    } as never);
+    const validity = certification.queryEcfValidity('org', 'tok', { rncEmisor: '131190316', eNcf: 'E310000000001' });
+    await expect(validity).rejects.toBeInstanceOf(AuthorityServiceNotOfferedError);
+    await expect(validity).rejects.toMatchObject({ messageKey: ECF_VALIDITY_NOT_OFFERED, params: { environment: 'CerteCF' } });
+    const annulment = certification.voidSequenceRange('org', 'tok', '<ANECF/>');
+    await expect(annulment).rejects.toMatchObject({ messageKey: RANGE_VOID_NOT_OFFERED, params: { environment: 'CerteCF' } });
+    expect(mocked.get).not.toHaveBeenCalled();
+    expect(mocked.post).not.toHaveBeenCalled();
+    await expect(certification.offers('org', 'voidRange')).resolves.toEqual({ offered: false, environment: 'CerteCF' });
+    const testing = new DgiiTransportService({ httpTimeoutMs: 1_000, endpointsFor: async () => ({ ...endpoints, environment: 'TesteCF' }) } as never);
+    await expect(testing.offers('org', 'voidRange')).resolves.toEqual({ offered: true, environment: 'TesteCF' });
   });
 
   it('names a commercial approval RNCComprador + e-NCF, as the standard asks', async () => {

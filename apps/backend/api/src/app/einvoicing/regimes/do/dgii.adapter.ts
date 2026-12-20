@@ -13,7 +13,7 @@ import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiConfigService, fiscalEnvironmentOf } from './dgii-config.service';
 import { DgiiDocumentEventsService } from './dgii-document-events.service';
 import { DgiiCredentialsRefusedError, isDuplicateSubmission } from './dgii-error-message';
-import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService } from './dgii-transport.service';
+import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService, ECF_VALIDITY_NOT_OFFERED } from './dgii-transport.service';
 import { DgiiTransportError, deliveryOf } from './dgii-delivery';
 import { DgiiSession, DgiiSessionRefusedError } from './dgii-session';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
@@ -43,6 +43,7 @@ import { organizationTimeZoneOf } from '../../../organizations/contracts/fiscal-
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { roundAmount, toCents } from '../../../common/money';
 import {
+  AuthorityServiceNotOfferedError,
   FiscalRegimeAdapter,
   FiscalRegimeContext,
   ReceivedDocumentQuery,
@@ -474,6 +475,9 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    * código de seguridad is the first six characters of the document's SignatureValue.
    */
   async verifyReceived(organizationId: string, manager: EntityManager, query: ReceivedDocumentQuery): Promise<ReceivedDocumentVerdict> {
+    // Not published in certification (R-21): said so before a handshake is spent on it.
+    const service = await this.transport.offers(organizationId, 'ecfValidity');
+    if (!service.offered) throw new AuthorityServiceNotOfferedError(ECF_VALIDITY_NOT_OFFERED, service.environment);
     const certificate = await this.loadCertificate({ organizationId, manager } as FiscalRegimeContext);
     const session = new DgiiSession(this.auth, organizationId, certificate);
     let securityCode: string | null = null;

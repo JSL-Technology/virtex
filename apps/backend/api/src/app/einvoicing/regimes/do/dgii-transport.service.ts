@@ -7,6 +7,20 @@ import { DgiiCredentialsRefusedError, dgiiMessages, isCredentialRefusal, isHtmlB
 import { DGII_HTTPS_AGENT } from './dgii-http';
 import { DgiiTransportError, deliveryOf } from './dgii-delivery';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
+import { AuthorityServiceNotOfferedError } from '../fiscal-regime.types';
+import { DgiiEndpoints, DgiiEnvironment } from './dgii-endpoints';
+
+/** «Consulta de estado e-CF» is not published in the company's environment (R-21). */
+export const ECF_VALIDITY_NOT_OFFERED = 'einvoicing.do.ecf_validity_not_offered_in_environment';
+/** «Anulación de rangos» is not published in the company's environment (R-21). */
+export const RANGE_VOID_NOT_OFFERED = 'einvoicing.do.range_void_not_offered_in_environment';
+
+/** The services the DGII publishes in some environments only. */
+type EnvironmentBoundService = 'ecfValidity' | 'voidRange';
+const NOT_OFFERED: Record<EnvironmentBoundService, string> = {
+  ecfValidity: ECF_VALIDITY_NOT_OFFERED,
+  voidRange: RANGE_VOID_NOT_OFFERED,
+};
 
 /** The DGII's «no encontrado», in the wordings its lookups use. */
 const NOT_FOUND = /no\s+(?:fue\s+)?encontrad/i;
@@ -242,14 +256,41 @@ export class DgiiTransportService {
     }
   }
 
+  /**
+   * Whether the DGII publishes this service for the company's environment, and which environment
+   * that is (R-21): asked before anything is closed or signed for a service that would not answer.
+   * Sends nothing, so it is not guarded as a call to the authority.
+   */
+  async offers(organizationId: string, service: EnvironmentBoundService): Promise<{ offered: boolean; environment: DgiiEnvironment }> {
+    const endpoints = await this.config.endpointsFor(organizationId);
+    return { offered: Boolean(endpoints[service]), environment: endpoints.environment };
+  }
+
+  /**
+   * The address of a service the DGII may not publish in the company's environment: refused as not
+   * offered before anything is sent, never asked at an address that answers 404 (R-21).
+   */
+  private async offeredEndpoint(organizationId: string, service: EnvironmentBoundService, action: string): Promise<string> {
+    let endpoints: DgiiEndpoints;
+    try {
+      endpoints = await this.config.transmissionEndpointsFor(organizationId);
+    } catch (err) {
+      throw this.transportError(organizationId, action, err);
+    }
+    const endpoint = endpoints[service];
+    if (!endpoint) throw new AuthorityServiceNotOfferedError(NOT_OFFERED[service], endpoints.environment);
+    return endpoint;
+  }
+
   /** Whether the DGII holds a comprobante, issued by anyone, as valid (H-04). */
   async queryEcfValidity(
     organizationId: string,
     token: string,
     query: { rncEmisor: string; eNcf: string; rncComprador?: string | null; securityCode?: string | null },
   ): Promise<DgiiEcfValidity> {
+    const endpoint = await this.offeredEndpoint(organizationId, 'ecfValidity', 'consultar la validez del e-CF recibido');
     try {
-      const { data } = await axios.get((await this.config.transmissionEndpointsFor(organizationId)).ecfValidity, {
+      const { data } = await axios.get(endpoint, {
         timeout: this.config.httpTimeoutMs,
         httpsAgent: DGII_HTTPS_AGENT,
         params: {
@@ -365,6 +406,7 @@ export class DgiiTransportService {
    * gap in the taxpayer's sequence. There was no way to do this at all.
    */
   async voidSequenceRange(organizationId: string, token: string, signedXml: string): Promise<DgiiReceptionResult> {
+    const endpoint = await this.offeredEndpoint(organizationId, 'voidRange', 'anular el rango de e-NCF');
     const form = new FormData();
     form.append('xml', Buffer.from(signedXml, 'utf8'), {
       filename: 'anulacion.xml',
@@ -372,7 +414,7 @@ export class DgiiTransportService {
     });
 
     try {
-      const { data } = await axios.post((await this.config.transmissionEndpointsFor(organizationId)).voidRange, form, {
+      const { data } = await axios.post(endpoint, form, {
         timeout: this.config.httpTimeoutMs,
         httpsAgent: DGII_HTTPS_AGENT,
         headers: { ...form.getHeaders(), Authorization: `Bearer ${token}` },
