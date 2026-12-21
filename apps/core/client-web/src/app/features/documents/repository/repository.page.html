@@ -17,9 +17,11 @@
 
   <!--
     A label wrapping a hidden input, not a button: the file picker can only be opened by a real
-    <input type="file">, and styling the input itself is not portable.
+    <input type="file">, and styling the input itself is not portable. Shown only to a seat the API
+    lets upload (`documents:manage`): a reader was offered it and every upload ended in a 403
+    (audit 2026-12-21, H-02).
   -->
-  <label listActions class="primary-button upload-label">
+  <label listActions class="primary-button upload-label" appRequires="documents:manage">
     <lucide-icon [img]="UploadIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'documents.repository.upload_file' | translate }}</span>
     <input type="file" class="sr-only" [disabled]="busy()" (change)="onFileChosen($event)" />
@@ -47,7 +49,7 @@
       }
     </select>
   </label>
-  <label class="inline-field">
+  <label class="inline-field" appRequires="documents:manage">
     <span>{{ 'documents.templates.upload_as' | translate }}</span>
     <select [value]="uploadType()" (change)="uploadType.set($any($event.target).value)">
       @for (type of templateTypes; track type) {
@@ -133,34 +135,48 @@
             <td>{{ sizeOf(item) }}</td>
             <td>
               @if (item.kind === 'FILE') {
-                <select [value]="item.templateType" [disabled]="busy()"
-                  [attr.aria-label]="'documents.templates.type_column' | translate"
-                  (change)="retag(item, $any($event.target).value)">
-                  <option value="NONE">{{ 'documents.repository.not_a_template' | translate }}</option>
-                  @for (type of templateTypes; track type) {
-                    <option [value]="type" [selected]="type === (item.templateType)">{{ 'documents.templates.type.' + type | translate }}</option>
-                  }
-                </select>
+                <!-- Editable only by a seat that may retag (`documents:manage`); read as text otherwise. -->
+                @if (canManage()) {
+                  <select [value]="item.templateType" [disabled]="busy()"
+                    [attr.aria-label]="'documents.templates.type_column' | translate"
+                    (change)="retag(item, $any($event.target).value)">
+                    <option value="NONE">{{ 'documents.repository.not_a_template' | translate }}</option>
+                    @for (type of templateTypes; track type) {
+                      <option [value]="type" [selected]="type === (item.templateType)">{{ 'documents.templates.type.' + type | translate }}</option>
+                    }
+                  </select>
+                } @else {
+                  <span class="template-type">{{ templateTypeKey(item) | translate }}</span>
+                }
               } @else {
                 —
               }
             </td>
-            <td class="text-right row-actions">
-              @if (item.kind === 'FILE') {
-                <button type="button" class="icon-button" (click)="download(item)"
-                  [attr.aria-label]="'documents.repository.download' | translate">
-                  <lucide-icon [img]="DownloadIcon" size="15"></lucide-icon>
+            <td class="text-right">
+              <!--
+                The flex row lives inside the cell: a <td> that is itself `display: flex` stops being
+                a table cell, and once a reader's folder row has no action left it shrank off the
+                row's grid, its border askew (audit 2026-12-21, H-02).
+              -->
+              <div class="row-actions">
+                @if (item.kind === 'FILE') {
+                  <button type="button" class="icon-button" (click)="download(item)"
+                    [attr.aria-label]="'documents.repository.download' | translate">
+                    <lucide-icon [img]="DownloadIcon" size="15"></lucide-icon>
+                  </button>
+                }
+                <button type="button" class="icon-button" [disabled]="busy()"
+                  appRequires="documents:manage"
+                  (click)="renaming.set(item.id)"
+                  [attr.aria-label]="'documents.repository.rename' | translate">
+                  <lucide-icon [img]="RenameIcon" size="15"></lucide-icon>
                 </button>
-              }
-              <button type="button" class="icon-button" [disabled]="busy()"
-                (click)="renaming.set(item.id)"
-                [attr.aria-label]="'documents.repository.rename' | translate">
-                <lucide-icon [img]="RenameIcon" size="15"></lucide-icon>
-              </button>
-              <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(item)"
-                [attr.aria-label]="'common.delete' | translate">
-                <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
-              </button>
+                <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(item)"
+                  appRequires="documents:manage"
+                  [attr.aria-label]="'common.delete' | translate">
+                  <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
+                </button>
+              </div>
             </td>
           </tr>
           @if (renaming() === item.id) {
