@@ -13,14 +13,17 @@ ella. Todo lo regulatorio queda **a verificar con contador o abogado local**.
 1. [02 · Cambios y justificación](02-cambios-y-justificacion.md), sección «Respuesta corta»: la propuesta
    se mantiene en casi todo, cambian 10 puntos, se agregan 8 piezas y las fases conservan su orden.
 2. [01 · Propuesta corregida](01-propuesta-corregida.md): la especificación vigente.
+3. [Plan de implantación conjunta con la API pública](../implantacion-conjunta-api-y-business-network.md):
+   las bases que la red comparte con [VIRTEX API Platform](../api-platform/README.md) y el orden en que se
+   construyen las dos.
 
 ## Documentos
 
 | Documento | Qué es |
 |---|---|
 | [00 · Propuesta original](00-propuesta-original.txt) | La propuesta tal como se presentó, palabra por palabra, en texto plano |
-| [01 · Propuesta corregida](01-propuesta-corregida.md) | La original completa, con los 10 cambios (✎) y las 8 adiciones (➕) marcados en su sitio. Es la especificación vigente |
-| [02 · Cambios y justificación](02-cambios-y-justificacion.md) | Qué cambia y por qué, qué se mantiene, cómo quedan las fases, lo que se escribió de más al aplicar los cambios y las líneas de la original que cambiaron |
+| [01 · Propuesta corregida](01-propuesta-corregida.md) | La original completa, con los 10 cambios (✎), las 8 adiciones (➕) y las notas de la implantación conjunta con la API pública (🔗) marcados en su sitio. Es la especificación vigente |
+| [02 · Cambios y justificación](02-cambios-y-justificacion.md) | Qué cambia y por qué, qué se mantiene, las actualizaciones del 20 y del 21-12-2026, cómo quedan las fases, lo que se escribió de más al aplicar los cambios y las líneas de la original que cambiaron |
 | [03 · Análisis inicial](03-analisis-inicial.md) | El primer análisis: competencia, qué hacer y qué no, pros y contras, problemas que resuelve y que puede crear, y cómo funcionaría. Donde difiere de 01 y 02, prevalecen ellos |
 | [herramientas/generar-propuesta-corregida.py](herramientas/generar-propuesta-corregida.py) | Genera 01 a partir de 00 y comprueba que no se pierde nada |
 
@@ -47,9 +50,9 @@ python3 -I docs/plataforma/business-network/herramientas/generar-propuesta-corre
 git diff --exit-code docs/plataforma/business-network/01-propuesta-corregida.md
 ```
 
-Debe imprimir `60 reemplazos aplicados`, `líneas reescritas a propósito: 31` y `ok`, y `git diff` no debe
-mostrar cambios. Esas 31 líneas distintas son 33 líneas de la original, porque «- Tenant.» y
-«- Contexto de organización.» se reescribieron en dos lugares cada una. Las 33, con su número de línea, están en
+Debe imprimir `64 reemplazos aplicados`, `líneas reescritas a propósito: 32` y `ok`, y `git diff` no debe
+mostrar cambios. Esas 32 líneas distintas son 34 líneas de la original, porque «- Tenant.» y
+«- Contexto de organización.» se reescribieron en dos lugares cada una. Las 34, con su número de línea, están en
 [02](02-cambios-y-justificacion.md#líneas-de-la-versión-original-que-cambiaron), y una comparación línea por
 línea independiente (`difflib`) da las mismas.
 
@@ -66,11 +69,16 @@ Según [ADR-0026](../../arquitectura/adr/0026-delegacion-de-decisiones-tecnicas.
 
 ## Lo que falta antes de construir
 
-- Aceptar ADR-0031 y ADR-0032.
+- Aceptar ADR-0031, ADR-0032 y ADR-0033.
 - La fase 0 de la propuesta corregida: el análisis de amenazas, la evaluación de privacidad y la solicitud
   de opinión legal.
 - El registro oficial de contribuyentes (fase 1 nueva), y en paralelo la bandeja común de eventos, el
   inicio de sesión para usuarios de fuera y la API pública.
+- El pedido de venta en el dominio de ventas, que hoy no existe y que la fase 4 necesita para recibir
+  órdenes.
+
+Las bases que comparten la red y la API pública se construyen una sola vez, en el orden del
+[plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md).
 
 ## Evidencia
 

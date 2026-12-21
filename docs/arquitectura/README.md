@@ -36,7 +36,7 @@ se cumple; lo que se quiera hacer distinto se propone con un ADR nuevo que reemp
 | [13 · Evaluación de la región en AWS](13-evaluacion-region-aws.md) | `us-east-1` para República Dominicana: latencia, disponibilidad, residencia y servicios; lo que falta medir |
 | [14 · Registro de riesgos](14-registro-de-riesgos.md) | Matriz de riesgos con controles, nivel residual, tratamiento y responsable; política de aceptación |
 | [15 · Productos verticales](15-productos-verticales.md) | Los doce verticales: el marco, las capacidades compartidas que necesitan (matriz generada del código), su dominio y su secuencia |
-| [ADR](adr/README.md) | Registro de decisiones de arquitectura (ADR-0001 a ADR-0032) |
+| [ADR](adr/README.md) | Registro de decisiones de arquitectura (ADR-0001 a ADR-0033) |
 | [Glosario](glosario.md) | Vocabulario común y su nombre físico en el código |
 
 ## Relación con otros documentos
@@ -46,6 +46,11 @@ se cumple; lo que se quiera hacer distinto se propone con un ADR nuevo que reemp
 - `docs/plataforma/business-network/` — la propuesta de VIRTEX Business Network: la original palabra
   por palabra, la versión corregida, los cambios con su justificación y el análisis inicial
   (20-12-2026). Su decisión es [ADR-0032](adr/0032-virtex-business-network.md).
+- `docs/plataforma/api-platform/` — la propuesta de VIRTEX API Platform, la API pública: la original
+  palabra por palabra, la versión corregida, los cambios con su justificación y el análisis (20-12-2026).
+  Su decisión es [ADR-0033](adr/0033-virtex-api-platform.md).
+- `docs/plataforma/implantacion-conjunta-api-y-business-network.md` — cómo se implantan juntas la API
+  pública y Business Network: las bases que comparten, el orden y las reglas (21-12-2026).
 - `docs/plataforma/padron-rnc/` — el padrón de contribuyentes de la DGII como registro oficial del
   mercado RD, con sus mediciones y evidencias (20-12-2026). Su decisión es
   [ADR-0031](adr/0031-padron-de-contribuyentes-dgii.md).

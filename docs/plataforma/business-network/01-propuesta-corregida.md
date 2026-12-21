@@ -2,10 +2,11 @@
 
 **Estado:** `planned` · Propuesta · 2026-12-20 · Decisión registrada en [ADR-0032](../../arquitectura/adr/0032-virtex-business-network.md) (propuesta).
 
-Es la propuesta original completa ([00-propuesta-original.txt](00-propuesta-original.txt)), sin omitir ni resumir nada, con 10 cambios y 8 adiciones aplicados en su sitio. Cada cambio queda marcado:
+Es la propuesta original completa ([00-propuesta-original.txt](00-propuesta-original.txt)), sin omitir ni resumir nada, con 10 cambios y 8 adiciones aplicados en su sitio, y las notas de la implantación conjunta con la API pública. Cada cambio queda marcado:
 
 - **✎ Corrección Cn**: el texto de la propuesta se cambió. El recuadro cita lo que decía y explica por qué.
 - **➕ Adición An**: texto o sección que la propuesta no tenía.
+- **🔗 Implantación conjunta**: nota de la actualización del 21-12-2026, que aplica el [plan de implantación conjunta con la API pública](../implantacion-conjunta-api-y-business-network.md). Si cambia el texto de la propuesta, el recuadro cita lo que decía.
 
 La justificación completa de cada cambio está en [02-cambios-y-justificacion.md](02-cambios-y-justificacion.md). Las secciones y reglas sin recuadro se mantienen palabra por palabra; solo se les dio formato Markdown (títulos, tablas e identificadores entre comillas como código).
 
@@ -1267,6 +1268,8 @@ En el sistema de quien recibe, todo documento entra como borrador: una orden de 
 
 > ✎ **Corrección C6 — lo recibido llega en borrador.** La sección distinguía la entrega técnica de la aceptación comercial, pero no decía qué crea el sistema de quien recibe. Es la forma concreta de cumplir la regla anterior, y protege el control interno de quien recibe: un error o un fraude del que envía no entra solo a su contabilidad. Ver [cambio 6](02-cambios-y-justificacion.md).
 
+> 🔗 **Implantación conjunta — el pedido de venta todavía no existe.** VIRTEX tiene órdenes de compra y facturas de compra, pero ninguna entidad de pedido de venta. Se construye en el dominio de ventas antes de que la fase 4 reciba órdenes, y la API pública también lo necesita para exponer pedidos. Las facturas recibidas ya tienen su destino: la factura de compra. Ver [la actualización del 21-12-2026](02-cambios-y-justificacion.md) y el [plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md).
+
 ### 11.5. Versionado documental
 
 Los documentos deben conservar versiones.
@@ -1616,6 +1619,8 @@ Deben contemplar:
 - Manejo consistente de errores.
 - Correlation IDs.
 
+> 🔗 **Implantación conjunta — una sola API.** Estas APIs son parte de la API pública de VIRTEX (ADR-0033): la misma dirección (`api.virtex.com/v1`), el mismo contrato y su versionado, las aplicaciones e instalaciones, la empresa de cada petición, los alcances del catálogo de permisos, las cuotas, la idempotencia, los errores y las trazas. Cubren cada punto de esta lista; la red no construye otra API. Ver [la actualización del 21-12-2026](02-cambios-y-justificacion.md) y el [plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md).
+
 ### 14.5. Webhooks
 
 Los webhooks deben contar con:
@@ -1630,6 +1635,8 @@ Los webhooks deben contar con:
 - Confirmación de entrega.
 - Desactivación de endpoints inválidos.
 - Registro de resultados.
+
+> 🔗 **Implantación conjunta — un solo servicio de webhooks.** Los webhooks de la red los entrega el servicio común de la API pública: cabeceras de Standard Webhooks, secreto rotable con dos firmas vigentes, reintentos durante 72 horas, destinos verificados y protegidos contra SSRF, y desactivación con aviso al administrador. Cubre cada punto de esta lista. Ver [la actualización del 21-12-2026](02-cambios-y-justificacion.md) y el [plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md).
 
 ### 14.6. EDI y formatos comerciales
 
@@ -1886,12 +1893,15 @@ En la parte central se guardan el sobre, los estados, las huellas y la ruta. El 
 | `business_integration_profile` | Configuración de integraciones |
 | `business_channel_configuration` | Canales |
 | `business_endpoint_credential_reference` | Referencias a credenciales seguras |
-| `business_webhook_subscription` | Suscripciones |
 | `business_exchange_attempt` | Intentos de intercambio |
 
 Los secretos no deben almacenarse en texto plano en estas entidades.
 
 Deben utilizarse los mecanismos de gestión de secretos existentes.
+
+Las suscripciones a los webhooks de la red son suscripciones del servicio común de la API pública, filtradas a los eventos de la red, así que la tabla `business_webhook_subscription` de la versión original no se crea. Las demás entidades de esta sección sirven a los canales propios de la red (cXML, X12, EDIFACT, AS2, correo y adaptadores) y se mantienen; un destino de webhook se registra en el servicio común, no aquí.
+
+> 🔗 **Implantación conjunta — sin un segundo servicio de webhooks.** La tabla tenía la fila `business_webhook_subscription` (Suscripciones). Lo exigen 2.10 y 16.10: no duplicar un mecanismo que ya satisface estos requisitos. Ver [la actualización del 21-12-2026](02-cambios-y-justificacion.md) y el [plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md).
 
 ### 16.10. Eventos y auditoría
 
@@ -2411,6 +2421,8 @@ Responsable de:
 - Gestionar webhooks.
 - Administrar credenciales mediante referencias seguras.
 
+> 🔗 **Implantación conjunta — la Integration API.** Los webhooks y el acceso de las aplicaciones se administran con las piezas comunes de la API pública: el servicio de webhooks y las aplicaciones e instalaciones (ADR-0033). Esta API administra los canales propios de la red y sus credenciales. Ver [la actualización del 21-12-2026](02-cambios-y-justificacion.md) y el [plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md).
+
 ### 21.3. Contratos
 
 Cada contrato debe definir:
@@ -2638,9 +2650,11 @@ Actividades:
 
 - Terminar la bandeja común de eventos (outbox transaccional, ADR-0009, con RabbitMQ, ADR-0022).
 - Inicio de sesión para usuarios de fuera de VIRTEX en el proveedor de identidad central (ADR-0006 y ADR-0021).
-- API pública versionada y notificaciones (webhooks) firmadas (ADR-0017).
+- API pública versionada y notificaciones (webhooks) firmadas (ADR-0017 y ADR-0033).
 
 Criterio de finalización: las fases 4, 5 y 6 pueden usar estas piezas sin crear las suyas.
+
+> 🔗 **Implantación conjunta — las mismas bases que la API pública.** Estas bases son también las de la API pública (ADR-0033). Se construyen una sola vez, en el orden y con los criterios de aceptación del plan de implantación conjunta, que además pide el pedido de venta antes de que la fase 4 reciba órdenes. Ver [la actualización del 21-12-2026](02-cambios-y-justificacion.md) y el [plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md).
 
 ### Fase 2 — Identidad empresarial global (antes fase 1)
 
@@ -2735,7 +2749,7 @@ Actividades:
 - Trazabilidad.
 - Recepción como borrador (11.4).
 
-Depende de: fase 3 y la bandeja común de eventos.
+Depende de: fase 3, la bandeja común de eventos y, para recibir órdenes, el pedido de venta (11.4).
 
 Primeros documentos:
 

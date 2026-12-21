@@ -2,7 +2,7 @@
 
 **Estado:** Propuesta · 2026-12-20
 **Decide:** responsable del producto (si se construye, cuándo y lo comercial, [ADR-0026](0026-delegacion-de-decisiones-tecnicas.md)); dirección técnica (el diseño)
-**Relacionados:** [ADR-0003](0003-monolito-modular.md), [ADR-0005](0005-modelo-de-tenencia.md), [ADR-0006](0006-identidad-central-oidc.md), [ADR-0007](0007-autorizacion.md), [ADR-0009](0009-integracion-interna-y-outbox.md), [ADR-0011](0011-infraestructura-celdas.md), [ADR-0017](0017-api-publica-y-marketplace.md), [ADR-0021](0021-keycloak-proveedor-de-identidad.md), [ADR-0029](0029-virtex-accounting.md), [ADR-0031](0031-padron-de-contribuyentes-dgii.md), [02](../02-tenencia-y-datos.md), [VIRTEX Business Network](../../plataforma/business-network/README.md)
+**Relacionados:** [ADR-0003](0003-monolito-modular.md), [ADR-0005](0005-modelo-de-tenencia.md), [ADR-0006](0006-identidad-central-oidc.md), [ADR-0007](0007-autorizacion.md), [ADR-0009](0009-integracion-interna-y-outbox.md), [ADR-0011](0011-infraestructura-celdas.md), [ADR-0017](0017-api-publica-y-marketplace.md), [ADR-0021](0021-keycloak-proveedor-de-identidad.md), [ADR-0029](0029-virtex-accounting.md), [ADR-0031](0031-padron-de-contribuyentes-dgii.md), [ADR-0033](0033-virtex-api-platform.md), [02](../02-tenencia-y-datos.md), [VIRTEX Business Network](../../plataforma/business-network/README.md), [plan de implantación conjunta con la API pública](../../plataforma/implantacion-conjunta-api-y-business-network.md)
 
 ## Contexto
 
@@ -37,8 +37,9 @@ coincide con las decisiones aprobadas en casi todo, salvo en estos puntos:
 
 1. **Business Network es una capacidad compartida de la plataforma, en `planned`.** Su especificación es la
    propuesta corregida, que está en [01](../../plataforma/business-network/01-propuesta-corregida.md): la
-   original completa, con 10 cambios y 8 adiciones marcados en su sitio. La justificación de cada uno está
-   en [02](../../plataforma/business-network/02-cambios-y-justificacion.md).
+   original completa, con 10 cambios y 8 adiciones marcados en su sitio, y las notas de la implantación
+   conjunta con la API pública. La justificación de cada uno está en
+   [02](../../plataforma/business-network/02-cambios-y-justificacion.md).
 2. **Aislamiento.**
    - La RLS sigue por `organization_id` en todas las tablas de negocio. No se cambia a `tenant_id`.
    - El tenant fija dónde viven los datos y limita las operaciones de grupo.
@@ -69,6 +70,9 @@ coincide con las decisiones aprobadas en casi todo, salvo en estos puntos:
    - La auditoría usa el módulo de auditoría, y los permisos el de permisos.
    - Las sucursales y el grupo se publican desde `branches` y `organization_subsidiaries`. Nunca hay una
      segunda copia editable.
+   - La API y los webhooks de la red son los de la API pública ([ADR-0033](0033-virtex-api-platform.md)):
+     la misma dirección, el mismo contrato y un solo servicio de webhooks. `business_webhook_subscription`
+     no se crea.
 10. **El contenido de los documentos vive en las empresas** que los envían y los reciben, bajo su RLS. La
     parte central guarda el sobre, los estados, las huellas y la ruta.
 11. **Cada formato externo se construye con un socio real.** Vale para cXML, X12, EDIFACT, AS2 y Peppol: se
@@ -87,7 +91,11 @@ coincide con las decisiones aprobadas en casi todo, salvo en estos puntos:
     - La fase 1, nueva, es el registro oficial (ADR-0031).
     - En paralelo se construyen la bandeja común de eventos, el inicio de sesión para usuarios de fuera
       ([ADR-0006](0006-identidad-central-oidc.md) y [ADR-0021](0021-keycloak-proveedor-de-identidad.md)) y
-      la API pública ([ADR-0017](0017-api-publica-y-marketplace.md)).
+      la API pública ([ADR-0017](0017-api-publica-y-marketplace.md) y
+      [ADR-0033](0033-virtex-api-platform.md)), una sola vez para la red y la API, según el
+      [plan de implantación conjunta](../../plataforma/implantacion-conjunta-api-y-business-network.md).
+    - El pedido de venta del dominio de ventas, que hoy no existe, va antes de que la fase de intercambio
+      reciba órdenes.
     - Siguen la identidad; el directorio y las conexiones; el intercambio; el portal; las integraciones; y
       el ecosistema.
 
@@ -98,7 +106,8 @@ coincide con las decisiones aprobadas en casi todo, salvo en estos puntos:
 - La red hereda el aislamiento ya probado de VIRTEX en vez de definir otro. Sus pruebas se hacen como
   `virtex_app`, incluidas las de empresas del mismo grupo.
 - Depende de bases que faltan: el registro oficial, la bandeja común de eventos, el inicio de sesión para
-  usuarios de fuera y la API pública. Por eso esas bases van antes o en paralelo.
+  usuarios de fuera, la API pública y, para recibir órdenes, el pedido de venta. Por eso esas bases van
+  antes o en paralelo.
 - La red crece más despacio al principio, porque no se llena desde el padrón ni se muestra a nadie por
   defecto. Es el precio de no revelar sin permiso que una empresa usa VIRTEX y de no exponer a las
   personas.
@@ -115,7 +124,9 @@ Nada de Business Network existe. Existen las piezas que reutiliza:
 - los módulos de permisos y de auditoría;
 - la recepción de e-CF y el directorio de la DGII (`einvoicing/regimes/do/dgii-directory.service.ts`).
 
-Faltan las bases de la fase 0, las que van en paralelo y el registro oficial (ADR-0031).
+Faltan las bases de la fase 0, las que van en paralelo y el registro oficial (ADR-0031). Tampoco existe el
+pedido de venta: VIRTEX tiene órdenes de compra (`procurement`) y facturas de compra (`accounts-payable`),
+pero ninguna entidad de pedido de venta.
 
 ## Cómo se verifica
 

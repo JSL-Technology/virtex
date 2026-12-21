@@ -4,7 +4,8 @@
    to the closing tag) or from 00-propuesta-original.txt itself — and write it as
    00-propuesta-original.txt.
 2. Apply the approved changes (C1–C10) and additions (A1–A8) on the plain text, each one an exact
-   replacement whose old text must occur exactly once.
+   replacement whose old text must occur exactly once. The notes of the joint implementation with
+   the public API (update of 2026-12-21) are applied the same way.
 3. Convert the plain text to Markdown without touching its wording: section headings, numbered
    subsections, phases, `A| B` tables and quoted snake_case identifiers.
 
@@ -44,6 +45,14 @@ def add(code, title, text):
 def change_label(code):
     kind = 'cambio' if code.startswith('C') else 'adición'
     return f'{kind} {code[1:]}'
+
+
+JOINT_PLAN = '../implantacion-conjunta-api-y-business-network.md'
+
+
+def joint(title, text):
+    return (f'> 🔗 **Implantación conjunta — {title}.** {text} Ver [la actualización del 21-12-2026]({CHANGES}) '
+            f'y el [plan de implantación conjunta]({JOINT_PLAN}).')
 
 
 PATCHES = []
@@ -229,6 +238,11 @@ patch(
     + fix('C6', 'lo recibido llega en borrador',
           'La sección distinguía la entrega técnica de la aceptación comercial, pero no decía qué crea el sistema de quien recibe. '
           'Es la forma concreta de cumplir la regla anterior, y protege el control interno de quien recibe: un error o un fraude del que envía no entra solo a su contabilidad.')
+    + '\n\n'
+    + joint('el pedido de venta todavía no existe',
+            'VIRTEX tiene órdenes de compra y facturas de compra, pero ninguna entidad de pedido de venta. Se construye en el dominio de ventas '
+            'antes de que la fase 4 reciba órdenes, y la API pública también lo necesita para exponer pedidos. Las facturas recibidas ya tienen '
+            'su destino: la factura de compra.')
     + '\n',
 )
 
@@ -495,8 +509,12 @@ patch(
     'Actividades:\n\n'
     '- Terminar la bandeja común de eventos (outbox transaccional, ADR-0009, con RabbitMQ, ADR-0022).\n'
     '- Inicio de sesión para usuarios de fuera de VIRTEX en el proveedor de identidad central (ADR-0006 y ADR-0021).\n'
-    '- API pública versionada y notificaciones (webhooks) firmadas (ADR-0017).\n\n'
+    '- API pública versionada y notificaciones (webhooks) firmadas (ADR-0017 y ADR-0033).\n\n'
     'Criterio de finalización: las fases 4, 5 y 6 pueden usar estas piezas sin crear las suyas.\n\n'
+    + joint('las mismas bases que la API pública',
+            'Estas bases son también las de la API pública (ADR-0033). Se construyen una sola vez, en el orden y con los criterios de '
+            'aceptación del plan de implantación conjunta, que además pide el pedido de venta antes de que la fase 4 reciba órdenes.')
+    + '\n\n'
     'Fase 2 — Identidad empresarial global (antes fase 1)\n',
 )
 patch(
@@ -530,7 +548,7 @@ patch(
     '- Eventos.\n- Trazabilidad.\n\nPrimeros documentos:\n',
     '- Eventos.\n- Trazabilidad.\n'
     '- Recepción como borrador (11.4).\n\n'
-    'Depende de: fase 3 y la bandeja común de eventos.\n\n'
+    'Depende de: fase 3, la bandeja común de eventos y, para recibir órdenes, el pedido de venta (11.4).\n\n'
     'Primeros documentos:\n',
 )
 patch(
@@ -663,6 +681,57 @@ patch(
     + '\n',
 )
 
+# ── Implantación conjunta con la API pública (actualización del 21-12-2026) ─────────────────
+# 14.4 API REST
+patch(
+    '- Correlation IDs.\n\n14.5. Webhooks\n',
+    '- Correlation IDs.\n\n'
+    + joint('una sola API',
+            'Estas APIs son parte de la API pública de VIRTEX (ADR-0033): la misma dirección (`api.virtex.com/v1`), el mismo contrato y su '
+            'versionado, las aplicaciones e instalaciones, la empresa de cada petición, los alcances del catálogo de permisos, las cuotas, la '
+            'idempotencia, los errores y las trazas. Cubren cada punto de esta lista; la red no construye otra API.')
+    + '\n\n14.5. Webhooks\n',
+)
+# 14.5 Webhooks
+patch(
+    '- Registro de resultados.\n\n14.6. EDI y formatos comerciales\n',
+    '- Registro de resultados.\n\n'
+    + joint('un solo servicio de webhooks',
+            'Los webhooks de la red los entrega el servicio común de la API pública: cabeceras de Standard Webhooks, secreto rotable con dos '
+            'firmas vigentes, reintentos durante 72 horas, destinos verificados y protegidos contra SSRF, y desactivación con aviso al '
+            'administrador. Cubre cada punto de esta lista.')
+    + '\n\n14.6. EDI y formatos comerciales\n',
+)
+# 16.9 Integraciones
+patch(
+    '"business_endpoint_credential_reference"| Referencias a credenciales seguras\n'
+    '"business_webhook_subscription"| Suscripciones\n'
+    '"business_exchange_attempt"| Intentos de intercambio\n\n'
+    'Los secretos no deben almacenarse en texto plano en estas entidades.\n\n'
+    'Deben utilizarse los mecanismos de gestión de secretos existentes.\n',
+    '"business_endpoint_credential_reference"| Referencias a credenciales seguras\n'
+    '"business_exchange_attempt"| Intentos de intercambio\n\n'
+    'Los secretos no deben almacenarse en texto plano en estas entidades.\n\n'
+    'Deben utilizarse los mecanismos de gestión de secretos existentes.\n\n'
+    'Las suscripciones a los webhooks de la red son suscripciones del servicio común de la API pública, filtradas a los eventos de la red, '
+    'así que la tabla "business_webhook_subscription" de la versión original no se crea. Las demás entidades de esta sección sirven a los '
+    'canales propios de la red (cXML, X12, EDIFACT, AS2, correo y adaptadores) y se mantienen; un destino de webhook se registra en el '
+    'servicio común, no aquí.\n\n'
+    + joint('sin un segundo servicio de webhooks',
+            'La tabla tenía la fila "business_webhook_subscription" (Suscripciones). Lo exigen 2.10 y 16.10: no duplicar un mecanismo que ya '
+            'satisface estos requisitos.')
+    + '\n',
+)
+# 21.2 Integration API
+patch(
+    '- Gestionar webhooks.\n- Administrar credenciales mediante referencias seguras.\n\n21.3. Contratos\n',
+    '- Gestionar webhooks.\n- Administrar credenciales mediante referencias seguras.\n\n'
+    + joint('la Integration API',
+            'Los webhooks y el acceso de las aplicaciones se administran con las piezas comunes de la API pública: el servicio de webhooks y '
+            'las aplicaciones e instalaciones (ADR-0033). Esta API administra los canales propios de la red y sus credenciales.')
+    + '\n\n21.3. Contratos\n',
+)
+
 text = original
 for i, (old, new) in enumerate(PATCHES, 1):
     count = text.count(old)
@@ -738,9 +807,12 @@ header = (
     '**Estado:** `planned` · Propuesta · 2026-12-20 · Decisión registrada en '
     '[ADR-0032](../../arquitectura/adr/0032-virtex-business-network.md) (propuesta).\n\n'
     'Es la propuesta original completa ([00-propuesta-original.txt](00-propuesta-original.txt)), sin omitir ni resumir nada, '
-    'con 10 cambios y 8 adiciones aplicados en su sitio. Cada cambio queda marcado:\n\n'
+    'con 10 cambios y 8 adiciones aplicados en su sitio, y las notas de la implantación conjunta con la API pública. Cada cambio queda marcado:\n\n'
     '- **✎ Corrección Cn**: el texto de la propuesta se cambió. El recuadro cita lo que decía y explica por qué.\n'
-    '- **➕ Adición An**: texto o sección que la propuesta no tenía.\n\n'
+    '- **➕ Adición An**: texto o sección que la propuesta no tenía.\n'
+    '- **🔗 Implantación conjunta**: nota de la actualización del 21-12-2026, que aplica el '
+    '[plan de implantación conjunta con la API pública](../implantacion-conjunta-api-y-business-network.md). Si cambia el texto de la '
+    'propuesta, el recuadro cita lo que decía.\n\n'
     'La justificación completa de cada cambio está en [02-cambios-y-justificacion.md](02-cambios-y-justificacion.md). '
     'Las secciones y reglas sin recuadro se mantienen palabra por palabra; solo se les dio formato Markdown '
     '(títulos, tablas e identificadores entre comillas como código).\n\n'

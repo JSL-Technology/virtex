@@ -10,11 +10,17 @@ cambia, ¿qué cambia?», con la justificación de cada punto. El tiempo y el di
 - El análisis inicial (competencia, qué hacer y qué no, pros y contras): [03-analisis-inicial.md](03-analisis-inicial.md).
   Donde ese análisis y este documento difieren, prevalece este.
 - El padrón RNC de la DGII, que la propuesta corregida usa como fuente oficial: [../padron-rnc/README.md](../padron-rnc/README.md).
+- Cómo se implanta junto con la API pública de VIRTEX:
+  [../implantacion-conjunta-api-y-business-network.md](../implantacion-conjunta-api-y-business-network.md).
 
 ## Respuesta corta
 
 La propuesta se mantiene en casi todo. Cambian 10 puntos concretos, se agregan 8 piezas que no tenía y
 las fases conservan su orden. Además, se retiran 7 afirmaciones del análisis inicial.
+
+El 21-12-2026 se actualizó para implantarla junto con la API pública: el pedido de venta, que hoy no existe,
+pasa a ser requisito de la fase 4, y la API y los webhooks de la red son los de la API pública
+([actualización del 21-12-2026](#actualización-del-21-12-2026--la-implantación-conjunta-con-la-api-pública)).
 
 Para llegar a esto se releyeron las 34 secciones de la propuesta y se compararon con el documento de
 arquitectura de tenencia ([doc 02](../../arquitectura/02-tenencia-y-datos.md)). Ningún cambio se justifica
@@ -358,6 +364,48 @@ conservando la integridad de los datos, y que se tome como correcto e íntegro.
   la corrección conserve la integridad, está en [el padrón RNC de la DGII](../padron-rnc/README.md)
   (secciones 1 y 6.4).
 
+### Actualización del 21-12-2026 · La implantación conjunta con la API pública
+
+La propuesta de la API pública de VIRTEX ([VIRTEX API Platform](../api-platform/README.md), con su decisión en
+[ADR-0033](../../arquitectura/adr/0033-virtex-api-platform.md)) necesita las mismas bases que la red. El
+[plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md) fija qué se construye
+una sola vez y en qué orden. Al cruzar las dos propuestas aparecieron tres cosas que cambian esta:
+
+- **El pedido de venta todavía no existe.**
+  - **Dice:** «una orden de compra recibida crea un pedido de venta en borrador» (11.4, cambio 6).
+  - **Lo que se encontró:** VIRTEX tiene órdenes de compra (`procurement/entities/purchase-order.entity.ts`)
+    y facturas de compra (`accounts-payable/entities/vendor-bill.entity.ts`), pero ninguna entidad de pedido
+    de venta. Buscar `SalesOrder`, `sales_orders`, `sales-order`, `SaleOrder` o `sale_orders` en `apps/` y
+    `libs/` no da ningún resultado. El cambio 6 lo daba por existente.
+  - **Cambia a:** el pedido de venta se construye en el dominio de ventas antes de que la fase 4 reciba
+    órdenes, y la fase 4 lo añade a lo que necesita. Las facturas recibidas no cambian: ya tienen su
+    destino.
+  - **Por qué:** sin él, una orden recibida no tendría dónde entrar, o habría que crear el pedido dentro de
+    la red, con reglas de ventas fuera de su dominio, contra 2.10. La API pública también lo necesita para
+    exponer pedidos (su cambio 13).
+- **La API y los webhooks de la red son los de la API pública.**
+  - **Dice:** 14.4 y 14.5 piden APIs y webhooks con versionado, autenticación, firma, reintentos y el
+    resto de su lista, y 21.2 define una Integration API que gestiona webhooks.
+  - **Cambia a:** son parte de la API pública (ADR-0033): la misma dirección, el mismo contrato, las
+    aplicaciones e instalaciones, los alcances del catálogo de permisos y un solo servicio de webhooks. La
+    Integration API administra los canales propios de la red.
+  - **Por qué:** 2.10 y 16.10 prohíben duplicar un mecanismo que ya satisface los requisitos, y las «bases
+    en paralelo» ya decían que las fases 4 a 6 usan la API pública sin crear la suya. Dos servicios de
+    webhooks serían dos formas de firmar, de reintentar y de revocar.
+- **`business_webhook_subscription` no se crea.**
+  - **Dice:** la tabla de 16.9 incluía `business_webhook_subscription` (Suscripciones).
+  - **Cambia a:** las suscripciones a los webhooks de la red son suscripciones del servicio común, filtradas
+    a los eventos de la red. Las demás entidades de 16.9 sirven a los canales propios de la red y se
+    mantienen.
+  - **Por qué:** es la misma regla que el cambio 8 aplicó a `business_event_outbox` y
+    `business_network_audit`.
+
+**Lo que se mantiene:** los 10 cambios y las 8 adiciones, las fases y su orden, y el resto de 16.9.
+
+**En la versión corregida:** notas 🔗 en 11.4, 14.4, 14.5, 16.9 (con la fila quitada) y 21.2; ADR-0033
+junto a ADR-0017 en las bases en paralelo, con una nota; y el pedido de venta en el «Depende de» de la
+fase 4.
+
 ## Cómo quedan las fases
 
 Las fases de la propuesta se mantienen y en el mismo orden. Solo se agrega el padrón antes de la identidad
@@ -367,16 +415,19 @@ y, en paralelo, se construyen las bases que la propia propuesta pide reutilizar.
 |---|---|---|
 | 0 | La fase 0 de la propuesta, más: los ADR del registro oficial (ADR-0031) y de la red (ADR-0032), las reglas de aislamiento corregidas, el análisis de amenazas, la evaluación de privacidad y la opinión legal | La sección 24 exige validar antes de crear tablas |
 | 1 (nueva) | Registro oficial de contribuyentes | Para reconocer empresas, la sección 4.3 pide primero comparar el identificador con una fuente oficial, y hoy no existe |
-| En paralelo | Bandeja común de eventos (ADR-0009), inicio de sesión para usuarios de fuera (ADR-0006 y ADR-0021), API pública y notificaciones firmadas (ADR-0017) | La propuesta exige la bandeja de eventos (13.4) y reutilizar el inicio de sesión (15.4), sin duplicar (2.10) |
+| En paralelo | Bandeja común de eventos (ADR-0009), inicio de sesión para usuarios de fuera (ADR-0006 y ADR-0021), API pública y notificaciones firmadas (ADR-0017 y ADR-0033) | La propuesta exige la bandeja de eventos (13.4) y reutilizar el inicio de sesión (15.4), sin duplicar (2.10) |
 | 2 | Identidad de las empresas (fase 1 de la propuesta), con la evidencia de RD | Necesita el padrón para verificar |
 | 3 | Directorio y conexiones (fase 2), privados por defecto y sin motor de permisos aparte | Necesita las identidades |
-| 4 | Intercambio entre empresas de VIRTEX (fase 3), con la e-CF por la DGII y documentos en borrador | Necesita la bandeja común de eventos |
+| 4 | Intercambio entre empresas de VIRTEX (fase 3), con la e-CF por la DGII y documentos en borrador | Necesita la bandeja común de eventos y, para recibir órdenes, el pedido de venta |
 | 5 | Portal para empresas de fuera (fase 4) | Necesita el inicio de sesión para usuarios de fuera |
 | 6 | Integraciones externas (fase 5), cada estándar con un socio real y certificación | Necesita la API pública |
 | 7 | Ecosistema (fase 6) | Necesita el intercambio ya probado |
 
 Cada fase se cierra con pruebas reales, según las secciones 25 y 31 de la propuesta, y con evidencia en
 vivo (capturas de las pruebas).
+
+Cómo encajan estas fases con las de la API pública, y qué bases comparten, está en el
+[plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md).
 
 ## Lo que se escribió de más al aplicar los cambios
 
@@ -389,11 +440,13 @@ decían palabra por palabra. Se listan aquí para que nada entre sin decirlo:
 | 4.6 | Para qué lo usa la red: contrastar (nivel 3), sugerir datos al vincular y avisar cambios de estado | Adición 1 |
 | 7.2 | Cada caso se asocia a uno de los seis estados que la propuesta ya tenía | Cambio 4 |
 | 16.7 | Si el módulo central aún no versiona políticas o no registra decisiones (10.8 y 10.10), se agrega allí | Cambio 8 |
+| 16.9 | Las demás entidades sirven a los canales propios de la red, y un destino de webhook se registra en el servicio común | Actualización del 21-12-2026 |
 | 17.1 | Qué vive en el plano de control y qué en las celdas | Cambios 2 y 9 |
 | 17.6 | La extracción masiva del padrón como amenaza | Adición 1 |
 | 17.8 | El cambio de cuenta queda auditado | Adición 4, con 2.7 y 17.7 |
 | 19.2 | Niveles 1 y 6 sin evidencia propia de RD | Adición 2 |
 | 24 | «Depende de» en cada fase y los entregables de la fase 1 nueva | Cómo quedan las fases |
+| 24 | ADR-0033 junto a ADR-0017 en las bases en paralelo, y el pedido de venta en el «Depende de» de la fase 4 | Actualización del 21-12-2026 |
 | 25.11 | Variación de filas, lista de excepciones, cambio de versión de una sola vez y límites de consulta | Adiciones 1 y 8 |
 | 26.5 | Lo de RD vive en `apps/backend/api/src/app/markets/do` | Cambio 5 y adiciones 1 y 2 |
 | 27 | Seis riesgos nuevos | Cambios 1 y 5 y adiciones 1, 2 y 4 |
@@ -423,6 +476,7 @@ renumeran. El resto de las 3,215 líneas está igual. Se obtuvo comparando las d
 | 1740 | 16.7 | `business_authorization_policy`\| Políticas específicas |
 | 1741 | 16.7 | `business_authorization_decision`\| Evidencias de decisiones |
 | 1742 | 16.7 | `business_authorization_history`\| Historial de autorizaciones |
+| 1763 | 16.9 | `business_webhook_subscription`\| Suscripciones |
 | 1774 | 16.10 | `business_event_outbox`\| Publicación transaccional |
 | 1776 | 16.10 | `business_network_audit`\| Auditoría de operaciones |
 | 1787 | 16.11 | - Propietario. |

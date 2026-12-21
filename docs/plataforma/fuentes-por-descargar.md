@@ -1,19 +1,27 @@
 # Fuentes por descargar a mano
 
-**Fecha:** 2026-12-20. Documentos que respaldan [VIRTEX Business Network](business-network/README.md) y el
-[padrón RNC de la DGII](padron-rnc/README.md), y que no se pudieron descargar desde la sesión de desarrollo.
+**Fecha:** 2026-12-20; la sección 7 es del 2026-12-21. Documentos que respaldan
+[VIRTEX Business Network](business-network/README.md), el [padrón RNC de la DGII](padron-rnc/README.md) y
+[VIRTEX API Platform](api-platform/README.md), y que no se pudieron descargar desde la sesión de desarrollo.
 
 ## Por qué no se descargaron
 
 - **La sesión solo abre los dominios de su lista de red permitida.** El 20/12/2026 se probó cada dominio de
-  esta lista con una petición `HEAD`. El proxy de la sesión rechazó los 23 con HTTP 403 («this session's
-  network settings don't allow this host»). El detalle está en
+  las secciones 1 a 6 con una petición `HEAD`. El proxy de la sesión rechazó los 23 con HTTP 403 («this
+  session's network settings don't allow this host»). Los de la sección 7 tampoco están en esa lista, y no se
+  probaron uno por uno: la sesión no hace peticiones a dominios que su lista no permite. El detalle está en
   [Comprobación de red](#comprobación-de-red-20122026).
-- **Lo que sí se pudo descargar ya está guardado.** Son los archivos de librerías en GitHub, packagist y
-  PyPI, en [evidencias/terceros/](padron-rnc/evidencias/terceros/README.md), con su licencia y su huella.
-- **Lo que dicen estas fuentes se tomó del buscador.** Los resúmenes y enlaces de cada búsqueda están en el
-  [registro de búsquedas](busquedas-web-2026-12-20.md). Descargarlas permite comprobar esas afirmaciones
-  contra el documento.
+- **Lo que sí se pudo descargar ya está guardado.** Para el padrón y Business Network, los archivos de
+  librerías en GitHub, packagist y PyPI, en [evidencias/terceros/](padron-rnc/evidencias/terceros/README.md).
+  Para la API, las especificaciones que se publican en GitHub (OpenAPI, Standard Webhooks, CloudEvents, el
+  OWASP API Security Top 10 y la autorización de MCP) y la documentación de oasdiff, en
+  [api-platform/evidencias/](api-platform/evidencias/README.md). Todos van con su licencia y su huella.
+- **Lo que dicen estas fuentes se tomó del buscador.** Los resúmenes y enlaces de cada búsqueda están en los
+  registros de búsquedas: el [del padrón y Business Network](busquedas-web-2026-12-20.md) y el
+  [de la API](busquedas-web-api-platform-2026-12-20.md). Descargarlas permite comprobar esas afirmaciones
+  contra el documento. Con las especificaciones de la API ya pasó: sus copias corrigieron tres datos del
+  análisis
+  ([02, actualización del 21-12-2026](api-platform/02-cambios-y-justificacion.md#actualización-del-21-12-2026--lo-que-corrigieron-las-copias-de-las-especificaciones)).
 
 ## Cómo guardarlos
 
@@ -29,7 +37,9 @@
      estado «Aportado por el usuario el DD/MM/2026», y todos en el `SHA256SUMS.txt` de su carpeta;
    - compruebo que cada documento dice lo que afirman los documentos de VIRTEX, y corrijo lo que no
      coincida;
-   - cierro los puntos de la sección 10 del [padrón](padron-rnc/README.md) que el documento resuelva.
+   - cierro los puntos de la sección 10 del [padrón](padron-rnc/README.md) que el documento resuelva;
+   - en los de la API, anoto en [sus evidencias](api-platform/evidencias/README.md) qué confirma cada uno, como
+     ya se hizo con las especificaciones descargadas.
 
 **Prioridad.** *Alta*: confirma o cambia una decisión. *Media*: confirma un dato que ya se cita. *Baja*:
 respalda la descripción de un servicio o de la competencia.
@@ -156,6 +166,78 @@ que se apoyan en la competencia y [ADR-0032](../arquitectura/adr/0032-virtex-bus
 Los artículos de SAP pueden pedir una cuenta de SAP. Si no tienes acceso, anótalo y se quedan citados por
 su número.
 
+## 7. VIRTEX API Platform
+
+Carpeta: `docs/plataforma/api-platform/fuentes/`, con las subcarpetas que indica cada tabla. Respaldan el
+[análisis](api-platform/03-analisis-inicial.md), los [cambios](api-platform/02-cambios-y-justificacion.md) y
+[ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md). OpenAPI, Standard Webhooks, CloudEvents, el OWASP
+API Security Top 10, la autorización de MCP y oasdiff ya están en
+[api-platform/evidencias/](api-platform/evidencias/README.md) y no hace falta descargarlos.
+
+### 7.1 Estándares
+
+Subcarpeta: `estandares/`. Los RFC se guardan en texto plano (`.txt`), que es su versión oficial.
+
+| # | Prioridad | Fuente | Qué respalda | Guardar como |
+|---|---|---|---|---|
+| S1 | Alta | [RFC 9700, buenas prácticas de seguridad de OAuth 2.0](https://www.rfc-editor.org/rfc/rfc9700.txt) | Sin el flujo de contraseña, tokens de vida corta y atados al cliente (adición 2; ADR-0033, punto 7) | `rfc9700.txt` |
+| S2 | Alta | [RFC 8707, indicadores de recurso](https://www.rfc-editor.org/rfc/rfc8707.txt) | Los tokens dirigidos a `api.virtex.com` y el parámetro `resource` que le falta al servidor OAuth del MCP (adición 2 y cambio 12) | `rfc8707.txt` |
+| S3 | Alta | [RFC 9207, identificación del emisor en la respuesta de autorización](https://www.rfc-editor.org/rfc/rfc9207.txt) | El `iss` y su anuncio en los metadatos: el hallazgo 6 (cambio 12) | `rfc9207.txt` |
+| S4 | Alta | [Borrador del IETF sobre `Idempotency-Key`, versión 09](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/09/) | Los códigos 409, 422 y 400 de la idempotencia (adición 4) | `draft-ietf-httpapi-idempotency-key-header-09.txt` |
+| S5 | Media | [RFC 9457, Problem Details](https://www.rfc-editor.org/rfc/rfc9457.txt) | La forma de los errores (cambio 5) | `rfc9457.txt` |
+| S6 | Media | [RFC 9745, cabecera `Deprecation`](https://www.rfc-editor.org/rfc/rfc9745.txt) | El aviso de deprecación (cambio 6) | `rfc9745.txt` |
+| S7 | Media | [RFC 8594, cabecera `Sunset`](https://www.rfc-editor.org/rfc/rfc8594.txt) | La fecha de retirada (cambio 6) | `rfc8594.txt` |
+| S8 | Media | [RFC 9449, DPoP](https://www.rfc-editor.org/rfc/rfc9449.txt) | Los tokens atados a una clave para los alcances de riesgo alto (adición 2) | `rfc9449.txt` |
+| S9 | Media | [RFC 7523, autenticación de clientes con JWT](https://www.rfc-editor.org/rfc/rfc7523.txt) | `private_key_jwt` entre servidores (adición 2) | `rfc7523.txt` |
+| S10 | Media | [RFC 9116, `security.txt`](https://www.rfc-editor.org/rfc/rfc9116.txt) | El programa de divulgación de vulnerabilidades (adición 9) | `rfc9116.txt` |
+| S11 | Media | [RFC 8785, JSON en forma canónica](https://www.rfc-editor.org/rfc/rfc8785.txt) | La comparación del cuerpo de una petición repetida (adición 4) | `rfc8785.txt` |
+| S12 | Media | [Borrador del IETF sobre las cabeceras `RateLimit`, versión 12](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/12/) | Las cabeceras de consumo que pide el capítulo 10 (nota de 9.1 de la propuesta corregida). Si hay una versión más reciente, guárdala también y anota cuál | `draft-ietf-httpapi-ratelimit-headers-12.txt` |
+| S13 | Media | [Borrador del IETF sobre los documentos de metadatos de cliente](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/) | El registro de clientes que MCP recomienda (cambio 12). Guarda la versión más reciente y anota su número | `draft-ietf-oauth-client-id-metadata-document-NN.txt` |
+| S14 | Media | [FAPI 2.0, perfil de seguridad (versión final)](https://openid.net/specs/fapi-security-profile-2_0-final.html). Si no abre, está en la [lista de especificaciones de la OpenID Foundation](https://openid.net/developers/specs/) | El perfil para pagos, contabilidad y fiscal (adición 2; ADR-0033, punto 7) | `fapi-2_0-security-profile-final.pdf` |
+| S15 | Baja | [RFC 3339, fechas y horas](https://www.rfc-editor.org/rfc/rfc3339.txt) | Los instantes en UTC (cambio 5) | `rfc3339.txt` |
+| S16 | Baja | [RFC 6648, el prefijo `X-`](https://www.rfc-editor.org/rfc/rfc6648.txt) | El argumento secundario contra las cabeceras `X-Virtex-*` (cambio 8) | `rfc6648.txt` |
+| S17 | Baja | [RFC 7591, registro dinámico de clientes](https://www.rfc-editor.org/rfc/rfc7591.txt) | Lo que ya tiene el servidor OAuth del MCP (cambio 12) | `rfc7591.txt` |
+| S18 | Baja | [RFC 8414, metadatos del servidor de autorización](https://www.rfc-editor.org/rfc/rfc8414.txt) | Lo mismo que S17 | `rfc8414.txt` |
+| S19 | Baja | [RFC 9728, metadatos del recurso protegido](https://www.rfc-editor.org/rfc/rfc9728.txt) | Lo mismo que S17 | `rfc9728.txt` |
+
+### 7.2 Competencia
+
+Subcarpeta: `competencia/`. Respaldan la sección 3 del [análisis](api-platform/03-analisis-inicial.md) y los
+cambios que se apoyan en la competencia.
+
+| # | Prioridad | Fuente | Qué respalda | Guardar como |
+|---|---|---|---|---|
+| A1 | Media | [Xero: alcances granulares](https://developer.xero.com/faq/granular-scopes) | Las fechas del cambio de Xero: desde el 2 de marzo de 2026 para las aplicaciones nuevas y hasta el 13 de septiembre de 2027 para las existentes (cambio 7) | `AAAA-MM-DD_xero-granular-scopes.pdf` |
+| A2 | Media | [GitHub Apps: autenticarse como instalación](https://docs.github.com/en/enterprise-server@3.22/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation) | Que los tokens de instalación duran una hora (adición 1) | `AAAA-MM-DD_github-app-installation.pdf` |
+| A3 | Media | [Stripe: idempotencia](https://docs.stripe.com/api/idempotent_requests) | La clave en todo POST y que se puede borrar pasadas 24 horas (adición 4; fila de Stripe) | `AAAA-MM-DD_stripe-idempotency.pdf` |
+| A4 | Baja | [Stripe: firmas de webhooks](https://docs.stripe.com/webhooks/signatures) | La cabecera propia `Stripe-Signature` (cambio 8) | `AAAA-MM-DD_stripe-webhook-signatures.pdf` |
+| A5 | Baja | [Stripe: versionado](https://docs.stripe.com/api/versioning) | La versión por cabecera (fila de Stripe) | `AAAA-MM-DD_stripe-versioning.pdf` |
+| A6 | Baja | [Stripe: destinos de eventos](https://docs.stripe.com/event-destinations) | Los eventos finos (adición 5) | `AAAA-MM-DD_stripe-event-destinations.pdf` |
+| A7 | Baja | [Shopify: versionado](https://shopify.dev/docs/api/usage/versioning) | Una versión por trimestre, con un año de soporte (fila de Shopify) | `AAAA-MM-DD_shopify-versioning.pdf` |
+| A8 | Baja | [Shopify: verificar los webhooks](https://shopify.dev/docs/apps/build/webhooks/verify-deliveries) | La cabecera propia `X-Shopify-Hmac-Sha256` (cambio 8) | `AAAA-MM-DD_shopify-verify-webhooks.pdf` |
+| A9 | Baja | [Shopify: límites de GraphQL](https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits) | Los límites por costo de la consulta, con un máximo de 1,000 puntos (fila de Shopify) | `AAAA-MM-DD_shopify-graphql-rate-limits.pdf` |
+| A10 | Baja | [Square: idempotencia](https://developer.squareup.com/docs/build-basics/common-api-patterns/idempotency) | La clave de idempotencia obligatoria y el 400 si llega otro cuerpo con la misma clave (fila de Square) | `AAAA-MM-DD_square-idempotency.pdf` |
+| A11 | Baja | [Xero: límites](https://developer.xero.com/faq/limits) | Los límites por conexión con cada organización: 60 por minuto, 5,000 por día y 5 a la vez (fila de Xero) | `AAAA-MM-DD_xero-limits.pdf` |
+| A12 | Baja | [Business Central: suscripciones a webhooks](https://learn.microsoft.com/dynamics365/business-central/dev-itpro/api-reference/v2.0/dynamics-subscriptions) | La verificación del destino y que la suscripción caduca a los 3 días si no se renueva (fila de Business Central; adición 6) | `AAAA-MM-DD_business-central-subscriptions.pdf` |
+| A13 | Baja | [QuickBooks Online: funciones de la API REST](https://developer.intuit.com/app/developer/qbo/docs/learn/rest-api-features) | Fila de QuickBooks Online | `AAAA-MM-DD_quickbooks-rest-api-features.pdf` |
+| A14 | Baja | [Oracle NetSuite: ayuda](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_1504769959.html) | Fila de Oracle NetSuite | `AAAA-MM-DD_netsuite-section-1504769959.pdf` |
+| A15 | Baja | [SAP Business One: inicio de sesión en Service Layer](https://learning.sap.com/courses/leveraging-the-sap-business-one-service-layer/logging-in-and-logging-out-using-service-layer-api) | Fila de SAP Business One | `AAAA-MM-DD_sap-b1-service-layer-login.pdf` |
+| A16 | Baja | [Odoo: cambio en la documentación sobre la API externa](https://github.com/odoo/documentation/commit/ae753161cdbd11e3052d314f56cddd02bf24b1aa). Para guardarlo como texto, añade `.patch` al final de la dirección | Que XML-RPC y JSON-RPC quedaron obsoletos desde la 19 (fila de Odoo) | `AAAA-MM-DD_odoo-documentation-ae753161.patch` |
+| A17 | Baja | [Zoho Books: API v4](https://www.zoho.com/books/api/v4/introduction/) | Fila de Zoho Books | `AAAA-MM-DD_zoho-books-api-v4.pdf` |
+| A18 | Baja | [Toast: límites](https://doc.toasttab.com/doc/devguide/apiRateLimiting.html) | Fila de Toast y Clover | `AAAA-MM-DD_toast-rate-limiting.pdf` |
+| A19 | Baja | [Clover: límites](https://docs.clover.com/docs/api-usage-rate-limits) | Lo mismo que A18 | `AAAA-MM-DD_clover-rate-limits.pdf` |
+| A20 | Baja | [Alegra: referencia de la API](https://developer.alegra.com/reference/ingresos) | Fila de Alegra | `AAAA-MM-DD_alegra-api.pdf` |
+
+### 7.3 Keycloak y AWS
+
+Subcarpeta: `proveedores/`. Respaldan las piezas de VIRTEX que la API reutiliza.
+
+| # | Prioridad | Fuente | Qué respalda | Guardar como |
+|---|---|---|---|---|
+| K1 | Media | [Keycloak 26.4: DPoP](https://www.keycloak.org/2025/10/dpop-support-26-4) | DPoP y FAPI 2.0 en Keycloak 26.4 (adición 2). Si la página dice algo del `iss` del RFC 9207, anótalo: es lo que Keycloak tiene que cubrir antes de que el MCP pase a él (cambio 12) | `AAAA-MM-DD_keycloak-26-4-dpop.pdf` |
+| W1 | Alta | [API Gateway: planes de uso](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html) | Que AWS desaconseja usar las claves y los planes de uso de API Gateway para autenticar o autorizar, y que sus límites se aplican en la medida de lo posible: la razón principal para no adoptar un producto de API management (cambio 1) | `AAAA-MM-DD_aws-api-gateway-usage-plans.pdf` |
+| W2 | Media | [AWS WAF: reglas por frecuencia y sus claves de agregación](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-aggregation-options.html) | Los límites de frecuencia gruesos que hace el borde de AWS (cambio 1) | `AAAA-MM-DD_aws-waf-rate-based-aggregation.pdf` |
+
 ---
 
 ## Lo que ya está y no hace falta descargar
@@ -170,6 +252,12 @@ su número.
   huella. No se suben: sus listas de excepciones traen datos de personas.
 - **El CSV de la DGII que analizamos.** Ya lo tienes, y no va al repositorio
   ([archivo-dgii.md](padron-rnc/evidencias/archivo-dgii.md)).
+- **Las especificaciones de la API que se publican en GitHub**: OpenAPI (3.2.1, con el historial de
+  versiones), Standard Webhooks, CloudEvents 1.0.2, el OWASP API Security Top 10 de 2023, la autorización de
+  MCP (25-11-2025 y 28-07-2026) y la documentación de oasdiff. Están en
+  [api-platform/evidencias/](api-platform/evidencias/README.md), descargadas el 21/12/2026 con su licencia y
+  su huella. Por eso no hacen falta `spec.openapis.org`, `owasp.org`, `modelcontextprotocol.io` ni el
+  anuncio de la CNCF.
 
 ## Comprobación de red (20/12/2026)
 
@@ -188,6 +276,16 @@ sesión rechazó el túnel con HTTP 403, sin llegar al sitio.
 | `userapps.support.sap.com`, `compass.coupa.com`, `developer.bill.com`, `bill.com`, `quickbooks.intuit.com`, `productideas.xero.com`, `peppol.org`, `directory.peppol.eu`, `apps.odoo.com` | C1 a C5 y C7 a C16 |
 
 `about.ups.com` (C6) no se probó: se agregó a esta lista después de la comprobación.
+
+**Sección 7 (21/12/2026).** Sus dominios no se probaron: no están en la lista de red permitida de la
+sesión, y la sesión no hace peticiones a dominios que su lista no permite. Son `www.rfc-editor.org` y
+`datatracker.ietf.org` (S1 a S13 y S15 a S19), `openid.net` (S14), `developer.xero.com` (A1 y A11),
+`docs.github.com` (A2), `docs.stripe.com` (A3 a A6), `shopify.dev` (A7 a A9), `developer.squareup.com`
+(A10), `learn.microsoft.com` (A12), `developer.intuit.com` (A13), `docs.oracle.com` (A14),
+`learning.sap.com` (A15), `www.zoho.com` (A17), `doc.toasttab.com` (A18), `docs.clover.com` (A19),
+`developer.alegra.com` (A20), `www.keycloak.org` (K1) y `docs.aws.amazon.com` (W1 y W2). La excepción es
+A16: `github.com` sí está en la lista, pero el proxy de GitHub de la sesión rechazó la página con HTTP 403
+porque el repositorio `odoo/documentation` no está entre los que la sesión puede leer.
 
 ## Todas las URL
 
@@ -239,4 +337,46 @@ https://peppol.org/tools-support/peppol-lookup-service/
 https://directory.peppol.eu/public/locale-en_US/menuitem-docs-introduction
 https://apps.odoo.com/apps/modules/9.0/rnc_validation
 https://apps.odoo.com/apps/modules/14.0/pragmatic_ncf_validate
+https://www.rfc-editor.org/rfc/rfc9700.txt
+https://www.rfc-editor.org/rfc/rfc8707.txt
+https://www.rfc-editor.org/rfc/rfc9207.txt
+https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/09/
+https://www.rfc-editor.org/rfc/rfc9457.txt
+https://www.rfc-editor.org/rfc/rfc9745.txt
+https://www.rfc-editor.org/rfc/rfc8594.txt
+https://www.rfc-editor.org/rfc/rfc9449.txt
+https://www.rfc-editor.org/rfc/rfc7523.txt
+https://www.rfc-editor.org/rfc/rfc9116.txt
+https://www.rfc-editor.org/rfc/rfc8785.txt
+https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/12/
+https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/
+https://openid.net/specs/fapi-security-profile-2_0-final.html
+https://www.rfc-editor.org/rfc/rfc3339.txt
+https://www.rfc-editor.org/rfc/rfc6648.txt
+https://www.rfc-editor.org/rfc/rfc7591.txt
+https://www.rfc-editor.org/rfc/rfc8414.txt
+https://www.rfc-editor.org/rfc/rfc9728.txt
+https://developer.xero.com/faq/granular-scopes
+https://docs.github.com/en/enterprise-server@3.22/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation
+https://docs.stripe.com/api/idempotent_requests
+https://docs.stripe.com/webhooks/signatures
+https://docs.stripe.com/api/versioning
+https://docs.stripe.com/event-destinations
+https://shopify.dev/docs/api/usage/versioning
+https://shopify.dev/docs/apps/build/webhooks/verify-deliveries
+https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits
+https://developer.squareup.com/docs/build-basics/common-api-patterns/idempotency
+https://developer.xero.com/faq/limits
+https://learn.microsoft.com/dynamics365/business-central/dev-itpro/api-reference/v2.0/dynamics-subscriptions
+https://developer.intuit.com/app/developer/qbo/docs/learn/rest-api-features
+https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_1504769959.html
+https://learning.sap.com/courses/leveraging-the-sap-business-one-service-layer/logging-in-and-logging-out-using-service-layer-api
+https://github.com/odoo/documentation/commit/ae753161cdbd11e3052d314f56cddd02bf24b1aa.patch
+https://www.zoho.com/books/api/v4/introduction/
+https://doc.toasttab.com/doc/devguide/apiRateLimiting.html
+https://docs.clover.com/docs/api-usage-rate-limits
+https://developer.alegra.com/reference/ingresos
+https://www.keycloak.org/2025/10/dpop-support-26-4
+https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html
+https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-aggregation-options.html
 ```
