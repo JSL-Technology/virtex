@@ -3,6 +3,7 @@ import { FiscalSubmission, FiscalSubmissionStatus } from '../../einvoicing/entit
 jest.mock('puppeteer', () => ({ launch: jest.fn() }));
 
 import * as fs from 'fs';
+import * as handlebars from 'handlebars';
 import * as path from 'path';
 import { Readable } from 'stream';
 import { I18nService } from '../../i18n/i18n.service';
@@ -100,6 +101,31 @@ describe('InvoiceRendererService', () => {
     expect(html).toContain('7,080.00');
     // Nothing left unresolved: the e-mail template's `{{number}}` was the symptom.
     expect(html).not.toMatch(/\{\{[^}]*\}\}/);
+  });
+
+  /*
+   * Audit 2026-12-21, H-01. The e-mail templates keep their helpers on the global Handlebars
+   * instance (the mailer's adapter registers them there at start-up). The renderer registered its
+   * own `t` there at the first print, and every billing notice sent afterwards read «El cobro de
+   * {{amount}} no se pudo completar» until the process restarted.
+   */
+  it('leaves the global Handlebars helpers of the e-mail templates untouched (H-01)', async () => {
+    const mailT = () => 'mail t';
+    handlebars.registerHelper('t', mailT);
+    try {
+      const renderer = new InvoiceRendererService(new I18nService(), noStorage);
+      const html = await renderer.renderHtml({ invoice, organization, language: 'es', locale: 'es-DO' });
+
+      // The e-mail's helper is still the one the global instance calls…
+      expect(handlebars.helpers['t']).toBe(mailT);
+      expect(handlebars.compile('{{t "invoices.any"}}')({})).toBe('mail t');
+      // …and the printed document still translated with its own.
+      expect(html).toContain('E310000000001');
+      expect(html).not.toContain('mail t');
+      expect(html).not.toMatch(/\{\{[^}]*\}\}/);
+    } finally {
+      handlebars.unregisterHelper('t');
+    }
   });
 
   describe('audit 2026-12-13: what the printed representation must state', () => {
