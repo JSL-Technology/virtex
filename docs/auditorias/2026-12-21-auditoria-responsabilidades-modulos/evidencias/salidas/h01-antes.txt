@@ -1,0 +1,30 @@
+  │                                                                             │
+  │     Run them locally with a throwaway database:                             │
+  │       docker compose -f docker-compose.test.yml up -d                       │
+  │       DB_HOST=localhost DB_NAME=virtex_test DB_USERNAME=postgres \         │
+  │         DB_PASSWORD=postgres npx nx test api                                │
+  └───────────────────────────────────────────────────────────────────────────┘
+
+FAIL api apps/backend/api/src/app/invoices/services/invoice-renderer.service.spec.ts (10.601 s)
+  ● InvoiceRendererService › leaves the global Handlebars helpers of the e-mail templates untouched (H-01)
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: [Function mailT]
+    Received: [Function anonymous]
+
+      118 |
+      119 |       // The e-mail's helper is still the one the global instance calls…
+    > 120 |       expect(handlebars.helpers['t']).toBe(mailT);
+          |                                       ^
+      121 |       expect(handlebars.compile('{{t "invoices.any"}}')({})).toBe('mail t');
+      122 |       // …and the printed document still translated with its own.
+      123 |       expect(html).toContain('E310000000001');
+
+      at Object.<anonymous> (src/app/invoices/services/invoice-renderer.service.spec.ts:120:39)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 21 skipped, 22 total
+Snapshots:   0 total
+Time:        10.943 s
+Ran all test suites matching apps/backend/api/src/app/invoices/services/invoice-renderer.service.spec.ts with tests matching "H-01".

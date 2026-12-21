@@ -1,0 +1,30 @@
+SET NULL|account_history.changed_by_user_id|NULL
+SET NULL|accounts.blocked_by_user_id|NULL
+SET NULL|journal_entry_attachments.uploaded_by_user_id|NULL
+SET NULL|proposed_adjustment_evidence.uploaded_by_user_id|NOT NULL
+SET NULL|proposed_audit_adjustments.proposer_id|NULL
+NO ACTION|activities.user_id|NULL
+NO ACTION|cases.assigned_to_id|NULL
+NO ACTION|customers.account_owner_id|NULL
+NO ACTION|datasheet_books.ownerId|NOT NULL
+NO ACTION|datasheet_permissions.userId|NULL
+NO ACTION|datasheet_versions.createdById|NOT NULL
+NO ACTION|leads.owner_id|NOT NULL
+NO ACTION|notification.userId|NOT NULL
+NO ACTION|opportunities.owner_id|NOT NULL
+NO ACTION|quotes.owner_id|NULL
+CASCADE|customer_portal_accounts.user_id|NOT NULL
+CASCADE|legal_acceptances.user_id|NOT NULL
+CASCADE|mcp_oauth_codes.user_id|NOT NULL
+CASCADE|mcp_oauth_tokens.user_id|NOT NULL
+CASCADE|organization_invitations.user_id|NOT NULL
+CASCADE|organization_members.user_id|NOT NULL
+CASCADE|passkeys.userId|NOT NULL
+CASCADE|push_subscription.userId|NOT NULL
+CASCADE|refresh_tokens.user_id|NOT NULL
+CASCADE|user_navigation_favorites.user_id|NOT NULL
+CASCADE|user_organizations.user_id|NOT NULL
+CASCADE|user_roles.user_id|NOT NULL
+CASCADE|user_security.user_id|NOT NULL
+CASCADE|user_workspaces.user_id|NOT NULL
+CASCADE|verification_codes.user_id|NULL

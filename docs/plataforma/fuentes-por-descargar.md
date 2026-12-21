@@ -1,8 +1,10 @@
 # Fuentes por descargar a mano
 
-**Fecha:** 2026-12-20; la sección 7 es del 2026-12-21. Documentos que respaldan
-[VIRTEX Business Network](business-network/README.md), el [padrón RNC de la DGII](padron-rnc/README.md) y
-[VIRTEX API Platform](api-platform/README.md), y que no se pudieron descargar desde la sesión de desarrollo.
+**Fecha:** 2026-12-20; las secciones 7 y 8 son del 2026-12-21. Documentos que respaldan
+[VIRTEX Business Network](business-network/README.md), el [padrón RNC de la DGII](padron-rnc/README.md),
+[VIRTEX API Platform](api-platform/README.md) y la
+[auditoría de responsabilidades por módulo](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/README.md),
+y que no se pudieron descargar desde la sesión de desarrollo.
 
 ## Por qué no se descargaron
 
@@ -238,6 +240,23 @@ Subcarpeta: `proveedores/`. Respaldan las piezas de VIRTEX que la API reutiliza.
 | W1 | Alta | [API Gateway: planes de uso](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html) | Que AWS desaconseja usar las claves y los planes de uso de API Gateway para autenticar o autorizar, y que sus límites se aplican en la medida de lo posible: la razón principal para no adoptar un producto de API management (cambio 1) | `AAAA-MM-DD_aws-api-gateway-usage-plans.pdf` |
 | W2 | Media | [AWS WAF: reglas por frecuencia y sus claves de agregación](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-aggregation-options.html) | Los límites de frecuencia gruesos que hace el borde de AWS (cambio 1) | `AAAA-MM-DD_aws-waf-rate-based-aggregation.pdf` |
 
+## 8. Auditoría de responsabilidades por módulo
+
+Carpeta: `docs/auditorias/2026-12-21-auditoria-responsabilidades-modulos/evidencias/fuentes/`, junto a las
+que ya están (OWASP y Odoo 18, con su `SHA256SUMS`). Respaldan las afirmaciones A-11, A-19, R-1, R-2 y R-4 del
+[análisis del documento pegado](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/01-veracidad-del-documento.md).
+`learn.microsoft.com` y `www.odoo.com` no están en la lista de red de la sesión, y no se probaron uno por uno.
+
+| # | Prioridad | Fuente | Qué respalda | Guardar como |
+|---|---|---|---|---|
+| M1 | Media | [Dynamics 365: Business document management](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/analytics/er-business-document-management) | Que Dynamics 365 gestiona los diseños de documentos de negocio en un espacio propio (A-11 y R-1, hoy sin verificar) | `AAAA-MM-DD_d365-business-document-management.pdf` |
+| M2 | Media | [Dynamics 365: Configure document management](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/organization-administration/configure-document-management) | Que los adjuntos de los registros son una gestión aparte de la de los diseños (A-11 y R-2) | `AAAA-MM-DD_d365-configure-document-management.pdf` |
+| O1 | Baja | [Odoo 13.0: QWeb Reports](https://www.odoo.com/documentation/13.0/developer/reference/reports.html) | La fuente que cita el documento pegado (R-4). Es de una versión obsoleta: la afirmación ya se verificó con la documentación 18.0 (A-19), así que esta copia solo conserva lo citado | `AAAA-MM-DD_odoo-13-qweb-reports.pdf` |
+
+Las dos hojas de OWASP (subida de archivos y renderizado de documentos en el servidor) y la documentación
+de informes de Odoo 18 no hace falta descargarlas: se leyeron de su fuente en GitHub y están en esa misma
+carpeta con su licencia y su huella.
+
 ---
 
 ## Lo que ya está y no hace falta descargar
@@ -379,4 +398,7 @@ https://developer.alegra.com/reference/ingresos
 https://www.keycloak.org/2025/10/dpop-support-26-4
 https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html
 https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-aggregation-options.html
+https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/analytics/er-business-document-management
+https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/organization-administration/configure-document-management
+https://www.odoo.com/documentation/13.0/developer/reference/reports.html
 ```

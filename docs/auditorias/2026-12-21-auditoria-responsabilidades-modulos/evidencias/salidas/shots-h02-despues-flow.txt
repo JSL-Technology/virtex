@@ -1,0 +1,3 @@
+Lector, vista Archivos, tras la corrección: {"nuevaCarpeta":0,"subirArchivo":0,"selectorTipo":0,"tipoComoTexto":"Factura","botonesDeFilaVisibles":1,"etiquetasDeBotones":["Descargar"]}
+Lector, vista Plantillas: «Subir como» visible = false; «Subir archivo» visible = false
+Propietario, vista Archivos: {"nuevaCarpeta":1,"subirArchivo":1,"selectorTipo":1,"tipoComoTexto":null,"botonesDeFilaVisibles":3,"etiquetasDeBotones":["Descargar","Renombrar","Eliminar"]}

@@ -1,0 +1,129 @@
+# 07. Método y verificación
+
+## 1. Entorno
+
+| Pieza | Cómo |
+|---|---|
+| Código | Rama `ccr-9b0cad08-7j3bvn`. Mediciones sobre `ef455d34`; capturas de «antes» sobre `39a4dace` |
+| Base de datos | PostgreSQL 16 local, con todas las migraciones. Las consultas de evidencia usan el rol de la aplicación (`virtex_app`), sujeto a RLS, salvo donde se dice lo contrario |
+| Colas y caché | Redis local |
+| Antivirus | ClamAV (`clamd`) con una base de firmas de prueba que reconoce EICAR |
+| Correo | Buzón de desarrollo: `MAIL_HOST` apunta a `localhost`, así que nada sale del equipo |
+| API y cliente | La API real y el cliente web real (`nx serve client-web`, puerto 4200) |
+| Navegador | Chromium de Playwright, con capturas a escala 2 comprimidas sin pérdida visible |
+| Datos | Solo `QA-`: empresas, personas y documentos sintéticos |
+
+## 2. Cómo se midió
+
+### 2.1 Backend ([`herramientas/analizar_modulos.py`](herramientas/analizar_modulos.py))
+
+1. Recorre las 77 carpetas de `apps/backend/api/src/app` y lee cada archivo TypeScript de
+   producción (sin `*.spec.ts`).
+2. **Imports entre carpetas.** Resuelve los imports relativos de cada archivo a su carpeta de
+   destino. Con eso forma el grafo de 679 aristas y calcula los ciclos de dos y las componentes
+   fuertemente conexas.
+3. **Dueño de cada entidad.** Es la carpeta donde se declara su `@Entity`. Con ese mapa clasifica:
+   - `forFeature`, `@InjectRepository` y `getRepository` de entidades ajenas;
+   - escrituras sobre entidades ajenas: `save`, `insert`, `update`, `upsert`, `delete`, `remove`,
+     `softDelete`, `softRemove`, `increment`, `decrement` y `restore`, por repositorio, por
+     `EntityManager` (en la medición aparecen como `manager.write`) o por constructor de consultas;
+   - creaciones: `create` y `new Entidad()`.
+4. **SQL escrito a mano.** Busca nombres de tablas ajenas después de `FROM`, `JOIN`, `INTO`,
+   `UPDATE` o `TABLE`, dentro de las plantillas de texto (`` `…` ``) de 20 caracteres o más que
+   contienen SQL. Excluye las migraciones (`database`).
+5. **Tamaño.** Archivos de más de 1,000 líneas, constructores con 12 dependencias o más y
+   módulos `@Global`.
+
+### 2.2 Cliente ([`herramientas/analizar_frontend.py`](herramientas/analizar_frontend.py))
+
+Hace lo mismo con `apps/core/client-web/src/app` y separa tres clases de imports de la base hacia
+las features:
+
+- **composición:** `loadComponent` de los manifiestos;
+- **barriles:** `core/api/*.service.ts` que re-exportan una feature;
+- **estáticos.**
+
+Registra además los recursos HTTP que usa cada feature.
+
+### 2.3 Matriz ([`herramientas/matriz_por_modulo.py`](herramientas/matriz_por_modulo.py))
+
+Aplica los umbrales de [05](05-matriz-por-modulo.md#criterios-y-umbrales) a las dos mediciones y
+a la configuración del verificador de fronteras, exportada con:
+
+```bash
+node --input-type=module -e "import * as m from './tools/verify/module-boundaries.config.mjs'; console.log(JSON.stringify({MODULE_OF_FOLDER:m.MODULE_OF_FOLDER, ALLOWED_DEPENDENCIES:m.ALLOWED_DEPENDENCIES}))"
+```
+
+### 2.4 Pruebas en vivo
+
+Los guiones de [`herramientas/`](herramientas/README.md) hablan con la API real por HTTP, con el
+mismo flujo de inicio de sesión y el mismo *step-up* que la interfaz. El registro de cada ejecución
+está en [`evidencias/salidas/`](evidencias/salidas/).
+
+### 2.5 Capturas de código
+
+`evidencia_codigo.py` arma una página HTML por captura con:
+
+- el fragmento real del archivo y sus números de línea;
+- las líneas relevantes resaltadas;
+- la ruta del archivo y la medición que la acompaña.
+
+`fotografiar-html.js` la fotografía con Chromium, bloqueando toda petición que no sea `file://`.
+
+## 3. Comprobaciones ejecutadas
+
+| Comprobación | Resultado | Salida |
+|---|---|---|
+| H-01 antes de corregir: solo la prueba nueva (`-t`) | 1 falla, 21 omitidas por el filtro | [`h01-antes.txt`](evidencias/salidas/h01-antes.txt) |
+| H-01 después | 22 de 22 | [`h01-despues.txt`](evidencias/salidas/h01-despues.txt) |
+| H-02 antes | 3 fallan, 8 pasan | [`h02-antes.txt`](evidencias/salidas/h02-antes.txt) |
+| H-02 después | 11 de 11 | [`h02-despues.txt`](evidencias/salidas/h02-despues.txt) |
+| Reproducción aislada de H-01 | 1 de 1 (muestra «{{amount}}» después de imprimir) | [`repro-handlebars.txt`](evidencias/salidas/repro-handlebars.txt) |
+| Jest de la API, suites tocadas | 5 suites, 113 de 113 | [`chk-jest-api.txt`](evidencias/salidas/chk-jest-api.txt) |
+| Jest del cliente, suites tocadas | 2 suites, 13 de 13 | [`chk-jest-client.txt`](evidencias/salidas/chk-jest-client.txt) |
+| `tsc` de la API | código de salida 0 | [`chk-tsc-api.txt`](evidencias/salidas/chk-tsc-api.txt) |
+| `tsc` de las pruebas del cliente | código de salida 0 | [`chk-tsc-client-spec.txt`](evidencias/salidas/chk-tsc-client-spec.txt) |
+| Verificador de fronteras | 1,094 frente a 1,095; sin regresiones, un par mejoró | [`chk-boundaries.txt`](evidencias/salidas/chk-boundaries.txt) |
+| `verify:i18n` | «All checks passed.» | [`chk-i18n.txt`](evidencias/salidas/chk-i18n.txt) |
+| Accesibilidad de formularios | «139 form components, all marking invalid fields» | [`chk-form-a11y.txt`](evidencias/salidas/chk-form-a11y.txt) |
+| RLS de `document_nodes` | Activada y forzada; el rol de la aplicación sin contexto ve 0 filas | [`rls-document-nodes.txt`](evidencias/salidas/rls-document-nodes.txt) |
+
+**Cómo leer algunas salidas**
+
+- **`h01-antes.txt`.** Se ejecutó solo la prueba nueva con `-t`, para demostrar que fallaba antes
+  del cambio. Las 21 «skipped» son las demás pruebas de la suite, omitidas por el filtro, no
+  desactivadas.
+- **`chk-jest-api.txt`.** Empieza con el aviso del proyecto «No database configured». Es el aviso
+  documentado para las suites que no necesitan base de datos (`jest.global-setup.cts:30`), y las
+  113 pruebas se ejecutaron.
+- **Las dos de `tsc`.** Se repitieron dejando constancia del código de salida, porque un `tsc` sin
+  errores no imprime nada.
+
+## 4. Límites del método
+
+1. **Imports por expresión regular, no por el compilador.** Se siguen las rutas relativas, incluidos
+   los `import('./…')` dinámicos, que es como el backend importa entre sus carpetas: entre carpetas de
+   `app/` no se usan alias. Los paquetes (`@nestjs/*`, `@virtex/shared`) quedan fuera porque no son
+   carpetas de `app/`. Un import armado con una variable no se vería. El único import dinámico del
+   backend es de un paquete (`isolated-vm`).
+2. **SQL por plantillas de texto.** Una consulta en una cadena con comillas simples o dobles, o con
+   el nombre de la tabla en una variable, no se vería. Un nombre de tabla dentro de un comentario de
+   SQL sí contaría. Las cifras se acercan más a un mínimo que a un máximo.
+3. **Umbrales mecánicos.** Los de [05](05-matriz-por-modulo.md) son deliberadamente simples para
+   que cualquiera los repita. El informe explica los casos en que el número engaña: por ejemplo,
+   `ecf-xml-builder.service.ts` es largo porque el formato de la DGII lo es.
+4. **Comparación con septiembre.** Solo `forwardRef` se midió con el mismo método. Las demás cifras
+   se comparan en orden de magnitud.
+5. **Presencia frente a visibilidad.** Un elemento puede existir en la página y estar oculto. Las
+   capturas posteriores usan `isVisible()`. La línea «Lector: «Nueva carpeta» visible = 1» de
+   [`shots-flow.txt`](evidencias/salidas/shots-flow.txt) es de antes de corregir la herramienta:
+   ese 1 significa que el botón **estaba en el DOM**, no que se viera. La captura 06 muestra que
+   estaba oculto.
+
+## 5. Restricciones
+
+- Solo desarrollo. Datos `QA-`. Ningún correo ni llamada salió del equipo.
+- Sin secretos ni datos personales en el repositorio: las credenciales de CI se cargan de un
+  archivo fuera del repositorio y no aparecen en ninguna salida.
+- Ninguna prueba se desactivó.
+- Las capturas muestran solo empresas y personas `QA-`.
