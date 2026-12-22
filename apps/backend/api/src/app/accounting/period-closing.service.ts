@@ -165,8 +165,9 @@ export class PeriodClosingService {
   /**
    * The tenant's country and time zone, as columns.
    *
-   * Not the entity: the ledger must not depend on the identity module (`verify:boundaries`), and
-   * the zone is all that is needed to know what day it is for this company.
+   * Not the entity: the zone is all that is needed to know what day it is for this company. The
+   * columns are the identity module's all the same, and `verify:boundaries` counts reading them
+   * (`foreign-table-sql`, ADR-0045 §3) until that module gives them through a contract.
    */
   private async tenantCalendar(
     manager: EntityManager,

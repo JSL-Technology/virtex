@@ -3,7 +3,7 @@ import { Entity, PrimaryGeneratedColumn, Column, Index, ManyToOne } from 'typeor
 
 
 /** One row per browser endpoint: an endpoint identifies a browser profile, not a user. */
-@Entity()
+@Entity('push_subscription')
 @Index('UQ_push_subscription_endpoint', ['endpoint'], { unique: true })
 @Index('IDX_push_subscription_user', ['userId'])
 export class PushSubscription {

@@ -5,6 +5,7 @@ import { RegisterCheckoutDto } from '../dto/register-checkout.dto';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { RegistrationService } from './registration.service';
+import { RegistrationCompensationService } from './registration-compensation.service';
 import { DataSource, QueryRunner, Repository } from 'typeorm';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { MailService } from '../../mail/mail.service';
@@ -68,7 +69,9 @@ describe('RegistrationService', () => {
     create: jest.fn(),
     save: jest.fn(),
     findOne: jest.fn(),
-    update: jest.fn(),
+    findOneBy: jest.fn(),
+    // The signup was pending, and this call is the one that records how it ended.
+    update: jest.fn().mockResolvedValue({ affected: 1 }),
   };
 
   const mockEventEmitter = {
@@ -102,13 +105,15 @@ describe('RegistrationService', () => {
 
   // Signup charges before the account exists, so a materialisation failure has to be compensated.
   const mockPaymentService = {
-      voidOrphanedSubscription: jest.fn().mockResolvedValue(undefined),
+      voidOrphanedSubscription: jest.fn().mockResolvedValue(true),
   };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RegistrationService,
+        // The real one, over the same doubles: compensating the charge is part of what these tests pin.
+        RegistrationCompensationService,
         { provide: DataSource, useValue: mockDataSource },
         { provide: OrganizationsService, useValue: mockOrganizationsService },
         { provide: MailService, useValue: mockMailService },
@@ -164,7 +169,7 @@ describe('RegistrationService', () => {
    * longer exists — so they now go through the real signup path.
    */
   describe('completePendingRegistration', () => {
-    const pending = {
+    const pendingRow = {
       id: 'pending-1',
       email: 'test@example.com',
       firstName: 'Test',
@@ -181,6 +186,11 @@ describe('RegistrationService', () => {
       planSlug: 'pro',
       status: 'pending',
     };
+    /** A row of its own for each test: completing the signup changes it, as it changes the database's. */
+    let pending: typeof pendingRow;
+    beforeEach(() => {
+      pending = { ...pendingRow };
+    });
 
     const subscription = {
       customerId: 'cus_1',
@@ -194,6 +204,46 @@ describe('RegistrationService', () => {
       (mockDataSource.transaction as jest.Mock).mockImplementation(
         async (cb: (m: unknown) => unknown) => cb(mockQueryRunner.manager),
       );
+
+    it('holds the signup while it completes it: the webhook and the browser arrive together', async () => {
+      runInTransaction();
+      (mockQueryRunner.manager.findOne as jest.Mock)
+        .mockResolvedValueOnce({ ...pending, status: 'completed', organizationId: 'org-1' })
+        .mockResolvedValueOnce({ id: 'user-1' }) // the person
+        .mockResolvedValueOnce({ id: 'org-1' }); // the organization this signup created
+
+      await expect(service.completePendingRegistration('pending-1', subscription)).resolves.toMatchObject({ id: 'user-1', organizationId: 'org-1' });
+
+      expect(mockQueryRunner.manager.findOne).toHaveBeenNthCalledWith(1, PendingRegistration, {
+        where: { id: 'pending-1' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(mockOrganizationsService.create).not.toHaveBeenCalled();
+    });
+
+    it('creates no account for a signup whose charge was already undone', async () => {
+      runInTransaction();
+      const refunded = { ...pending, status: 'failed', chargeUndoneAt: new Date() };
+      (mockQueryRunner.manager.findOne as jest.Mock).mockResolvedValueOnce(refunded);
+      mockPendingRepo.findOneBy.mockResolvedValueOnce(refunded);
+
+      await expectLocalizedError(service.completePendingRegistration('pending-1', subscription), 'auth.your_plan_could_not_activated_your', { pendingId: 'pending-1' });
+
+      expect(mockOrganizationsService.create).not.toHaveBeenCalled();
+      expect(mockPaymentService.voidOrphanedSubscription).not.toHaveBeenCalled();
+    });
+
+    it('never creates twice the account of a signup, even if its person is no longer found by address', async () => {
+      runInTransaction();
+      const completed = { ...pending, status: 'completed', organizationId: 'org-1' };
+      (mockQueryRunner.manager.findOne as jest.Mock).mockResolvedValueOnce(completed).mockResolvedValueOnce(null);
+      mockPendingRepo.findOneBy.mockResolvedValueOnce(completed);
+
+      await expectLocalizedError(service.completePendingRegistration('pending-1', subscription), 'auth.pending_registration_not_found_has_expired');
+
+      expect(mockOrganizationsService.create).not.toHaveBeenCalled();
+      expect(mockPaymentService.voidOrphanedSubscription).not.toHaveBeenCalled();
+    });
 
     it('refuses a tax id already registered in the same fiscal region', async () => {
       runInTransaction();
@@ -270,7 +320,7 @@ describe('RegistrationService', () => {
         mockOrganizationsService.create.mockResolvedValue({ id: 'new-org', legalName: 'Test Org' });
         (mockQueryRunner.manager.create as jest.Mock).mockImplementation((_e, dto) => dto);
         (mockQueryRunner.manager.save as jest.Mock).mockResolvedValue([]);
-        (mockPendingRepo.findOne as jest.Mock).mockResolvedValue(pending);
+        (mockPendingRepo.findOneBy as jest.Mock).mockResolvedValue({ ...pending, status: 'failed', chargeUndoneAt: null });
       });
 
       it('records the failure against the pending registration', async () => {
@@ -427,39 +477,6 @@ describe('RegistrationService', () => {
       expect(byProperty['acceptTerms']).toContain('validation.register_checkout.terms_must_be_accepted');
       expect(byProperty['termsVersion']).toContain('validation.register_checkout.legal_version_outdated');
       expect(byProperty['privacyVersion']).toContain('validation.register_checkout.legal_version_outdated');
-    });
-
-    it('copies the acceptance onto the person when the account is materialised', async () => {
-      const manager = { create: jest.fn((_e: unknown, row: unknown) => row), save: jest.fn() };
-      const record = (service as unknown as {
-        recordConsent(p: unknown, u: string, o: string, m: unknown): Promise<void>;
-      }).recordConsent.bind(service);
-
-      await record(
-        {
-          termsVersion: LEGAL_DOCUMENTS.terms.version,
-          privacyVersion: LEGAL_DOCUMENTS.privacy.version,
-          termsAcceptedAt: consent.acceptedAt,
-          termsAcceptedIp: '203.0.113.7',
-          termsAcceptedUserAgent: 'jest',
-        },
-        'user-1',
-        'org-1',
-        manager,
-      );
-
-      const rows = manager.save.mock.calls[0][1];
-      expect(rows).toEqual([
-        expect.objectContaining({ userId: 'user-1', organizationId: 'org-1', document: 'terms', version: LEGAL_DOCUMENTS.terms.version, ipAddress: '203.0.113.7' }),
-        expect.objectContaining({ document: 'privacy', version: LEGAL_DOCUMENTS.privacy.version }),
-      ]);
-    });
-
-    it('invents no acceptance for a signup that predates consent being recorded', async () => {
-      const manager = { create: jest.fn(), save: jest.fn() };
-      await (service as unknown as { recordConsent(p: unknown, u: string, o: string, m: unknown): Promise<void> })
-        .recordConsent({ termsAcceptedAt: null }, 'user-1', 'org-1', manager);
-      expect(manager.save).not.toHaveBeenCalled();
     });
   });
 

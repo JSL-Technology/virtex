@@ -58,6 +58,20 @@ Motivo: varias tablas guardan evidencia fiscal que la normativa obliga a conserv
 | `1790131400000-FiscalSubmissionUnknownStatus` | Sí | Un envío en `UNKNOWN` no lo toma el reconciliador anterior, que no conoce ese estado. Queda quieto: no se reenvía a ciegas. Las alertas `FiscalOutcomeUnknown*` dejan de recibir datos. |
 | `1790131500000-FiscalSubmissionDeliveryLedger` | Sí, con un efecto visible | El trigger de sellado impide reescribir un payload ya sellado. Si la imagen anterior intenta reconstruir el XML de un envío ya transmitido, la BD lo rechaza y el envío queda en error. Ese es el comportamiento deseado: antes era un reenvío a ciegas. |
 | `1790131600000-PosSaleIdempotencyKey` | Sí | Columna opcional; la imagen anterior no la usa. |
+| `1790131700000-PendingRegistrationChargeUndone` | Sí | Columna opcional; la imagen anterior no la usa. Un alta que falle con ella queda sin fecha, porque esa imagen no pide la devolución: se revisa a mano. |
+
+### Altas pagadas que fallaron antes de `1790131700000`
+
+Su suscripción se canceló, pero la devolución no llegó a pedirse. Hay que revisarlas en Stripe una por una:
+
+```sql
+SELECT id, created_at, orphaned_subscription_id, failure_reason
+  FROM pending_registrations
+ WHERE status = 'failed' AND charge_undone_at IS NULL;
+```
+
+Al resolver una, se anota la fecha en `charge_undone_at`. La tarea horaria cuenta las que quedan en el aviso
+`registrations_awaiting_resolution`.
 
 ## Pendiente (requiere administración del repositorio)
 

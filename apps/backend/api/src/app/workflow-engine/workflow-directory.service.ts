@@ -23,11 +23,11 @@ const DEFAULT_LANGUAGE = 'es' as LanguageCode;
  * Who exists in the company, from the workflow's point of view: the people and roles a task can be
  * assigned to, and the language each person reads.
  *
- * It reads the identity tables through the shared `DataSource` rather than importing the users
- * module, the same way the approval notifications do — the engine needs names and ids, not the
- * identity domain's behaviour, and depending on its internals would couple two modules that the
- * boundary rules keep apart. Every query is scoped by membership in the company, so a user of
- * another tenant is never offered, validated or notified.
+ * It reads the identity tables through the shared `DataSource`, the same way the approval
+ * notifications do: the engine needs names and ids, not the identity domain's behaviour. That still
+ * depends on the shape of those tables, and `verify:boundaries` counts it (`foreign-table-sql`,
+ * ADR-0045 §3) until identity publishes a directory. Every query is scoped by membership in the
+ * company, so a user of another tenant is never offered, validated or notified.
  */
 @Injectable()
 export class WorkflowDirectoryService {

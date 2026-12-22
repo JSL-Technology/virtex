@@ -47,8 +47,8 @@ se cumple; lo que se quiera hacer distinto se propone con un ADR nuevo que reemp
   es la fase 0. Su `10-verificacion-de-cierre.md` es la medida del avance.
 - `docs/ESTANDAR_DE_INGENIERIA.md`, `docs/ARQUITECTURA_MERCADOS.md`, `docs/extensions.md`,
   `docs/DEPLOYMENT.md` — estándares vigentes que este plan no reemplaza: los cita y los amplía.
-- `tools/verify/module-boundaries.config.mjs` — la declaración ejecutable de las fronteras entre
-  módulos. Cuando este plan y ese archivo difieran, se corrige el archivo o se registra un ADR.
+- `tools/verify/module-boundaries.config.mjs` — la declaración ejecutable de los contextos y sus
+  fronteras. Cuando este plan y ese archivo difieran, se corrige el archivo o se registra un ADR.
 
 ## Restricciones del entorno de desarrollo
 

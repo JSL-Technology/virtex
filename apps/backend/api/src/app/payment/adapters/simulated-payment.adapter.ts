@@ -221,11 +221,12 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
     throw new ServiceUnavailableError('payment.webhooks_unavailable_simulated_provider');
   }
 
-  async voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<void> {
+  async voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<boolean> {
     this.logger.warn(
       { event: 'simulated_orphaned_subscription', subscriptionId, reason },
       'Simulated subscription discarded: its account could not be created.',
     );
+    return true;
   }
 
   // ── Internals ────────────────────────────────────────────────────────────────────────────────

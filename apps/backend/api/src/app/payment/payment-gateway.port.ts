@@ -174,6 +174,10 @@ export abstract class PaymentGateway {
    * subscription attached to nothing and a customer billed for a product they cannot reach —
    * and it would keep renewing. Cancelling and refunding is the compensating action that was
    * missing entirely.
+   *
+   * Answers whether nothing is left to undo. While something is, it can be asked again: what an earlier
+   * attempt already did counts as done. It never throws, and never touches a subscription that bills
+   * one of ours.
    */
-  abstract voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<void>;
+  abstract voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<boolean>;
 }

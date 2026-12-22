@@ -7,7 +7,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-@Entity()
+@Entity('currency')
 export class Currency {
   @PrimaryGeneratedColumn('uuid')
   id: string;

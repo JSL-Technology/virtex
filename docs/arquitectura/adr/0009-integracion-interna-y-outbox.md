@@ -1,6 +1,6 @@
 # ADR-0009 · Llamadas tipadas, eventos de dominio y outbox transaccional
 
-**Estado:** Aceptada · 2026-11-29 · broker elegido: RabbitMQ ([ADR-0022](0022-rabbitmq-broker-inicial.md))
+**Estado:** Aceptada · 2026-11-29 · broker elegido: RabbitMQ ([ADR-0022](0022-rabbitmq-broker-inicial.md)) · implementación, y el punto 6 en lo que toca a BullMQ, en [ADR-0033](0033-outbox-inbox-y-unidad-de-trabajo.md)
 **Decide:** responsable del producto
 **Relacionados:** [04](../04-integracion-interna.md), [ADR-0017](0017-api-publica-y-marketplace.md)
 

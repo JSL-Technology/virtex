@@ -180,7 +180,7 @@ flowchart TB
   OPS --> INF
 ```
 
-La dirección es la que fija `ALLOWED_DEPENDENCIES` en `tools/verify/module-boundaries.config.mjs`:
-**los módulos operativos no dependen de Contabilidad**. Publican un hecho de negocio o llaman a un
-contrato de `contracts/` que Contabilidad implementa (por ejemplo `LedgerPostingRegistry` o
-`PeriodGateRegistry`), de modo que cualquiera de ellos puede extraerse sin llevarse el libro mayor.
+La dirección es la que fija `CONTEXT_DEPENDENCIES` en `tools/verify/module-boundaries.config.mjs`, contexto
+por contexto ([03 §3](03-dominios-y-contextos.md)): **el libro mayor no depende de ningún módulo operativo**.
+Los operativos contabilizan llamando a un contrato de `contracts/` que Contabilidad implementa (por ejemplo
+`LedgerPostingRegistry` o `PeriodGateRegistry`), dentro de la misma unidad de trabajo, y nunca a su interior.

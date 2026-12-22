@@ -4,7 +4,7 @@ import { InboundMailAttachment, InboundMailHandlerRegistry, InboundMailMessage }
 import { AiAssistContent } from '../../contracts/ai/ai-assist.contract';
 import { UploadInspector } from '../../common/uploads/upload-inspector';
 import { sampleExe, sampleHeic, sampleHtml, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
-import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { fakeTenantDataSource } from '../../shared/tenancy/tenant-data-source.testing';
 
 const message: InboundMailMessage = {
   id: 'msg-1',

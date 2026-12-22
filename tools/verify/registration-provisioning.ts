@@ -16,6 +16,9 @@
  * This drives `RegistrationService.completePendingRegistration` — the exact method the Stripe
  * webhook and `POST /auth/register-confirm` both call — and then asks the database what the
  * tenant actually got. It runs in CI.
+ *
+ * And that a paid signup ends once, whoever completes it and in whatever order
+ * (`support/paid-signup-outcome.ts`).
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
@@ -33,6 +36,7 @@ import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { User } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
 import { taxSchemeFor } from '../../apps/backend/api/src/app/markets';
 import { purgeProbeAccounts } from './probe-cleanup';
+import { checkPaidSignupEndsOnce } from './support/paid-signup-outcome';
 import { SYSTEM_JOURNALS } from '../../apps/backend/api/src/app/contracts/ledger-posting/system-journals';
 
 /** A tax id that passes each country's real check-digit algorithm. */
@@ -236,6 +240,8 @@ async function main() {
       Number((await ds.query(`SELECT COUNT(*)::int AS n FROM customers WHERE organization_id = $1`, [orgId]))[0].n) === 1,
     );
   }
+
+  await checkPaidSignupEndsOnce(app, plan.slug, check);
 
   console.log(
     failures.length

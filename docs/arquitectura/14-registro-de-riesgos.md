@@ -89,7 +89,7 @@ Responsables (por función):
 
 | ID | Riesgo | P×I inherente | Controles con evidencia | Residual | Tratamiento y estado | Resp. |
 |---|---|---|---|---|---|---|
-| R-27 | El acoplamiento entre módulos (1.109 violaciones de frontera) produce regresiones cruzadas e impide extraer servicios | 4×3 = 12 alto | `verify:boundaries` como trinquete; contratos tipados (`ExchangeRates`, `AfterCommit`) | 3×3 = 9 medio | **Aceptado con controles**, con metas por fase en la puerta (entrega 1.6, [03 §5](03-dominios-y-contextos.md)) | ARQ |
+| R-27 | El acoplamiento entre módulos (las violaciones de frontera de [03 §5](03-dominios-y-contextos.md)) produce regresiones cruzadas e impide extraer servicios | 4×3 = 12 alto | `verify:boundaries` como trinquete; contratos tipados (`ExchangeRates`, `AfterCommit`) | 3×3 = 9 medio | **Aceptado con controles**, con metas por fase en la puerta (entrega 1.6, [03 §5](03-dominios-y-contextos.md)) | ARQ |
 | R-28 | Dependencia de un solo proveedor cloud | 2×3 = 6 medio | Reglas de portabilidad (ADR-0020); el código no importa SDK de AWS | 2×3 = 6 medio | **Aceptado con controles** | ARQ |
 | R-29 | El conocimiento se concentra en pocas personas | 3×3 = 9 medio | Plan maestro, 24 ADR, verificadores ejecutables y mensajes de commit con evidencia | 2×3 = 6 medio | **Aceptado con controles** | RP |
 | R-30 | Rendimiento insuficiente con volúmenes reales | 3×3 = 9 medio | Una prueba ligera de la auditoría; índices encabezados por empresa | 3×3 = 9 medio | **Aceptado con controles**, con una condición: pruebas de carga (un millón de líneas de asiento, un día de ventas de una cadena) antes de cada lanzamiento ([09](09-calidad-y-confiabilidad.md)) | SRE |

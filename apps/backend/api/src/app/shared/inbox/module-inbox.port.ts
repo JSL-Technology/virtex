@@ -14,10 +14,9 @@
  *
  * ## Por qué vive en plataforma
  *
- * `ALLOWED_DEPENDENCIES` dice que Reportes —dueño de la bandeja— solo puede depender de
- * plataforma, identidad y configuración. Si el puerto viviera en `my-work`, Contabilidad tendría
- * que importar Reportes para implementarlo y la flecha apuntaría al revés de como se extrae un
- * módulo. Con el puerto aquí, cada módulo se registra solo y la bandeja no conoce a ninguno.
+ * La bandeja (`my-work`, contexto `colaboracion`) no puede depender de los módulos que la llenan:
+ * en `CONTEXT_DEPENDENCIES` (`tools/verify/module-boundaries.config.mjs`) la flecha va al revés.
+ * Con el puerto aquí, cada módulo se registra solo y la bandeja no conoce a ninguno.
  *
  * ## Por qué cuenta y además enumera
  *

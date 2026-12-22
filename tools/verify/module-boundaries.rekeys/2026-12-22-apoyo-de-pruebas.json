@@ -1,0 +1,5338 @@
+{
+  "generatedFrom": "tools/verify/module-boundaries.mjs",
+  "date": "2026-12-22",
+  "reason": "ADR-0046: el apoyo de pruebas es código de prueba",
+  "cause": "model",
+  "before": {
+    "extractor": "typescript-1",
+    "grouping": "context",
+    "total": 1983
+  },
+  "after": {
+    "extractor": "typescript-1",
+    "grouping": "context",
+    "total": 1983
+  },
+  "summary": {
+    "relabeled": 1983,
+    "unchanged": 1979,
+    "newlyMeasured": 0,
+    "noLongerMeasured": 0
+  },
+  "byNewKey": {
+    "cross-module-transaction|activos-fijos|identidad": {
+      "now": 15,
+      "from": {
+        "cross-module-transaction|activos-fijos|identidad": 15
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|activos-fijos|ledger": {
+      "now": 19,
+      "from": {
+        "cross-module-transaction|activos-fijos|ledger": 19
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|colaboracion|identidad": {
+      "now": 2,
+      "from": {
+        "cross-module-transaction|colaboracion|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|colaboracion|plataforma": {
+      "now": 2,
+      "from": {
+        "cross-module-transaction|colaboracion|plataforma": 2
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|compras|colaboracion": {
+      "now": 1,
+      "from": {
+        "cross-module-transaction|compras|colaboracion": 1
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|compras|fiscal": {
+      "now": 1,
+      "from": {
+        "cross-module-transaction|compras|fiscal": 1
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|compras|identidad": {
+      "now": 23,
+      "from": {
+        "cross-module-transaction|compras|identidad": 23
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|compras|inventario": {
+      "now": 9,
+      "from": {
+        "cross-module-transaction|compras|inventario": 9
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|compras|ledger": {
+      "now": 12,
+      "from": {
+        "cross-module-transaction|compras|ledger": 12
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|compras|monetizacion": {
+      "now": 1,
+      "from": {
+        "cross-module-transaction|compras|monetizacion": 1
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|compras|ventas": {
+      "now": 1,
+      "from": {
+        "cross-module-transaction|compras|ventas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|fiscal|identidad": {
+      "now": 8,
+      "from": {
+        "cross-module-transaction|fiscal|identidad": 8
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|fiscal|ledger": {
+      "now": 2,
+      "from": {
+        "cross-module-transaction|fiscal|ledger": 2
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|identidad|control-plane": {
+      "now": 6,
+      "from": {
+        "cross-module-transaction|identidad|control-plane": 6
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|identidad|fiscal": {
+      "now": 2,
+      "from": {
+        "cross-module-transaction|identidad|fiscal": 2
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|identidad|ledger": {
+      "now": 1,
+      "from": {
+        "cross-module-transaction|identidad|ledger": 1
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|identidad|monetizacion": {
+      "now": 4,
+      "from": {
+        "cross-module-transaction|identidad|monetizacion": 4
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|intercompania|identidad": {
+      "now": 1,
+      "from": {
+        "cross-module-transaction|intercompania|identidad": 1
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|intercompania|ledger": {
+      "now": 4,
+      "from": {
+        "cross-module-transaction|intercompania|ledger": 4
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|inventario|identidad": {
+      "now": 11,
+      "from": {
+        "cross-module-transaction|inventario|identidad": 11
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|inventario|ledger": {
+      "now": 3,
+      "from": {
+        "cross-module-transaction|inventario|ledger": 3
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|lectura|identidad": {
+      "now": 2,
+      "from": {
+        "cross-module-transaction|lectura|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ledger|activos-fijos": {
+      "now": 1,
+      "from": {
+        "cross-module-transaction|ledger|activos-fijos": 1
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ledger|colaboracion": {
+      "now": 2,
+      "from": {
+        "cross-module-transaction|ledger|colaboracion": 2
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ledger|identidad": {
+      "now": 5,
+      "from": {
+        "cross-module-transaction|ledger|identidad": 5
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ledger|monetizacion": {
+      "now": 1,
+      "from": {
+        "cross-module-transaction|ledger|monetizacion": 1
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ledger|plataforma": {
+      "now": 7,
+      "from": {
+        "cross-module-transaction|ledger|plataforma": 7
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|plataforma|colaboracion": {
+      "now": 1,
+      "from": {
+        "cross-module-transaction|plataforma|colaboracion": 1
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|plataforma|identidad": {
+      "now": 2,
+      "from": {
+        "cross-module-transaction|plataforma|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|plataforma|ledger": {
+      "now": 2,
+      "from": {
+        "cross-module-transaction|plataforma|ledger": 2
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|rrhh|identidad": {
+      "now": 3,
+      "from": {
+        "cross-module-transaction|rrhh|identidad": 3
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|rrhh|ledger": {
+      "now": 8,
+      "from": {
+        "cross-module-transaction|rrhh|ledger": 8
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|tesoreria|ledger": {
+      "now": 11,
+      "from": {
+        "cross-module-transaction|tesoreria|ledger": 11
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ventas|fiscal": {
+      "now": 43,
+      "from": {
+        "cross-module-transaction|ventas|fiscal": 43
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ventas|identidad": {
+      "now": 36,
+      "from": {
+        "cross-module-transaction|ventas|identidad": 36
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ventas|inventario": {
+      "now": 10,
+      "from": {
+        "cross-module-transaction|ventas|inventario": 10
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ventas|ledger": {
+      "now": 14,
+      "from": {
+        "cross-module-transaction|ventas|ledger": 14
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ventas|monetizacion": {
+      "now": 2,
+      "from": {
+        "cross-module-transaction|ventas|monetizacion": 2
+      },
+      "newlyMeasured": {}
+    },
+    "cross-module-transaction|ventas|plataforma": {
+      "now": 4,
+      "from": {
+        "cross-module-transaction|ventas|plataforma": 4
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|audit": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|audit": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|chart-of-accounts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|chart-of-accounts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|chart-of-accounts → journal-entries": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|chart-of-accounts → journal-entries": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|chart-of-accounts → journal-entries → financial-reporting": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|chart-of-accounts → journal-entries → financial-reporting": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|fixed-assets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|fixed-assets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|journal-entries": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|journal-entries": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|journal-entries → chart-of-accounts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|journal-entries → chart-of-accounts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|journal-entries → dimensions → chart-of-accounts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|journal-entries → dimensions → chart-of-accounts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|journal-entries → financial-reporting": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|journal-entries → financial-reporting": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|journal-entries → financial-reporting → chart-of-accounts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|journal-entries → financial-reporting → chart-of-accounts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|accounting|organizations": {
+      "now": 1,
+      "from": {
+        "folder-cycle|accounting|organizations": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|audit|auth": {
+      "now": 1,
+      "from": {
+        "folder-cycle|audit|auth": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|audit|journal-entries": {
+      "now": 1,
+      "from": {
+        "folder-cycle|audit|journal-entries": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|audit|users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|audit|users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|audit|workflows": {
+      "now": 1,
+      "from": {
+        "folder-cycle|audit|workflows": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|i18n": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|i18n": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|organizations": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|organizations": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|organizations → roles": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|organizations → roles": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|organizations → roles → users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|organizations → roles → users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|organizations → users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|organizations → users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|organizations → users → roles": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|organizations → users → roles": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|payment": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|payment": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|roles": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|roles": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|roles → organizations": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|roles → organizations": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|roles → organizations → users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|roles → organizations → users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|roles → users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|roles → users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|roles → users → organizations": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|roles → users → organizations": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|saas": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|saas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|users → organizations": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|users → organizations": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|users → organizations → roles": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|users → organizations → roles": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|users → roles": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|users → roles": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|auth|users → roles → organizations": {
+      "now": 1,
+      "from": {
+        "folder-cycle|auth|users → roles → organizations": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|chart-of-accounts|journal-entries": {
+      "now": 1,
+      "from": {
+        "folder-cycle|chart-of-accounts|journal-entries": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|chart-of-accounts|journal-entries → dimensions": {
+      "now": 1,
+      "from": {
+        "folder-cycle|chart-of-accounts|journal-entries → dimensions": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|chart-of-accounts|journal-entries → financial-reporting": {
+      "now": 1,
+      "from": {
+        "folder-cycle|chart-of-accounts|journal-entries → financial-reporting": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|chart-of-accounts|localization": {
+      "now": 1,
+      "from": {
+        "folder-cycle|chart-of-accounts|localization": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|chart-of-accounts|organizations": {
+      "now": 1,
+      "from": {
+        "folder-cycle|chart-of-accounts|organizations": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|config → shared": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|config → shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|config → shared → contracts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|config → shared → contracts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|config → shared → contracts → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|config → shared → contracts → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|config → shared → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|config → shared → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → config → shared": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → config → shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → config → shared → contracts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → config → shared → contracts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → config → shared → contracts → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → config → shared → contracts → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → config → shared → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → config → shared → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → contracts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → contracts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → contracts → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → contracts → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → security → shared": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → security → shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → security → shared → contracts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → security → shared → contracts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → security → shared → contracts → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → security → shared → contracts → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → security → shared → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → security → shared → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → shared": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → shared → contracts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → shared → contracts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → shared → contracts → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → shared → contracts → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|currencies → shared → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|currencies → shared → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|security → shared": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|security → shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|security → shared → contracts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|security → shared → contracts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|security → shared → contracts → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|security → shared → contracts → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|security → shared → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|security → shared → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|shared": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|shared → contracts": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|shared → contracts": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|shared → contracts → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|shared → contracts → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|common|shared → markets": {
+      "now": 1,
+      "from": {
+        "folder-cycle|common|shared → markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|compliance|invoices": {
+      "now": 1,
+      "from": {
+        "folder-cycle|compliance|invoices": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|config|roles": {
+      "now": 1,
+      "from": {
+        "folder-cycle|config|roles": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|config|shared": {
+      "now": 1,
+      "from": {
+        "folder-cycle|config|shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|control-plane|organizations": {
+      "now": 1,
+      "from": {
+        "folder-cycle|control-plane|organizations": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|control-plane|saas": {
+      "now": 1,
+      "from": {
+        "folder-cycle|control-plane|saas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|customers|invoices": {
+      "now": 1,
+      "from": {
+        "folder-cycle|customers|invoices": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|einvoicing|invoices": {
+      "now": 1,
+      "from": {
+        "folder-cycle|einvoicing|invoices": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|einvoicing|localization": {
+      "now": 1,
+      "from": {
+        "folder-cycle|einvoicing|localization": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|einvoicing|pos": {
+      "now": 1,
+      "from": {
+        "folder-cycle|einvoicing|pos": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|inventory|supply-chain": {
+      "now": 1,
+      "from": {
+        "folder-cycle|inventory|supply-chain": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|invoices|localization": {
+      "now": 1,
+      "from": {
+        "folder-cycle|invoices|localization": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|localization|organizations": {
+      "now": 1,
+      "from": {
+        "folder-cycle|localization|organizations": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|localization|taxes": {
+      "now": 1,
+      "from": {
+        "folder-cycle|localization|taxes": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|mail|users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|mail|users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|organizations|roles": {
+      "now": 1,
+      "from": {
+        "folder-cycle|organizations|roles": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|organizations|roles → users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|organizations|roles → users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|organizations|saas": {
+      "now": 1,
+      "from": {
+        "folder-cycle|organizations|saas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|organizations|shared": {
+      "now": 1,
+      "from": {
+        "folder-cycle|organizations|shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|organizations|users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|organizations|users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|organizations|users → roles": {
+      "now": 1,
+      "from": {
+        "folder-cycle|organizations|users → roles": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|roles|users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|roles|users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|saas|users": {
+      "now": 1,
+      "from": {
+        "folder-cycle|saas|users": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-cycle|security|shared": {
+      "now": 1,
+      "from": {
+        "folder-cycle|security|shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "folder-forbidden-dependency:spec|control-plane|saas": {
+      "now": 4,
+      "from": {
+        "folder-forbidden-dependency:spec|control-plane|saas": 4
+      },
+      "newlyMeasured": {}
+    },
+    "folder-forbidden-dependency:spec|payment|saas": {
+      "now": 5,
+      "from": {
+        "folder-forbidden-dependency:spec|payment|saas": 5
+      },
+      "newlyMeasured": {}
+    },
+    "folder-forbidden-dependency|control-plane|saas": {
+      "now": 8,
+      "from": {
+        "folder-forbidden-dependency|control-plane|saas": 8
+      },
+      "newlyMeasured": {}
+    },
+    "folder-forbidden-dependency|payment|saas": {
+      "now": 18,
+      "from": {
+        "folder-forbidden-dependency|payment|saas": 18
+      },
+      "newlyMeasured": {}
+    },
+    "folder-private-import:spec|payment|control-plane": {
+      "now": 3,
+      "from": {
+        "folder-private-import:spec|payment|control-plane": 3
+      },
+      "newlyMeasured": {}
+    },
+    "folder-private-import|payment|control-plane": {
+      "now": 2,
+      "from": {
+        "folder-private-import|payment|control-plane": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|colaboracion|ledger": {
+      "now": 6,
+      "from": {
+        "forbidden-dependency:spec|colaboracion|ledger": 6
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|compras|ventas": {
+      "now": 1,
+      "from": {
+        "forbidden-dependency:spec|compras|ventas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|consolidacion|intercompania": {
+      "now": 1,
+      "from": {
+        "forbidden-dependency:spec|consolidacion|intercompania": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|control-plane|identidad": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency:spec|control-plane|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|control-plane|monetizacion": {
+      "now": 9,
+      "from": {
+        "forbidden-dependency:spec|control-plane|monetizacion": 9
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|fiscal|ventas": {
+      "now": 29,
+      "from": {
+        "forbidden-dependency:spec|fiscal|ventas": 29
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|identidad|control-plane": {
+      "now": 5,
+      "from": {
+        "forbidden-dependency:spec|identidad|control-plane": 5
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|identidad|fiscal": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency:spec|identidad|fiscal": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|lectura|compras": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency:spec|lectura|compras": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|lectura|inventario": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency:spec|lectura|inventario": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|lectura|ledger": {
+      "now": 4,
+      "from": {
+        "forbidden-dependency:spec|lectura|ledger": 4
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|lectura|ventas": {
+      "now": 7,
+      "from": {
+        "forbidden-dependency:spec|lectura|ventas": 7
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|ledger|activos-fijos": {
+      "now": 5,
+      "from": {
+        "forbidden-dependency:spec|ledger|activos-fijos": 5
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|ledger|fiscal": {
+      "now": 1,
+      "from": {
+        "forbidden-dependency:spec|ledger|fiscal": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|monetizacion|identidad": {
+      "now": 3,
+      "from": {
+        "forbidden-dependency:spec|monetizacion|identidad": 3
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|colaboracion": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency:spec|plataforma|colaboracion": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|identidad": {
+      "now": 8,
+      "from": {
+        "forbidden-dependency:spec|plataforma|identidad": 6,
+        "forbidden-dependency|plataforma|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|ledger": {
+      "now": 13,
+      "from": {
+        "forbidden-dependency:spec|plataforma|ledger": 13
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|presupuestos": {
+      "now": 1,
+      "from": {
+        "forbidden-dependency:spec|plataforma|presupuestos": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|tesoreria": {
+      "now": 1,
+      "from": {
+        "forbidden-dependency:spec|plataforma|tesoreria": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|ventas": {
+      "now": 1,
+      "from": {
+        "forbidden-dependency:spec|plataforma|ventas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|compras|ventas": {
+      "now": 1,
+      "from": {
+        "forbidden-dependency|compras|ventas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|consolidacion|control-plane": {
+      "now": 1,
+      "from": {
+        "forbidden-dependency|consolidacion|control-plane": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|consolidacion|intercompania": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency|consolidacion|intercompania": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|control-plane|identidad": {
+      "now": 16,
+      "from": {
+        "forbidden-dependency|control-plane|identidad": 16
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|control-plane|monetizacion": {
+      "now": 26,
+      "from": {
+        "forbidden-dependency|control-plane|monetizacion": 26
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|fiscal|ventas": {
+      "now": 36,
+      "from": {
+        "forbidden-dependency|fiscal|ventas": 36
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|identidad|control-plane": {
+      "now": 13,
+      "from": {
+        "forbidden-dependency|identidad|control-plane": 13
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|identidad|fiscal": {
+      "now": 6,
+      "from": {
+        "forbidden-dependency|identidad|fiscal": 6
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|identidad|ledger": {
+      "now": 4,
+      "from": {
+        "forbidden-dependency|identidad|ledger": 4
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|intercompania|control-plane": {
+      "now": 1,
+      "from": {
+        "forbidden-dependency|intercompania|control-plane": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|lectura|compras": {
+      "now": 5,
+      "from": {
+        "forbidden-dependency|lectura|compras": 5
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|lectura|inventario": {
+      "now": 5,
+      "from": {
+        "forbidden-dependency|lectura|inventario": 5
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|lectura|ledger": {
+      "now": 27,
+      "from": {
+        "forbidden-dependency|lectura|ledger": 27
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|lectura|presupuestos": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency|lectura|presupuestos": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|lectura|rrhh": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency|lectura|rrhh": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|lectura|tesoreria": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency|lectura|tesoreria": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|lectura|ventas": {
+      "now": 17,
+      "from": {
+        "forbidden-dependency|lectura|ventas": 17
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|ledger|activos-fijos": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency|ledger|activos-fijos": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|ledger|fiscal": {
+      "now": 1,
+      "from": {
+        "forbidden-dependency|ledger|fiscal": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|monetizacion|colaboracion": {
+      "now": 2,
+      "from": {
+        "forbidden-dependency|monetizacion|colaboracion": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|monetizacion|identidad": {
+      "now": 8,
+      "from": {
+        "forbidden-dependency|monetizacion|identidad": 8
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|plataforma|colaboracion": {
+      "now": 5,
+      "from": {
+        "forbidden-dependency|plataforma|colaboracion": 5
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|plataforma|identidad": {
+      "now": 16,
+      "from": {
+        "forbidden-dependency|plataforma|identidad": 16
+      },
+      "newlyMeasured": {}
+    },
+    "forbidden-dependency|plataforma|ledger": {
+      "now": 6,
+      "from": {
+        "forbidden-dependency|plataforma|ledger": 6
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|compras|plataforma": {
+      "now": 1,
+      "from": {
+        "foreign-entity-registration|compras|plataforma": 1
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|consolidacion|identidad": {
+      "now": 3,
+      "from": {
+        "foreign-entity-registration|consolidacion|identidad": 3
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|consolidacion|intercompania": {
+      "now": 1,
+      "from": {
+        "foreign-entity-registration|consolidacion|intercompania": 1
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|consolidacion|ledger": {
+      "now": 1,
+      "from": {
+        "foreign-entity-registration|consolidacion|ledger": 1
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|control-plane|identidad": {
+      "now": 2,
+      "from": {
+        "foreign-entity-registration|control-plane|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|fiscal|identidad": {
+      "now": 3,
+      "from": {
+        "foreign-entity-registration|fiscal|identidad": 3
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|fiscal|ventas": {
+      "now": 2,
+      "from": {
+        "foreign-entity-registration|fiscal|ventas": 2
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|lectura|compras": {
+      "now": 2,
+      "from": {
+        "foreign-entity-registration|lectura|compras": 2
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|lectura|identidad": {
+      "now": 4,
+      "from": {
+        "foreign-entity-registration|lectura|identidad": 4
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|lectura|inventario": {
+      "now": 1,
+      "from": {
+        "foreign-entity-registration|lectura|inventario": 1
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|lectura|ledger": {
+      "now": 2,
+      "from": {
+        "foreign-entity-registration|lectura|ledger": 2
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|lectura|plataforma": {
+      "now": 1,
+      "from": {
+        "foreign-entity-registration|lectura|plataforma": 1
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|lectura|presupuestos": {
+      "now": 1,
+      "from": {
+        "foreign-entity-registration|lectura|presupuestos": 1
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|lectura|rrhh": {
+      "now": 1,
+      "from": {
+        "foreign-entity-registration|lectura|rrhh": 1
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|lectura|ventas": {
+      "now": 6,
+      "from": {
+        "foreign-entity-registration|lectura|ventas": 6
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|monetizacion|identidad": {
+      "now": 2,
+      "from": {
+        "foreign-entity-registration|monetizacion|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|plataforma|identidad": {
+      "now": 1,
+      "from": {
+        "foreign-entity-registration|plataforma|identidad": 1
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|presupuestos|ledger": {
+      "now": 2,
+      "from": {
+        "foreign-entity-registration|presupuestos|ledger": 2
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|ventas|fiscal": {
+      "now": 1,
+      "from": {
+        "foreign-entity-registration|ventas|fiscal": 1
+      },
+      "newlyMeasured": {}
+    },
+    "foreign-entity-registration|ventas|identidad": {
+      "now": 2,
+      "from": {
+        "foreign-entity-registration|ventas|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|activos-fijos|AuthModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|activos-fijos|AuthModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|activos-fijos|JournalEntriesModule": {
+      "now": 2,
+      "from": {
+        "forward-ref|activos-fijos|JournalEntriesModule": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|colaboracion|AuditModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|colaboracion|AuditModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|control-plane|AuditModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|control-plane|AuditModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|control-plane|AuthModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|control-plane|AuthModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|fiscal|AuthModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|fiscal|AuthModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|fiscal|ChartOfAccountsModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|fiscal|ChartOfAccountsModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|identidad|AuditModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|identidad|AuditModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|identidad|AuthModule": {
+      "now": 3,
+      "from": {
+        "forward-ref|identidad|AuthModule": 3
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|identidad|OrganizationsModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|identidad|OrganizationsModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|identidad|PaymentModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|identidad|PaymentModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|identidad|UsersModule": {
+      "now": 2,
+      "from": {
+        "forward-ref|identidad|UsersModule": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|lectura|AccountingModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|lectura|AccountingModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|lectura|CurrenciesModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|lectura|CurrenciesModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|lectura|FinancialReportingModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|lectura|FinancialReportingModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|lectura|TreasuryModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|lectura|TreasuryModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|ledger|AuditModule": {
+      "now": 2,
+      "from": {
+        "forward-ref|ledger|AuditModule": 2
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|ledger|AuthModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|ledger|AuthModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|ledger|ChartOfAccountsModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|ledger|ChartOfAccountsModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|ledger|JournalEntriesModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|ledger|JournalEntriesModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|ledger|WorkflowsModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|ledger|WorkflowsModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|rrhh|AccountingModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|rrhh|AccountingModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|rrhh|AuthModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|rrhh|AuthModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "forward-ref|rrhh|JournalEntriesModule": {
+      "now": 1,
+      "from": {
+        "forward-ref|rrhh|JournalEntriesModule": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|activos-fijos|ledger": {
+      "now": 1,
+      "from": {
+        "module-cycle|activos-fijos|ledger": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|colaboracion|plataforma": {
+      "now": 1,
+      "from": {
+        "module-cycle|colaboracion|plataforma": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|control-plane|identidad": {
+      "now": 1,
+      "from": {
+        "module-cycle|control-plane|identidad": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|control-plane|monetizacion": {
+      "now": 1,
+      "from": {
+        "module-cycle|control-plane|monetizacion": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|fiscal|identidad": {
+      "now": 1,
+      "from": {
+        "module-cycle|fiscal|identidad": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|fiscal|ledger": {
+      "now": 1,
+      "from": {
+        "module-cycle|fiscal|ledger": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|fiscal|ventas": {
+      "now": 1,
+      "from": {
+        "module-cycle|fiscal|ventas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|identidad|ledger": {
+      "now": 1,
+      "from": {
+        "module-cycle|identidad|ledger": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|identidad|monetizacion": {
+      "now": 1,
+      "from": {
+        "module-cycle|identidad|monetizacion": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|identidad|plataforma": {
+      "now": 1,
+      "from": {
+        "module-cycle|identidad|plataforma": 1
+      },
+      "newlyMeasured": {}
+    },
+    "module-cycle|ledger|plataforma": {
+      "now": 1,
+      "from": {
+        "module-cycle|ledger|plataforma": 1
+      },
+      "newlyMeasured": {}
+    },
+    "platform-layer:spec|audit|currencies": {
+      "now": 2,
+      "from": {
+        "platform-layer:spec|audit|currencies": 2
+      },
+      "newlyMeasured": {}
+    },
+    "platform-layer:spec|security|shared": {
+      "now": 1,
+      "from": {
+        "platform-layer:spec|security|shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "platform-layer|common|currencies": {
+      "now": 1,
+      "from": {
+        "platform-layer|common|currencies": 1
+      },
+      "newlyMeasured": {}
+    },
+    "platform-layer|common|markets": {
+      "now": 1,
+      "from": {
+        "platform-layer|common|markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "platform-layer|common|security": {
+      "now": 1,
+      "from": {
+        "platform-layer|common|security": 1
+      },
+      "newlyMeasured": {}
+    },
+    "platform-layer|common|shared": {
+      "now": 2,
+      "from": {
+        "platform-layer|common|shared": 2
+      },
+      "newlyMeasured": {}
+    },
+    "platform-layer|config|shared": {
+      "now": 1,
+      "from": {
+        "platform-layer|config|shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "platform-layer|contracts|markets": {
+      "now": 1,
+      "from": {
+        "platform-layer|contracts|markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "platform-layer|security|shared": {
+      "now": 1,
+      "from": {
+        "platform-layer|security|shared": 1
+      },
+      "newlyMeasured": {}
+    },
+    "platform-layer|shared|markets": {
+      "now": 1,
+      "from": {
+        "platform-layer|shared|markets": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|activos-fijos|identidad": {
+      "now": 2,
+      "from": {
+        "private-import:spec|activos-fijos|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|activos-fijos|ledger": {
+      "now": 87,
+      "from": {
+        "private-import:spec|activos-fijos|ledger": 87
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|activos-fijos|plataforma": {
+      "now": 2,
+      "from": {
+        "private-import:spec|activos-fijos|plataforma": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|colaboracion|identidad": {
+      "now": 1,
+      "from": {
+        "private-import:spec|colaboracion|identidad": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|colaboracion|ledger": {
+      "now": 6,
+      "from": {
+        "private-import:spec|colaboracion|ledger": 6
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|colaboracion|plataforma": {
+      "now": 5,
+      "from": {
+        "private-import:spec|colaboracion|plataforma": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|compras|identidad": {
+      "now": 5,
+      "from": {
+        "private-import:spec|compras|identidad": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|compras|ledger": {
+      "now": 11,
+      "from": {
+        "private-import:spec|compras|ledger": 11
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|compras|plataforma": {
+      "now": 4,
+      "from": {
+        "private-import:spec|compras|plataforma": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|compras|tesoreria": {
+      "now": 1,
+      "from": {
+        "private-import:spec|compras|tesoreria": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|compras|ventas": {
+      "now": 1,
+      "from": {
+        "private-import:spec|compras|ventas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|consolidacion|identidad": {
+      "now": 4,
+      "from": {
+        "private-import:spec|consolidacion|identidad": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|consolidacion|intercompania": {
+      "now": 1,
+      "from": {
+        "private-import:spec|consolidacion|intercompania": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|consolidacion|ledger": {
+      "now": 12,
+      "from": {
+        "private-import:spec|consolidacion|ledger": 12
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|consolidacion|plataforma": {
+      "now": 3,
+      "from": {
+        "private-import:spec|consolidacion|plataforma": 3
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|control-plane|identidad": {
+      "now": 2,
+      "from": {
+        "private-import:spec|control-plane|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|control-plane|monetizacion": {
+      "now": 9,
+      "from": {
+        "private-import:spec|control-plane|monetizacion": 9
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|fiscal|identidad": {
+      "now": 11,
+      "from": {
+        "private-import:spec|fiscal|identidad": 11
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|fiscal|ledger": {
+      "now": 12,
+      "from": {
+        "private-import:spec|fiscal|ledger": 12
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|fiscal|plataforma": {
+      "now": 5,
+      "from": {
+        "private-import:spec|fiscal|plataforma": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|fiscal|ventas": {
+      "now": 29,
+      "from": {
+        "private-import:spec|fiscal|ventas": 29
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|identidad|control-plane": {
+      "now": 5,
+      "from": {
+        "private-import:spec|identidad|control-plane": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|identidad|fiscal": {
+      "now": 2,
+      "from": {
+        "private-import:spec|identidad|fiscal": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|identidad|monetizacion": {
+      "now": 1,
+      "from": {
+        "private-import:spec|identidad|monetizacion": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|identidad|plataforma": {
+      "now": 14,
+      "from": {
+        "private-import:spec|identidad|plataforma": 14
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|integracion-de-datos|plataforma": {
+      "now": 1,
+      "from": {
+        "private-import:spec|integracion-de-datos|plataforma": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|inteligencia|plataforma": {
+      "now": 1,
+      "from": {
+        "private-import:spec|inteligencia|plataforma": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|intercompania|ledger": {
+      "now": 1,
+      "from": {
+        "private-import:spec|intercompania|ledger": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|inventario|identidad": {
+      "now": 3,
+      "from": {
+        "private-import:spec|inventario|identidad": 3
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|inventario|ledger": {
+      "now": 13,
+      "from": {
+        "private-import:spec|inventario|ledger": 13
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|inventario|plataforma": {
+      "now": 3,
+      "from": {
+        "private-import:spec|inventario|plataforma": 3
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|lectura|compras": {
+      "now": 2,
+      "from": {
+        "private-import:spec|lectura|compras": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|lectura|identidad": {
+      "now": 5,
+      "from": {
+        "private-import:spec|lectura|identidad": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|lectura|inventario": {
+      "now": 2,
+      "from": {
+        "private-import:spec|lectura|inventario": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|lectura|ledger": {
+      "now": 4,
+      "from": {
+        "private-import:spec|lectura|ledger": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|lectura|plataforma": {
+      "now": 1,
+      "from": {
+        "private-import:spec|lectura|plataforma": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|lectura|ventas": {
+      "now": 7,
+      "from": {
+        "private-import:spec|lectura|ventas": 7
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|ledger|activos-fijos": {
+      "now": 5,
+      "from": {
+        "private-import:spec|ledger|activos-fijos": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|ledger|fiscal": {
+      "now": 1,
+      "from": {
+        "private-import:spec|ledger|fiscal": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|ledger|identidad": {
+      "now": 21,
+      "from": {
+        "private-import:spec|ledger|identidad": 21
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|ledger|plataforma": {
+      "now": 27,
+      "from": {
+        "private-import:spec|ledger|plataforma": 27
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|monetizacion|control-plane": {
+      "now": 4,
+      "from": {
+        "private-import:spec|monetizacion|control-plane": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|monetizacion|identidad": {
+      "now": 3,
+      "from": {
+        "private-import:spec|monetizacion|identidad": 3
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|plataforma|colaboracion": {
+      "now": 2,
+      "from": {
+        "private-import:spec|plataforma|colaboracion": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|plataforma|identidad": {
+      "now": 8,
+      "from": {
+        "private-import:spec|plataforma|identidad": 6,
+        "private-import|plataforma|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|plataforma|ledger": {
+      "now": 13,
+      "from": {
+        "private-import:spec|plataforma|ledger": 13
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|plataforma|presupuestos": {
+      "now": 1,
+      "from": {
+        "private-import:spec|plataforma|presupuestos": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|plataforma|tesoreria": {
+      "now": 1,
+      "from": {
+        "private-import:spec|plataforma|tesoreria": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|plataforma|ventas": {
+      "now": 1,
+      "from": {
+        "private-import:spec|plataforma|ventas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|presupuestos|identidad": {
+      "now": 2,
+      "from": {
+        "private-import:spec|presupuestos|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|presupuestos|ledger": {
+      "now": 11,
+      "from": {
+        "private-import:spec|presupuestos|ledger": 11
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|presupuestos|plataforma": {
+      "now": 2,
+      "from": {
+        "private-import:spec|presupuestos|plataforma": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|rrhh|plataforma": {
+      "now": 2,
+      "from": {
+        "private-import:spec|rrhh|plataforma": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|tesoreria|identidad": {
+      "now": 3,
+      "from": {
+        "private-import:spec|tesoreria|identidad": 3
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|tesoreria|ledger": {
+      "now": 24,
+      "from": {
+        "private-import:spec|tesoreria|ledger": 24
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|tesoreria|plataforma": {
+      "now": 8,
+      "from": {
+        "private-import:spec|tesoreria|plataforma": 8
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|ventas|fiscal": {
+      "now": 12,
+      "from": {
+        "private-import:spec|ventas|fiscal": 12
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|ventas|identidad": {
+      "now": 4,
+      "from": {
+        "private-import:spec|ventas|identidad": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|ventas|ledger": {
+      "now": 12,
+      "from": {
+        "private-import:spec|ventas|ledger": 12
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|ventas|plataforma": {
+      "now": 5,
+      "from": {
+        "private-import:spec|ventas|plataforma": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import:spec|ventas|tesoreria": {
+      "now": 1,
+      "from": {
+        "private-import:spec|ventas|tesoreria": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|activos-fijos|identidad": {
+      "now": 1,
+      "from": {
+        "private-import|activos-fijos|identidad": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|activos-fijos|ledger": {
+      "now": 28,
+      "from": {
+        "private-import|activos-fijos|ledger": 28
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|colaboracion|identidad": {
+      "now": 4,
+      "from": {
+        "private-import|colaboracion|identidad": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|colaboracion|plataforma": {
+      "now": 5,
+      "from": {
+        "private-import|colaboracion|plataforma": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|compras|colaboracion": {
+      "now": 4,
+      "from": {
+        "private-import|compras|colaboracion": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|compras|fiscal": {
+      "now": 2,
+      "from": {
+        "private-import|compras|fiscal": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|compras|identidad": {
+      "now": 7,
+      "from": {
+        "private-import|compras|identidad": 7
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|compras|inventario": {
+      "now": 2,
+      "from": {
+        "private-import|compras|inventario": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|compras|ledger": {
+      "now": 18,
+      "from": {
+        "private-import|compras|ledger": 18
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|compras|monetizacion": {
+      "now": 2,
+      "from": {
+        "private-import|compras|monetizacion": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|compras|plataforma": {
+      "now": 8,
+      "from": {
+        "private-import|compras|plataforma": 8
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|compras|tesoreria": {
+      "now": 2,
+      "from": {
+        "private-import|compras|tesoreria": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|compras|ventas": {
+      "now": 1,
+      "from": {
+        "private-import|compras|ventas": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|consolidacion|identidad": {
+      "now": 8,
+      "from": {
+        "private-import|consolidacion|identidad": 8
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|consolidacion|intercompania": {
+      "now": 2,
+      "from": {
+        "private-import|consolidacion|intercompania": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|consolidacion|ledger": {
+      "now": 5,
+      "from": {
+        "private-import|consolidacion|ledger": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|consolidacion|monetizacion": {
+      "now": 1,
+      "from": {
+        "private-import|consolidacion|monetizacion": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|control-plane|identidad": {
+      "now": 13,
+      "from": {
+        "private-import|control-plane|identidad": 13
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|control-plane|monetizacion": {
+      "now": 26,
+      "from": {
+        "private-import|control-plane|monetizacion": 26
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|control-plane|plataforma": {
+      "now": 4,
+      "from": {
+        "private-import|control-plane|plataforma": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|extensiones|identidad": {
+      "now": 2,
+      "from": {
+        "private-import|extensiones|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|fiscal|identidad": {
+      "now": 30,
+      "from": {
+        "private-import|fiscal|identidad": 30
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|fiscal|ledger": {
+      "now": 9,
+      "from": {
+        "private-import|fiscal|ledger": 9
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|fiscal|plataforma": {
+      "now": 11,
+      "from": {
+        "private-import|fiscal|plataforma": 11
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|fiscal|ventas": {
+      "now": 36,
+      "from": {
+        "private-import|fiscal|ventas": 36
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|identidad|control-plane": {
+      "now": 9,
+      "from": {
+        "private-import|identidad|control-plane": 9
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|identidad|fiscal": {
+      "now": 4,
+      "from": {
+        "private-import|identidad|fiscal": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|identidad|ledger": {
+      "now": 3,
+      "from": {
+        "private-import|identidad|ledger": 3
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|identidad|monetizacion": {
+      "now": 27,
+      "from": {
+        "private-import|identidad|monetizacion": 27
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|identidad|plataforma": {
+      "now": 50,
+      "from": {
+        "private-import|identidad|plataforma": 50
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|integracion-de-datos|plataforma": {
+      "now": 3,
+      "from": {
+        "private-import|integracion-de-datos|plataforma": 3
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|intercompania|identidad": {
+      "now": 4,
+      "from": {
+        "private-import|intercompania|identidad": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|intercompania|ledger": {
+      "now": 7,
+      "from": {
+        "private-import|intercompania|ledger": 7
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|inventario|identidad": {
+      "now": 3,
+      "from": {
+        "private-import|inventario|identidad": 3
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|inventario|ledger": {
+      "now": 7,
+      "from": {
+        "private-import|inventario|ledger": 7
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|inventario|plataforma": {
+      "now": 2,
+      "from": {
+        "private-import|inventario|plataforma": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|lectura|compras": {
+      "now": 5,
+      "from": {
+        "private-import|lectura|compras": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|lectura|identidad": {
+      "now": 16,
+      "from": {
+        "private-import|lectura|identidad": 16
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|lectura|inventario": {
+      "now": 4,
+      "from": {
+        "private-import|lectura|inventario": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|lectura|ledger": {
+      "now": 22,
+      "from": {
+        "private-import|lectura|ledger": 22
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|lectura|plataforma": {
+      "now": 4,
+      "from": {
+        "private-import|lectura|plataforma": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|lectura|presupuestos": {
+      "now": 2,
+      "from": {
+        "private-import|lectura|presupuestos": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|lectura|rrhh": {
+      "now": 2,
+      "from": {
+        "private-import|lectura|rrhh": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|lectura|tesoreria": {
+      "now": 1,
+      "from": {
+        "private-import|lectura|tesoreria": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|lectura|ventas": {
+      "now": 15,
+      "from": {
+        "private-import|lectura|ventas": 15
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ledger|activos-fijos": {
+      "now": 1,
+      "from": {
+        "private-import|ledger|activos-fijos": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ledger|colaboracion": {
+      "now": 5,
+      "from": {
+        "private-import|ledger|colaboracion": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ledger|fiscal": {
+      "now": 1,
+      "from": {
+        "private-import|ledger|fiscal": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ledger|identidad": {
+      "now": 38,
+      "from": {
+        "private-import|ledger|identidad": 38
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ledger|monetizacion": {
+      "now": 2,
+      "from": {
+        "private-import|ledger|monetizacion": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ledger|plataforma": {
+      "now": 33,
+      "from": {
+        "private-import|ledger|plataforma": 33
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|monetizacion|colaboracion": {
+      "now": 1,
+      "from": {
+        "private-import|monetizacion|colaboracion": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|monetizacion|control-plane": {
+      "now": 3,
+      "from": {
+        "private-import|monetizacion|control-plane": 3
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|monetizacion|identidad": {
+      "now": 8,
+      "from": {
+        "private-import|monetizacion|identidad": 8
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|monetizacion|plataforma": {
+      "now": 2,
+      "from": {
+        "private-import|monetizacion|plataforma": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|plataforma|colaboracion": {
+      "now": 4,
+      "from": {
+        "private-import|plataforma|colaboracion": 4
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|plataforma|identidad": {
+      "now": 14,
+      "from": {
+        "private-import|plataforma|identidad": 14
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|plataforma|ledger": {
+      "now": 5,
+      "from": {
+        "private-import|plataforma|ledger": 5
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|presupuestos|identidad": {
+      "now": 1,
+      "from": {
+        "private-import|presupuestos|identidad": 1
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|presupuestos|ledger": {
+      "now": 9,
+      "from": {
+        "private-import|presupuestos|ledger": 9
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|rrhh|fiscal": {
+      "now": 3,
+      "from": {
+        "private-import|rrhh|fiscal": 3
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|rrhh|identidad": {
+      "now": 2,
+      "from": {
+        "private-import|rrhh|identidad": 2
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|rrhh|ledger": {
+      "now": 6,
+      "from": {
+        "private-import|rrhh|ledger": 6
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|rrhh|plataforma": {
+      "now": 6,
+      "from": {
+        "private-import|rrhh|plataforma": 6
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|tesoreria|identidad": {
+      "now": 6,
+      "from": {
+        "private-import|tesoreria|identidad": 6
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|tesoreria|ledger": {
+      "now": 23,
+      "from": {
+        "private-import|tesoreria|ledger": 23
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ventas|fiscal": {
+      "now": 31,
+      "from": {
+        "private-import|ventas|fiscal": 31
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ventas|identidad": {
+      "now": 31,
+      "from": {
+        "private-import|ventas|identidad": 31
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ventas|inventario": {
+      "now": 6,
+      "from": {
+        "private-import|ventas|inventario": 6
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ventas|ledger": {
+      "now": 23,
+      "from": {
+        "private-import|ventas|ledger": 23
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ventas|monetizacion": {
+      "now": 7,
+      "from": {
+        "private-import|ventas|monetizacion": 7
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ventas|plataforma": {
+      "now": 24,
+      "from": {
+        "private-import|ventas|plataforma": 24
+      },
+      "newlyMeasured": {}
+    },
+    "private-import|ventas|tesoreria": {
+      "now": 2,
+      "from": {
+        "private-import|ventas|tesoreria": 2
+      },
+      "newlyMeasured": {}
+    }
+  },
+  "byOldKey": {
+    "cross-module-transaction|activos-fijos|identidad": {
+      "before": 15,
+      "to": {
+        "cross-module-transaction|activos-fijos|identidad": 15
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|activos-fijos|ledger": {
+      "before": 19,
+      "to": {
+        "cross-module-transaction|activos-fijos|ledger": 19
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|colaboracion|identidad": {
+      "before": 2,
+      "to": {
+        "cross-module-transaction|colaboracion|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|colaboracion|plataforma": {
+      "before": 2,
+      "to": {
+        "cross-module-transaction|colaboracion|plataforma": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|compras|colaboracion": {
+      "before": 1,
+      "to": {
+        "cross-module-transaction|compras|colaboracion": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|compras|fiscal": {
+      "before": 1,
+      "to": {
+        "cross-module-transaction|compras|fiscal": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|compras|identidad": {
+      "before": 23,
+      "to": {
+        "cross-module-transaction|compras|identidad": 23
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|compras|inventario": {
+      "before": 9,
+      "to": {
+        "cross-module-transaction|compras|inventario": 9
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|compras|ledger": {
+      "before": 12,
+      "to": {
+        "cross-module-transaction|compras|ledger": 12
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|compras|monetizacion": {
+      "before": 1,
+      "to": {
+        "cross-module-transaction|compras|monetizacion": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|compras|ventas": {
+      "before": 1,
+      "to": {
+        "cross-module-transaction|compras|ventas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|fiscal|identidad": {
+      "before": 8,
+      "to": {
+        "cross-module-transaction|fiscal|identidad": 8
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|fiscal|ledger": {
+      "before": 2,
+      "to": {
+        "cross-module-transaction|fiscal|ledger": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|identidad|control-plane": {
+      "before": 6,
+      "to": {
+        "cross-module-transaction|identidad|control-plane": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|identidad|fiscal": {
+      "before": 2,
+      "to": {
+        "cross-module-transaction|identidad|fiscal": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|identidad|ledger": {
+      "before": 1,
+      "to": {
+        "cross-module-transaction|identidad|ledger": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|identidad|monetizacion": {
+      "before": 4,
+      "to": {
+        "cross-module-transaction|identidad|monetizacion": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|intercompania|identidad": {
+      "before": 1,
+      "to": {
+        "cross-module-transaction|intercompania|identidad": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|intercompania|ledger": {
+      "before": 4,
+      "to": {
+        "cross-module-transaction|intercompania|ledger": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|inventario|identidad": {
+      "before": 11,
+      "to": {
+        "cross-module-transaction|inventario|identidad": 11
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|inventario|ledger": {
+      "before": 3,
+      "to": {
+        "cross-module-transaction|inventario|ledger": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|lectura|identidad": {
+      "before": 2,
+      "to": {
+        "cross-module-transaction|lectura|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ledger|activos-fijos": {
+      "before": 1,
+      "to": {
+        "cross-module-transaction|ledger|activos-fijos": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ledger|colaboracion": {
+      "before": 2,
+      "to": {
+        "cross-module-transaction|ledger|colaboracion": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ledger|identidad": {
+      "before": 5,
+      "to": {
+        "cross-module-transaction|ledger|identidad": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ledger|monetizacion": {
+      "before": 1,
+      "to": {
+        "cross-module-transaction|ledger|monetizacion": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ledger|plataforma": {
+      "before": 7,
+      "to": {
+        "cross-module-transaction|ledger|plataforma": 7
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|plataforma|colaboracion": {
+      "before": 1,
+      "to": {
+        "cross-module-transaction|plataforma|colaboracion": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|plataforma|identidad": {
+      "before": 2,
+      "to": {
+        "cross-module-transaction|plataforma|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|plataforma|ledger": {
+      "before": 2,
+      "to": {
+        "cross-module-transaction|plataforma|ledger": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|rrhh|identidad": {
+      "before": 3,
+      "to": {
+        "cross-module-transaction|rrhh|identidad": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|rrhh|ledger": {
+      "before": 8,
+      "to": {
+        "cross-module-transaction|rrhh|ledger": 8
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|tesoreria|ledger": {
+      "before": 11,
+      "to": {
+        "cross-module-transaction|tesoreria|ledger": 11
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ventas|fiscal": {
+      "before": 43,
+      "to": {
+        "cross-module-transaction|ventas|fiscal": 43
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ventas|identidad": {
+      "before": 36,
+      "to": {
+        "cross-module-transaction|ventas|identidad": 36
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ventas|inventario": {
+      "before": 10,
+      "to": {
+        "cross-module-transaction|ventas|inventario": 10
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ventas|ledger": {
+      "before": 14,
+      "to": {
+        "cross-module-transaction|ventas|ledger": 14
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ventas|monetizacion": {
+      "before": 2,
+      "to": {
+        "cross-module-transaction|ventas|monetizacion": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "cross-module-transaction|ventas|plataforma": {
+      "before": 4,
+      "to": {
+        "cross-module-transaction|ventas|plataforma": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|audit": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|audit": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|chart-of-accounts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|chart-of-accounts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|chart-of-accounts → journal-entries": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|chart-of-accounts → journal-entries": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|chart-of-accounts → journal-entries → financial-reporting": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|chart-of-accounts → journal-entries → financial-reporting": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|fixed-assets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|fixed-assets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|journal-entries": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|journal-entries": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|journal-entries → chart-of-accounts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|journal-entries → chart-of-accounts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|journal-entries → dimensions → chart-of-accounts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|journal-entries → dimensions → chart-of-accounts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|journal-entries → financial-reporting": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|journal-entries → financial-reporting": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|journal-entries → financial-reporting → chart-of-accounts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|journal-entries → financial-reporting → chart-of-accounts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|accounting|organizations": {
+      "before": 1,
+      "to": {
+        "folder-cycle|accounting|organizations": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|audit|auth": {
+      "before": 1,
+      "to": {
+        "folder-cycle|audit|auth": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|audit|journal-entries": {
+      "before": 1,
+      "to": {
+        "folder-cycle|audit|journal-entries": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|audit|users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|audit|users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|audit|workflows": {
+      "before": 1,
+      "to": {
+        "folder-cycle|audit|workflows": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|i18n": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|i18n": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|organizations": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|organizations": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|organizations → roles": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|organizations → roles": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|organizations → roles → users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|organizations → roles → users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|organizations → users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|organizations → users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|organizations → users → roles": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|organizations → users → roles": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|payment": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|payment": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|roles": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|roles": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|roles → organizations": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|roles → organizations": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|roles → organizations → users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|roles → organizations → users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|roles → users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|roles → users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|roles → users → organizations": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|roles → users → organizations": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|saas": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|saas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|users → organizations": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|users → organizations": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|users → organizations → roles": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|users → organizations → roles": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|users → roles": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|users → roles": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|auth|users → roles → organizations": {
+      "before": 1,
+      "to": {
+        "folder-cycle|auth|users → roles → organizations": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|chart-of-accounts|journal-entries": {
+      "before": 1,
+      "to": {
+        "folder-cycle|chart-of-accounts|journal-entries": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|chart-of-accounts|journal-entries → dimensions": {
+      "before": 1,
+      "to": {
+        "folder-cycle|chart-of-accounts|journal-entries → dimensions": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|chart-of-accounts|journal-entries → financial-reporting": {
+      "before": 1,
+      "to": {
+        "folder-cycle|chart-of-accounts|journal-entries → financial-reporting": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|chart-of-accounts|localization": {
+      "before": 1,
+      "to": {
+        "folder-cycle|chart-of-accounts|localization": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|chart-of-accounts|organizations": {
+      "before": 1,
+      "to": {
+        "folder-cycle|chart-of-accounts|organizations": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|config → shared": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|config → shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|config → shared → contracts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|config → shared → contracts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|config → shared → contracts → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|config → shared → contracts → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|config → shared → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|config → shared → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → config → shared": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → config → shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → config → shared → contracts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → config → shared → contracts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → config → shared → contracts → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → config → shared → contracts → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → config → shared → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → config → shared → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → contracts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → contracts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → contracts → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → contracts → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → security → shared": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → security → shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → security → shared → contracts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → security → shared → contracts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → security → shared → contracts → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → security → shared → contracts → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → security → shared → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → security → shared → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → shared": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → shared → contracts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → shared → contracts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → shared → contracts → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → shared → contracts → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|currencies → shared → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|currencies → shared → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|security → shared": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|security → shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|security → shared → contracts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|security → shared → contracts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|security → shared → contracts → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|security → shared → contracts → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|security → shared → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|security → shared → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|shared": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|shared → contracts": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|shared → contracts": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|shared → contracts → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|shared → contracts → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|common|shared → markets": {
+      "before": 1,
+      "to": {
+        "folder-cycle|common|shared → markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|compliance|invoices": {
+      "before": 1,
+      "to": {
+        "folder-cycle|compliance|invoices": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|config|roles": {
+      "before": 1,
+      "to": {
+        "folder-cycle|config|roles": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|config|shared": {
+      "before": 1,
+      "to": {
+        "folder-cycle|config|shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|control-plane|organizations": {
+      "before": 1,
+      "to": {
+        "folder-cycle|control-plane|organizations": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|control-plane|saas": {
+      "before": 1,
+      "to": {
+        "folder-cycle|control-plane|saas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|customers|invoices": {
+      "before": 1,
+      "to": {
+        "folder-cycle|customers|invoices": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|einvoicing|invoices": {
+      "before": 1,
+      "to": {
+        "folder-cycle|einvoicing|invoices": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|einvoicing|localization": {
+      "before": 1,
+      "to": {
+        "folder-cycle|einvoicing|localization": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|einvoicing|pos": {
+      "before": 1,
+      "to": {
+        "folder-cycle|einvoicing|pos": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|inventory|supply-chain": {
+      "before": 1,
+      "to": {
+        "folder-cycle|inventory|supply-chain": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|invoices|localization": {
+      "before": 1,
+      "to": {
+        "folder-cycle|invoices|localization": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|localization|organizations": {
+      "before": 1,
+      "to": {
+        "folder-cycle|localization|organizations": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|localization|taxes": {
+      "before": 1,
+      "to": {
+        "folder-cycle|localization|taxes": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|mail|users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|mail|users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|organizations|roles": {
+      "before": 1,
+      "to": {
+        "folder-cycle|organizations|roles": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|organizations|roles → users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|organizations|roles → users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|organizations|saas": {
+      "before": 1,
+      "to": {
+        "folder-cycle|organizations|saas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|organizations|shared": {
+      "before": 1,
+      "to": {
+        "folder-cycle|organizations|shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|organizations|users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|organizations|users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|organizations|users → roles": {
+      "before": 1,
+      "to": {
+        "folder-cycle|organizations|users → roles": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|roles|users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|roles|users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|saas|users": {
+      "before": 1,
+      "to": {
+        "folder-cycle|saas|users": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-cycle|security|shared": {
+      "before": 1,
+      "to": {
+        "folder-cycle|security|shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-forbidden-dependency:spec|control-plane|saas": {
+      "before": 4,
+      "to": {
+        "folder-forbidden-dependency:spec|control-plane|saas": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-forbidden-dependency:spec|payment|saas": {
+      "before": 5,
+      "to": {
+        "folder-forbidden-dependency:spec|payment|saas": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-forbidden-dependency|control-plane|saas": {
+      "before": 8,
+      "to": {
+        "folder-forbidden-dependency|control-plane|saas": 8
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-forbidden-dependency|payment|saas": {
+      "before": 18,
+      "to": {
+        "folder-forbidden-dependency|payment|saas": 18
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-private-import:spec|payment|control-plane": {
+      "before": 3,
+      "to": {
+        "folder-private-import:spec|payment|control-plane": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "folder-private-import|payment|control-plane": {
+      "before": 2,
+      "to": {
+        "folder-private-import|payment|control-plane": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|colaboracion|ledger": {
+      "before": 6,
+      "to": {
+        "forbidden-dependency:spec|colaboracion|ledger": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|compras|ventas": {
+      "before": 1,
+      "to": {
+        "forbidden-dependency:spec|compras|ventas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|consolidacion|intercompania": {
+      "before": 1,
+      "to": {
+        "forbidden-dependency:spec|consolidacion|intercompania": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|control-plane|identidad": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency:spec|control-plane|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|control-plane|monetizacion": {
+      "before": 9,
+      "to": {
+        "forbidden-dependency:spec|control-plane|monetizacion": 9
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|fiscal|ventas": {
+      "before": 29,
+      "to": {
+        "forbidden-dependency:spec|fiscal|ventas": 29
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|identidad|control-plane": {
+      "before": 5,
+      "to": {
+        "forbidden-dependency:spec|identidad|control-plane": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|identidad|fiscal": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency:spec|identidad|fiscal": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|lectura|compras": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency:spec|lectura|compras": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|lectura|inventario": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency:spec|lectura|inventario": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|lectura|ledger": {
+      "before": 4,
+      "to": {
+        "forbidden-dependency:spec|lectura|ledger": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|lectura|ventas": {
+      "before": 7,
+      "to": {
+        "forbidden-dependency:spec|lectura|ventas": 7
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|ledger|activos-fijos": {
+      "before": 5,
+      "to": {
+        "forbidden-dependency:spec|ledger|activos-fijos": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|ledger|fiscal": {
+      "before": 1,
+      "to": {
+        "forbidden-dependency:spec|ledger|fiscal": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|monetizacion|identidad": {
+      "before": 3,
+      "to": {
+        "forbidden-dependency:spec|monetizacion|identidad": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|colaboracion": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency:spec|plataforma|colaboracion": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|identidad": {
+      "before": 6,
+      "to": {
+        "forbidden-dependency:spec|plataforma|identidad": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|ledger": {
+      "before": 13,
+      "to": {
+        "forbidden-dependency:spec|plataforma|ledger": 13
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|presupuestos": {
+      "before": 1,
+      "to": {
+        "forbidden-dependency:spec|plataforma|presupuestos": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|tesoreria": {
+      "before": 1,
+      "to": {
+        "forbidden-dependency:spec|plataforma|tesoreria": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency:spec|plataforma|ventas": {
+      "before": 1,
+      "to": {
+        "forbidden-dependency:spec|plataforma|ventas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|compras|ventas": {
+      "before": 1,
+      "to": {
+        "forbidden-dependency|compras|ventas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|consolidacion|control-plane": {
+      "before": 1,
+      "to": {
+        "forbidden-dependency|consolidacion|control-plane": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|consolidacion|intercompania": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency|consolidacion|intercompania": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|control-plane|identidad": {
+      "before": 16,
+      "to": {
+        "forbidden-dependency|control-plane|identidad": 16
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|control-plane|monetizacion": {
+      "before": 26,
+      "to": {
+        "forbidden-dependency|control-plane|monetizacion": 26
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|fiscal|ventas": {
+      "before": 36,
+      "to": {
+        "forbidden-dependency|fiscal|ventas": 36
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|identidad|control-plane": {
+      "before": 13,
+      "to": {
+        "forbidden-dependency|identidad|control-plane": 13
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|identidad|fiscal": {
+      "before": 6,
+      "to": {
+        "forbidden-dependency|identidad|fiscal": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|identidad|ledger": {
+      "before": 4,
+      "to": {
+        "forbidden-dependency|identidad|ledger": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|intercompania|control-plane": {
+      "before": 1,
+      "to": {
+        "forbidden-dependency|intercompania|control-plane": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|lectura|compras": {
+      "before": 5,
+      "to": {
+        "forbidden-dependency|lectura|compras": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|lectura|inventario": {
+      "before": 5,
+      "to": {
+        "forbidden-dependency|lectura|inventario": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|lectura|ledger": {
+      "before": 27,
+      "to": {
+        "forbidden-dependency|lectura|ledger": 27
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|lectura|presupuestos": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency|lectura|presupuestos": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|lectura|rrhh": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency|lectura|rrhh": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|lectura|tesoreria": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency|lectura|tesoreria": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|lectura|ventas": {
+      "before": 17,
+      "to": {
+        "forbidden-dependency|lectura|ventas": 17
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|ledger|activos-fijos": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency|ledger|activos-fijos": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|ledger|fiscal": {
+      "before": 1,
+      "to": {
+        "forbidden-dependency|ledger|fiscal": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|monetizacion|colaboracion": {
+      "before": 2,
+      "to": {
+        "forbidden-dependency|monetizacion|colaboracion": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|monetizacion|identidad": {
+      "before": 8,
+      "to": {
+        "forbidden-dependency|monetizacion|identidad": 8
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|plataforma|colaboracion": {
+      "before": 5,
+      "to": {
+        "forbidden-dependency|plataforma|colaboracion": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|plataforma|identidad": {
+      "before": 18,
+      "to": {
+        "forbidden-dependency:spec|plataforma|identidad": 2,
+        "forbidden-dependency|plataforma|identidad": 16
+      },
+      "noLongerMeasured": {}
+    },
+    "forbidden-dependency|plataforma|ledger": {
+      "before": 6,
+      "to": {
+        "forbidden-dependency|plataforma|ledger": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|compras|plataforma": {
+      "before": 1,
+      "to": {
+        "foreign-entity-registration|compras|plataforma": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|consolidacion|identidad": {
+      "before": 3,
+      "to": {
+        "foreign-entity-registration|consolidacion|identidad": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|consolidacion|intercompania": {
+      "before": 1,
+      "to": {
+        "foreign-entity-registration|consolidacion|intercompania": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|consolidacion|ledger": {
+      "before": 1,
+      "to": {
+        "foreign-entity-registration|consolidacion|ledger": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|control-plane|identidad": {
+      "before": 2,
+      "to": {
+        "foreign-entity-registration|control-plane|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|fiscal|identidad": {
+      "before": 3,
+      "to": {
+        "foreign-entity-registration|fiscal|identidad": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|fiscal|ventas": {
+      "before": 2,
+      "to": {
+        "foreign-entity-registration|fiscal|ventas": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|lectura|compras": {
+      "before": 2,
+      "to": {
+        "foreign-entity-registration|lectura|compras": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|lectura|identidad": {
+      "before": 4,
+      "to": {
+        "foreign-entity-registration|lectura|identidad": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|lectura|inventario": {
+      "before": 1,
+      "to": {
+        "foreign-entity-registration|lectura|inventario": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|lectura|ledger": {
+      "before": 2,
+      "to": {
+        "foreign-entity-registration|lectura|ledger": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|lectura|plataforma": {
+      "before": 1,
+      "to": {
+        "foreign-entity-registration|lectura|plataforma": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|lectura|presupuestos": {
+      "before": 1,
+      "to": {
+        "foreign-entity-registration|lectura|presupuestos": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|lectura|rrhh": {
+      "before": 1,
+      "to": {
+        "foreign-entity-registration|lectura|rrhh": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|lectura|ventas": {
+      "before": 6,
+      "to": {
+        "foreign-entity-registration|lectura|ventas": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|monetizacion|identidad": {
+      "before": 2,
+      "to": {
+        "foreign-entity-registration|monetizacion|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|plataforma|identidad": {
+      "before": 1,
+      "to": {
+        "foreign-entity-registration|plataforma|identidad": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|presupuestos|ledger": {
+      "before": 2,
+      "to": {
+        "foreign-entity-registration|presupuestos|ledger": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|ventas|fiscal": {
+      "before": 1,
+      "to": {
+        "foreign-entity-registration|ventas|fiscal": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "foreign-entity-registration|ventas|identidad": {
+      "before": 2,
+      "to": {
+        "foreign-entity-registration|ventas|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|activos-fijos|AuthModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|activos-fijos|AuthModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|activos-fijos|JournalEntriesModule": {
+      "before": 2,
+      "to": {
+        "forward-ref|activos-fijos|JournalEntriesModule": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|colaboracion|AuditModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|colaboracion|AuditModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|control-plane|AuditModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|control-plane|AuditModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|control-plane|AuthModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|control-plane|AuthModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|fiscal|AuthModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|fiscal|AuthModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|fiscal|ChartOfAccountsModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|fiscal|ChartOfAccountsModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|identidad|AuditModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|identidad|AuditModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|identidad|AuthModule": {
+      "before": 3,
+      "to": {
+        "forward-ref|identidad|AuthModule": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|identidad|OrganizationsModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|identidad|OrganizationsModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|identidad|PaymentModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|identidad|PaymentModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|identidad|UsersModule": {
+      "before": 2,
+      "to": {
+        "forward-ref|identidad|UsersModule": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|lectura|AccountingModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|lectura|AccountingModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|lectura|CurrenciesModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|lectura|CurrenciesModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|lectura|FinancialReportingModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|lectura|FinancialReportingModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|lectura|TreasuryModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|lectura|TreasuryModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|ledger|AuditModule": {
+      "before": 2,
+      "to": {
+        "forward-ref|ledger|AuditModule": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|ledger|AuthModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|ledger|AuthModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|ledger|ChartOfAccountsModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|ledger|ChartOfAccountsModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|ledger|JournalEntriesModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|ledger|JournalEntriesModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|ledger|WorkflowsModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|ledger|WorkflowsModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|rrhh|AccountingModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|rrhh|AccountingModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|rrhh|AuthModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|rrhh|AuthModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "forward-ref|rrhh|JournalEntriesModule": {
+      "before": 1,
+      "to": {
+        "forward-ref|rrhh|JournalEntriesModule": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|activos-fijos|ledger": {
+      "before": 1,
+      "to": {
+        "module-cycle|activos-fijos|ledger": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|colaboracion|plataforma": {
+      "before": 1,
+      "to": {
+        "module-cycle|colaboracion|plataforma": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|control-plane|identidad": {
+      "before": 1,
+      "to": {
+        "module-cycle|control-plane|identidad": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|control-plane|monetizacion": {
+      "before": 1,
+      "to": {
+        "module-cycle|control-plane|monetizacion": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|fiscal|identidad": {
+      "before": 1,
+      "to": {
+        "module-cycle|fiscal|identidad": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|fiscal|ledger": {
+      "before": 1,
+      "to": {
+        "module-cycle|fiscal|ledger": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|fiscal|ventas": {
+      "before": 1,
+      "to": {
+        "module-cycle|fiscal|ventas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|identidad|ledger": {
+      "before": 1,
+      "to": {
+        "module-cycle|identidad|ledger": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|identidad|monetizacion": {
+      "before": 1,
+      "to": {
+        "module-cycle|identidad|monetizacion": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|identidad|plataforma": {
+      "before": 1,
+      "to": {
+        "module-cycle|identidad|plataforma": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "module-cycle|ledger|plataforma": {
+      "before": 1,
+      "to": {
+        "module-cycle|ledger|plataforma": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "platform-layer:spec|audit|currencies": {
+      "before": 2,
+      "to": {
+        "platform-layer:spec|audit|currencies": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "platform-layer:spec|security|shared": {
+      "before": 1,
+      "to": {
+        "platform-layer:spec|security|shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "platform-layer|common|currencies": {
+      "before": 1,
+      "to": {
+        "platform-layer|common|currencies": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "platform-layer|common|markets": {
+      "before": 1,
+      "to": {
+        "platform-layer|common|markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "platform-layer|common|security": {
+      "before": 1,
+      "to": {
+        "platform-layer|common|security": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "platform-layer|common|shared": {
+      "before": 2,
+      "to": {
+        "platform-layer|common|shared": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "platform-layer|config|shared": {
+      "before": 1,
+      "to": {
+        "platform-layer|config|shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "platform-layer|contracts|markets": {
+      "before": 1,
+      "to": {
+        "platform-layer|contracts|markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "platform-layer|security|shared": {
+      "before": 1,
+      "to": {
+        "platform-layer|security|shared": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "platform-layer|shared|markets": {
+      "before": 1,
+      "to": {
+        "platform-layer|shared|markets": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|activos-fijos|identidad": {
+      "before": 2,
+      "to": {
+        "private-import:spec|activos-fijos|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|activos-fijos|ledger": {
+      "before": 87,
+      "to": {
+        "private-import:spec|activos-fijos|ledger": 87
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|activos-fijos|plataforma": {
+      "before": 2,
+      "to": {
+        "private-import:spec|activos-fijos|plataforma": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|colaboracion|identidad": {
+      "before": 1,
+      "to": {
+        "private-import:spec|colaboracion|identidad": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|colaboracion|ledger": {
+      "before": 6,
+      "to": {
+        "private-import:spec|colaboracion|ledger": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|colaboracion|plataforma": {
+      "before": 5,
+      "to": {
+        "private-import:spec|colaboracion|plataforma": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|compras|identidad": {
+      "before": 5,
+      "to": {
+        "private-import:spec|compras|identidad": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|compras|ledger": {
+      "before": 11,
+      "to": {
+        "private-import:spec|compras|ledger": 11
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|compras|plataforma": {
+      "before": 4,
+      "to": {
+        "private-import:spec|compras|plataforma": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|compras|tesoreria": {
+      "before": 1,
+      "to": {
+        "private-import:spec|compras|tesoreria": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|compras|ventas": {
+      "before": 1,
+      "to": {
+        "private-import:spec|compras|ventas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|consolidacion|identidad": {
+      "before": 4,
+      "to": {
+        "private-import:spec|consolidacion|identidad": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|consolidacion|intercompania": {
+      "before": 1,
+      "to": {
+        "private-import:spec|consolidacion|intercompania": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|consolidacion|ledger": {
+      "before": 12,
+      "to": {
+        "private-import:spec|consolidacion|ledger": 12
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|consolidacion|plataforma": {
+      "before": 3,
+      "to": {
+        "private-import:spec|consolidacion|plataforma": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|control-plane|identidad": {
+      "before": 2,
+      "to": {
+        "private-import:spec|control-plane|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|control-plane|monetizacion": {
+      "before": 9,
+      "to": {
+        "private-import:spec|control-plane|monetizacion": 9
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|fiscal|identidad": {
+      "before": 11,
+      "to": {
+        "private-import:spec|fiscal|identidad": 11
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|fiscal|ledger": {
+      "before": 12,
+      "to": {
+        "private-import:spec|fiscal|ledger": 12
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|fiscal|plataforma": {
+      "before": 5,
+      "to": {
+        "private-import:spec|fiscal|plataforma": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|fiscal|ventas": {
+      "before": 29,
+      "to": {
+        "private-import:spec|fiscal|ventas": 29
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|identidad|control-plane": {
+      "before": 5,
+      "to": {
+        "private-import:spec|identidad|control-plane": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|identidad|fiscal": {
+      "before": 2,
+      "to": {
+        "private-import:spec|identidad|fiscal": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|identidad|monetizacion": {
+      "before": 1,
+      "to": {
+        "private-import:spec|identidad|monetizacion": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|identidad|plataforma": {
+      "before": 14,
+      "to": {
+        "private-import:spec|identidad|plataforma": 14
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|integracion-de-datos|plataforma": {
+      "before": 1,
+      "to": {
+        "private-import:spec|integracion-de-datos|plataforma": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|inteligencia|plataforma": {
+      "before": 1,
+      "to": {
+        "private-import:spec|inteligencia|plataforma": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|intercompania|ledger": {
+      "before": 1,
+      "to": {
+        "private-import:spec|intercompania|ledger": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|inventario|identidad": {
+      "before": 3,
+      "to": {
+        "private-import:spec|inventario|identidad": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|inventario|ledger": {
+      "before": 13,
+      "to": {
+        "private-import:spec|inventario|ledger": 13
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|inventario|plataforma": {
+      "before": 3,
+      "to": {
+        "private-import:spec|inventario|plataforma": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|lectura|compras": {
+      "before": 2,
+      "to": {
+        "private-import:spec|lectura|compras": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|lectura|identidad": {
+      "before": 5,
+      "to": {
+        "private-import:spec|lectura|identidad": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|lectura|inventario": {
+      "before": 2,
+      "to": {
+        "private-import:spec|lectura|inventario": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|lectura|ledger": {
+      "before": 4,
+      "to": {
+        "private-import:spec|lectura|ledger": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|lectura|plataforma": {
+      "before": 1,
+      "to": {
+        "private-import:spec|lectura|plataforma": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|lectura|ventas": {
+      "before": 7,
+      "to": {
+        "private-import:spec|lectura|ventas": 7
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|ledger|activos-fijos": {
+      "before": 5,
+      "to": {
+        "private-import:spec|ledger|activos-fijos": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|ledger|fiscal": {
+      "before": 1,
+      "to": {
+        "private-import:spec|ledger|fiscal": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|ledger|identidad": {
+      "before": 21,
+      "to": {
+        "private-import:spec|ledger|identidad": 21
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|ledger|plataforma": {
+      "before": 27,
+      "to": {
+        "private-import:spec|ledger|plataforma": 27
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|monetizacion|control-plane": {
+      "before": 4,
+      "to": {
+        "private-import:spec|monetizacion|control-plane": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|monetizacion|identidad": {
+      "before": 3,
+      "to": {
+        "private-import:spec|monetizacion|identidad": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|plataforma|colaboracion": {
+      "before": 2,
+      "to": {
+        "private-import:spec|plataforma|colaboracion": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|plataforma|identidad": {
+      "before": 6,
+      "to": {
+        "private-import:spec|plataforma|identidad": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|plataforma|ledger": {
+      "before": 13,
+      "to": {
+        "private-import:spec|plataforma|ledger": 13
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|plataforma|presupuestos": {
+      "before": 1,
+      "to": {
+        "private-import:spec|plataforma|presupuestos": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|plataforma|tesoreria": {
+      "before": 1,
+      "to": {
+        "private-import:spec|plataforma|tesoreria": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|plataforma|ventas": {
+      "before": 1,
+      "to": {
+        "private-import:spec|plataforma|ventas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|presupuestos|identidad": {
+      "before": 2,
+      "to": {
+        "private-import:spec|presupuestos|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|presupuestos|ledger": {
+      "before": 11,
+      "to": {
+        "private-import:spec|presupuestos|ledger": 11
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|presupuestos|plataforma": {
+      "before": 2,
+      "to": {
+        "private-import:spec|presupuestos|plataforma": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|rrhh|plataforma": {
+      "before": 2,
+      "to": {
+        "private-import:spec|rrhh|plataforma": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|tesoreria|identidad": {
+      "before": 3,
+      "to": {
+        "private-import:spec|tesoreria|identidad": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|tesoreria|ledger": {
+      "before": 24,
+      "to": {
+        "private-import:spec|tesoreria|ledger": 24
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|tesoreria|plataforma": {
+      "before": 8,
+      "to": {
+        "private-import:spec|tesoreria|plataforma": 8
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|ventas|fiscal": {
+      "before": 12,
+      "to": {
+        "private-import:spec|ventas|fiscal": 12
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|ventas|identidad": {
+      "before": 4,
+      "to": {
+        "private-import:spec|ventas|identidad": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|ventas|ledger": {
+      "before": 12,
+      "to": {
+        "private-import:spec|ventas|ledger": 12
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|ventas|plataforma": {
+      "before": 5,
+      "to": {
+        "private-import:spec|ventas|plataforma": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import:spec|ventas|tesoreria": {
+      "before": 1,
+      "to": {
+        "private-import:spec|ventas|tesoreria": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|activos-fijos|identidad": {
+      "before": 1,
+      "to": {
+        "private-import|activos-fijos|identidad": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|activos-fijos|ledger": {
+      "before": 28,
+      "to": {
+        "private-import|activos-fijos|ledger": 28
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|colaboracion|identidad": {
+      "before": 4,
+      "to": {
+        "private-import|colaboracion|identidad": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|colaboracion|plataforma": {
+      "before": 5,
+      "to": {
+        "private-import|colaboracion|plataforma": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|compras|colaboracion": {
+      "before": 4,
+      "to": {
+        "private-import|compras|colaboracion": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|compras|fiscal": {
+      "before": 2,
+      "to": {
+        "private-import|compras|fiscal": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|compras|identidad": {
+      "before": 7,
+      "to": {
+        "private-import|compras|identidad": 7
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|compras|inventario": {
+      "before": 2,
+      "to": {
+        "private-import|compras|inventario": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|compras|ledger": {
+      "before": 18,
+      "to": {
+        "private-import|compras|ledger": 18
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|compras|monetizacion": {
+      "before": 2,
+      "to": {
+        "private-import|compras|monetizacion": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|compras|plataforma": {
+      "before": 8,
+      "to": {
+        "private-import|compras|plataforma": 8
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|compras|tesoreria": {
+      "before": 2,
+      "to": {
+        "private-import|compras|tesoreria": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|compras|ventas": {
+      "before": 1,
+      "to": {
+        "private-import|compras|ventas": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|consolidacion|identidad": {
+      "before": 8,
+      "to": {
+        "private-import|consolidacion|identidad": 8
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|consolidacion|intercompania": {
+      "before": 2,
+      "to": {
+        "private-import|consolidacion|intercompania": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|consolidacion|ledger": {
+      "before": 5,
+      "to": {
+        "private-import|consolidacion|ledger": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|consolidacion|monetizacion": {
+      "before": 1,
+      "to": {
+        "private-import|consolidacion|monetizacion": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|control-plane|identidad": {
+      "before": 13,
+      "to": {
+        "private-import|control-plane|identidad": 13
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|control-plane|monetizacion": {
+      "before": 26,
+      "to": {
+        "private-import|control-plane|monetizacion": 26
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|control-plane|plataforma": {
+      "before": 4,
+      "to": {
+        "private-import|control-plane|plataforma": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|extensiones|identidad": {
+      "before": 2,
+      "to": {
+        "private-import|extensiones|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|fiscal|identidad": {
+      "before": 30,
+      "to": {
+        "private-import|fiscal|identidad": 30
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|fiscal|ledger": {
+      "before": 9,
+      "to": {
+        "private-import|fiscal|ledger": 9
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|fiscal|plataforma": {
+      "before": 11,
+      "to": {
+        "private-import|fiscal|plataforma": 11
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|fiscal|ventas": {
+      "before": 36,
+      "to": {
+        "private-import|fiscal|ventas": 36
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|identidad|control-plane": {
+      "before": 9,
+      "to": {
+        "private-import|identidad|control-plane": 9
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|identidad|fiscal": {
+      "before": 4,
+      "to": {
+        "private-import|identidad|fiscal": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|identidad|ledger": {
+      "before": 3,
+      "to": {
+        "private-import|identidad|ledger": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|identidad|monetizacion": {
+      "before": 27,
+      "to": {
+        "private-import|identidad|monetizacion": 27
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|identidad|plataforma": {
+      "before": 50,
+      "to": {
+        "private-import|identidad|plataforma": 50
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|integracion-de-datos|plataforma": {
+      "before": 3,
+      "to": {
+        "private-import|integracion-de-datos|plataforma": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|intercompania|identidad": {
+      "before": 4,
+      "to": {
+        "private-import|intercompania|identidad": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|intercompania|ledger": {
+      "before": 7,
+      "to": {
+        "private-import|intercompania|ledger": 7
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|inventario|identidad": {
+      "before": 3,
+      "to": {
+        "private-import|inventario|identidad": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|inventario|ledger": {
+      "before": 7,
+      "to": {
+        "private-import|inventario|ledger": 7
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|inventario|plataforma": {
+      "before": 2,
+      "to": {
+        "private-import|inventario|plataforma": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|lectura|compras": {
+      "before": 5,
+      "to": {
+        "private-import|lectura|compras": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|lectura|identidad": {
+      "before": 16,
+      "to": {
+        "private-import|lectura|identidad": 16
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|lectura|inventario": {
+      "before": 4,
+      "to": {
+        "private-import|lectura|inventario": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|lectura|ledger": {
+      "before": 22,
+      "to": {
+        "private-import|lectura|ledger": 22
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|lectura|plataforma": {
+      "before": 4,
+      "to": {
+        "private-import|lectura|plataforma": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|lectura|presupuestos": {
+      "before": 2,
+      "to": {
+        "private-import|lectura|presupuestos": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|lectura|rrhh": {
+      "before": 2,
+      "to": {
+        "private-import|lectura|rrhh": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|lectura|tesoreria": {
+      "before": 1,
+      "to": {
+        "private-import|lectura|tesoreria": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|lectura|ventas": {
+      "before": 15,
+      "to": {
+        "private-import|lectura|ventas": 15
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ledger|activos-fijos": {
+      "before": 1,
+      "to": {
+        "private-import|ledger|activos-fijos": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ledger|colaboracion": {
+      "before": 5,
+      "to": {
+        "private-import|ledger|colaboracion": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ledger|fiscal": {
+      "before": 1,
+      "to": {
+        "private-import|ledger|fiscal": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ledger|identidad": {
+      "before": 38,
+      "to": {
+        "private-import|ledger|identidad": 38
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ledger|monetizacion": {
+      "before": 2,
+      "to": {
+        "private-import|ledger|monetizacion": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ledger|plataforma": {
+      "before": 33,
+      "to": {
+        "private-import|ledger|plataforma": 33
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|monetizacion|colaboracion": {
+      "before": 1,
+      "to": {
+        "private-import|monetizacion|colaboracion": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|monetizacion|control-plane": {
+      "before": 3,
+      "to": {
+        "private-import|monetizacion|control-plane": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|monetizacion|identidad": {
+      "before": 8,
+      "to": {
+        "private-import|monetizacion|identidad": 8
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|monetizacion|plataforma": {
+      "before": 2,
+      "to": {
+        "private-import|monetizacion|plataforma": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|plataforma|colaboracion": {
+      "before": 4,
+      "to": {
+        "private-import|plataforma|colaboracion": 4
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|plataforma|identidad": {
+      "before": 16,
+      "to": {
+        "private-import:spec|plataforma|identidad": 2,
+        "private-import|plataforma|identidad": 14
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|plataforma|ledger": {
+      "before": 5,
+      "to": {
+        "private-import|plataforma|ledger": 5
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|presupuestos|identidad": {
+      "before": 1,
+      "to": {
+        "private-import|presupuestos|identidad": 1
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|presupuestos|ledger": {
+      "before": 9,
+      "to": {
+        "private-import|presupuestos|ledger": 9
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|rrhh|fiscal": {
+      "before": 3,
+      "to": {
+        "private-import|rrhh|fiscal": 3
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|rrhh|identidad": {
+      "before": 2,
+      "to": {
+        "private-import|rrhh|identidad": 2
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|rrhh|ledger": {
+      "before": 6,
+      "to": {
+        "private-import|rrhh|ledger": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|rrhh|plataforma": {
+      "before": 6,
+      "to": {
+        "private-import|rrhh|plataforma": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|tesoreria|identidad": {
+      "before": 6,
+      "to": {
+        "private-import|tesoreria|identidad": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|tesoreria|ledger": {
+      "before": 23,
+      "to": {
+        "private-import|tesoreria|ledger": 23
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ventas|fiscal": {
+      "before": 31,
+      "to": {
+        "private-import|ventas|fiscal": 31
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ventas|identidad": {
+      "before": 31,
+      "to": {
+        "private-import|ventas|identidad": 31
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ventas|inventario": {
+      "before": 6,
+      "to": {
+        "private-import|ventas|inventario": 6
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ventas|ledger": {
+      "before": 23,
+      "to": {
+        "private-import|ventas|ledger": 23
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ventas|monetizacion": {
+      "before": 7,
+      "to": {
+        "private-import|ventas|monetizacion": 7
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ventas|plataforma": {
+      "before": 24,
+      "to": {
+        "private-import|ventas|plataforma": 24
+      },
+      "noLongerMeasured": {}
+    },
+    "private-import|ventas|tesoreria": {
+      "before": 2,
+      "to": {
+        "private-import|ventas|tesoreria": 2
+      },
+      "noLongerMeasured": {}
+    }
+  },
+  "newlyMeasured": [],
+  "noLongerMeasured": []
+}

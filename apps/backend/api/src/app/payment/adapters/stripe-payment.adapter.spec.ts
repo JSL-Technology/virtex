@@ -7,6 +7,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import type Stripe from 'stripe';
 import { StripePaymentAdapter } from './stripe-payment.adapter';
 import { STRIPE_CLIENT } from '../stripe/stripe.provider';
+import { StripeOrphanedSubscriptions } from '../stripe/orphaned-subscriptions';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { SaasService } from '../../saas/saas.service';
 import { BillingStateService } from '../billing-state.service';
@@ -138,12 +139,15 @@ describe('StripePaymentAdapter', () => {
       return parentOf[id] ? [parentOf[id]] : [];
     }),
   };
+  const orphanedSubscriptions = { void: jest.fn() };
   const dataSource = {
     transaction: jest.fn(async (cb: (m: unknown) => unknown) => {
       const result = await cb(manager);
       order.push('commit');
       return result;
     }),
+    /** Outside a transaction: whether an earlier delivery claimed the event. */
+    query: jest.fn(async (_sql: string, [id]: [string]) => (claimedEvents.has(id) ? [{ exists: 1 }] : [])),
   };
 
   const subscription = (over: Partial<Stripe.Subscription> & { prices?: string[] } = {}) => {
@@ -171,6 +175,7 @@ describe('StripePaymentAdapter', () => {
       providers: [
         StripePaymentAdapter,
         BillingStateService,
+        { provide: StripeOrphanedSubscriptions, useValue: orphanedSubscriptions },
         { provide: SubscriptionsService, useValue: subscriptions },
         { provide: STRIPE_CLIENT, useValue: stripe },
         { provide: getRepositoryToken(Organization), useValue: organizationRepository },
@@ -243,6 +248,58 @@ describe('StripePaymentAdapter', () => {
       expect(manager.query.mock.calls[0][0]).toMatch(/INSERT INTO "payment_webhook_events".*ON CONFLICT \("id"\) DO NOTHING/);
       expect(subscriptions.subscriptionBilledBy.mock.invocationCallOrder[0]).toBeGreaterThan(manager.query.mock.invocationCallOrder[0]);
     });
+  });
+
+  describe('a signup paid before its account exists', () => {
+    const signup = (id: string) => ({
+      id,
+      type: 'checkout.session.completed',
+      data: { object: { id: 'cs_1', customer: 'cus_1', subscription: 'sub_1', metadata: { pendingRegistrationId: 'pending-1' } } },
+    });
+
+    beforeEach(() => {
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription());
+      eventEmitter.emitAsync.mockImplementation(async () => void order.push('signup'));
+    });
+
+    it('is completed before the event is claimed, outside any transaction', async () => {
+      await expect(signedEvent(signup('evt_signup') as never)).resolves.toMatchObject({ processed: true });
+
+      expect(eventEmitter.emitAsync).toHaveBeenCalledWith(
+        'registration.payment_completed',
+        expect.objectContaining({ pendingRegistrationId: 'pending-1', subscription: expect.objectContaining({ customerId: 'cus_1', subscriptionId: 'sub_1' }) }),
+      );
+      // What the signup records of a failure must survive whatever this transaction does.
+      expect(order).toEqual(['signup', 'commit']);
+      expect(claimedEvents).toContain('evt_signup');
+      // It names no organization of ours, and that is not a fault to report on this path.
+      expect(subscriptions.recordProviderState).not.toHaveBeenCalled();
+    });
+
+    it('leaves the event unclaimed while the signup is not settled, so Stripe delivers it again', async () => {
+      eventEmitter.emitAsync.mockRejectedValue(new Error('deadlock detected'));
+
+      await expect(signedEvent(signup('evt_retry') as never)).rejects.toThrow('deadlock detected');
+
+      expect(claimedEvents).not.toContain('evt_retry');
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('asks for nothing again once the event is claimed', async () => {
+      claimedEvents.add('evt_signup');
+
+      await expect(signedEvent(signup('evt_signup') as never)).resolves.toMatchObject({ processed: true });
+
+      expect(eventEmitter.emitAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  it('undoes a charge without an account through its own use case, and passes on whether it is done', async () => {
+    orphanedSubscriptions.void.mockResolvedValue(false);
+
+    await expect(adapter.voidOrphanedSubscription('sub_1', 'no such plan')).resolves.toBe(false);
+
+    expect(orphanedSubscriptions.void).toHaveBeenCalledWith('sub_1', 'no such plan');
   });
 
   describe('a plan changed at Stripe reaches the product', () => {
@@ -641,88 +698,6 @@ describe('StripePaymentAdapter', () => {
       const opened = held.get(enabled.get('org-new') as string) as HeldSubscription;
       expect(opened).toMatchObject({ externalSubscriptionId: 'sub_first', externalCustomerId: 'cus_1', status: 'active', planId: starter.id });
       expect(order).toEqual(['commit', 'invalidate:org-new']);
-    });
-  });
-
-  describe('compensating a charge whose account could not be created', () => {
-    it('cancels first and refunds second', async () => {
-      const steps: string[] = [];
-      stripe.subscriptions.cancel.mockImplementation(async () => void steps.push('cancel'));
-      stripe.invoices.list.mockResolvedValue({
-        data: [{ amount_paid: 4900, payment_intent: 'pi_1' }],
-      });
-      stripe.refunds.create.mockImplementation(async () => void steps.push('refund'));
-
-      await adapter.voidOrphanedSubscription('sub_1', 'materialisation failed');
-
-      // Stopping the recurring charge is the part that must not be missed; a refund can be issued
-      // by hand later, whereas an uncancelled subscription bills a stranger every month.
-      expect(steps).toEqual(['cancel', 'refund']);
-    });
-
-    it('never throws — it runs inside a failure path already', async () => {
-      stripe.subscriptions.cancel.mockRejectedValue(new Error('Stripe is down'));
-
-      await expect(
-        adapter.voidOrphanedSubscription('sub_1', 'materialisation failed'),
-      ).resolves.toBeUndefined();
-    });
-
-    it('does not attempt a refund when the cancellation failed', async () => {
-      stripe.subscriptions.cancel.mockRejectedValue(new Error('Stripe is down'));
-
-      await adapter.voidOrphanedSubscription('sub_1', 'reason');
-
-      expect(stripe.refunds.create).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('reading Stripe objects across API versions', () => {
-    /**
-     * `current_period_end` lived on the subscription root through the 2025-01 API and moved onto
-     * each item afterwards. Reading only the root yields `undefined`, and `new Date(undefined *
-     * 1000)` is an Invalid Date that TypeORM writes happily — so the renewal date silently became
-     * null and every period calculation downstream drifted.
-     */
-    it('reads the period end from the subscription root', () => {
-      const periodEnd = (adapter as never as {
-        periodEndOf: (s: unknown) => Date | null;
-      }).periodEndOf({ current_period_end: 1_700_000_000 });
-
-      expect(periodEnd).toEqual(new Date(1_700_000_000 * 1000));
-    });
-
-    it('reads the period end from the items when the root has none', () => {
-      const periodEnd = (adapter as never as {
-        periodEndOf: (s: unknown) => Date | null;
-      }).periodEndOf({
-        items: { data: [{ current_period_end: 1_700_000_000 }, { current_period_end: 1_800_000_000 }] },
-      });
-
-      // The latest wins: a subscription with several items renews when its last item does.
-      expect(periodEnd).toEqual(new Date(1_800_000_000 * 1000));
-    });
-
-    it('returns null rather than an Invalid Date when neither shape carries one', () => {
-      const periodEnd = (adapter as never as {
-        periodEndOf: (s: unknown) => Date | null;
-      }).periodEndOf({ items: { data: [] } });
-
-      expect(periodEnd).toBeNull();
-    });
-
-    it.each([
-      [{ subscription: 'sub_1' }, 'sub_1'],
-      [{ subscription: { id: 'sub_2' } }, 'sub_2'],
-      [{ parent: { subscription_details: { subscription: 'sub_3' } } }, 'sub_3'],
-      [{ parent: { subscription_details: { subscription: { id: 'sub_4' } } } }, 'sub_4'],
-      [{}, null],
-    ])('finds the subscription id in %j', (invoice, expected) => {
-      const found = (adapter as never as {
-        subscriptionIdOf: (i: unknown) => string | null;
-      }).subscriptionIdOf(invoice);
-
-      expect(found).toBe(expected);
     });
   });
 });

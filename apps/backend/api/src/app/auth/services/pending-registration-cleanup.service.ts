@@ -2,7 +2,7 @@ import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, Repository } from 'typeorm';
+import { IsNull, LessThan, Repository } from 'typeorm';
 import {
   PendingRegistration,
   PendingRegistrationStatus,
@@ -77,9 +77,9 @@ export class PendingRegistrationCleanupService {
     }
 
     // Paid signups that could not be materialised are never swept — they are somebody's money.
-    // Surfacing the backlog is how it stops being invisible.
+    // Surfacing the backlog is how it stops being invisible: the ones whose charge is still held.
     const stranded = await this.repository.count({
-      where: { status: PendingRegistrationStatus.FAILED },
+      where: { status: PendingRegistrationStatus.FAILED, chargeUndoneAt: IsNull() },
     });
     if (stranded > 0) {
       this.logger.warn(

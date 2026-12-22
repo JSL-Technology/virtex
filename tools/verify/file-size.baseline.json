@@ -1,0 +1,440 @@
+{
+  "generatedFrom": "tools/verify/file-size.mjs",
+  "limit": 600,
+  "files": 70,
+  "total": 66914,
+  "counts": {
+    "apps/ai-engine/src/virtex_ai_engine/anomalies/detectors.py": 1007,
+    "apps/backend/api/src/app/accounting/inflation-adjustment.service.ts": 808,
+    "apps/backend/api/src/app/accounts-payable/accounts-payable.service.ts": 2230,
+    "apps/backend/api/src/app/accounts-payable/bill-capture.service.ts": 619,
+    "apps/backend/api/src/app/ai/copilot/copilot.service.ts": 859,
+    "apps/backend/api/src/app/ai/gateway/ai-gateway.service.ts": 699,
+    "apps/backend/api/src/app/auth/auth.service.ts": 878,
+    "apps/backend/api/src/app/auth/services/registration.service.ts": 909,
+    "apps/backend/api/src/app/auth/services/session.service.ts": 968,
+    "apps/backend/api/src/app/chart-of-accounts/chart-of-accounts.service.ts": 1064,
+    "apps/backend/api/src/app/collections/collections.service.ts": 613,
+    "apps/backend/api/src/app/compliance/returns/return-dataset.ts": 775,
+    "apps/backend/api/src/app/config/env.validation.ts": 703,
+    "apps/backend/api/src/app/consolidation/consolidation.service.ts": 1244,
+    "apps/backend/api/src/app/customers/customer-payments.service.ts": 941,
+    "apps/backend/api/src/app/data-transfer/data-transfer.service.ts": 683,
+    "apps/backend/api/src/app/einvoicing/regimes/do/dgii.adapter.ts": 1077,
+    "apps/backend/api/src/app/einvoicing/regimes/do/ecf-xml-builder.service.ts": 1054,
+    "apps/backend/api/src/app/einvoicing/services/fiscal-contingency.service.ts": 611,
+    "apps/backend/api/src/app/einvoicing/services/fiscal-submission.service.ts": 1371,
+    "apps/backend/api/src/app/financial-reporting/financial-reporting.service.ts": 1003,
+    "apps/backend/api/src/app/fixed-assets/capitalization.service.ts": 1161,
+    "apps/backend/api/src/app/fixed-assets/depreciation.service.ts": 964,
+    "apps/backend/api/src/app/fixed-assets/dto/fixed-asset.dto.ts": 771,
+    "apps/backend/api/src/app/fixed-assets/fixed-asset-events.service.ts": 1552,
+    "apps/backend/api/src/app/fixed-assets/fixed-assets.service.ts": 962,
+    "apps/backend/api/src/app/fixed-assets/tax-book.service.ts": 678,
+    "apps/backend/api/src/app/inventory/inventory-adjustments.service.ts": 630,
+    "apps/backend/api/src/app/invoices/entities/invoice.entity.ts": 644,
+    "apps/backend/api/src/app/invoices/invoices.service.ts": 2937,
+    "apps/backend/api/src/app/invoices/services/invoice-renderer.service.ts": 616,
+    "apps/backend/api/src/app/journal-entries/journal-entries.service.ts": 1691,
+    "apps/backend/api/src/app/journal-entries/services/journal-query.service.ts": 734,
+    "apps/backend/api/src/app/localization/services/localization.service.ts": 606,
+    "apps/backend/api/src/app/markets/do/returns/itbis-it1.ts": 668,
+    "apps/backend/api/src/app/payment/adapters/stripe-payment.adapter.ts": 940,
+    "apps/backend/api/src/app/payroll/services/payroll-run.service.ts": 901,
+    "apps/backend/api/src/app/pos/pos.service.ts": 944,
+    "apps/backend/api/src/app/procurement/purchase-orders.service.ts": 720,
+    "apps/backend/api/src/app/reconciliation/reconciliation.service.ts": 2020,
+    "apps/backend/api/src/app/relationship-map/document-flow.service.ts": 633,
+    "apps/backend/api/src/app/saas/saas.service.ts": 798,
+    "apps/backend/api/src/app/treasury/treasury.service.ts": 809,
+    "apps/backend/api/src/app/users/users.service.ts": 1244,
+    "apps/backend/api/src/app/workflow-engine/validation/workflow-graph.validator.ts": 703,
+    "apps/backend/api/src/app/workflow-engine/workflow-engine.service.ts": 781,
+    "apps/core/client-web/src/app/core/modules/manifests/contabilidad.manifest.ts": 734,
+    "apps/core/client-web/src/app/core/services/auth.ts": 1226,
+    "apps/core/client-web/src/app/core/tabs/tab-state.service.ts": 804,
+    "apps/core/client-web/src/app/features/accounting/data/fixed-assets.service.ts": 865,
+    "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset-form.page.ts": 617,
+    "apps/core/client-web/src/app/features/accounts-payable/form/form.page.ts": 992,
+    "apps/core/client-web/src/app/features/inventory/adjustments/adjustment-form.page.ts": 767,
+    "apps/core/client-web/src/app/features/invoices/detail/detail.page.html": 679,
+    "apps/core/client-web/src/app/features/invoices/detail/detail.page.ts": 1183,
+    "apps/core/client-web/src/app/features/invoices/new/new.page.scss": 871,
+    "apps/core/client-web/src/app/features/invoices/new/new.page.ts": 1189,
+    "apps/core/client-web/src/app/features/relationship-map/relationship-map.page.scss": 893,
+    "apps/core/client-web/src/app/features/settings/components/security-settings/security-settings.component.scss": 961,
+    "apps/core/client-web/src/app/features/settings/user-management/user-management.page.ts": 619,
+    "apps/core/client-web/src/app/features/workflow/designer/designer-store.ts": 613,
+    "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.scss": 699,
+    "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts": 1395,
+    "apps/core/client-web/src/app/layout/main/main.layout.scss": 1675,
+    "apps/core/client-web/src/app/layout/main/main.layout.ts": 665,
+    "apps/core/client-web/src/app/shared/components/date/date-range.component.ts": 1102,
+    "apps/core/client-web/src/app/shared/components/select/select.component.ts": 748,
+    "apps/core/client-web/src/assets/styles/design-system/_mixins.scss": 844,
+    "apps/pos/src/app/state/till.store.ts": 922,
+    "libs/shared/ui-i18n/src/lib/format.service.ts": 628
+  },
+  "history": [
+    {
+      "date": "2026-12-22",
+      "reason": "ADR-0045 §4: primera medición de oversized-file",
+      "total": {
+        "before": 0,
+        "now": 67135
+      },
+      "raised": [
+        {
+          "key": "apps/ai-engine/src/virtex_ai_engine/anomalies/detectors.py",
+          "before": 0,
+          "now": 1007
+        },
+        {
+          "key": "apps/backend/api/src/app/accounting/inflation-adjustment.service.ts",
+          "before": 0,
+          "now": 808
+        },
+        {
+          "key": "apps/backend/api/src/app/accounts-payable/accounts-payable.service.ts",
+          "before": 0,
+          "now": 2230
+        },
+        {
+          "key": "apps/backend/api/src/app/accounts-payable/bill-capture.service.ts",
+          "before": 0,
+          "now": 619
+        },
+        {
+          "key": "apps/backend/api/src/app/ai/copilot/copilot.service.ts",
+          "before": 0,
+          "now": 859
+        },
+        {
+          "key": "apps/backend/api/src/app/ai/gateway/ai-gateway.service.ts",
+          "before": 0,
+          "now": 699
+        },
+        {
+          "key": "apps/backend/api/src/app/auth/auth.service.ts",
+          "before": 0,
+          "now": 878
+        },
+        {
+          "key": "apps/backend/api/src/app/auth/services/registration.service.ts",
+          "before": 0,
+          "now": 1041
+        },
+        {
+          "key": "apps/backend/api/src/app/auth/services/session.service.ts",
+          "before": 0,
+          "now": 968
+        },
+        {
+          "key": "apps/backend/api/src/app/chart-of-accounts/chart-of-accounts.service.ts",
+          "before": 0,
+          "now": 1064
+        },
+        {
+          "key": "apps/backend/api/src/app/collections/collections.service.ts",
+          "before": 0,
+          "now": 613
+        },
+        {
+          "key": "apps/backend/api/src/app/compliance/returns/return-dataset.ts",
+          "before": 0,
+          "now": 775
+        },
+        {
+          "key": "apps/backend/api/src/app/config/env.validation.ts",
+          "before": 0,
+          "now": 703
+        },
+        {
+          "key": "apps/backend/api/src/app/consolidation/consolidation.service.ts",
+          "before": 0,
+          "now": 1244
+        },
+        {
+          "key": "apps/backend/api/src/app/customers/customer-payments.service.ts",
+          "before": 0,
+          "now": 941
+        },
+        {
+          "key": "apps/backend/api/src/app/data-transfer/data-transfer.service.ts",
+          "before": 0,
+          "now": 683
+        },
+        {
+          "key": "apps/backend/api/src/app/einvoicing/regimes/do/dgii.adapter.ts",
+          "before": 0,
+          "now": 1077
+        },
+        {
+          "key": "apps/backend/api/src/app/einvoicing/regimes/do/ecf-xml-builder.service.ts",
+          "before": 0,
+          "now": 1054
+        },
+        {
+          "key": "apps/backend/api/src/app/einvoicing/services/fiscal-contingency.service.ts",
+          "before": 0,
+          "now": 611
+        },
+        {
+          "key": "apps/backend/api/src/app/einvoicing/services/fiscal-submission.service.ts",
+          "before": 0,
+          "now": 1371
+        },
+        {
+          "key": "apps/backend/api/src/app/financial-reporting/financial-reporting.service.ts",
+          "before": 0,
+          "now": 1003
+        },
+        {
+          "key": "apps/backend/api/src/app/fixed-assets/capitalization.service.ts",
+          "before": 0,
+          "now": 1161
+        },
+        {
+          "key": "apps/backend/api/src/app/fixed-assets/depreciation.service.ts",
+          "before": 0,
+          "now": 964
+        },
+        {
+          "key": "apps/backend/api/src/app/fixed-assets/dto/fixed-asset.dto.ts",
+          "before": 0,
+          "now": 771
+        },
+        {
+          "key": "apps/backend/api/src/app/fixed-assets/fixed-asset-events.service.ts",
+          "before": 0,
+          "now": 1552
+        },
+        {
+          "key": "apps/backend/api/src/app/fixed-assets/fixed-assets.service.ts",
+          "before": 0,
+          "now": 962
+        },
+        {
+          "key": "apps/backend/api/src/app/fixed-assets/tax-book.service.ts",
+          "before": 0,
+          "now": 678
+        },
+        {
+          "key": "apps/backend/api/src/app/inventory/inventory-adjustments.service.ts",
+          "before": 0,
+          "now": 630
+        },
+        {
+          "key": "apps/backend/api/src/app/invoices/entities/invoice.entity.ts",
+          "before": 0,
+          "now": 644
+        },
+        {
+          "key": "apps/backend/api/src/app/invoices/invoices.service.ts",
+          "before": 0,
+          "now": 2937
+        },
+        {
+          "key": "apps/backend/api/src/app/invoices/services/invoice-renderer.service.ts",
+          "before": 0,
+          "now": 616
+        },
+        {
+          "key": "apps/backend/api/src/app/journal-entries/journal-entries.service.ts",
+          "before": 0,
+          "now": 1691
+        },
+        {
+          "key": "apps/backend/api/src/app/journal-entries/services/journal-query.service.ts",
+          "before": 0,
+          "now": 734
+        },
+        {
+          "key": "apps/backend/api/src/app/localization/services/localization.service.ts",
+          "before": 0,
+          "now": 606
+        },
+        {
+          "key": "apps/backend/api/src/app/markets/do/returns/itbis-it1.ts",
+          "before": 0,
+          "now": 668
+        },
+        {
+          "key": "apps/backend/api/src/app/payment/adapters/stripe-payment.adapter.ts",
+          "before": 0,
+          "now": 1029
+        },
+        {
+          "key": "apps/backend/api/src/app/payroll/services/payroll-run.service.ts",
+          "before": 0,
+          "now": 901
+        },
+        {
+          "key": "apps/backend/api/src/app/pos/pos.service.ts",
+          "before": 0,
+          "now": 944
+        },
+        {
+          "key": "apps/backend/api/src/app/procurement/purchase-orders.service.ts",
+          "before": 0,
+          "now": 720
+        },
+        {
+          "key": "apps/backend/api/src/app/reconciliation/reconciliation.service.ts",
+          "before": 0,
+          "now": 2020
+        },
+        {
+          "key": "apps/backend/api/src/app/relationship-map/document-flow.service.ts",
+          "before": 0,
+          "now": 633
+        },
+        {
+          "key": "apps/backend/api/src/app/saas/saas.service.ts",
+          "before": 0,
+          "now": 798
+        },
+        {
+          "key": "apps/backend/api/src/app/treasury/treasury.service.ts",
+          "before": 0,
+          "now": 809
+        },
+        {
+          "key": "apps/backend/api/src/app/users/users.service.ts",
+          "before": 0,
+          "now": 1244
+        },
+        {
+          "key": "apps/backend/api/src/app/workflow-engine/validation/workflow-graph.validator.ts",
+          "before": 0,
+          "now": 703
+        },
+        {
+          "key": "apps/backend/api/src/app/workflow-engine/workflow-engine.service.ts",
+          "before": 0,
+          "now": 781
+        },
+        {
+          "key": "apps/core/client-web/src/app/core/modules/manifests/contabilidad.manifest.ts",
+          "before": 0,
+          "now": 734
+        },
+        {
+          "key": "apps/core/client-web/src/app/core/services/auth.ts",
+          "before": 0,
+          "now": 1226
+        },
+        {
+          "key": "apps/core/client-web/src/app/core/tabs/tab-state.service.ts",
+          "before": 0,
+          "now": 804
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/accounting/data/fixed-assets.service.ts",
+          "before": 0,
+          "now": 865
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset-form.page.ts",
+          "before": 0,
+          "now": 617
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/accounts-payable/form/form.page.ts",
+          "before": 0,
+          "now": 992
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/inventory/adjustments/adjustment-form.page.ts",
+          "before": 0,
+          "now": 767
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/invoices/detail/detail.page.html",
+          "before": 0,
+          "now": 679
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/invoices/detail/detail.page.ts",
+          "before": 0,
+          "now": 1183
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/invoices/new/new.page.scss",
+          "before": 0,
+          "now": 871
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/invoices/new/new.page.ts",
+          "before": 0,
+          "now": 1189
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/relationship-map/relationship-map.page.scss",
+          "before": 0,
+          "now": 893
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/settings/components/security-settings/security-settings.component.scss",
+          "before": 0,
+          "now": 961
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/settings/user-management/user-management.page.ts",
+          "before": 0,
+          "now": 619
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/workflow/designer/designer-store.ts",
+          "before": 0,
+          "now": 613
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.scss",
+          "before": 0,
+          "now": 699
+        },
+        {
+          "key": "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+          "before": 0,
+          "now": 1395
+        },
+        {
+          "key": "apps/core/client-web/src/app/layout/main/main.layout.scss",
+          "before": 0,
+          "now": 1675
+        },
+        {
+          "key": "apps/core/client-web/src/app/layout/main/main.layout.ts",
+          "before": 0,
+          "now": 665
+        },
+        {
+          "key": "apps/core/client-web/src/app/shared/components/date/date-range.component.ts",
+          "before": 0,
+          "now": 1102
+        },
+        {
+          "key": "apps/core/client-web/src/app/shared/components/select/select.component.ts",
+          "before": 0,
+          "now": 748
+        },
+        {
+          "key": "apps/core/client-web/src/assets/styles/design-system/_mixins.scss",
+          "before": 0,
+          "now": 844
+        },
+        {
+          "key": "apps/pos/src/app/state/till.store.ts",
+          "before": 0,
+          "now": 922
+        },
+        {
+          "key": "libs/shared/ui-i18n/src/lib/format.service.ts",
+          "before": 0,
+          "now": 628
+        }
+      ]
+    }
+  ]
+}

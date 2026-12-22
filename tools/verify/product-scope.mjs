@@ -10,7 +10,7 @@
  *
  * Rules, per controller class (a class decorated with `@Controller`):
  *   1. exactly one `@InModule('<module>')` among its decorators;
- *   2. `<module>` is `MODULE_OF_FOLDER[<folder>]`, the module the boundaries gate gives its folder;
+ *   2. `<module>` is `PRODUCT_MODULE_OF_FOLDER[<folder>]`, the product module of its folder;
  *   3. a `@ForProducts(...)` anywhere in the file names products of the catalogue (`PRODUCT_CODES`).
  *
  *     npm run verify:product-scope
@@ -18,7 +18,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MODULE_OF_FOLDER } from './module-boundaries.config.mjs';
+import { PRODUCT_MODULE_OF_FOLDER } from './module-boundaries.config.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const APP = join(ROOT, 'apps', 'backend', 'api', 'src', 'app');
@@ -53,7 +53,7 @@ let classes = 0;
 for (const file of controllers(APP)) {
   const where = relative(ROOT, file);
   const folder = relative(APP, file).split('/')[0];
-  const expected = MODULE_OF_FOLDER[folder];
+  const expected = PRODUCT_MODULE_OF_FOLDER[folder];
   const source = readFileSync(file, 'utf8');
   const lines = source.split('\n');
 
@@ -64,7 +64,7 @@ for (const file of controllers(APP)) {
     if (declared.length !== 1) {
       problems.push(`${where}:${index + 1}: el controlador declara ${declared.length} @InModule; debe declarar uno`);
     } else if (!expected) {
-      problems.push(`${where}: la carpeta «${folder}» no está en MODULE_OF_FOLDER`);
+      problems.push(`${where}: la carpeta «${folder}» no está en PRODUCT_MODULE_OF_FOLDER`);
     } else if (declared[0] !== expected) {
       problems.push(`${where}:${index + 1}: declara @InModule('${declared[0]}') y su carpeta es del módulo «${expected}»`);
     }

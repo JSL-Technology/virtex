@@ -3,7 +3,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
-import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
 import { JwtService } from '@nestjs/jwt';
@@ -17,21 +16,20 @@ import { LocalizationService } from '../../localization/services/localization.se
 import { replaceRolesInOrganization } from '../../users/persistence/identity-writes';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { MailService } from '../../mail/mail.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { UserRegisteredEvent } from '../events/user-registered.event';
 import { createDefaultTenantRoles } from '../../roles/tenant-roles.provisioning';
 import { AuthConfig } from '../auth.config';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { PasswordService } from './password.service';
+import { RegistrationCompensationService } from './registration-compensation.service';
+import { assertSignupConsent, recordSignupConsent, type SignupConsent } from './signup-consent';
 import { PendingRegistration, PendingRegistrationStatus } from '../entities/pending-registration.entity';
-import { LegalAcceptance } from '../entities/legal-acceptance.entity';
 import type { RegisterCheckoutDto } from '../dto/register-checkout.dto';
 import { Plan } from '../../saas/entities/plan.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
 import { UserCacheService } from '../modules/user-cache.service';
 import { canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
-import { RegistrationPaymentPort } from '../ports/registration-payment.port';
 import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } from '../../i18n/localized.exception';
 import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
@@ -43,20 +41,6 @@ export interface CompletedSubscriptionInfo {
   subscriptionId: string | null;
   status: string;
   currentPeriodEnd: Date | null;
-}
-
-/**
- * The acceptance of the Terms and the Privacy policy as the signup gave it (QA C-07).
- *
- * `ipAddress` and `userAgent` come from the request, never from the body: they are evidence of
- * where the acceptance was given, and evidence the applicant could write would prove nothing.
- */
-export interface SignupConsent {
-  termsVersion: string;
-  privacyVersion: string;
-  acceptedAt: Date;
-  ipAddress: string | null;
-  userAgent: string | null;
 }
 
 /**
@@ -102,7 +86,6 @@ export class RegistrationService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly organizationsService: OrganizationsService,
-    private readonly mailService: MailService,
     private readonly eventEmitter: EventEmitter2,
     private readonly recaptchaValidator: GoogleRecaptchaValidator,
     private readonly registrationStrategyFactory: RegistrationStrategyFactory,
@@ -116,10 +99,7 @@ export class RegistrationService {
     private readonly passwordService: PasswordService,
     private readonly membershipService: MembershipService,
     private readonly configService: ConfigService,
-    // RegistrationPaymentPort is provided by PaymentModule and bound to PaymentService there.
-    // The port breaks the Auth ↔ Payment cycle: Auth defines the contract it needs, Payment
-    // fulfills it. No forwardRef needed because PaymentModule is not imported by AuthModule anymore.
-    private readonly paymentService: RegistrationPaymentPort,
+    private readonly compensation: RegistrationCompensationService,
     private readonly userCacheService: UserCacheService,
     private readonly controlPlane: ControlPlaneService,
     private readonly subscriptions: SubscriptionsService,
@@ -591,7 +571,7 @@ export class RegistrationService {
     await this.validateRegistration(dto);
     // The DTO refuses a payload without acceptance; this is the net under any caller that reaches
     // the service without the HTTP pipe. No consent, no pending registration — and so no account.
-    this.assertConsent(dto as Partial<RegisterCheckoutDto>, consent);
+    assertSignupConsent(dto as Partial<RegisterCheckoutDto>, consent);
 
     if (dto.fax) {
       this.logger.warn(`Spam registration detected (Honeypot): ${dto.email}`);
@@ -657,60 +637,6 @@ export class RegistrationService {
     });
 
     return this.pendingRegistrationRepository.save(pending);
-  }
-
-  /**
-   * Refuse a signup that did not accept the documents in force.
-   *
-   * The same rule the DTO states, restated where the pending row is written: the DTO protects the
-   * HTTP route, this protects the service.
-   */
-  private assertConsent(dto: Partial<RegisterCheckoutDto>, consent: SignupConsent): void {
-    if (dto.acceptTerms !== true) {
-      throw new BadRequestError('validation.register_checkout.terms_must_be_accepted');
-    }
-    if (
-      consent.termsVersion !== LEGAL_DOCUMENTS.terms.version ||
-      consent.privacyVersion !== LEGAL_DOCUMENTS.privacy.version
-    ) {
-      throw new BadRequestError('validation.register_checkout.legal_version_outdated');
-    }
-  }
-
-  /**
-   * Copy the acceptance from the pending signup onto the person it produced.
-   *
-   * In the materialisation transaction, so an account never exists without the consent it was
-   * created under. A pending row from before consent was recorded carries none, and none is
-   * invented for it.
-   */
-  private async recordConsent(
-    pending: PendingRegistration,
-    userId: string,
-    organizationId: string,
-    manager: EntityManager,
-  ): Promise<void> {
-    if (!pending.termsAcceptedAt) return;
-    const rows = (
-      [
-        ['terms', pending.termsVersion],
-        ['privacy', pending.privacyVersion],
-      ] as const
-    )
-      .filter(([, version]) => !!version)
-      .map(([document, version]) =>
-        manager.create(LegalAcceptance, {
-          userId,
-          organizationId,
-          document,
-          version: version as string,
-          acceptedAt: pending.termsAcceptedAt as Date,
-          ipAddress: pending.termsAcceptedIp,
-          userAgent: pending.termsAcceptedUserAgent,
-          source: 'signup',
-        }),
-      );
-    if (rows.length) await manager.save(LegalAcceptance, rows);
   }
 
   /**
@@ -827,91 +753,35 @@ export class RegistrationService {
    * registration once payment is confirmed, assigns the plan + subscription
    * facts, and marks the pending row completed. Idempotent: if the account was
    * already created (e.g. webhook + redirect race), returns the existing user.
+   *
+   * A signup ends once, as COMPLETED or as FAILED, and neither changes afterwards.
    */
   async completePendingRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
     try {
       return await this.materializePaidRegistration(pendingId, subscription);
     } catch (error) {
-      // The customer has ALREADY been charged at this point. A failure here used to roll the
-      // transaction back and stop: no account, a live subscription that would renew next month,
-      // no record that any of it happened, and a screen telling the customer to "sign in in a
-      // few minutes" to an account that does not exist.
-      //
-      // Recording the failure and undoing the charge is the compensating action. It is done
-      // outside the transaction that just rolled back, and its own failure is contained, because
-      // a compensation that can throw turns one bad outcome into two.
-      await this.recordMaterializationFailure(pendingId, subscription, error as Error);
+      // The customer has ALREADY been charged. Outside the transaction that just rolled back.
+      await this.compensation.compensate(pendingId, subscription.subscriptionId, error as Error);
       throw error;
-    }
-  }
-
-  /**
-   * Mark a paid signup as unrecoverable and undo its charge.
-   *
-   * Leaves the row in `FAILED` with the reason and the subscription id on it, so the charge is a
-   * work item somebody can resolve rather than an invisible loss. The row is deliberately NOT
-   * deleted: it is the only record that this person paid.
-   */
-  private async recordMaterializationFailure(
-    pendingId: string,
-    subscription: CompletedSubscriptionInfo,
-    error: Error,
-  ): Promise<void> {
-    this.logger.error(
-      {
-        event: 'registration_materialization_failed',
-        pendingId,
-        subscriptionId: subscription.subscriptionId,
-        reason: error.message,
-      },
-      '[BILLING] A paid registration could not be materialised. The customer has been charged.',
-    );
-
-    try {
-      await this.pendingRegistrationRepository.update(
-        { id: pendingId, status: PendingRegistrationStatus.PENDING },
-        {
-          status: PendingRegistrationStatus.FAILED,
-          failureReason: error.message.slice(0, 500),
-          orphanedSubscriptionId: subscription.subscriptionId,
-        },
-      );
-    } catch (updateError) {
-      this.logger.error(
-        { event: 'registration_failure_not_recorded', pendingId },
-        `Could not record the failure: ${(updateError as Error).message}`,
-      );
-    }
-
-    if (subscription.subscriptionId) {
-      await this.paymentService.voidOrphanedSubscription(
-        subscription.subscriptionId,
-        `registration ${pendingId} could not be materialised: ${error.message}`,
-      );
-    }
-
-    const pending = await this.pendingRegistrationRepository.findOne({ where: { id: pendingId } });
-    if (pending) {
-      try {
-        await this.mailService.sendRegistrationFailedEmail(pending.email, pending.firstName, pendingId);
-      } catch (mailError) {
-        this.logger.error(
-          { event: 'registration_failure_email_not_sent', pendingId },
-          `Could not tell the customer: ${(mailError as Error).message}`,
-        );
-      }
     }
   }
 
   private async materializePaidRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
     return this.dataSource.transaction(async (manager) => {
-      const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId } });
+      // Locked: the webhook and the browser's confirm call race each other, and both land here. The
+      // second waits for the first and finds what it did. Reading without the lock, both found
+      // nothing, and the one that lost undid the charge of the account the other had created.
+      const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId }, lock: { mode: 'pessimistic_write' } });
       if (!pending) {
         throw new BadRequestError('auth.pending_registration_not_found_has_expired');
       }
+      // The charge has been undone and the customer told. An account created now, because the screen
+      // retried or Stripe delivered again, would be one nobody pays for.
+      if (pending.status === PendingRegistrationStatus.FAILED) {
+        throw new ConflictError('auth.your_plan_could_not_activated_your', { pendingId });
+      }
 
-      // Idempotency: the Stripe webhook and the browser's confirm call race each other, and both
-      // land here. The question is whether THIS signup has already produced its organization —
+      // Idempotency. The question is whether THIS signup has already produced its organization —
       // not whether a user with this email exists anywhere, which is what it used to ask and
       // which now has a legitimate "yes" for every customer registering a second company.
       if (pending.organizationId) {
@@ -919,19 +789,17 @@ export class RegistrationService {
           where: { email: pending.email },
           relations: ['roles'],
         });
-        if (already) {
-          if (pending.status !== PendingRegistrationStatus.COMPLETED) {
-            pending.status = PendingRegistrationStatus.COMPLETED;
-            await manager.save(pending);
-          }
-          // Report the tenant THIS signup created, not the user's home organization: for an
-          // existing identity registering a second company they are different rows.
-          already.organization =
-            (await manager.findOne(Organization, { where: { id: pending.organizationId } })) ??
-            undefined;
-          already.organizationId = pending.organizationId;
-          return already;
+        // They changed their address since. The account exists all the same: never create it twice.
+        if (!already) {
+          throw new BadRequestError('auth.pending_registration_not_found_has_expired');
         }
+        // Report the tenant THIS signup created, not the user's home organization: for an
+        // existing identity registering a second company they are different rows.
+        already.organization =
+          (await manager.findOne(Organization, { where: { id: pending.organizationId } })) ??
+          undefined;
+        already.organizationId = pending.organizationId;
+        return already;
       }
 
       const { user, organization, isNewIdentity } = await this.materializeAccount(
@@ -986,7 +854,7 @@ export class RegistrationService {
         { reason: PlanChangeReason.REGISTRATION, changedBy: user.id },
       );
 
-      await this.recordConsent(pending, user.id, organization.id, manager);
+      await recordSignupConsent(manager, pending, user.id, organization.id);
 
       pending.status = PendingRegistrationStatus.COMPLETED;
       pending.organizationId = organization.id;

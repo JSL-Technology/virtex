@@ -1,163 +1,2113 @@
 {
   "generatedFrom": "tools/verify/module-boundaries.mjs",
-  "total": 1095,
+  "total": 2374,
   "byRule": {
-    "private-import": 428,
-    "private-import:spec": 232,
-    "forbidden-dependency": 199,
-    "forbidden-dependency:spec": 91,
-    "module-cycle": 5,
-    "foreign-entity-registration": 15,
-    "cross-module-transaction": 96,
+    "private-import": 718,
+    "forbidden-dependency": 206,
+    "private-import:spec": 451,
+    "forbidden-dependency:spec": 105,
+    "platform-layer:spec": 3,
+    "platform-layer": 9,
+    "folder-forbidden-dependency": 26,
+    "folder-forbidden-dependency:spec": 9,
+    "folder-private-import:spec": 3,
+    "folder-private-import": 2,
+    "module-cycle": 11,
+    "folder-cycle": 90,
+    "foreign-entity-registration": 39,
+    "cross-module-transaction": 282,
+    "foreign-table-sql": 391,
     "forward-ref": 29
   },
   "counts": {
-    "private-import|contabilidad|identidad": 54,
-    "private-import|contabilidad|configuracion": 24,
-    "private-import:spec|contabilidad|identidad": 27,
-    "private-import:spec|contabilidad|configuracion": 22,
-    "forbidden-dependency|compras|contabilidad": 23,
-    "private-import|compras|contabilidad": 18,
-    "private-import|compras|configuracion": 6,
-    "forbidden-dependency|compras|ventas": 1,
-    "private-import|compras|ventas": 1,
-    "private-import|compras|identidad": 9,
-    "private-import|compras|finanzas": 2,
-    "private-import:spec|compras|identidad": 5,
-    "forbidden-dependency:spec|compras|contabilidad": 11,
-    "private-import:spec|compras|contabilidad": 11,
-    "private-import:spec|compras|configuracion": 2,
-    "private-import:spec|compras|finanzas": 1,
-    "forbidden-dependency:spec|compras|ventas": 1,
-    "private-import:spec|compras|ventas": 1,
-    "forbidden-dependency|reportes|contabilidad": 27,
-    "private-import|reportes|contabilidad": 22,
-    "forbidden-dependency|configuracion|contabilidad": 12,
-    "private-import|configuracion|contabilidad": 9,
-    "private-import|configuracion|identidad": 18,
-    "private-import:spec|configuracion|identidad": 7,
-    "forbidden-dependency:spec|configuracion|contabilidad": 20,
-    "private-import:spec|configuracion|contabilidad": 20,
-    "forbidden-dependency:spec|configuracion|finanzas": 2,
-    "private-import:spec|configuracion|finanzas": 2,
-    "forbidden-dependency|identidad|configuracion": 34,
-    "private-import|identidad|configuracion": 28,
-    "forbidden-dependency:spec|identidad|configuracion": 4,
-    "private-import:spec|identidad|configuracion": 4,
-    "private-import|finanzas|contabilidad": 32,
-    "private-import:spec|finanzas|identidad": 5,
-    "private-import:spec|finanzas|contabilidad": 35,
-    "private-import:spec|finanzas|configuracion": 6,
-    "private-import|finanzas|identidad": 7,
-    "private-import|ventas|configuracion": 10,
-    "private-import|ventas|identidad": 61,
-    "forbidden-dependency|ventas|contabilidad": 35,
-    "private-import:spec|ventas|identidad": 14,
-    "forbidden-dependency:spec|ventas|contabilidad": 23,
-    "private-import:spec|ventas|contabilidad": 23,
-    "private-import:spec|ventas|configuracion": 5,
-    "private-import|ventas|contabilidad": 28,
-    "forbidden-dependency|plataforma|identidad": 11,
-    "private-import|plataforma|identidad": 11,
-    "private-import|ventas|finanzas": 2,
-    "private-import:spec|ventas|finanzas": 1,
-    "forbidden-dependency|reportes|ventas": 17,
-    "private-import|reportes|ventas": 15,
-    "private-import:spec|reportes|identidad": 5,
-    "forbidden-dependency:spec|reportes|ventas": 7,
-    "private-import:spec|reportes|ventas": 7,
-    "forbidden-dependency:spec|reportes|inventario": 2,
-    "private-import:spec|reportes|inventario": 2,
-    "forbidden-dependency:spec|reportes|contabilidad": 4,
-    "private-import:spec|reportes|contabilidad": 4,
-    "private-import|reportes|identidad": 16,
-    "forbidden-dependency|reportes|inventario": 5,
-    "private-import|reportes|inventario": 4,
-    "forbidden-dependency|reportes|compras": 5,
-    "private-import|reportes|compras": 5,
-    "forbidden-dependency|reportes|rrhh": 2,
-    "private-import|reportes|rrhh": 2,
-    "forbidden-dependency|reportes|finanzas": 4,
-    "private-import|reportes|finanzas": 3,
-    "private-import|rrhh|configuracion": 9,
-    "forbidden-dependency:spec|plataforma|ventas": 1,
-    "private-import:spec|plataforma|ventas": 1,
-    "forbidden-dependency:spec|plataforma|identidad": 1,
-    "private-import:spec|plataforma|identidad": 1,
-    "private-import|inventario|identidad": 3,
-    "forbidden-dependency|inventario|contabilidad": 8,
-    "private-import|inventario|contabilidad": 7,
-    "forbidden-dependency:spec|inventario|contabilidad": 13,
-    "private-import:spec|inventario|contabilidad": 13,
-    "private-import:spec|inventario|identidad": 3,
-    "private-import:spec|inventario|configuracion": 2,
-    "private-import|ventas|inventario": 6,
-    "forbidden-dependency|configuracion|ventas": 3,
-    "private-import|configuracion|ventas": 1,
-    "forbidden-dependency|identidad|contabilidad": 4,
-    "private-import|identidad|contabilidad": 3,
-    "private-import|reportes|configuracion": 2,
-    "private-import:spec|reportes|configuracion": 1,
-    "forbidden-dependency:spec|reportes|compras": 2,
-    "private-import:spec|reportes|compras": 2,
-    "forbidden-dependency|rrhh|contabilidad": 8,
-    "private-import|rrhh|contabilidad": 6,
-    "private-import|rrhh|identidad": 2,
-    "private-import|compras|inventario": 2,
-    "module-cycle|contabilidad|identidad": 1,
-    "module-cycle|configuracion|contabilidad": 1,
-    "module-cycle|configuracion|identidad": 1,
-    "module-cycle|identidad|plataforma": 1,
-    "module-cycle|configuracion|ventas": 1,
-    "foreign-entity-registration|compras|plataforma": 1,
-    "foreign-entity-registration|finanzas|contabilidad": 2,
-    "foreign-entity-registration|contabilidad|identidad": 2,
-    "foreign-entity-registration|reportes|inventario": 1,
-    "foreign-entity-registration|reportes|compras": 2,
-    "foreign-entity-registration|reportes|finanzas": 1,
-    "foreign-entity-registration|reportes|identidad": 1,
-    "foreign-entity-registration|ventas|identidad": 2,
-    "foreign-entity-registration|ventas|configuracion": 1,
-    "foreign-entity-registration|reportes|configuracion": 1,
-    "foreign-entity-registration|reportes|contabilidad": 1,
-    "cross-module-transaction|contabilidad|configuracion": 8,
-    "cross-module-transaction|compras|ventas": 1,
-    "cross-module-transaction|compras|configuracion": 1,
-    "cross-module-transaction|compras|contabilidad": 12,
+    "cross-module-transaction|activos-fijos|identidad": 15,
+    "cross-module-transaction|activos-fijos|ledger": 19,
+    "cross-module-transaction|colaboracion|identidad": 2,
+    "cross-module-transaction|colaboracion|plataforma": 2,
+    "cross-module-transaction|compras|colaboracion": 1,
+    "cross-module-transaction|compras|fiscal": 1,
+    "cross-module-transaction|compras|identidad": 23,
     "cross-module-transaction|compras|inventario": 9,
-    "cross-module-transaction|compras|identidad": 2,
-    "cross-module-transaction|configuracion|contabilidad": 3,
-    "cross-module-transaction|identidad|configuracion": 2,
-    "cross-module-transaction|ventas|contabilidad": 16,
+    "cross-module-transaction|compras|ledger": 12,
+    "cross-module-transaction|compras|monetizacion": 1,
+    "cross-module-transaction|compras|ventas": 1,
+    "cross-module-transaction|fiscal|identidad": 8,
+    "cross-module-transaction|fiscal|ledger": 2,
+    "cross-module-transaction|identidad|control-plane": 6,
+    "cross-module-transaction|identidad|fiscal": 2,
+    "cross-module-transaction|identidad|ledger": 1,
+    "cross-module-transaction|identidad|monetizacion": 4,
+    "cross-module-transaction|intercompania|identidad": 1,
+    "cross-module-transaction|intercompania|ledger": 4,
+    "cross-module-transaction|inventario|identidad": 11,
+    "cross-module-transaction|inventario|ledger": 3,
+    "cross-module-transaction|lectura|identidad": 2,
+    "cross-module-transaction|ledger|activos-fijos": 1,
+    "cross-module-transaction|ledger|colaboracion": 2,
+    "cross-module-transaction|ledger|identidad": 5,
+    "cross-module-transaction|ledger|monetizacion": 1,
+    "cross-module-transaction|ledger|plataforma": 7,
+    "cross-module-transaction|plataforma|colaboracion": 1,
     "cross-module-transaction|plataforma|identidad": 2,
-    "cross-module-transaction|ventas|identidad": 4,
-    "cross-module-transaction|contabilidad|identidad": 2,
-    "cross-module-transaction|inventario|contabilidad": 3,
-    "cross-module-transaction|inventario|identidad": 1,
+    "cross-module-transaction|plataforma|ledger": 2,
+    "cross-module-transaction|rrhh|identidad": 3,
+    "cross-module-transaction|rrhh|ledger": 8,
+    "cross-module-transaction|tesoreria|ledger": 11,
+    "cross-module-transaction|ventas|fiscal": 43,
+    "cross-module-transaction|ventas|identidad": 36,
+    "cross-module-transaction|ventas|inventario": 10,
+    "cross-module-transaction|ventas|ledger": 14,
+    "cross-module-transaction|ventas|monetizacion": 2,
     "cross-module-transaction|ventas|plataforma": 4,
-    "cross-module-transaction|ventas|inventario": 5,
-    "cross-module-transaction|rrhh|identidad": 2,
-    "cross-module-transaction|rrhh|contabilidad": 8,
-    "cross-module-transaction|finanzas|contabilidad": 11,
-    "forward-ref|contabilidad|AuthModule": 2,
-    "forward-ref|identidad|UsersModule": 2,
+    "folder-cycle|accounting|audit": 1,
+    "folder-cycle|accounting|chart-of-accounts": 1,
+    "folder-cycle|accounting|chart-of-accounts → journal-entries": 1,
+    "folder-cycle|accounting|chart-of-accounts → journal-entries → financial-reporting": 1,
+    "folder-cycle|accounting|fixed-assets": 1,
+    "folder-cycle|accounting|journal-entries": 1,
+    "folder-cycle|accounting|journal-entries → chart-of-accounts": 1,
+    "folder-cycle|accounting|journal-entries → dimensions → chart-of-accounts": 1,
+    "folder-cycle|accounting|journal-entries → financial-reporting": 1,
+    "folder-cycle|accounting|journal-entries → financial-reporting → chart-of-accounts": 1,
+    "folder-cycle|accounting|organizations": 1,
+    "folder-cycle|audit|auth": 1,
+    "folder-cycle|audit|journal-entries": 1,
+    "folder-cycle|audit|users": 1,
+    "folder-cycle|audit|workflows": 1,
+    "folder-cycle|auth|i18n": 1,
+    "folder-cycle|auth|organizations": 1,
+    "folder-cycle|auth|organizations → roles": 1,
+    "folder-cycle|auth|organizations → roles → users": 1,
+    "folder-cycle|auth|organizations → users": 1,
+    "folder-cycle|auth|organizations → users → roles": 1,
+    "folder-cycle|auth|payment": 1,
+    "folder-cycle|auth|roles": 1,
+    "folder-cycle|auth|roles → organizations": 1,
+    "folder-cycle|auth|roles → organizations → users": 1,
+    "folder-cycle|auth|roles → users": 1,
+    "folder-cycle|auth|roles → users → organizations": 1,
+    "folder-cycle|auth|saas": 1,
+    "folder-cycle|auth|users": 1,
+    "folder-cycle|auth|users → organizations": 1,
+    "folder-cycle|auth|users → organizations → roles": 1,
+    "folder-cycle|auth|users → roles": 1,
+    "folder-cycle|auth|users → roles → organizations": 1,
+    "folder-cycle|chart-of-accounts|journal-entries": 1,
+    "folder-cycle|chart-of-accounts|journal-entries → dimensions": 1,
+    "folder-cycle|chart-of-accounts|journal-entries → financial-reporting": 1,
+    "folder-cycle|chart-of-accounts|localization": 1,
+    "folder-cycle|chart-of-accounts|organizations": 1,
+    "folder-cycle|common|config → shared": 1,
+    "folder-cycle|common|config → shared → contracts": 1,
+    "folder-cycle|common|config → shared → contracts → markets": 1,
+    "folder-cycle|common|config → shared → markets": 1,
+    "folder-cycle|common|currencies": 1,
+    "folder-cycle|common|currencies → config → shared": 1,
+    "folder-cycle|common|currencies → config → shared → contracts": 1,
+    "folder-cycle|common|currencies → config → shared → contracts → markets": 1,
+    "folder-cycle|common|currencies → config → shared → markets": 1,
+    "folder-cycle|common|currencies → contracts": 1,
+    "folder-cycle|common|currencies → contracts → markets": 1,
+    "folder-cycle|common|currencies → markets": 1,
+    "folder-cycle|common|currencies → security → shared": 1,
+    "folder-cycle|common|currencies → security → shared → contracts": 1,
+    "folder-cycle|common|currencies → security → shared → contracts → markets": 1,
+    "folder-cycle|common|currencies → security → shared → markets": 1,
+    "folder-cycle|common|currencies → shared": 1,
+    "folder-cycle|common|currencies → shared → contracts": 1,
+    "folder-cycle|common|currencies → shared → contracts → markets": 1,
+    "folder-cycle|common|currencies → shared → markets": 1,
+    "folder-cycle|common|markets": 1,
+    "folder-cycle|common|security → shared": 1,
+    "folder-cycle|common|security → shared → contracts": 1,
+    "folder-cycle|common|security → shared → contracts → markets": 1,
+    "folder-cycle|common|security → shared → markets": 1,
+    "folder-cycle|common|shared": 1,
+    "folder-cycle|common|shared → contracts": 1,
+    "folder-cycle|common|shared → contracts → markets": 1,
+    "folder-cycle|common|shared → markets": 1,
+    "folder-cycle|compliance|invoices": 1,
+    "folder-cycle|config|roles": 1,
+    "folder-cycle|config|shared": 1,
+    "folder-cycle|control-plane|organizations": 1,
+    "folder-cycle|control-plane|saas": 1,
+    "folder-cycle|customers|invoices": 1,
+    "folder-cycle|einvoicing|invoices": 1,
+    "folder-cycle|einvoicing|localization": 1,
+    "folder-cycle|einvoicing|pos": 1,
+    "folder-cycle|inventory|supply-chain": 1,
+    "folder-cycle|invoices|localization": 1,
+    "folder-cycle|localization|organizations": 1,
+    "folder-cycle|localization|taxes": 1,
+    "folder-cycle|mail|users": 1,
+    "folder-cycle|organizations|roles": 1,
+    "folder-cycle|organizations|roles → users": 1,
+    "folder-cycle|organizations|saas": 1,
+    "folder-cycle|organizations|shared": 1,
+    "folder-cycle|organizations|users": 1,
+    "folder-cycle|organizations|users → roles": 1,
+    "folder-cycle|roles|users": 1,
+    "folder-cycle|saas|users": 1,
+    "folder-cycle|security|shared": 1,
+    "folder-forbidden-dependency:spec|control-plane|saas": 4,
+    "folder-forbidden-dependency:spec|payment|saas": 5,
+    "folder-forbidden-dependency|control-plane|saas": 8,
+    "folder-forbidden-dependency|payment|saas": 18,
+    "folder-private-import:spec|payment|control-plane": 3,
+    "folder-private-import|payment|control-plane": 2,
+    "forbidden-dependency:spec|colaboracion|ledger": 6,
+    "forbidden-dependency:spec|compras|ventas": 1,
+    "forbidden-dependency:spec|consolidacion|intercompania": 1,
+    "forbidden-dependency:spec|control-plane|identidad": 2,
+    "forbidden-dependency:spec|control-plane|monetizacion": 9,
+    "forbidden-dependency:spec|fiscal|ventas": 29,
+    "forbidden-dependency:spec|identidad|control-plane": 5,
+    "forbidden-dependency:spec|identidad|fiscal": 2,
+    "forbidden-dependency:spec|lectura|compras": 2,
+    "forbidden-dependency:spec|lectura|inventario": 2,
+    "forbidden-dependency:spec|lectura|ledger": 4,
+    "forbidden-dependency:spec|lectura|ventas": 7,
+    "forbidden-dependency:spec|ledger|activos-fijos": 5,
+    "forbidden-dependency:spec|ledger|fiscal": 1,
+    "forbidden-dependency:spec|monetizacion|identidad": 3,
+    "forbidden-dependency:spec|plataforma|colaboracion": 2,
+    "forbidden-dependency:spec|plataforma|identidad": 8,
+    "forbidden-dependency:spec|plataforma|ledger": 13,
+    "forbidden-dependency:spec|plataforma|presupuestos": 1,
+    "forbidden-dependency:spec|plataforma|tesoreria": 1,
+    "forbidden-dependency:spec|plataforma|ventas": 1,
+    "forbidden-dependency|compras|ventas": 1,
+    "forbidden-dependency|consolidacion|control-plane": 1,
+    "forbidden-dependency|consolidacion|intercompania": 2,
+    "forbidden-dependency|control-plane|identidad": 16,
+    "forbidden-dependency|control-plane|monetizacion": 26,
+    "forbidden-dependency|fiscal|ventas": 36,
+    "forbidden-dependency|identidad|control-plane": 13,
+    "forbidden-dependency|identidad|fiscal": 6,
+    "forbidden-dependency|identidad|ledger": 4,
+    "forbidden-dependency|intercompania|control-plane": 1,
+    "forbidden-dependency|lectura|compras": 5,
+    "forbidden-dependency|lectura|inventario": 5,
+    "forbidden-dependency|lectura|ledger": 27,
+    "forbidden-dependency|lectura|presupuestos": 2,
+    "forbidden-dependency|lectura|rrhh": 2,
+    "forbidden-dependency|lectura|tesoreria": 2,
+    "forbidden-dependency|lectura|ventas": 17,
+    "forbidden-dependency|ledger|activos-fijos": 2,
+    "forbidden-dependency|ledger|fiscal": 1,
+    "forbidden-dependency|monetizacion|colaboracion": 2,
+    "forbidden-dependency|monetizacion|identidad": 8,
+    "forbidden-dependency|plataforma|colaboracion": 5,
+    "forbidden-dependency|plataforma|identidad": 16,
+    "forbidden-dependency|plataforma|ledger": 6,
+    "foreign-entity-registration|compras|plataforma": 1,
+    "foreign-entity-registration|consolidacion|identidad": 3,
+    "foreign-entity-registration|consolidacion|intercompania": 1,
+    "foreign-entity-registration|consolidacion|ledger": 1,
+    "foreign-entity-registration|control-plane|identidad": 2,
+    "foreign-entity-registration|fiscal|identidad": 3,
+    "foreign-entity-registration|fiscal|ventas": 2,
+    "foreign-entity-registration|lectura|compras": 2,
+    "foreign-entity-registration|lectura|identidad": 4,
+    "foreign-entity-registration|lectura|inventario": 1,
+    "foreign-entity-registration|lectura|ledger": 2,
+    "foreign-entity-registration|lectura|plataforma": 1,
+    "foreign-entity-registration|lectura|presupuestos": 1,
+    "foreign-entity-registration|lectura|rrhh": 1,
+    "foreign-entity-registration|lectura|ventas": 6,
+    "foreign-entity-registration|monetizacion|identidad": 2,
+    "foreign-entity-registration|plataforma|identidad": 1,
+    "foreign-entity-registration|presupuestos|ledger": 2,
+    "foreign-entity-registration|ventas|fiscal": 1,
+    "foreign-entity-registration|ventas|identidad": 2,
+    "foreign-table-sql|accounting|chart-of-accounts": 2,
+    "foreign-table-sql|accounting|fixed-assets": 1,
+    "foreign-table-sql|accounting|journal-entries": 3,
+    "foreign-table-sql|accounting|organizations": 6,
+    "foreign-table-sql|accounting|supply-chain": 2,
+    "foreign-table-sql|accounting|treasury": 1,
+    "foreign-table-sql|accounts-payable|chart-of-accounts": 2,
+    "foreign-table-sql|accounts-payable|einvoicing": 2,
+    "foreign-table-sql|accounts-payable|fixed-assets": 2,
+    "foreign-table-sql|accounts-payable|inventory": 3,
+    "foreign-table-sql|accounts-payable|journal-entries": 1,
+    "foreign-table-sql|accounts-payable|organizations": 8,
+    "foreign-table-sql|accounts-payable|procurement": 2,
+    "foreign-table-sql|accounts-payable|suppliers": 2,
+    "foreign-table-sql|accounts-payable|taxes": 1,
+    "foreign-table-sql|accounts-payable|treasury": 1,
+    "foreign-table-sql|ai|inbound-mail": 1,
+    "foreign-table-sql|ai|inventory": 4,
+    "foreign-table-sql|ai|organizations": 4,
+    "foreign-table-sql|ai|procurement": 2,
+    "foreign-table-sql|ai|suppliers": 1,
+    "foreign-table-sql|ai|supply-chain": 2,
+    "foreign-table-sql|ai|users": 1,
+    "foreign-table-sql|analytical-reporting|chart-of-accounts": 4,
+    "foreign-table-sql|analytical-reporting|journal-entries": 6,
+    "foreign-table-sql|audit|users": 1,
+    "foreign-table-sql|auth|organizations": 1,
+    "foreign-table-sql|auth|users": 4,
+    "foreign-table-sql|budgets|organizations": 1,
+    "foreign-table-sql|chart-of-accounts|journal-entries": 3,
+    "foreign-table-sql|chart-of-accounts|organizations": 5,
+    "foreign-table-sql|collections|customers": 1,
+    "foreign-table-sql|collections|invoices": 1,
+    "foreign-table-sql|collections|organizations": 2,
+    "foreign-table-sql|collections|shared": 1,
+    "foreign-table-sql|collections|users": 1,
+    "foreign-table-sql|compliance|accounts-payable": 1,
+    "foreign-table-sql|compliance|customers": 5,
+    "foreign-table-sql|compliance|einvoicing": 3,
+    "foreign-table-sql|compliance|invoices": 3,
+    "foreign-table-sql|compliance|journal-entries": 1,
+    "foreign-table-sql|compliance|organizations": 1,
+    "foreign-table-sql|compliance|pos": 3,
+    "foreign-table-sql|compliance|treasury": 1,
+    "foreign-table-sql|consolidation|accounts-payable": 1,
+    "foreign-table-sql|consolidation|chart-of-accounts": 1,
+    "foreign-table-sql|consolidation|customers": 1,
+    "foreign-table-sql|consolidation|intercompany": 1,
+    "foreign-table-sql|consolidation|invoices": 1,
+    "foreign-table-sql|consolidation|journal-entries": 1,
+    "foreign-table-sql|consolidation|organizations": 2,
+    "foreign-table-sql|consolidation|suppliers": 1,
+    "foreign-table-sql|contracts|ai": 3,
+    "foreign-table-sql|contracts|customers": 1,
+    "foreign-table-sql|contracts|organizations": 1,
+    "foreign-table-sql|contracts|suppliers": 1,
+    "foreign-table-sql|control-plane|organizations": 7,
+    "foreign-table-sql|currencies|organizations": 1,
+    "foreign-table-sql|customer-service|customers": 1,
+    "foreign-table-sql|customers|customer-service": 1,
+    "foreign-table-sql|customers|invoices": 3,
+    "foreign-table-sql|customers|journal-entries": 1,
+    "foreign-table-sql|customers|price-lists": 2,
+    "foreign-table-sql|customers|projects": 1,
+    "foreign-table-sql|customers|sales": 3,
+    "foreign-table-sql|dashboard|accounting": 2,
+    "foreign-table-sql|dashboard|budgets": 4,
+    "foreign-table-sql|dashboard|chart-of-accounts": 2,
+    "foreign-table-sql|dashboard|customers": 1,
+    "foreign-table-sql|dashboard|inventory": 2,
+    "foreign-table-sql|dashboard|invoices": 6,
+    "foreign-table-sql|dashboard|journal-entries": 7,
+    "foreign-table-sql|dashboard|organizations": 2,
+    "foreign-table-sql|dashboard|treasury": 1,
+    "foreign-table-sql|dimensions|journal-entries": 6,
+    "foreign-table-sql|einvoicing|invoices": 2,
+    "foreign-table-sql|einvoicing|organizations": 5,
+    "foreign-table-sql|einvoicing|pos": 2,
+    "foreign-table-sql|fixed-assets|accounting": 1,
+    "foreign-table-sql|fixed-assets|accounts-payable": 4,
+    "foreign-table-sql|fixed-assets|chart-of-accounts": 6,
+    "foreign-table-sql|fixed-assets|currencies": 1,
+    "foreign-table-sql|fixed-assets|journal-entries": 16,
+    "foreign-table-sql|fixed-assets|organizations": 2,
+    "foreign-table-sql|fixed-assets|suppliers": 2,
+    "foreign-table-sql|hcm|payroll": 2,
+    "foreign-table-sql|inventory|accounts-payable": 1,
+    "foreign-table-sql|inventory|invoices": 1,
+    "foreign-table-sql|inventory|localization": 1,
+    "foreign-table-sql|inventory|manufacturing": 2,
+    "foreign-table-sql|inventory|organizations": 3,
+    "foreign-table-sql|inventory|procurement": 2,
+    "foreign-table-sql|inventory|sales": 1,
+    "foreign-table-sql|inventory|supply-chain": 7,
+    "foreign-table-sql|inventory|taxes": 2,
+    "foreign-table-sql|inventory|units-of-measure": 1,
+    "foreign-table-sql|invoices|customers": 7,
+    "foreign-table-sql|invoices|einvoicing": 1,
+    "foreign-table-sql|invoices|inventory": 1,
+    "foreign-table-sql|invoices|localization": 1,
+    "foreign-table-sql|invoices|organizations": 1,
+    "foreign-table-sql|invoices|supply-chain": 1,
+    "foreign-table-sql|invoices|treasury": 1,
+    "foreign-table-sql|journal-entries|accounting": 2,
+    "foreign-table-sql|journal-entries|chart-of-accounts": 3,
+    "foreign-table-sql|journal-entries|fixed-assets": 2,
+    "foreign-table-sql|journal-entries|organizations": 3,
+    "foreign-table-sql|journal-entries|treasury": 1,
+    "foreign-table-sql|manufacturing|inventory": 2,
+    "foreign-table-sql|notifications|invoices": 1,
+    "foreign-table-sql|notifications|organizations": 7,
+    "foreign-table-sql|notifications|roles": 3,
+    "foreign-table-sql|notifications|users": 9,
+    "foreign-table-sql|organizations|chart-of-accounts": 4,
+    "foreign-table-sql|organizations|journal-entries": 1,
+    "foreign-table-sql|organizations|roles": 1,
+    "foreign-table-sql|organizations|supply-chain": 1,
+    "foreign-table-sql|organizations|users": 1,
+    "foreign-table-sql|payment|control-plane": 2,
+    "foreign-table-sql|payment|organizations": 3,
+    "foreign-table-sql|payroll|chart-of-accounts": 1,
+    "foreign-table-sql|payroll|organizations": 1,
+    "foreign-table-sql|payroll|treasury": 2,
+    "foreign-table-sql|pos|einvoicing": 2,
+    "foreign-table-sql|pos|organizations": 1,
+    "foreign-table-sql|price-lists|customers": 1,
+    "foreign-table-sql|price-lists|inventory": 2,
+    "foreign-table-sql|price-lists|organizations": 1,
+    "foreign-table-sql|procurement|inventory": 3,
+    "foreign-table-sql|procurement|organizations": 7,
+    "foreign-table-sql|procurement|supply-chain": 1,
+    "foreign-table-sql|procurement|users": 1,
+    "foreign-table-sql|projects|customers": 1,
+    "foreign-table-sql|reconciliation|journal-entries": 9,
+    "foreign-table-sql|relationship-map|(tabla interpolada)": 6,
+    "foreign-table-sql|roles|organizations": 4,
+    "foreign-table-sql|roles|users": 4,
+    "foreign-table-sql|saas|ai": 1,
+    "foreign-table-sql|saas|customers": 1,
+    "foreign-table-sql|saas|invoices": 1,
+    "foreign-table-sql|saas|journal-entries": 1,
+    "foreign-table-sql|saas|organizations": 3,
+    "foreign-table-sql|saas|suppliers": 1,
+    "foreign-table-sql|sales|customers": 2,
+    "foreign-table-sql|sales|inventory": 2,
+    "foreign-table-sql|shared|control-plane": 3,
+    "foreign-table-sql|shared|journal-entries": 2,
+    "foreign-table-sql|shared|organizations": 3,
+    "foreign-table-sql|suppliers|accounts-payable": 1,
+    "foreign-table-sql|suppliers|chart-of-accounts": 1,
+    "foreign-table-sql|suppliers|procurement": 1,
+    "foreign-table-sql|supply-chain|chart-of-accounts": 1,
+    "foreign-table-sql|treasury|chart-of-accounts": 1,
+    "foreign-table-sql|treasury|journal-entries": 1,
+    "foreign-table-sql|treasury|organizations": 1,
+    "foreign-table-sql|units-of-measure|inventory": 1,
+    "foreign-table-sql|users|organizations": 1,
+    "foreign-table-sql|workflow-engine|organizations": 5,
+    "foreign-table-sql|workflow-engine|roles": 5,
+    "foreign-table-sql|workflow-engine|users": 10,
+    "foreign-table-sql|workflows|roles": 1,
+    "forward-ref|activos-fijos|AuthModule": 1,
+    "forward-ref|activos-fijos|JournalEntriesModule": 2,
+    "forward-ref|colaboracion|AuditModule": 1,
+    "forward-ref|control-plane|AuditModule": 1,
+    "forward-ref|control-plane|AuthModule": 1,
+    "forward-ref|fiscal|AuthModule": 1,
+    "forward-ref|fiscal|ChartOfAccountsModule": 1,
+    "forward-ref|identidad|AuditModule": 1,
+    "forward-ref|identidad|AuthModule": 3,
+    "forward-ref|identidad|OrganizationsModule": 1,
     "forward-ref|identidad|PaymentModule": 1,
-    "forward-ref|contabilidad|AuditModule": 2,
-    "forward-ref|contabilidad|JournalEntriesModule": 3,
-    "forward-ref|reportes|FinancialReportingModule": 1,
-    "forward-ref|reportes|TreasuryModule": 1,
-    "forward-ref|reportes|CurrenciesModule": 1,
-    "forward-ref|reportes|AccountingModule": 1,
-    "forward-ref|contabilidad|ChartOfAccountsModule": 1,
-    "forward-ref|contabilidad|WorkflowsModule": 1,
-    "forward-ref|configuracion|ChartOfAccountsModule": 1,
-    "forward-ref|identidad|AuthModule": 4,
-    "forward-ref|identidad|AuditModule": 2,
+    "forward-ref|identidad|UsersModule": 2,
+    "forward-ref|lectura|AccountingModule": 1,
+    "forward-ref|lectura|CurrenciesModule": 1,
+    "forward-ref|lectura|FinancialReportingModule": 1,
+    "forward-ref|lectura|TreasuryModule": 1,
+    "forward-ref|ledger|AuditModule": 2,
+    "forward-ref|ledger|AuthModule": 1,
+    "forward-ref|ledger|ChartOfAccountsModule": 1,
+    "forward-ref|ledger|JournalEntriesModule": 1,
+    "forward-ref|ledger|WorkflowsModule": 1,
+    "forward-ref|rrhh|AccountingModule": 1,
     "forward-ref|rrhh|AuthModule": 1,
     "forward-ref|rrhh|JournalEntriesModule": 1,
-    "forward-ref|rrhh|AccountingModule": 1,
-    "forward-ref|configuracion|AuthModule": 1,
-    "forward-ref|identidad|OrganizationsModule": 1,
-    "forward-ref|configuracion|AuditModule": 1
-  }
+    "module-cycle|activos-fijos|ledger": 1,
+    "module-cycle|colaboracion|plataforma": 1,
+    "module-cycle|control-plane|identidad": 1,
+    "module-cycle|control-plane|monetizacion": 1,
+    "module-cycle|fiscal|identidad": 1,
+    "module-cycle|fiscal|ledger": 1,
+    "module-cycle|fiscal|ventas": 1,
+    "module-cycle|identidad|ledger": 1,
+    "module-cycle|identidad|monetizacion": 1,
+    "module-cycle|identidad|plataforma": 1,
+    "module-cycle|ledger|plataforma": 1,
+    "platform-layer:spec|audit|currencies": 2,
+    "platform-layer:spec|security|shared": 1,
+    "platform-layer|common|currencies": 1,
+    "platform-layer|common|markets": 1,
+    "platform-layer|common|security": 1,
+    "platform-layer|common|shared": 2,
+    "platform-layer|config|shared": 1,
+    "platform-layer|contracts|markets": 1,
+    "platform-layer|security|shared": 1,
+    "platform-layer|shared|markets": 1,
+    "private-import:spec|activos-fijos|identidad": 2,
+    "private-import:spec|activos-fijos|ledger": 87,
+    "private-import:spec|activos-fijos|plataforma": 2,
+    "private-import:spec|colaboracion|identidad": 1,
+    "private-import:spec|colaboracion|ledger": 6,
+    "private-import:spec|colaboracion|plataforma": 5,
+    "private-import:spec|compras|identidad": 5,
+    "private-import:spec|compras|ledger": 11,
+    "private-import:spec|compras|plataforma": 4,
+    "private-import:spec|compras|tesoreria": 1,
+    "private-import:spec|compras|ventas": 1,
+    "private-import:spec|consolidacion|identidad": 4,
+    "private-import:spec|consolidacion|intercompania": 1,
+    "private-import:spec|consolidacion|ledger": 12,
+    "private-import:spec|consolidacion|plataforma": 3,
+    "private-import:spec|control-plane|identidad": 2,
+    "private-import:spec|control-plane|monetizacion": 9,
+    "private-import:spec|fiscal|identidad": 11,
+    "private-import:spec|fiscal|ledger": 12,
+    "private-import:spec|fiscal|plataforma": 5,
+    "private-import:spec|fiscal|ventas": 29,
+    "private-import:spec|identidad|control-plane": 5,
+    "private-import:spec|identidad|fiscal": 2,
+    "private-import:spec|identidad|monetizacion": 1,
+    "private-import:spec|identidad|plataforma": 14,
+    "private-import:spec|integracion-de-datos|plataforma": 1,
+    "private-import:spec|inteligencia|plataforma": 1,
+    "private-import:spec|intercompania|ledger": 1,
+    "private-import:spec|inventario|identidad": 3,
+    "private-import:spec|inventario|ledger": 13,
+    "private-import:spec|inventario|plataforma": 3,
+    "private-import:spec|lectura|compras": 2,
+    "private-import:spec|lectura|identidad": 5,
+    "private-import:spec|lectura|inventario": 2,
+    "private-import:spec|lectura|ledger": 4,
+    "private-import:spec|lectura|plataforma": 1,
+    "private-import:spec|lectura|ventas": 7,
+    "private-import:spec|ledger|activos-fijos": 5,
+    "private-import:spec|ledger|fiscal": 1,
+    "private-import:spec|ledger|identidad": 21,
+    "private-import:spec|ledger|plataforma": 27,
+    "private-import:spec|monetizacion|control-plane": 4,
+    "private-import:spec|monetizacion|identidad": 3,
+    "private-import:spec|plataforma|colaboracion": 2,
+    "private-import:spec|plataforma|identidad": 8,
+    "private-import:spec|plataforma|ledger": 13,
+    "private-import:spec|plataforma|presupuestos": 1,
+    "private-import:spec|plataforma|tesoreria": 1,
+    "private-import:spec|plataforma|ventas": 1,
+    "private-import:spec|presupuestos|identidad": 2,
+    "private-import:spec|presupuestos|ledger": 11,
+    "private-import:spec|presupuestos|plataforma": 2,
+    "private-import:spec|rrhh|plataforma": 2,
+    "private-import:spec|tesoreria|identidad": 3,
+    "private-import:spec|tesoreria|ledger": 24,
+    "private-import:spec|tesoreria|plataforma": 8,
+    "private-import:spec|ventas|fiscal": 12,
+    "private-import:spec|ventas|identidad": 4,
+    "private-import:spec|ventas|ledger": 12,
+    "private-import:spec|ventas|plataforma": 5,
+    "private-import:spec|ventas|tesoreria": 1,
+    "private-import|activos-fijos|identidad": 1,
+    "private-import|activos-fijos|ledger": 28,
+    "private-import|colaboracion|identidad": 4,
+    "private-import|colaboracion|plataforma": 5,
+    "private-import|compras|colaboracion": 4,
+    "private-import|compras|fiscal": 2,
+    "private-import|compras|identidad": 7,
+    "private-import|compras|inventario": 2,
+    "private-import|compras|ledger": 18,
+    "private-import|compras|monetizacion": 2,
+    "private-import|compras|plataforma": 8,
+    "private-import|compras|tesoreria": 2,
+    "private-import|compras|ventas": 1,
+    "private-import|consolidacion|identidad": 8,
+    "private-import|consolidacion|intercompania": 2,
+    "private-import|consolidacion|ledger": 5,
+    "private-import|consolidacion|monetizacion": 1,
+    "private-import|control-plane|identidad": 13,
+    "private-import|control-plane|monetizacion": 26,
+    "private-import|control-plane|plataforma": 4,
+    "private-import|extensiones|identidad": 2,
+    "private-import|fiscal|identidad": 30,
+    "private-import|fiscal|ledger": 9,
+    "private-import|fiscal|plataforma": 11,
+    "private-import|fiscal|ventas": 36,
+    "private-import|identidad|control-plane": 9,
+    "private-import|identidad|fiscal": 4,
+    "private-import|identidad|ledger": 3,
+    "private-import|identidad|monetizacion": 27,
+    "private-import|identidad|plataforma": 50,
+    "private-import|integracion-de-datos|plataforma": 3,
+    "private-import|intercompania|identidad": 4,
+    "private-import|intercompania|ledger": 7,
+    "private-import|inventario|identidad": 3,
+    "private-import|inventario|ledger": 7,
+    "private-import|inventario|plataforma": 2,
+    "private-import|lectura|compras": 5,
+    "private-import|lectura|identidad": 16,
+    "private-import|lectura|inventario": 4,
+    "private-import|lectura|ledger": 22,
+    "private-import|lectura|plataforma": 4,
+    "private-import|lectura|presupuestos": 2,
+    "private-import|lectura|rrhh": 2,
+    "private-import|lectura|tesoreria": 1,
+    "private-import|lectura|ventas": 15,
+    "private-import|ledger|activos-fijos": 1,
+    "private-import|ledger|colaboracion": 5,
+    "private-import|ledger|fiscal": 1,
+    "private-import|ledger|identidad": 38,
+    "private-import|ledger|monetizacion": 2,
+    "private-import|ledger|plataforma": 33,
+    "private-import|monetizacion|colaboracion": 1,
+    "private-import|monetizacion|control-plane": 3,
+    "private-import|monetizacion|identidad": 8,
+    "private-import|monetizacion|plataforma": 2,
+    "private-import|plataforma|colaboracion": 4,
+    "private-import|plataforma|identidad": 14,
+    "private-import|plataforma|ledger": 5,
+    "private-import|presupuestos|identidad": 1,
+    "private-import|presupuestos|ledger": 9,
+    "private-import|rrhh|fiscal": 3,
+    "private-import|rrhh|identidad": 2,
+    "private-import|rrhh|ledger": 6,
+    "private-import|rrhh|plataforma": 6,
+    "private-import|tesoreria|identidad": 6,
+    "private-import|tesoreria|ledger": 23,
+    "private-import|ventas|fiscal": 31,
+    "private-import|ventas|identidad": 31,
+    "private-import|ventas|inventario": 6,
+    "private-import|ventas|ledger": 23,
+    "private-import|ventas|monetizacion": 7,
+    "private-import|ventas|plataforma": 24,
+    "private-import|ventas|tesoreria": 2
+  },
+  "history": [
+    {
+      "date": "2026-12-18",
+      "commit": "8b01e64f",
+      "reason": "ADR-0039: primera medición de folder-private-import y folder-forbidden-dependency (FOLDER_BOUNDARIES para saas, control-plane y payment); ninguna clave anterior subió.",
+      "total": {
+        "before": 1095,
+        "now": 1245
+      },
+      "raised": [
+        {
+          "key": "folder-forbidden-dependency:spec|control-plane|saas",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "folder-forbidden-dependency:spec|payment|saas",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "folder-forbidden-dependency|control-plane|saas",
+          "before": 0,
+          "now": 8
+        },
+        {
+          "key": "folder-forbidden-dependency|payment|saas",
+          "before": 0,
+          "now": 18
+        },
+        {
+          "key": "folder-private-import:spec|auth|control-plane",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import:spec|auth|payment",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-private-import:spec|control-plane|saas",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "folder-private-import:spec|organizations|control-plane",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import:spec|payment|control-plane",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "folder-private-import:spec|payment|organizations",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import:spec|payment|saas",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "folder-private-import:spec|saas|auth",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import:spec|saas|control-plane",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "folder-private-import:spec|saas|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-private-import:spec|users|saas",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-private-import|auth|control-plane",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "folder-private-import|auth|payment",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-private-import|auth|saas",
+          "before": 0,
+          "now": 15
+        },
+        {
+          "key": "folder-private-import|control-plane|organizations",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "folder-private-import|control-plane|saas",
+          "before": 0,
+          "now": 8
+        },
+        {
+          "key": "folder-private-import|control-plane|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-private-import|organizations|control-plane",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "folder-private-import|organizations|saas",
+          "before": 0,
+          "now": 7
+        },
+        {
+          "key": "folder-private-import|payment|auth",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "folder-private-import|payment|control-plane",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import|payment|organizations",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "folder-private-import|payment|saas",
+          "before": 0,
+          "now": 18
+        },
+        {
+          "key": "folder-private-import|saas|auth",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import|saas|control-plane",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "folder-private-import|saas|organizations",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "folder-private-import|saas|users",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "folder-private-import|users|saas",
+          "before": 0,
+          "now": 5
+        }
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "ADR-0044: las reglas de grupo se miden por contexto (ADR-0039 §6, paso 3) y con la superficie pública de cada carpeta. El código no cambia.",
+      "total": {
+        "before": 1245,
+        "now": 1748
+      },
+      "kind": "rekey",
+      "cause": "model",
+      "correspondence": "module-boundaries.rekeys/2026-12-22-de-modulo-a-contexto.json",
+      "summary": {
+        "relabeled": 1082,
+        "unchanged": 173,
+        "newlyMeasured": 666,
+        "noLongerMeasured": 163
+      }
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "ADR-0044: el lector es el compilador de TypeScript, y una transacción compartida se reconoce por su declaración y cuenta también si la recibe una función. El código no cambia.",
+      "total": {
+        "before": 1748,
+        "now": 1881
+      },
+      "kind": "rekey",
+      "cause": "extractor",
+      "correspondence": "module-boundaries.rekeys/2026-12-22-lectura-con-el-compilador.json",
+      "summary": {
+        "relabeled": 1740,
+        "unchanged": 1740,
+        "newlyMeasured": 141,
+        "noLongerMeasured": 8
+      }
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "ADR-0045 §1 y §2: primera medición de folder-cycle y platform-layer",
+      "total": {
+        "before": 1881,
+        "now": 1983
+      },
+      "raised": [
+        {
+          "key": "folder-cycle|accounting|audit",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|chart-of-accounts → journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|chart-of-accounts → journal-entries → financial-reporting",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|fixed-assets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|journal-entries → chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|journal-entries → dimensions → chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|journal-entries → financial-reporting",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|journal-entries → financial-reporting → chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|audit|auth",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|audit|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|audit|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|audit|workflows",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|i18n",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|organizations → roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|organizations → roles → users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|organizations → users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|organizations → users → roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|payment",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|roles → organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|roles → organizations → users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|roles → users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|roles → users → organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|saas",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|users → organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|users → organizations → roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|users → roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|users → roles → organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|chart-of-accounts|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|chart-of-accounts|journal-entries → dimensions",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|chart-of-accounts|journal-entries → financial-reporting",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|chart-of-accounts|localization",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|chart-of-accounts|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|config → shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|config → shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|config → shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|config → shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → config → shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → config → shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → config → shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → config → shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → security → shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → security → shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → security → shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → security → shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|security → shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|security → shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|security → shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|security → shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|compliance|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|config|roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|config|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|control-plane|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|control-plane|saas",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|customers|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|einvoicing|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|einvoicing|localization",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|einvoicing|pos",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|inventory|supply-chain",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|invoices|localization",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|localization|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|localization|taxes",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|mail|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|roles → users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|saas",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|users → roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|roles|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|saas|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|security|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer:spec|audit|currencies",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "platform-layer:spec|security|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|common|currencies",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|common|markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|common|security",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|common|shared",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "platform-layer|config|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|contracts|markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|security|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|shared|markets",
+          "before": 0,
+          "now": 1
+        }
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "ADR-0046: el apoyo de pruebas es código de prueba",
+      "total": {
+        "before": 1983,
+        "now": 1983
+      },
+      "kind": "rekey",
+      "cause": "model",
+      "correspondence": "module-boundaries.rekeys/2026-12-22-apoyo-de-pruebas.json",
+      "summary": {
+        "relabeled": 1983,
+        "unchanged": 1979,
+        "newlyMeasured": 0,
+        "noLongerMeasured": 0
+      }
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "ADR-0045 §3: primera medición de foreign-table-sql",
+      "total": {
+        "before": 1983,
+        "now": 2374
+      },
+      "raised": [
+        {
+          "key": "foreign-table-sql|accounting|chart-of-accounts",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|accounting|fixed-assets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|accounting|journal-entries",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|accounting|organizations",
+          "before": 0,
+          "now": 6
+        },
+        {
+          "key": "foreign-table-sql|accounting|supply-chain",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|accounting|treasury",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|accounts-payable|chart-of-accounts",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|accounts-payable|einvoicing",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|accounts-payable|fixed-assets",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|accounts-payable|inventory",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|accounts-payable|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|accounts-payable|organizations",
+          "before": 0,
+          "now": 8
+        },
+        {
+          "key": "foreign-table-sql|accounts-payable|procurement",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|accounts-payable|suppliers",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|accounts-payable|taxes",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|accounts-payable|treasury",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|ai|inbound-mail",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|ai|inventory",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "foreign-table-sql|ai|organizations",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "foreign-table-sql|ai|procurement",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|ai|suppliers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|ai|supply-chain",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|ai|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|analytical-reporting|chart-of-accounts",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "foreign-table-sql|analytical-reporting|journal-entries",
+          "before": 0,
+          "now": 6
+        },
+        {
+          "key": "foreign-table-sql|audit|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|auth|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|auth|users",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "foreign-table-sql|budgets|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|chart-of-accounts|journal-entries",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|chart-of-accounts|organizations",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "foreign-table-sql|collections|customers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|collections|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|collections|organizations",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|collections|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|collections|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|compliance|accounts-payable",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|compliance|customers",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "foreign-table-sql|compliance|einvoicing",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|compliance|invoices",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|compliance|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|compliance|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|compliance|pos",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|compliance|treasury",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|consolidation|accounts-payable",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|consolidation|chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|consolidation|customers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|consolidation|intercompany",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|consolidation|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|consolidation|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|consolidation|organizations",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|consolidation|suppliers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|contracts|ai",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|contracts|customers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|contracts|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|contracts|suppliers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|control-plane|organizations",
+          "before": 0,
+          "now": 7
+        },
+        {
+          "key": "foreign-table-sql|currencies|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|customer-service|customers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|customers|customer-service",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|customers|invoices",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|customers|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|customers|price-lists",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|customers|projects",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|customers|sales",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|dashboard|accounting",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|dashboard|budgets",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "foreign-table-sql|dashboard|chart-of-accounts",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|dashboard|customers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|dashboard|inventory",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|dashboard|invoices",
+          "before": 0,
+          "now": 6
+        },
+        {
+          "key": "foreign-table-sql|dashboard|journal-entries",
+          "before": 0,
+          "now": 7
+        },
+        {
+          "key": "foreign-table-sql|dashboard|organizations",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|dashboard|treasury",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|dimensions|journal-entries",
+          "before": 0,
+          "now": 6
+        },
+        {
+          "key": "foreign-table-sql|einvoicing|invoices",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|einvoicing|organizations",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "foreign-table-sql|einvoicing|pos",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|fixed-assets|accounting",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|fixed-assets|accounts-payable",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "foreign-table-sql|fixed-assets|chart-of-accounts",
+          "before": 0,
+          "now": 6
+        },
+        {
+          "key": "foreign-table-sql|fixed-assets|currencies",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|fixed-assets|journal-entries",
+          "before": 0,
+          "now": 16
+        },
+        {
+          "key": "foreign-table-sql|fixed-assets|organizations",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|fixed-assets|suppliers",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|hcm|payroll",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|inventory|accounts-payable",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|inventory|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|inventory|localization",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|inventory|manufacturing",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|inventory|organizations",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|inventory|procurement",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|inventory|sales",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|inventory|supply-chain",
+          "before": 0,
+          "now": 7
+        },
+        {
+          "key": "foreign-table-sql|inventory|taxes",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|inventory|units-of-measure",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|invoices|customers",
+          "before": 0,
+          "now": 7
+        },
+        {
+          "key": "foreign-table-sql|invoices|einvoicing",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|invoices|inventory",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|invoices|localization",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|invoices|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|invoices|supply-chain",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|invoices|treasury",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|journal-entries|accounting",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|journal-entries|chart-of-accounts",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|journal-entries|fixed-assets",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|journal-entries|organizations",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|journal-entries|treasury",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|manufacturing|inventory",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|notifications|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|notifications|organizations",
+          "before": 0,
+          "now": 7
+        },
+        {
+          "key": "foreign-table-sql|notifications|roles",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|notifications|users",
+          "before": 0,
+          "now": 9
+        },
+        {
+          "key": "foreign-table-sql|organizations|chart-of-accounts",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "foreign-table-sql|organizations|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|organizations|roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|organizations|supply-chain",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|organizations|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|payment|control-plane",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|payment|organizations",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|payroll|chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|payroll|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|payroll|treasury",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|pos|einvoicing",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|pos|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|price-lists|customers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|price-lists|inventory",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|price-lists|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|procurement|inventory",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|procurement|organizations",
+          "before": 0,
+          "now": 7
+        },
+        {
+          "key": "foreign-table-sql|procurement|supply-chain",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|procurement|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|projects|customers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|reconciliation|journal-entries",
+          "before": 0,
+          "now": 9
+        },
+        {
+          "key": "foreign-table-sql|relationship-map|(tabla interpolada)",
+          "before": 0,
+          "now": 6
+        },
+        {
+          "key": "foreign-table-sql|roles|organizations",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "foreign-table-sql|roles|users",
+          "before": 0,
+          "now": 4
+        },
+        {
+          "key": "foreign-table-sql|saas|ai",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|saas|customers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|saas|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|saas|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|saas|organizations",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|saas|suppliers",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|sales|customers",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|sales|inventory",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|shared|control-plane",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|shared|journal-entries",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "foreign-table-sql|shared|organizations",
+          "before": 0,
+          "now": 3
+        },
+        {
+          "key": "foreign-table-sql|suppliers|accounts-payable",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|suppliers|chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|suppliers|procurement",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|supply-chain|chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|treasury|chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|treasury|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|treasury|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|units-of-measure|inventory",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|users|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "foreign-table-sql|workflow-engine|organizations",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "foreign-table-sql|workflow-engine|roles",
+          "before": 0,
+          "now": 5
+        },
+        {
+          "key": "foreign-table-sql|workflow-engine|users",
+          "before": 0,
+          "now": 10
+        },
+        {
+          "key": "foreign-table-sql|workflows|roles",
+          "before": 0,
+          "now": 1
+        }
+      ]
+    }
+  ]
 }

@@ -13,7 +13,7 @@ export enum VendorBillLineNature {
   SERVICES = 'SERVICES',
 }
 
-@Entity()
+@Entity('vendor_bill_line')
 @Check('CHK_vendor_bill_line_nature', `"nature" IS NULL OR "nature" IN ('GOODS', 'SERVICES')`)
 export class VendorBillLine {
   @PrimaryGeneratedColumn('uuid')

@@ -24,7 +24,7 @@ export { ExchangeRateType };
  * about the market, not about the customer. Which *type* a tenant books at is a tenant decision,
  * and lives in `OrganizationSettings.exchangeRateType`.
  */
-@Entity()
+@Entity('exchange_rate')
 @Index('UQ_exchange_rate_pair_date_type', ['fromCurrency', 'toCurrency', 'date', 'rateType'], {
   unique: true,
 })

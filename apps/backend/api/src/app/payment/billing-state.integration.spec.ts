@@ -6,6 +6,7 @@ import { PlanChangeReason } from '../saas/plan-change';
 import { Organization } from '../organizations/entities/organization.entity';
 import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
 import { StripePaymentAdapter } from './adapters/stripe-payment.adapter';
+import { StripeOrphanedSubscriptions } from './stripe/orphaned-subscriptions';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 import type { Subscription } from '../control-plane/entities/subscription.entity';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
@@ -287,6 +288,19 @@ describeWithDb('billing state is recorded on the subscription, for every company
     expect((await columns(parentId)).plan_id).toBe(pro.id);
   });
 
+  it('a subscription that bills one of ours is never voided as an orphan', async () => {
+    // A signup's event delivered again, days after its account was created, used to cancel and refund
+    // what the customer was using (guide 16 §4.4).
+    const stripe = { subscriptions: { cancel: jest.fn(async () => ({})) }, invoices: { list: jest.fn(async () => ({ data: [] })) } };
+    const orphans = new StripeOrphanedSubscriptions(stripe as never, { transaction: asWebhook } as never, billing);
+
+    await expect(orphans.void(subscriptionId, 'a signup already completed')).resolves.toBe(true);
+    expect(stripe.subscriptions.cancel).not.toHaveBeenCalled();
+
+    await expect(orphans.void(`${subscriptionId}_of_nobody`, 'a signup without an account')).resolves.toBe(true);
+    expect(stripe.subscriptions.cancel).toHaveBeenCalledWith(`${subscriptionId}_of_nobody`, { prorate: false });
+  });
+
   it('two deliveries of one event at the same time: one does the work, neither fails', async () => {
     // Before, both passed a `findOne`, both did the work, and the second failed on the primary key
     // at the end — rolled back, answered 500 and redelivered by Stripe (IAM-P3). Now the first
@@ -324,6 +338,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
       saas,
       billing,
       { emit: jest.fn(), emitAsync: jest.fn() } as never,
+      new StripeOrphanedSubscriptions(stripe as never, asApplication as never, billing),
     );
     const before = (await history(parentId)).length;
 

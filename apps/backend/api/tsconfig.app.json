@@ -39,6 +39,7 @@
     "../../../libs/**/*.spec.ts",
     // Test-only helpers: they use jest globals and belong to the spec project.
     "src/**/testing/**/*.ts",
+    "src/**/*.testing.ts",
     "jest.config.ts",
     "jest.config.cts",
     "src/**/*.spec.ts",

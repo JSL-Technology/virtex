@@ -182,8 +182,9 @@ export class TenantBookkeepingProvisioner {
   ): Promise<void> {
     // Addressed by the registered entity name rather than the `Warehouse` class: importing
     // supply-chain's entity here makes accounting depend on inventory and closes an
-    // accounting↔inventory module cycle (inventory already depends on accounting). The seed is a
-    // flat row, so the name keeps provisioning self-contained. See module-boundaries.config.mjs.
+    // accounting↔inventory module cycle (inventory already depends on accounting). The name hides
+    // no dependency: `verify:boundaries` counts it (`foreign-table-sql`, ADR-0045 §3) until
+    // supply-chain provisions its own warehouse.
     const warehouse = 'Warehouse';
     const exists = await manager.exists(warehouse, { where: { organizationId } });
     if (exists) return;

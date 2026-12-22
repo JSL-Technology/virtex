@@ -26,6 +26,7 @@ import { AuthFacade } from './auth.facade';
 import { RegistrationService } from './services/registration.service';
 import { DevSeederService } from './services/dev-seeder.service';
 import { PendingRegistrationCleanupService } from './services/pending-registration-cleanup.service';
+import { RegistrationCompensationService } from './services/registration-compensation.service';
 import { PendingRegistration } from './entities/pending-registration.entity';
 import { LegalAcceptance } from './entities/legal-acceptance.entity';
 import { AccountUnlockService } from './services/account-unlock.service';
@@ -160,6 +161,7 @@ import { KeyManagementModule } from './services/key-management.module';
     { provide: SessionInvalidatorPort, useExisting: SessionService },
     { provide: PasswordVerifierPort, useExisting: PasswordService },
     RegistrationService,
+    RegistrationCompensationService,
     DevSeederService,
     // Enforces the retention limit on `pending_registrations`, whose `expires_at` was written
     // and never read — leaving the personal data of people who never became customers on record

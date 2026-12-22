@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentController } from './payment.controller';
 import { PaymentService } from './payment.service';
 import { stripeProvider } from './stripe/stripe.provider';
+import { StripeOrphanedSubscriptions } from './stripe/orphaned-subscriptions';
 import { Organization } from '../organizations/entities/organization.entity';
 import { WebhookEvent } from './entities/webhook-event.entity';
 import { StripePaymentAdapter } from './adapters/stripe-payment.adapter';
@@ -35,6 +36,7 @@ import { PaymentGateway } from './payment-gateway.port';
     // knowing about PaymentService or causing a reverse dependency.
     { provide: RegistrationPaymentPort, useExisting: PaymentService },
     stripeProvider,
+    StripeOrphanedSubscriptions,
     StripePaymentAdapter,
     SimulatedPaymentAdapter,
     // The one writer of billing state, shared by both adapters.

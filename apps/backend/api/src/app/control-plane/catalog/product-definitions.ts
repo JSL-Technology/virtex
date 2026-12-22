@@ -5,9 +5,11 @@ import type { SharedCapabilityCode } from './shared-capabilities';
 /**
  * What each product runs on, as the server knows it (docs/arquitectura/08 §3 and 15, ADR-0025).
  *
- * - `modules` are the platform modules of `tools/verify/module-boundaries.config.mjs` — the units
- *   the boundaries gate checks — that the product needs to work. A product is enabled for a company
- *   together with what it depends on, never without it.
+ * - `modules` are the platform modules (`PRODUCT_MODULE_OF_FOLDER` in
+ *   `tools/verify/module-boundaries.config.mjs`) that the product needs to work. A product is enabled
+ *   for a company together with what it depends on, never without it. They are not the contexts the
+ *   boundaries gate measures (`CONTEXT_OF_FOLDER`, ADR-0039): which product runs a folder and which
+ *   folders may depend on it are different questions.
  * - `requires` are the shared capabilities (`SHARED_CAPABILITIES`) it cannot be generally available
  *   without: what its industry takes for granted. A product in `ga` with one of them not yet
  *   available is refused at boot (`ProductCatalogService`), so a vertical is never sold ahead of what

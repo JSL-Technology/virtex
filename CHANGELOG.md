@@ -27,10 +27,14 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Con tantas ventas POS electrónicas simultáneas como conexiones tiene el pool, la API dejaba de responder a todas las empresas: cada tarea de sellado retenía una conexión y esperaba otra (P-03). Dentro de una tarea en segundo plano, `dataSource.query`, `dataSource.manager` y `dataSource.createQueryBuilder()` usan ahora la conexión de la tarea.
 - Con muchas ventas electrónicas simultáneas, cada una esperaba los 5 s completos y el ticket salía sin código de seguridad (P-04). El sello se hace ahora con la conexión de la propia venta, y la transmisión a la DGII va después, en segundo plano: a concurrencia 20, la mediana baja de 5,9 s a 2,1 s y 300 de 300 tickets salen sellados.
 - Configuración fiscal → tarjeta de la autoridad: cada documento en revisión indica si es factura, venta POS o devolución POS, muestra su historial (intercambios con la autoridad y cambios de estado) y, si su resultado es desconocido, permite registrar el Track ID o autorizar el reenvío, con motivo y reautenticación, como el detalle de factura.
+- Alta pagada: cuando el webhook de Stripe y el navegador coincidían, la llamada que perdía cancelaba la suscripción de la cuenta recién creada. Lo mismo hacía una entrega de Stripe repetida días después.
+- Alta pagada: si la cuenta no se podía crear, la devolución no llegaba a pedirse y el correo decía que sí. Ahora se pide, y se reintenta mientras Stripe no responda; el correo sale cuando el cobro ya está deshecho.
+- Alta pagada: un fallo pasajero de la base ya no anula el alta. El evento queda sin procesar y Stripe lo entrega de nuevo.
 - `verify:load` usa comprobantes E32 firmados (rango, certificado autofirmado y endpoints de la DGII en un puerto local cerrado) y añade varios terminales simultáneos y aperturas concurrentes del mismo terminal. Antes no asignaba números fiscales, así que la comprobación de duplicados era vacía.
 
 ### Migraciones
 - `1790131400000-FiscalSubmissionUnknownStatus`.
 - `1790131500000-FiscalSubmissionDeliveryLedger`: su `down()` se niega a revertir si ya hay registros.
 - `1790131600000-PosSaleIdempotencyKey`.
+- `1790131700000-PendingRegistrationChargeUndone`.
 - La imagen anterior funciona sobre este esquema: ver la tabla de compatibilidad en `docs/operacion/releases-y-reversion.md`.

@@ -68,15 +68,20 @@ guarda de producción de ningún tipo.
 |---|---|
 | Un módulo no importa lo privado de otro: se habla por contrato, en `contracts/`. | `verify:boundaries` (trinquete) |
 | `markets/` no depende de ningún módulo de negocio. | `verify:boundaries` |
+| Dos carpetas no se importan en círculo, ni directamente ni a través de otras de su contexto. | `verify:boundaries` (trinquete) |
+| Las carpetas de la plataforma tienen capas: una no importa otra de una capa superior. | `verify:boundaries` (trinquete) |
 | Un módulo no registra entidades ajenas ni abre transacciones sobre tablas de otro. | `verify:boundaries` |
+| Un módulo no nombra la tabla de otro en una consulta, ni para leerla: es la misma dependencia que importar su entidad. | `verify:boundaries` (trinquete) |
 | La dependencia se invierte con un **registro**: el emisor registra, el receptor lee (`LedgerPostingRegistry`, `FiscalRegimeRegistry`, `TaxIdRegistryRegistry`, `DataTransferRegistry`…). | `verify:boundaries`, `verify:boot` |
 | El grafo de módulos resuelve: cada proveedor se inyecta de verdad, no solo compila. | `verify:boot` |
+| Un archivo de producción no pasa de 600 líneas: el que pasa suele tener más de una responsabilidad. Si no se puede dividir, su primer comentario dice por qué (`file-size-allow: <motivo>`). | `verify:file-size` (trinquete) |
 
 ## 6. Datos y persistencia
 
 | Regla | Puerta |
 |---|---|
 | El esquema de las entidades y el de las migraciones no se separan. | `check:schema-drift` |
+| Cada tabla tiene una sola dueña, y su entidad escribe el nombre de la tabla en vez de dejarlo al ORM. | `verify:table-owners`, `verify:boundaries` |
 | Una migración por transacción, con `down`, y con identidad única. | `verify:migration-identities` |
 | Una migración es historia: no se edita. Lo que cambió se corrige en otra. | revisión |
 | Una fecha de calendario cruza una frontera como `IsoDate`, no como `Date`. | `verify:date-columns` |

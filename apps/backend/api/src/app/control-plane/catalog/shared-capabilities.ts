@@ -54,7 +54,7 @@ export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number];
 
 export interface SharedCapability {
   readonly code: SharedCapabilityCode;
-  /** The module of `tools/verify/module-boundaries.config.mjs` that owns it: where it is built. */
+  /** The product module (`PRODUCT_MODULE_OF_FOLDER`) that owns it: where it is built. */
   readonly owner: string;
   readonly status: CapabilityStatus;
   /** Paths, from the repository root, of what exists. Required unless the capability is missing. */

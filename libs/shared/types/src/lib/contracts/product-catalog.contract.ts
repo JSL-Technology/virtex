@@ -51,8 +51,8 @@ export const VERTICAL_PRODUCT_CODES = PRODUCT_CODES.filter(
 export type VerticalProductCode = Exclude<ProductCode, 'erp'>;
 
 /**
- * The modules of the platform, as the boundaries gate knows them (`MODULE_OF_FOLDER` in
- * `tools/verify/module-boundaries.config.mjs`).
+ * The modules of the platform: which one each server folder belongs to is `PRODUCT_MODULE_OF_FOLDER`,
+ * in `tools/verify/module-boundaries.config.mjs`.
  *
  * A product runs on some of them, and a route belongs to exactly one: on the server, a controller
  * declares it with `@InModule`; on the client, a module manifest declares it. The session lists

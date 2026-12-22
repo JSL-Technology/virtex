@@ -294,8 +294,9 @@ export class ChartOfAccountsService {
       .getRawOne<{ start: string | Date | null }>();
     if (oldestOpen?.start) return toIsoDate(oldestOpen.start);
 
-    // Read as columns, not as the entity: `markets/` and the ledger must not depend on the
-    // identity module (verify:boundaries), and the time zone is all that is needed here.
+    // Read as columns, not as the entity: the time zone is all that is needed here. The columns are
+    // the identity module's all the same, and `verify:boundaries` counts reading them
+    // (`foreign-table-sql`, ADR-0045 §3) until that module gives them through a contract.
     const [organization] = await manager.query<Array<{ country: string | null; timezone: string | null }>>(
       `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
       [organizationId],

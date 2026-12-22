@@ -16,13 +16,15 @@ import {
   WebhookResult,
 } from '../payment-gateway.port';
 import { STRIPE_CLIENT } from '../stripe/stripe.provider';
+import { StripeOrphanedSubscriptions } from '../stripe/orphaned-subscriptions';
+import { signupPaidBy } from '../stripe/signup-checkout';
+import { idOf, periodEndOf, subscriptionIdOf } from '../stripe/stripe-objects';
 import { isDevLikeEnvironment } from '../../config/environment';
 import { Organization } from '../../organizations/entities/organization.entity';
 import type { Plan } from '../../saas/entities/plan.entity';
 import { SaasService } from '../../saas/saas.service';
 import { SAAS_PLANS, minorUnitFactor } from '../../saas/saas.config';
 import { PlanChangeReason, SubscriptionStanding } from '../../saas/plan-change';
-import { RegistrationPaymentCompletedEvent } from '../events/registration-payment-completed.event';
 import { BadRequestError, ConflictError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import type { BillingPeriod } from '../../saas/enums/billing-period.enum';
 import { knownMarket } from '../../markets';
@@ -37,10 +39,6 @@ interface AfterCommit {
   events: Array<{ name: string; payload: object }>;
 }
 
-/** The id of a Stripe reference, whether it arrived expanded or as a bare id. */
-const idOf = (reference: string | { id: string } | null | undefined): string | null =>
-  typeof reference === 'string' ? reference : reference?.id ?? null;
-
 @Injectable()
 export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
   private readonly logger = new Logger(StripePaymentAdapter.name);
@@ -54,6 +52,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     private readonly saasService: SaasService,
     private readonly billingState: BillingStateService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly orphanedSubscriptions: StripeOrphanedSubscriptions,
   ) {}
 
   priceIdFor(
@@ -411,7 +410,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       customerId: typeof session.customer === 'string' ? session.customer : session.customer?.id ?? null,
       subscriptionId: subscription?.id ?? (typeof session.subscription === 'string' ? session.subscription : null),
       subscriptionStatus: subscription?.status ?? null,
-      currentPeriodEnd: subscription ? this.periodEndOf(subscription) : null,
+      currentPeriodEnd: subscription ? periodEndOf(subscription) : null,
       pendingRegistrationId: session.metadata?.pendingRegistrationId ?? null,
       planSlug: session.metadata?.planSlug ?? null,
     };
@@ -507,61 +506,8 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     return this.getBillingOverview(organizationId);
   }
 
-  /**
-   * Cancel and refund a subscription whose account was never created.
-   *
-   * Payment-first signup takes the money before the organization exists, so when
-   * `completePendingRegistration` fails the customer is charged for something they cannot use —
-   * and, left alone, is charged again next month. Nothing did anything about that: the failure
-   * rolled back the transaction and the subscription kept running.
-   *
-   * Cancellation comes first and the refund is best-effort after it: stopping the recurring
-   * charge is the part that must not be missed, and a refund can be issued by hand later, while
-   * an uncancelled subscription quietly bills a stranger every month.
-   *
-   * Errors are logged, never thrown. This runs inside a failure path already; making the
-   * compensation itself able to fail the request would replace one bad outcome with two.
-   */
-  async voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<void> {
-    if (!this.stripe || !subscriptionId) return;
-
-    try {
-      await this.stripe.subscriptions.cancel(subscriptionId, {
-        prorate: false,
-      });
-      this.logger.warn(
-        { event: 'orphaned_subscription_cancelled', subscriptionId, reason },
-        '[BILLING] Cancelled a subscription whose account could not be created.',
-      );
-    } catch (error) {
-      this.logger.error(
-        { event: 'orphaned_subscription_cancel_failed', subscriptionId, reason },
-        `[BILLING] Could not cancel orphaned subscription: ${(error as Error).message}. Resolve it by hand.`,
-      );
-      return;
-    }
-
-    try {
-      const invoices = await this.stripe.invoices.list({ subscription: subscriptionId, limit: 1 });
-      const charged = invoices.data.find((invoice) => (invoice.amount_paid ?? 0) > 0);
-      const paymentIntent = (charged as unknown as { payment_intent?: string | null })?.payment_intent;
-      if (typeof paymentIntent === 'string') {
-        await this.stripe.refunds.create({
-          payment_intent: paymentIntent,
-          reason: 'requested_by_customer',
-          metadata: { orphanedSubscriptionId: subscriptionId, failure: reason.slice(0, 200) },
-        });
-        this.logger.warn(
-          { event: 'orphaned_subscription_refunded', subscriptionId },
-          '[BILLING] Refunded the charge for an account that could not be created.',
-        );
-      }
-    } catch (error) {
-      this.logger.error(
-        { event: 'orphaned_subscription_refund_failed', subscriptionId },
-        `[BILLING] Subscription cancelled but the refund failed: ${(error as Error).message}. Issue it by hand.`,
-      );
-    }
+  voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<boolean> {
+    return this.orphanedSubscriptions.void(subscriptionId, reason);
   }
 
   /**
@@ -597,7 +543,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         const sub = await this.stripe.subscriptions.retrieve(organization.externalSubscriptionId, {
           expand: ['default_payment_method'],
         });
-        const periodEnd = this.periodEndOf(sub);
+        const periodEnd = periodEndOf(sub);
         overview.subscription = {
           status: sub.status,
           currentPeriodEnd: periodEnd ? periodEnd.toISOString() : null,
@@ -717,6 +663,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       // Stripe does not deliver events in order, and an older payload applied after a newer one
       // would put back a status, a period or a plan the customer has already left.
       const subscription = await this.subscriptionBehind(event);
+      await this.completeSignup(event, subscription);
       const after: AfterCommit = { stale: new Set(), events: [] };
 
       await this.dataSource.transaction(async (manager) => {
@@ -775,10 +722,23 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         return this.retrieveSubscription((event.data.object as Stripe.Subscription).id);
       case 'invoice.payment_failed':
       case 'invoice.paid':
-        return this.retrieveSubscription(this.subscriptionIdOf(event.data.object as Stripe.Invoice));
+        return this.retrieveSubscription(subscriptionIdOf(event.data.object as Stripe.Invoice));
       default:
         return null;
     }
+  }
+
+  /**
+   * Payment-first signup: the auth side creates the account, awaited BEFORE the transaction that claims
+   * the event. Until the signup is settled the event stays unclaimed and Stripe delivers it again; and
+   * what the signup records of a failure, or undoes at Stripe, does not hang on a transaction of ours
+   * that may still roll back. An event already claimed asks for nothing: its signup is settled.
+   */
+  private async completeSignup(event: Stripe.Event, subscription: Stripe.Subscription | null): Promise<void> {
+    const signup = signupPaidBy(event, subscription);
+    if (!signup) return;
+    const claimed: unknown[] = await this.dataSource.query(`SELECT 1 FROM "payment_webhook_events" WHERE "id" = $1`, [event.id]);
+    if (claimed.length === 0) await this.eventEmitter.emitAsync('registration.payment_completed', signup);
   }
 
   private async onCheckoutCompleted(
@@ -797,22 +757,8 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       return;
     }
 
-    // Payment-first signup: no organization exists yet. The auth side materializes the account
-    // from the pending registration, and it is awaited here, before this transaction records the
-    // event: if the account cannot be created the event is not marked processed and Stripe
-    // delivers it again. Idempotent there.
-    if (metadata['pendingRegistrationId']) {
-      await this.eventEmitter.emitAsync(
-        'registration.payment_completed',
-        new RegistrationPaymentCompletedEvent(metadata['pendingRegistrationId'], {
-          customerId,
-          subscriptionId: subscription.id,
-          status: subscription.status,
-          currentPeriodEnd: this.periodEndOf(subscription),
-        }),
-      );
-      return;
-    }
+    // Payment-first signup: `completeSignup` created the account before this event was claimed.
+    if (metadata['pendingRegistrationId']) return;
 
     const organizationId = metadata['organizationId'];
     const known =
@@ -960,7 +906,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       subscriptionId: subscription.id,
       customerId: idOf(subscription.customer),
       status: subscription.status,
-      periodEnd: this.periodEndOf(subscription),
+      periodEnd: periodEndOf(subscription),
       plan: await this.planOf(subscription),
     };
   }
@@ -990,40 +936,5 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       if (await this.saasService.planForPrice(item.price?.id)) return item;
     }
     return null;
-  }
-
-  /**
-   * Current period end of a subscription, in either shape Stripe has used.
-   *
-   * `current_period_end` lived on the subscription root through the 2025-01 API and moved onto
-   * each subscription item afterwards. Reading only the root returns `undefined` against a newer
-   * API version, and `new Date(undefined * 1000)` is an Invalid Date that TypeORM happily writes
-   * — so the renewal date silently became null and every downstream period calculation drifted.
-   */
-  private periodEndOf(subscription: Stripe.Subscription): Date | null {
-    const root = (subscription as unknown as { current_period_end?: number }).current_period_end;
-    if (typeof root === 'number') return new Date(root * 1000);
-
-    const itemEnd = subscription.items?.data
-      ?.map((item) => (item as unknown as { current_period_end?: number }).current_period_end)
-      .filter((value): value is number => typeof value === 'number')
-      .sort((a, b) => b - a)[0];
-
-    return typeof itemEnd === 'number' ? new Date(itemEnd * 1000) : null;
-  }
-
-  /** Stripe moved `subscription` off the invoice root in newer API versions; read both shapes. */
-  private subscriptionIdOf(invoice: Stripe.Invoice): string | null {
-    const direct = (invoice as unknown as { subscription?: string | { id: string } }).subscription;
-    if (typeof direct === 'string') return direct;
-    if (direct?.id) return direct.id;
-
-    const parentSubscription = (
-      invoice as unknown as {
-        parent?: { subscription_details?: { subscription?: string | { id: string } } };
-      }
-    ).parent?.subscription_details?.subscription;
-    if (typeof parentSubscription === 'string') return parentSubscription;
-    return parentSubscription?.id ?? null;
   }
 }

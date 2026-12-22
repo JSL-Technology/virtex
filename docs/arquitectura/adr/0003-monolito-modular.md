@@ -26,10 +26,10 @@ medida, y el módulo cumple antes los requisitos de [03 §6](../03-dominios-y-co
 
 ## Estado en el código
 
-79 carpetas de dominio mapeadas a 11 módulos en `tools/verify/module-boundaries.config.mjs`, con un
-grafo de dependencias permitidas acíclico y contratos en `contracts/`.
+77 carpetas de dominio asignadas a 22 contextos en `tools/verify/module-boundaries.config.mjs` (ADR-0039),
+con un grafo de dependencias permitidas acíclico y contratos en `contracts/`.
 
 ## Cómo se verifica
 
-`verify:boundaries` en CI: trinquete sobre el baseline (1.109 violaciones heredadas) y. desde la
-fase 1. metas por fase y regla.
+`verify:boundaries` en CI: trinquete sobre la línea base (sus cifras, en [03 §5](../03-dominios-y-contextos.md))
+y, desde la fase 1, metas por fase y regla.

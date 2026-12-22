@@ -6,35 +6,58 @@ módulo es dueño de sus datos, expone una interfaz pública y depende solo de l
 
 ## 1. Dominios, contextos y carpetas
 
-La unidad que la puerta `verify:boundaries` comprueba es el **módulo** (contexto acotado o grupo de
-ellos) de `tools/verify/module-boundaries.config.mjs`. Los dominios de la línea base los agrupan.
-Toda carpeta nueva de `apps/backend/api/src/app/` entra en esta tabla y en `MODULE_OF_FOLDER`, o la
-puerta falla.
+La unidad que comprueba la puerta `verify:boundaries` es el **contexto acotado**. Cada carpeta de
+`apps/backend/api/src/app/` pertenece a uno, y cada contexto depende solo de los que lista y solo de lo
+que publican. Los decide [ADR-0039 §2](adr/0039-reglas-de-frontera-revisadas.md) y los declara
+`tools/verify/module-boundaries.config.mjs` (`CONTEXT_OF_FOLDER` y `CONTEXT_DEPENDENCIES`). Los dominios de
+la línea base los agrupan. «Base» significa `plataforma`, `identidad`, `monetizacion` y `colaboracion`.
 
-| Dominio | Módulo de la puerta | Contextos y carpetas |
-|---|---|---|
-| **Platform** | `identidad` | Identity (`auth`, `users`, `roles`), Tenancy (`organizations` y `control-plane`, dueño del esquema `control_plane`), Subscriptions y Licensing (`saas`, `payment`), `geo`, `legal` |
-| | `configuracion` | Audit (`audit`), Marketplace (`extensions`), Workflow (`workflows`, `workflow-engine`), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `projects` |
-| **Finance** | `contabilidad` | Accounting (`accounting`, `journal-entries`, `chart-of-accounts`, `financial-reporting`, `dimensions`, `batch-processes`), Fixed Assets (`fixed-assets`), Group (`consolidation`, `intercompany`) |
-| | `finanzas` | Treasury (`treasury`, `reconciliation`), Budgets (`budgets`) |
-| **Sales** | `ventas` | `invoices`, `sales`, `customers`, `collections`, `price-lists`, `customer-service`, `einvoicing` (motor de transmisión), `compliance` (conjuntos de datos de declaraciones) |
-| **Retail** (vertical) | `ventas` hoy; `retail` en la fase 3 | `pos` hoy; en la fase 3, cajas, sesiones de caja, promociones, perecederos y operación sin conexión |
-| **Procurement** | `compras` | `procurement`, `accounts-payable`, `suppliers` |
-| **Inventory** | `inventario` | `inventory`, `supply-chain`, `units-of-measure`, `manufacturing` (base de Factory) |
-| **People** | `rrhh` | `payroll`, `hcm`, `jurisdictions` |
-| **Localization** | `plataforma` (`markets`), `configuracion` (`localization`, `taxes`) | Paquetes de país `markets/<cc>`, catálogo de impuestos, provisión por mercado |
-| **Analytics** | `reportes` | `reports`, `analytical-reporting`, `bi`, `dashboard`, `overview`, `datasheets`, `my-work`, `relationship-map` |
-| **Intelligence** | `inteligencia` | `ai` |
-| **Infrastructure y adapters** | `plataforma` | `common`, `shared`, `contracts`, `core`, `config`, `database`, `cache`, `queues`, `websockets`, `mail`, `search`, `health`, `metrics`, `storage`, `security`, `i18n`, `currencies` (datos de referencia) |
+| Dominio | Contexto | Carpetas | Depende de |
+|---|---|---|---|
+| **Infraestructura y adaptadores** | `plataforma` | `common`, `shared`, `contracts`, `core`, `security`, `i18n`, `config`, `currencies`, `markets`, `geo`, `cache`, `queues`, `websockets`, `mail`, `search`, `health`, `metrics`, `storage`, `database`, `audit` | — |
+| **Platform** | `control-plane` | `control-plane`, `payment`, `legal` | `plataforma` |
+| | `monetizacion` | `saas` | `plataforma`, `control-plane` |
+| | `identidad` | `auth`, `users`, `roles`, `organizations` | `plataforma`, `monetizacion` |
+| | `colaboracion` | `workflow-engine`, `workflows`, `documents`, `notifications`, `push-notifications`, `my-work` | `plataforma`, `identidad`, `monetizacion` |
+| | `extensiones` | `extensions` | base |
+| | `integracion-de-datos` | `data-transfer`, `inbound-mail` | base, `ledger`, `tesoreria`, `inventario`, `ventas`, `compras`, `rrhh` |
+| **Finance** | `ledger` | `accounting`, `journal-entries`, `chart-of-accounts`, `dimensions`, `financial-reporting` | base |
+| | `presupuestos` | `budgets` | base, `ledger` |
+| | `consolidacion` | `consolidation` | base, `ledger` |
+| | `intercompania` | `intercompany` | base, `ledger` |
+| | `activos-fijos` | `fixed-assets` | base, `ledger`, `fiscal` |
+| | `tesoreria` | `treasury`, `reconciliation` | base, `ledger` |
+| **Localization** | `fiscal` | `einvoicing`, `compliance`, `taxes`, `localization` | base, `ledger` |
+| **Sales** | `ventas` | `invoices`, `sales`, `customers`, `collections`, `pos`, `price-lists`, `customer-service` | base, `ledger`, `fiscal`, `tesoreria`, `inventario` |
+| **Procurement** | `compras` | `procurement`, `suppliers`, `accounts-payable` | base, `ledger`, `fiscal`, `tesoreria`, `inventario`, `presupuestos` |
+| **Inventory** | `inventario` | `inventory`, `supply-chain`, `units-of-measure` | base, `ledger` |
+| | `produccion` | `manufacturing` | base, `ledger`, `inventario` |
+| **People** | `rrhh` | `hcm`, `payroll` | base, `ledger`, `fiscal`, `tesoreria` |
+| **Projects** | `proyectos` | `projects` | base, `ledger`, `ventas`, `rrhh` |
+| **Analytics** | `lectura` | `reports`, `analytical-reporting`, `bi`, `dashboard`, `overview`, `datasheets`, `relationship-map` | base |
+| **Intelligence** | `inteligencia` | `ai` | base, `inventario` |
 
-People y Analytics no figuran en la línea base como dominios con nombre, pero existen y se
-gobiernan igual. Retail nace como módulo propio en la fase 3, con el POS como primer contexto: hoy
-`pos` vive en `ventas`.
+**La tabla es la configuración.** La puerta falla si las dos difieren, si una carpeta no está en ella o si una
+entrada nombra una carpeta que no existe.
+
+**Lo que está en transición** ([guía 16 §4.0](16-guia-de-modularizacion-y-buenas-practicas.md)):
+
+- `saas` se disuelve en `entitlements` y `usage`, del mismo contexto ([ADR-0031](adr/0031-division-del-dominio-de-monetizacion.md)).
+- `localization` y `audit` se dividen. Hasta entonces están en el contexto de su parte principal.
+- `core` y `workflows` desaparecen. Están en el contexto de quien los absorbe.
+- `retail` nace como contexto propio en la fase 3, con el POS como primera carpeta. Hoy `pos` es de `ventas`.
+
+**El módulo de producto es otra pregunta.** Qué producto ejecuta el código de una carpeta lo dice
+`PRODUCT_MODULE_OF_FOLDER`, en el mismo archivo. Es lo que declara cada controlador con `@InModule` y lo que
+nombran las definiciones de producto ([15](15-productos-verticales.md)). No interviene en la frontera.
+
+People, Projects y Analytics no figuran en la línea base como dominios con nombre, pero existen y se
+gobiernan igual.
 
 Cada producto vertical sigue la misma regla ([15 §3](15-productos-verticales.md)):
 
-- su dominio es un módulo propio (`retail`, `food`, `health`…), arriba del grafo;
-- depende de los módulos compartidos que su definición nombra, y ninguno de ellos depende de él;
+- su dominio es un contexto y un módulo de producto propios (`retail`, `food`, `health`…), arriba del grafo;
+- depende de los contextos compartidos que necesita, y ninguno de ellos depende de él;
 - lo que comparte con otros verticales (lotes, agenda, órdenes de trabajo) lo construye el módulo
   dueño que registra `SHARED_CAPABILITIES`, nunca el vertical.
 
@@ -44,75 +67,155 @@ Cada producto vertical sigue la misma regla ([15 §3](15-productos-verticales.md
 |---|---|---|
 | Lógica de negocio | Dentro del módulo, en servicios de dominio; los controladores solo traducen HTTP | `<carpeta>/*.service.ts` |
 | Entidades y reglas de integridad | Del módulo; las restricciones que la base puede garantizar (únicos, CHECK, claves foráneas, disparadores de inmutabilidad) se declaran en la base | `<carpeta>/entities`, migraciones |
-| Interfaz pública | El archivo `.module.ts`, `contracts/`, `ports/` y `events/` del módulo | `PUBLIC_SURFACE` en la configuración de la puerta |
+| Interfaz pública | De cada carpeta: su `index.ts`, su `.module.ts`, `contracts/`, `ports/` y `events/`. Solo para el código de prueba, los dobles de `*.testing.ts` o `testing/` | `PUBLIC_SURFACE` y `TESTING_SURFACE` en la configuración de la puerta ([ADR-0044 §1](adr/0044-medicion-del-verificador-de-fronteras.md)) |
+| Piezas de construcción | `common`, `shared`, `contracts`, `security`, `i18n` y `config` se importan por ruta: no tienen dueño de negocio | `BUILDING_BLOCKS` |
 | Contratos de entrada y salida | DTO propios (nunca la entidad como respuesta universal) y contratos en `contracts/` cuando otro módulo los consume | `dto/`, `contracts/` |
-| Propiedad de datos | Escribe solo en sus tablas | Registro de propiedad (fase 1) |
-| Pruebas | Unitarias e integración contra PostgreSQL del propio módulo; verificador vivo si toca dinero, impuestos o aislamiento | `*.spec.ts`, `tools/verify/` |
+| Propiedad de datos | Lee y escribe solo en sus tablas; lo de otro lo pide por su contrato | La tabla que declara su `@Entity`, con el nombre escrito, o `TABLES_WITHOUT_ENTITY`. `verify:table-owners` comprueba que cada tabla tiene una sola dueña ([02 §9](02-tenencia-y-datos.md)) |
+| Pruebas | Unitarias e integración contra PostgreSQL del propio módulo; verificador vivo si toca dinero, impuestos o aislamiento. Producción no importa nunca su apoyo ([ADR-0046](adr/0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md)) | `*.spec.ts`; su apoyo, en `*.testing.ts` o `testing/`; `tools/verify/` |
 | Eventos de dominio | Los que publica, con nombre y carga mínima en `contracts/business-events` | ADR-0009 |
 
 ## 3. Dependencias permitidas
 
-El grafo es acíclico y describe el destino, no el código de hoy:
+El grafo es acíclico y describe el destino, no el código de hoy. La puerta falla si la configuración
+declara un ciclo:
 
 ```mermaid
 flowchart BT
-  plataforma
-  identidad --> plataforma
-  configuracion --> identidad
-  configuracion --> plataforma
-  contabilidad --> configuracion
-  finanzas --> contabilidad
-  inventario --> configuracion
-  ventas --> inventario
-  ventas --> finanzas
-  compras --> inventario
-  compras --> finanzas
-  rrhh --> configuracion
-  reportes --> configuracion
+  controlPlane["control-plane"] --> plataforma
+  monetizacion --> controlPlane
+  identidad --> monetizacion
+  colaboracion --> identidad
+  extensiones --> colaboracion
+  lectura --> colaboracion
+  ledger --> colaboracion
+  fiscal --> ledger
+  tesoreria --> ledger
+  inventario --> ledger
+  presupuestos --> ledger
+  consolidacion --> ledger
+  intercompania --> ledger
+  activosFijos["activos-fijos"] --> fiscal
+  produccion --> inventario
   inteligencia --> inventario
+  ventas --> fiscal
+  ventas --> tesoreria
+  ventas --> inventario
+  compras --> fiscal
+  compras --> tesoreria
+  compras --> inventario
+  compras --> presupuestos
+  rrhh --> fiscal
+  rrhh --> tesoreria
+  proyectos --> ventas
+  proyectos --> rrhh
+  integracion["integracion-de-datos"] --> ventas
+  integracion --> compras
+  integracion --> rrhh
 ```
 
-(Las flechas transitivas hacia `plataforma` e `identidad` se omiten.) **Ningún módulo operativo
-depende de `contabilidad`**: publica un hecho o llama a un contrato que Contabilidad implementa y
-registra al arrancar (`LedgerPostingRegistry`, `PeriodGateRegistry`, `CloseReadinessRegistry`,
-`BudgetControlRegistry`). Así cualquier módulo operativo se puede extraer sin llevarse el libro mayor.
+El dibujo omite las flechas que ya se alcanzan por otra. Los permisos no son transitivos: la lista completa es
+la de §1. Por ejemplo, solo `monetizacion` puede depender de `control-plane`.
+
+**`ledger` no depende de ningún contexto operativo.** Los operativos contabilizan por su puerto síncrono, dentro
+de la misma unidad de trabajo: el documento y su asiento se confirman juntos o no se confirma ninguno
+([guía 16 §4.2](16-guia-de-modularizacion-y-buenas-practicas.md), [ADR-0033](adr/0033-outbox-inbox-y-unidad-de-trabajo.md)).
+Contabilidad implementa esos contratos y los registra al arrancar (`LedgerPostingRegistry`,
+`PeriodGateRegistry`, `CloseReadinessRegistry`), igual que presupuestos el suyo (`BudgetControlRegistry`).
+Ninguno de los dos conoce a quien los usa.
+
+### Las capas de la plataforma
+
+La plataforma es el contexto del que dependen todos, así que un ciclo entre sus carpetas los ata a todos, y las
+reglas de contexto no lo ven. Por eso tiene su propio grafo, `PLATFORM_DEPENDENCIES`
+([ADR-0045 §2](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)). Abajo van las piezas de construcción (§2), cada una
+sobre las anteriores, y encima los módulos:
+
+| Carpeta | De qué carpetas de la plataforma puede depender |
+|---|---|
+| `config`, `i18n` | De ninguna |
+| `common` | `config`, `i18n` |
+| `contracts` | `i18n`, `common` |
+| `markets` | `config`, `i18n`, `common` |
+| `security` | `config`, `i18n`, `common`, `contracts` |
+| `shared` | `config`, `i18n`, `common`, `contracts`, `security` |
+| `cache`, `geo`, `health`, `mail`, `metrics`, `search`, `storage` | Las piezas |
+| `currencies`, `database` | Las piezas y `markets` |
+| `audit` | Las piezas y `storage` |
+| `queues`, `websockets` | Las piezas y `cache` |
+| `core` | `common`, hasta que desaparezca |
+
+Un contrato no conoce a quien lo implementa: por eso `contracts` va debajo de `security` y de `shared`. Y
+`currencies` es un módulo, con su API y sus tareas programadas: lo que baja a `common` es el catálogo de monedas
+que hoy le pide `common/money.ts`.
 
 ## 4. Prohibiciones y su control
 
 | Prohibición | Control |
 |---|---|
-| Modificar las tablas internas de otro módulo | `foreign-entity-registration` (registrar en `forFeature` una entidad ajena); `cross-module-transaction` (pasar el `EntityManager` a un servicio ajeno). **Falta**: SQL crudo que escribe en tablas ajenas (fase 1) |
-| Dependencias circulares | `module-cycle` y `forward-ref` |
-| Importar lógica interna de otro dominio | `private-import` (importar fuera de la superficie pública) y `forbidden-dependency` (arista no permitida) |
+| Modificar las tablas internas de otro módulo, o leerlas | `foreign-entity-registration` (registrar en `forFeature` una entidad ajena), `cross-module-transaction` (entregar la transacción a código de otro contexto, sea un servicio o una función) y `foreign-table-sql` (nombrar la tabla de otra carpeta en una consulta, [ADR-0045 §3](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)) |
+| Dependencias circulares | Entre contextos, `module-cycle`. Entre carpetas, `folder-cycle`: todo par A ↔ B y, dentro de un contexto, también los ciclos de tres o más ([ADR-0045 §1](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)). Y `forward-ref`, el ciclo que un módulo de Nest ya reconoce |
+| Depender de una capa superior de la plataforma | `platform-layer` (§3) |
+| Importar lógica interna de otro dominio | `private-import` (importar fuera de la superficie pública) y `forbidden-dependency` (arista no permitida). Entre carpetas del mismo contexto, `folder-private-import` y `folder-forbidden-dependency` |
 | Compartir una entidad de dominio como DTO universal | `verify:body-dto` cubre las entradas. **Falta**: regla de salida que detecte controladores que devuelven entidades de otro módulo (fase 1) |
-| Depender de implementaciones concretas de infraestructura | Puertos en `contracts/` y `ports/`; el contrato `ExchangeRates` es el ejemplo más reciente. **Falta**: regla que prohíba importar SDK de proveedores fuera de los adaptadores (fase 1) |
+| Depender de implementaciones concretas de infraestructura | Puertos en `contracts/` y `ports/`; el contrato `ExchangeRates` es el ejemplo más reciente. Desde fuera de la plataforma, un adaptador (`storage`, `mail`, `search`…) se usa por lo que publica. **Falta**: regla que prohíba importar SDK de proveedores fuera de los adaptadores (fase 1) |
 
-La transacción **sí** puede cruzar un contrato declarado en `contracts/`: es la forma acotada y
-legítima de, por ejemplo, comprobar el período contable dentro de la transacción de un ajuste de
-inventario para que un cierre no se cuele entre ambos.
+**Una transacción que abarca dos contextos no se pasa por parámetro.** La lleva la unidad de trabajo: un contrato
+que debe ejecutarse en la transacción del llamador lo dice en su documentación y lo comprueba con
+`UnitOfWork.assertActive` (ADR-0033 §1.5). Hasta que esa pieza exista, los contratos de `contracts/` que
+reciben un `EntityManager` son deuda con nombre, no el modelo a seguir.
 
 ## 5. Estado medido y metas
 
-`verify:boundaries` (baseline 1.109; el trinquete impide que suba):
+La línea base está en `tools/verify/module-boundaries.baseline.json`, y cada una de sus claves solo baja.
 
-| Regla | Hoy | Fin de fase 1 | Fin de fase 3 |
+**Desde el 2026-12-22 mide por contexto y lee con el compilador.** Subió de 1.245 a 1.881 sin que el código
+cambiara, porque ahora ve deuda que ya existía ([ADR-0044](adr/0044-medicion-del-verificador-de-fronteras.md)):
+
+- la que hay entre carpetas que compartían módulo de producto;
+- la que entra en el interior de la plataforma;
+- las entidades y las transacciones que el lector anterior no reconocía.
+
+Qué fue de cada entrada está en `tools/verify/module-boundaries.rekeys/`.
+
+**Las reglas nuevas del [ADR-0045](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md) también cuentan deuda que ya
+existía.** Con las dos primeras, `folder-cycle` y `platform-layer`, son 1.983. Con la tercera,
+`foreign-table-sql`, 2.374: 391 accesos a la tabla de otra carpeta, 11 de ellos para escribirla.
+
+**Las metas no cambian con la medida.** Ver más deuda no es un motivo para pedir menos. Ningún ciclo, sea de
+contextos o de carpetas, pasa de la fase 1:
+
+| Regla | 2026-12-22 | Fin de fase 1 | Fin de fase 3 |
 |---|---|---|---|
-| `module-cycle` | 5 | **0** | 0 |
+| `module-cycle` | 11 | **0** | 0 |
 | `forward-ref` | 29 | **0** | 0 |
-| `cross-module-transaction` | 97 | ≤ 40 (todo a contratos) | 0 fuera de contratos |
-| `foreign-entity-registration` | 25 | **0** | 0 |
-| `forbidden-dependency` | 199 (+91 en pruebas) | ≤ 60 | 0 |
-| `private-import` | 431 (+232 en pruebas) | ≤ 200 | 0 en código de producción |
-| **Total** | **1.109** | **≤ 400** | **0 en código de producción** |
+| `cross-module-transaction` | 282 | ≤ 40 | 0 |
+| `foreign-entity-registration` | 39 | **0** | 0 |
+| `forbidden-dependency` | 206 (+105 en pruebas) | ≤ 60 | 0 |
+| `private-import` | 718 (+451 en pruebas) | ≤ 200 | 0 en código de producción |
+| `folder-private-import` y `folder-forbidden-dependency` | 28 (+12 en pruebas) | **0** en cada frente al terminarlo (ADR-0039 §4) | 0 |
+| `folder-cycle` | 90 | **0** | 0 |
+| `platform-layer` | 9 (+3 en pruebas) | **0** | 0 |
+| `foreign-table-sql` | 391 (11 escriben) | ≤ 100, y ninguna escribe | 0 |
+| **Total** | **2.374** | **≤ 400** | **0 en código de producción** |
 
-Los pares con más deuda, por donde empezar:
+**El tamaño de archivo se mide aparte,** con `npm run verify:file-size`: no es una dependencia y abarca todas las
+aplicaciones y librerías ([ADR-0045 §4](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)). El 2026-12-22 pasan de 600
+líneas 70 archivos de producción, 46 del backend y 22 del cliente web. Ninguno puede crecer ni se admite otro. La
+meta es cero en cada frente al terminarlo, y cero en total al fin de la fase 3.
+
+Los pares con más deuda, por donde empezar. El detalle por contexto y carpeta, con archivo y línea, lo da
+`npm run verify:boundaries -- --report`:
 
 | Regla | Pares principales |
 |---|---|
-| Transacción compartida | ventas → contabilidad (16), compras → contabilidad (12), finanzas → contabilidad (11), compras → inventario (9), rrhh → contabilidad (8), contabilidad → configuración (8) |
-| Dependencia prohibida | ventas → contabilidad (35), identidad → configuración (34), reportes → contabilidad (27), compras → contabilidad (23), reportes → ventas (17) |
-| Registro de entidad ajena | ventas → identidad (5), reportes → identidad (4), contabilidad → identidad (3) |
-| Ciclos | identidad ↔ plataforma, contabilidad ↔ identidad, configuración ↔ ventas, configuración ↔ identidad, configuración ↔ contabilidad |
+| Transacción compartida | ventas → fiscal (43), ventas → identidad (36), compras → identidad (23), activos-fijos → ledger (19), activos-fijos → identidad (15), ventas → ledger (14) |
+| Dependencia prohibida | fiscal → ventas (36), lectura → ledger (27), control-plane → monetizacion (26), plataforma → identidad (18), lectura → ventas (17), control-plane → identidad (16) |
+| Import del interior | identidad → plataforma (50), ledger → identidad (38), fiscal → ventas (36), ledger → plataforma (33), ventas → identidad (31), ventas → fiscal (31) |
+| Registro de entidad ajena | lectura → ventas (6), lectura → identidad (4), consolidacion → identidad (3), fiscal → identidad (3) |
+| Tabla ajena | colaboracion → identidad (40), activos-fijos → ledger (23), lectura → ledger (21), compras → identidad (16), fiscal → ventas (15), ledger → identidad (14); entre carpetas del mismo contexto, ventas (22), ledger (19) e identidad (16) |
+| Ciclos entre contextos | `identidad` con `plataforma`, `control-plane`, `monetizacion`, `ledger` y `fiscal`; `ledger` con `plataforma`, `fiscal` y `activos-fijos`; `fiscal` ↔ `ventas`; `control-plane` ↔ `monetizacion`; `colaboracion` ↔ `plataforma` |
+| Ciclos entre carpetas | Dentro de `plataforma` (31), `identidad` (20) y `ledger` (11); 24 pares cruzan de contexto |
+| Capas de la plataforma | `common` → `shared` (2), `security`, `currencies` y `markets`; `config` y `security` → `shared`; `contracts` y `shared` → `markets` |
 
 Las metas pasan a ser parte de la puerta en la fase 1: además del trinquete, `verify:boundaries`
 falla si una regla supera la meta de la fase vigente. Así la puerta deja de ser solo un trinquete y

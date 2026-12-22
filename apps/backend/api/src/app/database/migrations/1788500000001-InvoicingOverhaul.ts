@@ -1,3 +1,5 @@
+// file-size-allow: una migración aplicada es historia, y no se reescribe ni se divide (ADR-0045 §4).
+
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**

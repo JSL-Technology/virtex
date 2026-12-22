@@ -1,4 +1,4 @@
-import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { fakeTenantDataSource } from '../../shared/tenancy/tenant-data-source.testing';
 import { buildSchema, ProductVisionService, validateAnswer } from './product-vision.service';
 import type { CatalogContext } from '../../inventory/contracts/product-catalog.contract';
 import type { InspectedFile } from '../../common/uploads/upload-inspector';

@@ -54,9 +54,10 @@ export async function assertTenantOwns<T extends ObjectLiteral>(
 
   let found: number;
   if (typeof entity === 'string' && /^[a-z_][a-z0-9_]*$/.test(entity)) {
-    // A table of ANOTHER module, named rather than imported: importing its entity is exactly the
-    // cross-module coupling `verify:boundaries` forbids. The name is a code constant, never input;
-    // the pattern above refuses anything that is not a plain identifier.
+    // A table of ANOTHER module. Naming it is a dependency on that module, as importing its entity
+    // is, and `verify:boundaries` counts it for the caller (`foreign-table-sql`, ADR-0045 §3) until
+    // the owner answers through a contract. The name is a code constant, never input; the pattern
+    // above refuses anything that is not a plain identifier.
     const column = options.tenantColumn ?? 'organization_id';
     if (!/^[a-z_][a-z0-9_]*$/.test(column)) throw new Error(`Invalid tenant column: ${column}`);
     const [row] = await manager.query(
@@ -79,8 +80,8 @@ export async function assertTenantOwns<T extends ObjectLiteral>(
 /**
  * A person referenced by id (an assignee, an approver, an owner) must be a member of the tenant.
  *
- * Asked of the membership table directly rather than through the identity module's entity, which
- * the module boundary forbids importing here.
+ * Asked of the membership table directly, which is the identity module's: `verify:boundaries` counts
+ * it (`foreign-table-sql`, ADR-0045 §3) until that module answers through a contract.
  */
 export async function assertTenantMember(
   manager: EntityManager,
