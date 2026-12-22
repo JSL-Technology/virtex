@@ -49,21 +49,25 @@ export const citesAdr = (reason) => /\bADR-\d{4}\b/.test(reason ?? '');
  * que subieron quedan en `history`, dentro del propio baseline: una excepción a un trinquete sin
  * rastro escrito es la forma más barata de que el trinquete deje de existir.
  *
+ * Un reclaveado (`record`, ADR-0044 §4) siempre deja su entrada, suba o no alguna clave, porque cambia lo
+ * que mide el baseline. Sus claves cambian de nombre, así que qué pasó con cada una lo dice la
+ * correspondencia que cita, no la lista de las que subieron.
+ *
  * @returns {{ ok: true, baseline: object } | { ok: false, error: string, regressions: object[] }}
  */
-export function planUpdate({ baseline, violations, force = false, reason = '', today, generatedFrom }) {
+export function planUpdate({ baseline, violations, force = false, reason = '', today, generatedFrom, record = null }) {
   const counts = countByKey(violations);
   const previous = baseline.counts ?? {};
   const { regressions } = compare(counts, previous);
   const history = Array.isArray(baseline.history) ? [...baseline.history] : [];
-  if (regressions.length) {
+  if (regressions.length || record) {
     if (!force) return { ok: false, error: 'rise-without-force', regressions };
     if (!citesAdr(reason)) return { ok: false, error: 'reason-without-adr', regressions };
     history.push({
       date: today,
       reason,
       total: { before: sum(previous), now: sum(counts) },
-      raised: regressions.map(({ key, before, now }) => ({ key, before, now })),
+      ...(record ?? { raised: regressions }),
     });
   }
   return {

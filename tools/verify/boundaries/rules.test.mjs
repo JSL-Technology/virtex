@@ -3,7 +3,7 @@
 // de modelo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { IMPORT_RULES, RULES, analyze, compile } from './rules.mjs';
+import { EDGE_RULES, RULES, analyze, compile } from './rules.mjs';
 import { exampleModel, factsOf, keysOf, violationsOf } from './test-support.mjs';
 
 test('una dependencia permitida, por la superficie pública, no es violación', (t) => {
@@ -34,7 +34,7 @@ test('el interior de otro grupo es private-import, y con una arista prohibida cu
   ]);
 });
 
-test('dentro de un grupo no se cuenta nada, y una carpeta por ruta expone todo su interior', (t) => {
+test('dentro de un grupo no se cuenta nada, y una pieza de construcción se importa por ruta', (t) => {
   const found = violationsOf(t, {
     'b/x.ts': "import { Z } from '../b2/internal/z';",
     'a/x.ts': "import { U } from '../p/utils/u';",
@@ -42,6 +42,41 @@ test('dentro de un grupo no se cuenta nada, y una carpeta por ruta expone todo s
     'p/utils/u.ts': '',
   });
   assert.deepEqual(found, []);
+});
+
+test('lo que una pieza de construcción exceptúa es interior como el de cualquier carpeta', (t) => {
+  const model = exampleModel({ buildingBlocks: { folders: ['p'], except: ['p/domain', 'p/clock'] } });
+  const found = violationsOf(
+    t,
+    {
+      'a/x.ts': ["import { D } from '../p/domain/d';", "import { K } from '../p/clock';", "import { U } from '../p/clockwork/u';"].join('\n'),
+      'p/domain/d.ts': '',
+      'p/clock.ts': '',
+      'p/clockwork/u.ts': '',
+    },
+    model,
+  );
+  assert.deepEqual(
+    found.map((v) => `${v.rule} ${v.target}`),
+    ['private-import p/domain/d', 'private-import p/clock'],
+  );
+});
+
+test('la superficie de pruebas es pública para una prueba e interior para producción', (t) => {
+  const model = exampleModel({ testingSurface: ['^[^/]+\\/[^/]+\\.testing$'] });
+  const found = violationsOf(
+    t,
+    {
+      'a/x.spec.ts': "import { fakeS } from '../b/s.testing';",
+      'a/x.ts': "import { fakeS } from '../b/s.testing';",
+      'b/s.testing.ts': '',
+    },
+    model,
+  );
+  assert.deepEqual(keysOf(found), ['private-import|alpha|beta']);
+  const m = compile(model);
+  const edge = { fromFolder: 'a', toFolder: 'b', target: 'b/s.testing', fromSpec: true };
+  assert.equal(EDGE_RULES[RULES.PRIVATE_IMPORT](m, edge), 'testing-surface');
 });
 
 test('el import de una prueba va a su clave :spec', (t) => {
@@ -131,7 +166,7 @@ test('entregar el manager a un servicio de otro grupo es cross-module-transactio
   const contracts = violationsOf(
     t,
     { 'a/s.ts': service('../contracts/b-registry'), 'contracts/b-registry.ts': 'export abstract class BService {}' },
-    exampleModel({ groupOfFolder: { ...exampleModel().groupOfFolder, contracts: 'base' }, pathPublicFolders: ['p', 'contracts'] }),
+    exampleModel({ groupOfFolder: { ...exampleModel().groupOfFolder, contracts: 'base' }, buildingBlocks: { folders: ['p', 'contracts'], except: [] } }),
   );
   assert.deepEqual(contracts, []);
 });
@@ -141,19 +176,19 @@ test('un forwardRef en un módulo se cuenta por la clase a la que apunta', (t) =
   assert.deepEqual(keysOf(found), ['forward-ref|alpha|BModule']);
 });
 
-test('cada predicado dice por qué un import no lo viola', () => {
+test('cada predicado dice por qué una arista no lo viola', () => {
   const m = compile(exampleModel({ folderBoundaries: { b: { strict: true, notImportedBy: [] } } }));
   const edge = (fromFolder, toFolder, target) => ({ fromFolder, toFolder, target });
-  assert.equal(IMPORT_RULES[RULES.FORBIDDEN_DEPENDENCY](m, edge('b', 'b2', 'b2/x')), 'same-group');
-  assert.equal(IMPORT_RULES[RULES.FORBIDDEN_DEPENDENCY](m, edge('a', 'b', 'b/x')), 'allowed');
-  assert.equal(IMPORT_RULES[RULES.FORBIDDEN_DEPENDENCY](m, edge('b', 'a', 'a/x')), null);
-  assert.equal(IMPORT_RULES[RULES.PRIVATE_IMPORT](m, edge('a', 'p', 'p/x')), 'path-public');
-  assert.equal(IMPORT_RULES[RULES.PRIVATE_IMPORT](m, edge('a', 'b', 'b/b.module')), 'public-surface');
-  assert.equal(IMPORT_RULES[RULES.PRIVATE_IMPORT](m, edge('a', null, 'main')), 'unmapped');
-  assert.equal(IMPORT_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('c', 'a', 'a/x')), 'not-strict');
-  assert.equal(IMPORT_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('a', 'b', 'b/x')), 'other-group');
-  assert.equal(IMPORT_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('b', 'b', 'b/x')), 'same-folder');
-  assert.equal(IMPORT_RULES[RULES.FOLDER_FORBIDDEN_DEPENDENCY](m, edge('b2', 'b', 'b/x')), 'not-excluded');
+  assert.equal(EDGE_RULES[RULES.FORBIDDEN_DEPENDENCY](m, edge('b', 'b2', 'b2/x')), 'same-group');
+  assert.equal(EDGE_RULES[RULES.FORBIDDEN_DEPENDENCY](m, edge('a', 'b', 'b/x')), 'allowed');
+  assert.equal(EDGE_RULES[RULES.FORBIDDEN_DEPENDENCY](m, edge('b', 'a', 'a/x')), null);
+  assert.equal(EDGE_RULES[RULES.PRIVATE_IMPORT](m, edge('a', 'p', 'p/x')), 'building-block');
+  assert.equal(EDGE_RULES[RULES.PRIVATE_IMPORT](m, edge('a', 'b', 'b/b.module')), 'public-surface');
+  assert.equal(EDGE_RULES[RULES.PRIVATE_IMPORT](m, edge('a', null, 'main')), 'unmapped');
+  assert.equal(EDGE_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('c', 'a', 'a/x')), 'not-strict');
+  assert.equal(EDGE_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('a', 'b', 'b/x')), 'other-group');
+  assert.equal(EDGE_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('b', 'b', 'b/x')), 'same-folder');
+  assert.equal(EDGE_RULES[RULES.FOLDER_FORBIDDEN_DEPENDENCY](m, edge('b2', 'b', 'b/x')), 'not-excluded');
 });
 
 test('la identidad de una instancia no depende del modelo', (t) => {

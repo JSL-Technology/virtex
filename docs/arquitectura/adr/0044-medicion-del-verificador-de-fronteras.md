@@ -144,8 +144,10 @@ Cada paso es un commit propio:
 
 ## Estado en el código
 
-Nada de esto existe todavía. El verificador mide 1.245 entradas por módulo de producto, con el lector
-anterior.
+- **Hecho:** el paso 1 de §6. `tools/verify/boundaries/rekey.mjs` y la orden `--rekey-from`, y el modelo con
+  piezas de construcción, excepciones y superficie de pruebas. La medición no cambia: 1.245 entradas, las
+  mismas instancia por instancia.
+- **Pendiente:** los pasos 2 y 3. El verificador mide todavía por módulo de producto y con el lector anterior.
 
 ## Cómo se verifica
 

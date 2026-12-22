@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { extractFacts } from './extract.mjs';
+import { MODEL_FORMAT } from './model.mjs';
 import { analyze } from './rules.mjs';
 import { listSourceFiles, readSources, topLevelFolders } from './source.mjs';
 
@@ -29,16 +30,17 @@ export const SURFACE = [/^[^/]+\/[^/]+\.module(\.ts)?$/, /^[^/]+\/contracts\//, 
 
 /**
  * Cuatro grupos: `alpha` (carpeta `a`) depende de `beta` y de `base`; `beta` (carpetas `b` y `b2`)
- * solo de `base`; `gamma` (carpeta `c`) solo de `base`; `base` (carpeta `p`) se importa por ruta.
+ * solo de `base`; `gamma` (carpeta `c`) solo de `base`; `base` (carpeta `p`) es una pieza de construcción.
  */
 export function exampleModel(overrides = {}) {
   return {
-    format: 1,
+    format: MODEL_FORMAT,
     grouping: 'example',
     groupOfFolder: { a: 'alpha', b: 'beta', b2: 'beta', c: 'gamma', p: 'base' },
     dependencies: { alpha: ['base', 'beta'], beta: ['base'], gamma: ['base'], base: [] },
-    pathPublicFolders: ['p'],
+    buildingBlocks: { folders: ['p'], except: [] },
     publicSurface: SURFACE.map((re) => re.source),
+    testingSurface: [],
     folderBoundaries: {},
     ...overrides,
   };

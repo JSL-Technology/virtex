@@ -7,13 +7,15 @@
  */
 
 /** Versión de la forma del modelo. Sube si cambia el significado de un campo. */
-export const MODEL_FORMAT = 1;
+export const MODEL_FORMAT = 2;
 
 /**
  * - `groupOfFolder`: carpeta → grupo. Las reglas de grupo comparan grupos.
  * - `dependencies`: grupo → grupos de los que puede depender. No es transitivo.
- * - `pathPublicFolders`: carpetas cuyo interior entero se puede importar por ruta.
- * - `publicSurface`: fuentes de las expresiones de la superficie pública de una carpeta.
+ * - `buildingBlocks`: las piezas de construcción, que se importan por ruta. `folders` son las carpetas y
+ *   `except`, las rutas dentro de ellas que son interior como el de cualquier otra carpeta.
+ * - `publicSurface`: fuentes de las expresiones de lo que una carpeta publica para todos.
+ * - `testingSurface`: fuentes de las expresiones de lo que publica solo para las pruebas.
  * - `folderBoundaries`: fronteras entre carpetas (`strict`, `notImportedBy`).
  */
 export function modelFromConfig(config) {
@@ -23,10 +25,14 @@ export function modelFromConfig(config) {
     grouping: 'product-module',
     groupOfFolder,
     dependencies: structuredClone(config.ALLOWED_DEPENDENCIES),
-    pathPublicFolders: Object.keys(groupOfFolder)
-      .filter((folder) => config.PUBLIC_SURFACE_EXEMPT_TARGETS.includes(groupOfFolder[folder]))
-      .sort(),
+    buildingBlocks: {
+      folders: Object.keys(groupOfFolder)
+        .filter((folder) => config.PUBLIC_SURFACE_EXEMPT_TARGETS.includes(groupOfFolder[folder]))
+        .sort(),
+      except: [],
+    },
     publicSurface: config.PUBLIC_SURFACE.map((re) => re.source),
+    testingSurface: [],
     folderBoundaries: structuredClone(config.FOLDER_BOUNDARIES),
   };
 }

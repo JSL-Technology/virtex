@@ -76,3 +76,11 @@ test('--force con un ADR escribe y deja la subida en el historial', () => {
     { date: TODAY, reason: 'ADR-0039: primera medición', total: { before: 1, now: 3 }, raised: [{ key: 'r|a|b', before: 1, now: 3 }] },
   ]);
 });
+
+test('un reclaveado deja su entrada aunque ninguna clave suba, y cita la correspondencia', () => {
+  const record = { kind: 'rekey', cause: 'model', correspondence: 'rekeys/x.json', summary: { relabeled: 1 } };
+  const args = { baseline: { counts: { 'r|a|b': 1 } }, violations: many(1, 'r', 'a', 'b'), today: TODAY, generatedFrom: 'g', record };
+  assert.equal(planUpdate({ ...args, force: true, reason: 'sin citar' }).error, 'reason-without-adr');
+  const plan = planUpdate({ ...args, force: true, reason: 'ADR-0044: contextos' });
+  assert.deepEqual(plan.baseline.history, [{ date: TODAY, reason: 'ADR-0044: contextos', total: { before: 1, now: 1 }, ...record }]);
+});

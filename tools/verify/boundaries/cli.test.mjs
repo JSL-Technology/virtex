@@ -105,7 +105,18 @@ test('--json escribe una instantánea con la huella del árbol, el lector, el mo
   assert.match(snapshot.tree, /^[0-9a-f]{64}$/);
   assert.deepEqual(snapshot.model.groupOfFolder, { a: 'alpha', b: 'beta' });
   assert.deepEqual(snapshot.violations, [
-    { id: 'private-import|a/x.ts|1|../b/services/s', rule: 'private-import', from: 'alpha', to: 'beta', file: 'a/x.ts', line: 1, spec: '../b/services/s' },
+    {
+      id: 'private-import|a/x.ts|1|../b/services/s',
+      rule: 'private-import',
+      from: 'alpha',
+      to: 'beta',
+      fromFolder: 'a',
+      toFolder: 'b',
+      target: 'b/services/s',
+      file: 'a/x.ts',
+      line: 1,
+      spec: '../b/services/s',
+    },
   ]);
 
   // La huella cambia si cambia el contenido de un archivo o su ruta.
@@ -128,6 +139,9 @@ test('las opciones aceptan valor separado o con =', () => {
     force: true,
     reason: 'ADR-0039: x',
     json: '/tmp/s.json',
+    rekeyFrom: '',
+    rekeyName: '',
   });
+  assert.equal(parseArgs(['--rekey-from', 'a.json', '--rekey-name=de-modulo-a-contexto']).rekeyName, 'de-modulo-a-contexto');
   assert.equal(parseArgs(['--reason', '--force']).reason, '');
 });

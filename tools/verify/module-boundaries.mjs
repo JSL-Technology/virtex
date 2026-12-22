@@ -67,11 +67,23 @@
  * - `model.mjs`: la configuración convertida en un modelo de datos;
  * - `rules.mjs`: las reglas, que interpretan los hechos con el modelo;
  * - `ratchet.mjs`: el baseline, clave por clave, y su historial;
+ * - `rekey.mjs`: la correspondencia entre dos mediciones del mismo árbol;
  * - `cli.mjs`: las opciones y la salida.
  *
- * `--json <ruta>` escribe una instantánea de la medición: la huella del árbol, el lector, el modelo y
- * cada violación con su identidad (regla, archivo, línea y especificador). Dos instantáneas del mismo
- * árbol se comparan instancia por instancia.
+ * ## Cambiar de medida sin cambiar el código (ADR-0044 §4)
+ *
+ * Si cambia el modelo (contextos, DAG, superficie pública) o el lector, las claves del baseline cambian
+ * sin que nadie haya tocado la aplicación. Ese cambio no se escribe con `--force`: se explica.
+ *
+ * 1. Con el código de antes, `--json <instantánea>` guarda la medición: la huella del árbol, el lector,
+ *    el modelo y cada violación con su identidad (regla, archivo, línea y especificador).
+ * 2. Con el de ahora, `--rekey-from <instantánea>` compara instancia por instancia y muestra cuántas se
+ *    reclavean, cuántas se miden por primera vez y cuántas dejan de medirse, con su motivo.
+ * 3. Con `--update --reason "ADR-…" --rekey-name <nombre>` publica la correspondencia en
+ *    `module-boundaries.rekeys/` y reescribe el baseline con una entrada de historial que la cita.
+ *
+ * Se niega si el árbol no es el mismo, si la instantánea no es la medición del baseline, si cambian a la
+ * vez el modelo y el lector, o si queda una diferencia sin explicar.
  */
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';

@@ -15,7 +15,7 @@ const config = () => ({
 test('el modelo lleva la configuración como datos', () => {
   const model = modelFromConfig(config());
   assert.deepEqual(model.groupOfFolder, config().PRODUCT_MODULE_OF_FOLDER);
-  assert.deepEqual(model.pathPublicFolders, ['p', 'q']);
+  assert.deepEqual(model.buildingBlocks, { folders: ['p', 'q'], except: [] });
   assert.deepEqual(model.publicSurface, SURFACE.map((re) => re.source));
   assert.deepEqual(JSON.parse(JSON.stringify(model)), model);
 });
