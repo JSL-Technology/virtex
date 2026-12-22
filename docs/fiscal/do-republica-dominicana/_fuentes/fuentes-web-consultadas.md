@@ -121,3 +121,15 @@ Consultadas para `docs/auditorias/2026-12-18-auditoria-integral-fe-RD-c99e9b32/`
 - Presidencia de la República, nuevos plazos de facturación electrónica que se anunciarán en el primer trimestre de 2027: https://www.presidencia.gob.do/noticias/nuevos-plazos-de-facturacion-electronica-para-colmados-pymes-y-otros-sectores-seran. Copia del 19/12/2026 en `_fuentes/presidencia-nuevos-plazos-fe_2026-12-19.html`.
 - Listín Diario, 2-dic-2026, la misma noticia: https://listindiario.com/economia/20261202/nuevos-plazos-facturacion-electronica-seran-anunciados-primer-trimestre-2027_932330.html. Fuente secundaria; no se archiva copia porque es de un editor privado.
 - PwC Interaméricas, modificaciones de la Ley 30-26: https://www.pwc.com/ia/es/publicaciones/Noticias-Tax-Legal/Tax-and-legal-2026/modificaciones-Ley-30-26.pdf. Respondió HTTP 403 a la descarga automatizada y no se usó.
+
+## Régimen Simplificado de Tributación y retenciones a personas físicas (22/12/2026)
+
+Consultadas para corregir el hallazgo R-11 de la auditoría del 18/12/2026. Los documentos están
+archivados y con su URL en `INDICE-CONTROL-DOCUMENTAL.csv` (RST-01 a RST-12, CON-07 a CON-09).
+
+- DGII, biblioteca virtual (guía, revista e instructivos RS1 a RS4): documentos RST-06 a RST-11, con la URL de cada PDF en el índice.
+- DGII, Norma General 07-14: https://dgii.gov.do/legislacion/normasGenerales/Documents/Otras%20Normas%20de%20Inter%C3%A9s/Norma07-14.pdf. Sus anexos C (porcentaje gravado de ITBIS) y D (margen bruto) son los que cita el formulario RS3; el producto no copia las tablas: quien declara escribe el porcentaje de su actividad.
+- Decreto 265-19: la copia archivada está alojada por un tercero (http://cr.com.do/wp-content/uploads/2020/03/Decreto-No.-265-19-Reglamento-Re%CC%81gimen-Simplificado-de-Tributacio%CC%81n.pdf); no se localizó una en dgii.gov.do. Lo que el producto aplica de él coincide con la Guía 16, la Revista y las consultas técnicas de la DGII.
+- Consultoría Jurídica del Poder Ejecutivo, proyectos en consulta pública: https://www.consultoria.gov.do/. Son los borradores RST-04 y RST-05: **no vigentes**.
+- Resolución 58-13, citada por normas del RST: no está publicada en dgii.gov.do (las direcciones conocidas responden 404). No se usó.
+- dgii.gov.do rechaza (HTTP 403) la descarga con curl. Dos descargas que devolvieron una página de error en lugar del PDF no se archivaron.
