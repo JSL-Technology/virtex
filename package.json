@@ -65,6 +65,7 @@
     "verify:markets": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/provision-all-markets.ts",
     "verify:migration-identities": "node tools/verify/migration-identities.mjs",
     "verify:numeric-transformers": "node tools/verify/numeric-transformers.mjs",
+    "verify:form-array-tracking": "node tools/verify/form-array-tracking.mjs",
     "verify:partial-update-defaults": "node tools/verify/partial-update-defaults.mjs",
     "verify:ai-engine-image": "node tools/verify/ai-engine-image.mjs",
     "verify:message-params": "node tools/verify/message-params.mjs",
