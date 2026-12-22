@@ -345,6 +345,41 @@ describe('e-CF XML builder', () => {
       expect(validator.validate(note, 1180, DO_ITBIS_2026)).toEqual([]);
     });
 
+    describe('the buyer of a note (Formato e-CF v1.0, campos 38 y 40; R-03)', () => {
+      /** A note without a buyer: `cites` is what it references, `corrects` the sale it is about. */
+      const note = (cites: string, corrects?: EcfBuildContext['corrige'], codigoModificacion = '1') =>
+        validator
+          .validate(
+            context({
+              tipoECF: '34',
+              eNCF: 'E340000000001',
+              fechaVencimientoSecuencia: undefined,
+              comprador: undefined,
+              modifica: { eNCFModificado: cites, fechaEmisionModificado: '30-08-2026', codigoModificacion },
+              corrige: corrects,
+            }),
+            1180,
+            DO_ITBIS_2026,
+          )
+          .map((issue) => issue.field);
+      const BUYER = ['RNCComprador', 'RazonSocialComprador'];
+
+      it('is not asked of one on a consumo that had none to name', () => {
+        expect(note('E320000000009', { numero: 'E320000000009', montoTotal: 249_999.99 })).toEqual([]);
+        expect(note('B0200000009', { numero: 'B0200000009', montoTotal: 300_000 })).toEqual([]);
+      });
+
+      it('is asked of one on a consumo of RD$250,000 or more, and on a crédito fiscal', () => {
+        expect(note('E320000000009', { numero: 'E320000000009', montoTotal: 250_000 })).toEqual(BUYER);
+        expect(note('E310000000009', { numero: 'E310000000009', montoTotal: 100 })).toEqual(BUYER);
+      });
+
+      it('goes by the sale, not by the paper note the e-CF replaces', () => {
+        expect(note('B0400000002', { numero: 'E320000000001', montoTotal: 118 }, '4')).toEqual([]);
+        expect(note('B0400000002', { numero: 'B0100000001', montoTotal: 118 }, '4')).toEqual(BUYER);
+      });
+    });
+
     it('rejects the old two- and four-digit territorial codes the schema does not have', () => {
       const issues = validator.validate(
         context({ emisor: { rnc: '131190316', razonSocial: 'ACME', direccion: 'Calle 1', municipio: '3201', provincia: '32' } }),

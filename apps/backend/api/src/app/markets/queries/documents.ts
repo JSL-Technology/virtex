@@ -37,6 +37,26 @@ export function fiscalNumberText(countryCode: string | null | undefined, drawn: 
   return format ? format(drawn, { establishment: null, emissionPoint: null }) : String(drawn.sequence);
 }
 
+/**
+ * The consecutive of a number written by its type's mask (`E410000000012` → `12`): the inverse of
+ * {@link fiscalNumberText}, for a number held only as it was printed. Null where the market gives the
+ * type no mask, or the number is not written by it.
+ */
+export function sequenceOfFiscalNumber(
+  countryCode: string | null | undefined,
+  documentType: string | null | undefined,
+  fiscalNumber: string | null | undefined,
+): number | null {
+  const mask = fiscalDocumentTypesFor(countryCode ?? '').find((spec) => spec.code === (documentType ?? '').toUpperCase())?.sequenceFormat;
+  if (!mask || !fiscalNumber) return null;
+  const prefix = mask.replace(/#+$/, '');
+  const digits = fiscalNumber.trim().toUpperCase().slice(prefix.length);
+  if (!fiscalNumber.trim().toUpperCase().startsWith(prefix) || digits.length !== mask.length - prefix.length || !/^\d+$/.test(digits)) {
+    return null;
+  }
+  return Number(digits);
+}
+
 /** A document whose cancellation is asked about: whether it carries the authority's number, and its type. */
 export interface CancellableDocument {
   fiscalNumber?: string | null;

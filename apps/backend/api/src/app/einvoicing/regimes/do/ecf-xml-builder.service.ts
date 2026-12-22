@@ -188,6 +188,12 @@ export interface EcfBuildContext {
   otraMoneda?: EcfOtraMoneda;
   modifica?: EcfModifica;
   /**
+   * The sale a note corrects, with its total in pesos: what decides whether the note must name the
+   * buyer (Formato e-CF v1.0, campos 38 y 40). Not written on the document, and not always what it
+   * cites: the e-CF that replaces a paper note cites that note, which corrected the sale.
+   */
+  corrige?: { numero: string; montoTotal: number };
+  /**
    * DD-MM-YYYY HH:mm:ss: the moment the issuer signs, in its own time zone. Required, and never
    * invented: it is printed for the buyer and in the QR, so a default would print a signing time
    * nobody signed at. The emission date at midnight used to stand in for it (R-21).

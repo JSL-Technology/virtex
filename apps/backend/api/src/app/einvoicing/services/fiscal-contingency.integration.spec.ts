@@ -5,10 +5,13 @@ import { CertificateVaultService } from './certificate-vault.service';
 import { FiscalRangeService } from './fiscal-range.service';
 import { FiscalSubmissionService } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
+import { AuthorityStatusService } from './authority-status.service';
+import { ContingencyReplacementsService } from './contingency-replacements.service';
 import { FiscalContingencyService } from './fiscal-contingency.service';
+import { FiscalRejectionService } from './fiscal-rejection.service';
 import { FiscalContingencyScope } from '../entities/fiscal-contingency.entity';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
-import { FiscalRegimeAdapter, FiscalRegimeContext } from '../regimes/fiscal-regime.types';
+import { FiscalDocumentRefusedError, FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult } from '../regimes/fiscal-regime.types';
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../../invoices/issued-fiscal-numbers.source';
 import { PosIssuedFiscalNumbers } from '../../pos/issued-fiscal-numbers.source';
@@ -29,9 +32,15 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
   let ds: DataSource;
   let ranges: FiscalRangeService;
   let contingencies: FiscalContingencyService;
+  let replacements: ContingencyReplacementsService;
+  let authority: AuthorityStatusService;
   let organizationId: string;
   let customerId: string;
   let built: FiscalRegimeContext[];
+  /** What the DGII answers to what it is sent, and what its rules refuse before that. */
+  let verdict: FiscalTransmissionResult;
+  let refused: (context: FiscalRegimeContext) => boolean;
+  let ready: () => Promise<void>;
 
   const adapter: FiscalRegimeAdapter = {
     countryCode: 'DO',
@@ -42,7 +51,10 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     },
     loadCertificate: async () => ({ privateKeyPem: 'k', certificatePem: 'c' }),
     seal: (document) => document,
-    transmit: async () => ({ status: 'ACCEPTED', trackingId: 'TRACK-R', messages: [] }),
+    assertIssuable: async (context) => {
+      if (refused(context)) throw new FiscalDocumentRefusedError([{ field: 'RNCComprador', messageKey: 'einvoicing.do.buyer_tax_id_invalid', params: {} }]);
+    },
+    transmit: async () => verdict,
     checkStatus: async () => ({ status: 'ACCEPTED', messages: [] }),
   };
   const registry = { forCountry: (country: string | null) => ((country ?? '').toUpperCase() === 'DO' ? adapter : null) };
@@ -72,6 +84,50 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     return id;
   };
 
+  /** A pre-printed till sale, at a given moment; and the credit note of what was returned of one. */
+  const paperSale = async (fiscalNumber: string, soldAt: Date, status: 'PAID' | 'CANCELLED' = 'PAID') => {
+    const [row] = await ds.query(
+      `INSERT INTO pos_sales (organization_id, "terminalId", items, subtotal, tax, total, "createdAt", status, fiscal_number, fiscal_document_type)
+       VALUES ($1, 'CAJA-1', '[]', 100, 18, 118, $2, $3, $4, $5) RETURNING id`,
+      [organizationId, soldAt, status, fiscalNumber, fiscalNumber.slice(0, 3)],
+    );
+    return row.id as string;
+  };
+  const paperReturn = async (posSaleId: string, fiscalNumber: string, returnedAt: Date) => {
+    const [shift] = await ds.query(`INSERT INTO pos_shifts (organization_id, "terminalId", "userId") VALUES ($1, 'CAJA-1', $2) RETURNING id`, [
+      organizationId,
+      await newId(ds),
+    ]);
+    const [row] = await ds.query(
+      `INSERT INTO pos_sale_returns (organization_id, pos_sale_id, shift_id, terminal_id, reason, refund_method, full_return, returned_by, items, subtotal, tax, total,
+                                     created_at, fiscal_number, fiscal_document_type)
+       VALUES ($1, $2, $3, 'CAJA-1', 'Defecto', 'cash', true, $4, '[{"quantity": 1}]', 100, 18, 118, $5, $6, $7) RETURNING id`,
+      [organizationId, posSaleId, shift.id, await newId(ds), returnedAt, fiscalNumber, fiscalNumber.slice(0, 3)],
+    );
+    return row.id as string;
+  };
+  /** A contingency declared two days ago and ended just now. */
+  const endedContingency = async () => {
+    const declared = await contingencies.declare(organizationId, null, {
+      scope: FiscalContingencyScope.TOTAL,
+      reason: 'Falla del sistema de facturación',
+      startedAt: new Date(Date.now() - 2 * DAY),
+    });
+    return declared.id;
+  };
+  const yesterday = (plusMs = 0) => new Date(Date.now() - DAY + plusMs);
+  const cursorOf = async (documentType: string) =>
+    Number((await ds.query(`SELECT current_sequence FROM fiscal_document_ranges WHERE organization_id = $1 AND document_type = $2`, [organizationId, documentType]))[0].current_sequence);
+  /** The submission's status, once the transmission that follows the answer has settled it. */
+  const settledAs = async (fiscalNumber: string, status: string) => {
+    for (let i = 0; i < 60; i++) {
+      const [row] = await ds.query(`SELECT status FROM fiscal_submissions WHERE organization_id = $1 AND fiscal_number = $2`, [organizationId, fiscalNumber]);
+      if (row?.status === status) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error(`${fiscalNumber} did not settle as ${status}`);
+  };
+
   beforeAll(async () => {
     ds = await openTestDataSource();
     const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService);
@@ -87,13 +143,26 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
     );
-    contingencies = new FiscalContingencyService(ds, ranges, submissions, registry as never);
+    contingencies = new FiscalContingencyService(ds);
+    replacements = new ContingencyReplacementsService(
+      ds,
+      ranges,
+      submissions,
+      registry as never,
+      new FiscalRejectionService(ds, ranges),
+      { assertReadyToSign: () => ready() } as never,
+    );
+    authority = new AuthorityStatusService(ds, submissions);
   });
 
   beforeEach(async () => {
     built = [];
+    verdict = { status: 'ACCEPTED', trackingId: 'TRACK-R', messages: [] };
+    refused = () => false;
+    ready = async () => undefined;
     organizationId = await createTestOrganization(ds, 'QA-Contingencia');
     await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '131234569' WHERE id = $1`, [organizationId]);
+    await ds.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
     [{ id: customerId }] = await ds.query(
       `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Cliente QA', $1, '101123451') RETURNING id`,
       [organizationId],
@@ -102,8 +171,12 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
 
   afterEach(async () => {
     await purgeFiscalRecords(ds, [
+      [`DELETE FROM fiscal_reusable_numbers WHERE organization_id = $1`, [organizationId]],
+      [`DELETE FROM fiscal_submission_rejections WHERE organization_id = $1`, [organizationId]],
       [`DELETE FROM fiscal_submissions WHERE organization_id = $1`, [organizationId]],
       [`DELETE FROM invoices WHERE organization_id = $1`, [organizationId]],
+      [`DELETE FROM pos_sale_returns WHERE organization_id = $1`, [organizationId]],
+      [`DELETE FROM pos_sales WHERE organization_id = $1`, [organizationId]],
     ]);
     await ds.query(`DELETE FROM organizations WHERE id = $1`, [organizationId]);
   });
@@ -152,9 +225,6 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
             return Reflect.get(target, property);
           },
         }),
-        ranges,
-        {} as never,
-        registry as never,
       );
       await ds.transaction(async (manager) => {
         await expect(isolated.paperIssuing(organizationId, null, undefined, manager)).resolves.toMatchObject({ declarationRequired: true, covered: true });
@@ -173,6 +243,21 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
       });
       const [listed] = await contingencies.list(organizationId);
       expect(listed.exceeded).toBe(true);
+    });
+
+    it('covers what was issued while it stood, also once it has ended: a till may hand it over days later', async () => {
+      await register('E32');
+      const id = await endedContingency();
+      const soldOffline = yesterday();
+      await contingencies.end(organizationId, id, null, {});
+      // The till was cut off from the server too, and syncs now: the ticket was printed under it.
+      await expect(contingencies.assertPaperAllowed(organizationId, 'B02', null, soldOffline)).resolves.toBeUndefined();
+      // Nothing issued now is, nor before it began.
+      for (const at of [new Date(Date.now() + 1000), new Date(Date.now() - 3 * DAY)]) {
+        await expect(contingencies.assertPaperAllowed(organizationId, 'B02', null, at)).rejects.toMatchObject({
+          messageKey: 'einvoicing.paper_document_requires_contingency',
+        });
+      }
     });
 
     it('a partial contingency covers the branches it names, and only those', async () => {
@@ -260,32 +345,40 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
   describe('replacement (art. 41)', () => {
     it('replaces each serie B issued under it with the equivalent e-CF, citing it with code 4, once', async () => {
       await register('E31');
-      const declared = await contingencies.declare(organizationId, null, {
-        scope: FiscalContingencyScope.TOTAL,
-        reason: 'Falla del sistema de facturación',
-        startedAt: new Date(Date.now() - 2 * DAY),
-      });
-      const issuedAt = new Date(Date.now() - DAY);
+      const id = await endedContingency();
+      const issuedAt = yesterday();
       const inside = await paperInvoice('B0100000042', issuedAt);
       const before = await paperInvoice('B0100000041', new Date(Date.now() - 3 * DAY));
 
-      await expect(contingencies.replace(organizationId, { invoiceId: inside })).rejects.toMatchObject({
+      await expect(replacements.replace(organizationId, { invoiceId: inside })).rejects.toMatchObject({
         messageKey: 'einvoicing.replacement_contingency_still_open',
       });
-      await contingencies.end(organizationId, declared.id, null, {});
+      await contingencies.end(organizationId, id, null, {});
 
-      const due = await contingencies.pendingReplacements(organizationId);
-      expect(due).toEqual([
-        expect.objectContaining({ invoiceId: inside, fiscalNumber: 'B0100000042', documentType: 'B01', electronicType: 'E31', overdue: false }),
+      const due = await replacements.list(organizationId, { state: 'PENDING' });
+      expect(due.items).toEqual([
+        expect.objectContaining({
+          kind: 'INVOICE',
+          invoiceId: inside,
+          fiscalNumber: 'B0100000042',
+          documentType: 'B01',
+          electronicType: 'E31',
+          party: 'Cliente QA',
+          total: 1180,
+          currencyCode: 'DOP',
+          overdue: false,
+          replacement: null,
+        }),
       ]);
+      expect(due.items[0].deadline?.getTime()).toBeGreaterThan(Date.now() + 29 * DAY);
 
-      const submission = await contingencies.replace(organizationId, { invoiceId: inside });
+      const submission = await replacements.replace(organizationId, { invoiceId: inside });
       expect(submission).toMatchObject({
         status: FiscalSubmissionStatus.ACCEPTED,
         fiscalNumber: 'E310000000001',
         documentType: 'E31',
         replacesFiscalNumber: 'B0100000042',
-        contingencyId: declared.id,
+        contingencyId: id,
       });
       // The regime built the REPLACING document, citing the paper one with code 4.
       expect(built).toHaveLength(1);
@@ -296,36 +389,195 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
       const [invoice] = await ds.query(`SELECT fiscal_number FROM invoices WHERE id = $1`, [inside]);
       expect(invoice.fiscal_number).toBe('B0100000042');
 
-      await expect(contingencies.replace(organizationId, { invoiceId: inside })).rejects.toMatchObject({
+      await expect(replacements.replace(organizationId, { invoiceId: inside })).rejects.toMatchObject({
         messageKey: 'einvoicing.replacement_already_issued',
+        params: { number: 'B0100000042', replacement: 'E310000000001' },
       });
-      await expect(contingencies.replace(organizationId, { invoiceId: before })).rejects.toMatchObject({
+      await expect(replacements.replace(organizationId, { invoiceId: before })).rejects.toMatchObject({
         messageKey: 'einvoicing.replacement_outside_contingency',
       });
-      expect(await contingencies.pendingReplacements(organizationId)).toEqual([]);
+      await expect(replacements.replace(organizationId, { invoiceId: inside, posSaleId: inside })).rejects.toMatchObject({
+        messageKey: 'einvoicing.replacement_names_one_document',
+      });
       const [listed] = await contingencies.list(organizationId);
-      expect(listed).toMatchObject({ documents: 1, replaced: 1 });
+      expect(listed).toMatchObject({ documents: 1, pending: 0, inProcess: 0, attention: 0, replaced: 1 });
     });
 
-    it('replaces them all at once, and says which could not be', async () => {
-      await register('E31', 1, 1);
-      const declared = await contingencies.declare(organizationId, null, {
-        scope: FiscalContingencyScope.TOTAL,
-        reason: 'Falla',
-        startedAt: new Date(Date.now() - 2 * DAY),
-      });
-      await paperInvoice('B0100000050', new Date(Date.now() - DAY));
-      await paperInvoice('B0100000051', new Date(Date.now() - DAY + 60_000));
-      await contingencies.end(organizationId, declared.id, null, {});
+    it('a till’s sales and its credit notes too, each by its own type', async () => {
+      await register('E32');
+      await register('E34');
+      const id = await endedContingency();
+      const sale = await paperSale('B0200000007', yesterday());
+      const note = await paperReturn(sale, 'B0400000003', yesterday(60_000));
+      await contingencies.end(organizationId, id, null, {});
 
-      // The E31 range holds one number: the second replacement is refused, and reported.
-      const result = await contingencies.replaceAll(organizationId, declared.id);
-      expect(result.replaced).toEqual([expect.objectContaining({ number: 'B0100000050', replacement: 'E310000000001' })]);
-      expect(result.failed).toEqual([{ number: 'B0100000051', reason: 'einvoicing.authorized_range_type_type_exhausted_range' }]);
-      // Nothing was spent on the refused one.
-      expect(await contingencies.pendingReplacements(organizationId)).toEqual([
-        expect.objectContaining({ fiscalNumber: 'B0100000051' }),
+      const { items } = await replacements.list(organizationId, { contingencyId: id });
+      expect(items.map(({ kind, fiscalNumber, electronicType }) => [kind, fiscalNumber, electronicType])).toEqual([
+        ['POS_SALE', 'B0200000007', 'E32'],
+        ['POS_RETURN', 'B0400000003', 'E34'],
       ]);
+      expect(await replacements.replace(organizationId, { posSaleId: sale })).toMatchObject({ fiscalNumber: 'E320000000001', status: 'ACCEPTED' });
+      expect(await replacements.replace(organizationId, { posSaleReturnId: note })).toMatchObject({
+        fiscalNumber: 'E340000000001',
+        status: 'ACCEPTED',
+        replacesFiscalNumber: 'B0400000003',
+      });
+      expect((await contingencies.list(organizationId))[0]).toMatchObject({ documents: 2, replaced: 2 });
+    });
+
+    it('a document voided since is not replaced; one a credit note reversed is', async () => {
+      await register('E31');
+      await register('E32');
+      const id = await endedContingency();
+      const voided = await paperInvoice('B0100000060', yesterday());
+      const credited = await paperInvoice('B0100000061', yesterday(1000));
+      await ds.query(`UPDATE invoices SET status = 'Void', cancellation_mode = 'REPORTED', cancellation_reason_code = '05' WHERE id = $1`, [voided]);
+      await ds.query(`UPDATE invoices SET status = 'Void', cancellation_mode = 'CREDIT_NOTE' WHERE id = $1`, [credited]);
+      const cancelled = await paperSale('B0200000060', yesterday(), 'CANCELLED');
+      await contingencies.end(organizationId, id, null, {});
+
+      expect((await replacements.list(organizationId)).items.map((item) => item.fiscalNumber)).toEqual(['B0100000061']);
+      for (const ref of [{ invoiceId: voided }, { posSaleId: cancelled }]) {
+        await expect(replacements.replace(organizationId, ref)).rejects.toMatchObject({ messageKey: 'einvoicing.replacement_document_annulled' });
+      }
+      expect(await cursorOf('E31')).toBe(0);
+    });
+
+    it('is replaced only once the authority accepts it: a rejected one asks for a person, and goes again corrected', async () => {
+      await register('E31');
+      const id = await endedContingency();
+      const invoiceId = await paperInvoice('B0100000070', yesterday());
+      await contingencies.end(organizationId, id, null, {});
+
+      verdict = { status: 'REJECTED', trackingId: 'TRACK-1', messages: ['El RNC del comprador no es válido.'], sequenceConsumed: false };
+      await replacements.replace(organizationId, { invoiceId });
+      expect((await contingencies.list(organizationId))[0]).toMatchObject({ documents: 1, replaced: 0, attention: 1 });
+      const { items, counts } = await replacements.list(organizationId, { state: 'ATTENTION' });
+      expect(counts).toEqual({ PENDING: 0, IN_PROCESS: 0, ATTENTION: 1, REPLACED: 0 });
+      expect(items[0].replacement).toMatchObject({
+        fiscalNumber: 'E310000000001',
+        status: 'REJECTED',
+        cause: 'REJECTED',
+        authorityMessages: [expect.objectContaining({ text: 'El RNC del comprador no es válido.' })],
+      });
+
+      verdict = { status: 'ACCEPTED', trackingId: 'TRACK-2', messages: [] };
+      const again = await replacements.reissue(organizationId, items[0].replacement?.submissionId as string, 'RNC corregido', null);
+      // The DGII said the number was not spent: the corrected document carries it.
+      expect(again).toMatchObject({ fiscalNumber: 'E310000000001', status: 'ACCEPTED', replacesFiscalNumber: 'B0100000070' });
+      expect((await contingencies.list(organizationId))[0]).toMatchObject({ replaced: 1, attention: 0 });
+      // An ordinary document's submission is not a replacement, and is not sent again from here.
+      await expect(replacements.reissue(organizationId, await newId(ds), 'x y z', null)).rejects.toMatchObject({
+        messageKey: 'einvoicing.replacement_not_found',
+      });
+    });
+
+    it('spends no number on one the regime refuses, nor where the company cannot sign', async () => {
+      await register('E31');
+      const id = await endedContingency();
+      const invoiceId = await paperInvoice('B0100000080', yesterday());
+      await contingencies.end(organizationId, id, null, {});
+
+      refused = () => true;
+      await expect(replacements.replace(organizationId, { invoiceId })).rejects.toMatchObject({
+        messageKey: 'einvoicing.document_refused_before_numbering',
+      });
+      refused = () => false;
+      ready = async () => {
+        throw new Error('no certificate');
+      };
+      await expect(replacements.replace(organizationId, { invoiceId })).rejects.toThrow('no certificate');
+      expect(await cursorOf('E31')).toBe(0);
+      expect((await replacements.list(organizationId)).counts).toMatchObject({ PENDING: 1 });
+    });
+
+    it('replaces the pending ones some at a time, answers before sending, and says which could not be', async () => {
+      await register('E31', 1, 2);
+      const id = await endedContingency();
+      for (let i = 0; i < 4; i++) await paperInvoice(`B010000009${i}`, yesterday(i * 60_000));
+      await expect(replacements.replaceBatch(organizationId, id)).rejects.toMatchObject({
+        messageKey: 'einvoicing.replacement_contingency_still_open',
+      });
+      await contingencies.end(organizationId, id, null, {});
+
+      // The second is one the regime refuses: reported, and the batch goes on.
+      refused = (context) => context.replaces?.fiscalNumber === 'B0100000091';
+      const first = await replacements.replaceBatch(organizationId, id, { limit: 2 });
+      expect(first.replaced).toEqual([{ number: 'B0100000090', replacement: 'E310000000001' }]);
+      expect(first.failed).toEqual([
+        { number: 'B0100000091', messageKey: 'einvoicing.document_refused_before_numbering', params: expect.objectContaining({ type: 'E31' }) },
+      ]);
+      expect(first.next).not.toBeNull();
+
+      // It goes on from there: the refused one is not tried again in the same run, and the range,
+      // which holds two numbers, has one left.
+      const second = await replacements.replaceBatch(organizationId, id, { limit: 5, after: first.next });
+      expect(second.replaced).toEqual([{ number: 'B0100000092', replacement: 'E310000000002' }]);
+      expect(second.failed).toEqual([
+        { number: 'B0100000093', messageKey: 'einvoicing.authorized_range_type_type_exhausted_range', params: expect.anything() },
+      ]);
+      expect(second.next).toBeNull();
+      await settledAs('E310000000001', 'ACCEPTED');
+      await settledAs('E310000000002', 'ACCEPTED');
+      expect(await replacements.list(organizationId, { contingencyId: id, state: 'PENDING' })).toMatchObject({
+        items: [{ fiscalNumber: 'B0100000091' }, { fiscalNumber: 'B0100000093' }],
+        counts: { PENDING: 2, IN_PROCESS: 0, ATTENTION: 0, REPLACED: 2 },
+      });
+    });
+
+    it('lists a page at a time', async () => {
+      const id = await endedContingency();
+      for (let i = 0; i < 5; i++) await paperSale(`B020000010${i}`, yesterday(i * 60_000));
+      const page = await replacements.list(organizationId, { contingencyId: id, limit: 2, offset: 2 });
+      expect(page.items.map((item) => item.fiscalNumber)).toEqual(['B0200000102', 'B0200000103']);
+      expect(page.counts.PENDING).toBe(5);
+      // While the contingency is open there is no deadline yet.
+      expect(page.items[0].deadline).toBeNull();
+    });
+  });
+
+  describe('the state of the exchange with the authority (QA-18)', () => {
+    const owe = async (fiscalNumber: string, status: string, contingencySince: Date | null, extra = '') => {
+      const invoiceId = await paperInvoice(fiscalNumber, yesterday());
+      await ds.query(
+        `INSERT INTO fiscal_submissions (organization_id, invoice_id, country_code, regime, fiscal_number, document_type, status, contingency_since${extra ? ', review_required_at' : ''})
+         VALUES ($1, $2, 'DO', 'DGII e-CF', $3, 'E31', $4, $5${extra ? ', now()' : ''})`,
+        [organizationId, invoiceId, fiscalNumber, status, contingencySince],
+      );
+    };
+
+    it('during an outage, says since when, what waits, and that the term has not started', async () => {
+      const since = new Date(Date.now() - 3 * 60 * 60 * 1000);
+      await ds.query(
+        `INSERT INTO fiscal_authority_reachability (organization_id, country_code, unreachable_since, unreachable_at) VALUES ($1, 'DO', $2, now())`,
+        [organizationId, since],
+      );
+      await owe('E310000000201', 'CONTINGENCY', since);
+      await owe('E310000000202', 'CONTINGENCY', new Date());
+      await owe('E310000000203', 'SENT', null);
+      await owe('E310000000204', 'ERROR', null, 'review');
+      await owe('E310000000205', 'ACCEPTED', null);
+
+      const status = await authority.status(organizationId, 'DO');
+      expect(status).toMatchObject({
+        authority: 'DGII',
+        exchange: { unreachableSince: since, recoveredAt: null, announcedAvailable: null },
+        documents: { waiting: 2, owedFromOutage: 2, oldestOwedSince: since, termHours: 72, deadline: null, overdue: false, awaitingVerdict: 1, needsReview: 1 },
+        declarations: { waiting: 0, oldestWaitingSince: null },
+      });
+      expect(status.documents.oldest.map((document) => document.fiscalNumber)).toEqual(['E310000000201', 'E310000000202']);
+    });
+
+    it('once the authority answers again, seventy-two hours from then', async () => {
+      const recoveredAt = new Date(Date.now() - 73 * 60 * 60 * 1000);
+      await ds.query(`INSERT INTO fiscal_authority_reachability (organization_id, country_code, recovered_at) VALUES ($1, 'DO', $2)`, [organizationId, recoveredAt]);
+      expect((await authority.status(organizationId, 'DO')).documents).toMatchObject({ waiting: 0, deadline: null, overdue: false });
+      await owe('E310000000211', 'CONTINGENCY', new Date(Date.now() - 90 * 60 * 60 * 1000));
+      expect((await authority.status(organizationId, 'DO')).documents).toMatchObject({
+        owedFromOutage: 1,
+        deadline: new Date(recoveredAt.getTime() + 72 * 60 * 60 * 1000),
+        overdue: true,
+      });
     });
   });
 });

@@ -172,7 +172,10 @@ export class MarketFiscalAdapter implements FiscalAdapter {
 
     const organization = await organizationFiscalIdentity(context.manager, context.organizationId);
     const document = this.documentToNumber(context, purpose, original, organization);
-    const type = this.resolveType(document, requested);
+    const today = fiscalDate(organization?.timeZone ?? DEFAULT_FISCAL_TIME_ZONE);
+    const type = context.preferTraditional && !requested
+      ? await this.preprintedFirst(document, context, today)
+      : this.resolveType(document, requested);
     this.assertBuyerQualifies(type, document);
 
     if (numbering.source !== 'AUTHORITY_RANGE') {
@@ -189,7 +192,7 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       countryCode: this.market.code,
       documentType: type.code,
       series: numbering.seriesOf?.(point, document),
-      today: fiscalDate(organization?.timeZone ?? DEFAULT_FISCAL_TIME_ZONE),
+      today,
     });
     const sequence = { sequence: drawn.number, series: drawn.series, documentType: drawn.documentType };
     return {
@@ -236,6 +239,22 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       throw new InternalServerError('invoices.document_type_type_does_not_exist', { type: resolved, country: this.market.code });
     }
     return type;
+  }
+
+  /**
+   * The document's type while the company cannot issue electronically: the pre-printed one, and the
+   * electronic one only where it holds no pre-printed range in force — the order a till follows for
+   * its receipts. With neither, the pre-printed type is the one whose missing range is named.
+   */
+  private async preprintedFirst(document: DocumentToNumber, context: FiscalAssignmentContext, today: string): Promise<MarketFiscalDocumentType> {
+    const [preprinted, electronic] = (['TRADITIONAL', 'ELECTRONIC'] as const).map((emissionKind) => this.resolveType({ ...document, emissionKind }, null));
+    const live = await this.liveTypes({
+      organizationId: context.organizationId,
+      codes: [preprinted.code, electronic.code],
+      today,
+      manager: context.manager,
+    });
+    return !live.has(preprinted.code) && live.has(electronic.code) ? electronic : preprinted;
   }
 
   /** A type that names the buyer for their tax credit needs a buyer the market's rule recognises. */

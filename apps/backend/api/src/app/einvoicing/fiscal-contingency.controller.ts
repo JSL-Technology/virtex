@@ -5,13 +5,15 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import { InModule } from '../shared/product-scope/product-scope';
+import { ContingencyReplacementsService } from './services/contingency-replacements.service';
 import { FiscalContingencyService } from './services/fiscal-contingency.service';
-import { visibleSubmission } from './services/fiscal-submission.service';
 import {
+  ContingencyDocumentsQueryDto,
   DeclareFiscalContingencyDto,
   EndFiscalContingencyDto,
-  PendingReplacementsQueryDto,
+  ReissueReplacementDto,
   ReplacePaperDocumentDto,
+  ReplacePaperDocumentsDto,
 } from './dto/fiscal-contingency.dto';
 
 /**
@@ -24,7 +26,10 @@ import {
 @InModule('ventas')
 @Controller('einvoicing/contingencies')
 export class FiscalContingencyController {
-  constructor(private readonly contingencies: FiscalContingencyService) {}
+  constructor(
+    private readonly contingencies: FiscalContingencyService,
+    private readonly replacements: ContingencyReplacementsService,
+  ) {}
 
   @Get()
   @HasPermission(PERMISSIONS.INVOICES_VIEW)
@@ -44,22 +49,35 @@ export class FiscalContingencyController {
     return this.contingencies.end(user.organizationId, id, user.id, dto);
   }
 
-  /** The pre-printed documents of ended contingencies that still need their e-CF, with each deadline. */
-  @Get('replacements')
+  /** The documents issued on paper under each contingency, with where the e-CF that replaces each stands. */
+  @Get('documents')
   @HasPermission(PERMISSIONS.INVOICES_VIEW)
-  pending(@CurrentUser() user: AuthenticatedUser, @Query() query: PendingReplacementsQueryDto) {
-    return this.contingencies.pendingReplacements(user.organizationId, query.contingencyId);
+  documents(@CurrentUser() user: AuthenticatedUser, @Query() query: ContingencyDocumentsQueryDto) {
+    return this.replacements.list(user.organizationId, query);
   }
 
+  /** Issue the e-CF that replaces one document, and send it. */
   @Post('replacements')
   @HasPermission(PERMISSIONS.INVOICES_CREATE)
-  async replace(@Body() dto: ReplacePaperDocumentDto, @CurrentUser() user: AuthenticatedUser) {
-    return visibleSubmission(await this.contingencies.replace(user.organizationId, dto));
+  replace(@Body() dto: ReplacePaperDocumentDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.replacements.replace(user.organizationId, dto);
   }
 
+  /** The same for a contingency's pending documents, some at a time: `next` says where to go on. */
   @Post(':id/replacements')
   @HasPermission(PERMISSIONS.INVOICES_CREATE)
-  replaceAll(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.contingencies.replaceAll(user.organizationId, id);
+  replaceSome(@Param('id', UuidParamPipe) id: string, @Body() dto: ReplacePaperDocumentsDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.replacements.replaceBatch(user.organizationId, id, dto);
+  }
+
+  /** Send again, corrected, a replacement the authority rejected or never received. */
+  @Post('replacements/:submissionId/reissue')
+  @HasPermission(PERMISSIONS.INVOICES_CREATE)
+  reissue(
+    @Param('submissionId', UuidParamPipe) submissionId: string,
+    @Body() dto: ReissueReplacementDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.replacements.reissue(user.organizationId, submissionId, dto.reason, user.id);
   }
 }

@@ -73,6 +73,17 @@ describeWithDb('the invoice register and documents without fiscal validity (QA-2
     // A note the authority rejected is no more valid than an invoice it rejected.
     await submission(await invoice('note', 'Credit Note', 'E340000000002'), 'E340000000002', 'REJECTED');
     await submission(await invoice('paid-rejected', 'Paid', 'E320000000009'), 'E320000000009', 'REJECTED');
+    // Issued on paper during a contingency: valid, whatever the authority said of the e-CF replacing it (R-03).
+    const [contingency] = await ds.query(
+      `INSERT INTO fiscal_contingencies (organization_id, country_code, scope, reason, started_at, ended_at)
+       VALUES ($1, 'DO', 'TOTAL', 'QA', '2026-12-17T12:00:00Z', '2026-12-19T12:00:00Z') RETURNING id`,
+      [organizationId],
+    );
+    await submission(await invoice('paper', 'Pending', 'B0100000004'), 'E310000000010', 'REJECTED');
+    await ds.query(
+      `UPDATE fiscal_submissions SET replaces_fiscal_number = 'B0100000004', replaces_issued_on = '2026-12-18', contingency_id = $2 WHERE invoice_id = $1`,
+      [ids.paper, contingency.id],
+    );
     // Never sent to an authority at all.
     await invoice('manual', 'Pending', null);
   });
@@ -96,6 +107,7 @@ describeWithDb('the invoice register and documents without fiscal validity (QA-2
       annulled: 'REJECTED',
       note: 'REJECTED',
       'paid-rejected': 'REJECTED',
+      paper: null,
       manual: null,
     });
   });
@@ -103,8 +115,20 @@ describeWithDb('the invoice register and documents without fiscal validity (QA-2
   it('lists only the live documents without fiscal validity, and leaves them out of a filter on a stored status', async () => {
     expect([...(await listed(InvoiceFiscalValidity.NONE)).keys()].sort()).toEqual(['never', 'note', 'paid-rejected', 'rejected']);
     // «Por cobrar» no longer returns the rejected E31 the QA run found there.
-    expect([...(await listed(InvoiceFiscalValidity.VALID, 'Pending')).keys()].sort()).toEqual(['accepted', 'manual', 'retrying']);
+    expect([...(await listed(InvoiceFiscalValidity.VALID, 'Pending')).keys()].sort()).toEqual(['accepted', 'manual', 'paper', 'retrying']);
     // An annulled document stays where its status puts it.
     expect([...(await listed(InvoiceFiscalValidity.VALID, 'Void')).keys()]).toEqual(['annulled']);
+  });
+
+  it('sends a paper invoice whose replacement was rejected to a credit note, not to an annulment nobody may make (R-03)', async () => {
+    const blockerOf = async (name: string) =>
+      (service as unknown as { cancellationBlocker: (...args: unknown[]) => Promise<string | null> }).cancellationBlocker(
+        await ds.getRepository(Invoice).findOneByOrFail({ id: ids[name] }),
+        { kind: 'REPORT', reasonCatalogue: 'INVOICE_CANCELLATION' },
+        organizationId,
+        ds.manager,
+      );
+    expect(await blockerOf('paper')).toBe('invoices.cancellation_credit_note_only');
+    expect(await blockerOf('rejected')).toBe('invoices.cancellation_rejected_use_annulment');
   });
 });

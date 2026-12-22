@@ -1,5 +1,5 @@
 import { TaxpayerType } from '../markets';
-import { assertSelfIssuedBill, type SelfIssuedBillFacts, type SelfIssuedBillSupplier } from './self-issued-bill.rules';
+import { assertSelfIssuedBill, withStatedTax, type SelfIssuedBillFacts, type SelfIssuedBillSupplier } from './self-issued-bill.rules';
 
 /**
  * What a purchase has to be for the company to back it with a document of its own (QA-01), refused
@@ -82,5 +82,31 @@ describe('assertSelfIssuedBill', () => {
   it('is refused for a type, or a market, without such a document', () => {
     expect(refusal(facts({ documentType: 'E31' }), informal)).toBe('einvoicing.self_issued_document_not_offered');
     expect(refusal(facts(), informal, 'US')).toBe('einvoicing.self_issued_document_not_offered');
+  });
+});
+
+/** A pre-printed purchase was entered with its ITBIS as a total; the e-CF that replaces it needs it per line (R-03). */
+describe('withStatedTax', () => {
+  const lines = (...rows: Array<[number, (number | null)?]>) => rows.map(([total, taxRate]) => ({ total, taxRate }));
+  const taxed = (rows: Array<[number, (number | null)?]>, tax: number) =>
+    withStatedTax(lines(...rows), tax, 'DOP').map((line) => [line.taxRate ?? null, line.taxAmount]);
+
+  it('states the one rate that yields the bill’s tax', () => {
+    expect(taxed([[1000], [500]], 270)).toEqual([[0.18, 180], [0.18, 90]]);
+  });
+
+  it('divides the bill’s own figure where each line’s rounding would lose a cent of it', () => {
+    // 33.33 × 16 % = 5.33 on every line, 15.99 in all; the bill charged 16.00 on its 100.00.
+    expect(taxed([[33.33], [33.33], [33.34]], 16)).toEqual([[0.16, 5.33], [0.16, 5.33], [0.16, 5.34]]);
+  });
+
+  it('is exempt where the bill charges no tax, keeping a rate a line did state', () => {
+    expect(taxed([[1000], [500, 0]], 0)).toEqual([[0, 0], [0, 0]]);
+  });
+
+  it('guesses nothing: a tax no single rate explains, or lines half stated, stay as they were', () => {
+    expect(taxed([[1000], [0.05]], 90.01)).toEqual([[null, 0], [null, 0]]);
+    expect(taxed([[1000, 0.18], [500]], 180)).toEqual([[0.18, 180], [null, 0]]);
+    expect(taxed([[0]], 18)).toEqual([[null, 0]]);
   });
 });

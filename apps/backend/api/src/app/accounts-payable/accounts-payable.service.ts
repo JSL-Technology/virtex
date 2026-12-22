@@ -1787,10 +1787,13 @@ export class AccountsPayableService {
     return bills.map((bill) => Object.assign(bill, { selfIssuedStanding: standings.get(bill.id) ?? null }));
   }
 
-  /** The document the company issued itself for the bill, as its authority sees it; null where it issued none. */
+  /**
+   * The document the company issued itself for the bill, as its authority sees it, or the one that
+   * replaces what it issued on paper during a contingency (`replaces`); null where there is neither.
+   */
   async selfIssuedDocument(id: string, organizationId: string): Promise<SelfIssuedDocument | null> {
     const bill = await this.findOne(id, organizationId);
-    return bill.selfIssuedDocumentType ? this.selfIssued.document(bill.id, organizationId) : null;
+    return this.selfIssued.document(bill.id, organizationId);
   }
 
   /** Send again, corrected, the document of a bill its authority rejected or never received. */

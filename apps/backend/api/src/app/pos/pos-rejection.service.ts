@@ -55,13 +55,9 @@ export class PosRejectionService {
     const history = await this.rejections.history(organizationId, ref, manager);
     const cause = submission ? await this.rejections.causeOf(manager, submission) : null;
     if (!submission || !cause) return { cause: null, numberReusable: false, messages: [], authorityMessages: [], refusal: null, history };
-    const document = await this.documentOf(manager, organizationId, ref);
-    const expiry = await this.rejections.expiryOfNumber(manager, organizationId, {
-      countryCode: submission.countryCode,
-      documentType: document.fiscalDocumentType,
-      series: document.fiscalSeries,
-      sequence: document.fiscalSequence,
-    });
+    const expiry = submission.replacesFiscalNumber
+      ? (submission.sequenceExpiresOn ?? null)
+      : await this.expiryOf(manager, organizationId, submission.countryCode, await this.documentOf(manager, organizationId, ref));
     return {
       cause,
       numberReusable: this.rejections.mayReuseNumber(submission, cause, expiry, await organizationToday(manager, organizationId)),
@@ -105,7 +101,12 @@ export class PosRejectionService {
     return saved;
   }
 
-  /** Archive the attempt, keep or replace the number, and hand the submission the corrected document. */
+  /**
+   * Archive the attempt, keep or replace the number, and hand the submission the corrected document.
+   *
+   * Of a ticket issued on paper during a contingency, what was rejected is the e-CF that replaces it
+   * (Decreto 587-24, art. 41): that one is renumbered, and the ticket keeps the number printed on it.
+   */
   private async renumber(
     manager: EntityManager,
     organizationId: string,
@@ -117,15 +118,12 @@ export class PosRejectionService {
   ): Promise<void> {
     const { submission, cause } = await this.rejections.lockUnreceived(manager, organizationId, ref);
     const today = await organizationToday(manager, organizationId);
+    if (submission.replacesFiscalNumber) {
+      this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, buyerTaxId);
+      return this.rejections.reissueReplacement(manager, organizationId, { submission, cause }, { today, actorUserId, reason });
+    }
     const rejection = await this.rejections.archive(manager, submission, cause);
-    const number = {
-      countryCode: submission.countryCode,
-      documentType: document.fiscalDocumentType,
-      series: document.fiscalSeries,
-      sequence: document.fiscalSequence,
-    };
-    // Stamped when it was drawn; a ticket from before that read it from its range (QA-06).
-    const expiry = document.fiscalNumberExpiresAt ?? (await this.rejections.expiryOfNumber(manager, organizationId, number));
+    const expiry = await this.expiryOf(manager, organizationId, submission.countryCode, document);
     this.rejections.assertBuyerQualifies(submission.countryCode, document.fiscalDocumentType, buyerTaxId);
     if (!this.rejections.mayReuseNumber(submission, cause, expiry, today)) {
       const next = await this.rejections.redraw(
@@ -148,6 +146,19 @@ export class PosRejectionService {
       actorUserId,
       reason,
     });
+  }
+
+  /** Stamped when the number was drawn; a ticket from before that reads it from its range (QA-06). */
+  private async expiryOf(manager: EntityManager, organizationId: string, countryCode: string, document: NumberedTillDocument): Promise<string | null> {
+    return (
+      document.fiscalNumberExpiresAt ??
+      (await this.rejections.expiryOfNumber(manager, organizationId, {
+        countryCode,
+        documentType: document.fiscalDocumentType,
+        series: document.fiscalSeries,
+        sequence: document.fiscalSequence,
+      }))
+    );
   }
 
   private async lock<T extends PosSale | PosSaleReturn>(

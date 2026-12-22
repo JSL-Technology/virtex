@@ -414,6 +414,7 @@
   "pos.sale_completed": "Venda registada.",
   "pos.sale_entry_does_not_balance": "O lançamento da venda não fecha (débito {{debit}}, crédito {{credit}}). Recarregue o caixa e tente novamente.",
   "pos.sale_error": "Não foi possível concluir a venda.",
+  "pos.sale_has_returns": "A venda {{fiscalNumber}} já tem uma devolução e não pode ser anulada. Devolva o restante com outra devolução.",
   "pos.sale_not_found": "Não encontrámos essa venda.",
   "pos.sale_shift_closed": "Só se anulam vendas de um turno aberto. Para um turno já fechado, registe uma devolução.",
   "pos.sale_status.cancelled": "Anulada",

@@ -1354,10 +1354,25 @@
     "en": "{{number}} is not a non-electronic document that an e-CF replaces.",
     "pt": "{{number}} não é um comprovante não eletrônico que se substitua por um e-CF."
   },
+  "einvoicing.replacement_document_annulled": {
+    "es": "{{number}} está anulado: no hay nada que reemplazar. Se declara con los comprobantes anulados.",
+    "en": "{{number}} is voided: there is nothing to replace. It is declared with the voided documents.",
+    "pt": "{{number}} está anulado: não há nada a substituir. É declarado com os documentos anulados."
+  },
+  "einvoicing.replacement_failed": {
+    "es": "No se pudo emitir el reemplazo por un error interno. No se gastó ningún número: inténtalo de nuevo.",
+    "en": "The replacement could not be issued because of an internal error. No number was spent: try again.",
+    "pt": "Não foi possível emitir a substituição por um erro interno. Nenhum número foi gasto: tente novamente."
+  },
+  "einvoicing.replacement_not_found": {
+    "es": "No se encontró el comprobante electrónico de reemplazo.",
+    "en": "The replacing electronic document was not found.",
+    "pt": "O documento eletrônico de substituição não foi encontrado."
+  },
   "einvoicing.replacement_names_one_document": {
-    "es": "Indica un solo documento a reemplazar: una factura o una venta de caja.",
-    "en": "Name one document to replace: an invoice or a till sale.",
-    "pt": "Indique um único documento a substituir: uma fatura ou uma venda de caixa."
+    "es": "Indica un solo documento a reemplazar: una factura, una venta de caja, una devolución de caja o una compra.",
+    "en": "Name a single document to replace: an invoice, a till sale, a till return or a purchase.",
+    "pt": "Indique um único documento a substituir: uma fatura, uma venda de caixa, uma devolução de caixa ou uma compra."
   },
   "einvoicing.replacement_outside_contingency": {
     "es": "{{number}} no se emitió durante una contingencia declarada: no se reemplaza con un e-CF.",

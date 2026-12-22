@@ -137,7 +137,7 @@ describe('PosReturnsService.returnSale', () => {
   const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
   const actor = { id: 'sup-1', organizationId: 'org-1' } as never;
 
-  const make = (options: { sale?: Partial<PosSale>; shift?: object | null; previous?: PosSaleReturn[]; electronic?: boolean; declarationRequired?: boolean } = {}) => {
+  const make = (options: { sale?: Partial<PosSale>; shift?: object | null; previous?: PosSaleReturn[]; electronic?: boolean; declarationRequired?: boolean; covered?: boolean } = {}) => {
     const sale = {
       id: 'sale-1',
       organizationId: 'org-1',
@@ -204,7 +204,7 @@ describe('PosReturnsService.returnSale', () => {
     };
     const signing = { assertReadyToSign: jest.fn(async () => undefined) };
     const contingencies = {
-      paperIssuing: jest.fn(async () => ({ declarationRequired: options.declarationRequired !== false, covered: false })),
+      paperIssuing: jest.fn(async () => ({ declarationRequired: options.declarationRequired !== false, covered: options.covered === true })),
       assertPaperAllowed: jest.fn(async () => undefined),
     };
     const service = new PosReturnsService(
@@ -288,6 +288,18 @@ describe('PosReturnsService.returnSale', () => {
     const result = await service.returnSale('org-1', 'sale-1', dto(), actor);
     expect(assignCreditNoteNumber).toHaveBeenCalledWith(expect.objectContaining({ emissionKind: null }));
     expect(result).toMatchObject({ fiscalNumber: 'B0400000007', fiscalStamp: null });
+    expect(submissions.registerPendingPosReturn).not.toHaveBeenCalled();
+  });
+
+  it('under a contingency it declared, credits even an e-CF with a pre-printed note (R-03)', async () => {
+    const { service, assignCreditNoteNumber, submissions } = make({ covered: true, electronic: false });
+    assignCreditNoteNumber.mockResolvedValueOnce({ fiscalNumber: 'B0400000008', documentType: 'B04', expiresAt: null, sequence: 8, series: '' });
+    const result = await service.returnSale('org-1', 'sale-1', dto(), actor);
+    expect(assignCreditNoteNumber).toHaveBeenCalledWith(
+      expect.objectContaining({ preferTraditional: true, originalInvoice: expect.objectContaining({ fiscalNumber: 'E320000000015' }) }),
+    );
+    expect(assignCreditNoteNumber).not.toHaveBeenCalledWith(expect.objectContaining({ emissionKind: 'ELECTRONIC' }));
+    expect(result).toMatchObject({ fiscalNumber: 'B0400000008' });
     expect(submissions.registerPendingPosReturn).not.toHaveBeenCalled();
   });
 

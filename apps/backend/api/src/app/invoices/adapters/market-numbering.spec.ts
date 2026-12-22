@@ -139,6 +139,9 @@ describe('the rules each market declares', () => {
     // e-CF, nota 79). Without that, a B01 of before the transition could never be credited.
     expect(typeOf('DO', { purpose: 'CREDIT_NOTE', emissionKind: 'ELECTRONIC', original: { documentType: 'B01', fiscalNumber: 'B0100000007' } })).toBe('E34');
     expect(typeOf('DO', { purpose: 'DEBIT_NOTE', emissionKind: 'ELECTRONIC', original: { documentType: 'B01', fiscalNumber: 'B0100000007' } })).toBe('E33');
+    // And for one under a declared contingency, which cannot issue an e-CF (art. 40.2; R-03).
+    expect(typeOf('DO', { purpose: 'CREDIT_NOTE', emissionKind: 'TRADITIONAL', original: { documentType: 'E31', fiscalNumber: 'E310000000007' } })).toBe('B04');
+    expect(typeOf('DO', { purpose: 'DEBIT_NOTE', emissionKind: 'TRADITIONAL', original: { documentType: 'E31', fiscalNumber: 'E310000000007' } })).toBe('B03');
   });
 
   it('DO: the number is the type followed by the consecutive, by the catalogue mask', () => {

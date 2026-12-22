@@ -58,6 +58,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
 
   afterAll(async () => {
     await purgeFiscalRecords(ds, [
+      [`DELETE FROM fiscal_submissions WHERE organization_id = $1`, [organizationId]],
       [`DELETE FROM pos_sale_returns WHERE organization_id = $1`, [organizationId]],
       [`DELETE FROM pos_shifts WHERE organization_id = $1`, [organizationId]],
     ]);
@@ -116,6 +117,66 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
           [organizationId],
         ),
       ).rejects.toThrow(/CHK_pos_sales_buyer_named/);
+    });
+  });
+
+  describe('documents issued on paper during a contingency, whose replacing e-CF the DGII rejected (R-03)', () => {
+    beforeAll(async () => {
+      const [contingency] = await ds.query(
+        `INSERT INTO fiscal_contingencies (organization_id, country_code, scope, reason, started_at, ended_at)
+         VALUES ($1, 'DO', 'TOTAL', 'QA', '2026-08-01T12:00:00Z', '2026-08-05T12:00:00Z') RETURNING id`,
+        [organizationId],
+      );
+      const rejected = (column: string, id: string, replaces: string, number: string) =>
+        ds.query(
+          `INSERT INTO fiscal_submissions (organization_id, ${column}, country_code, regime, fiscal_number, document_type, status,
+                                           replaces_fiscal_number, replaces_issued_on, contingency_id)
+           VALUES ($1, $2, 'DO', 'DGII e-CF', $3, $4, 'REJECTED', $5, '2026-08-02', $6)`,
+          [organizationId, id, number, number.slice(0, 3), replaces, contingency.id],
+        );
+      const [sale] = await ds.query(
+        `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
+                                payments, amount_tendered, change_due, fiscal_number, fiscal_document_type, "customerName", customer_tax_id)
+         VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', $2, 100, 18, 118, 'cash', 'PAID', '2026-08-02T15:00:00Z', $3, 118, 0, 'B0100000301', 'B01',
+                 'Comprador SRL', '101234563') RETURNING id`,
+        [organizationId, JSON.stringify([{ lineSubtotal: 100, isService: false }]), JSON.stringify([{ method: 'cash', amount: 118 }])],
+      );
+      await rejected('pos_sale_id', sale.id, 'B0100000301', 'E310000000301');
+      const [shift] = await ds.query(
+        `INSERT INTO pos_shifts (organization_id, "terminalId", "userId", "openingBalance") VALUES ($1, 'QA-T2', gen_random_uuid(), 0) RETURNING id`,
+        [organizationId],
+      );
+      const [note] = await ds.query(
+        `INSERT INTO pos_sale_returns (fiscal_attributes, organization_id, pos_sale_id, shift_id, terminal_id, items, subtotal, tax, total, refund_method,
+                                       full_return, reason, fiscal_number, fiscal_document_type, returned_by, created_at)
+         VALUES ('{"tipoIngreso": "01"}', $1, $2, $3, 'QA-T1', $4, 50, 9, 59, 'cash', false, 'Defectuoso', 'B0400000301', 'B04', gen_random_uuid(),
+                 '2026-08-03T15:00:00Z') RETURNING id`,
+        [organizationId, sale.id, shift.id, JSON.stringify([{ lineSubtotal: 50, isService: false }])],
+      );
+      await rejected('pos_sale_return_id', note.id, 'B0400000301', 'E340000000301');
+      const [customer] = await ds.query(
+        `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Cliente SRL', $1, '101234563') RETURNING id`,
+        [organizationId],
+      );
+      const [invoice] = await ds.query(
+        `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", "customerName", customer_tax_id, "issueDate", "dueDate", subtotal, tax, total,
+                               total_in_base_currency, version, customer_id, status, fiscal_number, fiscal_document_type, issued_at, currency_code)
+         VALUES ('{"tipoIngreso": "01"}', $1, 'QA-0301', 'Cliente SRL', '101234563', '2026-08-02', '2026-08-02', 1000, 180, 1180, 1180, 1, $2, 'Pending',
+                 'B0100000302', 'B01', '2026-08-02T16:00:00Z', 'DOP') RETURNING id`,
+        [organizationId, customer.id],
+      );
+      await rejected('invoice_id', invoice.id, 'B0100000302', 'E310000000302');
+    });
+
+    it('are in the 607 under their paper numbers: the sale happened, and its comprobante is valid', async () => {
+      const report = (await returns.generate(organizationId, '607', { year: 2026, month: 8 })).body;
+      const lines = report.split('\r\n').filter((record) => /\|B0[14]\d{8}\|/.test(record));
+      expect(lines.map((line) => line.split('|').slice(2, 4))).toEqual([
+        ['B0100000302', ''],
+        ['B0100000301', ''],
+        ['B0400000301', 'B0100000301'],
+      ]);
+      expect(report).not.toContain('E3');
     });
   });
 

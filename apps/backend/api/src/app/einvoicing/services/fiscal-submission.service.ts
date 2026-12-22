@@ -73,7 +73,7 @@ const NO_REGIME_FOR_COUNTRY = 'einvoicing.no_regime_for_country';
 
 /** Which document a submission carries, and of which market. */
 type DocumentRef = Pick<FiscalSubmission, 'organizationId' | 'countryCode'> &
-  Partial<Pick<FiscalSubmission, 'invoiceId' | 'posSaleId' | 'posSaleReturnId' | 'vendorBillId'>>;
+  Partial<Pick<FiscalSubmission, 'invoiceId' | 'posSaleId' | 'posSaleReturnId' | 'vendorBillId' | 'documentType' | 'replacesFiscalNumber'>>;
 /**
  * Asking the authority for a verdict it has not given (audit 2026-12-13, F-03).
  *
@@ -390,10 +390,15 @@ export class FiscalSubmissionService {
     await this.preflight(manager, organizationId, 'vendor_bill_id', purchaseId);
   }
 
+  /** The same, by the submission itself: for one that replaces a pre-printed document, whichever it is. */
+  async assertSubmissionIssuable(manager: EntityManager, organizationId: string, submissionId: string): Promise<void> {
+    await this.preflight(manager, organizationId, 'id', submissionId);
+  }
+
   private async preflight(
     manager: EntityManager,
     organizationId: string,
-    column: 'invoice_id' | 'pos_sale_id' | 'pos_sale_return_id' | 'vendor_bill_id',
+    column: 'id' | 'invoice_id' | 'pos_sale_id' | 'pos_sale_return_id' | 'vendor_bill_id',
     documentId: string,
   ): Promise<void> {
     const [row]: Array<{ id: string }> = await manager.query(
@@ -834,7 +839,8 @@ export class FiscalSubmissionService {
    * Where the document this one modifies stands with the authority, when this one is a note — an
    * invoice's credit or debit note, or a till return's credit note — and that document has an
    * electronic submission of its own. Null otherwise: a note on a paper comprobante cites a number
-   * the authority already has, and waits for nothing.
+   * the authority already has, and waits for nothing — nor for the e-CF that replaces that
+   * comprobante after a contingency, which is not the document the note cites.
    */
   private async modifiedDocumentStanding(
     claimed: FiscalSubmission,
@@ -847,7 +853,7 @@ export class FiscalSubmissionService {
            FROM invoices n
            JOIN invoices o ON o.id = n.original_invoice_id AND o.organization_id = n.organization_id
            JOIN fiscal_submissions fs ON fs.invoice_id = o.id AND fs.organization_id = o.organization_id
-          WHERE n.id = $1 AND n.organization_id = $2 AND n.type <> $3`,
+          WHERE n.id = $1 AND n.organization_id = $2 AND n.type <> $3 AND fs.replaces_fiscal_number IS NULL`,
         [claimed.invoiceId, claimed.organizationId, InvoiceType.INVOICE],
       );
     } else if (claimed.posSaleReturnId) {
@@ -856,7 +862,7 @@ export class FiscalSubmissionService {
            FROM pos_sale_returns r
            JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
            JOIN fiscal_submissions fs ON fs.pos_sale_id = s.id AND fs.organization_id = s.organization_id
-          WHERE r.id = $1 AND r.organization_id = $2`,
+          WHERE r.id = $1 AND r.organization_id = $2 AND fs.replaces_fiscal_number IS NULL`,
         [claimed.posSaleReturnId, claimed.organizationId],
       );
     }
@@ -981,6 +987,9 @@ export class FiscalSubmissionService {
    * security code, the signing time as signed, the QR that verifies it against the authority, and
    * the market's contingency legend while the authority has not received it (Decreto 587-24, art.
    * 40.1). Null when the sale owes no electronic document; the fields are null until it is sealed.
+   *
+   * Null too for a receipt issued on paper under a contingency, once an e-CF replaces it: the
+   * replacement goes to the authority only (art. 41), and the buyer's receipt is still the paper one.
    */
   async printedStamp(
     organizationId: string,
@@ -994,7 +1003,7 @@ export class FiscalSubmissionService {
             ? { posSaleId: document.posSaleId, organizationId }
             : { posSaleReturnId: document.posSaleReturnId, organizationId },
       });
-    if (!submission) return null;
+    if (!submission || submission.replacesFiscalNumber) return null;
     const legendKey = knownMarket(submission.countryCode)?.documents.contingency?.offlineLegendKey ?? null;
     const qrDataUri = submission.verificationUrl ? await this.qrDataUri(submission.verificationUrl, submission.countryCode) : null;
     return {
@@ -1401,7 +1410,10 @@ export class FiscalSubmissionService {
     const base = { organizationId, manager, ...run };
     if (document.vendorBillId) {
       // Read through Purchasing's own source: electronic invoicing does not import its tables.
-      const purchase = await this.purchases.requireSource(VENDOR_BILL_PURCHASES).read(manager, organizationId, document.vendorBillId);
+      // One documented on paper during a contingency is read as the type of the e-CF that replaces it.
+      const purchase = await this.purchases
+        .requireSource(VENDOR_BILL_PURCHASES)
+        .read(manager, organizationId, document.vendorBillId, document.replacesFiscalNumber ? document.documentType : null);
       if (!purchase?.fiscalNumber) throw new NotFoundError('einvoicing.invoice_not_found');
       return { ...base, invoice: purchaseAsInvoice(purchase, document.countryCode) };
     }
@@ -1431,6 +1443,7 @@ export class FiscalSubmissionService {
           modifies: {
             fiscalNumber: sale.fiscalNumber,
             issuedOn: fiscalDate(timeZone, sale.createdAt),
+            total: Number(sale.total),
             referenceCode,
             reason: saleReturn.reason,
           },

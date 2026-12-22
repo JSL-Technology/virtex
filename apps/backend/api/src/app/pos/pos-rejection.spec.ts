@@ -42,12 +42,17 @@ const rejectedSale = (over: Record<string, unknown> = {}) => ({
 
 const openShift = () => ({ id: 's1', status: PosShiftStatus.OPEN, salesTotal: 118, salesCount: 1, cashSalesTotal: 118, voidedTotal: 0, voidedCount: 0 });
 
-function rejectionsDouble(over: { reusable?: boolean; cause?: UnreceivedCause | null } = {}) {
+/** The same ticket issued on paper during a contingency, and the e-CF that replaces it (Decreto 587-24, art. 41). */
+const paper = { fiscalNumber: 'B0200000007', fiscalDocumentType: 'B02', fiscalSequence: 7 };
+const replacing = { replacesFiscalNumber: 'B0200000007', fiscalNumber: 'E320000000009', documentType: 'E32', sequenceExpiresOn: '2099-12-31' };
+
+function rejectionsDouble(over: { reusable?: boolean; cause?: UnreceivedCause | null; submission?: Record<string, unknown> } = {}) {
   const cause = over.cause === undefined ? UnreceivedCause.REJECTED : over.cause;
   const submission = {
     id: 'sub-1', organizationId: 'org-1', countryCode: 'DO',
     status: cause === UnreceivedCause.NEVER_DELIVERED ? FiscalSubmissionStatus.ERROR : FiscalSubmissionStatus.REJECTED,
     sequenceConsumed: cause === UnreceivedCause.NEVER_DELIVERED ? null : over.reusable === false ? true : false,
+    ...over.submission,
   };
   return {
     causeOf: jest.fn(async () => cause),
@@ -56,14 +61,23 @@ function rejectionsDouble(over: { reusable?: boolean; cause?: UnreceivedCause | 
     expiryOfNumber: jest.fn(async () => '2099-12-31'),
     mayReuseNumber: jest.fn(() => over.reusable !== false),
     annul: jest.fn(async () => ({ released: true })),
+    annulReplacement: jest.fn(async () => ({ released: true })),
+    reissueReplacement: jest.fn(async () => undefined),
     reissue: jest.fn(async () => undefined),
     redraw: jest.fn(async () => ({ fiscalNumber: 'E320000000042', documentType: 'E32', sequence: 42, series: '', expiresAt: '2099-12-31' })),
     assertBuyerQualifies: jest.fn(),
   };
 }
 
-function voidHarness(options: { cause: UnreceivedCause | null; returns?: boolean; rejections?: ReturnType<typeof rejectionsDouble> }) {
-  const queries = [rejectedSale(), openShift()];
+function voidHarness(options: {
+  cause: UnreceivedCause | null;
+  returns?: boolean;
+  rejections?: ReturnType<typeof rejectionsDouble>;
+  sale?: Record<string, unknown>;
+  /** The submission of the sale, over an ordinary one; null where it has none. */
+  submission?: Record<string, unknown> | null;
+}) {
+  const queries = [rejectedSale(options.sale), openShift()];
   const manager: any = {
     createQueryBuilder: jest.fn(() => {
       const result = queries.shift();
@@ -73,7 +87,9 @@ function voidHarness(options: { cause: UnreceivedCause | null; returns?: boolean
     findOne: jest.fn(async (entity: unknown) => {
       if ((entity as { name?: string })?.name === 'Organization') return { id: 'org-1', country: 'DO', taxId: '131000001', timezone: 'America/Santo_Domingo' };
       if ((entity as { name?: string })?.name === 'Product') return { id: PRODUCT, kind: 'GOOD' };
-      if (entity === FiscalSubmission) return { id: 'sub-1', organizationId: 'org-1', posSaleId: 'sale-1' };
+      if (entity === FiscalSubmission) {
+        return options.submission === null ? null : { id: 'sub-1', organizationId: 'org-1', posSaleId: 'sale-1', ...options.submission };
+      }
       return null;
     }),
     query: jest.fn(async (sql: string) => {
@@ -86,7 +102,7 @@ function voidHarness(options: { cause: UnreceivedCause | null; returns?: boolean
   const dataSource: any = { transaction: jest.fn(async (cb: (m: unknown) => unknown) => cb(manager)) };
   const posting: any = { reverse: jest.fn().mockResolvedValue(undefined) };
   const submissions: any = { handles: jest.fn(() => true) };
-  const rejections = options.rejections ?? rejectionsDouble({ cause: options.cause });
+  const rejections = options.rejections ?? rejectionsDouble({ cause: options.cause, submission: options.submission ?? {} });
   const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never, rejections as never);
   return { service, inventory, posting, rejections, manager };
 }
@@ -146,11 +162,57 @@ describe('PosService.voidSale — an e-CF the DGII rejected, or never received',
     await expect(service.voidSale('org-1', 'sale-1', { reason: 'error' }, supervisor)).rejects.toMatchObject({ messageKey: 'pos.rejected_sale_has_returns' });
     expect(rejections.annul).not.toHaveBeenCalled();
   });
+
+  it('refuses any sale that already has a return: its goods and its money came back once (R-03)', async () => {
+    const { service, inventory, posting } = voidHarness({ cause: null, returns: true, sale: paper, submission: null });
+    await expect(service.voidSale('org-1', 'sale-1', { reason: 'error' }, supervisor)).rejects.toMatchObject({
+      messageKey: 'pos.sale_has_returns',
+      params: { fiscalNumber: 'B0200000007' },
+    });
+    expect(inventory.increaseStock).not.toHaveBeenCalled();
+    expect(posting.reverse).not.toHaveBeenCalled();
+  });
+
+  describe('a ticket issued on paper during a contingency (R-03)', () => {
+    it('is voided like any paper ticket while no e-CF replaces it', async () => {
+      const { service, rejections } = voidHarness({ cause: null, sale: paper, submission: null });
+      const voided = await service.voidSale('org-1', 'sale-1', { reason: 'error' }, supervisor);
+      expect(voided).toMatchObject({ status: PosSaleStatus.CANCELLED });
+      expect(voided.fiscallyVoidAt).toBeUndefined();
+      expect(rejections.annulReplacement).not.toHaveBeenCalled();
+    });
+
+    it('is not voided once the authority holds, or may hold, the e-CF that replaces it', async () => {
+      const { service, inventory } = voidHarness({ cause: null, sale: paper, submission: replacing });
+      await expect(service.voidSale('org-1', 'sale-1', { reason: 'error' }, supervisor)).rejects.toMatchObject({
+        messageKey: 'pos.electronic_sale_needs_credit_note',
+        // The number the authority has the sale under.
+        params: { fiscalNumber: 'E320000000009' },
+      });
+      expect(inventory.increaseStock).not.toHaveBeenCalled();
+    });
+
+    it('is voided with its replacement, where the authority rejected that one', async () => {
+      const { service, rejections } = voidHarness({ cause: UnreceivedCause.REJECTED, sale: paper, submission: replacing });
+      const voided = await service.voidSale('org-1', 'sale-1', { reason: 'venta duplicada' }, supervisor);
+      // Voided on paper, and so in the 608: not as a document that never existed fiscally.
+      expect(voided).toMatchObject({ status: PosSaleStatus.CANCELLED, fiscalNumber: 'B0200000007' });
+      expect(voided.fiscallyVoidAt).toBeUndefined();
+      expect(rejections.annulReplacement).toHaveBeenCalledWith(
+        expect.anything(),
+        'org-1',
+        expect.objectContaining({ submission: expect.objectContaining(replacing) }),
+        expect.objectContaining({ actorUserId: 'sup-1', reason: 'venta duplicada' }),
+      );
+      // The paper number is not the replacement's, and goes back to no electronic range.
+      expect(rejections.annul).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe('PosRejectionService — reissuing a rejected ticket', () => {
-  const harness = (reusable: boolean) => {
-    const sale = rejectedSale();
+  const harness = (reusable: boolean, over: { sale?: Record<string, unknown>; submission?: Record<string, unknown> } = {}) => {
+    const sale = rejectedSale(over.sale);
     const manager: any = {
       createQueryBuilder: jest.fn(() => ({ where: jest.fn().mockReturnThis(), setLock: jest.fn().mockReturnThis(), getOne: jest.fn(async () => sale) })),
       findOne: jest.fn(async () => ({ id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo' })),
@@ -158,7 +220,7 @@ describe('PosRejectionService — reissuing a rejected ticket', () => {
       query: jest.fn(async () => []),
     };
     const dataSource: any = { transaction: jest.fn(async (cb: (m: unknown) => unknown) => cb(manager)), createQueryRunner: jest.fn() };
-    const rejections = rejectionsDouble({ reusable });
+    const rejections = rejectionsDouble({ reusable, submission: over.submission });
     const submissions: any = { processPosSale: jest.fn(async () => null), assertPosSaleIssuable: jest.fn(async () => undefined) };
     const service = new PosRejectionService(dataSource, rejections as never, submissions);
     // The transmission after commit runs on its own tenant connection; not under test here.
@@ -204,5 +266,21 @@ describe('PosRejectionService — reissuing a rejected ticket', () => {
     expect(submissions.assertPosSaleIssuable).toHaveBeenCalledWith(expect.objectContaining({ id: 'sale-1' }), expect.anything());
     // Refused inside the transaction: nothing after the check runs, so nothing is sent.
     expect(submissions.processPosSale).not.toHaveBeenCalled();
+  });
+
+  it('of a ticket issued on paper, renumbers the e-CF that replaces it and never the ticket (R-03)', async () => {
+    const { service, rejections, submissions } = harness(false, { sale: paper, submission: replacing });
+    const saved = (await service.reissueSale('org-1', 'sale-1', { reason: 'RNC corregido', customerTaxId: '131000001', customerName: 'Comprador SRL' }, 'sup-1')) as PosSale;
+    expect(saved).toMatchObject({ ...paper, customerTaxId: '131000001' });
+    expect(rejections.assertBuyerQualifies).toHaveBeenCalledWith('DO', 'E32', '131000001');
+    expect(rejections.reissueReplacement).toHaveBeenCalledWith(
+      expect.anything(),
+      'org-1',
+      expect.objectContaining({ submission: expect.objectContaining(replacing) }),
+      expect.objectContaining({ actorUserId: 'sup-1', reason: 'RNC corregido' }),
+    );
+    expect(rejections.redraw).not.toHaveBeenCalled();
+    expect(rejections.reissue).not.toHaveBeenCalled();
+    expect(submissions.assertPosSaleIssuable).toHaveBeenCalled();
   });
 });

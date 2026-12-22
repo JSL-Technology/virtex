@@ -738,20 +738,33 @@ export class PosService {
       // a credit note to cite, and voiding it is how a sale whose amounts were wrong is undone
       // (audit 2026-12-12, N-02). Its number, where the DGII did not spend it, is given back; one
       // never received is withdrawn, never sent.
+      //
+      // The same holds of a ticket issued on paper during a contingency once an e-CF replaces it
+      // (Decreto 587-24, art. 41): the authority has the sale under the replacement's number, and
+      // voiding the ticket would leave it there.
       const country = sale.fiscalNumber ? await this.electronicCountry(manager, organizationId, sale.fiscalDocumentType) : null;
+      const submission = sale.fiscalNumber
+        ? await manager.findOne(FiscalSubmission, { where: { posSaleId: sale.id, organizationId } })
+        : null;
       let unreceived: LockedUnreceived | null = null;
-      if (country) {
-        const submission = await manager.findOne(FiscalSubmission, { where: { posSaleId: sale.id, organizationId } });
+      if (country || submission) {
         const cause = submission && this.rejections ? await this.rejections.causeOf(manager, submission) : null;
         if (!cause || !this.rejections) {
-          throw new BadRequestError('pos.electronic_sale_needs_credit_note', { fiscalNumber: sale.fiscalNumber });
+          const fiscalNumber = submission?.replacesFiscalNumber ? submission.fiscalNumber : sale.fiscalNumber;
+          throw new BadRequestError('pos.electronic_sale_needs_credit_note', { fiscalNumber });
         }
-        const [returned] = await manager.query(
-          `SELECT 1 FROM "pos_sale_returns" WHERE "pos_sale_id" = $1 AND "organization_id" = $2 LIMIT 1`,
-          [sale.id, organizationId],
-        );
-        if (returned) throw new BadRequestError('pos.rejected_sale_has_returns', { fiscalNumber: sale.fiscalNumber });
         unreceived = await this.rejections.lockUnreceived(manager, organizationId, { posSaleId: sale.id });
+      }
+      // What was returned is back in stock and its money out of the drawer already: a void would
+      // take the whole sale back a second time, whatever its document.
+      const [returned] = await manager.query(
+        `SELECT 1 FROM "pos_sale_returns" WHERE "pos_sale_id" = $1 AND "organization_id" = $2 LIMIT 1`,
+        [sale.id, organizationId],
+      );
+      if (returned) {
+        throw new BadRequestError(unreceived && country ? 'pos.rejected_sale_has_returns' : 'pos.sale_has_returns', {
+          fiscalNumber: sale.fiscalNumber ?? sale.id.slice(0, 8).toUpperCase(),
+        });
       }
 
       const shift = sale.shiftId ? await this.lockShift(manager, organizationId, { id: sale.shiftId }) : null;
@@ -783,7 +796,14 @@ export class PosService {
       sale.voidedAt = new Date();
       sale.voidedById = actor.id;
       sale.voidReason = dto.reason.trim();
-      if (unreceived && this.rejections && country) {
+      if (unreceived?.submission.replacesFiscalNumber && this.rejections) {
+        // The paper ticket is voided as any other; only its replacement, never received, goes with it.
+        await this.rejections.annulReplacement(manager, organizationId, unreceived, {
+          today: await organizationToday(manager, organizationId),
+          actorUserId: actor.id,
+          reason: dto.reason,
+        });
+      } else if (unreceived && this.rejections && country) {
         const today = await organizationToday(manager, organizationId);
         const rejection = await this.rejections.archive(manager, unreceived.submission, unreceived.cause);
         const number = { countryCode: country, documentType: sale.fiscalDocumentType, series: sale.fiscalSeries, sequence: sale.fiscalSequence };
@@ -845,14 +865,16 @@ export class PosService {
     }
     const sales = await query.orderBy('sale.createdAt', 'DESC').take(200).getMany();
     // Where each ticket stands with its authority, so the journal shows the one it rejected — or
-    // never received (QA-05) — and offers what can be done with it (audit 2026-12-12, N-02). One
-    // query for the page.
+    // never received (QA-05) — and offers what can be done with it (audit 2026-12-12, N-02). A
+    // ticket issued on paper during a contingency has no standing of its own: the e-CF that replaces
+    // it is followed on the contingency's screen. One query for the page.
     const statuses = new Map<string, { status: FiscalSubmissionStatus; cause: UnreceivedCause | null }>();
     const electronic = sales.filter((sale) => sale.fiscalNumber).map((sale) => sale.id);
     if (electronic.length) {
       const rows: Array<{ pos_sale_id: string; status: FiscalSubmissionStatus; cause: UnreceivedCause | null }> = await this.dataSource.query(
         `SELECT fs."pos_sale_id", fs."status", ${unreceivedCauseSql('fs')} AS cause
-           FROM "fiscal_submissions" fs WHERE fs."organization_id" = $1 AND fs."pos_sale_id" = ANY($2::uuid[])`,
+           FROM "fiscal_submissions" fs
+          WHERE fs."organization_id" = $1 AND fs."pos_sale_id" = ANY($2::uuid[]) AND fs."replaces_fiscal_number" IS NULL`,
         [organizationId, electronic],
       );
       for (const row of rows) statuses.set(row.pos_sale_id, { status: row.status, cause: row.cause });

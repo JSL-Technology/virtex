@@ -54,7 +54,7 @@ describe('a note on a document the authority rejected (QA-03)', () => {
 
   const serviceWith = (status: FiscalSubmissionStatus | null, over: Record<string, unknown> = {}, ledger: { cause: string | null } = { cause: null }) => {
     const invoice = original();
-    const submission = status ? { id: 'sub-4', organizationId: 'org-1', status, countryCode: 'DO', ...over } : null;
+    const submission: Record<string, unknown> | null = status ? { id: 'sub-4', organizationId: 'org-1', status, countryCode: 'DO', ...over } : null;
     const manager = {
       // Only the delivery ledger is asked of the database; the row answers the rest.
       query: jest.fn(async (_sql: string, _params?: unknown[]) => [ledger]),
@@ -65,7 +65,10 @@ describe('a note on a document the authority rejected (QA-03)', () => {
         },
         findOne: async () => invoice,
       }),
-      findOne: jest.fn(async (entity: unknown) => (entity === FiscalSubmission ? submission : null)),
+      // As the database answers: a replacement is not found where only the document's own is asked for.
+      findOne: jest.fn(async (entity: unknown, options?: { where?: { replacesFiscalNumber?: unknown } }) =>
+        entity === FiscalSubmission && !(submission?.replacesFiscalNumber && options?.where?.replacesFiscalNumber) ? submission : null,
+      ),
     };
     const service = Object.create(InvoicesService.prototype) as InvoicesService;
     // Synchronous: `resolveCreditSelections` is not awaited.
@@ -125,6 +128,12 @@ describe('a note on a document the authority rejected (QA-03)', () => {
     await expect(service.createCreditNote({ invoiceId: 'inv-4' }, 'org-1')).rejects.toThrow('reached past the guard');
     expect(reached).toHaveBeenCalled();
     expect(manager.query).not.toHaveBeenCalled();
+  });
+
+  it('lets a note through on a document issued on paper whose replacing e-CF was rejected (R-03)', async () => {
+    const { service, reached } = serviceWith(FiscalSubmissionStatus.REJECTED, { fiscalNumber: 'E310000000009', replacesFiscalNumber: 'B0100000004' });
+    await expect(service.createCreditNote({ invoiceId: 'inv-4' }, 'org-1')).rejects.toThrow('reached past the guard');
+    expect(reached).toHaveBeenCalled();
   });
 
   it.each([

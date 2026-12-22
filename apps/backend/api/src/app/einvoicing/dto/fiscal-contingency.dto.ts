@@ -1,5 +1,22 @@
-import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsDate, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsDate,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
+import { MAX_BATCH, MAX_PAGE, REPLACEMENT_STATES, ReplacementState } from '../services/contingency-paper-documents';
 import { FiscalContingencyScope } from '../entities/fiscal-contingency.entity';
 
 /** A contingency declared to the authority (Decreto 587-24, art. 40.2), as the company records it. */
@@ -46,7 +63,7 @@ export class EndFiscalContingencyDto {
   endedAt?: Date;
 }
 
-/** The pre-printed document to replace: an invoice, or a till sale. */
+/** The pre-printed document to replace: exactly one of the four (`einvoicing.replacement_names_one_document`). */
 export class ReplacePaperDocumentDto {
   @IsOptional()
   @IsUUID()
@@ -55,10 +72,60 @@ export class ReplacePaperDocumentDto {
   @IsOptional()
   @IsUUID()
   posSaleId?: string;
+
+  /** A till's credit note. */
+  @IsOptional()
+  @IsUUID()
+  posSaleReturnId?: string;
+
+  /** The bill of a purchase the company documented itself (a Dominican B11, B13 or B17). */
+  @IsOptional()
+  @IsUUID()
+  vendorBillId?: string;
 }
 
-export class PendingReplacementsQueryDto {
+/** Some of a contingency's pending documents, in the order they were issued. */
+export class ReplacePaperDocumentsDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_BATCH)
+  limit?: number;
+
+  /** The `next` of the previous batch. */
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}\|[0-9a-f-]{36}$/)
+  after?: string;
+}
+
+export class ReissueReplacementDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(3)
+  @MaxLength(255)
+  reason: string;
+}
+
+export class ContingencyDocumentsQueryDto {
   @IsOptional()
   @IsUUID()
   contingencyId?: string;
+
+  @IsOptional()
+  @IsIn(REPLACEMENT_STATES)
+  state?: ReplacementState;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_PAGE)
+  limit?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }

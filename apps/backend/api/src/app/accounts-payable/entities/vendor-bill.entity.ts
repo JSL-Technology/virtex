@@ -45,6 +45,7 @@ export interface MatchException {
 }
 
 @Index('IDX_vendor_bills_org_branch', ['organizationId', 'branchId'])
+@Index('IDX_vendor_bills_org_date', ['organizationId', 'date'])
 // One live bill per supplier document number, in every country (AP-03). Voided and rejected bills
 // leave the index, so a document entered by mistake can be entered again correctly.
 @Index('UQ_vendor_bills_supplier_invoice', ['organizationId', 'vendorId', 'supplierInvoiceKey'], {

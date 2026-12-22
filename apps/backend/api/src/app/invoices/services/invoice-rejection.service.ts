@@ -108,8 +108,6 @@ export class InvoiceRejectionService {
       const { submission, cause } = locked;
       if (invoice.status === InvoiceStatus.VOID) throw new ConflictError('invoices.rejection.document_voided');
       const today = await organizationToday(manager, organizationId);
-      const rejection = await this.rejections.archive(manager, submission, cause);
-      const reusable = this.rejections.mayReuseNumber(submission, cause, this.expiryOf(invoice, submission), today);
 
       // A replacement of a pre-printed document under contingency (Decreto 587-24, art. 41): the
       // invoice keeps the paper number its buyer holds; only the replacing e-CF is renumbered.
@@ -119,20 +117,13 @@ export class InvoiceRejectionService {
         }
         await this.applyBuyerCorrections(invoice, dto, organizationId);
         this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, invoice.customerTaxId ?? null, invoice.customerTaxIdCountry ?? null);
-        const next = reusable
-          ? { fiscalNumber: submission.fiscalNumber ?? null, expiresAt: submission.sequenceExpiresOn ?? null }
-          : await this.rejections.redraw(manager, organizationId, submission.countryCode, submission.documentType as string, null, today);
         const kept = await manager.save(invoice);
-        await this.rejections.reissue(manager, submission, rejection, {
-          fiscalNumber: next.fiscalNumber,
-          documentType: submission.documentType ?? null,
-          sequenceExpiresOn: next.expiresAt,
-          actorUserId,
-          reason: dto.reason,
-        });
+        await this.rejections.reissueReplacement(manager, organizationId, locked, { today, actorUserId, reason: dto.reason });
         await this.fiscalSubmissions.assertIssuable(kept, manager);
         return kept;
       }
+      const rejection = await this.rejections.archive(manager, submission, cause);
+      const reusable = this.rejections.mayReuseNumber(submission, cause, this.expiryOf(invoice, submission), today);
 
       const requested = dto.documentType?.trim().toUpperCase() || null;
       if (requested && invoice.type !== InvoiceType.INVOICE) {

@@ -56,13 +56,14 @@ function buyerIsTaxpayer(document: DocumentToNumber): boolean {
 
 /**
  * A note is drawn from the series of the document it modifies, pre-printed (`B`) or electronic
- * (`E`), except that an issuer that must issue electronically (outside a declared contingency, see
- * `FiscalContingencyService.paperIssuing`) modifies a pre-printed NCF with an e-CF: the DGII's
- * format allows the modified number to be either (*Formato e-CF* v1.0, nota 79), and Decreto 587-24
- * art. 42 leaves it no serie B to draw from. The caller says so with the ELECTRONIC kind.
+ * (`E`), unless the caller says which kind the issuer may issue now. One that must issue
+ * electronically modifies even a pre-printed NCF with an e-CF: the DGII's format allows the modified
+ * number to be either (*Formato e-CF* v1.0, nota 79), and Decreto 587-24 art. 42 leaves it no serie B
+ * to draw from. One under a declared contingency cannot issue an e-CF, so it modifies even an e-CF
+ * with a pre-printed note (art. 40.2), which an E34 replaces afterwards (art. 41).
  */
 function noteIsTraditional(document: DocumentToNumber): boolean {
-  if (document.emissionKind === 'ELECTRONIC') return false;
+  if (document.emissionKind) return document.emissionKind === 'TRADITIONAL';
   return (document.original?.fiscalNumber ?? '').toUpperCase().startsWith('B');
 }
 

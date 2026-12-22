@@ -414,6 +414,7 @@
   "pos.sale_completed": "Venta registrada.",
   "pos.sale_entry_does_not_balance": "El asiento de la venta no cuadra (débito {{debit}}, crédito {{credit}}). Recarga la caja e inténtalo de nuevo.",
   "pos.sale_error": "No pudimos completar la venta.",
+  "pos.sale_has_returns": "La venta {{fiscalNumber}} ya tiene una devolución y no se puede anular. Devuelve lo que falta con otra devolución.",
   "pos.sale_not_found": "No encontramos esa venta.",
   "pos.sale_shift_closed": "Solo se anulan ventas de un turno abierto. Para un turno ya cerrado, registra una devolución.",
   "pos.sale_status.cancelled": "Anulada",

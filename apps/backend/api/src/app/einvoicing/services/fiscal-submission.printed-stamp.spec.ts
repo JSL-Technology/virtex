@@ -66,4 +66,9 @@ describe('FiscalSubmissionService.printedStamp', () => {
     const stamp = await serviceWith({ countryCode: 'DO', status: FiscalSubmissionStatus.PENDING }).service.printedStamp('org-1', { posSaleId: 's' });
     expect(stamp).toMatchObject({ securityCode: null, signedAt: null, verificationUrl: null, qrDataUri: null, contingencyLegend: null });
   });
+
+  it('the e-CF that replaces a paper receipt prints nothing on it: the buyer holds the paper one (R-03)', async () => {
+    const { service } = serviceWith({ ...sealed, replacesFiscalNumber: 'B0200000007' });
+    expect(await service.printedStamp('org-1', { posSaleId: 'sale-1' })).toBeNull();
+  });
 });

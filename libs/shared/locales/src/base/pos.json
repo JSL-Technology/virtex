@@ -679,6 +679,11 @@
     "en": "Sale {{fiscalNumber}} has returns: it cannot be voided. Reissue its document corrected.",
     "pt": "A venda {{fiscalNumber}} tem devoluções: não pode ser anulada. Reemita o comprovante corrigido."
   },
+  "pos.sale_has_returns": {
+    "es": "La venta {{fiscalNumber}} ya tiene una devolución y no se puede anular. Devuelve lo que falta con otra devolución.",
+    "en": "Sale {{fiscalNumber}} already has a return and cannot be voided. Take back the rest with another return.",
+    "pt": "A venda {{fiscalNumber}} já tem uma devolução e não pode ser anulada. Devolva o restante com outra devolução."
+  },
   "pos.reload_catalogue": {
     "es": "Recargar el catálogo",
     "en": "Reload the catalogue",

@@ -203,9 +203,13 @@ export class EcfValidatorService {
       });
     }
     const buyerIdentified = !!buyerTaxId || (!!foreignId && foreignAllowed);
-    // A note carries the buyer of the document it modifies, so it needs one unless that was a consumo.
-    const modifiesConsumo = /^(E32|B02)/.test(ctx.modifica?.eNCFModificado ?? '');
-    const noteNeedsBuyer = ['33', '34'].includes(ctx.tipoECF) && !modifiesConsumo;
+    // A note names the buyer of the sale it corrects, unless that was a consumo that had none to
+    // name: one below RD$250,000, or a pre-printed one (Formato e-CF v1.0, campos 38 y 40).
+    const corrected = ctx.corrige?.numero ?? ctx.modifica?.eNCFModificado ?? '';
+    const anonymousSale =
+      corrected.startsWith('B02') ||
+      (corrected.startsWith('E32') && (ctx.corrige?.montoTotal ?? 0) < EcfValidatorService.CONSUMO_BUYER_THRESHOLD);
+    const noteNeedsBuyer = ['33', '34'].includes(ctx.tipoECF) && !anonymousSale;
     if (EcfValidatorService.REQUIRES_BUYER_TAX_ID.has(ctx.tipoECF) || noteNeedsBuyer) {
       if (!buyerIdentified) {
         // Already said, in the words that name the cause, where a foreign identifier is the reason.

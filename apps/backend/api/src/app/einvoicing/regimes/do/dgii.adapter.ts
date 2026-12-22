@@ -912,6 +912,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       };
     }
 
+    // The sale a note corrects, whichever document the note cites below.
+    const original = invoice.type !== InvoiceType.INVOICE && !context.modifies ? await this.correctedInvoice(manager, invoice) : null;
+    if (context.modifies) {
+      ctx.corrige = { numero: context.modifies.fiscalNumber, montoTotal: context.modifies.total };
+    } else if (original?.fiscalNumber) {
+      ctx.corrige = { numero: original.fiscalNumber, montoTotal: Number(original.total) * (Number(original.exchangeRate) || 1) };
+    }
+
     // A replacement cites the paper NCF it replaces, and nothing else: InformacionReferencia holds
     // one reference, and for a replacement it is that one, with CodigoModificacion 4 (Informe
     // Técnico e-CF, §19.2.3; Formato e-CF, InformacionReferencia). A note being replaced cites the
@@ -930,25 +938,30 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         codigoModificacion: context.modifies.referenceCode,
         razonModificacion: context.modifies.reason,
       };
-    } else if (invoice.type !== InvoiceType.INVOICE && invoice.originalInvoiceId) {
+    } else if (original?.fiscalNumber) {
       // Nota de crédito/débito electrónica: reference the modified comprobante.
-      ctx.modifica = await this.reference(manager, invoice, org.country);
+      ctx.modifica = this.reference(invoice, original.fiscalNumber, original.issueDate, org.country);
     }
 
     return ctx;
   }
 
-  /** The comprobante a note modifies, with this authority's code for why it was issued. */
-  private async reference(
-    manager: EntityManager,
-    invoice: Invoice,
-    country: string | null | undefined,
-  ): Promise<EcfBuildContext['modifica']> {
-    const original = await manager.findOne(Invoice, {
-      where: { id: invoice.originalInvoiceId as string, organizationId: invoice.organizationId },
-      select: ['id', 'fiscalNumber', 'issueDate'],
+  /** The invoice a note corrects; null for a note that names none. */
+  private async correctedInvoice(manager: EntityManager, note: Invoice): Promise<Invoice | null> {
+    if (!note.originalInvoiceId) return null;
+    return manager.findOne(Invoice, {
+      where: { id: note.originalInvoiceId, organizationId: note.organizationId },
+      select: ['id', 'fiscalNumber', 'issueDate', 'total', 'exchangeRate'],
     });
-    if (!original?.fiscalNumber) return undefined;
+  }
+
+  /** The comprobante a note modifies, with this authority's code for why it was issued. */
+  private reference(
+    invoice: Invoice,
+    fiscalNumber: string,
+    issueDate: Invoice['issueDate'],
+    country: string | null | undefined,
+  ): EcfBuildContext['modifica'] {
     // The reason the note was issued, recorded on the document in the product's own terms, as this
     // market's authority codes it — not a fixed '3', and not a code the core stores.
     const reason = invoice.adjustmentReason ?? 'OTHER';
@@ -961,8 +974,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       throw new BadRequestError('einvoicing.adjustment_reason_has_no_authority_code', { reason });
     }
     return {
-      eNCFModificado: original.fiscalNumber,
-      fechaEmisionModificado: toDgiiDate(original.issueDate),
+      eNCFModificado: fiscalNumber,
+      fechaEmisionModificado: toDgiiDate(issueDate),
       codigoModificacion,
     };
   }

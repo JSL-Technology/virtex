@@ -793,6 +793,8 @@ describe('PosService — reports and voids', () => {
         return query;
       }),
       findOne: jest.fn(async () => ({ id: PRODUCT, kind: 'GOOD' })),
+      // The sale has no returns.
+      query: jest.fn(async () => []),
       save: jest.fn(async (_e, v) => v),
     };
     const inventory: any = { increaseStock: jest.fn().mockResolvedValue(undefined) };

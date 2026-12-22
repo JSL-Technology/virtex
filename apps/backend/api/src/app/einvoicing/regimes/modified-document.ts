@@ -1,4 +1,4 @@
-import { EntityManager } from 'typeorm';
+import { EntityManager, IsNull } from 'typeorm';
 import { Invoice, InvoiceType } from '../../invoices/entities/invoice.entity';
 import { FiscalSubmission } from '../entities/fiscal-submission.entity';
 import { adjustmentCodeFor } from '../../markets';
@@ -148,9 +148,10 @@ export async function modifiedDocumentOf(
 
   // What the referenced document's own regime recorded for it: the identifier it computed, and the
   // handle the authority returned. A Mexican CFDI is referenced by the second and has no number at
-  // all, so neither one can be required of every market.
+  // all, so neither one can be required of every market. Not those of the e-CF that replaces a
+  // document issued on paper: the note cites the paper one.
   const submission = await manager.findOne(FiscalSubmission, {
-    where: { invoiceId: original.id, organizationId: invoice.organizationId },
+    where: { invoiceId: original.id, organizationId: invoice.organizationId, replacesFiscalNumber: IsNull() },
     select: ['id', 'documentKey', 'trackingId'],
   });
 

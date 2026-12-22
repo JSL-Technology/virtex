@@ -199,13 +199,20 @@ export class ReturnDatasetFactory {
     return [...records, ...(await this.tillSales(scope, period)), ...(await this.tillReturns(scope, period))];
   }
 
-  /** The status of each of these documents' electronic submission; absent where there is none. */
+  /**
+   * The status of each of these documents' electronic submission; absent where there is none.
+   *
+   * The document's own: the e-CF that replaces one issued on paper during a contingency (Decreto
+   * 587-24, art. 41) is another submission's matter. The paper comprobante stays valid whatever the
+   * authority says of its replacement, and is reported under its paper number; read here, a rejected
+   * replacement took a sale that happened out of the 607 and of the IT-1.
+   */
   private async submissionStatuses(manager: EntityManager, organizationId: string, ids: readonly string[]): Promise<Map<string, string>> {
     const unique = [...new Set(ids)];
     if (!unique.length) return new Map();
     const rows: Array<{ invoice_id: string; status: string }> = await manager.query(
       `SELECT invoice_id, status FROM fiscal_submissions
-        WHERE organization_id = $1 AND invoice_id = ANY($2::uuid[])`,
+        WHERE organization_id = $1 AND invoice_id = ANY($2::uuid[]) AND replaces_fiscal_number IS NULL`,
       [organizationId, unique],
     );
     return new Map(rows.map((row) => [row.invoice_id, row.status]));
@@ -244,14 +251,17 @@ export class ReturnDatasetFactory {
               customer_tax_id, "customerName" AS customer_name,
               change_due, payments, "paymentMethod" AS payment_method, status, void_reason, fiscal_attributes,
               (SELECT fs.status FROM fiscal_submissions fs
-                WHERE fs.pos_sale_id = pos_sales.id AND fs.organization_id = pos_sales.organization_id) AS submission_status
+                WHERE fs.pos_sale_id = pos_sales.id AND fs.organization_id = pos_sales.organization_id
+                  AND fs.replaces_fiscal_number IS NULL) AS submission_status
          FROM pos_sales
         WHERE organization_id = $1 AND fiscal_number IS NOT NULL
           AND ("createdAt" AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
           -- A ticket the authority rejected never existed fiscally (audit 2026-12-12, N-02), nor
-          -- one withdrawn before it ever received it (QA-05).
+          -- one withdrawn before it ever received it (QA-05). Its own e-CF: the one that replaces a
+          -- paper ticket of a contingency says nothing of the ticket (submissionStatuses).
           AND NOT EXISTS (SELECT 1 FROM fiscal_submissions fs
-                           WHERE fs.pos_sale_id = pos_sales.id AND fs.status IN ('REJECTED', 'WITHDRAWN'))
+                           WHERE fs.pos_sale_id = pos_sales.id AND fs.status IN ('REJECTED', 'WITHDRAWN')
+                             AND fs.replaces_fiscal_number IS NULL)
         ORDER BY "createdAt"`,
       [scope.organization.id, timeZone, period.from, period.to],
     );
@@ -333,16 +343,18 @@ export class ReturnDatasetFactory {
               r.subtotal, r.tax, r.total, r.refund_method, r.reason, r.items, r.late, r.fiscal_attributes,
               s.fiscal_number AS modified_fiscal_number, s.customer_tax_id, s."customerName" AS customer_name,
               (SELECT fs.status FROM fiscal_submissions fs
-                WHERE fs.pos_sale_return_id = r.id AND fs.organization_id = r.organization_id) AS submission_status,
+                WHERE fs.pos_sale_return_id = r.id AND fs.organization_id = r.organization_id
+                  AND fs.replaces_fiscal_number IS NULL) AS submission_status,
               EXISTS (SELECT 1 FROM fiscal_submissions fs
                        WHERE fs.pos_sale_id = s.id AND fs.organization_id = s.organization_id
-                         AND fs.status IN ('REJECTED', 'WITHDRAWN')) AS modifies_rejected
+                         AND fs.status IN ('REJECTED', 'WITHDRAWN') AND fs.replaces_fiscal_number IS NULL) AS modifies_rejected
          FROM pos_sale_returns r
          JOIN pos_sales s ON s.id = r.pos_sale_id AND s.organization_id = r.organization_id
         WHERE r.organization_id = $1 AND r.fiscal_number IS NOT NULL
           AND (r.created_at AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
           AND NOT EXISTS (SELECT 1 FROM fiscal_submissions fs
-                           WHERE fs.pos_sale_return_id = r.id AND fs.status IN ('REJECTED', 'WITHDRAWN'))
+                           WHERE fs.pos_sale_return_id = r.id AND fs.status IN ('REJECTED', 'WITHDRAWN')
+                             AND fs.replaces_fiscal_number IS NULL)
         ORDER BY r.created_at`,
       [scope.organization.id, timeZone, period.from, period.to],
     );

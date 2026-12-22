@@ -3,7 +3,7 @@ import { likeTerm } from '../common/database/search-term';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { standardSalesTaxRate } from '../inventory/contracts/sellable-product.contract';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager, In } from 'typeorm';
+import { Repository, DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   Invoice,
@@ -51,6 +51,7 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalAdapterFactory } from './adapters/fiscal-adapter.factory';
+import { noteEmissionOf } from './adapters/note-emission';
 import { DocumentSequencesService } from '../shared/document-sequences/document-sequences.service';
 import { DocumentType } from '../shared/document-sequences/entities/document-sequence.entity';
 import { SaasService } from '../saas/saas.service';
@@ -718,13 +719,11 @@ export class InvoicesService {
       throw new BadRequestError('invoices.issuer_tax_id_required');
     }
 
-    // A note follows the series of what it modifies, but an issuer that must issue electronically
-    // (no declared contingency) modifies even a pre-printed NCF with an e-CF: the paper series is
-    // closed to it, and an E34 may cite a B01 (*Formato e-CF*, nota 79).
-    if (invoice.type !== InvoiceType.INVOICE) {
-      const paper = await this.contingencies.paperIssuing(organizationId, invoice.branchId ?? null, undefined, manager);
-      if (paper.declarationRequired && !paper.covered) emissionKind = 'ELECTRONIC';
-    }
+    // A note follows the series of what it modifies, except for an issuer of electronic documents.
+    const noteEmission =
+      invoice.type === InvoiceType.INVOICE
+        ? {}
+        : noteEmissionOf(await this.contingencies.paperIssuing(organizationId, invoice.branchId ?? null, undefined, manager));
 
     let assignment: FiscalNumberAssignment;
     if (invoice.type === InvoiceType.CREDIT_NOTE) {
@@ -733,7 +732,7 @@ export class InvoicesService {
         organizationId,
         manager,
         requestedType,
-        emissionKind,
+        ...noteEmission,
         originalInvoice: await this.requireOriginal(invoice, organizationId, manager),
       });
     } else if (invoice.type === InvoiceType.DEBIT_NOTE) {
@@ -750,7 +749,7 @@ export class InvoicesService {
         organizationId,
         manager,
         requestedType,
-        emissionKind,
+        ...noteEmission,
         originalInvoice: await this.requireOriginal(invoice, organizationId, manager),
       });
     } else {
@@ -2256,8 +2255,11 @@ export class InvoicesService {
     if (invoice.status === InvoiceStatus.VOID) return 'invoices.invoice_has_already_voided_full';
     // The authority rejected it or never received it (QA-05): it holds nothing a credit note could
     // cite, and the document is annulled — withdrawn, where never received — from its own card,
-    // not by a note. Saying «only a credit note» here was false for exactly these documents.
-    const submission = await manager.findOne(FiscalSubmission, { where: { invoiceId: invoice.id, organizationId } });
+    // not by a note. Saying «only a credit note» here was false for exactly these documents. The
+    // document's own submission: one issued on paper stays valid whatever became of its replacement.
+    const submission = await manager.findOne(FiscalSubmission, {
+      where: { invoiceId: invoice.id, organizationId, replacesFiscalNumber: IsNull() },
+    });
     const unreceived = submission ? await unreceivedCauseOf(manager, submission) : null;
     if (unreceived === UnreceivedCause.REJECTED) return 'invoices.cancellation_rejected_use_annulment';
     if (unreceived === UnreceivedCause.NEVER_DELIVERED) return 'invoices.cancellation_unreceived_use_withdrawal';
@@ -2425,7 +2427,7 @@ export class InvoicesService {
       // the page through the unique index on the submission's invoice.
       const unreceived = `EXISTS (SELECT 1 FROM "fiscal_submissions" fs
           WHERE fs."invoice_id" = "invoice"."id" AND fs."organization_id" = "invoice"."organization_id"
-            AND (${unreceivedCauseSql('fs')}) IS NOT NULL)`;
+            AND fs."replaces_fiscal_number" IS NULL AND (${unreceivedCauseSql('fs')}) IS NOT NULL)`;
       if (query.fiscalValidity === InvoiceFiscalValidity.NONE) {
         qb.andWhere(unreceived).andWhere('invoice.status NOT IN (:...standless)', { standless: STATUSES_WITHOUT_STANDING });
       } else {
@@ -2468,6 +2470,9 @@ export class InvoicesService {
    * Why the authority holds no valid document for each invoice of a page that it does not (QA-20):
    * the register showed a rejected e-CF as «Por cobrar», as if it were a sale on the books like any
    * other. One query for the page, and none where no invoice of it carries a fiscal number.
+   *
+   * The invoice's own submission, here and in the filter: an invoice issued on paper during a
+   * contingency is valid while — and whatever — the authority decides of the e-CF that replaces it.
    */
   private async fiscalCausesOf(organizationId: string, invoices: Invoice[]): Promise<Map<string, UnreceivedCause>> {
     const numbered = invoices.filter((invoice) => invoice.fiscalNumber).map((invoice) => invoice.id);
@@ -2475,7 +2480,8 @@ export class InvoicesService {
     if (!numbered.length) return causes;
     const rows: Array<{ invoice_id: string; cause: UnreceivedCause | null }> = await this.dataSource.query(
       `SELECT fs."invoice_id", ${unreceivedCauseSql('fs')} AS cause
-         FROM "fiscal_submissions" fs WHERE fs."organization_id" = $1 AND fs."invoice_id" = ANY($2::uuid[])`,
+         FROM "fiscal_submissions" fs
+        WHERE fs."organization_id" = $1 AND fs."invoice_id" = ANY($2::uuid[]) AND fs."replaces_fiscal_number" IS NULL`,
       [organizationId, numbered],
     );
     for (const row of rows) if (row.cause) causes.set(row.invoice_id, row.cause);
@@ -2924,10 +2930,14 @@ export class InvoicesService {
    * subtracted it would subtract a sale it never declared. Nor does it hold one it never received.
    * What the document needs is to be corrected and reissued, or annulled (`InvoiceRejectionService`);
    * either then takes notes again. Asked of the submission, the authority's standing, not of the
-   * document's own status: such a document stays issued until a person resolves it.
+   * document's own status: such a document stays issued until a person resolves it. And of the
+   * document's own submission: a note may modify one issued on paper during a contingency, whatever
+   * became of the e-CF that replaces it.
    */
   private async assertModifiable(original: Invoice, organizationId: string, manager: EntityManager): Promise<void> {
-    const submission = await manager.findOne(FiscalSubmission, { where: { invoiceId: original.id, organizationId } });
+    const submission = await manager.findOne(FiscalSubmission, {
+      where: { invoiceId: original.id, organizationId, replacesFiscalNumber: IsNull() },
+    });
     const cause = submission ? await unreceivedCauseOf(manager, submission) : null;
     if (!submission || !cause) return;
     throw new ConflictError(

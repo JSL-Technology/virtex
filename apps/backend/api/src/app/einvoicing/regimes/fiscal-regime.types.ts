@@ -228,10 +228,10 @@ export interface FiscalRegimeContext {
   /**
    * The document a note modifies, when it is not an invoice of this product: a till sale, which a
    * return's credit note cites (DO: the E32 an E34 credits). Named with its fiscal number, the date
-   * it was issued on, and the market's code for why. A note of an invoice reads its original from
-   * `invoice.originalInvoiceId` instead.
+   * it was issued on, its total in the company's currency, and the market's code for why. A note of
+   * an invoice reads its original from `invoice.originalInvoiceId` instead.
    */
-  modifies?: { fiscalNumber: string; issuedOn: string; referenceCode: string; reason?: string };
+  modifies?: { fiscalNumber: string; issuedOn: string; total: number; referenceCode: string; reason?: string };
 }
 
 /**

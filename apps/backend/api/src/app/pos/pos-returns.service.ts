@@ -11,6 +11,7 @@ import { sealThenTransmit } from './seal-wait';
 import { TillStockService } from './till-stock.service';
 import { isStockedProduct } from '../inventory/contracts/sellable-product.contract';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
+import { noteEmissionOf } from '../invoices/adapters/note-emission';
 import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
 import type { FiscalNumberAssignment } from '../invoices/interfaces/fiscal-adapter.interface';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
@@ -296,9 +297,9 @@ export class PosReturnsService {
   /**
    * The credit note's number, from the market's numbering, as a note of the sale.
    *
-   * An issuer that issues e-CF draws an E34 even against a pre-printed sale, outside a declared
-   * contingency and inside it alike: the return is made when the customer brings the goods back,
-   * and the E34 is transmitted as soon as it can be (Decreto 587-24, art. 40.1).
+   * An issuer of electronic documents credits even a pre-printed sale with an electronic note; under
+   * a contingency it declared, which says it cannot issue one, even an electronic sale with a
+   * pre-printed note, replaced with the rest when the contingency ends (`noteEmissionOf`).
    */
   private async creditNoteNumber(
     manager: EntityManager,
@@ -329,7 +330,7 @@ export class PosReturnsService {
       organizationId,
       manager,
       requestedType: null,
-      emissionKind: paper.declarationRequired ? 'ELECTRONIC' : null,
+      ...noteEmissionOf(paper),
       originalInvoice: posSaleAsInvoice(sale, timeZone),
     });
     if (!assignment.fiscalNumber && !assignment.documentType) return null;

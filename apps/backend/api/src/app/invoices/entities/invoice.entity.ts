@@ -128,6 +128,8 @@ export enum PaymentMethod {
 )
 @Check('CK_invoices_customer_country', `"customer_country" IS NULL OR "customer_country" ~ '^[A-Z]{2}$'`)
 @Index('IDX_invoices_org_issue_date', ['organizationId', 'issueDate'])
+// What was issued on paper during a contingency is found by its moment, not its calendar date (R-03).
+@Index('IDX_invoices_org_issued_at', ['organizationId', 'issuedAt'])
 @Index('IDX_invoices_org_status', ['organizationId', 'status'])
 @Index('IDX_invoices_org_customer', ['organizationId', 'customerId'])
 // One fiscal number per tenant, enforced by the database rather than by hope. Re-provisioning a

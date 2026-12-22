@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import {
+  SelfIssuedCorrection,
   SelfIssuedDocument,
   SelfIssuedNumber,
   SelfIssuedPurchaseIssuer,
@@ -174,7 +175,7 @@ export class SelfIssuedPurchaseDocumentsService implements SelfIssuedPurchaseIss
 
   async reissue(
     manager: EntityManager,
-    request: { organizationId: string; purchaseId: string; actorUserId: string | null; reason: string; current: SelfIssuedNumber },
+    request: SelfIssuedCorrection & { current: SelfIssuedNumber },
     record: (issued: SelfIssuedNumber) => Promise<void>,
   ): Promise<SelfIssuedNumber> {
     const { organizationId, purchaseId, current } = request;
@@ -202,10 +203,7 @@ export class SelfIssuedPurchaseDocumentsService implements SelfIssuedPurchaseIss
     return issued;
   }
 
-  async withdrawForVoid(
-    manager: EntityManager,
-    request: { organizationId: string; purchaseId: string; actorUserId: string | null; reason: string; current: SelfIssuedNumber },
-  ): Promise<boolean> {
+  async withdrawForVoid(manager: EntityManager, request: SelfIssuedCorrection): Promise<boolean> {
     const { organizationId, purchaseId, current } = request;
     const rows: Array<{ id: string }> = await manager.query(
       `SELECT "id" FROM "fiscal_submissions" WHERE "organization_id" = $1 AND "vendor_bill_id" = $2 FOR UPDATE`,
@@ -220,11 +218,15 @@ export class SelfIssuedPurchaseDocumentsService implements SelfIssuedPurchaseIss
       const authority = fiscalAuthorityOf(submission.countryCode);
       throw new ConflictError(
         RECEIVED_FOR_GOOD.has(submission.status) ? 'einvoicing.self_issued_document_received' : 'einvoicing.self_issued_document_in_transit',
-        { number: submission.fiscalNumber ?? current.fiscalNumber, authority },
+        { number: submission.fiscalNumber ?? current?.fiscalNumber ?? '—', authority },
       );
     }
-    const rejection = await this.rejections.archive(manager, submission, cause);
     const today = await organizationToday(manager, organizationId);
+    if (submission.replacesFiscalNumber || !current) {
+      await this.rejections.annulReplacement(manager, organizationId, { submission, cause }, { today, actorUserId: request.actorUserId, reason: request.reason });
+      return true;
+    }
+    const rejection = await this.rejections.archive(manager, submission, cause);
     const reusable = this.rejections.mayReuseNumber(submission, cause, current.expiresOn, today);
     await this.rejections.annul(manager, { submission, cause }, rejection, {
       actorUserId: request.actorUserId,
@@ -257,6 +259,7 @@ export class SelfIssuedPurchaseDocumentsService implements SelfIssuedPurchaseIss
       documentType: row.documentType ?? null,
       fiscalNumber: row.fiscalNumber ?? null,
       status: row.status,
+      replaces: row.replacesFiscalNumber ?? null,
       trackingId: row.trackingId ?? null,
       securityCode: row.documentKey ?? null,
       verificationUrl: row.verificationUrl ?? null,

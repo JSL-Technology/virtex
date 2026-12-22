@@ -223,7 +223,7 @@ describe('a till sale as its e-CF', () => {
         createdAt: new Date('2026-12-15T15:00:00Z'),
         ...overrides,
       }) as unknown as PosSaleReturn;
-    const modifies = { fiscalNumber: 'E320000000015', issuedOn: '2026-12-10', referenceCode: '3', reason: 'Producto defectuoso' };
+    const modifies = { fiscalNumber: 'E320000000015', issuedOn: '2026-12-10', total: 1120.99, referenceCode: '3', reason: 'Producto defectuoso' };
 
     it('cites the E32 it credits, refunds its ITBIS within thirty days, and the XSD accepts it', async () => {
       const built = await adapter().build({

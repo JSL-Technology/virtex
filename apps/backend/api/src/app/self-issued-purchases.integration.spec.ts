@@ -23,6 +23,8 @@ import { EcfXmlBuilderService } from './einvoicing/regimes/do/ecf-xml-builder.se
 import type { FiscalTransmissionResult, SealedFiscalDocument } from './einvoicing/regimes/fiscal-regime.types';
 import { AuthorityConductService } from './einvoicing/services/authority-conduct.service';
 import { CertificateVaultService } from './einvoicing/services/certificate-vault.service';
+import { ContingencyReplacementsService } from './einvoicing/services/contingency-replacements.service';
+import { FiscalContingencyService } from './einvoicing/services/fiscal-contingency.service';
 import { FiscalRangeService } from './einvoicing/services/fiscal-range.service';
 import { FiscalRejectionService } from './einvoicing/services/fiscal-rejection.service';
 import { FiscalSubmissionService } from './einvoicing/services/fiscal-submission.service';
@@ -62,6 +64,8 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
   let submissions: FiscalSubmissionService;
   let ranges: FiscalRangeService;
   let records: PurchaseFiscalRecordsProvider;
+  let contingencies: FiscalContingencyService;
+  let replacements: ContingencyReplacementsService;
   let organizationId: string;
   let expense: string;
   let informal: string;
@@ -125,6 +129,16 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       submissions,
       new FiscalRejectionService(ds, ranges),
     ).onModuleInit();
+
+    contingencies = new FiscalContingencyService(ds);
+    replacements = new ContingencyReplacementsService(
+      ds,
+      ranges,
+      submissions,
+      regimes as never,
+      new FiscalRejectionService(ds, ranges),
+      { assertReadyToSign: async () => undefined } as never,
+    );
 
     const afterCommit = new AfterCommitService(ds);
     afterCommit.onModuleInit();
@@ -469,5 +483,91 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
     expect(await stored(bill.id)).toMatchObject({ status: VendorBillStatus.OPEN, supplierFiscalNumber: 'E410000000077', issuedElsewhere: true });
     // Issued already: nothing is sent for it.
     expect(await submissionsOf()).toBe(0);
+  });
+
+  describe('a purchase documented on paper during a contingency (R-03; Decreto 587-24, art. 41)', () => {
+    /** Entered as before e-CF: the B11 typed in the bill, and its ITBIS stated as a total. */
+    const paperBill = async (dto: Partial<CreateVendorBillDto> = {}) => {
+      const bill = await draft({
+        selfIssuedDocumentType: undefined,
+        supplierFiscalNumber: 'B1100000007',
+        // 18 % of 3,000.09 is 540.02; worked out on each line and rounded, it would be 540.03.
+        taxAmount: 540.02,
+        lines: [1000.03, 1000.03, 1000.03].map((unitPrice, index) => ({ product: `Reparación ${index + 1}`, quantity: 1, unitPrice, expenseAccountId: expense })),
+        ...dto,
+      } as Partial<CreateVendorBillDto>);
+      await submit(bill.id);
+      return bill.id;
+    };
+    const contingency = async () => {
+      const declared = await contingencies.declare(organizationId, null, {
+        scope: 'TOTAL' as never,
+        reason: 'Falla del sistema de facturación',
+        startedAt: new Date(Date.now() - 60_000),
+      });
+      return () => contingencies.end(organizationId, declared.id, null, {});
+    };
+
+    it('is replaced with the E41 the DGII would have received, line by line, and the bill keeps its B11', async () => {
+      await register('E41');
+      const end = await contingency();
+      const billId = await paperBill();
+      await end();
+
+      const { items } = await replacements.list(organizationId);
+      expect(items).toEqual([
+        expect.objectContaining({ kind: 'PURCHASE', vendorBillId: billId, fiscalNumber: 'B1100000007', electronicType: 'E41', party: 'Juana Pérez', state: 'PENDING' }),
+      ]);
+      const replaced = await replacements.replace(organizationId, { vendorBillId: billId });
+      expect(replaced).toMatchObject({ status: 'ACCEPTED', fiscalNumber: 'E410000000001', replacesFiscalNumber: 'B1100000007' });
+      const [xml] = sent;
+      expect(xml).toContain('<TipoeCF>41</TipoeCF>');
+      expect(xml).toContain('<NCFModificado>B1100000007</NCFModificado>');
+      expect(xml).toContain('<CodigoModificacion>4</CodigoModificacion>');
+      // The bill states its ITBIS as a total; the e-CF declares it on the line, at the rate that yields it.
+      expect(xml).toContain('<MontoTotal>3540.11</MontoTotal>');
+      expect(xml).toContain('<ITBIS1>18</ITBIS1>');
+      expect(xml).toContain('<TotalITBIS>540.02</TotalITBIS>');
+      expect(await stored(billId)).toMatchObject({ supplierFiscalNumber: 'B1100000007', selfIssuedDocumentType: null, fiscalSequence: null });
+      // The bill's page says what the document is: the e-CF that replaces its paper number.
+      expect(await payables.selfIssuedDocument(billId, organizationId)).toMatchObject({ fiscalNumber: 'E410000000001', replaces: 'B1100000007' });
+
+      // The DGII holds the purchase under the E41: voiding the bill would leave it there.
+      await expect(payables.voidBill(billId, organizationId, { reason: 'Compra duplicada' }, user)).rejects.toMatchObject({
+        messageKey: 'einvoicing.self_issued_document_received',
+        params: { number: 'E410000000001' },
+      });
+    });
+
+    it('is voided with a replacement the DGII rejected, whose unspent number the next document takes', async () => {
+      await register('E41');
+      const end = await contingency();
+      const billId = await paperBill();
+      await end();
+      verdict = { status: 'REJECTED', messages: ['RNC comprador no válido'], sequenceConsumed: false };
+      await replacements.replace(organizationId, { vendorBillId: billId });
+      await payables.voidBill(billId, organizationId, { reason: 'Compra duplicada' }, user);
+      expect((await stored(billId)).status).toBe(VendorBillStatus.VOID);
+      expect((await replacements.list(organizationId)).items).toEqual([]);
+
+      verdict = { status: 'ACCEPTED', messages: [] };
+      const next = await draft({});
+      await submit(next.id);
+      await settled(next.id, 'ACCEPTED');
+      expect((await stored(next.id)).supplierFiscalNumber).toBe('E410000000001');
+    });
+
+    it('spends no number where the purchase could not be declared: the reason names what to correct', async () => {
+      await register('E41');
+      const end = await contingency();
+      const billId = await paperBill();
+      await end();
+      await ds.query(`UPDATE suppliers SET "taxId" = '00100000018' WHERE id = $1`, [informal]);
+      await expect(replacements.replace(organizationId, { vendorBillId: billId })).rejects.toMatchObject({
+        messageKey: 'accounts_payable.self_issued_document_supplier_personal_id',
+      });
+      expect(await cursor('E41')).toBe('0');
+      expect(await submissionsOf()).toBe(0);
+    });
   });
 });

@@ -31,7 +31,7 @@ export interface SelfIssuedPurchaseLine {
   nature: 'GOODS' | 'SERVICES';
   /** The consumption-tax rate as a fraction; `0` for an exempt line. Stated on every line. */
   taxRate: number;
-  /** The consumption tax of the line, as the purchase computed it (`round(total × taxRate)`). */
+  /** The consumption tax of the line, as the purchase computed it; the lines' add up to its own. */
   taxAmount: number;
 }
 
@@ -92,8 +92,15 @@ export interface SelfIssuedPurchase {
 export interface SelfIssuedPurchaseSource {
   /** Stable and unique: {@link VENDOR_BILL_PURCHASES}. */
   readonly sourceName: string;
-  /** The purchase as it stands, read through the caller's manager; null when there is none. */
-  read(manager: EntityManager, organizationId: string, purchaseId: string): Promise<SelfIssuedPurchase | null>;
+  /**
+   * The purchase as it stands, read through the caller's manager; null when there is none.
+   *
+   * `issuedAs` names the electronic type of the document that replaces one the company issued on
+   * paper during a contingency (Decreto 587-24, art. 41): the purchase carries the paper number and
+   * is read as that type, refused — a localized 4xx naming what is missing — where its figures could
+   * not be declared line by line.
+   */
+  read(manager: EntityManager, organizationId: string, purchaseId: string, issuedAs?: string | null): Promise<SelfIssuedPurchase | null>;
 }
 
 /** The number a purchase's document was issued under. */
@@ -105,6 +112,16 @@ export interface SelfIssuedNumber {
   series: string;
   /** `YYYY-MM-DD`, or null where the authorisation does not expire. */
   expiresOn: string | null;
+}
+
+/** What voiding a purchase, or sending its document again, asks of the issuer. */
+export interface SelfIssuedCorrection {
+  organizationId: string;
+  purchaseId: string;
+  actorUserId: string | null;
+  reason: string;
+  /** The number the purchase carries, as it was drawn; null for one documented on paper. */
+  current: SelfIssuedNumber | null;
 }
 
 /** One attempt of a purchase's document the authority rejected or never received, kept as it was. */
@@ -129,6 +146,11 @@ export interface SelfIssuedStanding {
   fiscalNumber: string | null;
   /** The submission's status (`PENDING`, `SENT`, `ACCEPTED`, `REJECTED`, `CONTINGENCY`…). */
   status: string;
+  /**
+   * The paper number this document replaces, for a purchase documented during a contingency (Decreto
+   * 587-24, art. 41); null where it is the purchase's own document.
+   */
+  replaces: string | null;
   trackingId: string | null;
   /** The security code the document was sealed with, once sealed. */
   securityCode: string | null;
@@ -207,19 +229,17 @@ export interface SelfIssuedPurchaseIssuer {
    */
   reissue(
     manager: EntityManager,
-    request: { organizationId: string; purchaseId: string; actorUserId: string | null; reason: string; current: SelfIssuedNumber },
+    request: SelfIssuedCorrection & { current: SelfIssuedNumber },
     record: (issued: SelfIssuedNumber) => Promise<void>,
   ): Promise<SelfIssuedNumber>;
   /**
    * Inside the caller's transaction, before the purchase is voided: refuse while the authority holds
    * or may hold its document (once it holds it, it is corrected with a note, never by voiding), and
    * otherwise withdraw it so it is never sent, giving its number back where the authority did not
-   * spend it. Answers whether the purchase had a document.
+   * spend it. The document that replaces one issued on paper is withdrawn the same way: the
+   * authority holds the purchase under it. Answers whether the purchase had a document.
    */
-  withdrawForVoid(
-    manager: EntityManager,
-    request: { organizationId: string; purchaseId: string; actorUserId: string | null; reason: string; current: SelfIssuedNumber },
-  ): Promise<boolean>;
+  withdrawForVoid(manager: EntityManager, request: SelfIssuedCorrection): Promise<boolean>;
 }
 
 /**

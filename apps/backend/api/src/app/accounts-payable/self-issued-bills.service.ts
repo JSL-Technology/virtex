@@ -19,7 +19,7 @@ import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import type { PaymentSettlementKind } from '../markets';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
-import { assertSelfIssuedBill, SelfIssuedBillSupplier } from './self-issued-bill.rules';
+import { assertSelfIssuedBill, SelfIssuedBillFacts, SelfIssuedBillSupplier, withLineTax, withStatedTax } from './self-issued-bill.rules';
 
 /** The states of a bill that is in the books, and so whose document exists. */
 const POSTED: ReadonlySet<VendorBillStatus> = new Set([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID, VendorBillStatus.PAID]);
@@ -55,23 +55,9 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
   /** Whether the bill, as it stands, may carry the document it asks for; refused naming why not. */
   assertDocumentable(countryCode: string | null, bill: VendorBill, supplier: SelfIssuedBillSupplier): void {
     if (!bill.selfIssuedDocumentType) return;
-    assertSelfIssuedBill(
-      countryCode,
-      {
-        documentType: bill.selfIssuedDocumentType,
-        // Once drawn, the number is the document's own.
-        statedNumber: bill.fiscalSequence ? null : bill.supplierFiscalNumber,
-        modifiedNumber: bill.modifiedSupplierFiscalNumber,
-        lines: bill.lines ?? [],
-        taxAmount: Number(bill.taxAmount ?? 0),
-        exciseAmount: Number(bill.exciseAmount ?? 0),
-        otherTaxes: Number(bill.otherTaxes ?? 0),
-        serviceCharge: Number(bill.serviceCharge ?? 0),
-        goodsAmount: Number(bill.goodsAmount ?? 0),
-        servicesAmount: Number(bill.servicesAmount ?? 0),
-      },
-      supplier,
-    );
+    // Once drawn, the number is the document's own.
+    const statedNumber = bill.fiscalSequence ? null : bill.supplierFiscalNumber;
+    assertSelfIssuedBill(countryCode, { ...factsOf(bill), documentType: bill.selfIssuedDocumentType, statedNumber }, supplier);
   }
 
   /**
@@ -102,17 +88,14 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
 
   /**
    * Before a posted bill is voided: its document is withdrawn, and the void refused while the
-   * authority holds it or may hold it.
+   * authority holds it or may hold it. Asked of every posted bill: one documented on paper during a
+   * contingency carries no document of ours, and may have an e-CF that replaces it at the authority.
    */
   async withdrawForVoid(manager: EntityManager, bill: VendorBill, actorUserId: string | null, reason: string): Promise<void> {
-    if (!bill.selfIssuedDocumentType || !bill.fiscalSequence) return;
-    await this.documents.requireIssuer().withdrawForVoid(manager, {
-      organizationId: bill.organizationId,
-      purchaseId: bill.id,
-      actorUserId,
-      reason,
-      current: numberOf(bill),
-    });
+    const current = bill.selfIssuedDocumentType && bill.fiscalSequence ? numberOf(bill) : null;
+    if (!current && (!POSTED.has(bill.status) || !bill.supplierFiscalNumber)) return;
+    const issuer = current ? this.documents.requireIssuer() : this.documents.optionalIssuer();
+    await issuer?.withdrawForVoid(manager, { organizationId: bill.organizationId, purchaseId: bill.id, actorUserId, reason, current });
   }
 
   /**
@@ -153,15 +136,26 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
 
   // ── What the platform asks ────────────────────────────────────────────────
 
-  async read(manager: EntityManager, organizationId: string, purchaseId: string): Promise<SelfIssuedPurchase | null> {
+  async read(
+    manager: EntityManager,
+    organizationId: string,
+    purchaseId: string,
+    issuedAs: string | null = null,
+  ): Promise<SelfIssuedPurchase | null> {
     const bill = await manager.findOne(VendorBill, { where: { id: purchaseId, organizationId }, relations: ['lines', 'vendor'] });
-    if (!bill?.selfIssuedDocumentType) return null;
+    const documentType = issuedAs ?? bill?.selfIssuedDocumentType;
+    if (!bill || !documentType) return null;
     const supplier = bill.vendor;
+    // Documented on paper: nothing asked the bill, when it was entered, for what its e-CF declares.
+    const lines = issuedAs ? withStatedTax(bill.lines, Number(bill.taxAmount ?? 0), bill.currencyCode) : withLineTax(bill.lines);
+    if (issuedAs) {
+      assertSelfIssuedBill(await countryOf(manager, organizationId), { ...factsOf(bill), lines, documentType, statedNumber: null }, supplier);
+    }
     return {
       id: bill.id,
       organizationId,
       branchId: bill.branchId ?? null,
-      documentType: bill.selfIssuedDocumentType,
+      documentType,
       fiscalNumber: bill.supplierFiscalNumber ?? null,
       fiscalSequence: bill.fiscalSequence ?? null,
       fiscalSeries: bill.fiscalSeries ?? null,
@@ -183,7 +177,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
         contactPerson: supplier.contactPerson ?? null,
         phone: supplier.phone ?? null,
       },
-      lines: bill.lines.map((line) => ({
+      lines: lines.map((line) => ({
         description: line.product,
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
@@ -191,7 +185,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
         // As the bill was classified: a line with nothing stated is a service (`VendorBillFiguresService`).
         nature: line.nature === VendorBillLineNature.GOODS ? 'GOODS' : 'SERVICES',
         taxRate: Number(line.taxRate ?? 0),
-        taxAmount: roundAmount(Number(line.total) * Number(line.taxRate ?? 0)),
+        taxAmount: line.taxAmount,
       })),
       subtotal: roundAmount(Number(bill.goodsAmount) + Number(bill.servicesAmount)),
       taxAmount: Number(bill.taxAmount),
@@ -251,6 +245,20 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
     if (!bill) throw new NotFoundError('accounts_payable.vendor_bill_id_not_found', { id: billId });
     return bill;
   }
+}
+
+/** What of a bill decides whether a document of the company's own can declare it. */
+function factsOf(bill: VendorBill): Omit<SelfIssuedBillFacts, 'documentType' | 'statedNumber'> {
+  return {
+    modifiedNumber: bill.modifiedSupplierFiscalNumber,
+    lines: bill.lines ?? [],
+    taxAmount: Number(bill.taxAmount ?? 0),
+    exciseAmount: Number(bill.exciseAmount ?? 0),
+    otherTaxes: Number(bill.otherTaxes ?? 0),
+    serviceCharge: Number(bill.serviceCharge ?? 0),
+    goodsAmount: Number(bill.goodsAmount ?? 0),
+    servicesAmount: Number(bill.servicesAmount ?? 0),
+  };
 }
 
 /** The number a bill carries, as it was drawn. */

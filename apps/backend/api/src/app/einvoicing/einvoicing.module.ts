@@ -59,6 +59,8 @@ import { FiscalReusableNumber } from './entities/fiscal-reusable-number.entity';
 import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconciler';
 import { FiscalContingency } from './entities/fiscal-contingency.entity';
 import { FiscalContingencyService } from './services/fiscal-contingency.service';
+import { ContingencyReplacementsService } from './services/contingency-replacements.service';
+import { AuthorityStatusService } from './services/authority-status.service';
 import { ReceivedDocumentVerificationService } from './services/received-document-verification.service';
 import { FiscalContingencyController } from './fiscal-contingency.controller';
 import { FiscalCounterpartyDelivery } from './entities/fiscal-counterparty-delivery.entity';
@@ -170,6 +172,9 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     ReceivedDocumentVerificationService,
     ReceivedDocumentAnswersService,
     FiscalContingencyService,
+    ContingencyReplacementsService,
+    // The state of the exchange with the authority, in one reading (QA-18).
+    AuthorityStatusService,
     // Step 3 of the emisor-receptor model: the filed e-CF goes to the buyer (audit 2026-12-12, N-01).
     DgiiDirectoryService,
     DgiiCounterpartyClient,
@@ -197,6 +202,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     FiscalRejectionService,
     FiscalRegimeSettingsService,
     FiscalContingencyService,
+    AuthorityStatusService,
     ReceivedDocumentVerificationService,
   ],
 })

@@ -68,8 +68,13 @@ export interface FiscalAssignmentContext {
    * (`InvoicesService.issuableTypes`). Absent: the market's default.
    */
   emissionKind?: EmissionKind | null;
+  /**
+   * The pre-printed type first, and the electronic one only where the company holds no pre-printed
+   * range in force: a declared contingency covers it, so it cannot issue electronically. Ignored
+   * when a type is requested.
+   */
+  preferTraditional?: boolean;
 }
-
 
 /**
  * Assigns a document its fiscal identity for one market — implemented once, by `MarketFiscalAdapter`,

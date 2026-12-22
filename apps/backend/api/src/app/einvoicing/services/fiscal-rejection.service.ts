@@ -5,7 +5,7 @@ import { FiscalRejectionResolution, FiscalSubmissionRejection, UnreceivedCause }
 import { FiscalAttemptKind } from '../entities/fiscal-submission-attempt.entity';
 import { FiscalRangeService } from './fiscal-range.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
-import { AuthorityMessageView, authorityMessagesOf, fiscalNumberText, knownMarket, validateTaxId } from '../../markets';
+import { AuthorityMessageView, authorityMessagesOf, fiscalNumberText, knownMarket, sequenceOfFiscalNumber, validateTaxId } from '../../markets';
 
 export { UnreceivedCause };
 
@@ -215,6 +215,73 @@ export class FiscalRejectionService {
     this.logger.log(
       `Envío ${submission.id}: rechazo archivado (${rejection.fiscalNumber ?? '—'}); se reemite como ${next.fiscalNumber ?? '—'}.`,
     );
+  }
+
+  /**
+   * The e-CF that replaces a pre-printed document of a contingency (Decreto 587-24, art. 41),
+   * rejected or never received, made ready to go again: the paper document keeps the number its
+   * receiver holds, and only this submission is renumbered — under the same number where the
+   * authority did not spend it, under a new one of the same type otherwise. Whoever holds the
+   * document corrects it first; none of them writes the new number on it.
+   */
+  async reissueReplacement(
+    manager: EntityManager,
+    organizationId: string,
+    { submission, cause }: LockedUnreceived,
+    options: { today: string; actorUserId: string | null; reason?: string | null },
+  ): Promise<void> {
+    if (!submission.replacesFiscalNumber || !submission.documentType) throw new NotFoundError('einvoicing.replacement_not_found');
+    const rejection = await this.archive(manager, submission, cause);
+    const kept = this.mayReuseNumber(submission, cause, submission.sequenceExpiresOn, options.today);
+    const next = kept
+      ? { fiscalNumber: submission.fiscalNumber ?? null, expiresAt: submission.sequenceExpiresOn ?? null }
+      : await this.redraw(manager, organizationId, submission.countryCode, submission.documentType, null, options.today);
+    await this.reissue(manager, submission, rejection, {
+      fiscalNumber: next.fiscalNumber,
+      documentType: submission.documentType,
+      sequenceExpiresOn: next.expiresAt,
+      actorUserId: options.actorUserId,
+      reason: options.reason,
+    });
+  }
+
+  /**
+   * The e-CF that replaces a pre-printed document, withdrawn because the document itself is voided:
+   * there is nothing left to replace. Its number is the submission's own, and goes back to the range
+   * it was drawn from where the authority did not spend it.
+   */
+  async annulReplacement(
+    manager: EntityManager,
+    organizationId: string,
+    locked: LockedUnreceived,
+    options: { today: string; actorUserId: string | null; reason?: string | null },
+  ): Promise<{ released: boolean }> {
+    const { submission, cause } = locked;
+    const rejection = await this.archive(manager, submission, cause);
+    const release = this.mayReuseNumber(submission, cause, submission.sequenceExpiresOn, options.today)
+      ? await this.drawnNumberOf(manager, submission)
+      : null;
+    return this.annul(manager, locked, rejection, { organizationId, actorUserId: options.actorUserId, reason: options.reason, release });
+  }
+
+  /**
+   * The number of a submission as its range counts it. A replacement's is written nowhere but on its
+   * submission, as the authority prints it; null where no range of the company holds it.
+   */
+  private async drawnNumberOf(manager: EntityManager, submission: FiscalSubmission): Promise<ReleasedNumber | null> {
+    const { organizationId, countryCode, documentType, fiscalNumber } = submission;
+    const sequence = sequenceOfFiscalNumber(countryCode, documentType, fiscalNumber);
+    if (!documentType || !fiscalNumber || sequence === null) return null;
+    const [range]: Array<{ series: string | null }> = await manager.query(
+      `SELECT "series" FROM "fiscal_document_ranges"
+        WHERE "organization_id" = $1 AND "country_code" = $2 AND "document_type" = $3
+          AND $4::bigint BETWEEN "starts_at" AND "ends_at"
+        ORDER BY "starts_at" DESC LIMIT 1`,
+      [organizationId, countryCode.toUpperCase(), documentType, String(sequence)],
+    );
+    if (!range) return null;
+    const validUntil = submission.sequenceExpiresOn ? String(submission.sequenceExpiresOn).slice(0, 10) : null;
+    return { countryCode, documentType, series: range.series ?? '', sequence, fiscalNumber, validUntil };
   }
 
   /**
