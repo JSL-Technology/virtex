@@ -417,12 +417,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:tenancy-migration
 
-      # Proves the frontera entre módulos no retrocede. La auditoría de septiembre de 2026 midió
-      # 1.686 violaciones (imports prohibidos, ciclos, entidades ajenas registradas, transacciones
-      # compartidas); el baseline las congela y este paso falla si alguna cuenta SUBE. Bajar es
-      # gratis y no requiere tocar nada aquí: `npm run verify:boundaries -- --update` fija el avance.
-      # Sin este trinquete, cada corrección de acoplamiento se degrada en semanas — que es
-      # exactamente cómo se llegó a 1.686.
+      # La frontera entre contextos (ADR-0039, ADR-0044) no retrocede: imports del interior de otro,
+      # dependencias que el grafo no permite, ciclos, entidades ajenas registradas y transacciones
+      # compartidas. El baseline congela la deuda heredada y este paso falla si alguna de sus claves SUBE.
+      # Bajar es gratis y no requiere tocar nada aquí: `npm run verify:boundaries -- --update` fija el
+      # avance. Sin este trinquete, cada corrección de acoplamiento se degrada en semanas. Antes de medir
+      # corre las pruebas del propio verificador, y comprueba que docs/arquitectura/03 §1 dice lo mismo
+      # que su configuración.
       - name: npm run verify:boundaries
         if: ${{ !cancelled() }}
         run: npm run verify:boundaries

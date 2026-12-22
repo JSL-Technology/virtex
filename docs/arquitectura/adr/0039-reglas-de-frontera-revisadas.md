@@ -210,7 +210,11 @@ carpeta.
   - El verificador, separado en piezas (`tools/verify/boundaries/`) con pruebas sobre árboles de
     ejemplo, que `npm run verify:boundaries` ejecuta antes de medir. Mide lo mismo que antes: 1.245
     entradas, instancia por instancia.
-- **Pendiente:** pasos 3 a 6 de §6.
+  - Paso 3 de §6: `CONTEXT_OF_FOLDER`, el DAG de §2 con la comprobación de que no tiene ciclos, el informe
+    por contexto y carpeta, y la línea base reclaveada de 1.245 a 1.748 entradas con su correspondencia
+    ([ADR-0044](0044-medicion-del-verificador-de-fronteras.md) §4). Una prueba exige que la tabla de
+    [03 §1](../03-dominios-y-contextos.md) sea la de la configuración.
+- **Pendiente:** pasos 4 a 6 de §6.
 
 ## Cómo se verifica
 

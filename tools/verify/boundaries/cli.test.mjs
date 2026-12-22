@@ -5,24 +5,16 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SNAPSHOT_FORMAT, parseArgs, run } from './cli.mjs';
 import { EXTRACTOR } from './extract.mjs';
-import { SURFACE, tree, writeTree } from './test-support.mjs';
-
-const config = (overrides = {}) => ({
-  PRODUCT_MODULE_OF_FOLDER: { a: 'alpha', b: 'beta' },
-  ALLOWED_DEPENDENCIES: { alpha: ['beta'], beta: [] },
-  PUBLIC_SURFACE: SURFACE,
-  PUBLIC_SURFACE_EXEMPT_TARGETS: [],
-  FOLDER_BOUNDARIES: {},
-  ...overrides,
-});
+import { exampleConfig, tree, writeTree } from './test-support.mjs';
 
 const FILES = {
   'a/x.ts': "import { S } from '../b/services/s';",
   'b/services/s.ts': 'export class S {}',
+  'p/date.ts': 'export const today = 0;',
 };
 
 /** Ejecuta la orden y devuelve el código de salida y lo que escribió. */
-function exec(t, { files = FILES, baseline, argv = [], cfg = config() } = {}) {
+function exec(t, { files = FILES, baseline, argv = [], cfg = exampleConfig() } = {}) {
   const appRoot = tree(t, files);
   const baselinePath = join(tree(t, {}), 'baseline.json');
   if (baseline) writeFileSync(baselinePath, JSON.stringify(baseline));
@@ -55,20 +47,28 @@ test('falla cuando una clave sube, y nombra el par y el archivo', (t) => {
   assert.match(r.err, /a\/x\.ts:1 {2}\.\.\/b\/services\/s/);
 });
 
-test('una carpeta sin entrada o una entrada sin carpeta falla, y el baseline no se reescribe', (t) => {
-  const unmapped = exec(t, { files: { ...FILES, 'c/y.ts': '' }, baseline: { counts: { [KEY]: 1 } }, argv: ['--update'] });
+test('una configuración que no describe el árbol falla sin medir, comparar ni escribir', (t) => {
+  const baseline = { counts: { [KEY]: 9 } };
+  const snapshot = join(tree(t, {}), 'snapshot.json');
+  const unmapped = exec(t, { files: { ...FILES, 'c/y.ts': '' }, baseline, argv: ['--update', '--json', snapshot] });
   assert.equal(unmapped.code, 1);
-  assert.match(unmapped.err, /sin dueño declarado.*: c/);
-  assert.deepEqual(unmapped.written, { counts: { [KEY]: 1 } });
+  assert.match(unmapped.err, /sin entrada en CONTEXT_OF_FOLDER: c/);
+  assert.equal(unmapped.out, '');
+  assert.deepEqual(unmapped.written, baseline);
+  assert.equal(existsSync(snapshot), false);
 
-  const stale = exec(t, {
-    baseline: { counts: { [KEY]: 1 } },
-    argv: ['--update'],
-    cfg: config({ PRODUCT_MODULE_OF_FOLDER: { a: 'alpha', b: 'beta', ghost: 'beta' } }),
-  });
-  assert.equal(stale.code, 1);
-  assert.match(stale.err, /sin carpeta: ghost/);
-  assert.deepEqual(stale.written, { counts: { [KEY]: 1 } });
+  const cyclic = exampleConfig({ CONTEXT_DEPENDENCIES: { alpha: ['beta'], beta: ['alpha'], base: [] } });
+  const cycle = exec(t, { baseline, argv: ['--update'], cfg: cyclic });
+  assert.equal(cycle.code, 1);
+  assert.match(cycle.err, /tiene un ciclo: alpha → beta → alpha/);
+  assert.deepEqual(cycle.written, baseline);
+});
+
+test('--report añade el detalle por contexto y carpeta, y no cambia el resultado', (t) => {
+  const r = exec(t, { baseline: { counts: {} }, argv: ['--report'] });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /═══ Por contexto y carpeta ═══/);
+  assert.match(r.out, /alpha -> beta {2}\(1\)\n {4}a -> b {2}\(1\)\n {6}a\/x\.ts:1/);
 });
 
 test('--update fija una mejora sin historial', (t) => {
@@ -103,7 +103,7 @@ test('--json escribe una instantánea con la huella del árbol, el lector, el mo
   assert.equal(snapshot.format, SNAPSHOT_FORMAT);
   assert.equal(snapshot.extractor, EXTRACTOR);
   assert.match(snapshot.tree, /^[0-9a-f]{64}$/);
-  assert.deepEqual(snapshot.model.groupOfFolder, { a: 'alpha', b: 'beta' });
+  assert.deepEqual(snapshot.model.groupOfFolder, { a: 'alpha', b: 'beta', p: 'base' });
   assert.deepEqual(snapshot.violations, [
     {
       id: 'private-import|a/x.ts|1|../b/services/s',
@@ -123,7 +123,7 @@ test('--json escribe una instantánea con la huella del árbol, el lector, el mo
   const again = (mutate) => {
     mutate(r.appRoot);
     const next = join(tree(t, {}), 'snapshot.json');
-    run({ argv: ['--json', next], appRoot: r.appRoot, baselinePath: r.baselinePath, config: config(), out: () => undefined, err: () => undefined });
+    run({ argv: ['--json', next], appRoot: r.appRoot, baselinePath: r.baselinePath, config: exampleConfig(), out: () => undefined, err: () => undefined });
     return JSON.parse(readFileSync(next, 'utf8')).tree;
   };
   const edited = again((root) => writeTree(root, { 'b/services/s.ts': 'export class S { x = 1 }' }));

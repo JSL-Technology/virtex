@@ -67,9 +67,9 @@ guarda y solo lo lee el SII de Chile. Tampoco es una copia del núcleo con otro 
    órdenes de trabajo— se construye una vez, en el módulo que la registra en §4, y el vertical la
    consume por su contrato. Si un vertical construye dentro de sí algo que la matriz atribuye a otro
    módulo, la revisión lo rechaza.
-2. **El vertical arriba del grafo.** Cada vertical es un módulo de `module-boundaries.config.mjs`
-   (`retail`, `food`, …). Depende de los módulos compartidos que su definición nombra, y ninguno de
-   ellos depende de él.
+2. **El vertical arriba del grafo.** Cada vertical es un contexto y un módulo de producto propios
+   (`retail`, `food`, …) en `module-boundaries.config.mjs`. Depende de los contextos compartidos que
+   necesita, y ninguno de ellos depende de él ([03 §3](03-dominios-y-contextos.md)).
 3. **El mismo aislamiento.** Las tablas de un vertical llevan `organization_id` y la política
    `tenant_isolation`, y se clasifican como todas (`verify:rls`). Los datos especialmente protegidos
    añaden lo que exige §6, nunca menos.

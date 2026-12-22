@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { run } from './cli.mjs';
 import { correspond, whyNot } from './rekey.mjs';
 import { analyze } from './rules.mjs';
-import { SURFACE, exampleModel, factsOf, tree } from './test-support.mjs';
+import { exampleConfig, exampleModel, factsOf, tree } from './test-support.mjs';
 
 const FILES = {
   // alpha → beta, permitido; interior de beta: private-import.
@@ -136,16 +136,12 @@ test('whyNot da el motivo con el modelo, o null si el modelo sí la cuenta', (t)
 
 // ── La orden ─────────────────────────────────────────────────────────────────────────────────────
 
-const config = (groups) => ({
-  PRODUCT_MODULE_OF_FOLDER: groups,
-  ALLOWED_DEPENDENCIES: { alpha: ['beta'], beta: [], uno: ['dos'], dos: [] },
-  PUBLIC_SURFACE: SURFACE,
-  PUBLIC_SURFACE_EXEMPT_TARGETS: [],
-  FOLDER_BOUNDARIES: {},
+const BEFORE = exampleConfig();
+const AFTER = exampleConfig({
+  CONTEXT_OF_FOLDER: { a: 'uno', b: 'dos', p: 'base' },
+  CONTEXT_DEPENDENCIES: { uno: ['dos', 'base'], dos: ['base'], base: [] },
 });
-const BEFORE = config({ a: 'alpha', b: 'beta' });
-const AFTER = config({ a: 'uno', b: 'dos' });
-const TREE = { 'a/x.ts': "import { S } from '../b/services/s';", 'b/services/s.ts': '' };
+const TREE = { 'a/x.ts': "import { S } from '../b/services/s';", 'b/services/s.ts': '', 'p/date.ts': '' };
 
 /** Un árbol con su baseline fijado y una instantánea de la medición vieja. */
 function prepared(t) {

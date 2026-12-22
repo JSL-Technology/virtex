@@ -6,17 +6,20 @@ import assert from 'node:assert/strict';
 import { EDGE_RULES, RULES, analyze, compile } from './rules.mjs';
 import { exampleModel, factsOf, keysOf, violationsOf } from './test-support.mjs';
 
-test('una dependencia permitida, por la superficie pública, no es violación', (t) => {
-  const found = violationsOf(t, {
-    'a/x.ts': [
-      "import { BModule } from '../b/b.module';",
-      "import { Port } from '../b/ports/port';",
-      "import { Fact } from '../b/events/fact';",
-      "import { Shape } from '../b/contracts/shape';",
-    ].join('\n'),
-    'b/b.module.ts': '',
-  });
-  assert.deepEqual(found, []);
+/** Un archivo de `a` por cada ruta, y las que quedan como interior de `b`. */
+const interiorOf = (t, paths, importer) => {
+  const imports = Object.fromEntries(paths.map((path, i) => [importer(i), `import { X } from '../${path}';`]));
+  return violationsOf(t, { ...imports, 'b/index.ts': '' }).map((v) => v.spec.slice(3));
+};
+
+test('la superficie pública de una carpeta: su índice, su módulo, y contracts, ports y events', (t) => {
+  const published = ['b', 'b/index', 'b/b.module', 'b/contracts', 'b/contracts/shape', 'b/ports/deep/port', 'b/events/fact'];
+  assert.deepEqual(interiorOf(t, published, (i) => `a/x${i}.ts`), []);
+});
+
+test('todo lo demás es interior, aunque el nombre se parezca', (t) => {
+  const interior = ['b/services/s', 'b/service', 'b/nested/n.module', 'b/nested/contracts/c', 'b/contracts-v2/c', 'b/nested/index'];
+  assert.deepEqual(interiorOf(t, interior, (i) => `a/x${i}.ts`).sort(), [...interior].sort());
 });
 
 test('una arista que el DAG no permite es forbidden-dependency', (t) => {
@@ -63,20 +66,12 @@ test('lo que una pieza de construcción exceptúa es interior como el de cualqui
 });
 
 test('la superficie de pruebas es pública para una prueba e interior para producción', (t) => {
-  const model = exampleModel({ testingSurface: ['^[^/]+\\/[^/]+\\.testing$'] });
-  const found = violationsOf(
-    t,
-    {
-      'a/x.spec.ts': "import { fakeS } from '../b/s.testing';",
-      'a/x.ts': "import { fakeS } from '../b/s.testing';",
-      'b/s.testing.ts': '',
-    },
-    model,
-  );
-  assert.deepEqual(keysOf(found), ['private-import|alpha|beta']);
-  const m = compile(model);
+  const doubles = ['b/s.testing', 'b/testing', 'b/testing/fake'];
+  assert.deepEqual(interiorOf(t, doubles, (i) => `a/x${i}.spec.ts`), []);
+  assert.deepEqual(interiorOf(t, doubles, (i) => `a/x${i}.ts`), doubles);
+  assert.deepEqual(interiorOf(t, ['b/nested/s.testing'], () => 'a/x.spec.ts'), ['b/nested/s.testing'], 'solo en la raíz de la carpeta');
   const edge = { fromFolder: 'a', toFolder: 'b', target: 'b/s.testing', fromSpec: true };
-  assert.equal(EDGE_RULES[RULES.PRIVATE_IMPORT](m, edge), 'testing-surface');
+  assert.equal(EDGE_RULES[RULES.PRIVATE_IMPORT](compile(exampleModel()), edge), 'testing-surface');
 });
 
 test('el import de una prueba va a su clave :spec', (t) => {

@@ -5,9 +5,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { EXTRACTOR, extractFacts } from './extract.mjs';
-import { mapProblems, modelFromConfig } from './model.mjs';
+import { configProblems, modelFromConfig } from './model.mjs';
 import { citesAdr, compare, countByKey, countByRule, planUpdate, sum } from './ratchet.mjs';
 import { canonical, correspond } from './rekey.mjs';
+import { reportLines } from './report.mjs';
 import { analyze, keyOf } from './rules.mjs';
 import { listSourceFiles, readSources, topLevelFolders, treeFingerprint } from './source.mjs';
 
@@ -39,19 +40,19 @@ export function parseArgs(argv) {
   };
 }
 
-/** Mide el árbol: hechos, modelo, violaciones y huella. */
+/**
+ * Mide el árbol: el modelo, las violaciones y la huella. Si la configuración no describe el árbol, solo
+ * devuelve los problemas: una medición hecha con ella no se compara ni se guarda.
+ */
 export function measure({ appRoot, config }) {
   const folders = topLevelFolders(appRoot);
-  const sources = readSources(appRoot, listSourceFiles(appRoot));
+  const files = listSourceFiles(appRoot);
+  const problems = configProblems(config, { folders, files });
+  if (problems.length) return { problems };
+  const sources = readSources(appRoot, files);
   const model = modelFromConfig(config);
   const facts = extractFacts(sources, new Set(folders));
-  return {
-    folders,
-    model,
-    tree: treeFingerprint(sources),
-    violations: analyze(facts, model),
-    problems: mapProblems(folders, model.groupOfFolder),
-  };
+  return { problems, model, tree: treeFingerprint(sources), violations: analyze(facts, model) };
 }
 
 /** La instantánea de una medición: suficiente para compararla con otra del mismo árbol. */
@@ -64,21 +65,6 @@ export function snapshotOf(measurement) {
     model: measurement.model,
     violations: measurement.violations,
   };
-}
-
-function printReport(violations, out) {
-  const grouped = {};
-  for (const v of violations) (grouped[v.rule] ??= []).push(v);
-  for (const [rule, list] of Object.entries(grouped)) {
-    out(`\n═══ ${rule} (${list.length}) ═══`);
-    const pairs = {};
-    for (const v of list) (pairs[`${v.from} -> ${v.to}`] ??= []).push(v);
-    for (const [pair, items] of Object.entries(pairs).sort((a, b) => b[1].length - a[1].length)) {
-      out(`\n  ${pair}  (${items.length})`);
-      for (const it of items.slice(0, 12)) out(`    ${it.file}:${it.line}  ${it.spec}`);
-      if (items.length > 12) out(`    … y ${items.length - 12} más`);
-    }
-  }
 }
 
 /** La correspondencia publicada: la cabecera con sangría y cada instancia en su línea. */
@@ -205,7 +191,12 @@ export function run({
 }) {
   const args = parseArgs(argv);
   const measurement = measure({ appRoot, config });
-  const { violations, problems } = measurement;
+  if (measurement.problems.length) {
+    err('\n✗ La configuración no describe el árbol, así que no se mide:');
+    for (const problem of measurement.problems) err(`   ${problem}`);
+    return 1;
+  }
+  const { violations, model } = measurement;
 
   if (args.json) writeFileSync(args.json, `${JSON.stringify(snapshotOf(measurement), null, 1)}\n`);
 
@@ -216,22 +207,13 @@ export function run({
   const total = sum(counts);
   const totalBefore = sum(previous);
 
-  if (args.report) printReport(violations, out);
+  if (args.report) reportLines(violations, model.groupOfFolder).forEach((line) => out(line));
 
-  out('\n── Frontera entre módulos ──');
-  if (problems.unmapped.length) {
-    err(`✗ Carpetas sin dueño declarado en PRODUCT_MODULE_OF_FOLDER: ${problems.unmapped.join(', ')}`);
-  }
-  if (problems.stale.length) {
-    err(`✗ Entradas de PRODUCT_MODULE_OF_FOLDER sin carpeta: ${problems.stale.join(', ')}`);
-  }
+  out('\n── Frontera entre contextos ──');
   for (const [rule, n] of Object.entries(countByRule(violations)).sort((a, b) => b[1] - a[1])) {
     out(`   ${String(n).padStart(5)}  ${rule}`);
   }
   out(`   ${String(total).padStart(5)}  TOTAL   (baseline: ${totalBefore})`);
-
-  // Un mapa inexacto no mide lo que dice medir: ni se compara ni se reescribe el baseline con él.
-  if (problems.unmapped.length || problems.stale.length) return 1;
 
   if (args.rekeyFrom) return rekey({ args, measurement, baseline, baselinePath, out, err, today });
 

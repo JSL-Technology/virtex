@@ -109,6 +109,10 @@ Estos términos significan siempre lo mismo en el código, la API y la documenta
 
 ### 2.1 Cifras del backend (`apps/backend/api/src/app`)
 
+Son las del commit base de la guía, medidas por módulo de producto. Desde el 2026-12-22 el verificador mide
+por contexto y ve más deuda con el mismo código (ADR-0044): las cifras vigentes están en
+[03 §5](03-dominios-y-contextos.md) y en el informe de `npm run verify:boundaries -- --report`.
+
 | Indicador | Valor | Fuente |
 | --- | --- | --- |
 | Violaciones de frontera aceptadas en la línea base | **1.095** | `tools/verify/module-boundaries.baseline.json` |
@@ -409,8 +413,8 @@ está mal es el **mecanismo**: pasar objetos del ORM entre módulos y depender d
 
 **Criterio de salida.**
 
-- ADR 0032 aceptado y `ALLOWED_DEPENDENCIES` actualizado: un operativo puede depender del **contrato** de
-  contabilización.
+- ADR 0032 aceptado. El grafo (`CONTEXT_DEPENDENCIES`, ADR-0039) ya permite que un operativo dependa de lo
+  que publica `ledger`: su contrato de contabilización.
 - La regla `cross-module-transaction` llega a 0.
 - Una prueba demuestra que, si el asiento falla, el documento no se confirma, y al revés.
 
@@ -1035,6 +1039,9 @@ vecinos de Ledger.
 Cómo se mide lo decide [ADR-0044](adr/0044-medicion-del-verificador-de-fronteras.md): qué publica cada
 carpeta, también las de la plataforma; la lectura con el compilador en lugar de expresiones regulares; qué es
 una transacción compartida; y la correspondencia que exige cambiar de medida.
+
+**Hecho el 2026-12-22:** los problemas 1 y 3. El verificador mide por contexto con el grafo del ADR-0039, y su
+línea base se reclaveó de 1.245 a 1.748 entradas con la correspondencia publicada.
 
 ### 4.16 Frontend
 

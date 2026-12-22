@@ -10,7 +10,7 @@
  *
  * Rules, per controller class (a class decorated with `@Controller`):
  *   1. exactly one `@InModule('<module>')` among its decorators;
- *   2. `<module>` is `PRODUCT_MODULE_OF_FOLDER[<folder>]`, the module the boundaries gate gives its folder;
+ *   2. `<module>` is `PRODUCT_MODULE_OF_FOLDER[<folder>]`, the product module of its folder;
  *   3. a `@ForProducts(...)` anywhere in the file names products of the catalogue (`PRODUCT_CODES`).
  *
  *     npm run verify:product-scope

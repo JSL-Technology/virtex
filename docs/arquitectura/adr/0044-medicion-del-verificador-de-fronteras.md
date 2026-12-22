@@ -144,10 +144,15 @@ Cada paso es un commit propio:
 
 ## Estado en el código
 
-- **Hecho:** el paso 1 de §6. `tools/verify/boundaries/rekey.mjs` y la orden `--rekey-from`, y el modelo con
-  piezas de construcción, excepciones y superficie de pruebas. La medición no cambia: 1.245 entradas, las
-  mismas instancia por instancia.
-- **Pendiente:** los pasos 2 y 3. El verificador mide todavía por módulo de producto y con el lector anterior.
+- **Paso 1, hecho** (`06c170b8`). `tools/verify/boundaries/rekey.mjs` y la orden `--rekey-from`, y el modelo con
+  piezas de construcción, excepciones y superficie de pruebas. La medición no cambia.
+- **Paso 2, hecho.** Los contextos, el DAG y la superficie de §1, en `module-boundaries.config.mjs`:
+  - la línea base pasa de 1.245 a 1.748: 1.082 reclaveadas, 666 medidas por primera vez y 163 que el grafo ya
+    permite o que cambian de grupo, todas con su motivo;
+  - la configuración se comprueba al cargarla. Además de lo que pide el ADR-0039, una pieza de construcción,
+    una excepción o una frontera de carpeta que nombra algo que no existe es un error: una excepción que se
+    queda atrás no mide nada, y parece que sí.
+- **Paso 3, pendiente.** El lector sigue siendo el de expresiones regulares.
 
 ## Cómo se verifica
 

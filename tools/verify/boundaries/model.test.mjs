@@ -1,39 +1,88 @@
-// El modelo: la configuración en forma de datos, y los mapas de carpetas exactos.
+// El modelo: la configuración en forma de datos, y lo que se rechaza de ella antes de medir.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mapProblems, modelFromConfig } from './model.mjs';
-import { SURFACE } from './test-support.mjs';
+import { configProblems, cyclesOf, modelFromConfig } from './model.mjs';
+import { SURFACE, TESTING, exampleConfig } from './test-support.mjs';
 
-const config = () => ({
-  PRODUCT_MODULE_OF_FOLDER: { a: 'alpha', b: 'beta', p: 'plataforma', q: 'plataforma' },
-  ALLOWED_DEPENDENCIES: { alpha: ['plataforma', 'beta'], beta: ['plataforma'], plataforma: [] },
-  PUBLIC_SURFACE: SURFACE,
-  PUBLIC_SURFACE_EXEMPT_TARGETS: ['plataforma'],
-  FOLDER_BOUNDARIES: { b: { strict: true, notImportedBy: ['a'] } },
-});
+const TREE = { folders: ['a', 'b', 'p'], files: ['a/x.ts', 'b/services/s.ts', 'p/date.ts', 'p/clock.ts', 'p/rules/r.ts'] };
 
 test('el modelo lleva la configuración como datos', () => {
-  const model = modelFromConfig(config());
-  assert.deepEqual(model.groupOfFolder, config().PRODUCT_MODULE_OF_FOLDER);
-  assert.deepEqual(model.buildingBlocks, { folders: ['p', 'q'], except: [] });
+  const config = exampleConfig({ BUILDING_BLOCKS: { folders: ['p'], except: ['p/rules', 'p/clock'] } });
+  const model = modelFromConfig(config);
+  assert.deepEqual(model.groupOfFolder, config.CONTEXT_OF_FOLDER);
+  assert.deepEqual(model.dependencies, config.CONTEXT_DEPENDENCIES);
+  assert.deepEqual(model.buildingBlocks, { folders: ['p'], except: ['p/clock', 'p/rules'] });
   assert.deepEqual(model.publicSurface, SURFACE.map((re) => re.source));
+  assert.deepEqual(model.testingSurface, TESTING.map((re) => re.source));
   assert.deepEqual(JSON.parse(JSON.stringify(model)), model);
 });
 
-test('el modelo es una copia: cambiarlo no cambia la configuración', () => {
-  const source = config();
-  const model = modelFromConfig(source);
-  model.dependencies.alpha.push('x');
-  model.folderBoundaries.b.notImportedBy.push('x');
-  assert.deepEqual(source.ALLOWED_DEPENDENCIES.alpha, ['plataforma', 'beta']);
-  assert.deepEqual(source.FOLDER_BOUNDARIES.b.notImportedBy, ['a']);
+test('el módulo de producto no interviene en el modelo', () => {
+  const before = modelFromConfig(exampleConfig());
+  const after = modelFromConfig(exampleConfig({ PRODUCT_MODULE_OF_FOLDER: { a: 'otro', b: 'otro', p: 'otro' } }));
+  assert.deepEqual(after, before);
 });
 
-test('un mapa de carpetas es exacto: ni carpetas sin entrada ni entradas sin carpeta', () => {
-  assert.deepEqual(mapProblems(['a', 'b', 'nueva'], { a: 'x', b: 'y', fantasma: 'z' }), {
-    unmapped: ['nueva'],
-    stale: ['fantasma'],
-  });
+test('el modelo es una copia: cambiarlo no cambia la configuración', () => {
+  const config = exampleConfig({ FOLDER_BOUNDARIES: { b: { strict: true, notImportedBy: ['a'] } } });
+  const model = modelFromConfig(config);
+  model.dependencies.alpha.push('x');
+  model.buildingBlocks.folders.push('x');
+  model.folderBoundaries.b.notImportedBy.push('x');
+  assert.deepEqual(config.CONTEXT_DEPENDENCIES.alpha, ['beta', 'base']);
+  assert.deepEqual(config.BUILDING_BLOCKS.folders, ['p']);
+  assert.deepEqual(config.FOLDER_BOUNDARIES.b.notImportedBy, ['a']);
+});
+
+test('una configuración que describe el árbol no tiene problemas', () => {
+  assert.deepEqual(configProblems(exampleConfig(), TREE), []);
+});
+
+test('los dos mapas son exactos, y el problema dice cuál no lo es', () => {
+  const folders = [...TREE.folders, 'nueva'];
+  assert.deepEqual(configProblems(exampleConfig(), { ...TREE, folders }), [
+    'Carpetas sin entrada en PRODUCT_MODULE_OF_FOLDER: nueva',
+    'Carpetas sin entrada en CONTEXT_OF_FOLDER: nueva',
+  ]);
+  const ghost = { a: 'x', b: 'x', p: 'x', fantasma: 'x' };
+  assert.deepEqual(configProblems(exampleConfig({ PRODUCT_MODULE_OF_FOLDER: ghost }), TREE), [
+    'Entradas de PRODUCT_MODULE_OF_FOLDER sin carpeta: fantasma',
+  ]);
   // Una carpeta con nombre de propiedad heredada no cuenta como mapeada.
-  assert.deepEqual(mapProblems(['constructor'], {}).unmapped, ['constructor']);
+  assert.deepEqual(configProblems(exampleConfig(), { ...TREE, folders: [...TREE.folders, 'constructor'] }).length, 2);
+});
+
+test('el grafo nombra los contextos del mapa, ni uno más ni uno menos', () => {
+  assert.deepEqual(configProblems(exampleConfig({ CONTEXT_DEPENDENCIES: { alpha: ['beta'], base: [], viejo: ['otro'] } }), TREE), [
+    'Contextos de CONTEXT_OF_FOLDER sin entrada en CONTEXT_DEPENDENCIES: beta',
+    'Contextos de CONTEXT_DEPENDENCIES sin ninguna carpeta: viejo',
+    'CONTEXT_DEPENDENCIES nombra contextos que no declara: alpha → beta, viejo → otro',
+  ]);
+});
+
+test('un ciclo en el grafo de destino es un error de configuración', () => {
+  const cyclic = exampleConfig({ CONTEXT_DEPENDENCIES: { alpha: ['beta'], beta: ['base'], base: ['alpha'] } });
+  assert.deepEqual(configProblems(cyclic, TREE), ['CONTEXT_DEPENDENCIES tiene un ciclo: alpha → beta → base → alpha']);
+});
+
+test('los ciclos se encuentran a cualquier distancia, y un rombo no es un ciclo', () => {
+  assert.deepEqual(cyclesOf({ a: ['a'] }), [['a', 'a']]);
+  assert.deepEqual(cyclesOf({ a: ['b'], b: ['c'], c: ['b'], d: ['e'], e: ['d'] }), [
+    ['b', 'c', 'b'],
+    ['d', 'e', 'd'],
+  ]);
+  assert.deepEqual(cyclesOf({ a: ['b', 'c'], b: ['d'], c: ['d'], d: [] }), []);
+});
+
+test('las piezas de construcción, sus excepciones y las fronteras por carpeta existen', () => {
+  const stale = exampleConfig({
+    BUILDING_BLOCKS: { folders: ['p', 'q'], except: ['p/clock', 'p/rules', 'p/se-fue', 'a/x'] },
+    FOLDER_BOUNDARIES: { b: { strict: true, notImportedBy: ['a', 'w'] }, z: { strict: true, notImportedBy: [] } },
+  });
+  assert.deepEqual(configProblems(stale, TREE), [
+    'BUILDING_BLOCKS.folders nombra carpetas que no existen: q',
+    'BUILDING_BLOCKS.except nombra rutas fuera de esas carpetas: a/x',
+    'BUILDING_BLOCKS.except nombra rutas que no existen: p/se-fue',
+    'FOLDER_BOUNDARIES nombra carpetas que no existen: w, z',
+  ]);
 });

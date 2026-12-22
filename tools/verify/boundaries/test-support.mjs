@@ -9,6 +9,7 @@ import { extractFacts } from './extract.mjs';
 import { MODEL_FORMAT } from './model.mjs';
 import { analyze } from './rules.mjs';
 import { listSourceFiles, readSources, topLevelFolders } from './source.mjs';
+import { PUBLIC_SURFACE, TESTING_SURFACE } from '../module-boundaries.config.mjs';
 
 /** Escribe `files` (ruta → texto) en un directorio temporal que se borra al terminar la prueba. */
 export function tree(t, files) {
@@ -25,8 +26,25 @@ export function writeTree(root, files) {
   }
 }
 
-/** La superficie pública de una carpeta, como la declara la configuración real. */
-export const SURFACE = [/^[^/]+\/[^/]+\.module(\.ts)?$/, /^[^/]+\/contracts\//, /^[^/]+\/ports\//, /^[^/]+\/events\//];
+/** Lo que publica una carpeta: la superficie de la configuración real, para razonar con la misma. */
+export { PUBLIC_SURFACE as SURFACE, TESTING_SURFACE as TESTING } from '../module-boundaries.config.mjs';
+
+/**
+ * Una configuración pequeña y correcta: `alpha` (carpeta `a`) depende de `beta` (carpeta `b`), y los dos
+ * de `base` (carpeta `p`), que es una pieza de construcción.
+ */
+export function exampleConfig(overrides = {}) {
+  return {
+    PRODUCT_MODULE_OF_FOLDER: { a: 'producto', b: 'producto', p: 'producto' },
+    CONTEXT_OF_FOLDER: { a: 'alpha', b: 'beta', p: 'base' },
+    CONTEXT_DEPENDENCIES: { alpha: ['beta', 'base'], beta: ['base'], base: [] },
+    BUILDING_BLOCKS: { folders: ['p'], except: [] },
+    PUBLIC_SURFACE,
+    TESTING_SURFACE,
+    FOLDER_BOUNDARIES: {},
+    ...overrides,
+  };
+}
 
 /**
  * Cuatro grupos: `alpha` (carpeta `a`) depende de `beta` y de `base`; `beta` (carpetas `b` y `b2`)
@@ -39,8 +57,8 @@ export function exampleModel(overrides = {}) {
     groupOfFolder: { a: 'alpha', b: 'beta', b2: 'beta', c: 'gamma', p: 'base' },
     dependencies: { alpha: ['base', 'beta'], beta: ['base'], gamma: ['base'], base: [] },
     buildingBlocks: { folders: ['p'], except: [] },
-    publicSurface: SURFACE.map((re) => re.source),
-    testingSurface: [],
+    publicSurface: PUBLIC_SURFACE.map((re) => re.source),
+    testingSurface: TESTING_SURFACE.map((re) => re.source),
     folderBoundaries: {},
     ...overrides,
   };

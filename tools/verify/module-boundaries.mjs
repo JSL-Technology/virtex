@@ -1,33 +1,39 @@
 #!/usr/bin/env node
 /**
- * Comprueba la frontera entre módulos declarada en `module-boundaries.config.mjs`.
+ * Comprueba la frontera entre contextos declarada en `module-boundaries.config.mjs` (ADR-0039, ADR-0044).
  *
  * ## Qué comprueba
  *
- * Ocho familias de violación, todas medidas sobre los imports reales del árbol:
+ * Antes de medir, que la configuración describe el árbol: los dos mapas de carpetas son exactos, el grafo de
+ * destino no tiene ciclos y las piezas de construcción existen. Después, ocho familias de violación.
  *
- * 1. `forbidden-dependency` — una arista hacia un módulo que el DAG no permite.
+ * Seis se miden entre **contextos** (`CONTEXT_OF_FOLDER`):
+ *
+ * 1. `forbidden-dependency` — una arista hacia un contexto que el DAG (`CONTEXT_DEPENDENCIES`) no permite.
  * 2. `module-cycle` — A ↔ B. Ninguno se extrae sin el otro.
- * 3. `private-import` — import de `entities/`, `services/`, `dto/`… de otra carpeta. Acoplarse al
- *    interior de otro módulo es acoplarse a algo que su dueño tiene derecho a cambiar sin avisar.
+ * 3. `private-import` — import del interior de otra carpeta: ni lo que publica (`PUBLIC_SURFACE`) ni una pieza
+ *    de construcción (`BUILDING_BLOCKS`). Acoplarse al interior de otro es acoplarse a algo que su dueño
+ *    tiene derecho a cambiar sin avisar.
  * 4. `foreign-entity-registration` — `forFeature([X])` con `X` de otro dueño: repositorio directo
  *    sobre la tabla ajena, que es la negación de «una tabla, un dueño».
  * 5. `cross-module-transaction` — pasar un `EntityManager` o un `QueryRunner` a un servicio de otro
- *    módulo. Una transacción que abarca dos dueños es el bloqueo más duro para separarlos: dos
+ *    contexto. Una transacción que abarca dos dueños es el bloqueo más duro para separarlos: dos
  *    bases de datos no comparten un `BEGIN`.
  * 6. `forward-ref` — `forwardRef` en un `@Module`. No resuelve el ciclo; lo esconde del compilador
  *    dejándolo intacto en el grafo de despliegue.
- * 7. `folder-private-import` — import del interior de una carpeta `strict` de `FOLDER_BOUNDARIES` desde
- *    otra carpeta del mismo módulo, o del interior de otra carpeta desde una `strict`. El par es de
- *    carpetas: mide lo que el grafo por módulo no ve (ADR-0039 §4).
+ *
+ * Y dos, entre **carpetas** (`FOLDER_BOUNDARIES`), aunque sean del mismo contexto:
+ *
+ * 7. `folder-private-import` — import del interior de una carpeta `strict` desde otra del mismo contexto, o
+ *    del interior de otra desde una `strict`.
  * 8. `folder-forbidden-dependency` — import, por cualquier ruta, desde una carpeta que
- *    `FOLDER_BOUNDARIES[x].notImportedBy` excluye: el control-plane no consulta a la celda (ADR-0031 §3).
+ *    `notImportedBy` excluye: el control-plane no consulta a la celda (ADR-0031 §3).
  *
  * ## Cómo falla (el trinquete)
  *
  * El proyecto arranca con miles de violaciones, así que un fallo binario sería un gate que nadie
  * puede pasar y que por lo tanto se desactiva en una semana. En su lugar, `module-boundaries.baseline.json`
- * registra cuántas violaciones de cada tipo hay por par de módulos, y este verificador falla si
+ * registra cuántas violaciones de cada tipo hay por par de contextos, y este verificador falla si
  * **alguna cuenta sube** o aparece un par nuevo. Bajar es gratis; subir cuesta el build.
  *
  * `--update` reescribe el baseline. Solo debe usarse cuando las cuentas bajan, y se comprueba clave
@@ -38,8 +44,8 @@
  * las claves que subieron quedan en `history`, dentro del propio baseline: una excepción a un
  * trinquete sin rastro escrito es la forma más barata de que el trinquete deje de existir.
  *
- * `--report` imprime el detalle completo con archivo y línea, sin fallar. Es el modo para trabajar
- * sobre una fase concreta.
+ * `--report` añade el detalle: cuántas salen de cada contexto y carpeta y cuántas entran, y cada regla por
+ * par de contextos y de carpetas, con archivo y línea. Es el modo para trabajar sobre un frente concreto.
  *
  * ## Por qué los `.spec.ts` se cuentan aparte
  *
@@ -64,10 +70,11 @@
  * - `source.mjs`: qué archivos se miden, en qué orden, y la huella del árbol;
  * - `extract.mjs`: los hechos de cada archivo (imports, entidades, `forFeature`, transacciones
  *   entregadas, `forwardRef`), sin interpretar la frontera;
- * - `model.mjs`: la configuración convertida en un modelo de datos;
+ * - `model.mjs`: la configuración convertida en un modelo de datos, y lo que se rechaza de ella;
  * - `rules.mjs`: las reglas, que interpretan los hechos con el modelo;
  * - `ratchet.mjs`: el baseline, clave por clave, y su historial;
  * - `rekey.mjs`: la correspondencia entre dos mediciones del mismo árbol;
+ * - `report.mjs`: el informe de `--report`;
  * - `cli.mjs`: las opciones y la salida.
  *
  * ## Cambiar de medida sin cambiar el código (ADR-0044 §4)
