@@ -190,7 +190,6 @@
     "@handsontable/angular-wrapper": "^18.1.1",
     "@keyv/redis": "^4.6.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
-    "@nestjs-modules/mailer": "^2.0.2",
     "@nestjs/axios": "^4.0.1",
     "@nestjs/bullmq": "^11.0.3",
     "@nestjs/cache-manager": "^3.0.1",
@@ -332,11 +331,29 @@
     "@nestjs/swagger": {
       "js-yaml": "5.4.1"
     },
-    "@nestjs-modules/mailer": {
-      "glob": "^13.0.7"
-    },
     "exceljs": {
       "unzipper": "^0.12.5"
+    },
+    "semver@^7": "^7.8.6",
+    "semver@~7.7.3": "^7.8.6",
+    "@angular/build": {
+      "vite": "7.3.8",
+      "beasties": "^0.5.7"
+    },
+    "jest-environment-jsdom": {
+      "parse5": "^8.1.1"
+    },
+    "@types/jsdom": {
+      "parse5": "^8.1.1"
+    },
+    "plist": "^5.2.1",
+    "semver@^6": "^6.3.2",
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    },
+    "less": {
+      "probe-image-size": "^7.5.0"
     }
   }
 }

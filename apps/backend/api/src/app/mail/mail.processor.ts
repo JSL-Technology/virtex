@@ -1,10 +1,11 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { MailerService } from '@nestjs-modules/mailer';
 import { ConfigService } from '@nestjs/config';
 import { Job } from 'bullmq';
 import { createHash } from 'crypto';
 import { I18nService } from '../i18n/i18n.service';
+import { MailRenderer } from './mail-renderer';
+import { MailTransport } from './mail-transport';
 import { MAIL_QUEUE, MailJob } from './mail.queue';
 import { devOutboxDir, devOutboxEnabled, saveToDevOutbox } from './dev-outbox';
 
@@ -20,7 +21,8 @@ export class MailProcessor extends WorkerHost {
   private readonly logger = new Logger(MailProcessor.name);
 
   constructor(
-    private readonly mailerService: MailerService,
+    private readonly renderer: MailRenderer,
+    private readonly transport: MailTransport,
     private readonly i18n: I18nService,
     private readonly config: ConfigService,
   ) {
@@ -54,14 +56,13 @@ export class MailProcessor extends WorkerHost {
     const subject = this.i18n.translate(subjectKey, language, subjectParams ?? {});
 
     try {
-      const info = await this.mailerService.sendMail({
+      const info = await this.transport.send({
         to,
         subject,
         ...(from ? { from } : {}),
         ...(replyTo ? { replyTo } : {}),
         ...(bcc ? { bcc } : {}),
-        template,
-        context: { ...context, language },
+        html: this.renderer.render(template, { ...context, language }),
         ...(attachments?.length
           ? {
               attachments: attachments.map((file) => ({
