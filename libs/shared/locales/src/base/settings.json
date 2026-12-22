@@ -1888,9 +1888,9 @@
     "pt": "Não foi possível salvar as alterações. Tente de novo."
   },
   "settings.fiscal.offline_tills.devices": {
-    "es": "Cajas que piden firmar sin conexión",
-    "en": "Tills asking to sign without a connection",
-    "pt": "Caixas que pedem para assinar sem conexão"
+    "es": "Cajas que firman sin conexión",
+    "en": "Tills that sign without a connection",
+    "pt": "Caixas que assinam sem conexão"
   },
   "settings.fiscal.offline_tills.waiting": {
     "es": "Por autorizar: {{count}}",
@@ -1906,6 +1906,11 @@
     "es": "No se pudo cargar la lista de cajas.",
     "en": "The list of tills could not be loaded.",
     "pt": "Não foi possível carregar a lista de caixas."
+  },
+  "settings.fiscal.offline_tills.changed": {
+    "es": "Esa caja cambió mientras tanto. La lista ya está al día.",
+    "en": "That till changed in the meantime. The list is up to date now.",
+    "pt": "Esse caixa mudou entretanto. A lista já está atualizada."
   },
   "settings.fiscal.offline_tills.no_devices": {
     "es": "Ninguna caja lo ha pedido todavía. Un supervisor lo solicita en cada caja, desde «Ajustes de la caja».",

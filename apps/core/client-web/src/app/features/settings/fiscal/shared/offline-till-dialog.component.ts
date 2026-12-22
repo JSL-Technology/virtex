@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { composeKey } from '@virtex/shared/types';
+import { TranslateService } from '@ngx-translate/core';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { Observable } from 'rxjs';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
-import { OfflineTillsService, SigningDevice } from '../../data/offline-tills.service';
+import { OfflineTillsService, SigningDevice, tillNameOf } from '../../data/offline-tills.service';
 
 /** `refuse` a request, `revoke` an authorisation: one act on the server, two for whoever does it. */
 export type DeviceAct = 'authorize' | 'refuse' | 'revoke' | 'retire';
@@ -31,6 +32,7 @@ const REASON = { min: 3, max: 255 };
 export class OfflineTillDialogComponent {
   private readonly api = inject(OfflineTillsService);
   private readonly notifications = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly act = input.required<DeviceAct>();
@@ -56,6 +58,10 @@ export class OfflineTillDialogComponent {
     return until && Date.parse(until) > Date.now() ? until : null;
   });
 
+  protected name(): string {
+    return tillNameOf(this.device(), (key) => this.translate.instant(key));
+  }
+
   protected confirm(): void {
     if (this.busy()) return;
     this.checked.set(true);
@@ -67,7 +73,7 @@ export class OfflineTillDialogComponent {
       .subscribe({
         next: () => {
           this.busy.set(false);
-          this.notifications.showSuccess(composeKey('settings.fiscal.offline_tills.done', this.act()), { till: this.device().terminalId });
+          this.notifications.showSuccess(composeKey('settings.fiscal.offline_tills.done', this.act()), { till: this.name() });
           this.done.emit();
         },
         error: (error) => {

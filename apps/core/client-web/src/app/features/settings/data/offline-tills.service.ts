@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { terminalDisplayName } from '@virtex/shared/types';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
@@ -42,6 +43,11 @@ export interface SigningDevice {
   numbersHeld: number;
   /** Its numbers may be given up for lost: it can no longer sign. */
   canRetireNumbers: boolean;
+}
+
+/** What to call a device's till: the name it was given, or the till's as every other screen says it. */
+export function tillNameOf(device: SigningDevice, translate: (key: string) => string): string {
+  return device.label || terminalDisplayName(device.terminalId, translate);
 }
 
 @Injectable({ providedIn: 'root' })

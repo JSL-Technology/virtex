@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { composeKey } from '@virtex/shared/types';
+import { TranslateService } from '@ngx-translate/core';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { CountryPackService } from '../../../../core/api/country-pack.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { FiscalDocumentTypeView, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
-import { OfflinePolicy, OfflinePolicyField, OfflinePolicyView, OfflineTillsService, SigningDevice } from '../../data/offline-tills.service';
+import { OfflinePolicy, OfflinePolicyField, OfflinePolicyView, OfflineTillsService, SigningDevice, tillNameOf } from '../../data/offline-tills.service';
 import { DeviceAct, OfflineTillDialogComponent } from './offline-till-dialog.component';
 
 /** A field of the policy as the form shows it. */
@@ -38,6 +39,7 @@ export class OfflineTillsCardComponent implements OnInit {
   private readonly api = inject(OfflineTillsService);
   private readonly notifications = inject(NotificationService);
   private readonly countryPack = inject(CountryPackService);
+  private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly readonly = input(false);
@@ -115,6 +117,25 @@ export class OfflineTillsCardComponent implements OnInit {
       });
   }
 
+  /**
+   * Opens an act on the device as it stands now, not as it was when the page was read: a till is
+   * handed the key at any moment, and what is confirmed says until when it can still sign.
+   */
+  protected open(act: DeviceAct, listed: SigningDevice): void {
+    this.api
+      .devices()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (devices) => {
+          this.devices.set(devices);
+          const device = devices.find((candidate) => candidate.id === listed.id);
+          if (device && device.status === listed.status) this.acting.set({ act, device });
+          else this.notifications.showWarning('settings.fiscal.offline_tills.changed');
+        },
+        error: (error) => this.notifications.showHttpError(error, 'settings.fiscal.offline_tills.load_failed'),
+      });
+  }
+
   protected write(field: OfflinePolicyField, value: string): void {
     this.typed.update((typed) => ({ ...typed, [field]: value.trim() === '' ? null : Number(value) }));
   }
@@ -155,6 +176,10 @@ export class OfflineTillsCardComponent implements OnInit {
           this.notifications.showHttpError(error, 'settings.fiscal.offline_tills.save_failed');
         },
       });
+  }
+
+  protected nameOf(device: SigningDevice): string {
+    return tillNameOf(device, (key) => this.translate.instant(key));
   }
 
   /** Withdrawn, and still able to sign with what it had been handed. */

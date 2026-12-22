@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { provideTestCountryPack } from '../../../../core/api/country-pack.service.testing';
 import { NotificationService } from '../../../../core/services/notification';
@@ -16,7 +17,7 @@ import { OfflineTillsCardComponent } from './offline-tills-card.component';
 describe('OfflineTillsCardComponent', () => {
   let fixture: ComponentFixture<OfflineTillsCardComponent>;
   let http: HttpTestingController;
-  const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn() };
+  const notifications = { showSuccess: jest.fn(), showWarning: jest.fn(), showHttpError: jest.fn() };
   const base = `${environment.apiUrl}/pos/offline-signing`;
   const P = 'settings.fiscal.offline_tills';
   const HOUR = 3_600_000;
@@ -54,6 +55,12 @@ describe('OfflineTillsCardComponent', () => {
   };
   const confirm = () => {
     dialog()?.querySelector<HTMLButtonElement>('[data-testid="offline-confirm"]')?.click();
+    fixture.detectChanges();
+  };
+  /** Presses an act; the list is read again first, and the dialog opens on what it says now. */
+  const act = (name: string, now: SigningDevice[]) => {
+    button(`${P}.act.${name}`)?.click();
+    http.expectOne(`${base}/devices`).flush(now);
     fixture.detectChanges();
   };
   const create = (rules: OfflinePolicyView, devices: SigningDevice[] = [], readonly = false) => {
@@ -131,10 +138,10 @@ describe('OfflineTillsCardComponent', () => {
   });
 
   it('authorises a device only after its code was compared, naming the key that was seen', () => {
-    create(policy(), [device(), device({ id: 'd0', status: 'AUTHORIZED', verificationCode: 'AAAA-1111' })]);
+    const both = [device(), device({ id: 'd0', status: 'AUTHORIZED', verificationCode: 'AAAA-1111' })];
+    create(policy(), both);
     expect(text()).toContain(`${P}.waiting`);
-    button(`${P}.act.authorize`)?.click();
-    fixture.detectChanges();
+    act('authorize', both);
     expect(dialog()?.querySelector('[data-testid="offline-code"]')?.textContent).toBe('K7QF-2MXD');
     // The till had another device: it is said that it stops being it.
     expect(text(dialog())).toContain(`${P}.replaces`);
@@ -148,15 +155,25 @@ describe('OfflineTillsCardComponent', () => {
     http.expectOne(`${base}/devices`).flush([device({ status: 'AUTHORIZED', authorizedAt: '2026-12-22T15:00:00Z' })]);
     fixture.detectChanges();
     expect(dialog()).toBeNull();
-    expect(notifications.showSuccess).toHaveBeenCalledWith(`${P}.done.authorize`, { till: 'main' });
+    expect(notifications.showSuccess).toHaveBeenCalledWith(`${P}.done.authorize`, { till: 'pos.terminal_default_name' });
     expect(text()).toContain(`${P}.no_lease`);
+  });
+
+  it('calls each till what the till itself is called, never by the id of an unnamed one', () => {
+    create(policy(), [device(), device({ id: 'd2', terminalId: 'CAJA-2' }), device({ id: 'd3', terminalId: 'CAJA-3', label: 'Mostrador' })]);
+    const named = jest.spyOn(TestBed.inject(TranslateService), 'instant');
+    fixture.componentRef.setInput('readonly', true);
+    fixture.detectChanges();
+    expect(named).toHaveBeenCalledWith('pos.terminal_default_name');
+    expect(fixture.componentInstance['nameOf'](device({ terminalId: 'CAJA-2' }))).toBe('CAJA-2');
+    expect(fixture.componentInstance['nameOf'](device({ terminalId: 'CAJA-3', label: 'Mostrador' }))).toBe('Mostrador');
   });
 
   it('withdraws one with a reason, and says until when it can still sign', () => {
     const until = new Date(Date.now() + 40 * HOUR).toISOString();
-    create(policy(), [device({ status: 'AUTHORIZED', leaseExpiresAt: until, numbersHeld: 118 })]);
-    button(`${P}.act.revoke`)?.click();
-    fixture.detectChanges();
+    // The page was read before the till was handed the key.
+    create(policy(), [device({ status: 'AUTHORIZED' })]);
+    act('revoke', [device({ status: 'AUTHORIZED', leaseExpiresAt: until, numbersHeld: 118 })]);
     expect(text(dialog())).toContain(`${P}.still_signs`);
     confirm();
     expect(dialog()?.querySelector('#offline-reason-help')?.textContent).toContain(`${P}.reason_required`);
@@ -177,15 +194,23 @@ describe('OfflineTillsCardComponent', () => {
   });
 
   it('gives up the numbers of a device that can no longer sign', () => {
-    create(policy(), [device({ status: 'REVOKED', revokedAt: '2026-12-01T15:00:00Z', leaseExpiresAt: '2026-12-02T15:00:00Z', numbersHeld: 118, canRetireNumbers: true })]);
-    button(`${P}.act.retire`)?.click();
-    fixture.detectChanges();
+    const spent = [device({ status: 'REVOKED', revokedAt: '2026-12-01T15:00:00Z', leaseExpiresAt: '2026-12-02T15:00:00Z', numbersHeld: 118, canRetireNumbers: true })];
+    create(policy(), spent);
+    act('retire', spent);
     expect(text(dialog())).toContain(`${P}.retire_consequence`);
     confirm();
     http.expectOne(`${base}/devices/d1/retire-numbers`).flush({}, { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();
     expect(notifications.showHttpError).toHaveBeenCalledWith(expect.anything(), `${P}.act_failed`);
     expect(dialog()).not.toBeNull();
+  });
+
+  it('acts on nothing that changed meanwhile: it says so and shows the list as it is', () => {
+    create(policy(), [device()]);
+    act('authorize', [device({ status: 'REVOKED', revokedAt: '2026-12-22T15:00:00Z' })]);
+    expect(dialog()).toBeNull();
+    expect(notifications.showWarning).toHaveBeenCalledWith(`${P}.changed`);
+    expect(button(`${P}.act.authorize`)).toBeUndefined();
   });
 
   it('read only, shows it and offers nothing', () => {

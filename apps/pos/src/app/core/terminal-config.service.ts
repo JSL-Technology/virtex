@@ -1,24 +1,11 @@
 import { Injectable, signal } from '@angular/core';
+import { DEFAULT_TERMINAL_ID } from '@virtex/shared/types';
 
 const STORAGE_KEY = 'virtex.pos.terminal';
 const AUTO_PRINT_KEY = 'virtex.pos.autoPrint';
-/**
- * The till a device is until someone names it. An identifier, not a name: it keys the shifts and
- * sales already recorded under it, so it stays `main`; what the cashier READS is
- * `pos.terminal_default_label` («Caja principal»), never «Caja main» (POS-03).
- */
-export const DEFAULT_TERMINAL_ID = 'main';
 
 /** What a terminal id may look like: short, printable, safe on a ticket and in a URL. */
 export const TERMINAL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
-
-/**
- * What to call a till on screen and on a ticket: the default one by a word in the reader's
- * language, not its id — «Caja main» was the id showing through (QA R3-B09).
- */
-export function terminalDisplayName(id: string, translate: (key: string) => string): string {
-  return id === DEFAULT_TERMINAL_ID ? translate('pos.terminal_default_name') : id;
-}
 
 /**
  * Which till this device is.

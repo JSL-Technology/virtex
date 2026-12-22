@@ -1,4 +1,4 @@
-import { terminalDisplayName } from '../core/terminal-config.service';
+import { terminalDisplayName } from '@virtex/shared/types';
 import type {
   FiscalStamp,
   PosContext,
@@ -50,8 +50,9 @@ const STYLE = `
   .big td { font-size: 14px; font-weight: 700; padding-top: 3px; }
   .void { border: 2px solid #000; text-align: center; font-weight: 700; padding: 4px; margin: 6px 0; letter-spacing: 2px; }
   .doc { text-align: center; font-weight: 700; margin-top: 4px; }
-  /* The DGII's QR: at least 22 x 22 mm with 3 mm clear around it; on a roll, centred at the foot. */
-  .qr { display: block; width: 26mm; height: 26mm; padding: 3mm; margin: 4px auto 0; image-rendering: pixelated; }
+  /* The DGII's QR (*Informe Técnico e-CF* §18.2.3): at least 22 x 22 mm of code, and 3 mm clear
+     around it that are not part of those 22; on a roll, centred at the foot. */
+  .qr { display: block; box-sizing: content-box; width: 24mm; height: 24mm; padding: 3mm; margin: 4px auto 0; image-rendering: pixelated; }
   .legend { border: 1px solid #000; padding: 4px; margin: 6px 0; text-align: center; font-weight: 700; }
 `;
 

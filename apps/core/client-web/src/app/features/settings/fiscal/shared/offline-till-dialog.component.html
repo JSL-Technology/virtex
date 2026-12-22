@@ -1,7 +1,7 @@
 <vx-dialog size="md" [titleKey]="k('settings.fiscal.offline_tills.dialog', act())" [busy]="busy()" (dismissed)="dismissed.emit()">
   <div class="till-dialog">
     <p>
-      {{ 'settings.fiscal.offline_tills.till_named' | translate: { till: device().label || device().terminalId } }}
+      {{ 'settings.fiscal.offline_tills.till_named' | translate: { till: name() } }}
       @if (device().branch; as branch) {
         · {{ branch.code }} · {{ branch.name }}
       }

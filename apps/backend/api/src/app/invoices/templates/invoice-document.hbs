@@ -52,7 +52,8 @@
 
   .footer-grid { display: flex; gap: 16px; margin-top: 14px; align-items: flex-start; }
   .verification { flex: 1; border: 1px solid #ccc; padding: 10px; text-align: center; }
-  .verification img { width: 34mm; height: 34mm; }
+  /* At least 22 x 22 mm of code with 3 mm clear on every side (Informe Técnico e-CF §18.2.3). */
+  .verification img { display: block; box-sizing: content-box; width: 34mm; height: 34mm; padding: 3mm; margin: 0 auto; }
   .verification .code { font-family: 'Courier New', monospace; font-size: 13px; font-weight: 700; letter-spacing: .12em; }
   .verification .label { font-size: 8.5px; text-transform: uppercase; letter-spacing: .08em; color: #555; }
 

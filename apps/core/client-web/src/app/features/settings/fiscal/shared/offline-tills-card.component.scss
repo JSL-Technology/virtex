@@ -32,15 +32,22 @@
     color: var(--content-secondary);
   }
 
-  // The label above, the control on one line whatever the length of the labels, its help below.
   &__fields {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
     gap: var(--space-4);
     width: 100%;
 
+    // Three rows shared by the fields side by side, so a label or a help that wraps moves none.
     .field {
-      justify-content: flex-end;
+      display: grid;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      row-gap: var(--space-1);
+
+      label {
+        align-self: end;
+      }
 
       p {
         margin: 0;
@@ -72,6 +79,10 @@
 
   &__code {
     font-family: var(--font-mono, ui-monospace, monospace);
+  }
+
+  &__code,
+  &__until {
     white-space: nowrap;
   }
 }

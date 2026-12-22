@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { DEFAULT_TERMINAL_ID } from '@virtex/shared/types';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -38,7 +39,7 @@ export class PosOfflineSigningController {
   @Get('terminal')
   @HasPermission(PERMISSIONS.POS_OPERATE)
   terminal(@Query('terminalId') terminalId: string, @Query('fingerprint') fingerprint: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.devices.state(user.organizationId, terminalId ?? 'main', fingerprint || null);
+    return this.devices.state(user.organizationId, terminalId ?? DEFAULT_TERMINAL_ID, fingerprint || null);
   }
 
   /** Ask for this device to be authorised: a supervisor's act, at the till. */

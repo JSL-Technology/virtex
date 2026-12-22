@@ -339,9 +339,13 @@
   margin-top: var(--space-5);
 }
 
+// Its own white margin: without it a scanner cannot tell the code from a dark page.
 .authority-qr qrcode {
   display: block;
+  width: fit-content;
   margin-bottom: var(--space-2);
+  padding: 3mm;
+  background: #fff;
 }
 
 .alert {

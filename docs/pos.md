@@ -64,6 +64,56 @@ The tenant administrator's `*` holds all three — `dev@virtex.local` signs in t
 - Text in Spanish, English and Portuguese from the shared catalogue; amounts in the tenant's
   currency and locale.
 
+## Selling without a connection
+
+A till that loses the server goes on selling, one of two ways. Both draw on numbers the server set
+aside for that till while it was connected, and both hand their sales over by themselves when the
+connection is back.
+
+| | Electronic (`E32`, and `E31` for a buyer with a tax id) | Pre-printed (`B02`) |
+| --- | --- | --- |
+| Needs | The company to allow it, the device to be authorised, a shift opened with the server | A contingency declared to the authority |
+| The customer gets | The signed e-CF: QR, security code and the contingency legend | The NCF ticket |
+| The authority gets | The same document, sent when the server receives the sale | The e-CF that replaces it, within 30 days |
+| Rule | Lack of connectivity: *Instructivo de Contingencia*, *Informe Técnico e-CF* §19, Decree 587-24 art. 40 | Impossibility to issue |
+
+The electronic way is used whenever the till has the means; the other is what is left when it does
+not (`offlineOutlook`, `apps/pos/src/app/domain/offline-sale.ts`).
+
+### Letting a till sign
+
+1. **Settings › Fiscal documents › Till sales without a connection** turns it on for the company and sets the
+   hours a till may go on signing (72 by default, 168 at most) and the numbers of each type it keeps.
+2. A supervisor asks for it on the device, in the till's settings. The device makes an RSA key pair
+   whose private half the browser never lets out, and shows the code of the public one.
+3. An administrator compares that code with the one in the list and authorises it, proving again who
+   they are. A till has one authorised device: authorising another takes its place.
+
+While it is connected and has a shift open, the till renews its key and its numbers every ten
+minutes. Withdrawing the authorisation stops the renewals; a till that is cut off cannot be told, so
+it may sign until the hours it was given run out, and the list says until when. The numbers of a
+device that will not come back can be given up once that moment has passed, and are then among the
+ones to declare void.
+
+### What protects the signing key
+
+- It leaves the server under AES-256-GCM with a key wrapped for that one device (RSA-OAEP), bound to
+  its lease; it is opened in memory as a non-extractable `CryptoKey` and is **never written to the
+  device**, not even encrypted. Reloading the page without the server therefore ends the electronic
+  way until it is back: the till warns before leaving.
+- The server takes a document only if it was signed with that lease's certificate, within its hours,
+  and says exactly what the sale beside it says. One signed after the device was withdrawn is taken,
+  since the customer holds it, and left on the audit trail.
+- What this does not cover: whoever controls the device while the key is in memory can sign with it.
+  Use a certificate dedicated to invoicing, keep the hours as short as the shop allows, and withdraw
+  a lost device at once.
+
+### When the answer is lost
+
+If the connection drops after the server recorded a sale and before the till knew, the cashier
+charges again and the sale exists twice. The offline sale names the attempt it stands in for, so the
+server recognises the pair, and the till asks for the one the customer does not hold to be returned.
+
 ## API (`/pos`, behind auth + permissions)
 
 | Method | Path | Permission | Purpose |
@@ -78,6 +128,17 @@ The tenant administrator's `*` holds all three — `dev@virtex.local` signs in t
 | GET | `/pos/sales?shiftId=` | `pos:view` | Sales journal |
 | GET | `/pos/sales/:id` | `pos:view` | One sale (reprint) |
 | POST | `/pos/sales/:id/void` | `pos:manage_shifts` | Void on an open shift (`Idempotency-Key` required) |
+| GET/POST | `/pos/offline-numbers` | `pos:operate` | Numbers the till holds / top them up |
+| POST | `/pos/offline-numbers/release` | `pos:operate` | Give back the ones it did not use |
+| GET | `/pos/offline-duplicates?terminalId=` | `pos:operate` | Sales recorded twice, to be returned |
+| GET | `/pos/offline-signing/terminal` | `pos:operate` | Where this device stands |
+| POST | `/pos/offline-signing/devices` | `pos:manage_shifts` | Ask for a device to be authorised |
+| POST | `/pos/offline-signing/kit` | `pos:operate` | The sealed key for an authorised device with a shift open |
+| GET/PUT | `/pos/offline-signing/policy` | `settings:edit_company` | What the company allows (step-up to change it) |
+| GET | `/pos/offline-signing/devices` | `settings:edit_company` | The devices and their state |
+| POST | `/pos/offline-signing/devices/:id/authorize` | `settings:edit_company` | Authorise it (step-up) |
+| POST | `/pos/offline-signing/devices/:id/revoke` | `settings:edit_company` | Refuse or withdraw it, with a reason |
+| POST | `/pos/offline-signing/devices/:id/retire-numbers` | `settings:edit_company` | Give up the numbers of one that can no longer sign |
 
 A cashier therefore needs nothing but `pos:*` (plus their own branches, `GET
 /organizations/branches/mine`) — no back-office catalogue or invoicing permission.

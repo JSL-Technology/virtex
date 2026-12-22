@@ -102,6 +102,16 @@ describe('InvoiceRendererService', () => {
     expect(html).not.toMatch(/\{\{[^}]*\}\}/);
   });
 
+  it('leaves the QR at least 22 mm of code and 3 mm clear on every side (Informe Técnico e-CF §18.2.3)', () => {
+    const template = fs.readFileSync(resolveDocumentTemplate(INVOICE_DOCUMENT_TEMPLATE), 'utf8');
+    const rules = /\.verification img \{([^}]*)\}/.exec(template)?.[1] ?? '';
+    const mm = (property: string) => Number(new RegExp(`(?:^|[ ;])${property}: ([\\d.]+)mm`).exec(rules)?.[1]);
+    expect(rules).toContain('box-sizing: content-box');
+    expect(mm('width')).toBeGreaterThanOrEqual(22);
+    expect(mm('height')).toBe(mm('width'));
+    expect(mm('padding')).toBeGreaterThanOrEqual(3);
+  });
+
   describe('audit 2026-12-13: what the printed representation must state', () => {
     it('A-01: a credit note prints the e-NCF it modifies, that document’s date and the reason', async () => {
       const renderer = new InvoiceRendererService(new I18nService(), noStorage);

@@ -11,6 +11,7 @@ import {
   ParseUUIDPipe,
   Headers,
 } from '@nestjs/common';
+import { DEFAULT_TERMINAL_ID } from '@virtex/shared/types';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
@@ -67,7 +68,7 @@ export class PosController {
   @Get('shifts/active')
   @HasPermission(PERMISSIONS.POS_VIEW)
   activeShift(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.pos.getActiveShift(user.organizationId, terminalId ?? 'main');
+    return this.pos.getActiveShift(user.organizationId, terminalId ?? DEFAULT_TERMINAL_ID);
   }
 
   @Post('shifts')
@@ -103,7 +104,7 @@ export class PosController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('deviceId', new ParseUUIDPipe({ optional: true })) deviceId?: string,
   ) {
-    return this.offlineNumbers.held(user.organizationId, terminalId ?? 'main', deviceId ?? null);
+    return this.offlineNumbers.held(user.organizationId, terminalId ?? DEFAULT_TERMINAL_ID, deviceId ?? null);
   }
 
   /**
@@ -132,7 +133,7 @@ export class PosController {
   @Get('offline-duplicates')
   @HasPermission(PERMISSIONS.POS_OPERATE)
   offlineDuplicates(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.offlineDocuments.duplicates(user.organizationId, terminalId ?? 'main');
+    return this.offlineDocuments.duplicates(user.organizationId, terminalId ?? DEFAULT_TERMINAL_ID);
   }
 
   /**

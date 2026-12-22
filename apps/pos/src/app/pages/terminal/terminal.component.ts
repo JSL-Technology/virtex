@@ -23,12 +23,13 @@ import {
   WifiOff,
   Store,
 } from 'lucide-angular';
+import { DEFAULT_TERMINAL_ID } from '@virtex/shared/types';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth.service';
 import { DocumentsService } from '../../core/documents.service';
 import { PosSale } from '../../core/pos-api.service';
-import { DEFAULT_TERMINAL_ID, TerminalConfigService } from '../../core/terminal-config.service';
+import { TerminalConfigService } from '../../core/terminal-config.service';
 import { OfflineTillStore } from '../../state/offline-till.store';
 import { TillStore } from '../../state/till.store';
 import { CatalogPanelComponent } from './components/catalog-panel.component';
