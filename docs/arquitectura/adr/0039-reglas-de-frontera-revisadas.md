@@ -1,6 +1,6 @@
 # ADR-0039 · Contextos y reglas de frontera revisados
 
-**Estado:** Aceptada · 2026-12-18 · la superficie pública (§2) y la última viñeta de §5, sobre reclavear, en [ADR-0044](0044-medicion-del-verificador-de-fronteras.md)
+**Estado:** Aceptada · 2026-12-18 · la superficie pública (§2) y la última viñeta de §5, sobre reclavear, en [ADR-0044](0044-medicion-del-verificador-de-fronteras.md); `folder-cycle`, `foreign-table-sql`, `oversized-file` y `platform-layer` (§3), en [ADR-0045](0045-ciclos-sql-ajeno-capas-y-tamano.md)
 **Decide:** dirección técnica ([ADR-0026](0026-delegacion-de-decisiones-tecnicas.md))
 **Relacionados:** [ADR-0003](0003-monolito-modular.md), [ADR-0008](0008-ddd-hexagonal-y-propiedad-de-datos.md), [ADR-0011](0011-infraestructura-celdas.md), [ADR-0015](0015-calidad-y-criterios-de-salida.md), [ADR-0025](0025-marco-de-producto-vertical.md), [ADR-0031](0031-division-del-dominio-de-monetizacion.md), [ADR-0033](0033-outbox-inbox-y-unidad-de-trabajo.md); [guía 16 §4.0, §4.15 y §5.9](../16-guia-de-modularizacion-y-buenas-practicas.md#415-reglas-de-frontera-revisadas) y [anexo 16-A](../16-anexo-inventario-completo.md)
 
@@ -214,7 +214,8 @@ carpeta.
     por contexto y carpeta, y la línea base reclaveada de 1.245 a 1.748 entradas con su correspondencia
     ([ADR-0044](0044-medicion-del-verificador-de-fronteras.md) §4). Una prueba exige que la tabla de
     [03 §1](../03-dominios-y-contextos.md) sea la de la configuración.
-- **Pendiente:** pasos 4 a 6 de §6.
+- **Pendiente:** pasos 4 a 6 de §6. El paso 4, con las reglas como las define
+  [ADR-0045](0045-ciclos-sql-ajeno-capas-y-tamano.md).
 
 ## Cómo se verifica
 

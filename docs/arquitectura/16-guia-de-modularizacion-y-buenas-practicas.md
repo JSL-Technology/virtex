@@ -242,8 +242,9 @@ estado en el código y cómo se verifica.
 | 0042 | Código por país solo en `markets` (§4.24) | Cierra la segunda ubicación del código por país. |
 | 0043 | Identidades externas (portal de clientes) (§4.19) | Separa un tipo de principal con riesgos propios. |
 | [0044](adr/0044-medicion-del-verificador-de-fronteras.md) | Medición del verificador de fronteras: superficie pública por carpeta, lectura con el compilador y reclaveado (§4.15). **Aceptado el 2026-12-22.** | Sin ella, medir por contexto borraría deuda real de la línea base y dejaría otra sin ver. |
+| [0045](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md) | Ciclos entre carpetas, SQL sobre tablas ajenas, capas de la plataforma y tamaño de archivo (§4.6, §4.14, §4.15). **Aceptado el 2026-12-22.** | Sin ella, los ciclos largos y el acceso a tablas ajenas por su nombre no se ven. |
 
-La numeración es orientativa; se asigna al crear cada ADR. Los ADR 0031 a 0044 forman un solo programa. También hay que actualizar
+La numeración es orientativa; se asigna al crear cada ADR. Los ADR 0031 a 0045 forman un solo programa. También hay que actualizar
 `03-dominios-y-contextos.md`, `04-integracion-interna.md` y `12-hoja-de-ruta.md`.
 
 ---
@@ -757,9 +758,9 @@ Quienes más importan `saas`: `payment` (18), `auth` (16), `ai` (11), `control-p
 6. `RoleEnum`, si lo necesita la configuración, se mueve a un contrato de plataforma.
 7. `i18n` lee el idioma del usuario de `CurrentPrincipal` (`security/principal`), no de un DTO de `auth`.
 8. `core/models/general-ledger.model.ts` pasa a Ledger y la carpeta `core` desaparece.
-9. Regla de capas **dentro** de la plataforma, para que no haya ciclos: `config` e `i18n` no dependen de
-   ninguna otra carpeta; `common` solo de ellas; `security` de las anteriores; `shared` de todas las
-   anteriores; `currencies` y `markets` solo de `common`, `config` e `i18n`. El verificador la comprueba.
+9. Regla de capas **dentro** de la plataforma, para que no haya ciclos. La tabla de las 20 carpetas está en
+   [ADR-0045 §2](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md), y el verificador la comprueba. `currencies` es
+   un módulo con API y tareas, no una capa de base: lo que baja a `common` es su catálogo de monedas.
 
 **Criterio de salida.** El ciclo `identidad ↔ plataforma` desaparece y la regla
 `forbidden-dependency|plataforma|*` llega a 0.
@@ -990,8 +991,9 @@ La lista completa por carpeta está en la sección A del anexo.
 - Un caso de uso por clase: `IssueInvoice`, `VoidInvoice`, `CreateCreditNote`, `PreviewInvoice`…
 - Lógica de negocio en el dominio (agregados, objetos de valor, políticas), no en el servicio de aplicación.
 - El servicio de aplicación orquesta: carga, invoca el dominio, persiste y publica.
-- Límite orientativo: ningún archivo de producción supera 600 líneas sin una justificación escrita. Se
-  mide en CI como aviso y después como error, con línea base que solo baja.
+- Límite: ningún archivo de producción supera 600 líneas sin una justificación escrita en su cabecera. CI lo
+  comprueba con una línea base por archivo que solo baja
+  ([ADR-0045 §4](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)).
 - En el frontend: componentes de presentación, stores por página y servicios de datos por recurso; los
   formularios grandes se dividen por sección.
 
@@ -1039,6 +1041,9 @@ vecinos de Ledger.
 Cómo se mide lo decide [ADR-0044](adr/0044-medicion-del-verificador-de-fronteras.md): qué publica cada
 carpeta, también las de la plataforma; la lectura con el compilador en lugar de expresiones regulares; qué es
 una transacción compartida; y la correspondencia que exige cambiar de medida.
+
+[ADR-0045](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md) define las cuatro reglas que faltaban: ciclos entre
+carpetas, capas de la plataforma, SQL sobre tablas ajenas y tamaño de archivo.
 
 **Hecho el 2026-12-22:** los problemas 1 y 3. El verificador mide por contexto con el grafo del ADR-0039 y lee
 con el compilador. La línea base pasó de 1.245 a 1.881 entradas sin que el código cambiara, con la
