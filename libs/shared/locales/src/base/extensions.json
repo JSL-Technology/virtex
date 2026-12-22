@@ -2,7 +2,7 @@
   "extensions.admit_and_register": {
     "es": "Admitir y registrar",
     "en": "Admit & register",
-    "pt": "Admitir e registar"
+    "pt": "Admitir e registrar"
   },
   "extensions.code_or_valid_pluginname_required": {
     "en": "Provide either the code or a valid extension name.",
@@ -176,7 +176,7 @@
   "extensions.register": {
     "es": "Registrar extensión",
     "en": "Register extension",
-    "pt": "Registar extensão"
+    "pt": "Registrar extensão"
   },
   "extensions.rejected_by_admission_policy": {
     "es": "La política de admisión rechazó la extensión ({{reason}}).",

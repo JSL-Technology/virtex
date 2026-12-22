@@ -497,12 +497,12 @@
   "common.save_changes": {
     "es": "Guardar cambios",
     "en": "Save changes",
-    "pt": "Guardar alterações"
+    "pt": "Salvar alterações"
   },
   "common.saving": {
     "es": "Guardando…",
     "en": "Saving…",
-    "pt": "A guardar…"
+    "pt": "Salvando…"
   },
   "common.skip_to_content": {
     "es": "Saltar al contenido principal",

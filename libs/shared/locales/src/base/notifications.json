@@ -72,7 +72,7 @@
   "notifications.ai.close_plan.title": {
     "es": "Plan de cierre listo",
     "en": "Close plan ready",
-    "pt": "Plano de fecho pronto"
+    "pt": "Plano de fechamento pronto"
   },
   "notifications.ai.manager_report.body": {
     "es": "Ya puedes leer el informe de {{month}}.",

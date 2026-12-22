@@ -117,10 +117,7 @@ export class ReturnsService {
     // social-security files name every employee and their salary. Held through the one matcher the
     // guard and the browser use, so `'*'` and `'payroll:*'` count as they do everywhere else.
     if (filing.permission && !hasPermission([...held], [filing.permission])) {
-      throw new ForbiddenError('compliance.return_needs_permission', {
-        code: filing.code,
-        permission: filing.permission,
-      });
+      throw new ForbiddenError('compliance.return_needs_permission', { filing: nameOf(filing) });
     }
 
     // An annual filing is asked for by the month its fiscal year closed, and covers the twelve
@@ -129,7 +126,7 @@ export class ReturnsService {
     const annual = filing.periodicity === 'ANNUAL';
     if (annual && !(filing.closingMonths ?? [12]).includes(period.month)) {
       throw new BadRequestError('compliance.return_closing_month_invalid', {
-        code: filing.code,
+        filing: nameOf(filing),
         months: (filing.closingMonths ?? [12]).join(', '),
       });
     }
@@ -160,7 +157,6 @@ export class ReturnsService {
         throw new UnprocessableEntityError(
           'compliance.return_dispensed_not_buildable',
           {
-            code: filing.code,
             dispensation: { messageKey: dispensation.messageKey, params: { ...dispensation.params } },
             reason: { messageKey: result.refusal.messageKey, params: { ...result.refusal.params } },
           },
@@ -218,7 +214,7 @@ export class ReturnsService {
       if (value === undefined || value === '') continue;
       const option = declared.get(name);
       if (!option) {
-        throw new BadRequestError('compliance.return_option_not_declared', { option: name, code: filing.code });
+        throw new BadRequestError('compliance.return_option_not_declared', { option: name, filing: nameOf(filing) });
       }
       // Refused by the name it has on the screen, not by the parameter's.
       const label = { messageKey: option.labelKey };
@@ -252,7 +248,7 @@ export class ReturnsService {
 
     for (const option of offered) {
       if (option.required && !checked[option.name]) {
-        throw new BadRequestError('compliance.return_option_required', { option: { messageKey: option.labelKey }, code: filing.code });
+        throw new BadRequestError('compliance.return_option_required', { option: { messageKey: option.labelKey }, filing: nameOf(filing) });
       }
     }
     return checked;
@@ -263,6 +259,11 @@ export class ReturnsService {
     if (!organization) throw new NotFoundError('compliance.organization_not_found');
     return organization;
   }
+}
+
+/** A filing by the name its card has on the screen: the message said «suir» for «SUIR · Autodeterminación TSS» (QA-23). */
+function nameOf(filing: MarketReturnFiling): { messageKey: string } {
+  return { messageKey: filing.labelKey };
 }
 
 /** The options a filing asks this company for. */

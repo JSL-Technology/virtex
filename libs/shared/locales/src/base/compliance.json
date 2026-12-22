@@ -45,9 +45,9 @@
     "pt": "O mês deve estar entre 1 e 12."
   },
   "compliance.no_active_ncf_sequence_type_type": {
-    "es": "No hay una secuencia de NCF activa para el tipo {{type}}. Registra el rango autorizado por la DGII en Ajustes › Comprobantes fiscales antes de emitir este comprobante.",
-    "en": "There is no active NCF sequence for type {{type}}. Register the range authorised by the DGII under Settings › Fiscal documents before issuing this document.",
-    "pt": "Não há uma sequência de NCF ativa para o tipo {{type}}. Registe o intervalo autorizado pela DGII em Definições → Faturação Eletrónica antes de emitir este documento."
+    "es": "No hay una secuencia de NCF activa para el tipo {{type}}. Registra el rango autorizado por la DGII en Configuración › Comprobantes fiscales antes de emitir este comprobante.",
+    "en": "There is no active NCF sequence for type {{type}}. Register the range authorized by the DGII under Settings › Fiscal documents before issuing this document.",
+    "pt": "Não há uma sequência de NCF ativa para o tipo {{type}}. Registre o intervalo autorizado pela DGII em Configurações › Comprovantes fiscais antes de emitir este documento."
   },
   "compliance.organization_has_no_default_ledger": {
     "es": "La organización no tiene libro contable por defecto.",
@@ -140,9 +140,9 @@
     "pt": "{{count}} comprovante(s) têm linhas tributadas a uma alíquota que o IT-1 não tem (18 %, 16 %, 9 % ou 8 %): {{documents}}. Corrija a alíquota antes de preparar o IT-1."
   },
   "compliance.return_closing_month_invalid": {
-    "es": "La declaración «{{code}}» es anual y se pide por el mes de cierre del año fiscal: {{months}}.",
-    "en": "The «{{code}}» return is annual and is requested by the month the fiscal year closes: {{months}}.",
-    "pt": "A declaração «{{code}}» é anual e é pedida pelo mês de encerramento do ano fiscal: {{months}}."
+    "es": "La declaración «{{filing}}» es anual y se pide por el mes de cierre del año fiscal: {{months}}.",
+    "en": "The «{{filing}}» return is annual and is requested by the month the fiscal year closes: {{months}}.",
+    "pt": "A declaração «{{filing}}» é anual e é pedida pelo mês de encerramento do ano fiscal: {{months}}."
   },
   "compliance.return_dispensed_not_buildable": {
     "es": "{{dispensation}} Para generarlo y revisarlo, primero corrige esto: {{reason}}",
@@ -150,9 +150,9 @@
     "pt": "{{dispensation}} Para gerá-lo e revisá-lo, primeiro corrija isto: {{reason}}"
   },
   "compliance.return_needs_permission": {
-    "es": "La declaración «{{code}}» lleva datos que tu usuario no tiene permiso de ver ({{permission}}).",
-    "en": "The «{{code}}» return carries data your user is not allowed to see ({{permission}}).",
-    "pt": "A declaração «{{code}}» leva dados que seu usuário não tem permissão para ver ({{permission}})."
+    "es": "«{{filing}}» lleva datos que tu usuario no tiene permiso de ver. Pídele ese permiso a un administrador.",
+    "en": "«{{filing}}» carries data your user is not allowed to see. Ask an administrator for that right.",
+    "pt": "«{{filing}}» leva dados que seu usuário não tem permissão para ver. Peça essa permissão a um administrador."
   },
   "compliance.return_not_filed_in_this_market": {
     "es": "La declaración «{{code}}» no se presenta en {{country}}.",
@@ -170,9 +170,9 @@
     "pt": "O dado «{{option}}» deve ser uma data (AAAA-MM-DD); foi recebido «{{value}}»."
   },
   "compliance.return_option_not_declared": {
-    "es": "La declaración «{{code}}» no admite el dato «{{option}}».",
-    "en": "The «{{code}}» return takes no «{{option}}».",
-    "pt": "A declaração «{{code}}» não aceita o dado «{{option}}»."
+    "es": "La declaración «{{filing}}» no admite el dato «{{option}}».",
+    "en": "The «{{filing}}» return takes no «{{option}}».",
+    "pt": "A declaração «{{filing}}» não aceita o dado «{{option}}»."
   },
   "compliance.return_option_percent_expected": {
     "es": "El dato «{{option}}» debe ser un porcentaje de 0 a 100, con punto decimal y a lo sumo cuatro decimales (por ejemplo, 6.19); se recibió «{{value}}».",
@@ -180,9 +180,9 @@
     "pt": "O dado «{{option}}» deve ser uma porcentagem de 0 a 100, com ponto decimal e no máximo quatro casas decimais (por exemplo, 6.19); foi recebido «{{value}}»."
   },
   "compliance.return_option_required": {
-    "es": "La declaración «{{code}}» necesita el dato «{{option}}».",
-    "en": "The «{{code}}» return needs «{{option}}».",
-    "pt": "A declaração «{{code}}» precisa do dado «{{option}}»."
+    "es": "La declaración «{{filing}}» necesita el dato «{{option}}».",
+    "en": "The «{{filing}}» return needs «{{option}}».",
+    "pt": "A declaração «{{filing}}» precisa do dado «{{option}}»."
   },
   "compliance.return_option_value_not_allowed": {
     "es": "El dato «{{option}}» no admite el valor «{{value}}»; los valores posibles son {{values}}.",

@@ -173,7 +173,7 @@
                     [attr.aria-invalid]="!!errorForFiscalField(field.key)">
               <option value="">{{ 'register.select' | translate }}</option>
               <option *ngFor="let option of optionsFor(field)" [value]="option.code">
-                {{ option.code }} — {{ option.label }}
+                {{ option.code | vxOptionCode: field }}{{ option.label }}
               </option>
             </select>
             <select *ngIf="field.multiple" [id]="'fiscal-' + field.key"
@@ -181,7 +181,7 @@
                     [class.error]="!!errorForFiscalField(field.key)"
                     [attr.aria-invalid]="!!errorForFiscalField(field.key)">
               <option *ngFor="let option of optionsFor(field)" [value]="option.code">
-                {{ option.code }} — {{ option.label }}
+                {{ option.code | vxOptionCode: field }}{{ option.label }}
               </option>
             </select>
             <div class="select-chevron" *ngIf="!field.multiple">

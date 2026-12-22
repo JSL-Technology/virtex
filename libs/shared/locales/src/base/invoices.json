@@ -95,9 +95,9 @@
     "pt": "Escolha o motivo da anulação da lista da autoridade."
   },
   "invoices.cost_accounts_not_configured": {
-    "es": "No se puede emitir {{invoice}}: la empresa no tiene configuradas las cuentas de inventario y de costo de ventas. Configúralas en Ajustes › Cuentas predeterminadas; sin ellas, la salida de mercancía no tendría su asiento.",
+    "es": "No se puede emitir {{invoice}}: la empresa no tiene configuradas las cuentas de inventario y de costo de ventas. Configúralas en Configuración › Cuentas predeterminadas; sin ellas, la salida de mercancía no tendría su asiento.",
     "en": "{{invoice}} cannot be issued: the company has no inventory and cost-of-sales accounts configured. Set them in Settings › Default accounts; without them the goods leaving stock would have no entry.",
-    "pt": "Não é possível emitir {{invoice}}: a empresa não tem configuradas as contas de estoque e de custo das vendas. Configure-as em Ajustes › Contas padrão; sem elas, a saída de mercadoria não teria o seu lançamento."
+    "pt": "Não é possível emitir {{invoice}}: a empresa não tem configuradas as contas de estoque e de custo das vendas. Configure-as em Configurações › Contas predefinidas; sem elas, a saída de mercadoria não teria o seu lançamento."
   },
   "invoices.credit_exceeds_remaining": {
     "es": "No se puede acreditar {{quantity}} de «{{description}}»: quedan {{available}} por acreditar de {{invoiced}} facturadas.",
@@ -733,9 +733,9 @@
     "pt": "É reenviado automaticamente; a próxima tentativa é em {{when}}. O motivo está no aviso abaixo."
   },
   "invoices.detail.regime.hint.not_configured": {
-    "es": "Revisa el certificado y la transmisión en Ajustes › Facturación electrónica; al guardarlos se reintenta solo.",
-    "en": "Check the certificate and transmission in Settings › E-invoicing; it is retried as soon as they are saved.",
-    "pt": "Verifique o certificado e a transmissão em Ajustes › Faturação eletrónica; é reenviado assim que forem guardados."
+    "es": "Revisa el certificado y la transmisión en Configuración › Facturación electrónica; al guardarlos se reintenta solo.",
+    "en": "Check the certificate and transmission in Settings › Electronic invoicing; it is retried as soon as they are saved.",
+    "pt": "Verifique o certificado e a transmissão em Configurações › Faturamento eletrônico; é reenviado assim que forem salvos."
   },
   "invoices.detail.regime.hint.pending": {
     "es": "Se enviará en unos instantes.",
@@ -800,7 +800,7 @@
   "invoices.detail.regime.title": {
     "es": "Documento electrónico ({{regime}})",
     "en": "Electronic document ({{regime}})",
-    "pt": "Documento eletrónico ({{regime}})"
+    "pt": "Documento eletrônico ({{regime}})"
   },
   "invoices.detail.regime.tracking": {
     "es": "Identificador de la autoridad",
@@ -970,7 +970,7 @@
   "invoices.detail.unreceived.reissued": {
     "es": "Comprobante {{number}} corregido: se envía a la autoridad.",
     "en": "Document {{number}} corrected: it is being sent to the authority.",
-    "pt": "Comprovante {{number}} corrigido: está a ser enviado à autoridade."
+    "pt": "Comprovante {{number}} corrigido: está sendo enviado à autoridade."
   },
   "invoices.detail.unreceived.withdraw": {
     "es": "Retirar sin enviar",
@@ -1114,7 +1114,7 @@
     "pt": "O tipo de comprovante só pode conter letras e números."
   },
   "invoices.document_type_not_allowed_by_emission_mode": {
-    "es": "Tu empresa no emite comprobantes {{type}}: revisa la modalidad de emisión en Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país.",
+    "es": "Tu empresa no emite comprobantes {{type}}: revisa la modalidad de emisión en Configuración › Comprobantes fiscales o Facturación electrónica, según tu país.",
     "en": "Your company does not issue {{type}} documents: check the emission mode in Settings › Fiscal documents or Electronic invoicing, depending on your country.",
     "pt": "Sua empresa não emite comprovantes {{type}}: verifique a modalidade de emissão em Configurações › Comprovantes fiscais ou Faturamento eletrônico, conforme o seu país."
   },
@@ -1134,9 +1134,9 @@
     "pt": "O tipo de documento {{type}} não corresponde a um documento de venda."
   },
   "invoices.document_type_undetermined": {
-    "es": "No se puede determinar el tipo de comprobante: falta un dato fiscal de la empresa que {{authority}} exige (por ejemplo, su condición frente al impuesto). Complétalo en Ajustes › Empresa.",
-    "en": "The document type cannot be determined: the company is missing a fiscal detail {{authority}} requires (for instance, its tax condition). Complete it in Settings › Company.",
-    "pt": "Não é possível determinar o tipo de documento: falta um dado fiscal da empresa que {{authority}} exige (por exemplo, sua condição perante o imposto). Complete-o em Configurações › Empresa."
+    "es": "No se puede determinar el tipo de comprobante: falta un dato fiscal de la empresa que {{authority}} exige (por ejemplo, su condición frente al impuesto). Complétalo en Configuración › Perfil de la empresa.",
+    "en": "The document type cannot be determined: the company is missing a fiscal detail {{authority}} requires (for instance, its tax condition). Complete it in Settings › Company profile.",
+    "pt": "Não é possível determinar o tipo de documento: falta um dado fiscal da empresa que {{authority}} exige (por exemplo, sua condição perante o imposto). Complete-o em Configurações › Perfil da empresa."
   },
   "invoices.draft_cannot_be_debited": {
     "es": "Un borrador no admite nota de débito: edítalo directamente.",
@@ -1497,18 +1497,18 @@
     "pt": "o livro contábil padrão"
   },
   "invoices.gaps.fiscal_sequence": {
-    "es": "un rango de numeración fiscal vigente autorizado por la autoridad tributaria (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
-    "en": "a current fiscal numbering range authorised by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
+    "es": "un rango de numeración fiscal vigente autorizado por la autoridad tributaria (Configuración › Comprobantes fiscales o Facturación electrónica, según tu país)",
+    "en": "a current fiscal numbering range authorized by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
     "pt": "uma faixa de numeração fiscal vigente autorizada pela autoridade tributária (Configurações › Comprovantes fiscais ou Faturamento eletrônico, conforme o seu país)"
   },
   "invoices.gaps.fiscal_sequence_electronic": {
-    "es": "un rango de numeración electrónica vigente autorizado por la autoridad tributaria (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
-    "en": "a current electronic numbering range authorised by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
+    "es": "un rango de numeración electrónica vigente autorizado por la autoridad tributaria (Configuración › Comprobantes fiscales o Facturación electrónica, según tu país)",
+    "en": "a current electronic numbering range authorized by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
     "pt": "uma faixa de numeração eletrônica vigente autorizada pela autoridade tributária (Configurações › Comprovantes fiscais ou Faturamento eletrônico, conforme o seu país)"
   },
   "invoices.gaps.fiscal_sequence_traditional": {
-    "es": "un rango de numeración tradicional (impresa) vigente autorizado por la autoridad tributaria (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
-    "en": "a current traditional (printed) numbering range authorised by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
+    "es": "un rango de numeración tradicional (impresa) vigente autorizado por la autoridad tributaria (Configuración › Comprobantes fiscales o Facturación electrónica, según tu país)",
+    "en": "a current traditional (printed) numbering range authorized by the tax authority (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
     "pt": "uma faixa de numeração tradicional (impressa) vigente autorizada pela autoridade tributária (Configurações › Comprovantes fiscais ou Faturamento eletrônico, conforme o seu país)"
   },
   "invoices.gaps.fiscal_year": {
@@ -1528,7 +1528,7 @@
   },
   "invoices.gaps.issuer_tax_id": {
     "en": "your company’s tax id (Settings › Company profile)",
-    "es": "la identificación fiscal de tu empresa (Ajustes › Perfil de la empresa)",
+    "es": "la identificación fiscal de tu empresa (Configuración › Perfil de la empresa)",
     "pt": "a identificação fiscal da sua empresa (Configurações › Perfil da empresa)"
   },
   "invoices.gaps.open_period": {
@@ -1567,9 +1567,9 @@
     "pt": "a conta de taxa de serviço a pagar"
   },
   "invoices.gaps.signing_certificate": {
-    "es": "un certificado digital vigente para firmar comprobantes electrónicos (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
+    "es": "un certificado digital vigente para firmar comprobantes electrónicos (Configuración › Comprobantes fiscales o Facturación electrónica, según tu país)",
     "en": "a valid digital certificate to sign electronic documents (Settings › Fiscal documents or Electronic invoicing, depending on your country)",
-    "pt": "um certificado digital válido para assinar comprovativos eletrónicos (Definições › Faturação eletrónica)"
+    "pt": "um certificado digital válido para assinar comprovantes eletrônicos (Configurações › Comprovantes fiscais ou Faturamento eletrônico, conforme o seu país)"
   },
   "invoices.gaps.tax_withheld_account": {
     "es": "la cuenta de retenciones recibidas (impuesto retenido por el cliente)",
@@ -1741,12 +1741,12 @@
   },
   "invoices.issuer_tax_id_required": {
     "en": "A fiscal document cannot be issued without your company’s tax id: the document and the tax returns require it. Record it in Settings › Company profile.",
-    "es": "No se puede emitir un comprobante fiscal sin la identificación fiscal de tu empresa: el documento y las declaraciones la exigen. Regístrala en Ajustes › Perfil de la empresa.",
+    "es": "No se puede emitir un comprobante fiscal sin la identificación fiscal de tu empresa: el documento y las declaraciones la exigen. Regístrala en Configuración › Perfil de la empresa.",
     "pt": "Não é possível emitir um comprovante fiscal sem a identificação fiscal da sua empresa. Registre-a em Configurações › Perfil da empresa."
   },
   "invoices.issuing_point_missing": {
-    "es": "{{authority}} numera por establecimiento y punto de emisión, y no están indicados. Configúralos en la sucursal o en Ajustes › Facturación electrónica.",
-    "en": "{{authority}} numbers by establishment and emission point, and they are not set. Configure them on the branch or in Settings › E-invoicing.",
+    "es": "{{authority}} numera por establecimiento y punto de emisión, y no están indicados. Configúralos en la sucursal o en Configuración › Facturación electrónica.",
+    "en": "{{authority}} numbers by establishment and emission point, and they are not set. Configure them on the branch or in Settings › Electronic invoicing.",
     "pt": "{{authority}} numera por estabelecimento e ponto de emissão, e eles não estão informados. Configure-os na filial ou em Configurações › Faturamento eletrônico."
   },
   "invoices.label_must_expressed_fraction_between": {
@@ -2154,7 +2154,7 @@
   },
   "invoices.new.market_has_no_electronic_invoicing_regime": {
     "es": "En este mercado todavía no emitimos comprobantes ante la autoridad tributaria: el documento se numera internamente y se contabiliza, pero no se sella. Si la ley de tu país lo exige, emite el comprobante con tu proveedor autorizado (verificar con contador local).",
-    "en": "In this market we do not issue fiscal documents with the tax authority yet: the document is numbered internally and posted, but not stamped. If your country’s law requires one, issue it through your authorised provider (check with a local accountant).",
+    "en": "In this market we do not issue fiscal documents with the tax authority yet: the document is numbered internally and posted, but not stamped. If your country’s law requires one, issue it through your authorized provider (check with a local accountant).",
     "pt": "Neste mercado ainda não emitimos documentos fiscais perante a autoridade tributária: o documento é numerado internamente e contabilizado, mas não é autorizado. Se a lei do seu país o exigir, emita-o pelo seu fornecedor autorizado (confirmar com um contabilista local)."
   },
   "invoices.new.net_receivable": {
@@ -2360,14 +2360,14 @@
     "pt": "Não há conta de retenções recebidas configurada e o documento aplica retenção."
   },
   "invoices.no_journal_code_organization_create_under": {
-    "es": "No existe el diario \"{{code}}\" para esta organización. Créalo en Ajustes → Contabilidad.",
-    "en": "There is no journal \"{{code}}\" for this organization. Create it under Settings → Accounting.",
-    "pt": "Não existe o diário \"{{code}}\" para esta organização. Crie-o em Configurações → Contabilidade."
+    "es": "No existe el diario \"{{code}}\" para esta organización. Créalo en Contabilidad › Diarios.",
+    "en": "There is no journal \"{{code}}\" for this organization. Create it under Accounting › Journals.",
+    "pt": "Não existe o diário \"{{code}}\" para esta organização. Crie-o em Contabilidade › Diários."
   },
   "invoices.no_tax_rate_in_force_on_date": {
-    "es": "No hay ninguna tasa de impuesto registrada para {{countryCode}} en la fecha {{date}}. Registra la tasa vigente en esa fecha en Ajustes › Impuestos, indicando desde cuándo aplica.",
-    "en": "No tax rate is recorded for {{countryCode}} on {{date}}. Record the rate in force on that date in Settings › Taxes, stating when it applies from.",
-    "pt": "Não há nenhuma taxa de imposto registada para {{countryCode}} na data {{date}}. Registe a taxa vigente nessa data em Configurações › Impostos, indicando desde quando se aplica."
+    "es": "No hay ninguna tasa de impuesto registrada para {{countryCode}} en la fecha {{date}}. Registra la tasa vigente en esa fecha en Contabilidad › Impuestos, indicando desde cuándo aplica.",
+    "en": "No tax rate is recorded for {{countryCode}} on {{date}}. Record the rate in force on that date in Accounting › Taxes, stating when it applies from.",
+    "pt": "Não há nenhuma taxa de imposto registrada para {{countryCode}} na data {{date}}. Registre a taxa vigente nessa data em Contabilidade › Impostos, indicando desde quando se aplica."
   },
   "invoices.only_draft_can_edited_issued_document": {
     "es": "Solo se puede modificar un borrador. Un comprobante emitido se corrige con una nota de crédito.",
@@ -2390,19 +2390,19 @@
     "pt": "Somente uma fatura pode receber nota de crédito."
   },
   "invoices.organization_accounting_setup_incomplete_accounts_receivable": {
-    "es": "La configuración contable de la organización está incompleta: se requieren las cuentas de Cuentas por Cobrar, Ingresos por Ventas e Impuesto sobre Ventas por Pagar. Revísalas en Ajustes → Contabilidad.",
-    "en": "The organization's accounting setup is incomplete: the Accounts Receivable, Sales Revenue and Sales Tax Payable accounts are required. Review them in Settings → Accounting.",
-    "pt": "A configuração contábil da organização está incompleta: são necessárias as contas de Contas a Receber, Receita de Vendas e Imposto sobre Vendas a Pagar. Revise em Configurações → Contabilidade."
+    "es": "La configuración contable de la organización está incompleta: se requieren las cuentas de Cuentas por Cobrar, Ingresos por Ventas e Impuesto sobre Ventas por Pagar. Revísalas en Configuración › Cuentas predeterminadas.",
+    "en": "The organization's accounting setup is incomplete: the Accounts Receivable, Sales Revenue and Sales Tax Payable accounts are required. Review them in Settings › Default accounts.",
+    "pt": "A configuração contábil da organização está incompleta: são necessárias as contas de Contas a Receber, Receita de Vendas e Imposto sobre Vendas a Pagar. Revise-as em Configurações › Contas predefinidas."
   },
   "invoices.organization_cannot_invoice_yet": {
-    "es": "La organización todavía no puede facturar. Falta: {{missing}}. Complétalo en Ajustes → Contabilidad.",
-    "en": "The organization cannot invoice yet. Missing: {{missing}}. Complete it under Settings → Accounting.",
-    "pt": "A organização ainda não pode faturar. Falta: {{missing}}. Complete em Configurações → Contabilidade."
+    "es": "La organización todavía no puede facturar. Falta: {{missing}}. Las cuentas se eligen en Configuración › Cuentas predeterminadas.",
+    "en": "The organization cannot invoice yet. Missing: {{missing}}. The accounts are chosen in Settings › Default accounts.",
+    "pt": "A organização ainda não pode faturar. Falta: {{missing}}. As contas são escolhidas em Configurações › Contas predefinidas."
   },
   "invoices.organization_has_no_default_ledger_create": {
-    "es": "La organización no tiene un libro contable por defecto. Créalo en Ajustes → Contabilidad.",
-    "en": "The organization has no default ledger. Create one under Settings → Accounting.",
-    "pt": "A organização não tem um livro contábil padrão. Crie um em Configurações → Contabilidade."
+    "es": "La organización no tiene un libro contable por defecto. Créalo en Contabilidad › Libros contables.",
+    "en": "The organization has no default ledger. Create one under Accounting › Ledgers.",
+    "pt": "A organização não tem um livro contábil padrão. Crie um em Contabilidade › Livros contábeis."
   },
   "invoices.organization_not_found": {
     "es": "Organización no encontrada.",
@@ -2490,12 +2490,12 @@
     "pt": "Produto{{p1}} não encontrado{{p2}} no catálogo: {{p3}}."
   },
   "invoices.rejection.annul_has_collections": {
-    "es": "El documento tiene cobros registrados. Anule los cobros antes de anularlo, o reemítalo corregido.",
+    "es": "El documento tiene cobros registrados. Anula los cobros antes de anularlo, o reemítelo corregido.",
     "en": "The document has collections recorded. Void them before annulling it, or reissue it corrected.",
     "pt": "O documento tem recebimentos registrados. Anule-os antes de anulá-lo, ou reemita-o corrigido."
   },
   "invoices.rejection.annul_has_notes": {
-    "es": "El documento tiene notas que lo modifican. Anúlelas primero, o reemítalo corregido.",
+    "es": "El documento tiene notas que lo modifican. Anúlalas primero, o reemítelo corregido.",
     "en": "The document has notes modifying it. Annul them first, or reissue it corrected.",
     "pt": "O documento tem notas que o modificam. Anule-as primeiro, ou reemita-o corrigido."
   },
@@ -2590,9 +2590,9 @@
     "pt": "A alíquota {{rate}} não é válida para {{countryCode}}. Alíquotas permitidas: {{allowed}}."
   },
   "invoices.transmission_not_configured": {
-    "es": "Configura la transmisión a la autoridad fiscal ({{country}}) en Ajustes › Facturación electrónica antes de emitir un documento electrónico: sin ella el número se gastaría en un documento que la autoridad nunca recibiría.",
-    "en": "Set up transmission to the tax authority ({{country}}) in Settings › E-invoicing before issuing an electronic document: without it the number would be spent on a document the authority never receives.",
-    "pt": "Configure a transmissão à autoridade fiscal ({{country}}) em Ajustes › Faturação eletrónica antes de emitir um documento eletrónico: sem ela o número seria gasto num documento que a autoridade nunca receberia."
+    "es": "Configura la transmisión a la autoridad fiscal ({{country}}) en Configuración › Facturación electrónica antes de emitir un documento electrónico: sin ella el número se gastaría en un documento que la autoridad nunca recibiría.",
+    "en": "Set up transmission to the tax authority ({{country}}) in Settings › Electronic invoicing before issuing an electronic document: without it the number would be spent on a document the authority never receives.",
+    "pt": "Configure a transmissão à autoridade fiscal ({{country}}) em Configurações › Faturamento eletrônico antes de emitir um documento eletrônico: sem ela o número seria gasto num documento que a autoridade nunca receberia."
   },
   "invoices.type_blocked.no_certificate": {
     "es": "falta el certificado digital",
@@ -2640,7 +2640,7 @@
     "pt": "Você pediu o tipo {{requested}} e este documento corresponde ao tipo {{resolved}}. O tipo é determinado pelo documento, não pela solicitação."
   },
   "invoices.document_fiscal_attributes_missing": {
-    "es": "{{authority}} pide en cada comprobante estos datos y la empresa no los tiene definidos: {{fields}}. Defínelos en Ajustes › Perfil de la empresa › Datos fiscales, o indícalos en el documento.",
+    "es": "{{authority}} pide en cada comprobante estos datos y la empresa no los tiene definidos: {{fields}}. Defínelos en Configuración › Perfil de la empresa › Datos fiscales, o indícalos en el documento.",
     "en": "{{authority}} asks for these details on every document and the company has not set them: {{fields}}. Set them in Settings › Company profile › Tax details, or state them on the document.",
     "pt": "{{authority}} pede estes dados em cada comprovante e a empresa não os definiu: {{fields}}. Defina-os em Configurações › Perfil da empresa › Dados fiscais, ou informe-os no documento."
   },
@@ -2650,7 +2650,7 @@
     "pt": "{{authority}} não aceita estes dados do documento: {{fields}}. Escolha um valor do seu catálogo."
   },
   "invoices.gaps.document_fiscal_attributes": {
-    "es": "los datos fiscales que la autoridad pide en cada comprobante (Ajustes › Perfil de la empresa › Datos fiscales)",
+    "es": "los datos fiscales que la autoridad pide en cada comprobante (Configuración › Perfil de la empresa › Datos fiscales)",
     "en": "the tax details the authority asks for on every document (Settings › Company profile › Tax details)",
     "pt": "os dados fiscais que a autoridade pede em cada comprovante (Configurações › Perfil da empresa › Dados fiscais)"
   },
@@ -2695,9 +2695,9 @@
     "pt": "Uma entrega gratuita não admite nota de débito: ninguém deve nada. Se o valor ficou baixo, credite-a e emita-a novamente."
   },
   "invoices.gratuitous.no_giveaway_account": {
-    "es": "Configura la cuenta de obsequios y muestras entregados en Ajustes › Finanzas antes de emitir una entrega gratuita.",
-    "en": "Set up the gifts and samples account in Settings › Finance before issuing a free-of-charge delivery.",
-    "pt": "Configure a conta de brindes e amostras em Configurações › Finanças antes de emitir uma entrega gratuita."
+    "es": "Configura la cuenta de obsequios y muestras entregados en Configuración › Cuentas predeterminadas antes de emitir una entrega gratuita.",
+    "en": "Set up the gifts and samples account in Settings › Default accounts before issuing a free-of-charge delivery.",
+    "pt": "Configure a conta de brindes e amostras em Configurações › Contas predefinidas antes de emitir uma entrega gratuita."
   },
   "invoices.new.gratuitous": {
     "es": "Entrega gratuita (muestra u obsequio)",
@@ -2710,9 +2710,9 @@
     "pt": "Informe o valor dos bens: sua empresa assume o imposto sobre esse valor e o cliente não deve nada."
   },
   "invoices.new.gratuitous_account_missing": {
-    "es": "Antes de emitirla, configura la cuenta de obsequios y muestras en Ajustes › Finanzas.",
-    "en": "Before issuing it, set up the gifts and samples account in Settings › Finance.",
-    "pt": "Antes de emiti-la, configure a conta de brindes e amostras em Configurações › Finanças."
+    "es": "Antes de emitirla, configura la cuenta de obsequios y muestras en Configuración › Cuentas predeterminadas.",
+    "en": "Before issuing it, set up the gifts and samples account in Settings › Default accounts.",
+    "pt": "Antes de emiti-la, configure a conta de brindes e amostras em Configurações › Contas predefinidas."
   },
   "invoices.detail.gratuitous": {
     "es": "Entrega gratuita",
@@ -2745,9 +2745,9 @@
     "pt": "Não cumpre as regras de {{authority}}, por isso não foi enviado e não é reenviado sozinho: cada tentativa falharia igual. Corrija-o e reenvie-o, ou retire-o sem enviá-lo."
   },
   "invoices.detail.regime.hint.review": {
-    "es": "Ya no se reintenta solo: una persona tiene que revisarlo. El motivo está en el aviso de abajo; cuando lo resuelvas, vuelve a intentarlo desde aquí o desde Ajustes › Comprobantes fiscales.",
+    "es": "Ya no se reintenta solo: una persona tiene que revisarlo. El motivo está en el aviso de abajo; cuando lo resuelvas, vuelve a intentarlo desde aquí o desde Configuración › Comprobantes fiscales.",
     "en": "It is no longer retried on its own: a person has to review it. The reason is in the notice below; once you have resolved it, try again from here or from Settings › Fiscal documents.",
-    "pt": "Já não é reenviado automaticamente: uma pessoa tem de o rever. O motivo está no aviso abaixo; quando o resolveres, tenta de novo a partir daqui ou de Ajustes › Comprovantes fiscais."
+    "pt": "Já não é reenviado automaticamente: uma pessoa precisa revisá-lo. O motivo está no aviso abaixo; quando o resolver, tente de novo aqui ou em Configurações › Comprovantes fiscais."
   },
   "invoices.detail.reconcile.ask_again": {
     "es": "Consultar de nuevo a {{authority}}",

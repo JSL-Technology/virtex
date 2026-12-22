@@ -45,6 +45,7 @@ export const TAX_REGIME_FIELD: FiscalFieldSpec = {
   // Absent is the ordinary regime: the one everybody is under unless the DGII granted another.
   required: false,
   type: 'select',
+  hideCodes: true,
   options: [
     { code: 'ORDINARIO', label: 'Régimen ordinario', labelKey: 'fiscal.do.tax_regime.ordinary' },
     { code: 'RST_INGRESOS', label: 'RST por ingresos', labelKey: 'fiscal.do.tax_regime.rst_income' },

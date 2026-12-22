@@ -24,6 +24,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { DocumentShellComponent, DocumentTone } from '../../../shared/components/gestures';
+import { VxOptionCodePipe } from '../../../shared/components/fiscal-fields';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { refreshWhenStale } from '../../../core/data/data-version.service';
@@ -50,7 +51,7 @@ import { roundTyped } from '@virtex/shared/money';
 @Component({
   selector: 'app-vendor-bill-detail-page',
   standalone: true,
-  imports: [SelfIssuedDocumentComponent, AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
+  imports: [SelfIssuedDocumentComponent, AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective, VxOptionCodePipe],
   templateUrl: './detail.page.html',
   styleUrls: ['./detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -143,6 +144,7 @@ export class VendorBillDetailPage implements OnInit {
         label: field.label,
         required: field.required,
         code,
+        hideCodes: field.hideCodes,
         optionLabelKey: option?.labelKey ?? null,
         optionLabel: option?.label ?? code,
       };

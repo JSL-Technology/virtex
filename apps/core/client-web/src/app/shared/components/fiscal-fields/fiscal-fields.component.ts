@@ -4,6 +4,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
 import { fiscalOptionsFor } from './fiscal-field-controls';
+import { VxOptionCodePipe } from './option-code.pipe';
 
 /**
  * The inputs for a market's fiscal fields, drawn from what the server publishes
@@ -21,7 +22,7 @@ import { fiscalOptionsFor } from './fiscal-field-controls';
 @Component({
   selector: 'vx-fiscal-fields',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, ...VX_FORM_A11Y],
+  imports: [ReactiveFormsModule, TranslateModule, VxOptionCodePipe, ...VX_FORM_A11Y],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fiscal-fields" [formGroup]="group()">
@@ -35,14 +36,14 @@ import { fiscalOptionsFor } from './fiscal-field-controls';
                     [attr.aria-describedby]="idPrefix() + field.key + '-hint'">
               <option value="">{{ emptyOption() | translate }}{{ defaultOf(field) }}</option>
               @for (option of options(field); track option.code) {
-                <option [value]="option.code">{{ option.code }} — {{ option.label }}</option>
+                <option [value]="option.code">{{ option.code | vxOptionCode: field }}{{ option.label }}</option>
               }
             </select>
           } @else if (field.type === 'select') {
             <select [id]="idPrefix() + field.key" [formControlName]="field.key" multiple [attr.size]="5"
                     [attr.aria-describedby]="idPrefix() + field.key + '-hint'">
               @for (option of options(field); track option.code) {
-                <option [value]="option.code">{{ option.code }} — {{ option.label }}</option>
+                <option [value]="option.code">{{ option.code | vxOptionCode: field }}{{ option.label }}</option>
               }
             </select>
           } @else {
@@ -91,7 +92,7 @@ export class VxFiscalFieldsComponent {
     const code = this.defaults()[field.key];
     if (!code) return '';
     const option = (field.options ?? []).find((candidate) => candidate.code === code);
-    return ` (${option ? `${option.code} — ${option.label}` : code})`;
+    return ` (${option ? `${new VxOptionCodePipe().transform(option.code, field)}${option.label}` : code})`;
   }
 
   protected invalid(key: string): boolean {

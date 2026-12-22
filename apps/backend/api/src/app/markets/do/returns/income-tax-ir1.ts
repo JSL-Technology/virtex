@@ -107,7 +107,7 @@ export const incomeTaxIr1: MarketReturnFiling = {
     for (const option of AMOUNT_OPTIONS) {
       const value = amountOption(options[option.name]);
       if (value === null) {
-        return { refusal: { messageKey: 'compliance.do.advance_amount_invalid', params: { option: option.name } } };
+        return { refusal: { messageKey: 'compliance.do.advance_amount_invalid', params: { option: { messageKey: option.labelKey } } } };
       }
       stated[option.name] = value;
     }

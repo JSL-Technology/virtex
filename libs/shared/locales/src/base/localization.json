@@ -205,9 +205,9 @@
     "pt": "Essa jurisdição não existe."
   },
   "localization.no_jurisdictions_registered_country_code_so": {
-    "es": "No hay jurisdicciones registradas para {{countryCode}}, así que no se cobra impuesto. Regístralas en Ajustes → Impuestos si tienes obligación de recaudar.",
-    "en": "No jurisdictions are registered for {{countryCode}}, so no tax is charged. Register them under Settings → Taxes if you are required to collect.",
-    "pt": "Não há jurisdições registradas para {{countryCode}}, então nenhum imposto é cobrado. Cadastre-as em Configurações → Impostos se você tiver obrigação de recolher."
+    "es": "No hay jurisdicciones registradas para {{countryCode}}, así que no se cobra impuesto. Regístralas en Configuración › Jurisdicciones fiscales si tienes obligación de recaudar.",
+    "en": "No jurisdictions are registered for {{countryCode}}, so no tax is charged. Register them under Settings › Tax jurisdictions if you are required to collect.",
+    "pt": "Não há jurisdições registradas para {{countryCode}}, então nenhum imposto é cobrado. Cadastre-as em Configurações › Jurisdições fiscais se você tiver obrigação de recolher."
   },
   "localization.no_tax_determination_provider_available_country": {
     "es": "No hay proveedor de determinación de impuestos para {{countryCode}}.",
@@ -250,9 +250,9 @@
     "pt": "A configuração fiscal de \"{{countryCode}}\" não está disponível."
   },
   "localization.tax_configuration_required_before_invoicing": {
-    "es": "Configura los impuestos de tu empresa en {{countryCode}} (Ajustes → Impuestos) antes de facturar: sin ellos la factura saldría sin el impuesto que corresponde.",
-    "en": "Set up your company's taxes in {{countryCode}} (Settings → Taxes) before invoicing: without them the invoice would carry none of the tax it owes.",
-    "pt": "Configure os tributos da sua empresa em {{countryCode}} (Configurações → Impostos) antes de faturar: sem eles a nota sairia sem o imposto devido."
+    "es": "Configura los impuestos de tu empresa en {{countryCode}} (Configuración › Jurisdicciones fiscales) antes de facturar: sin ellos la factura saldría sin el impuesto que corresponde.",
+    "en": "Set up your company's taxes in {{countryCode}} (Settings › Tax jurisdictions) before invoicing: without them the invoice would carry none of the tax it owes.",
+    "pt": "Configure os tributos da sua empresa em {{countryCode}} (Configurações › Jurisdições fiscais) antes de faturar: sem eles a nota sairia sem o imposto devido."
   },
   "localization.tax_region_fiscal_region_id_not": {
     "es": "Región fiscal con ID \"{{fiscalRegionId}}\" no encontrada.",

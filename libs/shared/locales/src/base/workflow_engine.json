@@ -122,7 +122,7 @@
   "workflow_engine.action.log": {
     "es": "Registrar en la bitácora",
     "en": "Write to the log",
-    "pt": "Registar no histórico"
+    "pt": "Registrar no histórico"
   },
   "workflow_engine.action.notify": {
     "es": "Notificar a una persona",
@@ -387,22 +387,22 @@
   "workflow_engine.conflict.message": {
     "es": "Se guardó otra versión del borrador después de abrirlo. Puedes cargar esa versión (pierdes tus cambios) o guardar la tuya encima.",
     "en": "Another version of the draft was saved after you opened it. You can load that version (losing your changes) or save yours over it.",
-    "pt": "Foi guardada outra versão do rascunho depois de o abrir. Pode carregar essa versão (perde as suas alterações) ou guardar a sua por cima."
+    "pt": "Foi salva outra versão do rascunho depois de o abrir. Pode carregar essa versão (perde as suas alterações) ou salvar a sua por cima."
   },
   "workflow_engine.conflict.message_named": {
     "es": "{{name}} guardó otra versión del borrador después de que lo abrieras. Puedes cargar su versión (pierdes tus cambios) o guardar la tuya encima.",
     "en": "{{name}} saved another version of the draft after you opened it. You can load their version (losing your changes) or save yours over it.",
-    "pt": "{{name}} guardou outra versão do rascunho depois de o abrir. Pode carregar a versão dessa pessoa (perde as suas alterações) ou guardar a sua por cima."
+    "pt": "{{name}} salvou outra versão do rascunho depois de o abrir. Pode carregar a versão dessa pessoa (perde as suas alterações) ou salvar a sua por cima."
   },
   "workflow_engine.conflict.message_self": {
     "es": "Hay una versión más reciente guardada por ti en otra pestaña o equipo. Puedes cargarla (pierdes los cambios de aquí) o guardar estos encima.",
     "en": "There is a newer version you saved in another tab or device. You can load it (losing the changes here) or save these over it.",
-    "pt": "Há uma versão mais recente guardada por si noutro separador ou equipamento. Pode carregá-la (perde as alterações daqui) ou guardar estas por cima."
+    "pt": "Há uma versão mais recente salva por você em outra aba ou equipamento. Pode carregá-la (perde as alterações daqui) ou salvar estas por cima."
   },
   "workflow_engine.conflict.overwrite": {
     "es": "Guardar la mía encima",
     "en": "Save mine over it",
-    "pt": "Guardar a minha por cima"
+    "pt": "Salvar a minha por cima"
   },
   "workflow_engine.conflict.reload": {
     "es": "Cargar esa versión",
@@ -417,7 +417,7 @@
   "workflow_engine.conflict.title_self": {
     "es": "Guardaste este borrador en otra pestaña",
     "en": "You saved this draft in another tab",
-    "pt": "Guardou este rascunho noutro separador"
+    "pt": "Salvou este rascunho em outra aba"
   },
   "workflow_engine.connection_style.adaptive_curve": {
     "es": "Curva adaptativa",
@@ -457,7 +457,7 @@
   "workflow_engine.create.import": {
     "es": "Importar archivo",
     "en": "Import a file",
-    "pt": "Importar ficheiro"
+    "pt": "Importar arquivo"
   },
   "workflow_engine.create.import_hint": {
     "es": "Un proceso exportado como JSON desde Virtex.",
@@ -667,7 +667,7 @@
   "workflow_engine.designer.canvas_settings": {
     "es": "Ajustes del lienzo",
     "en": "Canvas settings",
-    "pt": "Definições da tela"
+    "pt": "Configurações da tela"
   },
   "workflow_engine.designer.choose_action": {
     "es": "Elige una acción…",
@@ -696,7 +696,7 @@
   },
   "workflow_engine.designer.color": {
     "es": "Color",
-    "en": "Colour",
+    "en": "Color",
     "pt": "Cor"
   },
   "workflow_engine.designer.comment_required": {
@@ -832,7 +832,7 @@
   "workflow_engine.designer.due_rounded": {
     "es": "El plazo cuenta horas enteras: se guardará como {{hours}} h.",
     "en": "Deadlines count whole hours: it will be saved as {{hours}} h.",
-    "pt": "O prazo conta horas inteiras: será guardado como {{hours}} h."
+    "pt": "O prazo conta horas inteiras: será salvo como {{hours}} h."
   },
   "workflow_engine.designer.duplicate": {
     "es": "Duplicar",
@@ -857,7 +857,7 @@
   "workflow_engine.designer.file": {
     "es": "Archivo",
     "en": "File",
-    "pt": "Ficheiro"
+    "pt": "Arquivo"
   },
   "workflow_engine.designer.filter_types": {
     "es": "Filtrar por tipo",
@@ -1092,7 +1092,7 @@
   "workflow_engine.designer.pref_scheme": {
     "es": "Controles del ratón",
     "en": "Mouse controls",
-    "pt": "Controlos do rato"
+    "pt": "Controles do mouse"
   },
   "workflow_engine.designer.pref_snap": {
     "es": "Ajustar a la cuadrícula",
@@ -1172,17 +1172,17 @@
   "workflow_engine.designer.save_error": {
     "es": "No se pudo guardar",
     "en": "Could not save",
-    "pt": "Não foi possível guardar"
+    "pt": "Não foi possível salvar"
   },
   "workflow_engine.designer.saved_at": {
     "es": "Guardado {{time}}",
     "en": "Saved {{time}}",
-    "pt": "Guardado {{time}}"
+    "pt": "Salvo {{time}}"
   },
   "workflow_engine.designer.saving": {
     "es": "Guardando…",
     "en": "Saving…",
-    "pt": "A guardar…"
+    "pt": "Salvando…"
   },
   "workflow_engine.designer.scheme_default": {
     "es": "Arrastrar mueve el lienzo",
@@ -1262,7 +1262,7 @@
   "workflow_engine.designer.timer_rounded": {
     "es": "La espera cuenta minutos enteros: se guardará como {{minutes}} min.",
     "en": "Waits count whole minutes: it will be saved as {{minutes}} min.",
-    "pt": "A espera conta minutos inteiros: será guardada como {{minutes}} min."
+    "pt": "A espera conta minutos inteiros: será salva como {{minutes}} min."
   },
   "workflow_engine.designer.toggle_inspector": {
     "es": "Mostrar u ocultar propiedades",
@@ -1297,7 +1297,7 @@
   "workflow_engine.designer.unsaved": {
     "es": "Cambios sin guardar",
     "en": "Unsaved changes",
-    "pt": "Alterações por guardar"
+    "pt": "Alterações não salvas"
   },
   "workflow_engine.designer.until": {
     "es": "Hasta {{variable}}",
@@ -1427,7 +1427,7 @@
   "workflow_engine.edited_elsewhere": {
     "es": "Otra persona guardó este borrador después de que lo abrieras. Recárgalo para no sobrescribir sus cambios.",
     "en": "Someone else saved this draft after you opened it. Reload it so you do not overwrite their changes.",
-    "pt": "Outra pessoa guardou este rascunho depois de o abrir. Recarregue-o para não sobrescrever as alterações."
+    "pt": "Outra pessoa salvou este rascunho depois de o abrir. Recarregue-o para não sobrescrever as alterações."
   },
   "workflow_engine.event.approval_decided": {
     "es": "Aprobación resuelta",
@@ -1442,22 +1442,22 @@
   "workflow_engine.event.customer_created": {
     "es": "Cliente registrado",
     "en": "Customer registered",
-    "pt": "Cliente registado"
+    "pt": "Cliente registrado"
   },
   "workflow_engine.event.customer_payment_received": {
     "es": "Cobro recibido",
     "en": "Payment received",
-    "pt": "Recebimento registado"
+    "pt": "Recebimento registrado"
   },
   "workflow_engine.event.goods_receipt_created": {
     "es": "Recepción de mercancía registrada",
     "en": "Goods receipt recorded",
-    "pt": "Receção de mercadoria registada"
+    "pt": "Recebimento de mercadoria registrado"
   },
   "workflow_engine.event.invoice_created": {
     "es": "Factura registrada",
     "en": "Invoice recorded",
-    "pt": "Fatura registada"
+    "pt": "Fatura registrada"
   },
   "workflow_engine.event.invoice_credit_note_created": {
     "es": "Nota de crédito emitida",
@@ -1632,7 +1632,7 @@
   "workflow_engine.event_field.receipt_id": {
     "es": "ID de recepción",
     "en": "Receipt ID",
-    "pt": "ID da receção"
+    "pt": "ID do recebimento"
   },
   "workflow_engine.event_field.receipt_number": {
     "es": "Número de recibo",
@@ -1817,7 +1817,7 @@
   "workflow_engine.fact_group.system": {
     "es": "Registrado por el motor",
     "en": "Recorded by the engine",
-    "pt": "Registado pelo motor"
+    "pt": "Registrado pelo motor"
   },
   "workflow_engine.field.action": {
     "es": "Acción",
@@ -1927,12 +1927,12 @@
   "workflow_engine.import.invalid": {
     "es": "El archivo no es un proceso exportado válido.",
     "en": "The file is not a valid exported process.",
-    "pt": "O ficheiro não é um processo exportado válido."
+    "pt": "O arquivo não é um processo exportado válido."
   },
   "workflow_engine.import.message": {
     "es": "El archivo trae {{nodes}} pasos y reemplazará el diseño actual. Puedes deshacerlo.",
     "en": "The file brings {{nodes}} steps and will replace the current design. You can undo it.",
-    "pt": "O ficheiro traz {{nodes}} passos e vai substituir o desenho atual. Pode anular."
+    "pt": "O arquivo traz {{nodes}} passos e vai substituir o desenho atual. Pode anular."
   },
   "workflow_engine.import.title": {
     "es": "¿Reemplazar el diseño?",
@@ -1942,7 +1942,7 @@
   "workflow_engine.import.too_large": {
     "es": "El archivo supera 2 MB.",
     "en": "The file is larger than 2 MB.",
-    "pt": "O ficheiro excede 2 MB."
+    "pt": "O arquivo excede 2 MB."
   },
   "workflow_engine.inbox.answer_by": {
     "es": "Respuesta de {{name}}",
@@ -2342,7 +2342,7 @@
   "workflow_engine.invalid_graph.malformed": {
     "es": "El diseño tiene errores de estructura ({{count}}) y no se puede guardar.",
     "en": "The design has structural errors ({{count}}) and cannot be saved.",
-    "pt": "O desenho tem erros de estrutura ({{count}}) e não pode ser guardado."
+    "pt": "O desenho tem erros de estrutura ({{count}}) e não pode ser salvo."
   },
   "workflow_engine.invalid_graph.need_end": {
     "es": "El flujo debe tener al menos un nodo final.",
@@ -3092,7 +3092,7 @@
   "workflow_engine.notify.task_body": {
     "es": "«{{task}}» espera tu acción.",
     "en": "«{{task}}» is waiting for you.",
-    "pt": "«{{task}}» aguarda a tua ação."
+    "pt": "«{{task}}» aguarda a sua ação."
   },
   "workflow_engine.notify.task_body_subject": {
     "es": "«{{task}}» de {{subject}} espera tu acción.",
@@ -3662,17 +3662,17 @@
   "workflow_engine.save": {
     "es": "Guardar",
     "en": "Save",
-    "pt": "Guardar"
+    "pt": "Salvar"
   },
   "workflow_engine.save_failed": {
     "es": "No se pudo guardar.",
     "en": "It could not be saved.",
-    "pt": "Não foi possível guardar."
+    "pt": "Não foi possível salvar."
   },
   "workflow_engine.saved": {
     "es": "Flujo guardado.",
     "en": "Workflow saved.",
-    "pt": "Fluxo guardado."
+    "pt": "Fluxo salvo."
   },
   "workflow_engine.shortcut.connect": {
     "es": "Conectar desde el paso",
@@ -3707,7 +3707,7 @@
   "workflow_engine.shortcut.fit": {
     "es": "Ajustar a la pantalla",
     "en": "Fit to screen",
-    "pt": "Ajustar ao ecrã"
+    "pt": "Ajustar à tela"
   },
   "workflow_engine.shortcut.grab": {
     "es": "Tomar y mover con flechas",
@@ -3742,7 +3742,7 @@
   "workflow_engine.shortcut.save": {
     "es": "Guardar",
     "en": "Save",
-    "pt": "Guardar"
+    "pt": "Salvar"
   },
   "workflow_engine.shortcut.search": {
     "es": "Buscar pasos",
@@ -3811,7 +3811,7 @@
   },
   "workflow_engine.start.subject_hint": {
     "es": "Opcional. Así se reconoce la ejecución en la bandeja y en el listado.",
-    "en": "Optional. How the run is recognised in the inbox and the list.",
+    "en": "Optional. How the run is recognized in the inbox and the list.",
     "pt": "Opcional. Assim se reconhece a execução na caixa de entrada e na lista."
   },
   "workflow_engine.start.subject_placeholder": {
@@ -3862,7 +3862,7 @@
   "workflow_engine.task_failed": {
     "es": "No se pudo registrar tu respuesta.",
     "en": "Your answer could not be recorded.",
-    "pt": "Não foi possível registar a sua resposta."
+    "pt": "Não foi possível registrar a sua resposta."
   },
   "workflow_engine.task_form_invalid": {
     "es": "Revisa el campo «{{field}}» del formulario de la tarea.",
@@ -4532,7 +4532,7 @@
   "workflow_engine.webhook_result.credentials_in_url": {
     "es": "La URL no puede llevar usuario ni contraseña.",
     "en": "The URL cannot carry a user or password.",
-    "pt": "O URL não pode levar utilizador nem palavra-passe."
+    "pt": "O URL não pode levar usuário nem senha."
   },
   "workflow_engine.webhook_result.host_unresolvable": {
     "es": "No se encontró el servidor.",

@@ -139,7 +139,7 @@
   },
   "dashboard.expenses_chart.customize_colours": {
     "es": "Personalizar colores",
-    "en": "Customize colours",
+    "en": "Customize colors",
     "pt": "Personalizar cores"
   },
   "dashboard.expenses_chart.download": {
@@ -250,7 +250,7 @@
   "dashboard.financial_ratios.roe.name": {
     "es": "ROE (retorno s/ patrimonio)",
     "en": "ROE (return on equity)",
-    "pt": "ROE (retorno s/ património)"
+    "pt": "ROE (retorno s/ patrimônio)"
   },
   "dashboard.financial_ratios.roe.profit_generated_shareholders_investment": {
     "es": "Rentabilidad generada sobre la inversión de los accionistas.",
@@ -289,7 +289,7 @@
   },
   "dashboard.invoice_status.customize_colours": {
     "es": "Personalizar colores",
-    "en": "Customize colours",
+    "en": "Customize colors",
     "pt": "Personalizar cores"
   },
   "dashboard.invoice_status.download": {
@@ -454,7 +454,7 @@
   },
   "dashboard.top_products_chart.customize_colours": {
     "es": "Personalizar colores",
-    "en": "Customize colours",
+    "en": "Customize colors",
     "pt": "Personalizar cores"
   },
   "dashboard.top_products_chart.download": {

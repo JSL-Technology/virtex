@@ -167,7 +167,7 @@ describe('DGII IR-2 — borrador de la declaración anual de sociedades', () => 
     expect(unbalanced.file).toContain('El balance no cuadra por 1000.00');
 
     await expect(incomeTaxIr2.build(dataset(CLOSED_YEAR), { anticiposPagados: '-5' })).resolves.toEqual({
-      refusal: { messageKey: 'compliance.do.advance_amount_invalid', params: { option: 'anticiposPagados' } },
+      refusal: { messageKey: 'compliance.do.advance_amount_invalid', params: { option: { messageKey: 'returns.do.option.ir2_advances_paid' } } },
     });
     await expect(
       incomeTaxIr2.build(dataset(CLOSED_YEAR.map((row) => ({ ...row, type: undefined }))), {}),

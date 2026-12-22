@@ -12,7 +12,7 @@
   "documents.folder_has_no_content": {
     "es": "Una carpeta no se puede descargar.",
     "en": "A folder cannot be downloaded.",
-    "pt": "Uma pasta não pode ser descarregada."
+    "pt": "Uma pasta não pode ser baixada."
   },
   "documents.folder_is_not_a_template": {
     "es": "Una carpeta no puede marcarse como plantilla.",
@@ -37,7 +37,7 @@
   "documents.name_required": {
     "es": "El archivo necesita un nombre.",
     "en": "The file needs a name.",
-    "pt": "O ficheiro precisa de um nome."
+    "pt": "O arquivo precisa de um nome."
   },
   "documents.not_found": {
     "es": "No se encontró el documento {{id}}.",
@@ -47,7 +47,7 @@
   "documents.parent_is_not_a_folder": {
     "es": "Solo se puede guardar dentro de una carpeta.",
     "en": "Things can only be filed inside a folder.",
-    "pt": "Só é possível guardar dentro de uma pasta."
+    "pt": "Só é possível salvar dentro de uma pasta."
   },
   "documents.repository.action_failed": {
     "es": "No se pudo completar la operación.",

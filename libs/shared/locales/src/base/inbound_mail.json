@@ -67,7 +67,7 @@
   "inbound_mail.attachments_not_kept": {
     "es": "No se guardaron",
     "en": "Not kept",
-    "pt": "Não guardados"
+    "pt": "Não salvos"
   },
   "inbound_mail.attachments_not_read": {
     "es": "No se pudieron leer",
@@ -107,7 +107,7 @@
   "inbound_mail.bill_reason.unknown_supplier": {
     "es": "Proveedor no registrado",
     "en": "Supplier not registered",
-    "pt": "Fornecedor não registado"
+    "pt": "Fornecedor não registrado"
   },
   "inbound_mail.bill_reason.unmatched_lines": {
     "es": "Líneas sin producto ni cuenta",
@@ -207,7 +207,7 @@
   "inbound_mail.not_retryable": {
     "es": "Ese mensaje ya se está procesando o ya terminó.",
     "en": "That message is already being processed or is finished.",
-    "pt": "Essa mensagem já está a ser processada ou já terminou."
+    "pt": "Essa mensagem já está sendo processada ou já terminou."
   },
   "inbound_mail.order_reason.no_items": {
     "es": "No se encontraron artículos",
@@ -221,7 +221,7 @@
   },
   "inbound_mail.order_reason.unknown_customer": {
     "es": "Cliente no reconocido",
-    "en": "Customer not recognised",
+    "en": "Customer not recognized",
     "pt": "Cliente não reconhecido"
   },
   "inbound_mail.order_reason.unmatched_items": {
@@ -292,17 +292,17 @@
   "inbound_mail.save_failed": {
     "es": "No se pudo guardar.",
     "en": "Could not save.",
-    "pt": "Não foi possível guardar."
+    "pt": "Não foi possível salvar."
   },
   "inbound_mail.save_senders": {
     "es": "Guardar remitentes",
     "en": "Save senders",
-    "pt": "Guardar remetentes"
+    "pt": "Salvar remetentes"
   },
   "inbound_mail.senders_saved": {
     "es": "Remitentes guardados.",
     "en": "Senders saved.",
-    "pt": "Remetentes guardados."
+    "pt": "Remetentes salvos."
   },
   "inbound_mail.status.dismissed": {
     "es": "Archivado",

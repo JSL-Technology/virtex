@@ -1,4 +1,5 @@
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
+import { VxOptionCodePipe } from '../../../shared/components/fiscal-fields';
 import {
   Component,
   ChangeDetectionStrategy,
@@ -121,7 +122,7 @@ function isoOf(value: string | Date): string {
     TranslateModule,
     ...FORMAT_PIPES,
     DraftShellComponent,
-    ...VX_FORM_A11Y, VxDateFieldComponent, ...VX_SELECT, RouterLink, BillTaxSectionComponent, ReadingBadgeComponent, HasPermissionDirective],
+    ...VX_FORM_A11Y, VxDateFieldComponent, ...VX_SELECT, RouterLink, BillTaxSectionComponent, ReadingBadgeComponent, HasPermissionDirective, VxOptionCodePipe],
   providers: [BillQuoteStore],
   templateUrl: './form.page.html',
   styleUrls: ['./form.page.scss'],

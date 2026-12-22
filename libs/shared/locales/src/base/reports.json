@@ -243,7 +243,7 @@
   "reports.common.count_line_earned_revenue_with_no": {
     "es": "{{count}} línea(s) generaron ingreso sin costo registrado; su margen está sobrestimado.",
     "en": "{{count}} line(s) earned revenue with no recorded cost; their margin is overstated.",
-    "pt": "{{count}} linha(s) geraram receita sem custo registado; a sua margem está sobrestimada."
+    "pt": "{{count}} linha(s) geraram receita sem custo registrado; a sua margem está sobrestimada."
   },
   "reports.common.export": {
     "es": "Exportar",
@@ -366,7 +366,7 @@
   "reports.export.equity": {
     "es": "Patrimonio",
     "en": "Equity",
-    "pt": "Património"
+    "pt": "Patrimônio"
   },
   "reports.export.failed": {
     "es": "No se pudo preparar el archivo. Inténtalo de nuevo.",
@@ -436,7 +436,7 @@
   "reports.export.lines_without_cost": {
     "es": "Líneas con ingreso y sin costo registrado",
     "en": "Lines with revenue and no recorded cost",
-    "pt": "Linhas com receita e sem custo registado"
+    "pt": "Linhas com receita e sem custo registrado"
   },
   "reports.export.net_change_in_cash": {
     "es": "Variación neta del efectivo",
@@ -539,7 +539,7 @@
   "reports.export.total_equity": {
     "es": "Total patrimonio",
     "en": "Total equity",
-    "pt": "Total do património"
+    "pt": "Total do patrimônio"
   },
   "reports.export.total_financing": {
     "es": "Total financiamiento",
@@ -559,7 +559,7 @@
   "reports.export.total_liabilities_and_equity": {
     "es": "Total pasivo y patrimonio",
     "en": "Total liabilities and equity",
-    "pt": "Total do passivo e do património"
+    "pt": "Total do passivo e do patrimônio"
   },
   "reports.export.total_non_operating": {
     "es": "Total no operativo",
@@ -667,9 +667,9 @@
     "pt": "Total de receitas"
   },
   "reports.no_default_ledger_configured_set_one": {
-    "es": "No hay un libro contable por defecto configurado. Defínelo en Ajustes → Contabilidad antes de generar el reporte.",
-    "en": "No default ledger is configured. Set one in Settings → Accounting before generating the report.",
-    "pt": "Não há um livro contábil padrão configurado. Defina-o em Configurações → Contabilidade antes de gerar o relatório."
+    "es": "No hay un libro contable por defecto configurado. Defínelo en Contabilidad › Libros contables antes de generar el reporte.",
+    "en": "No default ledger is configured. Set one in Accounting › Ledgers before generating the report.",
+    "pt": "Não há um livro contábil padrão configurado. Defina-o em Contabilidade › Livros contábeis antes de gerar o relatório."
   },
   "reports.profitability_by_customer.customer_name": {
     "es": "Cliente",

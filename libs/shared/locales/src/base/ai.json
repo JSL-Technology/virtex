@@ -601,7 +601,7 @@
   },
   "ai.anomalies.evidence.bills": {
     "es": "Facturas analizadas",
-    "en": "Invoices analysed",
+    "en": "Invoices analyzed",
     "pt": "Faturas analisadas"
   },
   "ai.anomalies.evidence.cancelled": {
@@ -627,7 +627,7 @@
   "ai.anomalies.evidence.count": {
     "es": "Veces registrada",
     "en": "Times recorded",
-    "pt": "Vezes registada"
+    "pt": "Vezes registrada"
   },
   "ai.anomalies.evidence.direction": {
     "es": "Sentido",
@@ -907,7 +907,7 @@
   "ai.anomalies.feedback_failed": {
     "es": "No se pudo guardar tu respuesta.",
     "en": "Your answer could not be saved.",
-    "pt": "Não foi possível guardar a sua resposta."
+    "pt": "Não foi possível salvar a sua resposta."
   },
   "ai.anomalies.last_run": {
     "es": "Última revisión: {{when}}",
@@ -1137,7 +1137,7 @@
   "ai.anomaly_own_entry": {
     "es": "No puedes confirmar, descartar ni reabrir un hallazgo sobre un registro que creaste o modificaste, ni sobre ti. Otra persona debe revisarlo.",
     "en": "You cannot confirm, dismiss or reopen a finding about a record you created or changed, or about yourself. Ask someone else to review it.",
-    "pt": "Não pode confirmar, descartar nem reabrir uma constatação sobre um registo que criou ou alterou, nem sobre si. Peça a outra pessoa que a reveja."
+    "pt": "Não pode confirmar, descartar nem reabrir uma constatação sobre um registro que criou ou alterou, nem sobre si. Peça a outra pessoa que a reveja."
   },
   "ai.answer_incomplete": {
     "es": "La respuesta del asistente quedó incompleta. Inténtalo de nuevo.",
@@ -1627,17 +1627,17 @@
   "ai.close.title": {
     "es": "Asistente de cierre",
     "en": "Close assistant",
-    "pt": "Assistente de fecho"
+    "pt": "Assistente de fechamento"
   },
   "ai.close.unavailable": {
     "es": "El checklist de cierre no está disponible.",
     "en": "The close checklist is not available.",
-    "pt": "A checklist de fecho não está disponível."
+    "pt": "A checklist de fechamento não está disponível."
   },
   "ai.close.write_plan": {
     "es": "Escribir el plan de cierre",
     "en": "Write the close plan",
-    "pt": "Escrever o plano de fecho"
+    "pt": "Escrever o plano de fechamento"
   },
   "ai.close.writing": {
     "es": "Escribiendo el plan… te avisaremos cuando esté listo.",
@@ -1797,7 +1797,7 @@
   "ai.copilot.feedback_thanks": {
     "es": "Gracias, tu opinión quedó registrada.",
     "en": "Thanks, your feedback was recorded.",
-    "pt": "Obrigado, a sua opinião foi registada."
+    "pt": "Obrigado, a sua opinião foi registrada."
   },
   "ai.copilot.feedback_up": {
     "es": "Útil",
@@ -1917,7 +1917,7 @@
   "ai.copilot.records": {
     "es": "Registros consultados",
     "en": "Records consulted",
-    "pt": "Registos consultados"
+    "pt": "Registros consultados"
   },
   "ai.copilot.refused": {
     "es": "El asistente no puede ayudar con esta petición.",
@@ -1966,7 +1966,7 @@
   },
   "ai.copilot.suggestion.income": {
     "es": "Resume el estado de resultados del último trimestre.",
-    "en": "Summarise last quarter's income statement.",
+    "en": "Summarize last quarter's income statement.",
     "pt": "Resuma a demonstração de resultados do último trimestre."
   },
   "ai.copilot.suggestion.quote": {
@@ -2031,7 +2031,7 @@
   },
   "ai.copilot.tool.collections_worklist": {
     "es": "Cobranza priorizada",
-    "en": "Prioritised collections",
+    "en": "Prioritized collections",
     "pt": "Cobrança priorizada"
   },
   "ai.copilot.tool.draft_invoice": {
@@ -2556,12 +2556,12 @@
   },
   "ai.photo.analysing": {
     "es": "Analizando la foto…",
-    "en": "Analysing the photo…",
+    "en": "Analyzing the photo…",
     "pt": "A analisar a foto…"
   },
   "ai.photo.analysis_failed": {
     "es": "No se pudo analizar la foto. Puedes completar el formulario manualmente.",
-    "en": "The photo could not be analysed. You can fill in the form manually.",
+    "en": "The photo could not be analyzed. You can fill in the form manually.",
     "pt": "Não foi possível analisar a foto. Pode preencher o formulário manualmente."
   },
   "ai.photo.apply_price": {
@@ -2572,7 +2572,7 @@
   "ai.photo.barcode_check_failed": {
     "es": "El código leído ({{code}}) no supera el dígito verificador. Escanéalo o escríbelo.",
     "en": "The code read ({{code}}) fails its check digit. Scan or type it.",
-    "pt": "O código lido ({{code}}) não passa no dígito de controlo. Leia-o ou escreva-o."
+    "pt": "O código lido ({{code}}) não passa no dígito de controle. Leia-o ou escreva-o."
   },
   "ai.photo.filled": {
     "es": "Listo: revisa los campos marcados como sugeridos.",
@@ -2582,7 +2582,7 @@
   "ai.photo.intro": {
     "es": "Sube una foto del producto y completaremos los campos por ti. Revisa todo antes de guardar.",
     "en": "Upload a photo of the product and we will fill in the fields for you. Review everything before saving.",
-    "pt": "Envie uma foto do produto e preencheremos os campos por si. Reveja tudo antes de guardar."
+    "pt": "Envie uma foto do produto e preencheremos os campos por si. Reveja tudo antes de salvar."
   },
   "ai.photo.match_reason.barcode": {
     "es": "mismo código de barras",
@@ -2627,7 +2627,7 @@
   "ai.photo.stored": {
     "es": "Foto guardada. Se asociará al producto al guardarlo.",
     "en": "Photo stored. It will be attached to the product when you save it.",
-    "pt": "Foto guardada. Será associada ao produto quando o guardar."
+    "pt": "Foto salva. Será associada ao produto quando o salvar."
   },
   "ai.photo.suggested_badge": {
     "es": "IA · {{confidence}}",
@@ -2661,7 +2661,7 @@
   },
   "ai.policy.activity_monitoring_help": {
     "es": "Señala a quien trabaja en documentos a horas en que la empresa casi nunca trabaja. Es un tratamiento de datos de empleados: actívalo solo después de informarles, como exijan las normas laborales de tu país. Los hallazgos solo los ve quien tiene el permiso de hallazgos de seguridad.",
-    "en": "Flags whoever works on documents at hours the company almost never works. This processes employee data: turn it on only after telling your people, as your country's labour rules require. Only people with the security-findings permission see the findings.",
+    "en": "Flags whoever works on documents at hours the company almost never works. This processes employee data: turn it on only after telling your people, as your country's labor rules require. Only people with the security-findings permission see the findings.",
     "pt": "Assinala quem trabalha em documentos a horas em que a empresa quase nunca trabalha. É um tratamento de dados de funcionários: ative-o só depois de os informar, como exijam as normas laborais do seu país. Só quem tem a permissão de constatações de segurança vê as constatações."
   },
   "ai.policy.budget": {
@@ -2691,7 +2691,7 @@
   },
   "ai.policy.feature.column_mapping": {
     "es": "Reconocer columnas de archivos",
-    "en": "Recognising file columns",
+    "en": "Recognizing file columns",
     "pt": "Reconhecer colunas de arquivos"
   },
   "ai.policy.feature.compose": {
@@ -3052,7 +3052,7 @@
   "ai.predictions.run_queued": {
     "es": "Se está calculando una nueva predicción. Los resultados aparecerán en unos minutos.",
     "en": "A new prediction is being calculated. Results will appear in a few minutes.",
-    "pt": "Está a ser calculada uma nova previsão. Os resultados aparecerão em alguns minutos."
+    "pt": "Está sendo calculada uma nova previsão. Os resultados aparecerão em alguns minutos."
   },
   "ai.predictions.safety_stock": {
     "es": "Stock de seguridad",
@@ -3237,7 +3237,7 @@
   "ai.provenance.unknown_record_type": {
     "es": "Ese tipo de registro no tiene procedencia de IA.",
     "en": "That kind of record has no AI provenance.",
-    "pt": "Esse tipo de registo não tem proveniência de IA."
+    "pt": "Esse tipo de registro não tem proveniência de IA."
   },
   "ai.provider_error": {
     "es": "El servicio de inteligencia artificial no respondió. Inténtalo de nuevo o continúa manualmente.",

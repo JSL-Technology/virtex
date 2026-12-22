@@ -11,7 +11,7 @@
   },
   "einvoicing.ar.organization_has_no_valid_cuit_afip": {
     "es": "La organización no tiene CUIT válido; AFIP no autoriza un comprobante sin él.",
-    "en": "The organization has no valid CUIT; AFIP will not authorise a document without one.",
+    "en": "The organization has no valid CUIT; AFIP will not authorize a document without one.",
     "pt": "A organização não tem CUIT válido; a AFIP não autoriza um comprovante sem ele."
   },
   "einvoicing.ar.point_sale_afip_assigned_establishment_missing": {
@@ -85,9 +85,9 @@
     "pt": "A Virtex ainda não assina documentos eletrônicos no país da sua empresa ({{country}}), portanto não há certificado a carregar. Você pode emitir seus documentos sem assinatura."
   },
   "einvoicing.certificate.none_active": {
-    "es": "No hay un certificado digital activo para firmar los comprobantes electrónicos que exige la autoridad fiscal ({{authority}}). Cárgalo en Ajustes › Comprobantes fiscales.",
+    "es": "No hay un certificado digital activo para firmar los comprobantes electrónicos que exige la autoridad fiscal ({{authority}}). Cárgalo en Configuración › Comprobantes fiscales.",
     "en": "There is no active digital certificate to sign the electronic documents the tax authority ({{authority}}) requires. Upload one under Settings › Fiscal documents.",
-    "pt": "Não há certificado digital ativo para assinar os documentos eletrônicos que a autoridade fiscal ({{authority}}) exige. Carregue-o em Configurações › Documentos fiscais."
+    "pt": "Não há certificado digital ativo para assinar os documentos eletrônicos que a autoridade fiscal ({{authority}}) exige. Carregue-o em Configurações › Comprovantes fiscais."
   },
   "einvoicing.certificate.not_yet_valid": {
     "es": "El certificado digital todavía no está vigente: empieza a valer el {{date}}.",
@@ -95,9 +95,9 @@
     "pt": "O certificado digital ainda não é válido: começa a valer em {{date}}."
   },
   "einvoicing.certificate.organization_has_no_tax_id": {
-    "es": "Tu empresa no tiene {{label}} registrado. Complétalo en Ajustes › Empresa antes de cargar el certificado o emitir comprobantes electrónicos.",
-    "en": "Your company has no {{label}} on record. Fill it in under Settings › Company before uploading the certificate or issuing electronic documents.",
-    "pt": "Sua empresa não tem {{label}} registrado. Preencha-o em Configurações › Empresa antes de carregar o certificado ou emitir documentos eletrônicos."
+    "es": "Tu empresa no tiene {{label}} registrado. Complétalo en Configuración › Perfil de la empresa antes de cargar el certificado o emitir comprobantes electrónicos.",
+    "en": "Your company has no {{label}} on record. Fill it in under Settings › Company profile before uploading the certificate or issuing electronic documents.",
+    "pt": "Sua empresa não tem {{label}} registrado. Preencha-o em Configurações › Perfil da empresa antes de carregar o certificado ou emitir documentos eletrônicos."
   },
   "einvoicing.certificate.password_required": {
     "es": "La contraseña del certificado es obligatoria.",
@@ -116,7 +116,7 @@
   },
   "einvoicing.certificate.self_signed": {
     "es": "El certificado es autofirmado: no lo emitió una entidad certificadora reconocida por la autoridad fiscal ({{authority}}), así que los comprobantes firmados con él serían rechazados.",
-    "en": "The certificate is self-signed: it was not issued by a certification authority the tax authority ({{authority}}) recognises, so documents signed with it would be rejected.",
+    "en": "The certificate is self-signed: it was not issued by a certification authority the tax authority ({{authority}}) recognizes, so documents signed with it would be rejected.",
     "pt": "O certificado é autoassinado: não foi emitido por uma autoridade certificadora reconhecida pela autoridade fiscal ({{authority}}), portanto os documentos assinados com ele seriam rejeitados."
   },
   "einvoicing.certificate.stored_in_a_retired_format": {
@@ -131,7 +131,7 @@
   },
   "einvoicing.certificate.untrusted_issuer": {
     "es": "El certificado lo emitió «{{issuer}}», que no es una entidad de certificación aceptada por {{authority}}. Usa el certificado que te entregó un proveedor autorizado.",
-    "en": "The certificate was issued by “{{issuer}}”, which is not a certification authority {{authority}} accepts. Use the certificate an authorised provider gave you.",
+    "en": "The certificate was issued by “{{issuer}}”, which is not a certification authority {{authority}} accepts. Use the certificate an authorized provider gave you.",
     "pt": "O certificado foi emitido por «{{issuer}}», que não é uma autoridade certificadora aceita por {{authority}}. Use o certificado entregue por um provedor autorizado."
   },
   "einvoicing.certificate_could_not_opened_invalid_file": {
@@ -161,7 +161,7 @@
   },
   "einvoicing.cl.folio_folio_outside_authorised_range_from": {
     "es": "El folio {{folio}} está fuera del rango autorizado ({{from}}–{{to}}). El SII verifica el timbre contra la clave emitida con ese rango.",
-    "en": "Folio {{folio}} is outside the authorised range ({{from}}–{{to}}). The SII verifies the stamp against the key issued with that range.",
+    "en": "Folio {{folio}} is outside the authorized range ({{from}}–{{to}}). The SII verifies the stamp against the key issued with that range.",
     "pt": "O folio {{folio}} está fora da faixa autorizada ({{from}}–{{to}}). O SII verifica o carimbo contra a chave emitida com essa faixa."
   },
   "einvoicing.cl.organization_has_no_rut_sii_does": {
@@ -181,7 +181,7 @@
   },
   "einvoicing.co.dian_invoicing_resolution_with_prefix_authorised": {
     "es": "Falta la resolución de facturación de la DIAN con su prefijo y rango autorizado.",
-    "en": "The DIAN invoicing resolution, with its prefix and authorised range, is missing.",
+    "en": "The DIAN invoicing resolution, with its prefix and authorized range, is missing.",
     "pt": "Falta a resolução de faturamento da DIAN com seu prefixo e faixa autorizada."
   },
   "einvoicing.co.invoicing_resolution_technical_key_missing_cufe": {
@@ -745,9 +745,9 @@
     "pt": "a razão social do emissor é obrigatória"
   },
   "einvoicing.do.issuer_registered_address_required_fill_under": {
-    "es": "la dirección fiscal del emisor es obligatoria; complétala en Ajustes → Empresa",
-    "en": "the issuer's registered address is required; fill it in under Settings → Company",
-    "pt": "o endereço fiscal do emissor é obrigatório; preencha-o em Configurações → Empresa"
+    "es": "la dirección fiscal del emisor es obligatoria; complétala en Configuración › Perfil de la empresa",
+    "en": "the issuer's registered address is required; fill it in under Settings › Company profile",
+    "pt": "o endereço fiscal do emissor é obrigatório; preencha-o em Configurações › Perfil da empresa"
   },
   "einvoicing.do.issuer_rnc_must_have_11_digits": {
     "es": "el RNC del emisor no es válido (9 u 11 dígitos con su dígito verificador); revísalo en los datos de la empresa",
@@ -790,9 +790,9 @@
     "pt": "o código de modificação deve estar entre 1 e 5"
   },
   "einvoicing.do.municipality_code_not_in_dgii_catalogue": {
-    "es": "«{{value}}» no es un código de municipio del catálogo de la DGII (seis dígitos, p. ej. 320100); revisa la ciudad en Ajustes › Empresa",
-    "en": "\"{{value}}\" is not a municipality code in the DGII catalogue (six digits, e.g. 320100); check the city under Settings › Company",
-    "pt": "\"{{value}}\" não é um código de município do catálogo da DGII (seis dígitos, p. ex. 320100); verifique a cidade em Configurações › Empresa"
+    "es": "«{{value}}» no es un código de municipio del catálogo de la DGII (seis dígitos, p. ej. 320100); revisa la ciudad en Configuración › Perfil de la empresa",
+    "en": "\"{{value}}\" is not a municipality code in the DGII catalogue (six digits, e.g. 320100); check the city under Settings › Company profile",
+    "pt": "\"{{value}}\" não é um código de município do catálogo da DGII (seis dígitos, p. ex. 320100); verifique a cidade em Configurações › Perfil da empresa"
   },
   "einvoicing.do.must_dd_mm_yyyy_hh_mm": {
     "es": "debe tener el formato DD-MM-AAAA HH:MM:SS",
@@ -835,12 +835,12 @@
     "pt": "O comprovante declararia um total de {{declaredTotal}} com ITBIS de {{declaredTax}}, e a venda registra {{recordedTotal}} com ITBIS de {{recordedTax}}. Não se emite um comprovante que não coincide com o cobrado; contate o suporte."
   },
   "einvoicing.do.province_code_not_in_dgii_catalogue": {
-    "es": "«{{value}}» no es un código de provincia del catálogo de la DGII (seis dígitos, p. ej. 320000); revisa la provincia en Ajustes › Empresa",
-    "en": "\"{{value}}\" is not a province code in the DGII catalogue (six digits, e.g. 320000); check the province under Settings › Company",
-    "pt": "\"{{value}}\" não é um código de província do catálogo da DGII (seis dígitos, p. ex. 320000); verifique a província em Configurações › Empresa"
+    "es": "«{{value}}» no es un código de provincia del catálogo de la DGII (seis dígitos, p. ej. 320000); revisa la provincia en Configuración › Perfil de la empresa",
+    "en": "\"{{value}}\" is not a province code in the DGII catalogue (six digits, e.g. 320000); check the province under Settings › Company profile",
+    "pt": "\"{{value}}\" não é um código de província do catálogo da DGII (seis dígitos, p. ex. 320000); verifique a província em Configurações › Perfil da empresa"
   },
   "einvoicing.do.range_authorization_has_no_expiry_date": {
-    "es": "la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales",
+    "es": "la autorización del rango no tiene fecha de vencimiento registrada; añádela en Configuración › Comprobantes fiscales",
     "en": "the range's authorization has no expiry date on record; add it under Settings › Fiscal documents",
     "pt": "a autorização da faixa não tem data de vencimento registrada; adicione-a em Configurações › Comprovantes fiscais"
   },
@@ -876,7 +876,7 @@
   },
   "einvoicing.do.received_document_signer_not_counterparty": {
     "es": "El documento no está firmado con un certificado del comprador emitido por una entidad autorizada por la DGII.",
-    "en": "The document is not signed with a certificate of the buyer issued by a DGII-authorised provider.",
+    "en": "The document is not signed with a certificate of the buyer issued by a DGII-authorized provider.",
     "pt": "O documento não está assinado com um certificado do comprador emitido por uma entidade autorizada pela DGII."
   },
   "einvoicing.do.received_document_unreadable": {
@@ -930,7 +930,7 @@
     "pt": "o token não é válido para este receptor ou já expirou"
   },
   "einvoicing.do.receptor_token_required": {
-    "es": "este receptor exige autenticación: obtenga un token en /fe/autenticacion y envíelo como «Authorization: Bearer»",
+    "es": "este receptor exige autenticación: obtén un token en /fe/autenticacion y envíalo como «Authorization: Bearer»",
     "en": "this receptor requires authentication: obtain a token from /fe/autenticacion and send it as «Authorization: Bearer»",
     "pt": "este receptor exige autenticação: obtenha um token em /fe/autenticacion e envie-o como «Authorization: Bearer»"
   },
@@ -1006,7 +1006,7 @@
   },
   "einvoicing.document_document_has_no_fiscal_number": {
     "es": "El documento {{document}} no tiene número fiscal asignado. La numeración interna no sirve: la autoridad sólo reconoce el número del rango que autorizó.",
-    "en": "Document {{document}} has no fiscal number assigned. The internal numbering will not do: the authority recognises only the number from the range it authorised.",
+    "en": "Document {{document}} has no fiscal number assigned. The internal numbering will not do: the authority recognizes only the number from the range it authorized.",
     "pt": "O documento {{document}} não tem número fiscal atribuído. A numeração interna não serve: a autoridade reconhece apenas o número da faixa que autorizou."
   },
   "einvoicing.document_has_no_fiscal_document_type": {
@@ -1077,7 +1077,7 @@
   "einvoicing.invoice_not_found": {
     "es": "No se encontró la factura del documento electrónico.",
     "en": "The electronic document's invoice was not found.",
-    "pt": "A fatura do documento eletrónico não foi encontrada."
+    "pt": "A fatura do documento eletrônico não foi encontrada."
   },
   "einvoicing.issued_numbers_unavailable": {
     "es": "No se pueden comprobar los números ya emitidos, así que el rango no se registra. Inténtalo de nuevo o contacta a soporte.",
@@ -1121,7 +1121,7 @@
   },
   "einvoicing.market_does_not_number_from_ranges": {
     "es": "En este mercado el número fiscal no se toma de un rango autorizado: lo asigna {{authority}} o el documento no lleva uno. No hay rangos que registrar.",
-    "en": "In this market the fiscal number is not drawn from an authorised range: {{authority}} assigns it, or the document carries none. There are no ranges to register.",
+    "en": "In this market the fiscal number is not drawn from an authorized range: {{authority}} assigns it, or the document carries none. There are no ranges to register.",
     "pt": "Neste mercado o número fiscal não é tirado de uma faixa autorizada: {{authority}} o atribui, ou o documento não leva um. Não há faixas a registrar."
   },
   "einvoicing.market_receives_no_document_events": {
@@ -1160,9 +1160,9 @@
     "pt": "O cliente «{{customer}}» não tem RFC, exigido pelo CFDI."
   },
   "einvoicing.mx.issuer_tax_regime_missing_set_under": {
-    "es": "Falta el régimen fiscal del emisor. Confígúralo en Ajustes → Fiscal.",
-    "en": "The issuer's tax regime is missing. Set it under Settings → Fiscal.",
-    "pt": "Falta o regime fiscal do emissor. Configure em Configurações → Fiscal."
+    "es": "Falta el régimen fiscal del emisor. Indícalo en Configuración › Perfil de la empresa.",
+    "en": "The issuer's tax regime is missing. Set it under Settings › Company profile.",
+    "pt": "Falta o regime fiscal do emissor. Informe-o em Configurações › Perfil da empresa."
   },
   "einvoicing.mx.line_line_has_no_key_from": {
     "es": "La línea «{{line}}» no tiene «{{key}}» del catálogo del SAT. Asígnalo en el producto: inventarlo produciría un comprobante que timbra y describe mal lo vendido.",
@@ -1180,14 +1180,14 @@
     "pt": "Falta o código postal do local de emissão."
   },
   "einvoicing.mx.pac_not_configured": {
-    "es": "El PAC de la empresa no está configurado: el CFDI queda sellado, sin timbrar. Configúralo en Ajustes › Facturación electrónica; al guardarlo se reintenta solo.",
+    "es": "El PAC de la empresa no está configurado: el CFDI queda sellado, sin timbrar. Configúralo en Configuración › Facturación electrónica; al guardarlo se reintenta solo.",
     "en": "The company's PAC is not configured: the CFDI is sealed, not stamped. Configure it in Settings › Electronic invoicing; it is retried as soon as it is saved.",
-    "pt": "O PAC da empresa não está configurado: o CFDI fica selado, sem carimbo. Configura-o em Ajustes › Faturação eletrónica; é reenviado assim que for guardado."
+    "pt": "O PAC da empresa não está configurado: o CFDI fica selado, sem carimbo. Configure-o em Configurações › Faturamento eletrônico; é reenviado assim que for salvo."
   },
   "einvoicing.mx.stamping_is_synchronous": {
     "es": "El timbrado es síncrono y no hay estado que consultar: si la respuesta anterior se perdió, consulta el UUID con tu PAC.",
     "en": "Stamping is synchronous and there is no status to query: if the earlier answer was lost, look the UUID up with your PAC.",
-    "pt": "O carimbo é síncrono e não há estado a consultar: se a resposta anterior se perdeu, consulta o UUID com o teu PAC."
+    "pt": "O carimbo é síncrono e não há estado a consultar: se a resposta anterior se perdeu, consulta o UUID com o seu PAC."
   },
   "einvoicing.no_active_authorized_range_document_type": {
     "es": "No hay un rango autorizado activo para el tipo de documento {{type}} en {{country}}. Registra el rango que te autorizó la autoridad antes de emitir.",
@@ -1256,7 +1256,7 @@
   },
   "einvoicing.range_authorization_already_expired": {
     "es": "La autorización venció el {{date}}: un rango vencido no puede registrarse para emitir.",
-    "en": "The authorisation expired on {{date}}: an expired range cannot be registered to issue from.",
+    "en": "The authorization expired on {{date}}: an expired range cannot be registered to issue from.",
     "pt": "A autorização venceu em {{date}}: uma faixa vencida não pode ser registrada para emitir."
   },
   "einvoicing.range_exhausted_cannot_reactivate": {
@@ -1266,12 +1266,12 @@
   },
   "einvoicing.range_expired_cannot_reactivate": {
     "es": "La autorización del rango del tipo {{type}} venció el {{date}}: reactivarlo retiraría el vigente y dejaría el tipo sin números que emitir.",
-    "en": "The authorisation of the type {{type}} range expired on {{date}}: reactivating it would retire the one in force and leave the type with nothing to issue from.",
+    "en": "The authorization of the type {{type}} range expired on {{date}}: reactivating it would retire the one in force and leave the type with nothing to issue from.",
     "pt": "A autorização da faixa do tipo {{type}} venceu em {{date}}: reativá-la retiraria a vigente e deixaria o tipo sem números para emitir."
   },
   "einvoicing.range_expiry_date_required": {
     "es": "Los rangos del tipo {{type}} vencen: indica la fecha de vencimiento de la autorización. Un documento numerado después de esa fecha es rechazado.",
-    "en": "Ranges of type {{type}} expire: state the authorisation's expiry date. A document numbered after that date is rejected.",
+    "en": "Ranges of type {{type}} expire: state the authorization's expiry date. A document numbered after that date is rejected.",
     "pt": "As faixas do tipo {{type}} vencem: informe a data de vencimento da autorização. Um documento numerado depois dessa data é rejeitado."
   },
   "einvoicing.range_from_not_valid_final_number": {
@@ -1301,7 +1301,7 @@
   },
   "einvoicing.range_stretch_beyond_end": {
     "es": "El rango autorizado termina en {{endsAt}}; no puedes anular más allá de su límite.",
-    "en": "The authorised range ends at {{endsAt}}; you cannot void beyond its limit.",
+    "en": "The authorized range ends at {{endsAt}}; you cannot void beyond its limit.",
     "pt": "A faixa autorizada termina em {{endsAt}}; você não pode anular além desse limite."
   },
   "einvoicing.range_stretch_must_start_at_next": {
@@ -1391,7 +1391,7 @@
   },
   "einvoicing.series_series_does_not_match_document": {
     "es": "La serie «{{series}}» no es una que {{authority}} admita para el tipo de comprobante {{type}}. Revísala contra el acto que autorizó el rango: la autoridad rechaza todo documento numerado con una serie que no corresponde a su tipo.",
-    "en": "Series «{{series}}» is not one {{authority}} accepts for document type {{type}}. Check it against the act that authorised the range: the authority rejects every document numbered under a series that does not match its type.",
+    "en": "Series «{{series}}» is not one {{authority}} accepts for document type {{type}}. Check it against the act that authorized the range: the authority rejects every document numbered under a series that does not match its type.",
     "pt": "A série «{{series}}» não é uma que {{authority}} aceite para o tipo de documento {{type}}. Confira-a com o ato que autorizou a faixa: a autoridade rejeita todo documento numerado com uma série que não corresponde ao seu tipo."
   },
   "einvoicing.signing_cert_encryption_key_not_configured": {
@@ -1422,22 +1422,22 @@
   "einvoicing.submission_not_found": {
     "es": "No se encontró el envío del documento electrónico.",
     "en": "The electronic document's submission was not found.",
-    "pt": "O envio do documento eletrónico não foi encontrado."
+    "pt": "O envio do documento eletrônico não foi encontrado."
   },
   "einvoicing.transmission.basic_credential_format": {
     "es": "Escribe la credencial como usuario:contraseña.",
     "en": "Write the credential as user:password.",
-    "pt": "Escreva a credencial como utilizador:palavra-passe."
+    "pt": "Escreva a credencial como usuário:senha."
   },
   "einvoicing.transmission.credential_scheme_required": {
     "es": "Indica si la credencial es un token o usuario y contraseña.",
     "en": "Say whether the credential is a token or a user and password.",
-    "pt": "Indique se a credencial é um token ou utilizador e palavra-passe."
+    "pt": "Indique se a credencial é um token ou usuário e senha."
   },
   "einvoicing.transmission.endpoint_not_allowed": {
     "es": "La dirección no está permitida ({{reason}}): debe ser HTTPS, en el puerto 443 u 8443, sin usuario en la URL y en una dirección pública.",
     "en": "That address is not allowed ({{reason}}): it must be HTTPS, on port 443 or 8443, with no user in the URL, on a public address.",
-    "pt": "O endereço não é permitido ({{reason}}): deve ser HTTPS, na porta 443 ou 8443, sem utilizador no URL e num endereço público."
+    "pt": "O endereço não é permitido ({{reason}}): deve ser HTTPS, na porta 443 ou 8443, sem usuário no URL e num endereço público."
   },
   "einvoicing.transport.authority_not_contacted": {
     "es": "No se intentó contactar a la autoridad fiscal: la comunicación con autoridades está desactivada en este entorno. El documento queda pendiente de transmisión.",
@@ -1457,12 +1457,12 @@
   "einvoicing.transport.authority_unreachable": {
     "es": "No se pudo contactar a la autoridad fiscal. El documento queda pendiente y se reintenta automáticamente.",
     "en": "The tax authority could not be reached. The document is left pending and is retried automatically.",
-    "pt": "Não foi possível contactar a autoridade fiscal. O documento fica pendente e é reenviado automaticamente."
+    "pt": "Não foi possível contatar a autoridade fiscal. O documento fica pendente e é reenviado automaticamente."
   },
   "einvoicing.transport.transmission_not_configured": {
-    "es": "La transmisión a {{regime}} no está configurada para la empresa: el documento queda construido y firmado, sin enviar. Configúrala en Ajustes › Facturación electrónica; al guardarla se reintenta solo.",
+    "es": "La transmisión a {{regime}} no está configurada para la empresa: el documento queda construido y firmado, sin enviar. Configúrala en Configuración › Facturación electrónica; al guardarla se reintenta solo.",
     "en": "Transmission to {{regime}} is not configured for the company: the document is built and signed, not sent. Configure it in Settings › Electronic invoicing; it is retried as soon as it is saved.",
-    "pt": "A transmissão para {{regime}} não está configurada para a empresa: o documento fica construído e assinado, sem envio. Configura-a em Ajustes › Faturação eletrónica; é reenviado assim que for guardada."
+    "pt": "A transmissão para {{regime}} não está configurada para a empresa: o documento fica construído e assinado, sem envio. Configure-a em Configurações › Faturamento eletrônico; é reenviado assim que for salva."
   },
   "einvoicing.transport.no_answer": {
     "es": "La autoridad no respondió ({{detail}}). El documento no se da por rechazado: se le consulta de nuevo antes de cualquier reenvío.",
@@ -1620,9 +1620,9 @@
     "pt": "Identificador {{trackingId}} da autoridade registrado manualmente: {{reason}}. Será confirmado com a autoridade antes de ser considerado válido."
   },
   "einvoicing.regime_not_configured": {
-    "es": "Falta para {{regime}}: {{missing}}. El documento queda sin enviar y se reintenta solo cada hora; lo que es de la empresa se completa en Ajustes › Facturación electrónica.",
+    "es": "Falta para {{regime}}: {{missing}}. El documento queda sin enviar y se reintenta solo cada hora; lo que es de la empresa se completa en Configuración › Facturación electrónica.",
     "en": "Missing for {{regime}}: {{missing}}. The document is left unsent and is retried every hour; what is the company's to supply goes in Settings › Electronic invoicing.",
-    "pt": "Falta para {{regime}}: {{missing}}. O documento fica sem envio e é reenviado a cada hora; o que cabe à empresa completa-se em Ajustes › Faturação eletrónica."
+    "pt": "Falta para {{regime}}: {{missing}}. O documento fica sem envio e é reenviado a cada hora; o que cabe à empresa completa-se em Configurações › Faturamento eletrônico."
   },
   "einvoicing.received.addressed_to_another": {
     "es": "El comprobante {{document}} está emitido a otro comprador: tu empresa no puede responderlo.",
@@ -1672,7 +1672,7 @@
   "einvoicing.missing.cl.acteco": {
     "es": "el código de actividad económica (Acteco)",
     "en": "the economic activity code (Acteco)",
-    "pt": "o código de atividade económica (Acteco)"
+    "pt": "o código de atividade econômica (Acteco)"
   },
   "einvoicing.missing.cl.origin_commune": {
     "es": "la comuna y la ciudad de origen",
@@ -1682,7 +1682,7 @@
   "einvoicing.missing.cl.caf_for_folio": {
     "es": "el archivo CAF que autoriza este folio",
     "en": "the CAF file that authorizes this folio",
-    "pt": "o ficheiro CAF que autoriza este folio"
+    "pt": "o arquivo CAF que autoriza este folio"
   },
   "einvoicing.missing.cl.dte_document_id": {
     "es": "el identificador del documento en el DTE",
@@ -1697,12 +1697,12 @@
   "einvoicing.missing.cl.caf_private_key": {
     "es": "la clave privada (RSASK) del archivo CAF",
     "en": "the private key (RSASK) of the CAF file",
-    "pt": "a chave privada (RSASK) do ficheiro CAF"
+    "pt": "a chave privada (RSASK) do arquivo CAF"
   },
   "einvoicing.missing.cl.certificate": {
     "es": "tu certificado digital del SII",
     "en": "your SII digital certificate",
-    "pt": "o teu certificado digital do SII"
+    "pt": "o seu certificado digital do SII"
   },
   "einvoicing.missing.pe.document_type": {
     "es": "el tipo de comprobante del documento",
@@ -1712,7 +1712,7 @@
   "einvoicing.missing.pe.certificate_and_sol": {
     "es": "tu certificado digital y tus claves SOL",
     "en": "your digital certificate and your SOL credentials",
-    "pt": "o teu certificado digital e as tuas chaves SOL"
+    "pt": "o seu certificado digital e as tuas chaves SOL"
   },
   "einvoicing.missing.mx.csd": {
     "es": "el Certificado de Sello Digital (CSD)",
@@ -1732,22 +1732,22 @@
   "einvoicing.missing.ec.certificate": {
     "es": "tu certificado de firma electrónica",
     "en": "your electronic signature certificate",
-    "pt": "o teu certificado de assinatura eletrónica"
+    "pt": "o seu certificado de assinatura eletrônica"
   },
   "einvoicing.missing.co.technical_key": {
     "es": "la ClaveTécnica de la resolución de facturación",
     "en": "the ClaveTécnica of the invoicing resolution",
-    "pt": "a ClaveTécnica da resolução de faturação"
+    "pt": "a ClaveTécnica da resolução de faturamento"
   },
   "einvoicing.missing.co.certificate": {
     "es": "tu certificado de firma digital",
     "en": "your digital signature certificate",
-    "pt": "o teu certificado de assinatura digital"
+    "pt": "o seu certificado de assinatura digital"
   },
   "einvoicing.missing.do.certificate": {
     "es": "tu certificado digital de la DGII",
     "en": "your DGII digital certificate",
-    "pt": "o teu certificado digital da DGII"
+    "pt": "o seu certificado digital da DGII"
   },
   "einvoicing.missing.ar.point_of_sale": {
     "es": "el punto de venta habilitado por AFIP",
@@ -1755,9 +1755,9 @@
     "pt": "o ponto de venda habilitado pela AFIP"
   },
   "einvoicing.missing.ar.transmission": {
-    "es": "la transmisión de AFIP en Ajustes › Facturación electrónica",
+    "es": "la transmisión de AFIP en Configuración › Facturación electrónica",
     "en": "the AFIP transmission in Settings › Electronic invoicing",
-    "pt": "a transmissão da AFIP em Ajustes › Faturação eletrónica"
+    "pt": "a transmissão da AFIP em Configurações › Faturamento eletrônico"
   },
   "einvoicing.missing.ar.last_authorized_number": {
     "es": "el último número autorizado por AFIP",
@@ -1767,7 +1767,7 @@
   "einvoicing.missing.ar.certificate": {
     "es": "tu certificado de AFIP",
     "en": "your AFIP certificate",
-    "pt": "o teu certificado da AFIP"
+    "pt": "o seu certificado da AFIP"
   },
   "einvoicing.missing.br.ibge_codes": {
     "es": "los códigos IBGE del estado y del municipio del emisor",
@@ -1782,7 +1782,7 @@
   "einvoicing.missing.br.certificate": {
     "es": "tu certificado A1 o A3",
     "en": "your A1 or A3 certificate",
-    "pt": "o teu certificado A1 ou A3"
+    "pt": "o seu certificado A1 ou A3"
   },
   "einvoicing.missing.document_fiscal_number": {
     "es": "el número fiscal del documento",

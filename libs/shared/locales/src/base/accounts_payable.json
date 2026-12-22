@@ -122,7 +122,7 @@
   "accounts_payable.capture.document_badge_hint": {
     "es": "Es lo que dice el documento electrónico del proveedor. Si lo cambias, queda lo que escribas.",
     "en": "It is what the supplier's electronic document states. If you change it, what you type is kept.",
-    "pt": "É o que diz o documento eletrónico do fornecedor. Se o alterar, fica o que escrever."
+    "pt": "É o que diz o documento eletrônico do fornecedor. Se o alterar, fica o que escrever."
   },
   "accounts_payable.capture.document_discount": {
     "es": "El documento trae un descuento global de {{amount}}. Ya está repartido entre sus líneas.",
@@ -187,7 +187,7 @@
   "accounts_payable.capture.filled_from_document": {
     "es": "Listo: los datos salen del documento electrónico del proveedor.",
     "en": "Done: the data comes from the supplier's electronic document.",
-    "pt": "Pronto: os dados vêm do documento eletrónico do fornecedor."
+    "pt": "Pronto: os dados vêm do documento eletrônico do fornecedor."
   },
   "accounts_payable.capture.generic_market": {
     "es": "El país de la empresa no tiene reglas fiscales configuradas: el identificador y el número de documento no se verificaron.",
@@ -202,17 +202,17 @@
   "accounts_payable.capture.intro_read": {
     "es": "Sube la foto, el PDF o el XML de la factura y llenaremos el formulario por ti. Revisa cada campo antes de guardar; el archivo queda guardado con la factura.",
     "en": "Upload the photo, PDF or XML of the invoice and we will fill in the form for you. Review every field before saving; the file is kept with the bill.",
-    "pt": "Envie a foto, o PDF ou o XML da fatura e preenchemos o formulário por si. Reveja cada campo antes de guardar; o ficheiro fica guardado com a fatura."
+    "pt": "Envie a foto, o PDF ou o XML da fatura e preenchemos o formulário por si. Reveja cada campo antes de salvar; o arquivo fica guardado com a fatura."
   },
   "accounts_payable.capture.is_credit_note": {
     "es": "El documento es una nota de crédito: regístrala como nota, no como factura.",
     "en": "The document is a credit note: record it as a note, not as a bill.",
-    "pt": "O documento é uma nota de crédito: registe-a como nota, não como fatura."
+    "pt": "O documento é uma nota de crédito: registre-a como nota, não como fatura."
   },
   "accounts_payable.capture.not_a_bill": {
     "es": "El archivo no parece una factura de compra.",
     "en": "The file does not look like a purchase invoice.",
-    "pt": "O ficheiro não parece uma fatura de compra."
+    "pt": "O arquivo não parece uma fatura de compra."
   },
   "accounts_payable.capture.open_duplicate": {
     "es": "Abrir",
@@ -237,17 +237,17 @@
   "accounts_payable.capture.remove_file": {
     "es": "Quitar archivo",
     "en": "Remove file",
-    "pt": "Remover ficheiro"
+    "pt": "Remover arquivo"
   },
   "accounts_payable.capture.review_hint": {
     "es": "Nada se ha guardado todavía. Revisa los montos y la cuenta de cada línea antes de guardar.",
     "en": "Nothing has been saved yet. Check the amounts and each line's account before saving.",
-    "pt": "Nada foi guardado ainda. Verifique os valores e a conta de cada linha antes de guardar."
+    "pt": "Nada foi salvo ainda. Verifique os valores e a conta de cada linha antes de salvar."
   },
   "accounts_payable.capture.same_file": {
     "es": "Este mismo archivo ya es el documento de otra factura.",
     "en": "This same file is already the document of another bill.",
-    "pt": "Este mesmo ficheiro já é o documento de outra fatura."
+    "pt": "Este mesmo arquivo já é o documento de outra fatura."
   },
   "accounts_payable.capture.supplier_unknown": {
     "es": "No tienes un proveedor con la identificación fiscal {{taxId}} ({{name}}).",
@@ -855,9 +855,9 @@
     "pt": "Não é válido e a compra não fica respaldada. Reemita-o corrigido no aviso abaixo ou anule a fatura."
   },
   "accounts_payable.detail.self_issued_review_hint": {
-    "es": "Ya no se reintenta solo: una persona tiene que revisarlo. El motivo está en el aviso de abajo; cuando lo resuelvas, vuelve a enviarlo desde Ajustes › Comprobantes fiscales.",
+    "es": "Ya no se reintenta solo: una persona tiene que revisarlo. El motivo está en el aviso de abajo; cuando lo resuelvas, vuelve a enviarlo desde Configuración › Comprobantes fiscales.",
     "en": "It is no longer retried on its own: someone has to review it. The reason is in the notice below; once solved, send it again from Settings › Fiscal documents.",
-    "pt": "Já não é tentado sozinho: uma pessoa precisa revisá-lo. O motivo está no aviso abaixo; quando o resolver, envie-o de novo em Ajustes › Comprovantes fiscais."
+    "pt": "Já não é tentado sozinho: uma pessoa precisa revisá-lo. O motivo está no aviso abaixo; quando o resolver, envie-o de novo em Configurações › Comprovantes fiscais."
   },
   "accounts_payable.detail.self_issued_reissue_message": {
     "es": "La factura y su asiento no cambian. El comprobante se construye de nuevo con los datos actuales de tu empresa y del proveedor, así que corrige antes la ficha que esté mal. Si lo que está mal son los importes, anula la factura.",
@@ -912,7 +912,7 @@
   "accounts_payable.detail.reversing_entry_posted_general_ledger": {
     "es": "Se registró el asiento de reversión en el libro mayor.",
     "en": "The reversing entry was posted to the general ledger.",
-    "pt": "O lançamento de reversão foi registado no razão."
+    "pt": "O lançamento de reversão foi registrado no razão."
   },
   "accounts_payable.detail.submit_approval": {
     "es": "Enviar a aprobación",
@@ -1009,7 +1009,7 @@
   },
   "accounts_payable.foreign_service_detail.loans_international": {
     "es": "Préstamos con organismos internacionales",
-    "en": "Loans from international organisations",
+    "en": "Loans from international organizations",
     "pt": "Empréstimos com organismos internacionais"
   },
   "accounts_payable.foreign_service_detail.maintenance": {
@@ -1260,7 +1260,7 @@
   "accounts_payable.form.save_bill": {
     "es": "Guardar factura",
     "en": "Save bill",
-    "pt": "Guardar fatura"
+    "pt": "Salvar fatura"
   },
   "accounts_payable.form.select_account": {
     "es": "Seleccionar cuenta",
@@ -1654,7 +1654,7 @@
   "accounts_payable.mail_draft_refused": {
     "es": "La factura no se pudo guardar como borrador; revísala en el formulario.",
     "en": "The bill could not be saved as a draft; review it in the form.",
-    "pt": "A fatura não pôde ser guardada como rascunho; reveja-a no formulário."
+    "pt": "A fatura não pôde ser salva como rascunho; reveja-a no formulário."
   },
   "accounts_payable.match_hold_release_requires_another_person": {
     "es": "Quien envió la factura no puede liberar su retención: debe hacerlo otra persona con permiso de aprobación.",
@@ -1669,7 +1669,7 @@
   "accounts_payable.no_discount_account_configured_so_early": {
     "es": "No hay cuenta de descuentos configurada; no se puede registrar el descuento por pronto pago.",
     "en": "No discount account is configured, so the early-payment discount cannot be recorded.",
-    "pt": "Não há conta de descontos configurada; o desconto por pagamento antecipado não pode ser registado."
+    "pt": "Não há conta de descontos configurada; o desconto por pagamento antecipado não pode ser registrado."
   },
   "accounts_payable.no_exchange_difference_account_configured_payment": {
     "es": "No hay cuenta de diferencia cambiaria configurada y este pago genera una.",
@@ -2102,9 +2102,9 @@
     "pt": "Despesas de representação"
   },
   "accounts_payable.purchase_category.work_goods_services": {
-    "es": "Bienes y servicios para el trabajo",
-    "en": "Goods and services for the work",
-    "pt": "Bens e serviços para o trabalho"
+    "es": "Gastos por trabajos, suministros y servicios",
+    "en": "Expenses for works, supplies and services",
+    "pt": "Despesas com trabalhos, suprimentos e serviços"
   },
   "accounts_payable.purchase_order_line_not_found": {
     "es": "Una de las líneas no pertenece a una orden de compra de esta empresa.",
@@ -2418,7 +2418,7 @@
   },
   "accounts_payable.received_document_rejected_by_authority": {
     "es": "La autoridad tributaria no reconoce este comprobante como válido (rechazado, anulado o con otro monto). No puede registrarse como compra ni dar crédito fiscal.",
-    "en": "The tax authority does not recognise this document as valid (rejected, annulled or with another total). It cannot be entered as a purchase nor give tax credit.",
+    "en": "The tax authority does not recognize this document as valid (rejected, annulled or with another total). It cannot be entered as a purchase nor give tax credit.",
     "pt": "A autoridade tributária não reconhece este comprovante como válido (rejeitado, anulado ou com outro valor). Não pode ser registrado como compra nem gerar crédito fiscal."
   },
   "accounts_payable.received_document_unreadable": {
@@ -2572,9 +2572,24 @@
     "pt": "O número do documento do fornecedor é registrado em uma fatura já contabilizada; em rascunho, edite a fatura."
   },
   "accounts_payable.supplier_document_refused": {
-    "es": "«{{document}}» no tiene la forma que {{authority}} exige para el comprobante del proveedor ({{reason}}). Cópialo como está impreso en el documento.",
-    "en": "«{{document}}» is not shaped the way {{authority}} requires for a supplier's document ({{reason}}). Copy it as printed on the document.",
-    "pt": "«{{document}}» não tem a forma que {{authority}} exige para o documento do fornecedor ({{reason}}). Copie-o como está impresso no documento."
+    "es": "«{{document}}» no es un número de comprobante que {{authority}} admita: {{reason}}. Cópialo como está impreso en el documento del proveedor.",
+    "en": "«{{document}}» is not a document number {{authority}} accepts: {{reason}}. Copy it as printed on the supplier's document.",
+    "pt": "«{{document}}» não é um número de documento que {{authority}} aceite: {{reason}}. Copie-o como está impresso no documento do fornecedor."
+  },
+  "accounts_payable.supplier_document_reason.format": {
+    "es": "no tiene la forma oficial (por ejemplo, {{example}})",
+    "en": "it does not have the official form (for example, {{example}})",
+    "pt": "não tem a forma oficial (por exemplo, {{example}})"
+  },
+  "accounts_payable.supplier_document_reason.unknown_type": {
+    "es": "no existe un comprobante de ese tipo",
+    "en": "there is no document of that type",
+    "pt": "não existe um documento desse tipo"
+  },
+  "accounts_payable.supplier_document_reason.check_digit": {
+    "es": "su dígito verificador no corresponde, así que alguna cifra está mal copiada",
+    "en": "its check digit does not match, so a digit was miscopied",
+    "pt": "seu dígito verificador não corresponde, portanto algum dígito foi copiado errado"
   },
   "accounts_payable.supplier_document_required_for_registered_supplier": {
     "es": "{{authority}} numera el comprobante del proveedor, y {{supplier}} está registrado ante ella: sin ese número la compra no se puede declarar ni deducir su impuesto.",

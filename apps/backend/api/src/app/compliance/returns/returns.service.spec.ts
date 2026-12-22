@@ -116,7 +116,6 @@ describe('ReturnsService — one door for every market', () => {
         status: 422,
         messageKey: 'compliance.return_dispensed_not_buildable',
         params: {
-          code: '607',
           dispensation: { messageKey: 'returns.do.dispensed_electronic_issuer', params: { code: '607' } },
           reason: {
             messageKey: 'compliance.report_607_record_incomplete',
@@ -226,6 +225,8 @@ describe('ReturnsService — one door for every market', () => {
     // right to read a sales return is not the right to read that.
     await expect(service('DO').generate('org-1', 'suir', { year: 2026, month: 8 })).rejects.toMatchObject({
       messageKey: 'compliance.return_needs_permission',
+      // By the name on its card, never by its code: the message said «suir» (QA-23).
+      params: { filing: { messageKey: 'returns.do.suir' } },
       status: 403,
     });
 
@@ -262,7 +263,7 @@ describe('ReturnsService — one door for every market', () => {
   it('asks an annual filing for its fiscal year by the closing month, and refuses a month no year closes in', async () => {
     await expect(service('DO').generate('org-1', '623', { year: 2026, month: 7 })).rejects.toMatchObject({
       messageKey: 'compliance.return_closing_month_invalid',
-      params: { code: '623', months: '3, 6, 9, 12' },
+      params: { filing: { messageKey: 'returns.do.623' }, months: '3, 6, 9, 12' },
     });
     (datasets as unknown as { of: jest.Mock }).of.mockClear();
     // The fake dataset has nothing withheld: the 623 refuses, after the year was asked for.

@@ -15,9 +15,9 @@
     "pt": "{{later}} já está reexpresso, calculado sobre {{period}}: desfaça primeiro a reexpressão de {{later}}."
   },
   "inflation_adjustment.net_monetary_account_missing": {
-    "es": "Falta la cuenta del resultado por exposición a la inflación (Configuración › Cuentas por defecto).",
+    "es": "Falta la cuenta del resultado por exposición a la inflación (Configuración › Cuentas predeterminadas).",
     "en": "The account for the gain or loss on the net monetary position is missing (Settings › Default accounts).",
-    "pt": "Falta a conta do resultado da exposição à inflação (Configurações › Contas padrão)."
+    "pt": "Falta a conta do resultado da exposição à inflação (Configurações › Contas predefinidas)."
   },
   "inflation_adjustment.no_fiscal_year": {
     "es": "Ningún ejercicio cubre el {{date}}.",

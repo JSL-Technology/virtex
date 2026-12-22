@@ -131,7 +131,7 @@
   },
   "dimensions.page.empty_help": {
     "es": "Crea las dimensiones por las que analizas los resultados: centro de costo, proyecto, región…",
-    "en": "Create the dimensions you analyse results by: cost centre, project, region…",
+    "en": "Create the dimensions you analyze results by: cost center, project, region…",
     "pt": "Crie as dimensões pelas quais analisa os resultados: centro de custo, projeto, região…"
   },
   "dimensions.page.empty_title": {
@@ -166,7 +166,7 @@
   },
   "dimensions.page.name_placeholder": {
     "es": "Centro de costo, proyecto, region…",
-    "en": "Cost centre, project, region…",
+    "en": "Cost center, project, region…",
     "pt": "Centro de custo, projeto, regiao…"
   },
   "dimensions.page.name_required": {
@@ -221,7 +221,7 @@
   },
   "dimensions.page.subtitle": {
     "es": "Centros de costo, proyectos y cualquier otro eje por el que se analizan los asientos, con sus valores y las cuentas que los exigen.",
-    "en": "Cost centres, projects and any other axis entries are analysed by, with their values and the accounts that require them.",
+    "en": "Cost centers, projects and any other axis entries are analyzed by, with their values and the accounts that require them.",
     "pt": "Centros de custo, projetos e qualquer outro eixo pelo qual os lançamentos são analisados, com seus valores e as contas que os exigem."
   },
   "dimensions.page.title": {

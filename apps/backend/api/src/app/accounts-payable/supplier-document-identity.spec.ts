@@ -1,4 +1,5 @@
 import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
+import { exampleDocumentNumber } from '../markets';
 import { AccountsPayableService } from './accounts-payable.service';
 
 /**
@@ -51,11 +52,15 @@ describe('the supplier’s document, by its market’s rule', () => {
   it('says what the authority refused and why, in that authority’s name', async () => {
     await expect(check('DO', 'B01-123', { name: 'X', taxId: '130862346' })).rejects.toMatchObject({
       messageKey: 'accounts_payable.supplier_document_refused',
-      params: { document: 'B01-123', authority: 'DGII', reason: 'format' },
+      params: {
+        document: 'B01-123',
+        authority: 'DGII',
+        reason: { messageKey: 'accounts_payable.supplier_document_reason.format', params: { example: exampleDocumentNumber('DO') } },
+      },
     });
     await expect(check('DO', 'B9900000001', { name: 'X', taxId: '130862346' })).rejects.toMatchObject({
       messageKey: 'accounts_payable.supplier_document_refused',
-      params: { reason: 'unknown_type' },
+      params: { reason: { messageKey: 'accounts_payable.supplier_document_reason.unknown_type' } },
     });
   });
 
@@ -70,7 +75,7 @@ describe('the supplier’s document, by its market’s rule', () => {
     // rule and refused in the SAT's name, which the previous version never did for any market but one.
     await expect(check('MX', 'A-123', { name: 'Proveedor MX' })).rejects.toMatchObject({
       messageKey: 'accounts_payable.supplier_document_refused',
-      params: { document: 'A-123', authority: 'SAT', reason: 'format' },
+      params: { document: 'A-123', authority: 'SAT', reason: { messageKey: 'accounts_payable.supplier_document_reason.format' } },
     });
     await expect(check('MX', '6f8b1c2a-1234-4abc-9def-0123456789ab', { name: 'Proveedor MX' })).resolves.toBe(
       '6F8B1C2A-1234-4ABC-9DEF-0123456789AB',

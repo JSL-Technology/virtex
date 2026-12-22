@@ -437,8 +437,11 @@ export interface MarketReturnOption {
 export interface ReturnRefusal {
   /** Catalogue key of the message. */
   messageKey: string;
-  /** The values the message names. */
-  params?: Readonly<Record<string, string | number>>;
+  /**
+   * The values the message names. What the screen already has a name for — an option of the filing —
+   * is cited by its key and worded in the reader's language, never by the parameter's own name.
+   */
+  params?: Readonly<Record<string, string | number | { readonly messageKey: string }>>;
 }
 
 /**

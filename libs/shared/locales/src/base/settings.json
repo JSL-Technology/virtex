@@ -162,7 +162,7 @@
   "settings.billing.choose_plan": {
     "es": "Elige tu plan",
     "en": "Choose your plan",
-    "pt": "Escolhe o teu plano"
+    "pt": "Escolhe o seu plano"
   },
   "settings.billing.choose_plan_prompt": {
     "es": "Selecciona el plan que mejor se adapte a tu organización.",
@@ -331,7 +331,7 @@
   },
   "settings.branding.accent_colour": {
     "es": "Color de acento",
-    "en": "Accent colour",
+    "en": "Accent color",
     "pt": "Cor de destaque"
   },
   "settings.branding.accent_hint": {
@@ -494,7 +494,7 @@
   },
   "settings.branding.presets": {
     "es": "Colores sugeridos",
-    "en": "Suggested colours",
+    "en": "Suggested colors",
     "pt": "Cores sugeridas"
   },
   "settings.branding.preview_hint": {
@@ -534,7 +534,7 @@
   },
   "settings.branding.reset_message": {
     "es": "El color, la tipografía y los bordes vuelven a los de Virtex para toda la empresa. El logo se conserva.",
-    "en": "Colour, typeface and corners return to Virtex’s for the whole company. The logo is kept.",
+    "en": "Color, typeface and corners return to Virtex’s for the whole company. The logo is kept.",
     "pt": "Cor, tipografia e cantos voltam aos da Virtex para toda a empresa. O logotipo é mantido."
   },
   "settings.branding.reset_title": {
@@ -775,12 +775,12 @@
   "settings.fiscal.capability.electronic_accounting": {
     "es": "Contabilidad electrónica",
     "en": "Electronic accounting",
-    "pt": "Contabilidade eletrónica"
+    "pt": "Contabilidade eletrônica"
   },
   "settings.fiscal.capability.electronic_invoicing": {
     "es": "Facturación electrónica",
     "en": "Electronic invoicing",
-    "pt": "Faturação eletrónica"
+    "pt": "Faturamento eletrônico"
   },
   "settings.fiscal.capability.payroll": {
     "es": "Nómina",
@@ -814,7 +814,7 @@
   },
   "settings.fiscal.certificate_description": {
     "es": "Solo para comprobantes electrónicos. Sube el certificado (.p12 / .pfx) que te emitió una entidad certificadora reconocida por la autoridad fiscal ({{authority}}), a nombre del {{label}} de tu empresa o, donde la ley lo permite, de la persona que la representa. Se guarda cifrado y solo se usa para firmar.",
-    "en": "Only for electronic documents. Upload the certificate (.p12 / .pfx) issued by a certification authority the tax authority ({{authority}}) recognises, to your company's {{label}} or, where the law allows it, to the person who represents it. It is stored encrypted and used only to sign.",
+    "en": "Only for electronic documents. Upload the certificate (.p12 / .pfx) issued by a certification authority the tax authority ({{authority}}) recognizes, to your company's {{label}} or, where the law allows it, to the person who represents it. It is stored encrypted and used only to sign.",
     "pt": "Somente para comprovantes eletrônicos. Envie o certificado (.p12 / .pfx) emitido por uma autoridade certificadora reconhecida pela autoridade fiscal ({{authority}}), em nome do {{label}} da sua empresa ou, onde a lei permite, da pessoa que a representa. É guardado criptografado e usado apenas para assinar."
   },
   "settings.fiscal.certificate_example_name": {
@@ -889,7 +889,7 @@
   },
   "settings.fiscal.holder_person_note": {
     "es": "Persona autorizada: debe constar como representante de tu empresa ante la autoridad fiscal ({{authority}}).",
-    "en": "Authorised person: must be registered as your company's representative with the tax authority ({{authority}}).",
+    "en": "Authorized person: must be registered as your company's representative with the tax authority ({{authority}}).",
     "pt": "Pessoa autorizada: deve constar como representante da sua empresa perante a autoridade fiscal ({{authority}})."
   },
   "settings.fiscal.level.implemented": {
@@ -969,7 +969,7 @@
   },
   "settings.fiscal.mode.subtitle": {
     "es": "Puedes emitir comprobantes tradicionales (numerados de un rango autorizado e impresos), electrónicos (firmados y enviados a la autoridad fiscal) o ambos mientras haces la transición.",
-    "en": "You can issue traditional documents (numbered from an authorised range and printed), electronic ones (signed and sent to the tax authority), or both while you make the transition.",
+    "en": "You can issue traditional documents (numbered from an authorized range and printed), electronic ones (signed and sent to the tax authority), or both while you make the transition.",
     "pt": "Você pode emitir comprovantes tradicionais (numerados de uma faixa autorizada e impressos), eletrônicos (assinados e enviados à autoridade fiscal) ou ambos durante a transição."
   },
   "settings.fiscal.mode.title": {
@@ -979,7 +979,7 @@
   },
   "settings.fiscal.mode.traditional_description": {
     "es": "Numerados con tus rangos autorizados e impresos. No necesitas certificado digital.",
-    "en": "Numbered from your authorised ranges and printed. You do not need a digital certificate.",
+    "en": "Numbered from your authorized ranges and printed. You do not need a digital certificate.",
     "pt": "Numerados com suas faixas autorizadas e impressos. Você não precisa de certificado digital."
   },
   "settings.fiscal.mode.traditional_title": {
@@ -1004,7 +1004,7 @@
   },
   "settings.fiscal.range_series_hint": {
     "es": "Tal como la indica el acto que autorizó el rango. Vacía donde el mercado no numera por serie.",
-    "en": "As the act that authorised the range states it. Empty where the market does not number by series.",
+    "en": "As the act that authorized the range states it. Empty where the market does not number by series.",
     "pt": "Como o ato que autorizou a faixa a indica. Vazia onde o mercado não numera por série."
   },
   "settings.fiscal.range_status_active": {
@@ -1068,7 +1068,7 @@
     "pt": "Não foi possível copiar o endereço"
   },
   "settings.fiscal.receptor.description": {
-    "es": "Direcciones a las que sus proveedores envían sus comprobantes electrónicos y sus clientes la aprobación comercial. Regístrelas ante la administración tributaria.",
+    "es": "Direcciones a las que tus proveedores envían sus comprobantes electrónicos y tus clientes la aprobación comercial. Regístralas ante la administración tributaria.",
     "en": "Addresses your suppliers send their electronic documents to and your customers their commercial approval. Register them with the tax administration.",
     "pt": "Endereços para os quais seus fornecedores enviam os comprovantes eletrônicos e seus clientes a aprovação comercial. Registre-os perante a administração tributária."
   },
@@ -1120,7 +1120,7 @@
   "settings.fiscal.registering": {
     "es": "Registrando…",
     "en": "Registering…",
-    "pt": "A registar…"
+    "pt": "Registrando…"
   },
   "settings.fiscal.requires": {
     "es": "Necesita",
@@ -2194,7 +2194,7 @@
   },
   "settings.integrations.einvoicing.description": {
     "es": "Envío de comprobantes electrónicos a la autoridad tributaria de tu país, con su certificado y sus rangos autorizados.",
-    "en": "Electronic documents sent to your country's tax authority, with its certificate and authorised ranges.",
+    "en": "Electronic documents sent to your country's tax authority, with its certificate and authorized ranges.",
     "pt": "Envio de documentos eletrônicos à autoridade tributária do seu país, com seu certificado e faixas autorizadas."
   },
   "settings.integrations.einvoicing.inactive": {
@@ -2551,7 +2551,7 @@
     "pt": "Escolha o tipo"
   },
   "settings.pages.einvoicing.configured_elsewhere": {
-    "en": "Your market’s regime signs its documents with your own certificate, so it has no endpoint or credential to configure here. The emission mode, the authorised ranges and the certificate are configured in:",
+    "en": "Your market’s regime signs its documents with your own certificate, so it has no endpoint or credential to configure here. The emission mode, the authorized ranges and the certificate are configured in:",
     "es": "El régimen de tu mercado firma los documentos con tu propio certificado, así que no tiene endpoint ni credencial que configurar aquí. La modalidad de emisión, los rangos autorizados y el certificado se configuran en:",
     "pt": "O regime do seu mercado assina os documentos com o seu próprio certificado, portanto não há endpoint nem credencial a configurar aqui. A modalidade de emissão, as faixas autorizadas e o certificado são configurados em:"
   },
@@ -2723,7 +2723,7 @@
   "settings.pages.einvoicing.transmission.configured": {
     "es": "Configurada: los documentos electrónicos se transmiten al emitirse.",
     "en": "Set up: electronic documents are transmitted when issued.",
-    "pt": "Configurada: os documentos eletrónicos são transmitidos ao serem emitidos."
+    "pt": "Configurada: os documentos eletrônicos são transmitidos ao serem emitidos."
   },
   "settings.pages.einvoicing.transmission.credential": {
     "es": "Credencial",
@@ -2733,7 +2733,7 @@
   "settings.pages.einvoicing.transmission.credential_hint": {
     "es": "El token, o usuario:contraseña.",
     "en": "The token, or user:password.",
-    "pt": "O token, ou utilizador:palavra-passe."
+    "pt": "O token, ou usuário:senha."
   },
   "settings.pages.einvoicing.transmission.credential_stored": {
     "es": "Hay una credencial guardada. Déjalo vacío para conservarla.",
@@ -2747,18 +2747,18 @@
   },
   "settings.pages.einvoicing.transmission.endpoint_hint": {
     "es": "La que te dio la autoridad o tu proveedor autorizado. Solo HTTPS.",
-    "en": "The one your authority or authorised provider gave you. HTTPS only.",
+    "en": "The one your authority or authorized provider gave you. HTTPS only.",
     "pt": "O que a autoridade ou o seu fornecedor autorizado lhe deu. Apenas HTTPS."
   },
   "settings.pages.einvoicing.transmission.intro": {
     "es": "La dirección y la credencial con que la empresa envía sus documentos a la autoridad o a su proveedor autorizado (PAC, PSE, OSE). Son de la empresa: la credencial se guarda cifrada y nunca se muestra. Guardarla pide confirmar tu contraseña.",
-    "en": "The address and credential the company sends its documents to the authority or its authorised provider (PAC, PSE, OSE) with. They are the company's own: the credential is stored encrypted and never shown. Saving it asks you to confirm your password.",
-    "pt": "O endereço e a credencial com que a empresa envia os seus documentos à autoridade ou ao seu fornecedor autorizado (PAC, PSE, OSE). São da empresa: a credencial é guardada cifrada e nunca é mostrada. Guardá-la pede que confirme a sua palavra-passe."
+    "en": "The address and credential the company sends its documents to the authority or its authorized provider (PAC, PSE, OSE) with. They are the company's own: the credential is stored encrypted and never shown. Saving it asks you to confirm your password.",
+    "pt": "O endereço e a credencial com que a empresa envia os seus documentos à autoridade ou ao seu fornecedor autorizado (PAC, PSE, OSE). São da empresa: a credencial é guardada cifrada e nunca é mostrada. Guardá-la pede que confirme a sua senha."
   },
   "settings.pages.einvoicing.transmission.not_configured": {
     "es": "Sin configurar: no se pueden emitir documentos electrónicos.",
     "en": "Not set up: electronic documents cannot be issued.",
-    "pt": "Por configurar: não é possível emitir documentos eletrónicos."
+    "pt": "Por configurar: não é possível emitir documentos eletrônicos."
   },
   "settings.pages.einvoicing.transmission.remove_credential": {
     "es": "Quitar la credencial",
@@ -2768,12 +2768,12 @@
   "settings.pages.einvoicing.transmission.save": {
     "es": "Guardar transmisión",
     "en": "Save transmission",
-    "pt": "Guardar transmissão"
+    "pt": "Salvar transmissão"
   },
   "settings.pages.einvoicing.transmission.saved": {
     "es": "Transmisión guardada. Los documentos pendientes se reenvían ahora.",
     "en": "Transmission saved. Pending documents are being sent now.",
-    "pt": "Transmissão guardada. Os documentos pendentes estão a ser enviados agora."
+    "pt": "Transmissão salva. Os documentos pendentes estão sendo enviados agora."
   },
   "settings.pages.einvoicing.transmission.scheme": {
     "es": "Tipo de credencial",
@@ -2783,7 +2783,7 @@
   "settings.pages.einvoicing.transmission.scheme_basic": {
     "es": "Usuario y contraseña",
     "en": "User and password",
-    "pt": "Utilizador e palavra-passe"
+    "pt": "Usuário e senha"
   },
   "settings.pages.einvoicing.transmission.scheme_bearer": {
     "es": "Token",
@@ -3008,12 +3008,12 @@
   "settings.pages.withholding.capability.electronic_accounting": {
     "es": "Contabilidad electrónica",
     "en": "Electronic accounting",
-    "pt": "Contabilidade eletrónica"
+    "pt": "Contabilidade eletrônica"
   },
   "settings.pages.withholding.capability.electronic_invoicing": {
     "es": "Facturación electrónica",
     "en": "Electronic invoicing",
-    "pt": "Faturação eletrónica"
+    "pt": "Faturamento eletrônico"
   },
   "settings.pages.withholding.capability.payroll": {
     "es": "Nómina",
@@ -4138,7 +4138,7 @@
   "settings.sections.fields.po_receipt_over_tolerance": {
     "es": "Tolerancia de sobre-entrega en recepciones",
     "en": "Over-delivery tolerance on receipts",
-    "pt": "Tolerância de excesso nas receções"
+    "pt": "Tolerância de excesso nos recebimentos"
   },
   "settings.sections.fields.po_receipt_over_tolerance_help": {
     "es": "Cuánto más de lo pedido puede llegar en una línea de la orden de compra. 0 % no admite ni una unidad de más.",
@@ -4512,12 +4512,12 @@
   },
   "settings.sections_meta.branding.description": {
     "es": "Logo, color, tipografía y bordes que ve toda la empresa.",
-    "en": "Logo, colour, typeface and corners everyone in the company sees.",
+    "en": "Logo, color, typeface and corners everyone in the company sees.",
     "pt": "Logotipo, cor, tipografia e cantos que toda a empresa vê."
   },
   "settings.sections_meta.branding.keywords": {
     "es": "marca logo color acento tipografía fuente",
-    "en": "brand logo colour accent typeface font",
+    "en": "brand logo color accent typeface font",
     "pt": "marca logotipo cor destaque tipografia fonte"
   },
   "settings.sections_meta.branding.label": {
@@ -4587,7 +4587,7 @@
   },
   "settings.sections_meta.fiscal.description": {
     "es": "Cómo emite la empresa sus comprobantes ante la autoridad tributaria: modalidad, numeración autorizada y certificado.",
-    "en": "How the company issues its fiscal documents with the tax authority: mode, authorised numbering and certificate.",
+    "en": "How the company issues its fiscal documents with the tax authority: mode, authorized numbering and certificate.",
     "pt": "Como a empresa emite os seus documentos fiscais perante a autoridade tributária: modalidade, numeração autorizada e certificado."
   },
   "settings.sections_meta.fiscal.keywords": {
@@ -5662,7 +5662,7 @@
   },
   "settings.security.sessions_description": {
     "es": "Dispositivos donde tu cuenta tiene la sesión abierta. Si no reconoces alguno, ciérralo.",
-    "en": "Devices where your account is signed in. If you do not recognise one, sign it out.",
+    "en": "Devices where your account is signed in. If you do not recognize one, sign it out.",
     "pt": "Dispositivos onde sua conta está conectada. Se você não reconhecer algum, encerre a sessão."
   },
   "settings.security.sessions_count": {
@@ -6488,7 +6488,7 @@
   "settings.user_management.edit_user": {
     "es": "Editar usuario",
     "en": "Edit user",
-    "pt": "Editar utilizador"
+    "pt": "Editar usuário"
   },
   "settings.user_management.email": {
     "es": "Correo electrónico",
@@ -6543,7 +6543,7 @@
   "settings.user_management.invite_new_user": {
     "es": "Invitar nuevo usuario",
     "en": "Invite new user",
-    "pt": "Convidar novo utilizador"
+    "pt": "Convidar novo usuário"
   },
   "settings.user_management.invite_user": {
     "es": "Invitar usuario",
@@ -6780,7 +6780,7 @@
   },
   "settings.fiscal.authority.suspended_hint": {
     "es": "Corrige la delegación del certificado o la autorización de la empresa en el portal de la autoridad y reanuda. Subir otro certificado reanuda los envíos automáticamente.",
-    "en": "Fix the certificate delegation or the company authorisation on the authority portal and resume. Uploading another certificate resumes submissions automatically.",
+    "en": "Fix the certificate delegation or the company authorization on the authority portal and resume. Uploading another certificate resumes submissions automatically.",
     "pt": "Corrija a delegação do certificado ou a autorização da empresa no portal da autoridade e retome. Enviar outro certificado retoma os envios automaticamente."
   },
   "settings.fiscal.authority.resume": {

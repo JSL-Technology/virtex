@@ -118,7 +118,7 @@
   "contacts.customer_form.document_type_required": {
     "es": "Indica qué tipo de documento estás registrando para {{country}}.",
     "en": "State which kind of document you are recording for {{country}}.",
-    "pt": "Indica que tipo de documento estás a registar para {{country}}."
+    "pt": "Indica que tipo de documento você está registrando para {{country}}."
   },
   "contacts.customer_form.email": {
     "es": "Correo electrónico",

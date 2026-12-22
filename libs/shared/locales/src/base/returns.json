@@ -424,6 +424,56 @@
     "en": "Annulment type (for annulments without a code)",
     "pt": "Tipo de anulação (para anulações sem código)"
   },
+  "returns.do.option.tipo_anulacion.01": {
+    "es": "01 — Deterioro de factura preimpresa",
+    "en": "01 — Damaged pre-printed invoice",
+    "pt": "01 — Deterioração da fatura pré-impressa"
+  },
+  "returns.do.option.tipo_anulacion.02": {
+    "es": "02 — Errores de impresión (factura preimpresa)",
+    "en": "02 — Printing errors (pre-printed invoice)",
+    "pt": "02 — Erros de impressão (fatura pré-impressa)"
+  },
+  "returns.do.option.tipo_anulacion.03": {
+    "es": "03 — Impresión defectuosa",
+    "en": "03 — Defective printing",
+    "pt": "03 — Impressão defeituosa"
+  },
+  "returns.do.option.tipo_anulacion.04": {
+    "es": "04 — Corrección de la información",
+    "en": "04 — Information correction",
+    "pt": "04 — Correção da informação"
+  },
+  "returns.do.option.tipo_anulacion.05": {
+    "es": "05 — Cambio de productos",
+    "en": "05 — Change of products",
+    "pt": "05 — Troca de produtos"
+  },
+  "returns.do.option.tipo_anulacion.06": {
+    "es": "06 — Devolución de productos",
+    "en": "06 — Return of products",
+    "pt": "06 — Devolução de produtos"
+  },
+  "returns.do.option.tipo_anulacion.07": {
+    "es": "07 — Omisión de productos",
+    "en": "07 — Omitted products",
+    "pt": "07 — Omissão de produtos"
+  },
+  "returns.do.option.tipo_anulacion.08": {
+    "es": "08 — Errores en secuencia de NCF",
+    "en": "08 — NCF sequence errors",
+    "pt": "08 — Erros na sequência de NCF"
+  },
+  "returns.do.option.tipo_anulacion.09": {
+    "es": "09 — Por cese de operaciones",
+    "en": "09 — Business closure",
+    "pt": "09 — Por cessação de atividades"
+  },
+  "returns.do.option.tipo_anulacion.10": {
+    "es": "10 — Pérdida o hurto de talonarios",
+    "en": "10 — Loss or theft of invoice books",
+    "pt": "10 — Perda ou furto de talões"
+  },
   "returns.do.option.tss_clave_nomina": {
     "es": "Clave de nómina en la TSS (001 si no registraste otra)",
     "en": "TSS payroll key (001 unless you registered another)",
@@ -456,7 +506,7 @@
   },
   "returns.do.rst_not_under_regime": {
     "es": "Esta declaración es solo para quien la DGII autorizó en el Régimen Simplificado de Tributación. Si es tu caso, indícalo en los datos fiscales de la empresa, en «Régimen de tributación».",
-    "en": "This return is only for whoever the DGII authorised under the Régimen Simplificado de Tributación. If that is your case, state it in the company's tax details, under «Taxation regime».",
+    "en": "This return is only for whoever the DGII authorized under the Régimen Simplificado de Tributación. If that is your case, state it in the company's tax details, under «Taxation regime».",
     "pt": "Esta declaração é apenas para quem a DGII autorizou no Régimen Simplificado de Tributación. Se for o seu caso, indique-o nos dados fiscais da empresa, em «Regime de tributação»."
   },
   "returns.do.rst_tax_id_invalid": {

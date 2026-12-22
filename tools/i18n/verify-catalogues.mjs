@@ -213,7 +213,10 @@ const FORMAL_IMPERATIVES = [
   'seleccione', 'ingrese', 'introduzca', 'revise', 'vuelva', 'verifique', 'complete', 'confirme',
   'escoja', 'elija', 'contacte', 'comuníquese', 'espere', 'intente', 'haga', 'cree', 'guarde',
   'edite', 'elimine', 'añada', 'agregue', 'cargue', 'suba', 'descargue', 'active', 'desactive',
-  'configure', 'registre', 'deberá', 'podrá', 'tendrá',
+  'configure', 'registre', 'deberá', 'podrá', 'tendrá', 'ustedes', 'usted',
+  // The same imperatives with their pronoun: «Regístrelas ante la administración tributaria» passed
+  // the check on the bare form.
+  '(?:regístre|corríja|anúle|cópie|cárgue|revíse|guárde|configúre|compléte|elimíne|verifíque|envíe|fíje|defína|reemíta|cámbie|úse|ábra)(?:lo|la|los|las|le|les|se)',
 ];
 const FORMAL = B(FORMAL_IMPERATIVES.join('|'));
 
@@ -226,6 +229,87 @@ for (const [key, entry] of Object.entries(source)) {
       `${key}: the Spanish value addresses the reader as "usted" ("${match[0]}"). This product uses ` +
         `"tú" throughout — "${entry.es.slice(0, 60)}"`,
     );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4c. One variety of each language.
+// ---------------------------------------------------------------------------
+/**
+ * English is written as in the United States and Portuguese as in Brazil, which are the markets the
+ * catalogue is for. The Portuguese one mixed both sides of the Atlantic on one screen («Guardar» and
+ * «Salvar», «Faturação eletrónica» under a menu that says «Faturamento eletrônico»), and the English
+ * one asked to have «authorised» what the next line called «authorized».
+ *
+ * Only forms the other variety does not use at all are listed, each with what this product writes.
+ */
+const OTHER_VARIETY = {
+  en: [
+    [B('(?:author|organ|recogn|real|initial|summar|amort|normal|categor|capital|priorit|maxim|minim|final|util|custom)is(?:e|ed|es|ing|ation|ations)'), '-ize'],
+    [B('unrecognised|unrealised|unauthorised'), '-ized'],
+    [B('analyse|analysed|analysing'), 'analyze'],
+    [B('colours?|labour|behaviours?'), '-or'],
+    [B('centres?'), 'center'],
+  ],
+  pt: [
+    [/(?:eletrón|económ|patrimón|anónim)\p{L}*/iu, '-ôn-'],
+    [B('regist(?:ar|e|a|ou|os?|ad[oa]s?)'), 'registr-'],
+    [B('ficheiros?'), 'arquivo'],
+    [B('utilizador(?:es)?'), 'usuário'],
+    [B('telemóve(?:l|is)'), 'celular'],
+    [B('palavras?-passe'), 'senha'],
+    [B('ecrãs?'), 'tela'],
+    [B('faturação'), 'faturamento'],
+    [B('definições'), 'configurações'],
+    [B('gerir'), 'gerenciar'],
+    [B('contact(?:o|os|ar|e)'), 'contat-'],
+    [B('controlos?'), 'controle'],
+    [B('receç(?:ão|ões)'), 'recebimento'],
+    [B('fecho'), 'fechamento'],
+    [B('equipas?'), 'equipe'],
+    [B('comprovativos?'), 'comprovante'],
+    [B('(?:está|estão|estamos) a (?:ser|\\p{L}+[aei]r)'), 'gerúndio («está sendo»)'],
+  ],
+};
+
+for (const [key, entry] of Object.entries(source)) {
+  if (entry.literal !== undefined) continue;
+  for (const [language, forms] of Object.entries(OTHER_VARIETY)) {
+    const text = String(entry[language] ?? '').replace(/\{\{[^}]*\}\}/g, '');
+    for (const [form, ours] of forms) {
+      const match = form.exec(text);
+      if (match) {
+        fail('language variety', `${key}: ${language} says "${match[0]}"; this product writes ${ours} — "${text.slice(0, 70)}"`);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4d. A path to a setting is one the reader can follow.
+// ---------------------------------------------------------------------------
+/**
+ * A message that sends the reader to Settings names the section as the menu does. Forty of them said
+ * «Ajustes ›» for a menu called «Configuración», and pointed at «Finanzas», «Subsidiarias» or
+ * «Cierre», sections that had been renamed or merged: an instruction nobody could follow.
+ */
+const SETTINGS_ROOT = 'nav.settings';
+const SETTINGS_PLACES = Object.entries(source).filter(([key]) => /^settings\.(?:sections_meta\.\w+\.label|groups\.\w+)$/.test(key));
+
+for (const language of LANGUAGES) {
+  const root = source[SETTINGS_ROOT]?.[language];
+  const places = SETTINGS_PLACES.map(([, entry]) => entry[language] ?? entry.literal);
+  for (const [key, entry] of Object.entries(source)) {
+    const text = String(entry[language] ?? '');
+    if (/(?<!\p{L})Ajustes (?:›|>|→)/u.test(text)) {
+      fail('settings path', `${key}: ${language} sends the reader to "Ajustes"; the menu says "${root}"`);
+    }
+    for (const match of text.matchAll(new RegExp(`(?<!\\p{L})${root} (?:›|>|→) `, 'gu'))) {
+      const rest = text.slice(match.index + match[0].length);
+      if (!places.some((place) => rest.startsWith(place))) {
+        fail('settings path', `${key}: ${language} names "${rest.slice(0, 40)}", which is no section or group of "${root}"`);
+      }
+    }
   }
 }
 

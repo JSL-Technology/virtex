@@ -99,7 +99,7 @@ export const incomeTaxIr2: MarketReturnFiling = {
         return {
           refusal: {
             messageKey: 'compliance.do.advance_amount_invalid',
-            params: { option: option.name },
+            params: { option: { messageKey: option.labelKey } },
           },
         };
       }

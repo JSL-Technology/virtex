@@ -653,12 +653,12 @@
   },
   "validation.fields.cost_center": {
     "es": "Centro de costo",
-    "en": "Cost centre",
+    "en": "Cost center",
     "pt": "Centro de custo"
   },
   "validation.fields.cost_center_id": {
     "es": "Centro de costo",
-    "en": "Cost centre",
+    "en": "Cost center",
     "pt": "Centro de custo"
   },
   "validation.fields.country": {

@@ -46,6 +46,8 @@ import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contra
 import { convert, roundAmount, toCents } from '../common/money';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { toIsoDate } from '../common/dates';
+import { supplierDocumentRefused } from './supplier-document-refusal';
+import { vendorBillName } from './vendor-bill-name';
 import {
   checkReceivedDocument,
   fiscalAuthorityOf,
@@ -459,11 +461,7 @@ export class AccountsPayableService {
 
     const checked = checkReceivedDocument(country, raw);
     if (checked.status === 'invalid') {
-      throw new BadRequestError('accounts_payable.supplier_document_refused', {
-        document: raw.trim(),
-        authority,
-        reason: checked.error ?? 'format',
-      });
+      throw supplierDocumentRefused(country, raw, checked);
     }
     // The number of a document the company issues itself, typed as if somebody else had: nothing would
     // sign it or send it, and the purchase would be reported as backed by a document that does not
@@ -1121,7 +1119,7 @@ export class AccountsPayableService {
     // after commit, from an event handler whose failure was a log line — leaving an entry with no
     // stock behind it. Only what the bill itself brings in moves: the part matched against a
     // receipt is already on the shelf.
-    const reference = bill.supplierInvoiceNumber ?? bill.supplierFiscalNumber ?? bill.id.slice(0, 8);
+    const reference = vendorBillName(bill);
     const billLinesForInventory = bill.lines
       .map((line) => ({
         productId: line.productId,
@@ -1692,7 +1690,7 @@ export class AccountsPayableService {
         forex: { key: 'ledger.vendor_payment.exchange_difference' },
         entry: {
           key: 'ledger.vendor_payment.batch',
-          params: { batch: batch.id.slice(0, 8) },
+          params: { batch: batch.number },
         },
       });
 
@@ -2065,7 +2063,7 @@ export class AccountsPayableService {
             manager,
             organizationId,
             {
-              reference: bill.supplierInvoiceNumber ?? bill.supplierFiscalNumber ?? bill.id.slice(0, 8),
+              reference: vendorBillName(bill),
               sourceType: 'vendor_bill_void',
               sourceId: bill.id,
               date: toIsoDate(dto.reversalDate ?? new Date()),

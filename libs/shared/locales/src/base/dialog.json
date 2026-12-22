@@ -72,7 +72,7 @@
   "dialog.delete_document.title": {
     "es": "Eliminar archivo",
     "en": "Delete file",
-    "pt": "Eliminar ficheiro"
+    "pt": "Eliminar arquivo"
   },
   "dialog.delete_folder.message": {
     "es": "¿Borrar «{{name}}» y todo lo que contiene? No se puede deshacer.",

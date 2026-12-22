@@ -82,7 +82,7 @@ export const incomeTaxAdvances: MarketReturnFiling = {
       return {
         refusal: {
           messageKey: 'compliance.do.advance_amount_invalid',
-          params: { option: 'ingresosBrutosAnterior' },
+          params: { option: { messageKey: 'returns.do.option.ingresos_brutos_anterior' } },
         },
       };
     const tax = amountOption(options['impuestoLiquidadoAnterior']);
@@ -90,7 +90,7 @@ export const incomeTaxAdvances: MarketReturnFiling = {
       return {
         refusal: {
           messageKey: 'compliance.do.advance_amount_invalid',
-          params: { option: 'impuestoLiquidadoAnterior' },
+          params: { option: { messageKey: 'returns.do.option.impuesto_liquidado_anterior' } },
         },
       };
     const closing = Number(options['cierreFiscal'] ?? '12');

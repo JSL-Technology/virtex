@@ -9,6 +9,7 @@ import {
 import { PurchaseFiscalRecordsRegistry } from '../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
+import { vendorBillName } from './vendor-bill-name';
 import { SelfIssuedBillsService } from './self-issued-bills.service';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
@@ -133,9 +134,7 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
 function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>, invalid: ReadonlySet<string>): PurchaseFiscalDocument {
   return {
     kind: 'bill',
-    // A bill carries no number of the product's own: the supplier's comprobante names it, else the
-    // supplier's own document (a bill from abroad has no NCF), else its id.
-    reference: bill.supplierFiscalNumber ?? bill.supplierInvoiceNumber ?? bill.id,
+    reference: vendorBillName(bill),
     supplierName: bill.vendor?.name ?? null,
     supplierTaxId: bill.vendor?.taxId ?? null,
     supplierCountry: bill.vendor?.country ?? null,

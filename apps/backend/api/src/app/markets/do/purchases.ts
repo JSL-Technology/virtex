@@ -173,6 +173,7 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
     type: 'select',
     help: 'Indícala si el servicio es de una de estas clases: decide cuánto se retiene. Entre sociedades cambia el ITBIS (no se retiene si factura con e-CF, NG 02-2026); a una persona física, el ISR: 3 % en servicios técnicos y 15 % en los demás.',
     helpKey: 'localization.country_pack.do.purchase_attribute.withholding_service_category_help',
+    hideCodes: true,
     options: [
       { code: 'PROFESSIONAL', label: 'Servicios profesionales liberales (30 %)', labelKey: 'localization.withholding_service.professional' },
       { code: 'MOVABLE_RENTAL', label: 'Alquiler de bienes muebles (30 %)', labelKey: 'localization.withholding_service.movable_rental' },
@@ -231,6 +232,7 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
     type: 'select',
     help: 'Solo para proveedores del exterior. Determina la tasa: 27 % general, 15 % regalías y servicios digitales, 30 % sobre RD$1.000 millones.',
     helpKey: 'localization.country_pack.do.purchase_attribute.foreign_withholding_concept_help',
+    hideCodes: true,
     options: [
       { code: 'GENERAL', label: 'Remesas y otros pagos sin tasa especial (27 %)', labelKey: 'localization.do.foreign_concept.general' },
       { code: 'ROYALTIES', label: 'Regalías o derechos (15 %)', labelKey: 'localization.do.foreign_concept.royalties' },

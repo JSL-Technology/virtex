@@ -31,6 +31,7 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
           { code: '06', label: 'Other admitted deductions', labelKey: 'accounts_payable.purchase_category.other_admitted_deductions' },
           { code: '09', label: 'Purchases and expenses forming part of the cost of sales', labelKey: 'accounts_payable.purchase_category.cost_of_sales' },
         ],
+        hideCodes: false,
         pattern: null,
         example: null,
       },

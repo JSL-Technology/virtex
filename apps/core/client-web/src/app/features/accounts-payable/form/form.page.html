@@ -333,7 +333,7 @@
                     <select [id]="'fiscal-' + field.key" [formControlName]="field.key">
                       <option value="">{{ 'accounts_payable.form.fiscal_attribute_unanswered' | translate }}</option>
                       @for (option of field.options; track option.code) {
-                        <option [value]="option.code">{{ option.code }} — {{ option.labelKey ? (option.labelKey | translate) : option.label }}</option>
+                        <option [value]="option.code">{{ option.code | vxOptionCode: field }}{{ option.labelKey ? (option.labelKey | translate) : option.label }}</option>
                       }
                     </select>
                   } @else {

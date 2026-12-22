@@ -93,6 +93,8 @@ export interface CountryPackFiscalField {
   multiple: boolean;
   /** For `select`: the authority's own catalogue. Empty for `text`. */
   options: CountryPackFiscalOption[];
+  /** The codes mean nothing to whoever answers: only the labels are shown. */
+  hideCodes: boolean;
   /** For `text`: the shape the server accepts, anchored at both ends. */
   pattern: string | null;
   /** Placeholder, in the market's own shape. */

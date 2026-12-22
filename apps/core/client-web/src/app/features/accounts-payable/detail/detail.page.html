@@ -196,7 +196,7 @@
               <div>
                 <span class="detail-label">{{ answer.labelKey ? (answer.labelKey | translate) : answer.label }}</span>
                 @if (answer.code) {
-                  <span>{{ answer.code }} — {{ answer.optionLabelKey ? (answer.optionLabelKey | translate) : answer.optionLabel }}</span>
+                  <span>{{ answer.code | vxOptionCode: answer }}{{ answer.optionLabelKey ? (answer.optionLabelKey | translate) : answer.optionLabel }}</span>
                 } @else {
                   <span class="text-muted">{{ 'accounts_payable.form.fiscal_attribute_unanswered' | translate }}</span>
                 }
@@ -212,7 +212,7 @@
                   <select [id]="'answer-' + field.key" (change)="answerFiscalField(field.key, $any($event.target).value)">
                     <option value="">{{ 'accounts_payable.form.fiscal_attribute_unanswered' | translate }}</option>
                     @for (option of field.options; track option.code) {
-                      <option [value]="option.code">{{ option.code }} — {{ option.labelKey ? (option.labelKey | translate) : option.label }}</option>
+                      <option [value]="option.code">{{ option.code | vxOptionCode: field }}{{ option.labelKey ? (option.labelKey | translate) : option.label }}</option>
                     }
                   </select>
                 </div>

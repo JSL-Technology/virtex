@@ -5,6 +5,13 @@ import type { FiscalFieldSpec } from './identity';
  */
 
 /** The outcome of checking the number on a supplier's document. */
+/**
+ * Why a supplier's number was refused. Each has its sentence in the catalogue
+ * (`accounts_payable.supplier_document_reason.*`), because the message used to end in the bare
+ * word: «… (format)» (QA-23).
+ */
+export type ReceivedDocumentError = 'format' | 'unknown_type' | 'check_digit';
+
 export interface ReceivedDocumentCheck {
   /**
    * `unverified` is an honest answer, not a failure: the market's number has no published shape the
@@ -17,7 +24,7 @@ export interface ReceivedDocumentCheck {
   /** The authority's document type, where the number encodes one. */
   type: string | null;
   /** Why the number was refused: `format`, `check_digit`, or a reason the market's rule names. */
-  error: string | null;
+  error: ReceivedDocumentError | null;
   /** What is unusual but can be right, in the market rule's own terms. */
   warnings: string[];
   /**

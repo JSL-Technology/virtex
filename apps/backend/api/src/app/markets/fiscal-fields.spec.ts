@@ -8,7 +8,10 @@ import {
   taxpayerKindAffectsValidation,
   validateFiscalFields,
 } from './queries/identity';
+import spanishCatalogue from '../i18n/messages/es.json';
 import { allMarkets } from './registry';
+
+const spanish = spanishCatalogue as Record<string, string>;
 
 /**
  * The fiscal data each country actually needs to issue a document.
@@ -161,6 +164,26 @@ describe('country fiscal fields', () => {
           }
         }
       }
+    });
+
+    /** Every field any screen asks, of the company, of a purchase or of a product. */
+    const askedBy = (market: ReturnType<typeof allMarkets>[number]) =>
+      [...market.identity.fiscalFields, ...market.purchases.fiscalAttributes, ...(market.taxes.excise?.productFields ?? [])].map((field) => ({ market: market.code, field }));
+
+    it('shows beside a label only a code the authority publishes, never a name of the product’s (QA-24)', () => {
+      const internal = allMarkets()
+        .flatMap(askedBy)
+        .filter(({ field }) => !field.hideCodes)
+        .flatMap(({ market, field }) => (field.options ?? []).filter((option) => !/\d/.test(option.code)).map((option) => `${market} ${field.key}: ${option.code}`));
+      expect(internal).toEqual([]);
+    });
+
+    it('words an entry of an authority’s catalogue as the authority does, in its language (QA-27)', () => {
+      const reworded = ['DO']
+        .flatMap((code) => askedBy(allMarkets().find((market) => market.code === code) as ReturnType<typeof allMarkets>[number]))
+        .filter(({ field }) => !field.hideCodes)
+        .flatMap(({ field }) => (field.options ?? []).filter((option) => option.labelKey && spanish[option.labelKey] !== option.label).map((option) => `${field.key} ${option.code}: ${option.label}`));
+      expect(reworded).toEqual([]);
     });
 
     it('every text field carries an anchored pattern', () => {
