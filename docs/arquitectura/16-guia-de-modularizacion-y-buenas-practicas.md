@@ -243,8 +243,9 @@ estado en el código y cómo se verifica.
 | 0043 | Identidades externas (portal de clientes) (§4.19) | Separa un tipo de principal con riesgos propios. |
 | [0044](adr/0044-medicion-del-verificador-de-fronteras.md) | Medición del verificador de fronteras: superficie pública por carpeta, lectura con el compilador y reclaveado (§4.15). **Aceptado el 2026-12-22.** | Sin ella, medir por contexto borraría deuda real de la línea base y dejaría otra sin ver. |
 | [0045](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md) | Ciclos entre carpetas, SQL sobre tablas ajenas, capas de la plataforma y tamaño de archivo (§4.6, §4.14, §4.15). **Aceptado el 2026-12-22.** | Sin ella, los ciclos largos y el acceso a tablas ajenas por su nombre no se ven. |
+| [0046](adr/0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md) | El apoyo de pruebas es código de prueba (§4.15). **Aceptado el 2026-12-22.** | Sin ella, el verificador cuenta como deuda del producto lo que no se despliega. |
 
-La numeración es orientativa; se asigna al crear cada ADR. Los ADR 0031 a 0045 forman un solo programa. También hay que actualizar
+La numeración es orientativa; se asigna al crear cada ADR. Los ADR 0031 a 0046 forman un solo programa. También hay que actualizar
 `03-dominios-y-contextos.md`, `04-integracion-interna.md` y `12-hoja-de-ruta.md`.
 
 ---

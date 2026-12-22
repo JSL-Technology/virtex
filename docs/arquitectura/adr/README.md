@@ -39,8 +39,9 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0031](0031-division-del-dominio-de-monetizacion.md) | División del dominio de monetización: catálogo y suscripción en el control-plane; entitlements y usage como contextos propios de la celda | Aceptada |
 | [ADR-0033](0033-outbox-inbox-y-unidad-de-trabajo.md) | Unidad de trabajo implícita, outbox transaccional e inbox | Aceptada (alcance de `entity-manager-in-contract`: ADR-0044) |
 | [ADR-0039](0039-reglas-de-frontera-revisadas.md) | Contextos y reglas de frontera revisados | Aceptada (superficie pública y reclaveado: ADR-0044; cuatro reglas de §3: ADR-0045) |
-| [ADR-0044](0044-medicion-del-verificador-de-fronteras.md) | Medición del verificador de fronteras: superficie pública por carpeta, lectura con el compilador y reclaveado instancia por instancia | Aceptada |
+| [ADR-0044](0044-medicion-del-verificador-de-fronteras.md) | Medición del verificador de fronteras: superficie pública por carpeta, lectura con el compilador y reclaveado instancia por instancia | Aceptada (superficie de pruebas: ADR-0046) |
 | [ADR-0045](0045-ciclos-sql-ajeno-capas-y-tamano.md) | Ciclos entre carpetas, SQL sobre tablas ajenas, capas de la plataforma y tamaño de archivo | Aceptada |
+| [ADR-0046](0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md) | El apoyo de pruebas es código de prueba | Aceptada |
 
 ## Plantilla
 

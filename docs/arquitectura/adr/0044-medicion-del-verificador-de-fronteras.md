@@ -1,6 +1,6 @@
 # ADR-0044 · Medición del verificador de fronteras
 
-**Estado:** Aceptada · 2026-12-22
+**Estado:** Aceptada · 2026-12-22 · para quién es la superficie de pruebas (§1), en [ADR-0046](0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md)
 **Decide:** dirección técnica ([ADR-0026](0026-delegacion-de-decisiones-tecnicas.md))
 **Relacionados:** [ADR-0001](0001-registro-de-decisiones.md), [ADR-0008](0008-ddd-hexagonal-y-propiedad-de-datos.md), [ADR-0033](0033-outbox-inbox-y-unidad-de-trabajo.md), [ADR-0039](0039-reglas-de-frontera-revisadas.md); [guía 16 §4.6, §4.15 y §4.18](../16-guia-de-modularizacion-y-buenas-practicas.md#415-reglas-de-frontera-revisadas)
 
