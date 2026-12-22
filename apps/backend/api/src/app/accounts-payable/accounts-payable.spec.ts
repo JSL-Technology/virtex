@@ -4,6 +4,7 @@ import { OrgSettingsService } from '../organizations/services/org-settings.servi
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
+import { deleteTestOrganizations } from '../common/database/testing/integration-db';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
@@ -333,9 +334,7 @@ describeWithDb('accounts payable', () => {
   });
 
   afterEach(async () => {
-    await dataSource
-      .getRepository(Organization)
-      .delete({ id: organizationId });
+    await deleteTestOrganizations(dataSource, organizationId);
     // Rates are deliberately not tenant-scoped — what a currency was worth on a day is a fact
     // about the market — so they outlive the tenant and have to be cleared between tests.
     //

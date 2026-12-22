@@ -26,7 +26,7 @@ export class ContingencyEndDialogComponent {
 
   readonly regime = input.required<NonNullable<ContingencyOverview['regime']>>();
   readonly contingency = input.required<Contingency>();
-  readonly ended = output<Contingency>();
+  readonly contingencyEnded = output<Contingency>();
   readonly dismissed = output<void>();
 
   protected readonly endedAt = signal<Date | null>(new Date());
@@ -54,7 +54,7 @@ export class ContingencyEndDialogComponent {
       .subscribe({
         next: (contingency) => {
           this.busy.set(false);
-          this.ended.emit(contingency);
+          this.contingencyEnded.emit(contingency);
         },
         error: (error) => {
           this.busy.set(false);

@@ -160,6 +160,6 @@
     <vx-contingency-declare-dialog [regime]="rules" (declared)="onDeclared($event)" (dismissed)="dialog.set(null)" />
   }
   @if (dialog() === 'end' && open(); as current) {
-    <vx-contingency-end-dialog [regime]="rules" [contingency]="current" (ended)="onEnded($event)" (dismissed)="dialog.set(null)" />
+    <vx-contingency-end-dialog [regime]="rules" [contingency]="current" (contingencyEnded)="onEnded($event)" (dismissed)="dialog.set(null)" />
   }
 }
