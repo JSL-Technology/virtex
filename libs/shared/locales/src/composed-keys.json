@@ -2004,6 +2004,29 @@
       "REJECTED",
       "ERROR"
     ],
+    "settings.fiscal.offline_tills.state": [
+      "PENDING",
+      "AUTHORIZED",
+      "REVOKED"
+    ],
+    "settings.fiscal.offline_tills.dialog": [
+      "authorize",
+      "refuse",
+      "revoke",
+      "retire"
+    ],
+    "settings.fiscal.offline_tills.act": [
+      "authorize",
+      "refuse",
+      "revoke",
+      "retire"
+    ],
+    "settings.fiscal.offline_tills.done": [
+      "authorize",
+      "refuse",
+      "revoke",
+      "retire"
+    ],
     "accounts_payable.received.answer.supplier_status": [
       "PENDING",
       "DELIVERED",

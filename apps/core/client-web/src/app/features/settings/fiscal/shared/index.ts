@@ -5,3 +5,4 @@ export { ReceptorServicesCardComponent } from './receptor-services-card.componen
 export { AuthorityConductCardComponent } from './authority-conduct-card.component';
 export { ContingencyCardComponent } from './contingency-card.component';
 export { UnusedNumbersCardComponent } from './unused-numbers-card.component';
+export { OfflineTillsCardComponent } from './offline-tills-card.component';

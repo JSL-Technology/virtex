@@ -1,0 +1,67 @@
+<vx-dialog size="md" [titleKey]="k('settings.fiscal.offline_tills.dialog', act())" [busy]="busy()" (dismissed)="dismissed.emit()">
+  <div class="till-dialog">
+    <p>
+      {{ 'settings.fiscal.offline_tills.till_named' | translate: { till: device().label || device().terminalId } }}
+      @if (device().branch; as branch) {
+        · {{ branch.code }} · {{ branch.name }}
+      }
+    </p>
+
+    @switch (act()) {
+      @case ('authorize') {
+        <p class="till-dialog__code" data-testid="offline-code">{{ device().verificationCode }}</p>
+        <p>{{ 'settings.fiscal.offline_tills.compare' | translate }}</p>
+        <p class="till-dialog__note" role="note">{{ 'settings.fiscal.offline_tills.grants' | translate: { hours: leaseHours() } }}</p>
+        @if (replaces()) {
+          <p class="till-dialog__note" role="note">{{ 'settings.fiscal.offline_tills.replaces' | translate }}</p>
+        }
+        <label class="till-dialog__check">
+          <input
+            type="checkbox"
+            [checked]="compared()"
+            [attr.aria-invalid]="checked() && !compared()"
+            [attr.aria-describedby]="checked() && !compared() ? 'offline-compared-error' : null"
+            (change)="compared.set($any($event.target).checked)"
+          />
+          <span>{{ 'settings.fiscal.offline_tills.compared' | translate }}</span>
+        </label>
+        @if (checked() && !compared()) {
+          <p id="offline-compared-error" class="error-message" role="alert">{{ 'settings.fiscal.offline_tills.compared_required' | translate }}</p>
+        }
+      }
+      @case ('retire') {
+        <p class="till-dialog__note" role="note">
+          {{ 'settings.fiscal.offline_tills.retire_consequence' | translate: { count: (device().numbersHeld | vxNumber: '1.0-0') } }}
+        </p>
+      }
+      @default {
+        @if (signsUntil(); as until) {
+          <p class="till-dialog__note" role="note">{{ 'settings.fiscal.offline_tills.still_signs' | translate: { date: (until | vxDate: 'dateTime') } }}</p>
+        }
+        <div class="field">
+          <label for="offline-reason">{{ 'settings.fiscal.offline_tills.reason' | translate }} *</label>
+          <textarea
+            id="offline-reason"
+            rows="2"
+            required
+            [attr.maxlength]="maxReason"
+            [value]="reason()"
+            [attr.aria-invalid]="checked() && reasonMissing()"
+            aria-describedby="offline-reason-help"
+            (input)="reason.set($any($event.target).value)"
+          ></textarea>
+          <p id="offline-reason-help" [class]="checked() && reasonMissing() ? 'error-message' : 'hint-message'" [attr.role]="checked() && reasonMissing() ? 'alert' : null">
+            {{ (checked() && reasonMissing() ? 'settings.fiscal.offline_tills.reason_required' : 'settings.fiscal.offline_tills.reason_help') | translate }}
+          </p>
+        </div>
+      }
+    }
+  </div>
+
+  <ng-container dialogActions>
+    <button type="button" class="secondary-button" [disabled]="busy()" (click)="dismissed.emit()">{{ 'common.cancel' | translate }}</button>
+    <button type="button" [class]="act() === 'authorize' ? 'primary-button' : 'danger-button'" [disabled]="busy()" (click)="confirm()" data-testid="offline-confirm">
+      {{ (busy() ? 'settings.fiscal.offline_tills.saving' : k('settings.fiscal.offline_tills.act', act())) | translate }}
+    </button>
+  </ng-container>
+</vx-dialog>

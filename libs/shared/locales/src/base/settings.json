@@ -1812,6 +1812,306 @@
     "en": "Could not be replaced: {{count}}",
     "pt": "Não foi possível substituir: {{count}}"
   },
+  "settings.fiscal.offline_tills.title": {
+    "es": "Ventas de la caja sin conexión",
+    "en": "Till sales without a connection",
+    "pt": "Vendas do caixa sem conexão"
+  },
+  "settings.fiscal.offline_tills.on": {
+    "es": "Firma autorizada",
+    "en": "Signing allowed",
+    "pt": "Assinatura autorizada"
+  },
+  "settings.fiscal.offline_tills.off": {
+    "es": "Firma desactivada",
+    "en": "Signing turned off",
+    "pt": "Assinatura desativada"
+  },
+  "settings.fiscal.offline_tills.description": {
+    "es": "Si se corta la conexión, la caja puede seguir emitiendo comprobantes electrónicos: los firma, los entrega al cliente y los envía a {{authority}} cuando la conexión vuelve.",
+    "en": "If the connection drops, the till can keep issuing electronic documents: it signs them, hands them to the customer and sends them to {{authority}} when the connection returns.",
+    "pt": "Se a conexão cair, o caixa pode continuar emitindo documentos eletrônicos: ele os assina, entrega ao cliente e envia a {{authority}} quando a conexão volta."
+  },
+  "settings.fiscal.offline_tills.description_paper": {
+    "es": "Cuántos comprobantes guarda cada caja para seguir vendiendo cuando se corta la conexión.",
+    "en": "How many documents each till keeps to go on selling when the connection drops.",
+    "pt": "Quantos documentos cada caixa guarda para continuar vendendo quando a conexão cai."
+  },
+  "settings.fiscal.offline_tills.enable": {
+    "es": "Permitir que las cajas autorizadas firmen sin conexión",
+    "en": "Allow authorized tills to sign without a connection",
+    "pt": "Permitir que os caixas autorizados assinem sem conexão"
+  },
+  "settings.fiscal.offline_tills.enable_help": {
+    "es": "Cada caja recibe la firma de tu empresa sellada para ese equipo, solo con un turno abierto y por el plazo que elijas. La firma no se guarda en el equipo. Conviene usar un certificado dedicado a la facturación.",
+    "en": "Each till receives your company’s signature sealed for that device, only while a shift is open and for the time you choose. The signature is not stored on the device. A certificate used only for invoicing is advisable.",
+    "pt": "Cada caixa recebe a assinatura da sua empresa selada para aquele equipamento, só com um turno aberto e pelo prazo que você escolher. A assinatura não fica guardada no equipamento. É recomendável usar um certificado dedicado ao faturamento."
+  },
+  "settings.fiscal.offline_tills.lease_hours": {
+    "es": "Horas sin conexión",
+    "en": "Hours without a connection",
+    "pt": "Horas sem conexão"
+  },
+  "settings.fiscal.offline_tills.lease_help": {
+    "es": "Cuánto tiempo puede firmar una caja desde que recibe la firma: de {{min}} a {{max}}.",
+    "en": "How long a till may sign after receiving the signature: {{min}} to {{max}}.",
+    "pt": "Quanto tempo um caixa pode assinar depois de receber a assinatura: de {{min}} a {{max}}."
+  },
+  "settings.fiscal.offline_tills.reserve_help": {
+    "es": "Reserva por caja: de {{min}} a {{max}}.",
+    "en": "Reserve per till: {{min}} to {{max}}.",
+    "pt": "Reserva por caixa: de {{min}} a {{max}}."
+  },
+  "settings.fiscal.offline_tills.out_of_range": {
+    "es": "Escribe un número entero de {{min}} a {{max}}.",
+    "en": "Enter a whole number from {{min}} to {{max}}.",
+    "pt": "Escreva um número inteiro de {{min}} a {{max}}."
+  },
+  "settings.fiscal.offline_tills.reserves_note": {
+    "es": "La reserva es lo que cada caja puede vender sin conexión de cada tipo. Los números que no usa quedan disponibles cuando los devuelve.",
+    "en": "The reserve is how many of each type a till can sell without a connection. Numbers it does not use become available again when it returns them.",
+    "pt": "A reserva é quanto cada caixa pode vender sem conexão de cada tipo. Os números que não usa ficam disponíveis quando os devolve."
+  },
+  "settings.fiscal.offline_tills.saving": {
+    "es": "Guardando…",
+    "en": "Saving…",
+    "pt": "Salvando…"
+  },
+  "settings.fiscal.offline_tills.saved": {
+    "es": "Cambios guardados. Cada caja los aplica la próxima vez que se conecta.",
+    "en": "Changes saved. Each till applies them the next time it connects.",
+    "pt": "Alterações salvas. Cada caixa as aplica na próxima vez que se conectar."
+  },
+  "settings.fiscal.offline_tills.save_failed": {
+    "es": "No se pudieron guardar los cambios. Inténtalo de nuevo.",
+    "en": "The changes could not be saved. Try again.",
+    "pt": "Não foi possível salvar as alterações. Tente de novo."
+  },
+  "settings.fiscal.offline_tills.devices": {
+    "es": "Cajas que piden firmar sin conexión",
+    "en": "Tills asking to sign without a connection",
+    "pt": "Caixas que pedem para assinar sem conexão"
+  },
+  "settings.fiscal.offline_tills.waiting": {
+    "es": "Por autorizar: {{count}}",
+    "en": "To authorize: {{count}}",
+    "pt": "Por autorizar: {{count}}"
+  },
+  "settings.fiscal.offline_tills.refresh": {
+    "es": "Actualizar la lista",
+    "en": "Refresh the list",
+    "pt": "Atualizar a lista"
+  },
+  "settings.fiscal.offline_tills.load_failed": {
+    "es": "No se pudo cargar la lista de cajas.",
+    "en": "The list of tills could not be loaded.",
+    "pt": "Não foi possível carregar a lista de caixas."
+  },
+  "settings.fiscal.offline_tills.no_devices": {
+    "es": "Ninguna caja lo ha pedido todavía. Un supervisor lo solicita en cada caja, desde «Ajustes de la caja».",
+    "en": "No till has asked yet. A supervisor requests it at each till, from “Till settings”.",
+    "pt": "Nenhum caixa pediu ainda. Um supervisor solicita em cada caixa, em «Configurações do caixa»."
+  },
+  "settings.fiscal.offline_tills.till": {
+    "es": "Caja",
+    "en": "Till",
+    "pt": "Caixa"
+  },
+  "settings.fiscal.offline_tills.till_named": {
+    "es": "Caja {{till}}",
+    "en": "Till {{till}}",
+    "pt": "Caixa {{till}}"
+  },
+  "settings.fiscal.offline_tills.status": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Estado"
+  },
+  "settings.fiscal.offline_tills.code": {
+    "es": "Código",
+    "en": "Code",
+    "pt": "Código"
+  },
+  "settings.fiscal.offline_tills.signs_until": {
+    "es": "Puede firmar hasta",
+    "en": "Can sign until",
+    "pt": "Pode assinar até"
+  },
+  "settings.fiscal.offline_tills.numbers": {
+    "es": "Números que guarda",
+    "en": "Numbers it holds",
+    "pt": "Números que guarda"
+  },
+  "settings.fiscal.offline_tills.no_lease": {
+    "es": "Al abrir un turno",
+    "en": "When a shift opens",
+    "pt": "Ao abrir um turno"
+  },
+  "settings.fiscal.offline_tills.state.pending": {
+    "es": "Por autorizar",
+    "en": "To authorize",
+    "pt": "Por autorizar"
+  },
+  "settings.fiscal.offline_tills.state.authorized": {
+    "es": "Autorizada",
+    "en": "Authorized",
+    "pt": "Autorizado"
+  },
+  "settings.fiscal.offline_tills.state.revoked": {
+    "es": "Sin autorización",
+    "en": "Not authorized",
+    "pt": "Sem autorização"
+  },
+  "settings.fiscal.offline_tills.requested": {
+    "es": "La pidió {{name}} el {{date}}",
+    "en": "Requested by {{name}} on {{date}}",
+    "pt": "Pedido por {{name}} em {{date}}"
+  },
+  "settings.fiscal.offline_tills.authorized": {
+    "es": "La autorizó {{name}} el {{date}}",
+    "en": "Authorized by {{name}} on {{date}}",
+    "pt": "Autorizado por {{name}} em {{date}}"
+  },
+  "settings.fiscal.offline_tills.replaced": {
+    "es": "Reemplazada por otro equipo",
+    "en": "Replaced by another device",
+    "pt": "Substituído por outro equipamento"
+  },
+  "settings.fiscal.offline_tills.act.authorize": {
+    "es": "Autorizar",
+    "en": "Authorize",
+    "pt": "Autorizar"
+  },
+  "settings.fiscal.offline_tills.act.refuse": {
+    "es": "Rechazar",
+    "en": "Refuse",
+    "pt": "Recusar"
+  },
+  "settings.fiscal.offline_tills.act.revoke": {
+    "es": "Quitar la autorización",
+    "en": "Withdraw authorization",
+    "pt": "Retirar a autorização"
+  },
+  "settings.fiscal.offline_tills.act.retire": {
+    "es": "Retirar sus números",
+    "en": "Retire its numbers",
+    "pt": "Retirar os números"
+  },
+  "settings.fiscal.offline_tills.authorize_named": {
+    "es": "Autorizar la caja {{till}}",
+    "en": "Authorize till {{till}}",
+    "pt": "Autorizar o caixa {{till}}"
+  },
+  "settings.fiscal.offline_tills.refuse_named": {
+    "es": "Rechazar la caja {{till}}",
+    "en": "Refuse till {{till}}",
+    "pt": "Recusar o caixa {{till}}"
+  },
+  "settings.fiscal.offline_tills.revoke_named": {
+    "es": "Quitar la autorización de la caja {{till}}",
+    "en": "Withdraw the authorization of till {{till}}",
+    "pt": "Retirar a autorização do caixa {{till}}"
+  },
+  "settings.fiscal.offline_tills.retire_named": {
+    "es": "Retirar los números de la caja {{till}}",
+    "en": "Retire the numbers of till {{till}}",
+    "pt": "Retirar os números do caixa {{till}}"
+  },
+  "settings.fiscal.offline_tills.dialog.authorize": {
+    "es": "Autorizar esta caja a firmar",
+    "en": "Authorize this till to sign",
+    "pt": "Autorizar este caixa a assinar"
+  },
+  "settings.fiscal.offline_tills.dialog.refuse": {
+    "es": "Rechazar la solicitud",
+    "en": "Refuse the request",
+    "pt": "Recusar a solicitação"
+  },
+  "settings.fiscal.offline_tills.dialog.revoke": {
+    "es": "Quitar la autorización",
+    "en": "Withdraw authorization",
+    "pt": "Retirar a autorização"
+  },
+  "settings.fiscal.offline_tills.dialog.retire": {
+    "es": "Retirar los números de esta caja",
+    "en": "Retire this till’s numbers",
+    "pt": "Retirar os números deste caixa"
+  },
+  "settings.fiscal.offline_tills.compare": {
+    "es": "Compara este código con el que muestra la caja en «Ajustes de la caja». Si no es el mismo, rechaza la solicitud: viene de otro equipo.",
+    "en": "Compare this code with the one the till shows in “Till settings”. If it is not the same, refuse the request: it comes from another device.",
+    "pt": "Compare este código com o que o caixa mostra em «Configurações do caixa». Se não for o mesmo, recuse a solicitação: ela vem de outro equipamento."
+  },
+  "settings.fiscal.offline_tills.grants": {
+    "es": "Al autorizarla, esta caja firma comprobantes a nombre de tu empresa hasta {{hours}} horas sin conexión.",
+    "en": "This till will be able to sign documents on behalf of your company for up to {{hours}} hours without a connection.",
+    "pt": "Este caixa poderá assinar documentos em nome da sua empresa por até {{hours}} horas sem conexão."
+  },
+  "settings.fiscal.offline_tills.replaces": {
+    "es": "Otro equipo tenía la autorización de esta caja. La pierde al autorizar este.",
+    "en": "Another device was authorized for this till. It loses its authorization when you authorize this one.",
+    "pt": "Outro equipamento tinha a autorização deste caixa. Ele a perde quando você autorizar este."
+  },
+  "settings.fiscal.offline_tills.compared": {
+    "es": "Comprobé que la caja muestra el mismo código",
+    "en": "I checked that the till shows the same code",
+    "pt": "Verifiquei que o caixa mostra o mesmo código"
+  },
+  "settings.fiscal.offline_tills.compared_required": {
+    "es": "Comprueba el código en la caja antes de autorizarla.",
+    "en": "Check the code at the till before authorizing it.",
+    "pt": "Verifique o código no caixa antes de autorizá-lo."
+  },
+  "settings.fiscal.offline_tills.still_signs": {
+    "es": "Este equipo ya recibió la firma: si no se conecta antes, puede seguir firmando hasta el {{date}} como máximo. Si lo perdiste o te lo robaron, revoca también el certificado con quien lo emitió.",
+    "en": "This device already received the signature: unless it connects sooner, it can keep signing until {{date}} at the latest. If it was lost or stolen, also revoke the certificate with whoever issued it.",
+    "pt": "Este equipamento já recebeu a assinatura: se não se conectar antes, pode continuar assinando até {{date}} no máximo. Se foi perdido ou roubado, revogue também o certificado com quem o emitiu."
+  },
+  "settings.fiscal.offline_tills.retire_consequence": {
+    "es": "Este equipo guardaba {{count}} números sin usar. Al retirarlos no se emitirán nunca, y podrás declararlos como no utilizados.",
+    "en": "This device held {{count}} unused numbers. Once retired they will never be issued, and you can declare them as unused.",
+    "pt": "Este equipamento guardava {{count}} números sem usar. Ao retirá-los, nunca serão emitidos, e você poderá declará-los como não utilizados."
+  },
+  "settings.fiscal.offline_tills.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "settings.fiscal.offline_tills.reason_help": {
+    "es": "La caja lo muestra a quien la usa.",
+    "en": "The till shows it to whoever uses it.",
+    "pt": "O caixa o mostra a quem o usa."
+  },
+  "settings.fiscal.offline_tills.reason_required": {
+    "es": "Escribe el motivo, con 3 letras o más.",
+    "en": "Enter the reason, with 3 letters or more.",
+    "pt": "Escreva o motivo, com 3 letras ou mais."
+  },
+  "settings.fiscal.offline_tills.done.authorize": {
+    "es": "La caja {{till}} ya puede firmar sin conexión.",
+    "en": "Till {{till}} can now sign without a connection.",
+    "pt": "O caixa {{till}} já pode assinar sem conexão."
+  },
+  "settings.fiscal.offline_tills.done.refuse": {
+    "es": "Solicitud de la caja {{till}} rechazada.",
+    "en": "Request from till {{till}} refused.",
+    "pt": "Solicitação do caixa {{till}} recusada."
+  },
+  "settings.fiscal.offline_tills.done.revoke": {
+    "es": "La caja {{till}} ya no tiene autorización.",
+    "en": "Till {{till}} is no longer authorized.",
+    "pt": "O caixa {{till}} não tem mais autorização."
+  },
+  "settings.fiscal.offline_tills.done.retire": {
+    "es": "Números de la caja {{till}} retirados.",
+    "en": "Numbers of till {{till}} retired.",
+    "pt": "Números do caixa {{till}} retirados."
+  },
+  "settings.fiscal.offline_tills.act_failed": {
+    "es": "No se pudo completar. Inténtalo de nuevo.",
+    "en": "It could not be completed. Try again.",
+    "pt": "Não foi possível concluir. Tente de novo."
+  },
   "settings.fiscal.upload_certificate": {
     "es": "Subir certificado",
     "en": "Upload certificate",

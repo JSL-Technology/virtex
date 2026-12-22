@@ -25,6 +25,9 @@
   <!-- ── 3a'. What was declared to it when nothing electronic could be issued (R-03) ── -->
   <vx-contingency-card [documentTypes]="documentTypes()" (changed)="refreshInvoicingState(); ranges.load()" />
 
+  <!-- ── 3a''. What its tills may do when they lose the server (R-05) ── -->
+  <vx-offline-tills-card [documentTypes]="documentTypes()" [readonly]="!canEdit()" />
+
   <!-- ── 3b. The company as an electronic receptor (only where its market has one) ── -->
   <vx-receptor-services-card [readonly]="!canEdit()" />
 

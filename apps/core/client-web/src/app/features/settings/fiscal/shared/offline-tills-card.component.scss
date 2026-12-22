@@ -1,0 +1,81 @@
+@use 'fiscal-ui';
+
+:host {
+  display: block;
+}
+
+.offline {
+  &__form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  &__switch {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    font-weight: var(--font-medium);
+    cursor: pointer;
+
+    input {
+      margin-top: 3px;
+      accent-color: var(--accent-solid);
+    }
+  }
+
+  &__help {
+    margin: 0;
+    max-width: 75ch;
+    font-size: var(--text-sm);
+    color: var(--content-secondary);
+  }
+
+  // The label above, the control on one line whatever the length of the labels, its help below.
+  &__fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--space-4);
+    width: 100%;
+
+    .field {
+      justify-content: flex-end;
+
+      p {
+        margin: 0;
+      }
+    }
+  }
+
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  &__subtitle {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+  }
+
+  &__detail {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--content-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  &__code {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    white-space: nowrap;
+  }
+}
+
+.actions button + button {
+  margin-inline-start: var(--space-3);
+}
