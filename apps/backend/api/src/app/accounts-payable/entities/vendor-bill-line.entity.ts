@@ -33,13 +33,18 @@ export class VendorBillLine {
   expenseAccountId?: string;
 
 
-  @Column('decimal', { precision: 10, scale: 2, transformer: numericTransformerNotNull })
+  /**
+   * With the decimals the supplier billed. They were cut to two while the line's total was computed
+   * from all of them, so the bill showed 1.38 × 293.60 = 403.70 and a document built from its lines
+   * did not multiply out.
+   */
+  @Column('decimal', { precision: 18, scale: 6, transformer: numericTransformerNotNull })
   quantity: number;
 
-  @Column('decimal', { precision: 10, scale: 2, transformer: numericTransformerNotNull })
+  @Column('decimal', { precision: 18, scale: 6, transformer: numericTransformerNotNull })
   unitPrice: number;
 
-  @Column('decimal', { precision: 10, scale: 2, transformer: numericTransformerNotNull })
+  @Column('decimal', { precision: 18, scale: 2, transformer: numericTransformerNotNull })
   total: number;
 
   /**

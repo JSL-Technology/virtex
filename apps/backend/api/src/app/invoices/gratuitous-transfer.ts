@@ -90,5 +90,5 @@ export function assertGratuitousValueFloor(
 export const NO_WITHHOLDING: Readonly<ResolvedWithholding> = Object.freeze({
   taxWithholdingRate: 0,
   incomeTaxWithholdingRate: 0,
-  regimeCodes: [],
+  regimeCodes: [], regimes: [],
 });

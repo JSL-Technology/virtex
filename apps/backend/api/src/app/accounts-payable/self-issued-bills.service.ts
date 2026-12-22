@@ -188,7 +188,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
         total: Number(line.total),
-        // As the bill was classified: a line with nothing stated is a service (`resolveBaseSplit`).
+        // As the bill was classified: a line with nothing stated is a service (`VendorBillFiguresService`).
         nature: line.nature === VendorBillLineNature.GOODS ? 'GOODS' : 'SERVICES',
         taxRate: Number(line.taxRate ?? 0),
         taxAmount: roundAmount(Number(line.total) * Number(line.taxRate ?? 0)),

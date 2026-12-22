@@ -25,17 +25,20 @@ class CreateVendorBillLineDto {
   @IsNotEmpty()
   product: string; 
 
-  @IsNumber()
-  @Min(0.01)
+  /** Up to six decimals, as they are stored: a supplier bills 1.375 gallons at 293.60. */
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
   quantity: number;
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   unitPrice: number;
 
+  /** Accepted for the callers that send it; the line's total is computed. */
   @IsNumber()
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  total: number;
+  @IsOptional()
+  total?: number;
 
   @IsUUID()
   @IsOptional()
@@ -209,7 +212,7 @@ export class CreateVendorBillDto {
   @IsString()
   @IsOptional()
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
-  withholdingOverrideReason?: string;
+  withholdingOverrideReason?: string | null;
 
   /**
    * Why the bill's tax differs from what its lines' rates produce (beyond rounding) — a supplier
@@ -218,7 +221,7 @@ export class CreateVendorBillDto {
   @IsString()
   @IsOptional()
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
-  taxOverrideReason?: string;
+  taxOverrideReason?: string | null;
 
   /** Consumption tax that cannot be deducted and is carried to cost. */
   @IsNumber({ maxDecimalPlaces: 2 })

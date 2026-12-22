@@ -152,4 +152,10 @@ export interface MarketPurchases {
    * Absent or empty where its authority has none: the supplier's own document is all there is.
    */
   selfIssuedDocuments?: readonly MarketSelfIssuedPurchaseDocument[];
+  /**
+   * The document types that back a purchase from a person the authority does not know as a taxpayer,
+   * electronic or on paper, by its codes: the document itself says who the supplier is, whatever the
+   * supplier's record does. Its withholdings are the ones for an unregistered person.
+   */
+  unregisteredSupplierDocuments?: readonly string[];
 }

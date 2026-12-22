@@ -290,4 +290,6 @@ export const purchases: MarketPurchases = {
   receivedDocument: RECEIVED_DOCUMENT,
   fiscalAttributes: FISCAL_ATTRIBUTES,
   selfIssuedDocuments: SELF_ISSUED_DOCUMENTS,
+  // «Comprobantes de compras»: goods or services from someone not registered (NG 05-19, art. 7).
+  unregisteredSupplierDocuments: ['B11', 'E41'],
 };

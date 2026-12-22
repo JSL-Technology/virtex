@@ -2600,9 +2600,9 @@
     "pt": "No seu país as faturas não têm retenção na fonte; deixe as retenções em 0."
   },
   "invoices.withholding_stated_stated_not_what_applicable": {
-    "es": "La retención indicada ({{stated}}) no corresponde al régimen aplicable ({{resolved}}, regímenes: {{regimes}}). Si la excepción es correcta, indica el motivo en «withholdingOverrideReason».",
-    "en": "The withholding stated ({{stated}}) is not what the applicable regime produces ({{resolved}}, regimes: {{regimes}}). If the exception is correct, state why in `withholdingOverrideReason`.",
-    "pt": "A retenção informada ({{stated}}) não corresponde ao regime aplicável ({{resolved}}, regimes: {{regimes}}). Se a exceção estiver correta, informe o motivo em «withholdingOverrideReason»."
+    "es": "La retención indicada ({{stated}}) no corresponde al régimen aplicable ({{resolved}}, regímenes: {{regimes}}). Deja la que corresponde o escribe el motivo de la excepción.",
+    "en": "The withholding stated ({{stated}}) is not what the applicable regime produces ({{resolved}}, regimes: {{regimes}}). Leave the one that applies, or write why this is an exception.",
+    "pt": "A retenção informada ({{stated}}) não corresponde ao regime aplicável ({{resolved}}, regimes: {{regimes}}). Deixe a que se aplica ou escreva o motivo da exceção."
   },
   "invoices.you_asked_type_requested_document_type": {
     "es": "Pediste el tipo {{requested}} y este documento corresponde al tipo {{resolved}}. El tipo lo determina el documento, no la solicitud.",

@@ -274,6 +274,22 @@ const WITHHOLDING: MarketWithholding = {
       effectiveTo: null,
     },
     {
+      // Goods as well as services, and whoever pays: «los contribuyentes, cuando adquieran bienes y
+      // servicios por parte de personas físicas que no estén registradas como contribuyentes»
+      // (DGII, «Retenciones ISR e ITBIS», 12-2026, archived in 09-normativa-complementaria/).
+      code: 'DO-ITBIS-100-COMPRAS',
+      kind: 'VAT',
+      rate: 1,
+      payers: ['COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT', 'INDIVIDUAL'],
+      payees: ['INDIVIDUAL'],
+      payeeRegistration: 'UNREGISTERED',
+      scope: 'ANY',
+      label: 'ITBIS retenido 100 % — compras a personas no registradas, con comprobante de compras',
+      legalBasis: 'Norma General 05-19 (DGII), art. 7, párrafos II y III',
+      effectiveFrom: '2019-04-08',
+      effectiveTo: null,
+    },
+    {
       code: 'DO-ITBIS-30-ESTADO',
       kind: 'VAT',
       rate: 0.3,

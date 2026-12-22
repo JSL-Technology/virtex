@@ -28,6 +28,7 @@ import { FiscalSubmissionService } from './einvoicing/services/fiscal-submission
 import { SelfIssuedPurchaseDocumentsService } from './einvoicing/services/self-issued-purchase-documents.service';
 import { I18nService } from './i18n/i18n.service';
 import { WithholdingResolverService } from './invoices/services/withholding-resolver.service';
+import { VendorBillFiguresService } from './accounts-payable/vendor-bill-figures.service';
 import { JournalEntryAttachment } from './journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntry } from './journal-entries/entities/journal-entry.entity';
 import { JournalEntriesService } from './journal-entries/journal-entries.service';
@@ -153,7 +154,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       { enforce: async () => ({ isExceeded: false }) } as never,
       testExchangeRateResolver(ds),
       new AccountBalancesService(ds),
-      new WithholdingResolverService(),
+      new VendorBillFiguresService(new WithholdingResolverService(), testExchangeRateResolver(ds)),
       narrative,
       { receiveGoods: async () => ({ journalEntryId: null, stocked: [], warehouseId: null }), returnGoods: async () => null } as never,
       bills,
@@ -300,6 +301,16 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
     );
     expect(entry).toHaveLength(1);
     expect(entry[0].text).toContain('E410000000001');
+  });
+
+  it('E41: goods from an informal supplier declare all their ITBIS withheld (NG 05-19), and no ISR', async () => {
+    await register('E41');
+    const bill = await draft({ lines: [{ product: 'Sillas', quantity: 5, unitPrice: 500, taxRate: 0.18, nature: 'GOODS', expenseAccountId: expense }] as never });
+    expect(await stored(bill.id)).toMatchObject({ taxWithheld: 450, incomeTaxWithheld: 0, withholdingRegimeCodes: ['DO-ITBIS-100-COMPRAS'] });
+    await submit(bill.id);
+    await settled(bill.id, 'ACCEPTED');
+    const [{ payload: xml }] = await ds.query(`SELECT payload FROM fiscal_submissions WHERE vendor_bill_id = $1`, [bill.id]);
+    expect(xml).toContain('<TotalITBISRetenido>450.00</TotalITBISRetenido>');
   });
 
   it('E43: minor expenses are exempt without being told, and name nobody', async () => {

@@ -54,6 +54,12 @@ export function selfIssuedDocumentFor(
   return selfIssuedDocumentsFor(countryCode).find((document) => document.code === wanted) ?? null;
 }
 
+/** Whether a document of that type backs a purchase from a person the market's authority does not know as a taxpayer. */
+export function isForUnregisteredSupplier(countryCode: string | null | undefined, documentType: string | null | undefined): boolean {
+  const type = (documentType ?? '').trim().toUpperCase();
+  return type !== '' && (marketFor(countryCode).purchases.unregisteredSupplierDocuments ?? []).includes(type);
+}
+
 /**
  * What the market's authority asks a purchase to state beyond its figures and its document, so the
  * form draws itself and the server checks the same list.

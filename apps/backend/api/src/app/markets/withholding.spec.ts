@@ -62,6 +62,26 @@ describe('withholding regimes in force', () => {
     });
   });
 
+  describe('a purchase from a person not registered as a taxpayer (NG 05-19, art. 7, párr. II; QA-10)', () => {
+    const codes = (extra: Partial<Parameters<typeof applicableRegimes>[1]>) =>
+      applicableRegimes(scheme, {
+        payer: TaxpayerType.COMPANY, payee: TaxpayerType.INDIVIDUAL, payeeRegistered: false, scope: 'GOODS', on: '2026-12-01', ...extra,
+      }).map((regime) => [regime.code, regime.rate]);
+
+    it('withholds the whole ITBIS on goods as on services, whoever pays', () => {
+      for (const payer of [TaxpayerType.COMPANY, TaxpayerType.WITHHOLDING_AGENT, TaxpayerType.INDIVIDUAL]) {
+        expect(codes({ payer })).toEqual([['DO-ITBIS-100-COMPRAS', 1]]);
+      }
+      expect(codes({ payer: TaxpayerType.GOVERNMENT })).toEqual([['DO-ITBIS-100-COMPRAS', 1], ['DO-ISR-15-ESTADO-PF-NO-REG', 0.15]]);
+      expect(codes({ scope: 'SERVICES' })).toEqual([['DO-ITBIS-100-COMPRAS', 1], ['DO-ISR-15-SERV-PF', 0.15]]);
+    });
+
+    it('nothing on goods from a person who is registered, nor before the norm', () => {
+      expect(codes({ payeeRegistered: true })).toEqual([]);
+      expect(codes({ on: '2019-04-07' })).toEqual([]);
+    });
+  });
+
   describe('payments by the State: the 5 % (CT art. 309 lit. e), unregistered natural persons and the e-CF waiver', () => {
     const state = { payer: TaxpayerType.GOVERNMENT, scope: 'SERVICES' as const };
     const codes = (extra: Partial<Parameters<typeof applicableRegimes>[1]>) =>
@@ -75,8 +95,9 @@ describe('withholding regimes in force', () => {
     });
 
     it('withholds 15 % from an unregistered natural person after Ley 30-26, and 10 % before', () => {
-      expect(codes({ payeeRegistered: false })).toEqual([['DO-ITBIS-100-PF', 1], ['DO-ISR-15-ESTADO-PF-NO-REG', 0.15]]);
-      expect(codes({ payeeRegistered: false, on: '2026-06-30' })).toEqual([['DO-ITBIS-100-PF', 1], ['DO-ISR-10-ESTADO-PF-NO-REG', 0.1]]);
+      // Their ITBIS in full, as before, now under the norm on purchases from the unregistered (NG 05-19).
+      expect(codes({ payeeRegistered: false })).toEqual([['DO-ITBIS-100-COMPRAS', 1], ['DO-ISR-15-ESTADO-PF-NO-REG', 0.15]]);
+      expect(codes({ payeeRegistered: false, on: '2026-06-30' })).toEqual([['DO-ITBIS-100-COMPRAS', 1], ['DO-ISR-10-ESTADO-PF-NO-REG', 0.1]]);
     });
 
     it('lifts only the 5 % when the operation is backed by an e-CF, for natural and legal persons alike', () => {

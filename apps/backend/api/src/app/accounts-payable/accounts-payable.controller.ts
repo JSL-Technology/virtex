@@ -20,6 +20,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger'
 import { AccountsPayableService } from './accounts-payable.service';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { UpdateVendorBillDto } from './dto/update-vendor-bill.dto';
+import { QuoteVendorBillDto } from './dto/quote-vendor-bill.dto';
 import { PayVendorBillsDto } from './dto/pay-vendor-bills.dto';
 import { VoidVendorBillDto } from './dto/void-vendor-bill.dto';
 import { ReleaseMatchHoldDto } from './dto/release-match-hold.dto';
@@ -56,6 +57,18 @@ export class AccountsPayableController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.accountsPayableService.create(createVendorBillDto, user.organizationId, user.id);
+  }
+
+  /**
+   * What a bill would be recorded with as it stands — its tax, what is withheld and why, its total —
+   * while it is still being typed. A read: it writes nothing.
+   */
+  @Post('quote')
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_CREATE)
+  @ApiOperation({ summary: 'Calcula el impuesto, las retenciones y el total de una factura sin registrarla.' })
+  quote(@Body() dto: QuoteVendorBillDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.accountsPayableService.quote(dto, user.organizationId);
   }
 
   @Get()

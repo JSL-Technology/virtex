@@ -22,6 +22,8 @@ export interface ResolvedWithholding {
   incomeTaxWithholdingRate: number;
   /** The regime codes applied, recorded on the document so a filing can be traced to its rule. */
   regimeCodes: string[];
+  /** The regimes themselves, for a screen to say which rule withholds what; empty for an override. */
+  regimes: readonly MarketWithholdingRegime[];
   /**
    * Set when the rates are the caller's rather than the catalogue's, with the reason given.
    *
@@ -56,6 +58,13 @@ export interface WithholdingRequest {
    * when it states one.
    */
   foreignConcept?: string | null;
+  /**
+   * A purchase backed by the market's document for a supplier its authority does not know as a
+   * taxpayer (the Dominican «comprobante de compras»): the payee is an unregistered natural person
+   * by the document's own definition, with or without a tax identifier on record, and even before
+   * anybody classified them.
+   */
+  unregisteredPayee?: boolean;
   /** The document's base in the market's currency, for a regime with a threshold. */
   baseAmountInMarketCurrency?: number;
 }
@@ -183,7 +192,8 @@ export class WithholdingResolverService {
     const abroad =
       supplier.taxpayerType === TaxpayerType.FOREIGN ||
       Boolean(supplier.country && countryCode && supplier.country.toUpperCase() !== countryCode.toUpperCase());
-    const payee = abroad ? TaxpayerType.FOREIGN : (supplier.taxpayerType ?? null);
+    const unregistered = !abroad && request.unregisteredPayee === true;
+    const payee = abroad ? TaxpayerType.FOREIGN : (supplier.taxpayerType ?? (unregistered ? TaxpayerType.INDIVIDUAL : null));
     if (!payee) return [];
     if (abroad && !request.foreignConcept) return [];
 
@@ -215,7 +225,8 @@ export class WithholdingResolverService {
       baseAmount: request.baseAmountInMarketCurrency,
       // A supplier with a tax identifier on record is registered; one without is not (the
       // Dominican State withholds 15 % from an unregistered natural person, 5 % otherwise — CA70).
-      payeeRegistered: Boolean(supplier.taxId?.trim()),
+      // A cédula does not make one: the document for an unregistered supplier names them by it.
+      payeeRegistered: !unregistered && Boolean(supplier.taxId?.trim()),
     });
   }
 
@@ -239,7 +250,7 @@ export class WithholdingResolverService {
       (rate) => (rate ?? 0) > 0,
     );
     if (stated) throw new BadRequestError('invoices.withholding_not_in_market', { country: countryCode ?? '' });
-    return { taxWithholdingRate: 0, incomeTaxWithholdingRate: 0, regimeCodes: [] };
+    return { taxWithholdingRate: 0, incomeTaxWithholdingRate: 0, regimeCodes: [], regimes: [] };
   }
 
   /**
@@ -296,6 +307,7 @@ export class WithholdingResolverService {
     return {
       ...effective,
       regimeCodes: [],
+      regimes: [],
       override: {
         reason: request.withholdingOverrideReason.trim(),
         supersededRegimeCodes: fromRegimes.regimeCodes,
@@ -402,6 +414,7 @@ export class WithholdingResolverService {
       taxWithholdingRate: of('VAT'),
       incomeTaxWithholdingRate: of('INCOME'),
       regimeCodes: regimes.map((regime) => regime.code),
+      regimes,
     };
   }
 

@@ -1323,11 +1323,6 @@
     "en": "The rate {{rate}} is not in force on {{date}}. Rates in force: {{allowed}}.",
     "pt": "A taxa {{rate}} não está em vigor em {{date}}. Taxas em vigor: {{allowed}}."
   },
-  "accounts_payable.lines_existing_invoice_must_changed_through": {
-    "es": "La modificación de las líneas de una factura existente debe hacerse a través de notas de crédito/débito.",
-    "en": "The lines of an existing invoice must be changed through credit or debit notes.",
-    "pt": "As linhas de uma fatura existente devem ser alteradas por notas de crédito ou débito."
-  },
   "accounts_payable.list.balance": {
     "es": "Saldo",
     "en": "Balance",
@@ -2150,6 +2145,11 @@
     "es": "El impuesto indicado ({{stated}}) no coincide con el que dan las tasas de las líneas ({{computed}}). Corrige las tasas o indica el motivo de la diferencia.",
     "en": "The stated tax ({{stated}}) does not match what the line rates produce ({{computed}}). Correct the rates or state why they differ.",
     "pt": "O imposto indicado ({{stated}}) não coincide com o das taxas das linhas ({{computed}}). Corrija as taxas ou indique o motivo da diferença."
+  },
+  "accounts_payable.withholding_differs_from_regime": {
+    "es": "Lo retenido no es lo que corresponde a este proveedor: se indicó {{taxWithheld}} del impuesto y {{incomeTaxWithheld}} de renta, y corresponde {{expectedTaxWithheld}} y {{expectedIncomeTaxWithheld}}. Déjalo como corresponde o escribe el motivo de la diferencia.",
+    "en": "What is withheld is not what applies to this supplier: {{taxWithheld}} of the tax and {{incomeTaxWithheld}} of income tax were stated, and {{expectedTaxWithheld}} and {{expectedIncomeTaxWithheld}} apply. Leave what applies, or write why it differs.",
+    "pt": "O valor retido não é o que se aplica a este fornecedor: foram indicados {{taxWithheld}} do imposto e {{incomeTaxWithheld}} de renda, e aplicam-se {{expectedTaxWithheld}} e {{expectedIncomeTaxWithheld}}. Deixe o que se aplica ou escreva o motivo da diferença."
   },
   "accounts_payable.tax_amount_exceeds_highest_rate": {
     "es": "El impuesto indicado ({{stated}}) supera el máximo posible a la tasa más alta vigente ({{rate}}: {{ceiling}}). Indica la tasa de cada línea o el motivo.",
