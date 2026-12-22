@@ -88,6 +88,11 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
     expect(incomeTaxIr1.tracked).toBe(false);
   });
 
+  it('warns a shop, and not a professional, about the inventory method the Code asks for (art. 303)', async () => {
+    expect(await fileOf(dataset(SHOP))).toContain('antes de llenar las casillas 15 a 20 del Anexo B');
+    expect(await fileOf(dataset(FEES_ONLY))).not.toContain('UEPS');
+  });
+
   describe('box 11: the template’s scale', () => {
     it('with the exención taken in box 6, applies the scale less RD$416,220', () => {
       expect(ir1LiquidatedTax(0, true)).toBe(0);

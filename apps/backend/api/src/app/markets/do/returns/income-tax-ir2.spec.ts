@@ -192,6 +192,24 @@ describe('DGII IR-2 — borrador de la declaración anual de sociedades', () => 
     });
   });
 
+  describe('the inventory method behind the cost of sales (CT art. 303)', () => {
+    it('says the stock is valued at the average, and that UEPS needs an authorisation to be left', async () => {
+      const result = await incomeTaxIr2.build(dataset(CLOSED_YEAR), {});
+      expect(result.file).toContain('valoradas al costo promedio ponderado');
+      expect(result.file).toContain('El Código Tributario (art. 303) pide el método UEPS, salvo que la DGII autorice otro');
+      expect(result.file).toContain('casillas 34 a 39 del Anexo D');
+    });
+
+    it('says nothing to a company with no cost of sales', async () => {
+      const services = CLOSED_YEAR.map((row) =>
+        row.category === 'COST_OF_GOODS_SOLD' ? { ...row, category: 'OPERATING_EXPENSE' as const } : row,
+      );
+      const result = await incomeTaxIr2.build(dataset(services), {});
+      expect(result.file).toBeDefined();
+      expect(result.file).not.toContain('UEPS');
+    });
+  });
+
   it('warns when the balance sheet does not balance, and refuses what it cannot draft', async () => {
     const unbalanced = await incomeTaxIr2.build(
       dataset([...CLOSED_YEAR, account('1102', 'ASSET', 'CURRENT_ASSET', 1_000)]),

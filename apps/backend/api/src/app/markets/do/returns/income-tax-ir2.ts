@@ -182,6 +182,11 @@ export const incomeTaxIr2: MarketReturnFiling = {
       );
     }
     if (books.misfiledIncomeTax.length > 0) warnings.push(misfiledIncomeTaxWarning('1.0', books.misfiledIncomeTax));
+    const inventoryMethod = inventoryMethodWarning(
+      books.byCategory.get('COST_OF_GOODS_SOLD') ?? 0,
+      'el tipo de inventario y las casillas 34 a 39 del Anexo D',
+    );
+    if (inventoryMethod) warnings.push(inventoryMethod);
 
     const fiscalYearEnd = `${String(dataset.period.month).padStart(2, '0')}/${fiscalYear}`;
     const lines = [
@@ -292,6 +297,20 @@ interface Books {
 /** What to change when the year's income tax sits in accounts of another category. Shared with the IR-1. */
 export function misfiledIncomeTaxWarning(box: string, accounts: readonly string[]): string {
   return `La casilla ${box} es el beneficio ANTES del impuesto. Por su nombre, estas cuentas registran el ISR del ejercicio, pero su categoría es otra y el borrador las resta como gasto: ${accounts.join(', ')}. Cámbiales la categoría a «Impuesto sobre la renta» en el catálogo de cuentas y vuelve a preparar el borrador.`;
+}
+
+/**
+ * How the stock behind the cost of sales was valued, and what the law asks for.
+ *
+ * CT art. 303: inventories «serán mantenidos conforme al método de la última entrada, primera salida
+ * (UEPS)»; any other method needs the Administration's authorisation (párrafo I). Virtex values
+ * stock at the weighted average, one of the two formulas IAS 2 §25 admits (it does not admit UEPS),
+ * so a filer who keeps stock has to hold that authorisation. The IR-2 asks for the type of inventory
+ * in its Anexo D. Shared with the IR-1: the article binds «cualquier persona».
+ */
+export function inventoryMethodWarning(costOfSales: number, box: string): string | null {
+  if (costOfSales === 0) return null;
+  return `El costo de ventas sale de existencias valoradas al costo promedio ponderado. El Código Tributario (art. 303) pide el método UEPS, salvo que la DGII autorice otro: si llevas inventario, confirma que tienes esa autorización antes de llenar ${box}.`;
 }
 
 /** The figures of the year, from the chart with its movement. Exported for the tests. */

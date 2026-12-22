@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager, DataSource } from 'typeorm';
-import { CostingMethod, Product, ProductKind } from './entities/product.entity';
+import { Product, ProductKind } from './entities/product.entity';
 import { StockMovementType } from '../supply-chain/entities/stock-movement.entity';
 import { standardSalesTaxRate } from './contracts/sellable-product.contract';
 import { GoodsReceiptPort, GoodsReceiptRequest, GoodsReceiptResult, GoodsReturnRequest, ReceivedCostAdjustment } from './contracts/goods-receipt.contract';
@@ -452,14 +452,13 @@ export class InventoryService implements GoodsReceiptPort {
       const onHand = Number(product.stock);
       const previousCost = Number(product.cost);
       const averagingBase = Math.max(onHand, 0);
-      if (product.costingMethod === CostingMethod.WEIGHTED_AVERAGE || !product.costingMethod) {
-        const denominator = averagingBase + line.quantity;
-        product.cost =
-          denominator > 0
-            ? roundAmount((averagingBase * previousCost + line.quantity * line.unitCost) / denominator, 6)
-            : line.unitCost;
-        await manager.save(Product, product);
-      }
+      // `line.quantity` is positive here and the base never negative, so there is always something to
+      // average over.
+      product.cost = roundAmount(
+        (averagingBase * previousCost + line.quantity * line.unitCost) / (averagingBase + line.quantity),
+        6,
+      );
+      await manager.save(Product, product);
 
       warehouseId ??= await this.ledger.resolveWarehouse(manager, organizationId, receipt.place);
       await this.ledger.move(manager, organizationId, {
@@ -495,7 +494,7 @@ export class InventoryService implements GoodsReceiptPort {
   /**
    * Undo a receipt (see `GoodsReceiptPort.returnGoods`).
    *
-   * For a weighted-average item the receipt's value comes back out of the average exactly as it
+   * Every item is valued at its weighted average, and the receipt's value comes back out of the average exactly as it
    * went in: what remains is valued at (stock × cost − returned × receipt cost) / remaining stock.
    * That keeps the inventory account and the stock it describes equal once the return entry
    * (Dr GRNI / Cr Inventory, at the same values) is posted. If nothing remains, the cost is left as it was — there is nothing left to value.
@@ -517,10 +516,7 @@ export class InventoryService implements GoodsReceiptPort {
 
       const onHand = Number(product.stock);
       const remaining = onHand - line.quantity;
-      if (
-        (product.costingMethod === CostingMethod.WEIGHTED_AVERAGE || !product.costingMethod) &&
-        remaining > 0
-      ) {
+      if (remaining > 0) {
         const value = onHand * Number(product.cost) - line.quantity * line.unitCost;
         product.cost = Math.max(0, roundAmount(value / remaining, 6));
         await manager.save(Product, product);
@@ -563,7 +559,6 @@ export class InventoryService implements GoodsReceiptPort {
     if (!adjustment.amount || adjustment.quantity <= 0) return none;
     const product = await this.lockProduct(adjustment.productId, organizationId, manager);
     if (product.kind === ProductKind.SERVICE) return none;
-    if (product.costingMethod && product.costingMethod !== CostingMethod.WEIGHTED_AVERAGE) return none;
 
     const onHand = Math.max(Number(product.stock), 0);
     if (onHand <= 0) return none;

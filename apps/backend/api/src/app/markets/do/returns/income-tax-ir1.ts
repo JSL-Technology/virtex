@@ -2,7 +2,7 @@ import { parseReturnAmount } from '../../kit/returns';
 import type { MarketReturnFiling, MarketReturnOption, MarketReturnResult, ReturnDataset } from '../../contracts';
 import { isValidDominicanTaxId } from '../identity';
 import { digitsOnly, LINE_BREAK, money, round2 } from './formats';
-import { booksOf, misfiledIncomeTaxWarning } from './income-tax-ir2';
+import { booksOf, inventoryMethodWarning, misfiledIncomeTaxWarning } from './income-tax-ir2';
 import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
@@ -178,6 +178,11 @@ export const incomeTaxIr1: MarketReturnFiling = {
       warnings.push(`Cuentas con movimiento sin tipo contable, fuera del borrador: ${books.unclassified.join(', ')}.`);
     }
     if (books.misfiledIncomeTax.length > 0) warnings.push(misfiledIncomeTaxWarning('1', books.misfiledIncomeTax));
+    const inventoryMethod = inventoryMethodWarning(
+      books.byCategory.get('COST_OF_GOODS_SOLD') ?? 0,
+      'las casillas 15 a 20 del Anexo B',
+    );
+    if (inventoryMethod) warnings.push(inventoryMethod);
 
     const lines = [
       `BORRADOR IR-1 ${fiscalYear} — Cédula ${id} — ejercicio ${dataset.period.from} al ${dataset.period.to}`,
