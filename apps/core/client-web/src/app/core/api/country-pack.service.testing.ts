@@ -35,6 +35,11 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
         example: null,
       },
     ],
+    selfIssuedDocuments: [
+      { code: 'E41', labelKey: 'fiscal.do.E41', counterparty: 'UNREGISTERED', carriesConsumptionTax: true },
+      { code: 'E43', labelKey: 'fiscal.do.E43', counterparty: 'NONE', carriesConsumptionTax: false },
+      { code: 'E47', labelKey: 'fiscal.do.E47', counterparty: 'FOREIGN', carriesConsumptionTax: false },
+    ],
   },
   withholding: { applies: true },
   einvoicing: {

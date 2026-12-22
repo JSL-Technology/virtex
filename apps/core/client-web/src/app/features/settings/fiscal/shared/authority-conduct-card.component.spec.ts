@@ -136,6 +136,17 @@ describe('AuthorityConductCardComponent', () => {
     reload();
   });
 
+  it('names a purchase the company documented itself for what it is, not as an invoice (QA-01)', () => {
+    const row = {
+      id: 's-7', invoiceId: null, posSaleId: null, posSaleReturnId: null, vendorBillId: 'vb-1', fiscalNumber: 'E410000000001', documentType: 'E41',
+      status: 'SENT', environment: 'PRODUCTION', lastError: 'einvoicing.submission_verdict_overdue', messages: [],
+      statusPolls: 20, reviewRequiredAt: '2026-12-13T10:00:00Z', sentAt: '2026-12-10T10:00:00Z',
+    } as SubmissionForReview;
+    create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [row]);
+    expect(fixture.nativeElement.textContent).toContain('settings.fiscal.authority.kind_purchase');
+    expect(fixture.nativeElement.textContent).not.toContain('settings.fiscal.authority.kind_invoice');
+  });
+
   describe('a till sale of unknown fate (H-02, POS)', () => {
     const unknownSale = {
       id: 's-9', invoiceId: null, posSaleId: 'ps-1', posSaleReturnId: null, fiscalNumber: 'E320000000042', documentType: 'E32',

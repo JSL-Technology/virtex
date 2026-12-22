@@ -5833,6 +5833,11 @@
     "en": "POS return",
     "pt": "Devolução PDV"
   },
+  "settings.fiscal.authority.kind_purchase": {
+    "es": "Compra",
+    "en": "Purchase",
+    "pt": "Compra"
+  },
   "settings.fiscal.authority.status_unknown": {
     "es": "Resultado desconocido",
     "en": "Outcome unknown",

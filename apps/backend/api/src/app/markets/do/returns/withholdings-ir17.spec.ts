@@ -15,6 +15,7 @@ describe('DGII IR-17 — borrador de otras retenciones', () => {
     supplierTaxId: '130862346',
     supplierCountry: 'DO',
     fiscalNumber: 'E310000000101',
+    withoutValidDocument: false,
     supplierDocumentNumber: null,
     modifiedFiscalNumber: null,
     date: '2026-08-10',

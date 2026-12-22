@@ -6,6 +6,7 @@ import { RECOVERY_PROBES } from './contingency-recovery';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalTransmissionResult } from '../regimes/fiscal-regime.types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
+import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
  * R-09: after the authority could not be reached, what was owed is sent in the order it was issued,
@@ -84,6 +85,7 @@ describeWithDb('Recovery after an outage, against PostgreSQL (R-09)', () => {
       { t: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
+      new SelfIssuedPurchaseRegistry(),
     );
     reconciler = new FiscalSubmissionReconciler(service, ds, {} as never);
   });

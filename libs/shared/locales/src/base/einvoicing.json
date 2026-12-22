@@ -1084,6 +1084,26 @@
     "en": "The purchase ({{source}}) cannot be read to issue its document. Try again or contact support.",
     "pt": "Não é possível ler a compra ({{source}}) para emitir seu comprovante. Tente novamente ou contate o suporte."
   },
+  "einvoicing.self_issued_document_dated_ahead": {
+    "es": "El comprobante {{type}} se firma hoy ({{today}}) y la compra tiene fecha {{date}}. Cambia la fecha de la compra o contabilízala ese día.",
+    "en": "Document {{type}} is signed today ({{today}}) and the purchase is dated {{date}}. Change the purchase's date or post it on that day.",
+    "pt": "O comprovante {{type}} é assinado hoje ({{today}}) e a compra tem data {{date}}. Mude a data da compra ou contabilize-a nesse dia."
+  },
+  "einvoicing.self_issued_document_in_transit": {
+    "es": "Todavía no se sabe si {{authority}} aceptó el comprobante {{number}} de esta compra. Espera su respuesta y vuelve a intentarlo.",
+    "en": "It is not known yet whether {{authority}} accepted document {{number}} of this purchase. Wait for its answer and try again.",
+    "pt": "Ainda não se sabe se {{authority}} aceitou o comprovante {{number}} desta compra. Aguarde a resposta e tente novamente."
+  },
+  "einvoicing.self_issued_document_not_offered": {
+    "es": "{{authority}} no define un comprobante {{type}} que la empresa emita por sus compras. Elige uno de la lista.",
+    "en": "{{authority}} defines no {{type}} document that a company issues for its purchases. Choose one from the list.",
+    "pt": "{{authority}} não define um comprovante {{type}} que a empresa emita por suas compras. Escolha um da lista."
+  },
+  "einvoicing.self_issued_document_received": {
+    "es": "{{authority}} ya aceptó el comprobante {{number}} de esta compra, así que la compra no se puede anular: un comprobante aceptado solo se corrige con una nota de crédito.",
+    "en": "{{authority}} already accepted document {{number}} of this purchase, so the purchase cannot be voided: an accepted document is only corrected with a credit note.",
+    "pt": "{{authority}} já aceitou o comprovante {{number}} desta compra, então a compra não pode ser anulada: um comprovante aceito só se corrige com uma nota de crédito."
+  },
   "einvoicing.issuing_organization_not_found": {
     "es": "No se encontró la organización emisora del documento.",
     "en": "The issuing organization was not found.",

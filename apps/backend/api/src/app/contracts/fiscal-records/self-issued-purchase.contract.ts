@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { InternalServerError } from '../../i18n/localized.exception';
+import type { AuthorityMessageView, PaymentSettlementKind } from '../../markets';
 
 /**
  * The documents a company issues ITSELF to back a purchase, where its authority has them — the
@@ -17,6 +18,9 @@ import { InternalServerError } from '../../i18n/localized.exception';
  * spent on a purchase that rolled back, is exactly what this exists to prevent.
  */
 
+/** The name Purchasing's bills are read under, and the column a submission names them by. */
+export const VENDOR_BILL_PURCHASES = 'vendor_bill';
+
 /** One line of a purchase, as its document declares it. Amounts in the purchase's currency. */
 export interface SelfIssuedPurchaseLine {
   description: string;
@@ -27,6 +31,26 @@ export interface SelfIssuedPurchaseLine {
   nature: 'GOODS' | 'SERVICES';
   /** The consumption-tax rate as a fraction; `0` for an exempt line. Stated on every line. */
   taxRate: number;
+  /** The consumption tax of the line, as the purchase computed it (`round(total × taxRate)`). */
+  taxAmount: number;
+}
+
+/** Who sold, as the purchase's supplier record names them when the document is built. */
+export interface SelfIssuedCounterparty {
+  name: string;
+  taxId: string | null;
+  /** The market's code for the kind of identifier (`RNC`, `CEDULA`, `FOREIGN_TAX_ID`), where recorded. */
+  documentType: string | null;
+  /** ISO 3166-1 alpha-2 of the state that issued the identifier, where recorded. */
+  documentCountry: string | null;
+  /** ISO 3166-1 alpha-2 of where the supplier is established; null where it was never recorded. */
+  country: string | null;
+  /** The supplier's fiscal classification (`TaxpayerType`), where recorded. */
+  taxpayerType: string | null;
+  address: string | null;
+  email: string | null;
+  contactPerson: string | null;
+  phone: string | null;
 }
 
 /** A purchase, read out for the document the company issues for it. */
@@ -36,12 +60,12 @@ export interface SelfIssuedPurchase {
   branchId: string | null;
   /** The authority's type the company issues for it: `E41`. */
   documentType: string;
-  /** The number it was issued under, once drawn. */
+  /** The number it was issued under, once drawn, with the consecutive and series it was drawn as. */
   fiscalNumber: string | null;
+  fiscalSequence: number | null;
+  fiscalSeries: string | null;
   /** When the authorisation the number was drawn under expires, `YYYY-MM-DD`. */
   fiscalNumberExpiresOn: string | null;
-  /** The supplier's own reference, where they gave one: printed as the issuer's internal number. */
-  reference: string | null;
   /** `YYYY-MM-DD`: the purchase's date, which is the document's. */
   date: string;
   dueDate: string;
@@ -49,19 +73,11 @@ export interface SelfIssuedPurchase {
   /** Units of the company's currency per unit of the purchase's. */
   exchangeRate: number;
   /**
-   * How it is settled, by the authority's own code for the method (`payment_methods.fiscal_code`),
-   * where it was settled on the day; null for a purchase on credit.
+   * How it was settled, in the vocabulary every document speaks (`payment_methods.kind`: `CASH`,
+   * `BANK_TRANSFER`…); null where no method was stated, which is a purchase on credit.
    */
-  paymentFormCode: string | null;
-  /** Who sold. Named on the document only where its type names a counterparty. */
-  counterparty: {
-    name: string;
-    taxId: string | null;
-    /** ISO 3166-1 alpha-2 of where the supplier is established; null where it was never recorded. */
-    country: string | null;
-    address: string | null;
-    email: string | null;
-  };
+  paymentKind: PaymentSettlementKind | null;
+  counterparty: SelfIssuedCounterparty;
   lines: SelfIssuedPurchaseLine[];
   subtotal: number;
   taxAmount: number;
@@ -74,7 +90,7 @@ export interface SelfIssuedPurchase {
 
 /** The module that records purchases, answering for its own table. */
 export interface SelfIssuedPurchaseSource {
-  /** Stable and unique, and the name a submission records: `vendor_bill`. */
+  /** Stable and unique: {@link VENDOR_BILL_PURCHASES}. */
   readonly sourceName: string;
   /** The purchase as it stands, read through the caller's manager; null when there is none. */
   read(manager: EntityManager, organizationId: string, purchaseId: string): Promise<SelfIssuedPurchase | null>;
@@ -91,18 +107,43 @@ export interface SelfIssuedNumber {
   expiresOn: string | null;
 }
 
+/** One attempt of a purchase's document the authority rejected or never received, kept as it was. */
+export interface SelfIssuedRejection {
+  fiscalNumber: string | null;
+  cause: 'REJECTED' | 'NEVER_DELIVERED';
+  /** What the authority said, verbatim; empty for a document it never received. */
+  messages: string[];
+  /** The same words as a screen shows them: each in the reader's language where the catalogue knows it. */
+  authorityMessages: AuthorityMessageView[];
+  /** Why the regime refused to build it, by key, for one it never received. */
+  refusal: { issues: Array<{ field: string; messageKey: string; params?: Record<string, unknown> }> } | null;
+  rejectedAt: Date;
+  /** `REISSUED` or `ANNULLED` once someone acted on it; null while it waits. */
+  resolution: string | null;
+  resolvedFiscalNumber: string | null;
+}
+
 /** Where a purchase's document stands with the authority, as a screen shows it. */
 export interface SelfIssuedStanding {
-  submissionId: string;
   documentType: string | null;
   fiscalNumber: string | null;
   /** The submission's status (`PENDING`, `SENT`, `ACCEPTED`, `REJECTED`, `CONTINGENCY`…). */
   status: string;
   trackingId: string | null;
+  /** The security code the document was sealed with, once sealed. */
+  securityCode: string | null;
+  /** Where the buyer — or anyone — checks the document against the authority, once sealed. */
+  verificationUrl: string | null;
   /** What the authority said, verbatim. */
   messages: string[];
+  /** The same words as a screen shows them: each in the reader's language where the catalogue knows it. */
+  authorityMessages: AuthorityMessageView[];
   /** This application's own notice on where the document stands, by key and parameters. */
-  notice: { messageKey: string; params: Record<string, unknown> } | null;
+  notice: { messageKey: string; params?: Record<string, unknown> } | null;
+  /** Why the authority holds no valid document for it, or null where it may hold one. */
+  cause: 'REJECTED' | 'NEVER_DELIVERED' | null;
+  /** Whether a reissue would keep the number: the authority did not spend it and it has not expired. */
+  numberReusable: boolean;
   attempts: number;
   nextAttemptAt: Date | null;
   reviewRequiredAt: Date | null;
@@ -110,8 +151,34 @@ export interface SelfIssuedStanding {
   respondedAt: Date | null;
 }
 
+/** A purchase's document in full, for its own page: where it stands and every attempt rejected. */
+export interface SelfIssuedDocument extends SelfIssuedStanding {
+  rejections: SelfIssuedRejection[];
+}
+
+/** What a purchase asks of the document before it is posted. */
+export interface SelfIssuedRequest {
+  organizationId: string;
+  countryCode: string;
+  documentType: string;
+  /** `YYYY-MM-DD`: the purchase's date, which the document carries. */
+  date: string;
+}
+
 /** What electronic invoicing does for a purchase's document. */
 export interface SelfIssuedPurchaseIssuer {
+  /**
+   * {@link issue}, undone: everything an issue checks — the market offers the type, the company can
+   * sign and transmit, a range in force holds a number, the regime would build the document — with
+   * no number drawn, nothing owed and nothing left written on the purchase. Asked when a purchase
+   * goes for approval, so nobody approves one that could not then be posted. Throws what `issue`
+   * would throw.
+   */
+  rehearse(
+    manager: EntityManager,
+    request: SelfIssuedRequest & { purchaseId: string },
+    record: (issued: SelfIssuedNumber) => Promise<void>,
+  ): Promise<void>;
   /**
    * Inside the caller's transaction: draw the document's number, have the caller write it on the
    * purchase (`record`), owe the document to the authority, and check — with nothing signed or
@@ -120,19 +187,39 @@ export interface SelfIssuedPurchaseIssuer {
    */
   issue(
     manager: EntityManager,
-    request: { organizationId: string; countryCode: string; sourceName: string; purchaseId: string; documentType: string; date: string },
+    request: SelfIssuedRequest & { purchaseId: string },
     record: (issued: SelfIssuedNumber) => Promise<void>,
   ): Promise<SelfIssuedNumber>;
-  /** After the purchase commits: build, sign and send the document. Whatever it does not finish the reconciler does. */
-  transmit(organizationId: string, purchaseId: string): Promise<void>;
+  /**
+   * After the purchase commits: build, sign and send the document, on its own connection. Returns at
+   * once; whatever it does not finish the reconciler does.
+   */
+  transmit(organizationId: string, purchaseId: string): void;
   /** Where each purchase's document stands; purchases with none are absent. */
   standings(organizationId: string, purchaseIds: readonly string[]): Promise<Map<string, SelfIssuedStanding>>;
+  /** One purchase's document, with every attempt rejected; null where it has none. */
+  document(organizationId: string, purchaseId: string): Promise<SelfIssuedDocument | null>;
   /**
-   * Inside the caller's transaction, before the purchase is voided: refuse while the authority may
-   * hold or be about to hold its document (it is corrected with a note, never by voiding), and
-   * otherwise withdraw it so it is never sent. Answers whether the purchase had a document.
+   * Inside the caller's transaction, a document the authority rejected or never received sent again,
+   * corrected: under the same number where the authority did not spend it and it has not expired,
+   * under a new one otherwise, which the caller writes on the purchase (`record`). Checked before the
+   * transaction commits, like an issue. Refused where the authority holds, or may hold, a valid one.
    */
-  withdrawForVoid(manager: EntityManager, organizationId: string, purchaseId: string): Promise<boolean>;
+  reissue(
+    manager: EntityManager,
+    request: { organizationId: string; purchaseId: string; actorUserId: string | null; reason: string; current: SelfIssuedNumber },
+    record: (issued: SelfIssuedNumber) => Promise<void>,
+  ): Promise<SelfIssuedNumber>;
+  /**
+   * Inside the caller's transaction, before the purchase is voided: refuse while the authority holds
+   * or may hold its document (once it holds it, it is corrected with a note, never by voiding), and
+   * otherwise withdraw it so it is never sent, giving its number back where the authority did not
+   * spend it. Answers whether the purchase had a document.
+   */
+  withdrawForVoid(
+    manager: EntityManager,
+    request: { organizationId: string; purchaseId: string; actorUserId: string | null; reason: string; current: SelfIssuedNumber },
+  ): Promise<boolean>;
 }
 
 /**

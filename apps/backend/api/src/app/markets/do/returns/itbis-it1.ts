@@ -164,7 +164,19 @@ export const itbisIt1: MarketReturnFiling = {
     const standing = authorityStanding(sales, warnings);
     const annex = annexSales(sales, dataset, warnings);
     const operations = it1Operations(sales, annex.box11, warnings);
-    const paid = itbisPaid(purchases, operations, warnings, stated.itbisImportaciones);
+    // A purchase whose own E41 the DGII rejected gives no ITBIS to deduct while nothing valid backs
+    // it; what was withheld from the supplier is owed all the same, so section A keeps it (QA-01).
+    const backed = purchases.filter((document) => !document.withoutValidDocument);
+    const unbacked = purchases.filter((document) => document.withoutValidDocument);
+    if (unbacked.length > 0) {
+      warnings.push(
+        `- ${unbacked.length} compra(s) respaldada(s) por un comprobante propio que la DGII rechazó no suma(n) ITBIS deducible: ${unbacked
+          .slice(0, 10)
+          .map((document) => document.fiscalNumber ?? document.reference)
+          .join(', ')}${unbacked.length > 10 ? '…' : ''}. Reemite el comprobante o anula la compra antes de declarar.`,
+      );
+    }
+    const paid = itbisPaid(backed, operations, warnings, stated.itbisImportaciones);
     // Anexo A, box 27: what card processors withheld (Norma 08-04), which the OFV's own consultation
     // states; box 33 then totals every computable payment.
     const box27 = stated.retencionesTarjeta;

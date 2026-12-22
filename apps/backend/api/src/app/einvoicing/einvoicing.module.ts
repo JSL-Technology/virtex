@@ -47,6 +47,7 @@ import { TransmissionConfigService } from './services/transmission-config.servic
 import { AuthorityConductService } from './services/authority-conduct.service';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalRejectionService } from './services/fiscal-rejection.service';
+import { SelfIssuedPurchaseDocumentsService } from './services/self-issued-purchase-documents.service';
 import { FiscalSubmissionRejection } from './entities/fiscal-submission-rejection.entity';
 import { FiscalSubmissionAttempt } from './entities/fiscal-submission-attempt.entity';
 import { FiscalSubmissionTransition } from './entities/fiscal-submission-transition.entity';
@@ -155,6 +156,8 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     FiscalSubmissionService,
     AuthorityConductService,
     FiscalRejectionService,
+    // The documents the company issues itself for a purchase (E41, E43, E47), for Purchasing (QA-01).
+    SelfIssuedPurchaseDocumentsService,
     FiscalSubmissionReconciler,
     ReceivedDocumentVerificationService,
     FiscalContingencyService,

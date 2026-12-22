@@ -44,6 +44,7 @@ import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-
 import { VendorPaymentsService } from './vendor-payments.service';
 import { SupplierStatementService } from './supplier-statement.service';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
+import { selfIssuedBills } from './testing/self-issued-bills';
 
 /**
  * Supplier invoices, from recording to settlement.
@@ -163,6 +164,7 @@ describeWithDb('accounts payable', () => {
       // carry rather than a stub's.
       new LedgerNarrativeService(new I18nService()),
       inventory as never,
+      selfIssuedBills(dataSource, afterCommit),
     );
 
     debitNotes = new VendorDebitNotesService(

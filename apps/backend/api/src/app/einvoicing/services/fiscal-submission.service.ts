@@ -29,6 +29,8 @@ import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
 import { AuthorityMessageView, adjustmentCodeFor, authorityMessagesOf, citedAuthorityMessages, fiscalAuthorityOf, knownMarket } from '../../markets';
 import { AuthorityConductService } from './authority-conduct.service';
 import { AUTHORITY_VERDICTS, OwedBacklog, PROBE_PATIENCE_MINUTES, QueuePosition } from './contingency-recovery';
+import { SelfIssuedPurchaseRegistry, VENDOR_BILL_PURCHASES } from '../../contracts/fiscal-records/self-issued-purchase.contract';
+import { purchaseAsInvoice } from '../self-issued-purchase-document';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -71,7 +73,7 @@ const NO_REGIME_FOR_COUNTRY = 'einvoicing.no_regime_for_country';
 
 /** Which document a submission carries, and of which market. */
 type DocumentRef = Pick<FiscalSubmission, 'organizationId' | 'countryCode'> &
-  Partial<Pick<FiscalSubmission, 'invoiceId' | 'posSaleId' | 'posSaleReturnId'>>;
+  Partial<Pick<FiscalSubmission, 'invoiceId' | 'posSaleId' | 'posSaleReturnId' | 'vendorBillId'>>;
 /**
  * Asking the authority for a verdict it has not given (audit 2026-12-13, F-03).
  *
@@ -242,6 +244,8 @@ export class FiscalSubmissionService {
     private readonly i18n: I18nService,
     private readonly transmission: TransmissionConfigService,
     private readonly conduct: AuthorityConductService,
+    /** Purchasing's bills, read out for the documents the company issues itself for a purchase (QA-01). */
+    private readonly purchases: SelfIssuedPurchaseRegistry,
   ) {}
 
   /** Whether a market's documents go through this pipeline: every market with a regime. */
@@ -324,6 +328,33 @@ export class FiscalSubmissionService {
   }
 
   /**
+   * Record, inside the transaction that posts a purchase, that the document the company issues
+   * itself for it (a Dominican E41, E43 or E47) is owed to the authority (QA-01). The purchase is
+   * the document: nothing is copied into an invoice.
+   */
+  async registerPendingPurchase(
+    manager: EntityManager,
+    purchase: { organizationId: string; purchaseId: string; countryCode: string; fiscalNumber: string; documentType: string; expiresOn: string | null },
+  ): Promise<void> {
+    const adapter = this.registry.forCountry(purchase.countryCode);
+    if (!adapter) throw new BadRequestError(NO_REGIME_FOR_COUNTRY, { country: purchase.countryCode });
+    await manager.query(
+      `INSERT INTO fiscal_submissions (organization_id, vendor_bill_id, country_code, regime, fiscal_number, document_type, sequence_expires_on, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING')
+       ON CONFLICT (vendor_bill_id) DO NOTHING`,
+      [
+        purchase.organizationId,
+        purchase.purchaseId,
+        adapter.countryCode,
+        adapter.regime,
+        purchase.fiscalNumber,
+        purchase.documentType,
+        purchase.expiresOn,
+      ],
+    );
+  }
+
+  /**
    * Refuse, inside the issuing transaction, a document its regime would refuse to build (QA-05).
    *
    * Called once the document holds its number and its submission is registered, before the
@@ -354,10 +385,15 @@ export class FiscalSubmissionService {
     await this.preflight(manager, saleReturn.organizationId, 'pos_sale_return_id', saleReturn.id);
   }
 
+  /** The same, for the document a purchase carries, once the purchase holds its number. */
+  async assertPurchaseIssuable(manager: EntityManager, organizationId: string, purchaseId: string): Promise<void> {
+    await this.preflight(manager, organizationId, 'vendor_bill_id', purchaseId);
+  }
+
   private async preflight(
     manager: EntityManager,
     organizationId: string,
-    column: 'invoice_id' | 'pos_sale_id' | 'pos_sale_return_id',
+    column: 'invoice_id' | 'pos_sale_id' | 'pos_sale_return_id' | 'vendor_bill_id',
     documentId: string,
   ): Promise<void> {
     const [row]: Array<{ id: string }> = await manager.query(
@@ -425,6 +461,13 @@ export class FiscalSubmissionService {
     const claimed = await this.claim(organizationId, `pos_sale_id = $2`, saleId, RETRIABLE);
     if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { posSaleId: saleId, organizationId } });
     return this.run(claimed, onSealed, options);
+  }
+
+  /** The same, for the document the company issued itself for a purchase. */
+  async processPurchase(purchaseId: string, organizationId: string, options: RunOptions = {}): Promise<FiscalSubmission | null> {
+    const claimed = await this.claim(organizationId, `vendor_bill_id = $2`, purchaseId, RETRIABLE);
+    if (!claimed) return this.dataSource.getRepository(FiscalSubmission).findOne({ where: { vendorBillId: purchaseId, organizationId } });
+    return this.run(claimed, undefined, options);
   }
 
   /** The same, by the submission's own id, whichever document it carries. */
@@ -1356,6 +1399,12 @@ export class FiscalSubmissionService {
   ): Promise<FiscalRegimeContext> {
     const { organizationId } = document;
     const base = { organizationId, manager, ...run };
+    if (document.vendorBillId) {
+      // Read through Purchasing's own source: electronic invoicing does not import its tables.
+      const purchase = await this.purchases.requireSource(VENDOR_BILL_PURCHASES).read(manager, organizationId, document.vendorBillId);
+      if (!purchase?.fiscalNumber) throw new NotFoundError('einvoicing.invoice_not_found');
+      return { ...base, invoice: purchaseAsInvoice(purchase, document.countryCode) };
+    }
     if (document.posSaleId || document.posSaleReturnId) {
       const rows: Array<{ country: string | null; timezone: string | null }> = await manager.query(
         `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,

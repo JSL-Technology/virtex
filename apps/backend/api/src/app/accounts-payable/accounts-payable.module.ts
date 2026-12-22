@@ -16,6 +16,7 @@ import { SupplierStatementsController } from './supplier-statement.controller';
 import { SupplierStatementService } from './supplier-statement.service';
 import { VendorPaymentsService } from './vendor-payments.service';
 import { AccountsPayableService } from './accounts-payable.service';
+import { SelfIssuedBillsService } from './self-issued-bills.service';
 import { AccountsPayableController } from './accounts-payable.controller';
 import { VendorBill } from './entities/vendor-bill.entity';
 import { VendorBillLine } from './entities/vendor-bill-line.entity';
@@ -85,6 +86,9 @@ import { ReceivedBillsService } from './received-bills.service';
     BillMailHandler,
     VendorBillsDataTransferProvider,
     AccountsPayableService,
+    // The documents the company issues itself for a purchase (E41, E43, E47): read out for electronic
+    // invoicing, which issues them, through the contract both register with (QA-01).
+    SelfIssuedBillsService,
     VendorDebitNotesService,
     VendorPaymentsService,
     SupplierStatementService,

@@ -3,6 +3,8 @@ import { PurchaseFiscalRecordsProvider, splitLikeBill } from './purchase-fiscal-
 import { PurchaseFiscalRecordsRegistry } from '../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import type { SelfIssuedBillsService } from './self-issued-bills.service';
+import type { SelfIssuedStanding } from '../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
  * What Purchasing tells the purchases return: its bills and the supplier credit notes against them.
@@ -60,7 +62,12 @@ describe('PurchaseFiscalRecordsProvider', () => {
     return builder;
   }
 
-  function provider(bills: VendorBill[], notes: VendorDebitNote[], paidLater: VendorBill[] = []) {
+  function provider(
+    bills: VendorBill[],
+    notes: VendorDebitNote[],
+    paidLater: VendorBill[] = [],
+    standings: ReadonlyMap<string, Pick<SelfIssuedStanding, 'status'>> = new Map(),
+  ) {
     const registry = new PurchaseFiscalRecordsRegistry();
     const instance = new PurchaseFiscalRecordsProvider(
       {
@@ -70,6 +77,7 @@ describe('PurchaseFiscalRecordsProvider', () => {
       } as unknown as Repository<VendorBill>,
       { find: jest.fn().mockResolvedValue(notes) } as unknown as Repository<VendorDebitNote>,
       registry,
+      { standings: jest.fn().mockResolvedValue(standings) } as unknown as SelfIssuedBillsService,
     );
     instance.onModuleInit();
     return { instance, registry };

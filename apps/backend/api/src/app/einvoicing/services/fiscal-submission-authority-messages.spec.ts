@@ -7,6 +7,7 @@ import { UnreceivedCause } from '../entities/fiscal-submission-rejection.entity'
 import { FiscalRegimeAdapter, FiscalTransmissionResult } from '../regimes/fiscal-regime.types';
 import { DgiiCredentialsRefusedError } from '../regimes/do/dgii-error-message';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
+import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
  * The DGII answers in Spanish; a company may work in English or Portuguese. What it said is kept as
@@ -67,6 +68,7 @@ describeWithDb('FiscalSubmissionService: the DGII\'s messages, for a reader of a
       { t: (key: string) => key, translate: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
+      new SelfIssuedPurchaseRegistry(),
     );
     rejections = new FiscalRejectionService(ds, {} as never);
   });

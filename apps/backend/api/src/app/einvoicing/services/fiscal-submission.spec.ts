@@ -12,6 +12,7 @@ import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
+import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
  * FAC-EINV-01 (audit 2026-11-07): seven regimes could build, seal and transmit, and no issued
@@ -130,6 +131,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
       // what there is, and this suite's tenant has one.
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
+      new SelfIssuedPurchaseRegistry(),
     );
   });
 

@@ -28,6 +28,17 @@ export function isValidDominicanTaxId(value: string): boolean {
 }
 
 /**
+ * Whether a tax id is a PERSON's: a cédula, or the RNC the DGII gives a foreign person, which starts
+ * with 5. It is what the DGII's own 606 tool asks of the supplier of a comprobante de compras
+ * («Solo permite si es RNC persona física extranjera», «Debe ser Cédula para Tipo del NCF
+ * Proveedores Informales»), so both the E41 and the 606 ask it.
+ */
+export function isPersonalDominicanTaxId(value: string): boolean {
+  const digits = numericOnly(value);
+  return digits !== null && isValidDominicanTaxId(digits) && (digits.length === 11 || digits.startsWith('5'));
+}
+
+/**
  * The Dominican identifier is one algorithm over two lengths — 9 digits weighted mod-11 for an RNC,
  * 11 digits Luhn for a cédula — and `isValidDominicanTaxId` dispatches on length. The catalogue
  * needs them apart, because a cédula in the RNC field is an error even though the combined function

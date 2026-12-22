@@ -220,10 +220,11 @@ export class AuthorityConductCardComponent implements OnInit {
     return this.translate.instant(notice.messageKey, localize(wordCitedParams(this.translate, notice.params ?? {}, localize)));
   }
 
-  /** What the row is: an invoice, a till's sale or a till's return. */
+  /** What the row is: an invoice, a till's sale or return, or a purchase the company documented itself. */
   kindOf(row: SubmissionForReview): string {
     if (row.posSaleId) return 'settings.fiscal.authority.kind_pos_sale';
     if (row.posSaleReturnId) return 'settings.fiscal.authority.kind_pos_return';
+    if (row.vendorBillId) return 'settings.fiscal.authority.kind_purchase';
     return 'settings.fiscal.authority.kind_invoice';
   }
 

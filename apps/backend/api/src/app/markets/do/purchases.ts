@@ -2,6 +2,7 @@
 import type { FiscalFieldSpec, MarketPurchases, MarketReceivedDocument, ReceivedDocumentCheck } from '../contracts';
 import { receivedDocumentResult } from '../kit/purchases';
 import { DOCUMENT_TYPES } from './documents';
+import { isPersonalDominicanTaxId } from './identity';
 import { readReceivedEcf } from './purchases/received-ecf';
 
 /**
@@ -272,7 +273,13 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
  * these the company issues from its own ranges (QA-01).
  */
 const SELF_ISSUED_DOCUMENTS: MarketPurchases['selfIssuedDocuments'] = [
-  { code: 'E41', labelKey: 'fiscal.do.E41', counterparty: 'UNREGISTERED', carriesConsumptionTax: true },
+  {
+    code: 'E41',
+    labelKey: 'fiscal.do.E41',
+    counterparty: 'UNREGISTERED',
+    acceptsCounterpartyTaxId: isPersonalDominicanTaxId,
+    carriesConsumptionTax: true,
+  },
   { code: 'E43', labelKey: 'fiscal.do.E43', counterparty: 'NONE', carriesConsumptionTax: false },
   { code: 'E47', labelKey: 'fiscal.do.E47', counterparty: 'FOREIGN', carriesConsumptionTax: false },
 ];

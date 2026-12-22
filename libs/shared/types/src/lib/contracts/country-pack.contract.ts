@@ -131,6 +131,12 @@ export interface PublicCountryPack {
      * asks for nothing: the form then shows no such section at all.
      */
     fiscalAttributes: CountryPackFiscalField[];
+    /**
+     * The documents the company issues ITSELF to back a purchase whose supplier issues none (the
+     * Dominican E41, E43 and E47). Empty where the authority has none: the form then only asks for
+     * the supplier's own document.
+     */
+    selfIssuedDocuments: CountryPackSelfIssuedDocument[];
   };
 
   products: {
@@ -206,6 +212,18 @@ export interface PublicCountryPack {
   };
 
   examples: CountryPackExamples;
+}
+
+/** A document the company issues itself to back a purchase, as the bill form offers it. */
+export interface CountryPackSelfIssuedDocument {
+  /** The authority's type code: `E41`. */
+  code: string;
+  /** Catalogue key of the document's name. */
+  labelKey: string;
+  /** Who may be the supplier: someone the authority does not register, nobody named, or one abroad. */
+  counterparty: 'UNREGISTERED' | 'NONE' | 'FOREIGN';
+  /** Whether it may declare consumption tax; false where the authority makes it exempt by definition. */
+  carriesConsumptionTax: boolean;
 }
 
 /** First-level division of a market, as the country pack endpoint lists it. */

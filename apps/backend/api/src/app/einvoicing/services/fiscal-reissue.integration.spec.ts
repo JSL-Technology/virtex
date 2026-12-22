@@ -4,6 +4,7 @@ import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalRejectionService } from './fiscal-rejection.service';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult } from '../regimes/fiscal-regime.types';
+import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 import { REISSUED_COUNTS } from '../../database/migrations/support/fiscal-attempts-1790132650000';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
 
@@ -96,6 +97,7 @@ describeWithDb('a reissued document is sent at once, whatever its rejected prede
       { t: (key: string) => key, translate: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
+      new SelfIssuedPurchaseRegistry(),
     );
     rejections = new FiscalRejectionService(ds, {} as never);
   });

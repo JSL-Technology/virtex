@@ -11,6 +11,15 @@ describe('public country pack', () => {
     expect(JSON.stringify(pack)).not.toContain('FICA');
   });
 
+  it('offers the documents the company issues itself for a purchase, where the authority has them (QA-01)', () => {
+    expect(publicCountryPack('DO').purchases.selfIssuedDocuments).toEqual([
+      { code: 'E41', labelKey: 'fiscal.do.E41', counterparty: 'UNREGISTERED', carriesConsumptionTax: true },
+      { code: 'E43', labelKey: 'fiscal.do.E43', counterparty: 'NONE', carriesConsumptionTax: false },
+      { code: 'E47', labelKey: 'fiscal.do.E47', counterparty: 'FOREIGN', carriesConsumptionTax: false },
+    ]);
+    expect(publicCountryPack('US').purchases.selfIssuedDocuments).toEqual([]);
+  });
+
   it('answers a country the product is not sold in with the neutral market', () => {
     const pack = publicCountryPack('ES');
     expect(pack.countryCode).toBe('ES');

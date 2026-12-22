@@ -111,12 +111,15 @@ export interface MarketSelfIssuedPurchaseDocument {
   /**
    * Who sells, as the document requires them:
    *
-   * - `UNREGISTERED`: a person or business at home that issues no document of its own, named on
-   *   the document by its identifier (the 41's informal supplier, by cédula or RNC);
+   * - `UNREGISTERED`: a person at home the authority does not know as a taxpayer, so who issues no
+   *   document of their own, named on it by their personal identifier (the 41's informal supplier:
+   *   NG 01-2020, art. 3.t, and what the 606's own tool checks of that supplier);
    * - `NONE`: nobody is named (the 43's minor expenses: a toll, a parking meter);
    * - `FOREIGN`: a supplier established abroad (the 47), named by its own identifier.
    */
   counterparty: 'UNREGISTERED' | 'NONE' | 'FOREIGN';
+  /** The identifiers an `UNREGISTERED` supplier may have; any personal one of the market where absent. */
+  acceptsCounterpartyTaxId?: (taxId: string) => boolean;
   /**
    * Whether the document may declare consumption tax. The 43 and the 47 are exempt by definition:
    * their schema forces every line exempt, so a purchase taxed otherwise cannot be backed by them.

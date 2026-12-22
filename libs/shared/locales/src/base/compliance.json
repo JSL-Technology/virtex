@@ -79,6 +79,11 @@
     "es": "El 606 no se generó: {{count}} nota(s) de débito a proveedor (el NCF de nota de crédito que te emitió el proveedor) modifican una factura de proveedor sin NCF ({{notes}}). Abre esa factura y usa «Registrar NCF»; luego genera el 606 de nuevo.",
     "pt": "O 606 não foi gerado: {{count}} nota(s) de débito a fornecedor (o NCF de nota de crédito emitido pelo fornecedor) modificam uma fatura sem NCF ({{notes}}). Abra essa fatura e use «Registrar NCF»; depois gere o 606 novamente."
   },
+  "compliance.report_606_own_document_rejected": {
+    "es": "El 606 no se generó: {{count}} compra(s) están respaldadas por un comprobante que emitió tu empresa y la DGII rechazó ({{bills}}). Reemite el comprobante desde la factura, o anúlala, y genera el 606 de nuevo.",
+    "en": "The 606 was not generated: {{count}} purchase(s) are backed by a document your company issued and the DGII rejected ({{bills}}). Reissue the document from the bill, or void the bill, and generate the 606 again.",
+    "pt": "O 606 não foi gerado: {{count}} compra(s) são respaldadas por um comprovante que sua empresa emitiu e a DGII rejeitou ({{bills}}). Reemita o comprovante a partir da fatura, ou anule-a, e gere o 606 novamente."
+  },
   "compliance.report_606_purchase_not_classified": {
     "es": "{{count}} compra(s) no dicen qué se compró, y el 606 lo declara en cada línea: {{bills}}. Clasifícalas en la factura y vuelve a generar el formato.",
     "en": "{{count}} purchase(s) do not state what was bought, and the 606 declares it on every line: {{bills}}. Classify them on the bill and generate the file again.",

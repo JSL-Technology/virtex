@@ -1981,6 +1981,71 @@
     "en": "Document {{document}} is not of a kind entered as a purchase, or could not be read: enter it by hand.",
     "pt": "O documento {{document}} não é de um tipo registrado como compra, ou não pôde ser lido: registre-o manualmente."
   },
+  "accounts_payable.self_issued_document_exempt": {
+    "es": "Un comprobante {{type}} no lleva impuesto: todas sus líneas son exentas. Quita la tasa de las líneas o, si la compra lleva impuesto, usa otro comprobante.",
+    "en": "A {{type}} document carries no tax: all of its lines are exempt. Remove the rate from the lines or, if the purchase is taxed, use another document.",
+    "pt": "Um comprovante {{type}} não leva imposto: todas as suas linhas são isentas. Remova a taxa das linhas ou, se a compra leva imposto, use outro comprovante."
+  },
+  "accounts_payable.self_issued_document_line_rate_required": {
+    "es": "Indica la tasa de impuesto de «{{line}}»: el comprobante {{type}} la declara línea por línea. Si está exenta, elige 0 %.",
+    "en": "State the tax rate of “{{line}}”: document {{type}} declares it line by line. If it is exempt, choose 0%.",
+    "pt": "Indique a taxa de imposto de «{{line}}»: o comprovante {{type}} a declara linha por linha. Se for isenta, escolha 0 %."
+  },
+  "accounts_payable.self_issued_document_modifies_nothing": {
+    "es": "Un comprobante {{type}} respalda una compra y no modifica otro comprobante. Deja vacío el comprobante modificado.",
+    "en": "A {{type}} document backs a purchase and modifies no other document. Leave the modified document empty.",
+    "pt": "Um comprovante {{type}} respalda uma compra e não modifica outro comprovante. Deixe vazio o comprovante modificado."
+  },
+  "accounts_payable.self_issued_document_none_to_reissue": {
+    "es": "Esta compra no tiene un comprobante emitido por la empresa que se pueda reemitir.",
+    "en": "This purchase has no document issued by the company that could be reissued.",
+    "pt": "Esta compra não tem um comprovante emitido pela empresa que possa ser reemitido."
+  },
+  "accounts_payable.self_issued_document_number_is_drawn": {
+    "es": "El número del comprobante {{type}} se asigna al contabilizar la compra. Deja vacío el número.",
+    "en": "The number of a {{type}} document is assigned when the purchase is posted. Leave the number empty.",
+    "pt": "O número do comprovante {{type}} é atribuído ao contabilizar a compra. Deixe o número vazio."
+  },
+  "accounts_payable.self_issued_document_other_levies": {
+    "es": "El comprobante {{type}} declara solo el impuesto de cada línea: no admite impuesto selectivo, otros impuestos ni propina legal.",
+    "en": "Document {{type}} declares only each line's tax: it takes no excise tax, other taxes or legal service charge.",
+    "pt": "O comprovante {{type}} declara apenas o imposto de cada linha: não admite imposto seletivo, outros impostos nem taxa legal de serviço."
+  },
+  "accounts_payable.self_issued_document_split_by_line": {
+    "es": "El comprobante {{type}} declara cada línea como bien o servicio. Clasifica las líneas en lugar de repartir el total a mano.",
+    "en": "Document {{type}} declares each line as a good or a service. Classify the lines instead of splitting the total by hand.",
+    "pt": "O comprovante {{type}} declara cada linha como bem ou serviço. Classifique as linhas em vez de repartir o total à mão."
+  },
+  "accounts_payable.self_issued_document_supplier_abroad": {
+    "es": "El comprobante {{type}} es para proveedores del país, y {{supplier}} está en el extranjero. Usa el comprobante de pagos al exterior o corrige el país en la ficha del proveedor.",
+    "en": "Document {{type}} is for suppliers in the country, and {{supplier}} is abroad. Use the document for payments abroad or correct the country on the supplier's record.",
+    "pt": "O comprovante {{type}} é para fornecedores do país, e {{supplier}} está no exterior. Use o comprovante de pagamentos ao exterior ou corrija o país no cadastro do fornecedor."
+  },
+  "accounts_payable.self_issued_document_supplier_not_abroad": {
+    "es": "El comprobante {{type}} es para pagos al exterior, y la ficha de {{supplier}} no indica un país extranjero. Complétala o usa otro comprobante.",
+    "en": "Document {{type}} is for payments abroad, and the record of {{supplier}} states no foreign country. Complete it or use another document.",
+    "pt": "O comprovante {{type}} é para pagamentos ao exterior, e o cadastro de {{supplier}} não indica um país estrangeiro. Complete-o ou use outro comprovante."
+  },
+  "accounts_payable.self_issued_document_supplier_personal_id": {
+    "es": "El comprobante {{type}} identifica al proveedor por su documento personal, y {{supplier}} no tiene uno válido en su ficha. Complétalo y vuelve a intentarlo.",
+    "en": "Document {{type}} names the supplier by their personal identifier, and {{supplier}} has no valid one on their record. Complete it and try again.",
+    "pt": "O comprovante {{type}} identifica o fornecedor pelo documento pessoal, e {{supplier}} não tem um válido no cadastro. Complete-o e tente novamente."
+  },
+  "accounts_payable.self_issued_document_supplier_registered": {
+    "es": "El comprobante {{type}} es para proveedores que no están registrados como contribuyentes ante {{authority}}, y la ficha de {{supplier}} dice que lo está: pídele su propio comprobante. Si la clasificación fiscal está mal, corrígela en su ficha.",
+    "en": "Document {{type}} is for suppliers not registered as taxpayers with {{authority}}, and the record of {{supplier}} says they are: ask them for their own document. If the tax classification is wrong, correct it on their record.",
+    "pt": "O comprovante {{type}} é para fornecedores não registrados como contribuintes em {{authority}}, e o cadastro de {{supplier}} diz que está: peça o comprovante dele. Se a classificação fiscal estiver errada, corrija-a no cadastro."
+  },
+  "accounts_payable.self_issued_document_tax_is_computed": {
+    "es": "El comprobante {{type}} declara el impuesto que dan las tasas de las líneas ({{computed}}), y la compra indica {{stated}}. Corrige las tasas o deja que se calcule.",
+    "en": "Document {{type}} declares the tax the line rates produce ({{computed}}), and the purchase states {{stated}}. Correct the rates or let it be computed.",
+    "pt": "O comprovante {{type}} declara o imposto que as taxas das linhas produzem ({{computed}}), e a compra indica {{stated}}. Corrija as taxas ou deixe que seja calculado."
+  },
+  "accounts_payable.self_issued_document_typed": {
+    "es": "{{document}} es un comprobante {{type}}, y ese lo emite tu empresa, no el proveedor. Elige «Lo emite mi empresa» para numerarlo, firmarlo y enviarlo a {{authority}} desde aquí. Si ya lo emitiste con otro sistema, marca «Ya emitido en otro sistema».",
+    "en": "{{document}} is a {{type}} document, which your company issues, not the supplier. Choose “My company issues it” to number it, sign it and send it to {{authority}} from here. If you already issued it with another system, tick “Already issued in another system”.",
+    "pt": "{{document}} é um comprovante {{type}}, que a sua empresa emite, não o fornecedor. Escolha «Minha empresa emite» para numerá-lo, assiná-lo e enviá-lo a {{authority}} daqui. Se já o emitiu com outro sistema, marque «Já emitido em outro sistema»."
+  },
   "accounts_payable.settlement_settled_exceeds_balance_balance_bill": {
     "es": "El pago de {{settled}} excede el saldo de {{balance}} de la factura {{id}}.",
     "en": "A settlement of {{settled}} exceeds the {{balance}} balance of bill {{id}}.",

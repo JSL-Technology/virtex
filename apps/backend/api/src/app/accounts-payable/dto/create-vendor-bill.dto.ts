@@ -134,6 +134,26 @@ export class CreateVendorBillDto {
   @IsOptional()
   supplierFiscalNumber?: string;
 
+  /**
+   * The document the company issues ITSELF to back the purchase, by its authority's code, where the
+   * supplier issues none: a Dominican E41 (an informal supplier), E43 (minor expenses) or E47 (a
+   * payment abroad). It is numbered, signed and sent when the bill is posted, so no number is stated
+   * with it (QA-01). Which ones a market has is `MarketPurchases.selfIssuedDocuments`.
+   */
+  @IsString()
+  @IsOptional()
+  @MaxLength(8, { message: 'validation.constraints.max_length|{"max":8}' })
+  selfIssuedDocumentType?: string | null;
+
+  /**
+   * The number stated is of a document of that kind the company already issued with another system.
+   * Without it such a number is refused: a person typing an E41 here usually expects the product to
+   * issue it, and QA found purchases backed by a number nobody had signed or sent.
+   */
+  @IsBoolean()
+  @IsOptional()
+  issuedElsewhere?: boolean;
+
   /** The number of the supplier's document this one modifies, on a note they issued. */
   @IsString()
   @IsOptional()

@@ -691,6 +691,7 @@ function purchaseRecord(document: PurchaseFiscalDocument): ReturnPurchaseRecord 
     supplierTaxId: document.supplierTaxId,
     supplierCountry: document.supplierCountry,
     fiscalNumber: document.fiscalNumber,
+    withoutValidDocument: document.withoutValidDocument,
     supplierDocumentNumber: document.supplierDocumentNumber,
     modifiedFiscalNumber: document.modifiedFiscalNumber,
     date: document.date,

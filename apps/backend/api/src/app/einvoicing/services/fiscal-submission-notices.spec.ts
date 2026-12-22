@@ -3,6 +3,7 @@ import { FiscalSubmissionService } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalRegimeAdapter, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
+import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
  * QA-25: who says what about a document. In the QA run the detail of a document read the same error
@@ -69,6 +70,7 @@ describeWithDb('FiscalSubmissionService: the authority\'s words and our notices 
       { t: (key: string) => key, translate: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
+      new SelfIssuedPurchaseRegistry(),
     );
   });
 

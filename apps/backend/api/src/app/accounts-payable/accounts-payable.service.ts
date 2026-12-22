@@ -55,16 +55,22 @@ import {
   fiscalAuthorityOf,
   marketFor,
   purchaseAttributesOf,
+  selfIssuedDocumentFor,
   validatePurchaseAttributes,
   validateTaxId,
 } from '../markets';
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
+import { SelfIssuedBillsService } from './self-issued-bills.service';
+import type { SelfIssuedDocument, SelfIssuedStanding } from '../contracts/fiscal-records/self-issued-purchase.contract';
 import { supplierInvoiceKey } from './supplier-invoice-key';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+
+/** A bill as a list shows it: with where the document the company issued for it stands, if it issued one. */
+export type ListedVendorBill = VendorBill & { selfIssuedStanding: SelfIssuedStanding | null };
 
 /** Quantities carry six decimals, like the order lines they are matched against. */
 const roundQuantity = (value: number): number => roundAmount(value, 6);
@@ -127,6 +133,8 @@ export class AccountsPayableService {
      * receipt uses, so stock, average cost and kardex move with the entry or not at all.
      */
     private readonly goodsReceipt: GoodsReceiptPort,
+    /** The document the company issues itself for a purchase, where the supplier issues none (QA-01). */
+    private readonly selfIssued: SelfIssuedBillsService,
   ) {}
 
   /**
@@ -180,7 +188,7 @@ export class AccountsPayableService {
         select: ['id', 'name', 'taxId'],
       });
       if (!supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
-      await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier);
+      await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier, { issuedElsewhere: dto.issuedElsewhere });
     });
   }
 
@@ -189,7 +197,7 @@ export class AccountsPayableService {
     organizationId: string,
     actorUserId: string | null = null,
   ): Promise<VendorBill> {
-    const { attachmentIds, allowPossibleDuplicate, ...billFields } = dto;
+    const { attachmentIds, allowPossibleDuplicate, issuedElsewhere, ...billFields } = dto;
     return this.dataSource.transaction(async (manager) => {
       const baseCurrency = await organizationBaseCurrency(manager, organizationId);
 
@@ -213,8 +221,13 @@ export class AccountsPayableService {
       // Line totals are recomputed, never trusted. The client used to supply `total` per line and
       // for the document, and both were stored verbatim — so the books recorded whatever the
       // caller said the arithmetic was.
+      const country = await this.countryOf(manager, organizationId);
+      const selfIssuedDocumentType = dto.selfIssuedDocumentType?.trim().toUpperCase() || null;
+      // A document that carries no tax declares its lines exempt: that is their rate, stated or not.
+      const exempt = selfIssuedDocumentFor(country, selfIssuedDocumentType)?.carriesConsumptionTax === false;
       const lines = dto.lines.map((line) => ({
         ...line,
+        taxRate: line.taxRate ?? (exempt ? 0 : undefined),
         expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : terms.defaultExpenseAccountId ?? undefined),
         total: roundAmount(line.quantity * line.unitPrice),
       }));
@@ -244,7 +257,7 @@ export class AccountsPayableService {
       if (!supplier) {
         throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
       }
-      const supplierFiscalNumber = await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier);
+      const supplierFiscalNumber = await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier, { issuedElsewhere });
       // A draft may still be missing an answer the authority wants; a key it never asks for is not.
       const fiscalAttributes = await this.purchaseAttributes(manager, organizationId, dto.fiscalAttributes, { required: false });
 
@@ -338,6 +351,8 @@ export class AccountsPayableService {
       const bill = manager.create(VendorBill, {
         branchId: await resolveDocumentBranch(manager, organizationId, actorUserId, dto.branchId),
         ...billFields,
+        selfIssuedDocumentType,
+        issuedElsewhere: issuedElsewhere === true,
         supplierFiscalNumber: supplierFiscalNumber ?? dto.supplierFiscalNumber ?? null,
         fiscalAttributes,
         supplierInvoiceNumber: dto.supplierInvoiceNumber?.trim() || null,
@@ -364,6 +379,9 @@ export class AccountsPayableService {
         otherTaxes,
         serviceCharge,
       });
+
+      // Backed by a document of the company's own: it has to be able to carry this bill (QA-01).
+      this.selfIssued.assertDocumentable(country, bill, supplier);
 
       const saved = await manager.save(bill);
       await this.claimAttachments(manager, organizationId, saved.id, attachmentIds ?? []);
@@ -428,11 +446,11 @@ export class AccountsPayableService {
   private async assertSupplierDocumentPresent(
     manager: EntityManager,
     organizationId: string,
-    bill: Pick<VendorBill, 'supplierFiscalNumber'> & { vendor?: Pick<Supplier, 'name' | 'taxId'> | null },
+    bill: Pick<VendorBill, 'supplierFiscalNumber' | 'selfIssuedDocumentType'> & { vendor?: Pick<Supplier, 'name' | 'taxId'> | null },
   ): Promise<void> {
-    if (bill.supplierFiscalNumber?.trim()) return;
-    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    const country = (organization?.country ?? '').toUpperCase() || null;
+    // Backed by a document of the company's own, whose number is drawn when the bill is posted.
+    if (bill.supplierFiscalNumber?.trim() || bill.selfIssuedDocumentType) return;
+    const country = await this.countryOf(manager, organizationId);
     if (!marketFor(country).purchases.supplierFiscalNumber) return;
     if (bill.vendor?.taxId && validateTaxId(country ?? '', bill.vendor.taxId)) {
       throw new BadRequestError('accounts_payable.supplier_document_required_for_registered_supplier', {
@@ -473,7 +491,7 @@ export class AccountsPayableService {
    * a purchases return asks for (QA R3-A04). Only when the bill has none: a recorded document is
    * corrected by voiding the bill, not by overwriting what was declared. The same checks as at entry.
    */
-  async recordSupplierFiscalNumber(billId: string, organizationId: string, raw: string): Promise<VendorBill> {
+  async recordSupplierFiscalNumber(billId: string, organizationId: string, raw: string, issuedElsewhere = false): Promise<VendorBill> {
     return this.dataSource.transaction(async (manager) => {
       const bill = await manager.findOne(VendorBill, {
         where: { id: billId, organizationId },
@@ -489,8 +507,11 @@ export class AccountsPayableService {
       if (bill.supplierFiscalNumber?.trim()) {
         throw new ConflictError('accounts_payable.supplier_document_already_recorded_on_bill', { document: bill.supplierFiscalNumber });
       }
-      const normalized = await this.assertFiscalIdentity(manager, organizationId, raw, bill.vendor, bill.id);
+      // A bill posted without a document cannot be given one of the company's own afterwards: what is
+      // recorded here is a document already issued, by the supplier or with another system.
+      const normalized = await this.assertFiscalIdentity(manager, organizationId, raw, bill.vendor, { billId: bill.id, issuedElsewhere });
       bill.supplierFiscalNumber = normalized ?? raw.trim();
+      bill.issuedElsewhere = issuedElsewhere;
       return manager.save(VendorBill, bill);
     });
   }
@@ -640,16 +661,20 @@ export class AccountsPayableService {
     return checkReceivedDocument((organization?.country ?? '').toUpperCase() || null, number).electronic;
   }
 
+  private async countryOf(manager: EntityManager, organizationId: string): Promise<string | null> {
+    const [organization]: Array<{ country: string | null }> = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
+    return (organization?.country ?? '').toUpperCase() || null;
+  }
+
   private async assertFiscalIdentity(
     manager: EntityManager,
     organizationId: string,
     raw: string | null | undefined,
     supplier: Pick<Supplier, 'name' | 'taxId'> & { id?: string } | null | undefined,
-    billId: string | null = null,
+    { billId = null, issuedElsewhere = false }: { billId?: string | null; issuedElsewhere?: boolean } = {},
   ): Promise<string | null> {
     if (!raw?.trim()) return null;
-    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    const country = (organization?.country ?? '').toUpperCase() || null;
+    const country = await this.countryOf(manager, organizationId);
     const authority = fiscalAuthorityOf(country);
 
     const checked = checkReceivedDocument(country, raw);
@@ -658,6 +683,16 @@ export class AccountsPayableService {
         document: raw.trim(),
         authority,
         reason: checked.error ?? 'format',
+      });
+    }
+    // The number of a document the company issues itself, typed as if somebody else had: nothing would
+    // sign it or send it, and the purchase would be reported as backed by a document that does not
+    // exist (QA-01). It is issued from the bill, unless it was issued already with another system.
+    if (!issuedElsewhere && selfIssuedDocumentFor(country, checked.type)) {
+      throw new BadRequestError('accounts_payable.self_issued_document_typed', {
+        document: checked.normalized ?? raw.trim(),
+        type: checked.type,
+        authority,
       });
     }
     // A document the authority issues in the supplier's name cannot be filed for a supplier the
@@ -761,7 +796,12 @@ export class AccountsPayableService {
       throw new BadRequestError('accounts_payable.base_split_follows_lines');
     }
     // The branch is not merged as sent: a new one must be a branch the editor may use.
-    const { branchId, allowPossibleDuplicate: _allow, fiscalAttributes: statedAttributes, ...changes } = dto;
+    const { branchId, allowPossibleDuplicate: _allow, issuedElsewhere, fiscalAttributes: statedAttributes, ...changes } = dto;
+    if (changes.selfIssuedDocumentType !== undefined) {
+      changes.selfIssuedDocumentType = changes.selfIssuedDocumentType?.trim().toUpperCase() || null;
+    }
+    // Asking for a document of the company's own takes the place of the number the draft carried.
+    if (changes.selfIssuedDocumentType && changes.supplierFiscalNumber === undefined) bill.supplierFiscalNumber = null;
     // Taken before the merge, which writes into `bill` itself: afterwards both would read the same.
     const withholdingInputsBefore = {
       vendorId: bill.vendorId,
@@ -771,6 +811,8 @@ export class AccountsPayableService {
       date: toIsoDate(bill.date),
     };
     const merged = this.vendorBillRepository.merge(bill, changes);
+    // Said of the number the draft carries: a new number is said it of anew.
+    if (issuedElsewhere !== undefined || changes.supplierFiscalNumber !== undefined) merged.issuedElsewhere = issuedElsewhere === true;
     if (changes.supplierInvoiceNumber !== undefined || changes.vendorId !== undefined) {
       merged.supplierInvoiceNumber = merged.supplierInvoiceNumber?.trim() || null;
       merged.supplierInvoiceKey = await this.assertSupplierDocumentUnique(
@@ -790,8 +832,17 @@ export class AccountsPayableService {
         throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: merged.vendorId });
       }
       merged.supplierFiscalNumber =
-        (await this.assertFiscalIdentity(this.dataSource.manager, organizationId, merged.supplierFiscalNumber, supplier, bill.id)) ??
-        merged.supplierFiscalNumber;
+        (await this.assertFiscalIdentity(this.dataSource.manager, organizationId, merged.supplierFiscalNumber, supplier, {
+          billId: bill.id,
+          issuedElsewhere: merged.issuedElsewhere,
+        })) ?? merged.supplierFiscalNumber;
+    }
+    if (merged.selfIssuedDocumentType) {
+      const supplier = await this.dataSource.manager.findOneOrFail(Supplier, {
+        where: { id: merged.vendorId, organizationId },
+        select: ['id', 'name', 'taxId', 'country', 'taxpayerType'],
+      });
+      this.selfIssued.assertDocumentable(await this.countryOf(this.dataSource.manager, organizationId), merged, supplier);
     }
     if (statedAttributes !== undefined) {
       merged.fiscalAttributes = await this.purchaseAttributes(this.dataSource.manager, organizationId, statedAttributes, {
@@ -821,6 +872,9 @@ export class AccountsPayableService {
     // Announced once the bill has committed: its approvers are told about a request that exists.
     let raisedRequestId: string | null = null;
     const submitted = await this.dataSource.transaction(async (manager) => {
+      // The row first: two people submitting the same draft at once must not both post it, nor draw
+      // two numbers for one document.
+      await manager.query(`SELECT 1 FROM "vendor_bills" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [billId, organizationId]);
       const bill = await manager.findOne(VendorBill, {
         where: { id: billId, organizationId },
         relations: ['lines', 'vendor'],
@@ -836,8 +890,12 @@ export class AccountsPayableService {
         );
       }
       // Again here: a draft's supplier and NCF can both change after it was created.
-      await this.assertFiscalIdentity(manager, organizationId, bill.supplierFiscalNumber, bill.vendor, bill.id);
+      await this.assertFiscalIdentity(manager, organizationId, bill.supplierFiscalNumber, bill.vendor, {
+        billId: bill.id,
+        issuedElsewhere: bill.issuedElsewhere,
+      });
       await this.assertSupplierDocumentPresent(manager, organizationId, bill);
+      this.selfIssued.assertDocumentable(await this.countryOf(manager, organizationId), bill, bill.vendor);
 
       // Three-way match (audit 2026-11-07, CMP-01): a bill that charges for goods not received, or
       // at a price outside the order's tolerance, is HELD — not posted, not payable — instead of
@@ -875,6 +933,8 @@ export class AccountsPayableService {
       );
 
       if (approvalRequest) {
+        // Nobody is asked to approve a bill whose document could not then be issued.
+        await this.selfIssued.rehearse(manager, bill);
         raisedRequestId = approvalRequest.id;
         bill.status = VendorBillStatus.PENDING_APPROVAL;
         bill.approvalRequestId = approvalRequest.id;
@@ -929,6 +989,10 @@ export class AccountsPayableService {
     if (!purchaseJournal) {
       throw new BadRequestError('accounts_payable.purchases_journal_compras_not_found');
     }
+
+    // The document the company issues for the purchase, where it is one: numbered here, so the entry
+    // names it, and sent once all of this commits. Refused, nothing of it happens (QA-01).
+    await this.selfIssued.issue(manager, bill);
 
     const lines: CreateJournalEntryLineDto[] = [];
     const debit = (accountId: string, amount: number, description: LedgerText | string) => {
@@ -1831,7 +1895,7 @@ export class AccountsPayableService {
   async findAll(
     organizationId: string,
     options: { branchId?: string; actorUserId?: string } = {},
-  ): Promise<VendorBill[]> {
+  ): Promise<ListedVendorBill[]> {
     const query = this.vendorBillRepository
       .createQueryBuilder('bill')
       .leftJoinAndSelect('bill.vendor', 'vendor')
@@ -1840,7 +1904,20 @@ export class AccountsPayableService {
       const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
       applyBranchScope(query, 'bill', scope, options.branchId);
     }
-    return query.orderBy('bill.date', 'DESC').getMany();
+    const bills = await query.orderBy('bill.date', 'DESC').getMany();
+    const standings = await this.selfIssued.standings(organizationId, bills);
+    return bills.map((bill) => Object.assign(bill, { selfIssuedStanding: standings.get(bill.id) ?? null }));
+  }
+
+  /** The document the company issued itself for the bill, as its authority sees it; null where it issued none. */
+  async selfIssuedDocument(id: string, organizationId: string): Promise<SelfIssuedDocument | null> {
+    const bill = await this.findOne(id, organizationId);
+    return bill.selfIssuedDocumentType ? this.selfIssued.document(bill.id, organizationId) : null;
+  }
+
+  /** Send again, corrected, the document of a bill its authority rejected or never received. */
+  async reissueSelfIssuedDocument(id: string, organizationId: string, reason: string, actorUserId: string): Promise<SelfIssuedDocument | null> {
+    return this.selfIssued.reissue(id, organizationId, reason, actorUserId);
   }
 
   async findOne(id: string, organizationId: string, actorUserId?: string): Promise<VendorBill> {
@@ -2073,6 +2150,10 @@ export class AccountsPayableService {
           assets: capitalized.map((asset) => asset.number).join(', '),
         });
       }
+
+      // A document of the company's own that its authority holds, or may hold, is not undone by
+      // voiding the bill; one it rejected or never received is withdrawn with it (QA-01).
+      await this.selfIssued.withdrawForVoid(manager, bill, actorUserId, reason);
 
       // Only a bill that reached the ledger has anything to reverse or to return. A draft or a
       // rejected bill never posted and never received goods.

@@ -16,6 +16,8 @@ describe('FiscalSubmissionService.printedStamp', () => {
       {} as never,
       // Printing a stamp never asks about the exchange with the authority.
       {} as never,
+      // Nor for the purchase a document backs.
+      {} as never,
     );
     return { service, findOne };
   };

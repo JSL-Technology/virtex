@@ -93,6 +93,7 @@ describe('DGII periodic returns', () => {
     supplierTaxId: '130862346',
     supplierCountry: 'DO',
     fiscalNumber: 'B0100000001',
+    withoutValidDocument: false,
     supplierDocumentNumber: null,
     modifiedFiscalNumber: null,
     date: '2026-08-10',
@@ -609,6 +610,29 @@ describe('DGII periodic returns', () => {
         {},
       );
       expect(result.refusal).toMatchObject({ messageKey: 'compliance.report_606_purchase_not_classified' });
+    });
+
+    it('refuses to file while the DGII has rejected a comprobante the company issued itself, naming it (QA-01)', async () => {
+      const informal = purchase({ fiscalNumber: 'E410000000001', supplierTaxId: '00113918205', supplierName: 'José Ramírez' });
+      const accepted = await purchases606.build(dataset({ purchases: [informal] }), {});
+      expect(accepted.refusal).toBeUndefined();
+      expect(accepted.file).toContain('E410000000001');
+
+      const rejected = await purchases606.build(dataset({ purchases: [purchase(), { ...informal, withoutValidDocument: true }] }), {});
+      expect(rejected.file).toBeFalsy();
+      expect(rejected.refusal).toMatchObject({
+        messageKey: 'compliance.report_606_own_document_rejected',
+        params: { count: 1, bills: 'E410000000001 (José Ramírez)' },
+      });
+    });
+
+    it('takes a comprobante de compras issued to a foreign person, whose RNC starts with 5, as the DGII tool does (QA-01)', async () => {
+      const foreigner = (taxId: string) => purchase({ fiscalNumber: 'E410000000002', supplierTaxId: taxId });
+      const body = await fileOf(purchases606, dataset({ purchases: [foreigner('501234568')] }));
+      expect(body.split('\r\n')[1].split('|').slice(0, 2)).toEqual(['501234568', '1']);
+      // A company's RNC is not one: a company issues its own comprobante.
+      const company = await purchases606.build(dataset({ purchases: [foreigner('130862346')] }), {});
+      expect(company.refusal?.messageKey).toBe('compliance.report_606_record_incomplete');
     });
 
     describe('supplier credit notes', () => {

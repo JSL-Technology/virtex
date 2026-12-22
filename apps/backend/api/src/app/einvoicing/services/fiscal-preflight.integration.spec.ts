@@ -16,6 +16,7 @@ import { InvoiceIssuedFiscalNumbers } from '../../invoices/issued-fiscal-numbers
 import { PosIssuedFiscalNumbers } from '../../pos/issued-fiscal-numbers.source';
 import { Invoice, InvoiceStatus, InvoiceType } from '../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../invoices/entities/invoice-line-item.entity';
+import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
  * QA-05 (QA 2026-12-19), against PostgreSQL and the real DGII adapter — its builder, its rule
@@ -147,6 +148,7 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
       { t: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
+      new SelfIssuedPurchaseRegistry(),
     );
     rejections = new FiscalRejectionService(ds, ranges);
   });

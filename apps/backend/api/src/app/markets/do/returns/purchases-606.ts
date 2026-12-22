@@ -1,5 +1,5 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPeriod, ReturnPurchaseRecord } from '../../contracts';
-import { isValidDominicanTaxId } from '../identity';
+import { isPersonalDominicanTaxId, isValidDominicanTaxId } from '../identity';
 import { checkReceivedNcf } from '../purchases';
 import { compactDate, digitsOnly, fileName, fileOf, dgiiAmount, identificationType, optionalAmount } from './formats';
 
@@ -20,7 +20,8 @@ import { compactDate, digitsOnly, fileName, fileOf, dgiiAmount, identificationTy
  *   proportionality is applied afterwards, on the IT-1.
  * * A comprobante the buyer issues for itself where there is no Dominican supplier — gastos menores
  *   (B13 / E43) and pagos al exterior (B17 / E47) — carries the filer's own RNC.
- * * A comprobante de compras (B11 / E41) is issued to an informal supplier: a person, by cédula.
+ * * A comprobante de compras (B11 / E41) is issued to an informal supplier: a person, by cédula or by
+ *   the RNC of a foreign person, which starts with 5.
  * * A withholding is reported with its payment date, and an ISR withholding with its type.
  * * The payment date cannot fall after the period. A bill paid later is reported now without it,
  *   and its withholding is reported in the month it was paid, on the bill's NCF and original date
@@ -44,6 +45,14 @@ export const purchases606: MarketReturnFiling = {
   tracked: true,
   async build(dataset: ReturnDataset) {
     const documents = await dataset.purchases();
+
+    // A purchase backed by an E41, E43 or E47 the DGII rejected has no comprobante to report: the
+    // document is reissued, or the purchase voided, before the month is filed (QA-01). Left out of
+    // the file without a word, the company would lose a deduction it can still have.
+    const rejected = documents.filter((document) => document.withoutValidDocument);
+    if (rejected.length > 0) {
+      return refuse('compliance.report_606_own_document_rejected', { count: rejected.length, bills: name(rejected, (d) => `${d.fiscalNumber ?? d.reference} (${d.supplierName ?? '—'})`) });
+    }
 
     const filerTaxId = digitsOnly(dataset.filer.taxId);
     const lines = documents.map((document) => line606(document, filerTaxId, dataset.period));
@@ -101,7 +110,7 @@ interface Line606 {
 
 /** NCF types the buyer issues where no Dominican supplier is there to name: the filer is named. */
 const FILER_NAMED = new Set(['B13', 'E43', 'B17', 'E47']);
-/** NCF types issued to an informal supplier, who is a person: a cédula. */
+/** NCF types issued to an informal supplier, who is a person: a cédula, or a foreign person's RNC. */
 const INFORMAL_SUPPLIER = new Set(['B11', 'E41']);
 
 function line606(document: ReturnPurchaseRecord, filerTaxId: string, period: ReturnPeriod): Line606 {
@@ -131,7 +140,7 @@ export function paidWithin(document: ReturnPurchaseRecord, period: ReturnPeriod)
 /** The 606 field numbers a line cannot be filed without, as the DGII's tool validates them. */
 function missingFields(line: Line606): number[] {
   const fields: number[] = [];
-  if (line.ncfType && INFORMAL_SUPPLIER.has(line.ncfType) && line.taxId.length !== 11) fields.push(1);
+  if (line.ncfType && INFORMAL_SUPPLIER.has(line.ncfType) && !isPersonalDominicanTaxId(line.taxId)) fields.push(1);
   // A withholding always travels with its payment date: `line606` holds a withholding back to the
   // month the bill is paid in, so field 7 is never missing on a line that carries one.
   if (line.document.servicesAmount + line.document.goodsAmount <= 0) fields.push(10);

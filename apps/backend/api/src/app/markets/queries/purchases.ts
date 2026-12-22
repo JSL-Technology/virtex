@@ -1,4 +1,4 @@
-import type { FiscalFieldSpec, ReceivedDocumentCheck, ReceivedDocumentReading } from '../contracts';
+import type { FiscalFieldSpec, MarketSelfIssuedPurchaseDocument, ReceivedDocumentCheck, ReceivedDocumentReading } from '../contracts';
 import {
   canonicalize,
   fiscalIdentifierFor,
@@ -38,6 +38,20 @@ export function checkReceivedDocument(countryCode: string | null | undefined, ra
  */
 export function readReceivedDocument(countryCode: string | null | undefined, payload: string): ReceivedDocumentReading | null {
   return marketFor(countryCode).purchases.receivedDocument.read?.(payload) ?? null;
+}
+
+/** The documents the company issues itself to back a purchase in the market; empty where it has none. */
+export function selfIssuedDocumentsFor(countryCode: string | null | undefined): readonly MarketSelfIssuedPurchaseDocument[] {
+  return marketFor(countryCode).purchases.selfIssuedDocuments ?? [];
+}
+
+/** One of them by its authority's code, or null where the market has no such document. */
+export function selfIssuedDocumentFor(
+  countryCode: string | null | undefined,
+  code: string | null | undefined,
+): MarketSelfIssuedPurchaseDocument | null {
+  const wanted = (code ?? '').trim().toUpperCase();
+  return selfIssuedDocumentsFor(countryCode).find((document) => document.code === wanted) ?? null;
 }
 
 /**

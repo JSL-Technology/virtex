@@ -9,8 +9,12 @@ import {
 import { PurchaseFiscalRecordsRegistry } from '../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
+import { SelfIssuedBillsService } from './self-issued-bills.service';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+
+/** The states of a document of the company's own under which the authority holds nothing valid. */
+const NEVER_FILED: ReadonlySet<string> = new Set(['REJECTED', 'WITHDRAWN']);
 
 const NOT_ISSUED = [VendorBillStatus.DRAFT, VendorBillStatus.VOID, VendorBillStatus.REJECTED];
 
@@ -28,6 +32,7 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
     @InjectRepository(VendorDebitNote)
     private readonly debitNotes: Repository<VendorDebitNote>,
     private readonly registry: PurchaseFiscalRecordsRegistry,
+    private readonly selfIssued: SelfIssuedBillsService,
   ) {}
 
   onModuleInit(): void {
@@ -77,9 +82,10 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
       .addOrderBy('bill.supplierFiscalNumber', 'ASC')
       .getMany();
     bills.push(...paidLater);
+    const invalid = await this.withoutValidDocument(query.organizationId, bills);
 
     // One chronology: a note sits after the bills of its own day, as it was received after them.
-    return [...bills.map((bill) => fromBill(bill, paymentCodes)), ...notes.map(fromCreditNote)]
+    return [...bills.map((bill) => fromBill(bill, paymentCodes, invalid)), ...notes.map(fromCreditNote)]
       .map((document, index) => ({ document, index }))
       .sort((a, b) => a.document.date.localeCompare(b.document.date) || a.index - b.index)
       .map(({ document }) => document);
@@ -97,7 +103,14 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
       .addOrderBy('bill.id', 'ASC')
       .getMany();
     const paymentCodes = await this.paymentFiscalCodes(query.organizationId);
-    return bills.map((bill) => fromBill(bill, paymentCodes));
+    const invalid = await this.withoutValidDocument(query.organizationId, bills);
+    return bills.map((bill) => fromBill(bill, paymentCodes, invalid));
+  }
+
+  /** The bills whose own document its authority rejected, or that was withdrawn before it had one. */
+  private async withoutValidDocument(organizationId: string, bills: readonly VendorBill[]): Promise<ReadonlySet<string>> {
+    const standings = await this.selfIssued.standings(organizationId, bills);
+    return new Set([...standings].filter(([, standing]) => NEVER_FILED.has(standing.status)).map(([id]) => id));
   }
 
   /**
@@ -117,7 +130,7 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
   }
 }
 
-function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>): PurchaseFiscalDocument {
+function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>, invalid: ReadonlySet<string>): PurchaseFiscalDocument {
   return {
     kind: 'bill',
     // A bill carries no number of the product's own: the supplier's comprobante names it, else the
@@ -127,6 +140,7 @@ function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>): 
     supplierTaxId: bill.vendor?.taxId ?? null,
     supplierCountry: bill.vendor?.country ?? null,
     fiscalNumber: bill.supplierFiscalNumber ?? null,
+    withoutValidDocument: invalid.has(bill.id),
     supplierDocumentNumber: bill.supplierInvoiceNumber?.trim() || null,
     modifiedFiscalNumber: bill.modifiedSupplierFiscalNumber ?? null,
     date: toIsoDate(bill.date),
@@ -164,6 +178,7 @@ function fromCreditNote(note: VendorDebitNote): PurchaseFiscalDocument {
     supplierTaxId: bill?.vendor?.taxId ?? null,
     supplierCountry: bill?.vendor?.country ?? null,
     fiscalNumber: note.supplierFiscalNumber,
+    withoutValidDocument: false,
     supplierDocumentNumber: null,
     modifiedFiscalNumber: bill?.supplierFiscalNumber ?? null,
     date: toIsoDate(note.date),

@@ -70,6 +70,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     supplierTaxId: '130862346',
     supplierCountry: 'DO',
     fiscalNumber: 'E310000000101',
+    withoutValidDocument: false,
     supplierDocumentNumber: null,
     modifiedFiscalNumber: null,
     date: '2026-08-10',
@@ -400,6 +401,19 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     expect(boxes.get('I60')).toEqual(['0.00']);
     expect(file).toContain('E310000000109');
     expect(file).toContain('no coincide con el ITBIS retenido del 606 (180.00)');
+  });
+
+  it('deducts no ITBIS from a purchase whose own E41 the DGII rejected, says so, and still owes what it withheld (QA-01)', async () => {
+    const rejected = PURCHASES.map((document) => (document.fiscalNumber === 'E410000000001' ? { ...document, withoutValidDocument: true } : document));
+    const { boxes, file } = await build(SALES, rejected);
+    // Goods: 180 − 18 of the credit note, without the 18 of the E41 (180.00 with it).
+    expect(boxes.get('A52')).toEqual(['162.00', '60.00', '0.00', '222.00']);
+    expect(boxes.get('I22')).toEqual(['162.00']);
+    expect(file).toContain('1 compra(s) respaldada(s) por un comprobante propio que la DGII rechazó no suma(n) ITBIS deducible: E410000000001.');
+    // The 100 % withheld from the informal supplier is owed all the same.
+    expect(boxes.get('I56')).toEqual(['18.00']);
+    expect(boxes.get('I67')).toEqual(['45.00']);
+    expect((await build(SALES, PURCHASES)).file).not.toContain('comprobante propio que la DGII rechazó');
   });
 
   it('leaves a withholding paid after the period to that period, as the 606 does', async () => {

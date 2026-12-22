@@ -30,6 +30,12 @@ export interface PurchaseFiscalDocument {
   readonly supplierCountry: string | null;
   readonly fiscalNumber: string | null;
   /**
+   * The document is one the company issued itself and its authority rejected or never took: the
+   * purchase happened and its withholdings are owed, but nothing valid backs it (QA-01). A return
+   * that lists comprobantes cannot list it, and no tax is deducted with it.
+   */
+  readonly withoutValidDocument: boolean;
+  /**
    * The supplier's own number for the document that supports the purchase — its invoice, contract,
    * promissory note or receipt — as the bill records it. Not the comprobante (`fiscalNumber`): a
    * supplier abroad issues no NCF, and the DGII's 609 asks for this document (QA-22).

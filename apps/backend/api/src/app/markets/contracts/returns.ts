@@ -223,6 +223,11 @@ export interface ReturnPurchaseRecord {
   supplierCountry: string | null;
   fiscalNumber: string | null;
   /**
+   * `fiscalNumber` is a document the company issued itself and its authority rejected: the purchase
+   * happened and what was withheld is owed, but nothing valid backs it (QA-01).
+   */
+  withoutValidDocument: boolean;
+  /**
    * The supplier's own number for the document that supports the purchase — its invoice, contract,
    * promissory note or receipt — as the bill records it. Not the comprobante (`fiscalNumber`): a
    * supplier abroad issues no NCF, and the DGII's 609 asks for this document (QA-22).

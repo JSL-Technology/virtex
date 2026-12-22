@@ -127,6 +127,8 @@ export interface SubmissionForReview {
   invoiceId: string | null;
   posSaleId: string | null;
   posSaleReturnId: string | null;
+  /** The purchase a document the company issued itself backs (E41, E43, E47). */
+  vendorBillId?: string | null;
   fiscalNumber: string | null;
   documentType: string | null;
   status: string;

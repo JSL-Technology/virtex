@@ -12,6 +12,7 @@ import { FiscalRegimeAdapter, FiscalRegimeContext } from '../regimes/fiscal-regi
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../../invoices/issued-fiscal-numbers.source';
 import { PosIssuedFiscalNumbers } from '../../pos/issued-fiscal-numbers.source';
+import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
  * Declared contingency, against PostgreSQL (Decreto 587-24, arts. 40.2, 41 and 42; DGII,
@@ -84,6 +85,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
       { t: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
+      new SelfIssuedPurchaseRegistry(),
     );
     contingencies = new FiscalContingencyService(ds, ranges, submissions, registry as never);
   });
