@@ -42,8 +42,8 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
         sha256: 'x',
       }),
     ),
-    review: jest.fn(
-      async (_org: string, _attachment: unknown, read: unknown) => ({ read }),
+    reviewReading: jest.fn(
+      async (_org: string, _attachment: unknown, reading: unknown) => ({ reading }),
     ),
   };
 
@@ -184,7 +184,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       null,
       expect.objectContaining({ fileName: 'E310000000124.xml', kind: 'xml' }),
     );
-    const read = capture.review.mock.calls.at(-1)?.[2] as Record<
+    const read = capture.reviewReading.mock.calls.at(-1)?.[2] as Record<
       string,
       unknown
     >;
@@ -197,12 +197,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       subtotal: 1000,
       taxAmount: 180,
       total: 1180,
-      confidence: { supplier: 1, document: 1, dates: 1, amounts: 1, lines: 1 },
-    });
-    // The 606's own classification is the company's to choose: asked, not read.
-    expect(read['fiscalAttributes']).toMatchObject({
-      purchaseCategory: null,
-      isrRetentionType: null,
+      lines: [{ description: 'Resma de papel', nature: 'GOODS', taxRate: 0.18 }],
     });
   });
 

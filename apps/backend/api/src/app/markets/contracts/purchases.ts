@@ -70,10 +70,26 @@ export interface MarketReceivedDocument {
 }
 
 /** A received electronic document, read: the figures a purchase is entered from. */
+export interface ReceivedDocumentLine {
+  description: string;
+  code: string | null;
+  quantity: number | null;
+  /** As billed, before the line's own discount: `amount` is what the line costs. */
+  unitPrice: number | null;
+  /** The line's part of the subtotal, after its discounts and its share of the document's. */
+  amount: number | null;
+  /** Null where the document does not say it. */
+  nature: 'GOODS' | 'SERVICES' | null;
+  /** The principal tax's rate on the line, as a fraction; zero when exempt, null where not said. */
+  taxRate: number | null;
+}
+
 export interface ReceivedDocumentReading {
   documentKind: 'invoice' | 'credit_note' | 'debit_note';
   supplierName: string | null;
   supplierTaxId: string | null;
+  /** How to reach the supplier, as they state it: what their record starts from when the company has none. */
+  supplierContact: { address: string | null; email: string | null; phone: string | null };
   supplierFiscalNumber: string | null;
   modifiedSupplierFiscalNumber: string | null;
   issueDate: string | null;
@@ -82,7 +98,12 @@ export interface ReceivedDocumentReading {
   currencyCode: string | null;
   /** The authority's payment-form code, from the market's own list; null where the document does not settle it. */
   paymentMethodCode: string | null;
-  lines: Array<{ description: string; code: string | null; quantity: number | null; unitPrice: number | null; amount: number | null }>;
+  lines: ReceivedDocumentLine[];
+  /**
+   * What the document's own discounts and surcharges over the whole added to its lines (negative: a
+   * discount), already spread over them; null where it has none.
+   */
+  documentAdjustment: number | null;
   /** Before the principal tax, the service charge and any other tax. */
   subtotal: number | null;
   taxAmount: number | null;

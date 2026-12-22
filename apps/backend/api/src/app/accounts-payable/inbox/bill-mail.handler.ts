@@ -186,6 +186,9 @@ export function draftFrom(suggestion: BillCaptureSuggestion, order: OrderMatch |
       total: line.total,
       ...(line.productId ? { productId: line.productId } : {}),
       ...(line.expenseAccountId ? { expenseAccountId: line.expenseAccountId } : {}),
+      // A message read before the lines carried them has neither.
+      ...(line.nature ? { nature: line.nature } : {}),
+      ...(line.taxRate !== null && line.taxRate !== undefined ? { taxRate: line.taxRate } : {}),
       ...(order?.lineMap[index] ? { purchaseOrderLineId: order.lineMap[index] } : {}),
     })),
     total: bill.total ?? undefined,
@@ -194,6 +197,8 @@ export function draftFrom(suggestion: BillCaptureSuggestion, order: OrderMatch |
     ...(bill.modifiedSupplierFiscalNumber ? { modifiedSupplierFiscalNumber: bill.modifiedSupplierFiscalNumber } : {}),
     ...(bill.taxAmount !== null ? { taxAmount: bill.taxAmount } : {}),
     ...(bill.serviceCharge !== null ? { serviceCharge: bill.serviceCharge } : {}),
+    ...(bill.exciseAmount ? { exciseAmount: bill.exciseAmount } : {}),
+    ...(bill.otherTaxes ? { otherTaxes: bill.otherTaxes } : {}),
     // What the market asked about the purchase, as far as the document said it.
     ...(Object.keys(bill.fiscalAttributes).length ? { fiscalAttributes: bill.fiscalAttributes } : {}),
     ...(bill.paymentMethodCode ? { paymentMethodCode: bill.paymentMethodCode } : {}),

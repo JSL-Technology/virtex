@@ -20,6 +20,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, Trash2, FileText, Sparkles, Paperclip } from 'lucide-angular';
 import { Observable, of, map } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
@@ -36,7 +37,7 @@ import {
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
 import { PurchasingService } from '../../purchasing/data/purchasing.service';
-import { SuppliersService } from '../../../core/api/suppliers.service';
+import { CreateSupplierDto, SuppliersService } from '../../../core/api/suppliers.service';
 import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { TreasuryService } from '../../../core/api/treasury.service';
 import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
@@ -56,6 +57,8 @@ import { AuthService } from '../../../core/services/auth';
 import { InboundMailService } from '../../inbound-mail/inbound-mail.service';
 import { FileViewer } from '../../../core/files/file-viewer.service';
 import { BillTaxSectionComponent } from './bill-tax-section.component';
+import { ReadingBadgeComponent } from './reading-badge.component';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { BillQuoteStore } from './bill-quote.store';
 import {
   BillFormValue,
@@ -117,7 +120,7 @@ function isoOf(value: string | Date): string {
     TranslateModule,
     ...FORMAT_PIPES,
     DraftShellComponent,
-    ...VX_FORM_A11Y, VxDateFieldComponent, ...VX_SELECT, RouterLink, BillTaxSectionComponent],
+    ...VX_FORM_A11Y, VxDateFieldComponent, ...VX_SELECT, RouterLink, BillTaxSectionComponent, ReadingBadgeComponent, HasPermissionDirective],
   providers: [BillQuoteStore],
   templateUrl: './form.page.html',
   styleUrls: ['./form.page.scss'],
@@ -179,6 +182,7 @@ export class VendorBillFormPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly files = inject(FileViewer);
   private readonly dialog = inject(DialogService);
+  private readonly translate = inject(TranslateService);
   /** Identifies this form to the server: one bill per form however many times «Guardar» is pressed. */
   private readonly draftKey = crypto.randomUUID();
   /**
@@ -238,6 +242,14 @@ export class VendorBillFormPage implements OnInit {
     }
     for (const warning of result.checks.supplierDocument.warnings) {
       notes.push({ key: composeKey('accounts_payable.capture.document_warning', warning), params: { document }, tone: 'info' });
+    }
+    const adjustment = result.bill.documentAdjustment ?? 0;
+    if (adjustment !== 0) {
+      notes.push({
+        key: adjustment < 0 ? 'accounts_payable.capture.document_discount' : 'accounts_payable.capture.document_surcharge',
+        params: { amount: Math.abs(adjustment) },
+        tone: 'info',
+      });
     }
     for (const issue of result.checks.arithmetic) {
       notes.push({ key: composeKey('accounts_payable.capture.arithmetic', issue.kind), params: { ...issue }, tone: 'warning' });
@@ -361,20 +373,50 @@ export class VendorBillFormPage implements OnInit {
             productId: line.productId ?? '',
             expenseAccountId: line.expenseAccountId ?? '',
             taxRate: line.taxRate ?? null,
+            nature: line.nature ?? undefined,
           }),
         );
       }
       filled['lines'] = confidence.lines;
+      if (result.lines.every((line) => line.taxRate !== null && line.taxRate !== undefined)) this.settleReadTax(bill.supplierFiscalNumber);
     }
     this.suggested.set(filled);
     this.syncFigures();
   }
 
-  /** Register the supplier a document names, when the company has none with that RNC. */
-  newSupplierQuery(): Record<string, string> | null {
+  /** The supplier a document names, to create when the company has none with that tax identifier. */
+  readonly newSupplier = computed<CreateSupplierDto | null>(() => {
     const supplier = this.capture()?.supplier;
     if (!supplier || supplier.match || !supplier.taxId || supplier.taxIdValid !== true) return null;
-    return { name: supplier.registry?.legalName ?? supplier.name ?? '', taxId: supplier.taxId };
+    const name = (supplier.registry?.legalName ?? supplier.name ?? '').trim();
+    if (!name) return null;
+    const { address, email, phone } = supplier.contact ?? {};
+    return { name, taxId: supplier.taxId, ...(address ? { address } : {}), ...(email ? { email } : {}), ...(phone ? { phone } : {}) };
+  });
+  readonly creatingSupplier = signal(false);
+
+  /**
+   * Create that supplier from what the document says and choose it, without leaving the bill: going
+   * to the supplier's own form lost sight of a bill half entered (QA-17).
+   */
+  createSupplier(): void {
+    const supplier = this.newSupplier();
+    if (!supplier || this.creatingSupplier()) return;
+    this.creatingSupplier.set(true);
+    this.suppliers.createSupplier(supplier).subscribe({
+      next: (created) => {
+        this.creatingSupplier.set(false);
+        this.capture.update((read) => read && { ...read, supplier: { ...read.supplier, match: { id: created.id, name: created.name, taxId: created.taxId ?? null } } });
+        const control = this.form.get('vendorId');
+        control?.setValue(created.id);
+        control?.markAsDirty();
+        this.notifications.showSuccess('masters.supplier_form.supplier_created');
+      },
+      error: (err) => {
+        this.creatingSupplier.set(false);
+        this.notifications.showHttpError(err, 'masters.supplier_form.error_creating_supplier');
+      },
+    });
   }
 
   form!: FormGroup;
@@ -680,11 +722,26 @@ export class VendorBillFormPage implements OnInit {
     const rate = uniformRateOf(totals, Number(stated.value), rates);
     if (rate === null) return false;
     for (const line of this.lines.controls) line.get('taxRate')?.setValue(rate, { emitEvent: false });
-    const computedTax = round2(totals.reduce((sum, total) => sum + round2(total * rate), 0));
-    // The supplier's figure is the legal one: a cent of rounding apart, it is kept as printed.
-    const exact = computedTax === round2(Number(stated.value));
-    this.form.patchValue({ taxStated: !exact, ...(exact ? { taxAmount: null } : {}) }, { emitEvent: false });
+    this.settleReadTax(null);
     return true;
+  }
+
+  /**
+   * The tax a document states against the one its lines' rates give. To the cent, the lines say it
+   * all. Otherwise the supplier's figure is the legal one and stays as printed: a cent of rounding,
+   * or an excise inside the tax's base, which no rate on the line shows and which has to be said why.
+   */
+  private settleReadTax(document: string | null): void {
+    const stated = this.form.get('taxAmount')?.value as number | null;
+    if (stated === null || stated === undefined) return;
+    const lines = this.lines.getRawValue() as BillLineValue[];
+    const difference = round2(Math.abs(lines.reduce((sum, line) => sum + round2(lineTotal(line) * (line.taxRate ?? 0)), 0) - Number(stated)));
+    const exact = difference === 0;
+    const reason = this.form.get('taxOverrideReason');
+    if (difference > round2(lines.length * 0.01) && document && !reason?.value) {
+      reason?.setValue(this.translate.instant('accounts_payable.capture.tax_as_stated', { document }), { emitEvent: false });
+    }
+    this.form.patchValue({ taxStated: !exact, ...(exact ? { taxAmount: null } : {}) }, { emitEvent: false });
   }
 
   private createLine(seed: Partial<BillLineSeed> = {}): FormGroup {

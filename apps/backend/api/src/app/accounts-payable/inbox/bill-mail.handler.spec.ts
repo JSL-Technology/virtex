@@ -11,7 +11,7 @@ const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCapture
     attachment: { id: 'att-1', fileName: 'f.pdf', mimeType: 'application/pdf' },
     documentKind: 'invoice',
     market: { countryCode: 'DO', generic: false, documentKind: 'NCF' },
-    supplier: { match: { id: 'sup-1', name: 'Distribuidora', taxId: '131246753' }, name: 'Distribuidora', taxId: '131246753', taxIdValid: true, registry: null },
+    supplier: { match: { id: 'sup-1', name: 'Distribuidora', taxId: '131246753' }, name: 'Distribuidora', taxId: '131246753', taxIdValid: true, registry: null, contact: null },
     bill: {
       supplierFiscalNumber: 'B0100000123',
       modifiedSupplierFiscalNumber: null,
@@ -89,7 +89,7 @@ describe('BillMailHandler', () => {
   });
 
   it('leaves anything in doubt for a person, with what was read', async () => {
-    const { handler, bills } = build(suggestion({ supplier: { match: null, name: 'Nuevo', taxId: '131246753', taxIdValid: true, registry: null } }));
+    const { handler, bills } = build(suggestion({ supplier: { match: null, name: 'Nuevo', taxId: '131246753', taxIdValid: true, registry: null, contact: null } }));
     const outcome = await handler.handle(message);
     expect(bills.create).not.toHaveBeenCalled();
     expect(outcome.status).toBe('NEEDS_REVIEW');
@@ -161,9 +161,25 @@ describe('BillMailHandler', () => {
     const doubtful = suggestion({
       documentKind: 'receipt',
       checks: { supplierDocument: { status: 'invalid', error: 'format', type: null, warnings: [] }, arithmetic: [{ kind: 'subtotal_tax_vs_total', computed: 1, total: 2 }], duplicateBillId: 'b', sameFileBillId: null },
-      lines: [{ description: 'x', quantity: 1, unitPrice: 1, total: 1, productId: null, expenseAccountId: null, matchedBy: null }],
+      lines: [{ description: 'x', quantity: 1, unitPrice: 1, total: 1, nature: null, taxRate: null, productId: null, expenseAccountId: null, matchedBy: null }],
     });
     expect(reviewReasons(doubtful)).toEqual(['not_a_bill', 'possible_duplicate', 'document_number', 'arithmetic', 'unmatched_lines']);
     expect(draftFrom(suggestion(), null)).not.toHaveProperty('purchaseOrderId');
+  });
+
+  it('drafts an electronic document with the rate and nature of its lines and its other taxes (QA-17)', () => {
+    const base = suggestion();
+    const dto = draftFrom(
+      suggestion({
+        source: 'ELECTRONIC_DOCUMENT',
+        bill: { ...base.bill, exciseAmount: 100, otherTaxes: null },
+        lines: [{ ...base.lines[0], nature: 'GOODS', taxRate: 0.18 }],
+      }),
+      null,
+    );
+    expect(dto).toMatchObject({ exciseAmount: 100, lines: [{ nature: 'GOODS', taxRate: 0.18 }] });
+    expect(dto).not.toHaveProperty('otherTaxes');
+    // One read before the lines carried them says nothing about either.
+    expect(draftFrom(base, null).lines[0]).not.toHaveProperty('taxRate');
   });
 });

@@ -312,6 +312,8 @@ export type ArithmeticIssue =
 /** What the server read from a supplier's document. Nothing has been recorded. */
 export interface BillCaptureSuggestion {
   attachment: { id: string; fileName: string; mimeType: string };
+  /** Read by a model, or field by field from the supplier's electronic document; absent on what was read before it was said. */
+  source?: 'AI_READING' | 'ELECTRONIC_DOCUMENT';
   /** The market whose rules read and checked the document; `generic` when none is modelled. */
   market: {
     countryCode: string | null;
@@ -325,6 +327,8 @@ export interface BillCaptureSuggestion {
     taxId: string | null;
     taxIdValid: boolean | null;
     registry: { legalName: string | null; status: string | null } | null;
+    /** How to reach the supplier, as their electronic document states it. */
+    contact?: { address: string | null; email: string | null; phone: string | null } | null;
   };
   bill: {
     supplierFiscalNumber: string | null;
@@ -339,6 +343,8 @@ export interface BillCaptureSuggestion {
     /** Stated by a structured electronic document; null from a photo or a PDF. */
     exciseAmount?: number | null;
     otherTaxes?: number | null;
+    /** A discount (negative) or surcharge over the whole document, already spread over the lines below. */
+    documentAdjustment?: number | null;
     subtotal: number | null;
     total: number | null;
   };
@@ -349,6 +355,7 @@ export interface BillCaptureSuggestion {
     total: number;
     /** The line's rate where the document states it (a structured one does); null otherwise. */
     taxRate?: number | null;
+    nature?: 'GOODS' | 'SERVICES' | null;
     productId: string | null;
     expenseAccountId: string | null;
     matchedBy: 'history' | 'code' | 'name' | null;

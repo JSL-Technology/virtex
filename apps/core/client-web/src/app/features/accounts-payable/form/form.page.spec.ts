@@ -10,6 +10,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VendorBillFormPage } from './form.page';
+import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
 import { environment } from '../../../../environments/environment';
 
@@ -730,6 +731,93 @@ describe('VendorBillFormPage', () => {
     expect(component.form.get('date')?.value).toBe('2026-09-05');
     expect(component.form.get('exciseAmount')?.value).toBe(100);
     expect(component.attachments().map((attachment) => attachment.id)).toEqual(['att-x']);
+  });
+
+  /** «Registrar factura» from a received e-CF: the bill comes out whole, not just its header (QA-17). */
+  describe('a bill from the supplier’s electronic document (QA-17)', () => {
+    const received = (overrides: { bill?: object; lines?: object[] } = {}) => ({
+      attachment: { id: 'att-x', fileName: 'E310000000101.xml', mimeType: 'application/xml' },
+      source: 'ELECTRONIC_DOCUMENT',
+      market: { countryCode: 'DO', generic: false, documentKind: 'NCF' },
+      documentKind: 'invoice',
+      supplier: {
+        match: null,
+        name: 'Otra Empresa SRL',
+        taxId: '101010632',
+        taxIdValid: true,
+        registry: null,
+        contact: { address: 'Av. Lincoln 500', email: 'fe@otra.example', phone: null },
+      },
+      bill: {
+        supplierFiscalNumber: 'E310000000101',
+        modifiedSupplierFiscalNumber: null,
+        date: '2026-12-19',
+        dueDate: '2027-01-18',
+        currencyCode: 'DOP',
+        paymentMethodCode: '04',
+        fiscalAttributes: {},
+        taxAmount: 2700,
+        serviceCharge: null,
+        subtotal: 15000,
+        total: 17700,
+        ...overrides.bill,
+      },
+      lines: overrides.lines ?? [
+        { description: 'Mantenimiento de servidores', quantity: 1, unitPrice: 15000, total: 15000, taxRate: 0.18, nature: 'SERVICES', productId: null, expenseAccountId: null, matchedBy: null },
+      ],
+      checks: { supplierDocument: { status: 'ok', error: null, type: 'E31', warnings: [] }, arithmetic: [], duplicateBillId: null, sameFileBillId: null },
+      confidence: { supplier: 1, document: 1, dates: 1, amounts: 1, lines: 1 },
+    });
+    const receive = (overrides: Parameters<typeof received>[0] = {}) => {
+      flushPickers();
+      (component as any).prefillFromReceived('r-1');
+      httpMock.expectOne(`${API}/accounts-payable/received-documents/r-1/suggestion`).flush(received(overrides));
+      fixture.detectChanges();
+    };
+    const page = () => fixture.nativeElement as HTMLElement;
+
+    it('shows its lines, with their rate and nature, and no «AI» on what nobody inferred', () => {
+      receive();
+      expect(page().querySelector<HTMLInputElement>('[formcontrolname="product"]')?.value).toBe('Mantenimiento de servidores');
+      expect(component.lines.at(0).value).toMatchObject({ quantity: 1, unitPrice: 15000, taxRate: 0.18, nature: 'SERVICES' });
+      expect(component.form.value).toMatchObject({ taxStated: false, taxAmount: null });
+      const badges = [...page().querySelectorAll('app-reading-badge span')].map((badge) => badge.textContent?.trim());
+      expect(badges.length).toBeGreaterThan(0);
+      expect(new Set(badges)).toEqual(new Set(['accounts_payable.capture.document_badge']));
+    });
+
+    const createButton = () => [...page().querySelectorAll('button')].find((item) => item.textContent?.includes('accounts_payable.capture.create_supplier'));
+
+    it('offers no supplier to create to who may not create one', () => {
+      receive();
+      expect(page().textContent).toContain('accounts_payable.capture.supplier_unknown');
+      expect(createButton()).toBeUndefined();
+    });
+
+    it('creates the supplier from what the document says and chooses it, without leaving the bill', () => {
+      jest.spyOn(TestBed.inject(AuthService), 'hasPermissions').mockImplementation((needed) => needed.every((one) => one === 'suppliers:create'));
+      receive();
+      createButton()?.click();
+      const request = httpMock.expectOne((r) => r.url === `${API}/suppliers` && r.method === 'POST');
+      expect(request.request.body).toEqual({ name: 'Otra Empresa SRL', taxId: '101010632', address: 'Av. Lincoln 500', email: 'fe@otra.example' });
+      const created = { id: 's9', name: 'Otra Empresa SRL', taxId: '101010632' };
+      request.flush(created);
+      fixture.detectChanges();
+      httpMock.expectOne(`${API}/suppliers/s9`).flush(created);
+      expect(component.form.get('vendorId')?.value).toBe('s9');
+      expect(component.newSupplier()).toBeNull();
+      expect(component.lines.at(0).value.product).toBe('Mantenimiento de servidores');
+    });
+
+    it('keeps the tax the supplier declared when an excise is inside its base, and says why', () => {
+      receive({ bill: { taxAmount: 198, exciseAmount: 100, subtotal: 1000, total: 1298 }, lines: [{ ...received().lines[0], unitPrice: 1000, total: 1000 }] });
+      expect(component.form.value).toMatchObject({ taxStated: true, taxAmount: 198, taxOverrideReason: 'accounts_payable.capture.tax_as_stated' });
+    });
+
+    it('says a discount over the whole document is already in its lines', () => {
+      receive({ bill: { documentAdjustment: -100 } });
+      expect(component.captureNotes()).toContainEqual({ key: 'accounts_payable.capture.document_discount', params: { amount: 100 }, tone: 'info' });
+    });
   });
 
   /**

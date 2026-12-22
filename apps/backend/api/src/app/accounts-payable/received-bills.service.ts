@@ -12,7 +12,6 @@ import {
 import {
   BillCaptureService,
   type BillCaptureSuggestion,
-  type ExtractedBill,
 } from './bill-capture.service';
 
 /** A supplier's electronic document the company's receptor accepted, and the bill entered from it. */
@@ -174,23 +173,7 @@ export class ReceivedBillsService {
         (await organizationFiscalIdentity(manager, organizationId))?.country ??
           row.country_code,
       );
-      const read: ExtractedBill = {
-        ...reading,
-        // What the authority asks beyond the document (the 606's kind of purchase) is the
-        // company's own classification: the supplier's document does not state it.
-        fiscalAttributes: Object.fromEntries(
-          profile.fiscalAttributes.map((field) => [field.key, null]),
-        ),
-        // A signed document's figures are what it states: nothing was inferred.
-        confidence: {
-          supplier: 1,
-          document: 1,
-          dates: 1,
-          amounts: 1,
-          lines: 1,
-        },
-      };
-      return this.capture.review(organizationId, attachment, read, profile);
+      return this.capture.reviewReading(organizationId, attachment, reading, profile);
     });
   }
 }
