@@ -2,10 +2,10 @@
   "generatedFrom": "tools/verify/module-boundaries.mjs",
   "total": 1983,
   "byRule": {
-    "private-import": 720,
-    "forbidden-dependency": 208,
-    "private-import:spec": 449,
-    "forbidden-dependency:spec": 103,
+    "private-import": 718,
+    "forbidden-dependency": 206,
+    "private-import:spec": 451,
+    "forbidden-dependency:spec": 105,
     "platform-layer:spec": 3,
     "platform-layer": 9,
     "folder-forbidden-dependency": 26,
@@ -170,7 +170,7 @@
     "forbidden-dependency:spec|ledger|fiscal": 1,
     "forbidden-dependency:spec|monetizacion|identidad": 3,
     "forbidden-dependency:spec|plataforma|colaboracion": 2,
-    "forbidden-dependency:spec|plataforma|identidad": 6,
+    "forbidden-dependency:spec|plataforma|identidad": 8,
     "forbidden-dependency:spec|plataforma|ledger": 13,
     "forbidden-dependency:spec|plataforma|presupuestos": 1,
     "forbidden-dependency:spec|plataforma|tesoreria": 1,
@@ -197,7 +197,7 @@
     "forbidden-dependency|monetizacion|colaboracion": 2,
     "forbidden-dependency|monetizacion|identidad": 8,
     "forbidden-dependency|plataforma|colaboracion": 5,
-    "forbidden-dependency|plataforma|identidad": 18,
+    "forbidden-dependency|plataforma|identidad": 16,
     "forbidden-dependency|plataforma|ledger": 6,
     "foreign-entity-registration|compras|plataforma": 1,
     "foreign-entity-registration|consolidacion|identidad": 3,
@@ -308,7 +308,7 @@
     "private-import:spec|monetizacion|control-plane": 4,
     "private-import:spec|monetizacion|identidad": 3,
     "private-import:spec|plataforma|colaboracion": 2,
-    "private-import:spec|plataforma|identidad": 6,
+    "private-import:spec|plataforma|identidad": 8,
     "private-import:spec|plataforma|ledger": 13,
     "private-import:spec|plataforma|presupuestos": 1,
     "private-import:spec|plataforma|tesoreria": 1,
@@ -381,7 +381,7 @@
     "private-import|monetizacion|identidad": 8,
     "private-import|monetizacion|plataforma": 2,
     "private-import|plataforma|colaboracion": 4,
-    "private-import|plataforma|identidad": 16,
+    "private-import|plataforma|identidad": 14,
     "private-import|plataforma|ledger": 5,
     "private-import|presupuestos|identidad": 1,
     "private-import|presupuestos|ledger": 9,
@@ -1114,6 +1114,23 @@
           "now": 1
         }
       ]
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "ADR-0046: el apoyo de pruebas es código de prueba",
+      "total": {
+        "before": 1983,
+        "now": 1983
+      },
+      "kind": "rekey",
+      "cause": "model",
+      "correspondence": "module-boundaries.rekeys/2026-12-22-apoyo-de-pruebas.json",
+      "summary": {
+        "relabeled": 1983,
+        "unchanged": 1979,
+        "newlyMeasured": 0,
+        "noLongerMeasured": 0
+      }
     }
   ]
 }

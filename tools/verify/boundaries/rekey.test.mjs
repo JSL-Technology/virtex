@@ -102,6 +102,31 @@ test('un ciclo de carpetas deja de medirse si sus carpetas ya no comparten grupo
   assert.deepEqual(together.map((e) => [e.key, e.why]), [['folder-cycle|b|b2 → b3', 'other-group']]);
 });
 
+test('un archivo que pasa a ser de prueba reclavea sus imports a :spec y deja de medir lo demás', (t) => {
+  const facts = factsOf(t, {
+    'a/x.testing.ts': [
+      "import { EntityManager } from 'typeorm';",
+      "import { save } from '../b/services/s';",
+      'export const setup = (manager: EntityManager) => save(manager);',
+    ].join('\n'),
+    'b/services/s.ts': '',
+  });
+  const strictSpec = exampleModel({ testFiles: ['\\.spec\\.ts$'] });
+  const result = correspond(measure(facts, strictSpec), measure(facts, exampleModel()));
+  assertBalanced(result);
+  assert.deepEqual(result.byOldKey['private-import|alpha|beta'].to, { 'private-import:spec|alpha|beta': 1 });
+  assert.deepEqual(result.noLongerMeasured.map((e) => [e.key, e.why]), [['cross-module-transaction|alpha|beta', 'test-code']]);
+  assert.deepEqual(result.unexplained, []);
+});
+
+test('un ciclo entre contextos que desaparece sin que cambien los contextos no lo explica el modelo', (t) => {
+  const facts = factsOf(t, FILES);
+  const before = measure(facts, exampleModel());
+  const after = measure(facts, exampleModel({ testFiles: ['^b/'] }));
+  const result = correspond(before, after);
+  assert.deepEqual(result.unexplained.filter((e) => e.key.startsWith('module-cycle')).map((e) => [e.side, e.key]), [['before', 'module-cycle|alpha|beta']]);
+});
+
 test('una capa que deja de permitir una carpeta la empieza a medir, con el motivo allowed', (t) => {
   const facts = factsOf(t, { 'q/x.ts': "import { U } from '../p/u';", 'p/u.ts': '' });
   const layered = (q) => exampleModel({ groupOfFolder: { p: 'base', q: 'base' }, platformDependencies: { p: [], q } });

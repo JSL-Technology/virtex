@@ -76,11 +76,19 @@ test('un archivo que no se puede leer entero falla sin medir, comparar ni escrib
   const files = { ...FILES, 'b/b.module.ts': 'const all = [];\nTypeOrmModule.forFeature(all);', 'b/roto.ts': 'export class {' };
   const r = exec(t, { files, baseline, argv: ['--update'] });
   assert.equal(r.code, 1);
-  assert.match(r.err, /no puede leer/);
+  assert.match(r.err, /no puede medir/);
   assert.match(r.err, /b\/b\.module\.ts:2 {2}forFeature sin la lista/);
   assert.match(r.err, /b\/roto\.ts:1 /);
   assert.equal(r.out, '');
   assert.deepEqual(r.written, baseline);
+});
+
+test('producción que importa código de prueba falla sin medir: contaría como prueba lo que se despliega', (t) => {
+  const files = { ...FILES, 'a/y.ts': "import { fakeClock } from './testing/clock';", 'a/testing/clock.ts': '' };
+  const r = exec(t, { files, baseline: { counts: { [KEY]: 1 } } });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /a\/y\.ts:1 {2}producción importa a\/testing\/clock/);
+  assert.equal(r.out, '');
 });
 
 test('--report añade el detalle por contexto y carpeta, y no cambia el resultado', (t) => {

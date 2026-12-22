@@ -8,7 +8,7 @@
 import { closingCyclesOf, graphOfTable } from './graph.mjs';
 
 /** Versión de la forma del modelo. Sube si cambia el significado de un campo. */
-export const MODEL_FORMAT = 3;
+export const MODEL_FORMAT = 4;
 
 /**
  * - `groupOfFolder`: carpeta → grupo. Las reglas de grupo comparan grupos: hoy, contextos (ADR-0039 §1).
@@ -17,6 +17,7 @@ export const MODEL_FORMAT = 3;
  *   `except`, las rutas dentro de ellas que son interior como el de cualquier otra carpeta.
  * - `publicSurface`: fuentes de las expresiones de lo que una carpeta publica para todos.
  * - `testingSurface`: fuentes de las expresiones de lo que publica solo para las pruebas.
+ * - `testFiles`: fuentes de las expresiones de los archivos que son código de prueba.
  * - `folderBoundaries`: fronteras entre carpetas (`strict`, `notImportedBy`).
  * - `platformDependencies`: carpeta de la plataforma → las de la plataforma de las que puede depender.
  */
@@ -32,8 +33,34 @@ export function modelFromConfig(config) {
     },
     publicSurface: config.PUBLIC_SURFACE.map((re) => re.source),
     testingSurface: config.TESTING_SURFACE.map((re) => re.source),
+    testFiles: config.TEST_FILES.map((re) => re.source),
     folderBoundaries: structuredClone(config.FOLDER_BOUNDARIES),
     platformDependencies: structuredClone(config.PLATFORM_DEPENDENCIES),
+  };
+}
+
+/** Una entrada propia del mapa, nunca una propiedad heredada (`constructor`, `toString`…). */
+const own = (map, key) => (key != null && Object.hasOwn(map, key) ? map[key] : undefined);
+
+/** Un modelo con sus expresiones compiladas, una sola vez por medición. */
+export function compile(model) {
+  const publicSurface = model.publicSurface.map((source) => new RegExp(source));
+  const testingSurface = model.testingSurface.map((source) => new RegExp(source));
+  const testFiles = model.testFiles.map((source) => new RegExp(source));
+  const isTest = (file) => testFiles.some((re) => re.test(file));
+  const blocks = new Set(model.buildingBlocks.folders);
+  const isInside = (path, target) => target === path || target.startsWith(`${path}/`);
+  return {
+    groupOf: (folder) => own(model.groupOfFolder, folder),
+    allows: (from, to) => (own(model.dependencies, from) ?? []).includes(to),
+    boundary: (folder) => own(model.folderBoundaries, folder),
+    layerOf: (folder) => own(model.platformDependencies, folder),
+    isBuildingBlock: (folder, target) => blocks.has(folder) && !model.buildingBlocks.except.some((path) => isInside(path, target)),
+    isPublic: (target) => publicSurface.some((re) => re.test(target)),
+    isPublicToTests: (target) => testingSurface.some((re) => re.test(target)),
+    isTest,
+    /** Lo mismo para la ruta de un import, que no lleva extensión y puede ser el índice de una carpeta. */
+    isTestModule: (target) => isTest(`${target}.ts`) || isTest(`${target}/index.ts`),
   };
 }
 

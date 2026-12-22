@@ -1,8 +1,8 @@
 // El modelo: la configuración en forma de datos, y lo que se rechaza de ella antes de medir.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { configProblems, modelFromConfig } from './model.mjs';
-import { SURFACE, TESTING, exampleConfig } from './test-support.mjs';
+import { compile, configProblems, modelFromConfig } from './model.mjs';
+import { SURFACE, TESTING, TEST_FILES, exampleConfig, exampleModel } from './test-support.mjs';
 
 const TREE = { folders: ['a', 'b', 'p'], files: ['a/x.ts', 'b/services/s.ts', 'p/date.ts', 'p/clock.ts', 'p/rules/r.ts'] };
 
@@ -14,8 +14,18 @@ test('el modelo lleva la configuración como datos', () => {
   assert.deepEqual(model.buildingBlocks, { folders: ['p'], except: ['p/clock', 'p/rules'] });
   assert.deepEqual(model.publicSurface, SURFACE.map((re) => re.source));
   assert.deepEqual(model.testingSurface, TESTING.map((re) => re.source));
+  assert.deepEqual(model.testFiles, TEST_FILES.map((re) => re.source));
   assert.deepEqual(model.platformDependencies, config.PLATFORM_DEPENDENCIES);
   assert.deepEqual(JSON.parse(JSON.stringify(model)), model);
+});
+
+test('es código de prueba un .spec.ts, un .testing.ts y lo que hay en una carpeta testing, y nada más', () => {
+  const m = compile(exampleModel());
+  for (const file of ['a/x.spec.ts', 'a/x.testing.ts', 'a/testing/clock.ts', 'a/deep/testing/nested/db.ts']) assert.equal(m.isTest(file), true, file);
+  for (const file of ['a/x.ts', 'a/spec.ts', 'a/testing.ts', 'a/ab-testing/x.ts', 'a/contesting/x.ts']) assert.equal(m.isTest(file), false, file);
+  // La ruta de un import no lleva extensión, y puede ser el índice de la carpeta.
+  for (const target of ['a/x.testing', 'a/testing/clock', 'a/testing']) assert.equal(m.isTestModule(target), true, target);
+  for (const target of ['a/x', 'a', 'a/contesting']) assert.equal(m.isTestModule(target), false, target);
 });
 
 test('el módulo de producto no interviene en el modelo', () => {

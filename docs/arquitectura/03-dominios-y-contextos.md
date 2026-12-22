@@ -67,11 +67,11 @@ Cada producto vertical sigue la misma regla ([15 §3](15-productos-verticales.md
 |---|---|---|
 | Lógica de negocio | Dentro del módulo, en servicios de dominio; los controladores solo traducen HTTP | `<carpeta>/*.service.ts` |
 | Entidades y reglas de integridad | Del módulo; las restricciones que la base puede garantizar (únicos, CHECK, claves foráneas, disparadores de inmutabilidad) se declaran en la base | `<carpeta>/entities`, migraciones |
-| Interfaz pública | De cada carpeta: su `index.ts`, su `.module.ts`, `contracts/`, `ports/` y `events/`. Solo para pruebas, los dobles de `*.testing.ts` o `testing/` | `PUBLIC_SURFACE` y `TESTING_SURFACE` en la configuración de la puerta ([ADR-0044 §1](adr/0044-medicion-del-verificador-de-fronteras.md)) |
+| Interfaz pública | De cada carpeta: su `index.ts`, su `.module.ts`, `contracts/`, `ports/` y `events/`. Solo para el código de prueba, los dobles de `*.testing.ts` o `testing/` | `PUBLIC_SURFACE` y `TESTING_SURFACE` en la configuración de la puerta ([ADR-0044 §1](adr/0044-medicion-del-verificador-de-fronteras.md)) |
 | Piezas de construcción | `common`, `shared`, `contracts`, `security`, `i18n` y `config` se importan por ruta: no tienen dueño de negocio | `BUILDING_BLOCKS` |
 | Contratos de entrada y salida | DTO propios (nunca la entidad como respuesta universal) y contratos en `contracts/` cuando otro módulo los consume | `dto/`, `contracts/` |
 | Propiedad de datos | Escribe solo en sus tablas | Registro de propiedad (fase 1) |
-| Pruebas | Unitarias e integración contra PostgreSQL del propio módulo; verificador vivo si toca dinero, impuestos o aislamiento | `*.spec.ts`, `tools/verify/` |
+| Pruebas | Unitarias e integración contra PostgreSQL del propio módulo; verificador vivo si toca dinero, impuestos o aislamiento. Producción no importa nunca su apoyo ([ADR-0046](adr/0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md)) | `*.spec.ts`; su apoyo, en `*.testing.ts` o `testing/`; `tools/verify/` |
 | Eventos de dominio | Los que publica, con nombre y carga mínima en `contracts/business-events` | ADR-0009 |
 
 ## 3. Dependencias permitidas
@@ -189,8 +189,8 @@ contextos o de carpetas, pasa de la fase 1:
 | `forward-ref` | 29 | **0** | 0 |
 | `cross-module-transaction` | 282 | ≤ 40 | 0 |
 | `foreign-entity-registration` | 39 | **0** | 0 |
-| `forbidden-dependency` | 208 (+103 en pruebas) | ≤ 60 | 0 |
-| `private-import` | 720 (+449 en pruebas) | ≤ 200 | 0 en código de producción |
+| `forbidden-dependency` | 206 (+105 en pruebas) | ≤ 60 | 0 |
+| `private-import` | 718 (+451 en pruebas) | ≤ 200 | 0 en código de producción |
 | `folder-private-import` y `folder-forbidden-dependency` | 28 (+12 en pruebas) | **0** en cada frente al terminarlo (ADR-0039 §4) | 0 |
 | `folder-cycle` | 90 | **0** | 0 |
 | `platform-layer` | 9 (+3 en pruebas) | **0** | 0 |

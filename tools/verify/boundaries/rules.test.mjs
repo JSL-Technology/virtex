@@ -3,7 +3,8 @@
 // de modelo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EDGE_RULES, RULES, analyze, compile } from './rules.mjs';
+import { compile } from './model.mjs';
+import { EDGE_RULES, RULES, analyze } from './rules.mjs';
 import { exampleModel, factsOf, keysOf, violationsOf } from './test-support.mjs';
 
 /** Un archivo de `a` por cada ruta, y las que quedan como interior de `b`. */
@@ -70,13 +71,33 @@ test('la superficie de pruebas es pública para una prueba e interior para produ
   assert.deepEqual(interiorOf(t, doubles, (i) => `a/x${i}.spec.ts`), []);
   assert.deepEqual(interiorOf(t, doubles, (i) => `a/x${i}.ts`), doubles);
   assert.deepEqual(interiorOf(t, ['b/nested/s.testing'], () => 'a/x.spec.ts'), ['b/nested/s.testing'], 'solo en la raíz de la carpeta');
-  const edge = { fromFolder: 'a', toFolder: 'b', target: 'b/s.testing', fromSpec: true };
+  const edge = { fromFolder: 'a', toFolder: 'b', target: 'b/s.testing', fromTest: true };
   assert.equal(EDGE_RULES[RULES.PRIVATE_IMPORT](compile(exampleModel()), edge), 'testing-surface');
 });
 
 test('el import de una prueba va a su clave :spec', (t) => {
   const found = violationsOf(t, { 'a/x.spec.ts': "import { S } from '../b/services/s';", 'b/services/s.ts': '' });
   assert.deepEqual(keysOf(found), ['private-import:spec|alpha|beta']);
+});
+
+test('el apoyo de pruebas va a la clave :spec, y puede usar el doble que publica otra carpeta', (t) => {
+  const interior = "import { S } from '../b/services/s';";
+  const double = "import { fake } from '../b/s.testing';";
+  const files = { 'a/x.testing.ts': `${interior}\n${double}`, 'a/testing/db.ts': `${interior.replace('../b', '../../b')}`, 'b/services/s.ts': '', 'b/s.testing.ts': '' };
+  assert.deepEqual(keysOf(violationsOf(t, files)), ['private-import:spec|alpha|beta', 'private-import:spec|alpha|beta']);
+});
+
+test('ninguna otra regla cuenta el código de prueba', (t) => {
+  const found = violationsOf(t, {
+    'b/bee.entity.ts': "@Entity('bees')\nexport class Bee {}",
+    'b/contracts/b.ts': '',
+    // Los dos sentidos de un ciclo, uno de ellos solo desde el apoyo de pruebas.
+    'b/y.ts': "import { M } from '../b2/b2.module';",
+    'b2/testing/db.ts': ["import { Bee } from '../../b/contracts/b';", 'TypeOrmModule.forFeature([Bee]);'].join('\n'),
+    'a/testing/scenario.ts': handsOver('../../b/contracts/b'),
+    'a/testing/fake.module.ts': '@Module({ imports: [forwardRef(() => BModule)] }) export class FakeModule {}',
+  });
+  assert.deepEqual(found, []);
 });
 
 test('un import comentado no es una dependencia', (t) => {

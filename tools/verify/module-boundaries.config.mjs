@@ -400,7 +400,14 @@ export const PUBLIC_SURFACE = [
   /^[^/]+\/(contracts|ports|events)(\/|$)/,
 ];
 
-/** Lo que una carpeta publica solo para las pruebas: los dobles de su dueño, como `@nestjs/testing`. */
+/**
+ * El código de prueba (ADR-0046): lo que no se despliega. Sus violaciones van a claves aparte, con el sufijo
+ * `:spec`, porque no cambian si un módulo se puede extraer. Producción no puede importarlo, y el verificador lo
+ * comprueba: si no, bastaría mover un archivo a `testing/` para bajar la cuenta.
+ */
+export const TEST_FILES = [/\.spec\.ts$/, /\.testing\.ts$/, /(^|\/)testing\//];
+
+/** Lo que una carpeta publica solo para el código de prueba: los dobles de su dueño, como `@nestjs/testing`. */
 export const TESTING_SURFACE = [/^[^/]+\/([^/]+\.testing(\.ts)?$|testing(\/|$))/];
 
 /**

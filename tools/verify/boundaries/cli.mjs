@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { EXTRACTOR, extractFacts } from './extract.mjs';
-import { configProblems, modelFromConfig } from './model.mjs';
+import { compile, configProblems, modelFromConfig } from './model.mjs';
 import { citesAdr, compare, countByKey, countByRule, planUpdate, sum } from './ratchet.mjs';
 import { canonical, correspond } from './rekey.mjs';
 import { locate, reportLines } from './report.mjs';
@@ -15,7 +15,7 @@ import { listSourceFiles, readSources, topLevelFolders, treeFingerprint } from '
 export const GENERATED_FROM = 'tools/verify/module-boundaries.mjs';
 
 /** Formato de las instantáneas de `--json`. */
-export const SNAPSHOT_FORMAT = 'virtex.boundaries.snapshot/3';
+export const SNAPSHOT_FORMAT = 'virtex.boundaries.snapshot/4';
 
 /** Carpeta de las correspondencias publicadas, junto al baseline. */
 export const REKEYS_DIR = 'module-boundaries.rekeys';
@@ -41,22 +41,22 @@ export function parseArgs(argv) {
 }
 
 /**
- * Mide el árbol: el modelo, las violaciones y la huella. Si la configuración no describe el árbol o un
- * archivo no se puede leer entero, devuelve solo `refused`: una medición que se quedaría corta no se
- * compara ni se guarda (ADR-0044 §2).
+ * Mide el árbol: el modelo, las violaciones y la huella. Si la configuración no describe el árbol, un archivo
+ * no se puede leer entero o producción importa código de prueba, devuelve solo `refused`: una medición que se
+ * quedaría corta no se compara ni se guarda (ADR-0044 §2, ADR-0046).
  */
 export function measure({ appRoot, config }) {
   const folders = topLevelFolders(appRoot);
   const files = listSourceFiles(appRoot);
   const problems = configProblems(config, { folders, files });
   if (problems.length) return { refused: { why: 'La configuración no describe el árbol', problems } };
+  const model = modelFromConfig(config);
   const sources = readSources(appRoot, files);
-  const facts = extractFacts(sources, new Set(folders));
+  const facts = extractFacts(sources, new Set(folders), compile(model));
   if (facts.unreadable.length) {
     const unreadable = facts.unreadable.map(({ file, line, message }) => `${file}:${line}  ${message}`);
-    return { refused: { why: 'Hay código que el verificador no puede leer', problems: unreadable } };
+    return { refused: { why: 'Hay código que el verificador no puede medir', problems: unreadable } };
   }
-  const model = modelFromConfig(config);
   return { model, tree: treeFingerprint(sources), violations: analyze(facts, model) };
 }
 

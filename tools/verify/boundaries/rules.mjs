@@ -8,6 +8,7 @@
  * instancia aparece o desaparece al cambiar de modelo.
  */
 import { longCyclesOf, pairsOf } from './graph.mjs';
+import { compile } from './model.mjs';
 import { folderOf } from './source.mjs';
 
 /**
@@ -45,30 +46,8 @@ export const RULES = {
   PLATFORM_LAYER: 'platform-layer',
 };
 
-export const isSpecFile = (file) => file.endsWith('.spec.ts');
-
 /** La clave del baseline: `regla|origen|destino`. El par es la granularidad: mueve una y se ve. */
 export const keyOf = (v) => `${v.rule}|${v.from}|${v.to}`;
-
-/** Una entrada propia del mapa, nunca una propiedad heredada (`constructor`, `toString`…). */
-const own = (map, key) => (key != null && Object.hasOwn(map, key) ? map[key] : undefined);
-
-/** Un modelo con sus expresiones compiladas, una sola vez por medición. */
-export function compile(model) {
-  const publicSurface = model.publicSurface.map((source) => new RegExp(source));
-  const testingSurface = model.testingSurface.map((source) => new RegExp(source));
-  const blocks = new Set(model.buildingBlocks.folders);
-  const isInside = (path, target) => target === path || target.startsWith(`${path}/`);
-  return {
-    groupOf: (folder) => own(model.groupOfFolder, folder),
-    allows: (from, to) => (own(model.dependencies, from) ?? []).includes(to),
-    boundary: (folder) => own(model.folderBoundaries, folder),
-    layerOf: (folder) => own(model.platformDependencies, folder),
-    isBuildingBlock: (folder, target) => blocks.has(folder) && !model.buildingBlocks.except.some((path) => isInside(path, target)),
-    isPublic: (target) => publicSurface.some((re) => re.test(target)),
-    isPublicToTests: (target) => testingSurface.some((re) => re.test(target)),
-  };
-}
 
 /** Por qué una arista no cruza de un grupo a otro, o `null` si lo hace. */
 function staysInside(m, edge) {
@@ -82,7 +61,7 @@ function staysInside(m, edge) {
 function isPublished(m, edge) {
   if (m.isBuildingBlock(edge.toFolder, edge.target)) return 'building-block';
   if (m.isPublic(edge.target)) return 'public-surface';
-  return edge.fromSpec && m.isPublicToTests(edge.target) ? 'testing-surface' : null;
+  return edge.fromTest && m.isPublicToTests(edge.target) ? 'testing-surface' : null;
 }
 
 /**
@@ -91,8 +70,7 @@ function isPublished(m, edge) {
  * Entregar la transacción a una pieza de construcción no la comparte: corre en la base de quien la usa.
  * `contracts` es una de ellas. Lo que declara un contrato lo mide `entity-manager-in-contract` (ADR-0033).
  *
- * `edge` es `{ fromFolder, toFolder, target, fromSpec }`: ningún campo
- * depende del modelo.
+ * `edge` es `{ fromFolder, toFolder, target, fromTest }`.
  */
 export const EDGE_RULES = {
   [RULES.FOLDER_FORBIDDEN_DEPENDENCY]: (m, edge) => {
@@ -121,7 +99,7 @@ export const EDGE_RULES = {
   },
 };
 
-/** Las que se aplican a cada import. Cuentan las pruebas en su clave `:spec`; las demás, solo producción. */
+/** Las que se aplican a cada import. Son las únicas que cuentan las pruebas, en su clave `:spec`. */
 const ON_IMPORTS = [
   RULES.FOLDER_FORBIDDEN_DEPENDENCY,
   RULES.FOLDER_PRIVATE_IMPORT,
@@ -129,6 +107,9 @@ const ON_IMPORTS = [
   RULES.PRIVATE_IMPORT,
   RULES.PLATFORM_LAYER,
 ];
+
+/** Por qué una arista no viola una regla, o `null` si la viola. Una prueba solo cuenta en las reglas de import. */
+export const whyAllowed = (m, rule, edge) => (edge.fromTest && !ON_IMPORTS.includes(rule) ? 'test-code' : EDGE_RULES[rule](m, edge));
 
 /** Las reglas de carpeta usan el par de carpetas; las de grupo, el par de grupos. */
 const FOLDER_PAIR = new Set([RULES.FOLDER_FORBIDDEN_DEPENDENCY, RULES.FOLDER_PRIVATE_IMPORT, RULES.PLATFORM_LAYER]);
@@ -141,10 +122,10 @@ const instanceId = (rule, file, line, spec) => `${rule}|${file}|${line}|${spec}`
  * imports la forman y dónde está el primero. Una prueba no se despliega, así que no puede impedir que dos
  * nodos se separen: sus imports no forman ciclos.
  */
-function importGraph(facts, nodeOf) {
+function importGraph(facts, m, nodeOf) {
   const graph = new Map();
   for (const { file, line, target } of facts.imports) {
-    if (target == null || isSpecFile(file)) continue;
+    if (target == null || m.isTest(file)) continue;
     const from = nodeOf(folderOf(file, facts.folders));
     const to = nodeOf(folderOf(target, facts.folders));
     if (!from || !to || from === to) continue;
@@ -181,15 +162,15 @@ export function analyze(facts, model) {
   const edgeTo = (file, target) =>
     target == null
       ? null
-      : { fromFolder: folderOf(file, facts.folders), toFolder: folderOf(target, facts.folders), target, fromSpec: isSpecFile(file) };
+      : { fromFolder: folderOf(file, facts.folders), toFolder: folderOf(target, facts.folders), target, fromTest: m.isTest(file) };
   /** Emite `rule` si la arista la viola. */
   const check = (rule, edge, at) => {
-    if (!edge || EDGE_RULES[rule](m, edge) !== null) return;
+    if (!edge || whyAllowed(m, rule, edge) !== null) return;
     const { fromFolder, toFolder, target } = edge;
     const pair = FOLDER_PAIR.has(rule)
       ? { from: fromFolder, to: toFolder }
       : { from: m.groupOf(fromFolder), to: m.groupOf(toFolder) };
-    push(edge.fromSpec ? `${rule}:spec` : rule, { ...pair, fromFolder, toFolder, target, ...at });
+    push(edge.fromTest ? `${rule}:spec` : rule, { ...pair, fromFolder, toFolder, target, ...at });
   };
 
   // ── Imports: reglas de carpeta y de grupo ─────────────────────────────────────────────────────
@@ -209,27 +190,27 @@ export function analyze(facts, model) {
     });
     push(rule, { from, to: rest.join(' → '), file: '(grafo)', line: 0, spec, edges });
   };
-  const groups = importGraph(facts, m.groupOf);
+  const groups = importGraph(facts, m, m.groupOf);
   for (const path of pairsOf(groups)) pushCycle(RULES.MODULE_CYCLE, groups, path);
-  const folders = importGraph(facts, (folder) => (m.groupOf(folder) ? folder : null));
+  const folders = importGraph(facts, m, (folder) => (m.groupOf(folder) ? folder : null));
   const folderCycles = [...pairsOf(folders), ...longCyclesOf(insideGroups(folders, m.groupOf))];
   for (const path of folderCycles) pushCycle(RULES.FOLDER_CYCLE, folders, path);
 
   // ── Entidades ajenas registradas ──────────────────────────────────────────────────────────────
   for (const { file, line, className, entityFile } of facts.registrations) {
-    if (isSpecFile(file) || entityFile == null) continue;
+    if (entityFile == null) continue;
     const edge = edgeTo(file, entityFile);
     check(RULES.FOREIGN_ENTITY_REGISTRATION, edge, { file, line, spec: `${className} (${edge.toFolder})` });
   }
 
   // ── Transacción compartida entre grupos ───────────────────────────────────────────────────────
   for (const { file, line, receiver, argument, target } of facts.handoffs) {
-    if (isSpecFile(file)) continue;
     check(RULES.CROSS_MODULE_TRANSACTION, edgeTo(file, target), { file, line, spec: `${receiver}(…, ${argument})` });
   }
 
   // ── forwardRef en módulos ─────────────────────────────────────────────────────────────────────
   for (const { file, line, target: className } of facts.forwardRefs) {
+    if (m.isTest(file)) continue;
     const fromFolder = folderOf(file, facts.folders);
     const from = m.groupOf(fromFolder);
     if (from) push(RULES.FORWARD_REF, { from, to: className, fromFolder, file, line, spec: className });

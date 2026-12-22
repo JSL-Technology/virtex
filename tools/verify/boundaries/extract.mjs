@@ -4,7 +4,8 @@
  *
  * Las reglas (`rules.mjs`) los interpretan con un modelo (qué carpeta es de qué grupo, qué grupo puede
  * depender de cuál). Separar los hechos del modelo permite medir el mismo árbol con dos modelos y
- * comparar el resultado instancia por instancia.
+ * comparar el resultado instancia por instancia. Del modelo, el lector solo necesita saber qué archivos son
+ * código de prueba: ninguno declara una entidad de la aplicación, y producción no puede importarlos.
  *
  * Los lee el compilador de TypeScript (`syntax.mjs`), no expresiones regulares: un decorador con
  * paréntesis anidados, un `/*` dentro de una cadena o un texto que cita un import no cambian lo que
@@ -102,13 +103,14 @@ function forwardedClass(call) {
 /**
  * @param {Map<string, string>} sources ruta relativa → texto
  * @param {Set<string>} folders carpetas de primer nivel
+ * @param {object} m el modelo compilado (`compile`)
  * @returns `imports` `{file,line,specifier,target}` (`target` es `null` si sale de la aplicación);
  *   `entities` `{file,className}`; `registrations` `{file,line,className,entityFile}`; `handoffs`
  *   `{file,line,receiver,argument,target}`: a quién se entrega la transacción y qué archivo lo declara;
- *   `forwardRefs` `{file,line,target}`; y `unreadable` `{file,line,message}`: lo que no se puede leer y
- *   dejaría la medición corta.
+ *   `forwardRefs` `{file,line,target}`; y `unreadable` `{file,line,message}`: lo que no se puede leer, o se
+ *   contaría como prueba sin serlo, y dejaría la medición corta.
  */
-export function extractFacts(sources, folders) {
+export function extractFacts(sources, folders, m) {
   const { files, unreadable } = parseSources(sources);
   const facts = { folders, imports: [], entities: [], registrations: [], handoffs: [], forwardRefs: [], unreadable };
 
@@ -147,9 +149,14 @@ export function extractFacts(sources, folders) {
     visit(sourceFile);
   }
 
+  for (const { file, line, target } of facts.imports) {
+    if (target === null || m.isTest(file) || !m.isTestModule(target)) continue;
+    unreadable.push({ file, line, message: `producción importa ${target}, que es código de prueba (TEST_FILES)` });
+  }
+  const production = facts.entities.filter((entity) => !m.isTest(entity.file));
   facts.registrations = facts.registrations.map(({ target, ...registration }) => ({
     ...registration,
-    entityFile: entityFileOf({ target, ...registration }, facts.entities, folders, unreadable),
+    entityFile: entityFileOf({ target, ...registration }, production, folders, unreadable),
   }));
   return facts;
 }
@@ -159,7 +166,7 @@ export function extractFacts(sources, folders) {
  * contextos pueden tener una entidad con el mismo nombre: entonces lo dice el import.
  */
 function entityFileOf({ file, line, className, target }, entities, folders, unreadable) {
-  const declared = entities.filter((e) => e.className === className && !e.file.endsWith('.spec.ts')).map((e) => e.file);
+  const declared = entities.filter((e) => e.className === className).map((e) => e.file);
   if (declared.length < 2) return declared[0] ?? null;
   const folder = folderOf(target ?? file, folders);
   const own = declared.filter((path) => folderOf(path, folders) === folder);

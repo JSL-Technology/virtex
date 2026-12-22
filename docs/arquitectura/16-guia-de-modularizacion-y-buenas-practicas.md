@@ -1054,6 +1054,8 @@ carpetas, capas de la plataforma, SQL sobre tablas ajenas y tamaño de archivo.
 - El problema 4. `folder-cycle` cuenta 90 ciclos: los 42 pares de la guía y 48 de tres o más carpetas dentro de
   un contexto, que un par roto habría dejado sin ver. `platform-layer` cuenta 9 dependencias contra las capas de
   §4.6.
+- El apoyo de pruebas (`testing/` y `*.testing.ts`) dejó de contarse como código del producto
+  ([ADR-0046](adr/0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md)).
 
 ### 4.16 Frontend
 

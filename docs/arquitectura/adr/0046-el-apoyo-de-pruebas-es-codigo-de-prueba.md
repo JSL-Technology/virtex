@@ -49,7 +49,9 @@ llevarlas a cero corrigiendo el producto.
 
 ## Estado en el código
 
-- **Pendiente.** Es el paso previo a `foreign-table-sql`.
+- **Hecho el 2026-12-22:** `TEST_FILES` en `tools/verify/module-boundaries.config.mjs`, el rechazo de §3 y la
+  exclusión de `*.testing.ts` en `apps/backend/api/tsconfig.app.json`. La línea base sigue en 1.983: solo cambian
+  de clave las 4 entradas de `currencies/exchange-rate-resolver.testing.ts`.
 
 ## Cómo se verifica
 

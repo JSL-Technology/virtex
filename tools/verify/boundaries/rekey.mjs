@@ -21,19 +21,19 @@
  * predicado de su regla aplicado al otro modelo, y una diferencia que ningún predicado explica es un
  * error, no una entrada.
  */
-import { EDGE_RULES, RULES, compile, isSpecFile, keyOf } from './rules.mjs';
+import { compile } from './model.mjs';
+import { EDGE_RULES, RULES, keyOf, whyAllowed } from './rules.mjs';
 
 /**
  * `private-import` y `folder-private-import` son la misma pregunta («¿importa el interior de otro?»)
  * medida entre grupos o dentro de uno: nunca se dan las dos sobre el mismo import, y al cambiar de
- * modelo una se convierte en la otra.
+ * modelo una se convierte en la otra. Que el archivo sea o no de prueba tampoco es de la instancia, sino del
+ * modelo.
  */
-const FAMILY = {
-  [RULES.FOLDER_PRIVATE_IMPORT]: RULES.PRIVATE_IMPORT,
-  [`${RULES.FOLDER_PRIVATE_IMPORT}:spec`]: `${RULES.PRIVATE_IMPORT}:spec`,
-};
+const FAMILY = { [RULES.FOLDER_PRIVATE_IMPORT]: RULES.PRIVATE_IMPORT };
 
 const ruleOf = (rule) => rule.replace(/:spec$/, '');
+const familyOf = (rule) => FAMILY[ruleOf(rule)] ?? ruleOf(rule);
 
 /** JSON con las claves en orden: dos modelos iguales se escriben igual. */
 export function canonical(value) {
@@ -59,7 +59,7 @@ function matchIds(violations, regrouped) {
     const base =
       v.rule === RULES.MODULE_CYCLE && regrouped
         ? null // un ciclo entre grupos de otro modelo no es el mismo ciclo, aunque sus nombres coincidan
-        : `${FAMILY[v.rule] ?? v.rule}|${v.file}|${v.line}|${v.spec}`;
+        : `${familyOf(v.rule)}|${v.file}|${v.line}|${v.spec}`;
     if (base == null) return null;
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
@@ -80,9 +80,9 @@ export function whyNot(model, v) {
     const groups = new Set(v.edges.map((edge) => m.groupOf(edge.from)));
     return v.edges.length > 2 && groups.size > 1 ? 'other-group' : null;
   }
-  if (rule === RULES.FORWARD_REF) return m.groupOf(v.fromFolder) ? null : 'unmapped';
-  const edge = { fromFolder: v.fromFolder, toFolder: v.toFolder, target: v.target, fromSpec: isSpecFile(v.file) };
-  if (rule !== RULES.PRIVATE_IMPORT && rule !== RULES.FOLDER_PRIVATE_IMPORT) return EDGE_RULES[rule](m, edge);
+  if (rule === RULES.FORWARD_REF) return m.isTest(v.file) ? 'test-code' : m.groupOf(v.fromFolder) ? null : 'unmapped';
+  const edge = { fromFolder: v.fromFolder, toFolder: v.toFolder, target: v.target, fromTest: m.isTest(v.file) };
+  if (rule !== RULES.PRIVATE_IMPORT && rule !== RULES.FOLDER_PRIVATE_IMPORT) return whyAllowed(m, rule, edge);
   const between = EDGE_RULES[RULES.PRIVATE_IMPORT](m, edge);
   const within = EDGE_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge);
   if (between === null || within === null) return null;
@@ -108,6 +108,12 @@ export function correspond(before, after) {
   if (!modelChanged && !extractorChanged) throw new Error('no-cause');
   const cause = modelChanged ? 'model' : 'extractor';
   const regrouped = !sameModel(before.model.groupOfFolder, after.model.groupOfFolder);
+
+  const explain = (model, v) => {
+    if (cause === 'extractor') return 'extraction';
+    // Los contextos son los mismos: si un ciclo entre ellos cambia, no es por el modelo.
+    return v.rule === RULES.MODULE_CYCLE && !regrouped ? null : whyNot(model, v);
+  };
 
   const beforeIds = matchIds(before.violations, regrouped);
   const afterIds = matchIds(after.violations, regrouped);
@@ -135,7 +141,7 @@ export function correspond(before, after) {
       if (keyOf(twin) === keyOf(v)) unchanged += 1;
       return;
     }
-    const why = cause === 'extractor' ? 'extraction' : whyNot(after.model, v);
+    const why = explain(after.model, v);
     if (why === null) unexplained.push({ side: 'before', ...entry(v, null) });
     bump(old.noLongerMeasured, why ?? 'unexplained');
     noLongerMeasured.push(entry(v, why));
@@ -145,7 +151,7 @@ export function correspond(before, after) {
     const now = (byNewKey[keyOf(v)] ??= { now: 0, from: {}, newlyMeasured: {} });
     now.now += 1;
     if (afterIds[i] && matched.has(afterIds[i])) return;
-    const why = cause === 'extractor' ? 'extraction' : whyNot(before.model, v);
+    const why = explain(before.model, v);
     if (why === null) unexplained.push({ side: 'after', ...entry(v, null) });
     bump(now.newlyMeasured, why ?? 'unexplained');
     newlyMeasured.push(entry(v, why));

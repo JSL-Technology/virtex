@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * Comprueba la frontera entre contextos y entre carpetas declarada en `module-boundaries.config.mjs`
- * (ADR-0039, ADR-0044, ADR-0045).
+ * (ADR-0039, ADR-0044, ADR-0045, ADR-0046).
  *
  * ## Qué comprueba
  *
  * Antes de medir, dos cosas. Que la configuración describe el árbol: los dos mapas de carpetas son exactos, los
  * grafos de destino no tienen ciclos y las piezas de construcción existen. Y que todo el código se puede leer:
- * un archivo con un error de sintaxis, o un `forFeature` sin la lista escrita en la llamada, mediría de menos
- * sin avisar. Después, diez familias de violación.
+ * un archivo con un error de sintaxis, un `forFeature` sin la lista escrita en la llamada o un archivo de
+ * producción que importa código de prueba mediría de menos sin avisar. Después, diez familias de violación.
  *
  * Seis se miden entre **contextos** (`CONTEXT_OF_FOLDER`):
  *
@@ -56,11 +56,13 @@
  * por ellos, y cada regla por par de contextos y de carpetas, con archivo y línea. Es el modo para trabajar
  * sobre un frente concreto.
  *
- * ## Por qué los `.spec.ts` se cuentan aparte
+ * ## Por qué el código de prueba se cuenta aparte
  *
  * El DAG existe para responder una pregunta: ¿se puede extraer este módulo? Un archivo de prueba no
  * se despliega, así que no cambia la respuesta — contarlo junto al código de producción no es más
  * estricto, es medir otra cosa, y además hace imposible llevar la cifra de producción a cero.
+ *
+ * Lo es un `.spec.ts`, un `.testing.ts` y todo lo que hay en una carpeta `testing/` (`TEST_FILES`, ADR-0046).
  *
  * Una prueba de integración cruza módulos **por definición**: eso es lo que integra. Las 32 suites
  * con `describeWithDb` de este repositorio ejercitan el ciclo completo de una factura o un cierre, y

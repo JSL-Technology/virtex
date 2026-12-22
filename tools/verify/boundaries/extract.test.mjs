@@ -2,11 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extractFacts } from './extract.mjs';
+import { compile } from './model.mjs';
+import { exampleModel } from './test-support.mjs';
 
 /** Los hechos de unos archivos en memoria. Las carpetas son los primeros segmentos de sus rutas. */
 function facts(files) {
   const folders = new Set(Object.keys(files).filter((path) => path.includes('/')).map((path) => path.split('/')[0]));
-  return extractFacts(new Map(Object.entries(files)), folders);
+  return extractFacts(new Map(Object.entries(files)), folders, compile(exampleModel()));
 }
 
 // ── Imports ──────────────────────────────────────────────────────────────────────────────────────
@@ -61,6 +63,23 @@ test('un /* dentro de una cadena no esconde lo que sigue', () => {
   });
   assert.deepEqual(imports.map((i) => i.target), ['b/s']);
   assert.deepEqual(entities, [{ file: 'a/x.ts', className: 'T' }]);
+});
+
+test('producción no puede importar código de prueba, ni por el índice de la carpeta', () => {
+  const { unreadable } = facts({
+    'a/x.ts': "import { clock } from './testing/clock';\nimport { fake } from '../b/s.testing';",
+    'a/y.ts': "import { all } from './testing';",
+    'a/x.spec.ts': "import { clock } from './testing/clock';",
+    'b/s.testing.ts': "import { clock } from '../a/testing/clock';",
+  });
+  assert.deepEqual(
+    unreadable.map((u) => `${u.file}:${u.line} ${u.message}`),
+    [
+      'a/x.ts:1 producción importa a/testing/clock, que es código de prueba (TEST_FILES)',
+      'a/x.ts:2 producción importa b/s.testing, que es código de prueba (TEST_FILES)',
+      'a/y.ts:1 producción importa a/testing, que es código de prueba (TEST_FILES)',
+    ],
+  );
 });
 
 // ── Entidades y su registro ──────────────────────────────────────────────────────────────────────
