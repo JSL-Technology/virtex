@@ -25,6 +25,7 @@ export * from './lib/translate-store';
 export * from './lib/missing-translation.handler';
 export * from './lib/translate-or-literal';
 export * from './lib/cited-messages';
+export * from './lib/authority-messages';
 export * from './lib/regional-catalogue';
 export * from './lib/error-key';
 export * from './lib/translate.module';

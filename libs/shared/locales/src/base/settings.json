@@ -5874,9 +5874,9 @@
     "pt": "Não cumpre as regras da autoridade e não foi enviado: abre-o para ver os motivos, corrige-o e reenvia-o, ou retira-o."
   },
   "settings.fiscal.authority.attempt_said": {
-    "es": "{{authority}} dijo: «{{text}}»",
-    "en": "{{authority}} said: “{{text}}”",
-    "pt": "{{authority}} disse: «{{text}}»"
+    "es": "{{authority}} dijo:",
+    "en": "{{authority}} said:",
+    "pt": "{{authority}} disse:"
   },
   "settings.fiscal.authority.attempt_notice": {
     "es": "Aviso de Virtex: {{text}}",

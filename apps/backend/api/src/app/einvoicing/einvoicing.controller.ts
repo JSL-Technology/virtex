@@ -19,6 +19,7 @@ import { VoidSequenceRangeDto } from './dto/void-sequence-range.dto';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from './entities/fiscal-document-event.entity';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { InModule } from '../shared/product-scope/product-scope';
+import { authorityMessagesOf } from '../markets';
 
 /**
  * Tenant-facing electronic-invoicing operations: manage the signing certificate, inspect where a
@@ -220,6 +221,8 @@ export class EinvoicingController {
       status: event.status,
       trackingId: event.trackingId ?? null,
       messages: event.messages ?? [],
+      // The same words as a screen shows them, in the reader's language where the catalogue knows them.
+      authorityMessages: authorityMessagesOf(event.countryCode, event.messages),
       // This application's notice, apart from the authority's words (QA-25).
       notice: event.notice ?? null,
       attempts: event.attempts,

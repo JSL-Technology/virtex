@@ -19,6 +19,26 @@
     "en": "The prefix allows only letters, digits, dash, slash and underscore, up to 20 characters.",
     "pt": "O prefixo admite apenas letras, números, hífen, barra e sublinhado, até 20 caracteres."
   },
+  "shared.authority_message.original": {
+    "es": "Texto original de {{authority}} ({{language}})",
+    "en": "Original text from {{authority}} ({{language}})",
+    "pt": "Texto original de {{authority}} ({{language}})"
+  },
+  "shared.authority_message.untranslated": {
+    "es": "Sin traducción disponible: se muestra el texto original, en {{language}}.",
+    "en": "No translation available: the original text is shown, in {{language}}.",
+    "pt": "Sem tradução disponível: é mostrado o texto original, em {{language}}."
+  },
+  "shared.authority_message.code": {
+    "es": "Código {{code}}",
+    "en": "Code {{code}}",
+    "pt": "Código {{code}}"
+  },
+  "shared.authority_message.code_hint": {
+    "es": "Código que {{authority}} envió con el mensaje; no publica su significado.",
+    "en": "Code {{authority}} sent with the message; it does not publish what it means.",
+    "pt": "Código que {{authority}} enviou com a mensagem; não publica seu significado."
+  },
   "shared.geo_mismatch_modal.but_you_trying_reach_version": {
     "es": ",\n        pero estás intentando acceder a la versión de",
     "en": ",\n        but you are trying to reach the version for",

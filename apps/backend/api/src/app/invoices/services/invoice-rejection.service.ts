@@ -14,6 +14,7 @@ import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { roundAmount, roundToCurrency } from '../../common/money';
 import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dto';
 import { CustomersService } from '../../customers/customers.service';
+import { AuthorityMessageView, authorityMessagesOf } from '../../markets';
 
 /** What the screen offers for a document the authority holds no valid document for. */
 export interface InvoiceRejectionState {
@@ -29,6 +30,8 @@ export interface InvoiceRejectionState {
   /** Why it cannot be reissued, as a message key; null when it can. */
   reissueBlockedBy: string | null;
   messages: string[];
+  /** The same words as a screen shows them: each in the reader's language where the catalogue knows it. */
+  authorityMessages: AuthorityMessageView[];
   /** Why its regime refused to build it, for one it never received; null otherwise. */
   refusal: FiscalRefusal | null;
   history: VisibleRejection[];
@@ -82,7 +85,7 @@ export class InvoiceRejectionService {
     const history = await this.rejections.history(organizationId, { invoiceId }, manager);
     const cause = submission ? await this.rejections.causeOf(manager, submission) : null;
     if (!submission || !cause) {
-      return { cause: null, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history };
+      return { cause: null, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], authorityMessages: [], refusal: null, history };
     }
     const today = await organizationToday(manager, organizationId);
     return {
@@ -91,6 +94,7 @@ export class InvoiceRejectionService {
       annulBlockedBy: await this.annulBlocker(invoice, submission, organizationId, manager),
       reissueBlockedBy: invoice.status === InvoiceStatus.VOID ? 'invoices.rejection.document_voided' : null,
       messages: submission.messages ?? [],
+      authorityMessages: authorityMessagesOf(submission.countryCode, submission.messages, submission.messageCodes),
       refusal: submission.refusal ?? null,
       history,
     };

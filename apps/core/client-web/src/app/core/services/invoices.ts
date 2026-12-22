@@ -6,6 +6,7 @@ import { tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import { TransitionPreview } from '../../shared/components/transition-preview/transition-preview.model';
+import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
 export type TaxTreatment = 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
 
@@ -278,6 +279,8 @@ export interface FiscalRejectionRecord {
   documentType: string | null;
   trackingId: string | null;
   messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
   sequenceConsumed: boolean | null;
   rejectedAt: string;
   resolution: 'REISSUED' | 'ANNULLED' | null;
@@ -314,6 +317,8 @@ export interface InvoiceRejectionState {
   annulBlockedBy: string | null;
   reissueBlockedBy: string | null;
   messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
   refusal: FiscalRefusal | null;
   history: FiscalRejectionRecord[];
 }

@@ -2,7 +2,7 @@ import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nest
 import { DgiiServiceStatusService } from './dgii-service-status.service';
 import { EntityManager } from 'typeorm';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
-import { adjustmentCodeFor } from '../../../markets';
+import { adjustmentCodeFor, citedAuthorityMessages } from '../../../markets';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
 import { BuyerIdentity, dgiiBuyerIdentification, dgiiCountryName } from './dgii-buyer';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
@@ -12,7 +12,7 @@ import { CertificateVaultService, LoadedCertificate } from '../../services/certi
 import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiConfigService, fiscalEnvironmentOf } from './dgii-config.service';
 import { DgiiDocumentEventsService } from './dgii-document-events.service';
-import { DgiiCredentialsRefusedError, isDuplicateSubmission } from './dgii-error-message';
+import { DgiiCredentialsRefusedError, dgiiMessageCodes, isDuplicateSubmission } from './dgii-error-message';
 import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService, ECF_VALIDITY_NOT_OFFERED } from './dgii-transport.service';
 import { DgiiTransportError, deliveryOf } from './dgii-delivery';
 import { DgiiSession, DgiiSessionRefusedError } from './dgii-session';
@@ -275,6 +275,10 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     document: SealedFiscalDocument,
     context: FiscalRegimeContext,
   ): Promise<FiscalTransmissionResult> {
+    return withMessageCodes(await this.send(document, context));
+  }
+
+  private async send(document: SealedFiscalDocument, context: FiscalRegimeContext): Promise<FiscalTransmissionResult> {
     const organization = await this.organizationOf(context);
     const eNcf = context.invoice.fiscalNumber as string;
     const certificate = await this.loadCertificate(context);
@@ -499,6 +503,10 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
   /** Ask the DGII for the verdict of a comprobante it received. */
   async checkStatus(trackingId: string, context: FiscalRegimeContext): Promise<FiscalTransmissionResult> {
+    return withMessageCodes(await this.askStatus(trackingId, context));
+  }
+
+  private async askStatus(trackingId: string, context: FiscalRegimeContext): Promise<FiscalTransmissionResult> {
     const certificate = await this.loadCertificate(context);
     const session = new DgiiSession(this.auth, context.organizationId, certificate);
     // A summary has no trackId: the outbox hands over the código de seguridad, and the question goes
@@ -713,7 +721,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       return {
         status: 'NOT_CONFIGURED',
         messages: [...error.authorityMessages],
-        notice: { messageKey: error.messageKey, params: { detail: error.authorityMessages.join(' · ') } },
+        // The DGII's words cited, so each reads in the reader's language where it is known (QA-25).
+        notice: { messageKey: error.messageKey, params: { detail: citedAuthorityMessages('DO', error.authorityMessages) } },
         raw: null,
         credentialsRefused: true,
         delivery: FiscalDelivery.NOT_DELIVERED,
@@ -1143,4 +1152,14 @@ function describeFailure(error: unknown): Record<string, unknown> {
   }
   const known = error as { messageKey?: string; message?: string; code?: string };
   return { kind: known?.messageKey ?? known?.code ?? 'error', detail: String(known?.message ?? error).slice(0, 300) };
+}
+
+/**
+ * A result with the code the DGII sent beside each of the messages it carries, read from its answer
+ * (`dgiiMessageCodes`): only for the messages the result keeps, so a code never outlives its words.
+ */
+function withMessageCodes(result: FiscalTransmissionResult): FiscalTransmissionResult {
+  const codes = dgiiMessageCodes(result.raw);
+  const kept = Object.fromEntries(Object.entries(codes).filter(([text]) => result.messages.includes(text)));
+  return Object.keys(kept).length > 0 ? { ...result, messageCodes: { ...kept, ...(result.messageCodes ?? {}) } } : result;
 }

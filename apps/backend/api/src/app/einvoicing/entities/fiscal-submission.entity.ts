@@ -146,6 +146,7 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
 @Index('IDX_fiscal_submissions_unknown', ['organizationId', 'outcomeUnknownSince'], { where: `"status" = 'UNKNOWN'` })
 @Index('IDX_fiscal_submissions_review', ['organizationId', 'reviewRequiredAt'], { where: '"review_required_at" IS NOT NULL' })
 @Check('CHK_fiscal_submissions_refusal', `"refusal" IS NULL OR jsonb_typeof("refusal" -> 'issues') = 'array'`)
+@Check('CHK_fiscal_submissions_message_codes', `jsonb_typeof("message_codes") = 'object'`)
 @Check('CHK_fiscal_submissions_notice', `"notice" IS NULL OR jsonb_typeof("notice" -> 'messageKey') = 'string'`)
 @Check(
   'CHK_fiscal_submissions_replacement',
@@ -311,6 +312,13 @@ export class FiscalSubmission {
    */
   @Column({ type: 'jsonb', default: () => `'[]'`, comment: "The authority's own words on its latest answer about the document, verbatim; each exchange's are on its attempt." })
   messages: string[];
+
+  /**
+   * The authority's own code beside each of those messages, by the message's text, where its answer
+   * carried one; replaced with them. Evidence to show beside the words, never read for a meaning.
+   */
+  @Column({ name: 'message_codes', type: 'jsonb', default: () => `'{}'`, comment: "The authority's own code beside each of its messages, by the message's text, as its answer carried it; empty where it carried none." })
+  messageCodes: Record<string, string>;
 
   /**
    * What this application has to say about where the document stands, one cause at a time (QA-25);

@@ -3,6 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { FiscalEnvironment, FISCAL_ENVIRONMENTS } from '../entities/fiscal-regime-settings.entity';
 import { certificatePolicyFor } from '../contracts/certificate-policy';
 import { fiscalAuthoritySuspensions } from './fiscal-metrics';
+import { AuthorityMessageView, authorityMessagesOf } from '../../markets';
 
 /** A suspension of the exchange with the authority, as `fiscal_regime_settings` holds it. */
 export interface AuthoritySuspension {
@@ -10,8 +11,12 @@ export interface AuthoritySuspension {
   environment: FiscalEnvironment;
   /** The certificate the authority refused; a different active certificate lifts the suspension. */
   certificateId: string | null;
-  /** What the authority said, verbatim. */
+  /** What the authority said, verbatim and joined, for the log. */
   reason: string | null;
+  /** What the authority said, one message at a time and verbatim, for a screen to word. */
+  messages: string[];
+  /** The same, as a screen shows them: each in the reader's language where the catalogue knows it. */
+  authorityMessages: AuthorityMessageView[];
 }
 
 /**
@@ -66,14 +71,17 @@ export class AuthorityConductService {
       suspended_environment: string | null;
       certificate_id: string | null;
       reason: string | null;
+      messages: unknown;
     }> = await this.dataSource.query(
       `SELECT "environment", "authority_suspended_at" AS since, "authority_suspended_environment" AS suspended_environment,
-              "authority_suspended_certificate_id" AS certificate_id, "authority_suspension_reason" AS reason
+              "authority_suspended_certificate_id" AS certificate_id, "authority_suspension_reason" AS reason,
+              "authority_suspension_messages" AS messages
          FROM "fiscal_regime_settings" WHERE "organization_id" = $1 AND "country_code" = $2`,
       [organizationId, country],
     );
     const row = rows[0];
     if (!row?.since || !row.suspended_environment) return null;
+    const words = Array.isArray(row.messages) ? row.messages.filter((m): m is string => typeof m === 'string') : [];
     const current = await this.activeCertificateId(organizationId, country);
     if (row.suspended_environment !== row.environment || (row.certificate_id && current !== row.certificate_id)) {
       await this.lift(organizationId, country, 'cause changed');
@@ -84,30 +92,38 @@ export class AuthorityConductService {
       environment: row.suspended_environment as FiscalEnvironment,
       certificateId: row.certificate_id,
       reason: row.reason,
+      messages: words,
+      authorityMessages: authorityMessagesOf(country, words),
     };
   }
 
   /**
    * Stop talking to the authority for this company and environment: it refused the credentials.
-   * Idempotent; the first refusal's time is kept, and the reason is the latest the authority gave.
+   * Idempotent; the first refusal's time is kept, and the words are the latest the authority gave —
+   * verbatim, one by one, and none where it gave none: this application's own placeholder is never
+   * kept as if the authority had said it.
    */
-  async suspend(organizationId: string, countryCode: string, reason: string): Promise<void> {
+  async suspend(organizationId: string, countryCode: string, authorityMessages: readonly string[]): Promise<void> {
     const country = countryCode.toUpperCase();
+    const words = authorityMessages.filter((message) => typeof message === 'string' && message.trim() !== '');
+    const reason = words.length ? words.join(' · ').slice(0, 2000) : null;
     const environment = await this.environmentOf(organizationId, country);
     const certificateId = await this.activeCertificateId(organizationId, country);
     await this.dataSource.query(
       `INSERT INTO "fiscal_regime_settings" ("organization_id", "country_code", "environment",
-              "authority_suspended_at", "authority_suspended_environment", "authority_suspended_certificate_id", "authority_suspension_reason")
-       VALUES ($1, $2, $3, now(), $3, $4, $5)
+              "authority_suspended_at", "authority_suspended_environment", "authority_suspended_certificate_id", "authority_suspension_reason",
+              "authority_suspension_messages")
+       VALUES ($1, $2, $3, now(), $3, $4, $5, $6::jsonb)
        ON CONFLICT ("organization_id", "country_code") DO UPDATE SET
               "authority_suspended_at" = COALESCE("fiscal_regime_settings"."authority_suspended_at", now()),
               "authority_suspended_environment" = $3,
               "authority_suspended_certificate_id" = $4,
-              "authority_suspension_reason" = $5`,
-      [organizationId, country, environment, certificateId, reason.slice(0, 2000)],
+              "authority_suspension_reason" = $5,
+              "authority_suspension_messages" = $6::jsonb`,
+      [organizationId, country, environment, certificateId, reason, JSON.stringify(words)],
     );
     fiscalAuthoritySuspensions.inc({ country, environment });
-    this.logger.warn(`${country}: exchange with the authority suspended for ${organizationId} (${environment}): ${reason}`);
+    this.logger.warn(`${country}: exchange with the authority suspended for ${organizationId} (${environment}): ${reason ?? '(no words)'}`);
   }
 
   /** Resume the exchange. True when there was a suspension to lift. */
@@ -115,7 +131,8 @@ export class AuthorityConductService {
     const result = await this.dataSource.query(
       `UPDATE "fiscal_regime_settings"
           SET "authority_suspended_at" = NULL, "authority_suspended_environment" = NULL,
-              "authority_suspended_certificate_id" = NULL, "authority_suspension_reason" = NULL
+              "authority_suspended_certificate_id" = NULL, "authority_suspension_reason" = NULL,
+              "authority_suspension_messages" = NULL
         WHERE "organization_id" = $1 AND "country_code" = $2 AND "authority_suspended_at" IS NOT NULL
         RETURNING "id"`,
       [organizationId, countryCode.toUpperCase()],

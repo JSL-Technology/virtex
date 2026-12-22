@@ -17,7 +17,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService, PaymentMethod } from '../../../core/services/invoices';
 import { CounterpartyDeliveryView, EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
 import { NotificationService } from '../../../core/services/notification';
-import { translateOrLiteral, wordCitedParams } from '@virtex/shared/ui-i18n';
+import { AuthorityMessageView, authorityViewsOf, wordCitedParams } from '@virtex/shared/ui-i18n';
 import { InvoiceToolbarComponent } from '../components/invoice-toolbar/invoice-toolbar.component';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { saveFile } from '../../../core/files/browser-files';
@@ -32,6 +32,7 @@ import { TransitionPreview } from '../../../shared/components/transition-preview
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxAmountComponent } from '../../../shared/components/amount';
+import { VxAuthorityMessageComponent } from '../../../shared/components/authority-message';
 import { VxTabsComponent, VxTab } from '../../../shared/components/tabs';
 import { refreshWhenStale } from '../../../core/data/data-version.service';
 import { finalize } from 'rxjs';
@@ -48,7 +49,7 @@ const STOPPABLE: readonly FiscalSubmissionView['status'][] = ['PENDING', 'NOT_CO
   imports: [CanOpenDirective, AiProvenanceBadgeComponent, TransitionPreviewComponent, CommonModule, LucideAngularModule, InvoiceToolbarComponent, FormsModule, // The QR is the element the norm requires on the printed representation; the page used to show
     // a text link instead, while `angularx-qrcode` was already a dependency of the project.
     QRCodeComponent, TranslateModule, ...FORMAT_PIPES, DocumentShellComponent,
-    ...VX_FORM_A11Y, VxBadgeComponent, VxAmountComponent, VxTabsComponent, InvoiceEmailDialogComponent],
+    ...VX_FORM_A11Y, VxAuthorityMessageComponent, VxBadgeComponent, VxAmountComponent, VxTabsComponent, InvoiceEmailDialogComponent],
   templateUrl: './detail.page.html',
   styleUrls: ['./detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,19 +58,18 @@ export class InvoiceDetailPage implements OnInit {
   private readonly translate = inject(TranslateService);
 
   /**
-   * What the authority said, in the reader's language.
-   *
-   * The status endpoint answers with catalogue KEYS, like the rest of the API — it names failures
-   * and does not word them. This list printed them raw, so a tenant whose document was rejected
-   * read `einvoicing.certificate.none_active` on the screen, while the catalogue held the sentence
-   * it stands for. The one thing that message had to do — say what to fix — was the one thing it
-   * did not do.
-   *
-   * `translateOrLiteral` rather than the pipe because a message may also arrive as the tax
-   * authority's own prose, and prose must be printed, not looked up.
+   * What the authority said on its latest answer, as the reader is shown it: each message in the
+   * reader's language where the market's catalogue knows it, with the authority's own words beside
+   * it (`VxAuthorityMessageComponent`). A catalogue key among them — what screens received before
+   * the regime's notices were apart from the authority's words — is still translated, not printed.
    */
-  protected authorityMessage(message: string): string {
-    return translateOrLiteral(this.translate, message);
+  protected readonly authoritySaid = computed(() =>
+    authorityViewsOf(this.translate, this.submission()?.authorityMessages, this.submission()?.messages),
+  );
+
+  /** What the authority said on an archived attempt, as {@link authoritySaid} has it. */
+  protected saidOf(views: AuthorityMessageView[] | null | undefined, messages: string[] | null | undefined): AuthorityMessageView[] {
+    return authorityViewsOf(this.translate, views, messages);
   }
   private readonly dialog = inject(DialogService);
   private readonly format = inject(FormatService);

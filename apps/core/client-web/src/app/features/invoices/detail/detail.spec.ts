@@ -5,6 +5,8 @@ import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
 import { CounterpartyDeliveryView, EinvoicingService } from '../../../core/services/einvoicing';
+import { TranslateService } from '@ngx-translate/core';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 
 describe('InvoiceDetailPage', () => {
   let component: InvoiceDetailPage;
@@ -149,6 +151,33 @@ describe('InvoiceDetailPage', () => {
       // The authority said nothing: no «Mensajes de …» list, and never our notice inside one.
       expect(fixture.nativeElement.querySelector('.authority-messages')).toBeNull();
     });
+  });
+
+  it('says what the DGII rejected in the reader\'s language, now and on each archived attempt, with its own words beside it', () => {
+    const said = {
+      text: 'Certificado y/o firma inválida.', code: '1', language: 'es', messageKey: 'einvoicing.do.authority_message.signature_invalid', params: {},
+    };
+    const translate = TestBed.inject(TranslateService);
+    const locale = TestBed.inject(LocaleStore);
+    translate.setTranslation('en', { 'einvoicing.do.authority_message.signature_invalid': 'Invalid certificate and/or signature.' });
+    locale.setLanguage('en');
+    translate.use('en');
+    try {
+      component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+      component.submission.set({ id: 's1', status: 'REJECTED', messages: [said.text], authorityMessages: [said], lastError: null, reviewRequiredAt: null, nextAttemptAt: null } as never);
+      component.rejection.set({
+        cause: 'REJECTED', numberReusable: true, annulBlockedBy: null, reissueBlockedBy: null, messages: [said.text], refusal: null,
+        history: [{ id: 'r1', fiscalNumber: 'E310000000004', rejectedAt: '2026-12-19T10:00:00Z', cause: 'REJECTED', resolution: null, messages: [said.text], authorityMessages: [said] }],
+      } as never);
+      fixture.detectChanges();
+      for (const where of ['.authority-messages', '.rejection-history']) {
+        const message = fixture.nativeElement.querySelector(`${where} vx-authority-message`) as HTMLElement;
+        expect(message.querySelector('.vx-authority-message__text')?.textContent).toBe('Invalid certificate and/or signature.');
+        expect(message.querySelector('q[lang="es"]')?.textContent).toBe('Certificado y/o firma inválida.');
+      }
+    } finally {
+      locale.setLanguage('es');
+    }
   });
 
   /**

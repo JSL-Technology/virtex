@@ -16,8 +16,15 @@
           <p>
             {{ 'settings.fiscal.authority.suspended_since' | translate: { since: (stopped.since | vxDate: 'dateTime'), environment: (labelOf(stopped.environment) | translate) } }}
           </p>
-          @if (stopped.reason) {
-            <blockquote class="authority-alert__reason">{{ stopped.reason }}</blockquote>
+          @if (saidOf(stopped.authorityMessages, stopped.reason ? [stopped.reason] : []); as said) {
+            @if (said.length) {
+              <!-- Lo que dijo la autoridad, en el idioma de quien lee, con sus palabras al lado. -->
+              <blockquote class="authority-alert__reason">
+                @for (message of said; track $index) {
+                  <vx-authority-message [message]="message" [authority]="fiscalAuthority()" />
+                }
+              </blockquote>
+            }
           }
           <p class="field-hint">{{ 'settings.fiscal.authority.suspended_hint' | translate }}</p>
           @if (!readonly()) {
@@ -113,8 +120,11 @@
                                 · {{ a.trackingId }}
                               }
                               <!-- Quién dijo qué en cada intercambio (QA-25): la autoridad, con sus palabras; Virtex, con su aviso. -->
-                              @for (said of a.messages ?? []; track $index) {
-                                <div class="field-hint">{{ 'settings.fiscal.authority.attempt_said' | translate: { authority: fiscalAuthority(), text: said } }}</div>
+                              @for (said of saidOf(a.authorityMessages, a.messages); track $index) {
+                                <div class="field-hint authority-said">
+                                  <span>{{ 'settings.fiscal.authority.attempt_said' | translate: { authority: fiscalAuthority() } }}</span>
+                                  <vx-authority-message [message]="said" [authority]="fiscalAuthority()" />
+                                </div>
                               }
                               @if (a.notice?.messageKey) {
                                 <div class="field-hint">{{ 'settings.fiscal.authority.attempt_notice' | translate: { text: noticeText(a.notice!) } }}</div>

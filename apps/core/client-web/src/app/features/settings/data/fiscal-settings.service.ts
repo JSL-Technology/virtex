@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type { FiscalNoticeView } from '../../../core/services/einvoicing';
+import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
 /** Where the tenant is registered to collect tax, and at what rate. */
 export interface TaxJurisdiction {
@@ -114,7 +115,10 @@ export interface AuthoritySuspension {
   since: string;
   environment: FiscalEnvironment;
   certificateId: string | null;
+  /** What the authority said, joined into one text, as the log keeps it. */
   reason: string | null;
+  /** What the authority said, one message at a time, worded in the reader's language where known. */
+  authorityMessages?: AuthorityMessageView[];
 }
 
 /** A document no longer retried or queried automatically, which a person has to look at. */
@@ -130,6 +134,8 @@ export interface SubmissionForReview {
   lastError: string | null;
   /** The authority's words on its latest answer, verbatim (QA-25). */
   messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
   /** This application's notice on where the document stands, if any (QA-25). */
   notice?: FiscalNoticeView | null;
   statusPolls: number;
@@ -152,6 +158,8 @@ export interface SubmissionAttempt {
   authorizedBy: string | null;
   /** What the authority said in this exchange, verbatim (QA-25). */
   messages?: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
   /** This application's own word on the exchange (QA-25). */
   notice?: { messageKey: string; params?: Record<string, unknown> } | null;
 }

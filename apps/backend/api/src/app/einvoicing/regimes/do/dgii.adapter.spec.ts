@@ -356,6 +356,26 @@ describe('the DGII regime, as an adapter', () => {
     }
   });
 
+  it('keeps the code the DGII sent beside each message it keeps, from its answer', async () => {
+    const raw = {
+      trackId: 'trk-10',
+      estado: 'Rechazado',
+      mensajes: [
+        { valor: 'Certificado y/o firma inválida.', codigo: 1 },
+        { valor: 'El RNC Emisor no existe.', codigo: '7' },
+      ],
+    };
+    const { adapter, context } = build({
+      send: jest.fn(async () => ({ trackId: 'trk-10', estado: 'Rechazado', mensajes: ['Certificado y/o firma inválida.', 'El RNC Emisor no existe.'], raw })),
+    });
+    const result = await adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: 'A1B2C3' }, context);
+    expect(result.messageCodes).toEqual({ 'Certificado y/o firma inválida.': '1', 'El RNC Emisor no existe.': '7' });
+
+    // An answer that carries no code carries none on the result.
+    const silent = build({ send: jest.fn(async () => ({ trackId: 'trk-11', estado: 'Rechazado', mensajes: ['m'], raw: { mensajes: ['m'] } })) });
+    expect((await silent.adapter.transmit({ payload: SIGNED_XML, contentType: 'application/xml', documentKey: 'A1B2C3' }, silent.context)).messageCodes).toBeUndefined();
+  });
+
   describe('a failed send is classified by whether it may have reached the DGII (audit 2026-12-13, H-02)', () => {
     const sendThrowing = (error: unknown) =>
       build({

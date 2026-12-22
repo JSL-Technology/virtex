@@ -2,7 +2,17 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRe
 import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { FormatService, TranslateModule, VxDatePipe, translateOrLiteral, wordCitedParams } from '@virtex/shared/ui-i18n';
+import {
+  AuthorityMessageView,
+  FormatService,
+  LocaleStore,
+  TranslateModule,
+  VxDatePipe,
+  authorityViewsOf,
+  translateOrLiteral,
+  wordAuthorityMessage,
+  wordCitedParams,
+} from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
 import {
   AuthorityEnvironment,
@@ -18,6 +28,7 @@ import { StepUpScope, StepUpService } from '../../../../core/services/step-up.se
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
 
 const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
   TEST: 'settings.fiscal.authority.env_test',
@@ -52,7 +63,7 @@ const SUBMISSION_STATUSES = new Set([
 @Component({
   selector: 'vx-authority-conduct-card',
   standalone: true,
-  imports: [TranslateModule, VxBadgeComponent, VxDatePipe],
+  imports: [TranslateModule, VxAuthorityMessageComponent, VxBadgeComponent, VxDatePipe],
   templateUrl: './authority-conduct-card.component.html',
   styleUrls: ['./authority-conduct-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +78,7 @@ export class AuthorityConductCardComponent implements OnInit {
   private readonly countries = inject(CountryService);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
+  private readonly locale = inject(LocaleStore);
 
   readonly readonly = input(false);
   /** What the page already knows of the company's market: the authority is named from it. */
@@ -191,7 +203,15 @@ export class AuthorityConductCardComponent implements OnInit {
     if (row.notice?.messageKey) return this.noticeText(row.notice);
     if (row.lastError === 'einvoicing.document_refused_by_regime_rules') return this.translate.instant('settings.fiscal.authority.reason_refused');
     if (row.lastError && /^einvoicing\.[a-z_.]+$/.test(row.lastError)) return this.translate.instant(row.lastError);
-    return row.messages[row.messages.length - 1] ?? (row.lastError ? translateOrLiteral(this.translate, row.lastError) : '—');
+    const said = this.saidOf(row.authorityMessages, row.messages);
+    const last = said[said.length - 1];
+    if (last) return wordAuthorityMessage(this.translate, last, this.locale.language()).text;
+    return row.lastError ? translateOrLiteral(this.translate, row.lastError) : '—';
+  }
+
+  /** The authority's words a response carries, as the reader is shown them (`VxAuthorityMessageComponent`). */
+  saidOf(views: AuthorityMessageView[] | null | undefined, messages: string[] | null | undefined): AuthorityMessageView[] {
+    return authorityViewsOf(this.translate, views, messages);
   }
 
   /** A notice of this application's, worded in the reader's language with its cited messages. */

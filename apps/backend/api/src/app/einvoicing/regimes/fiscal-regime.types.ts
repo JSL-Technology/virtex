@@ -2,6 +2,7 @@ import { FiscalDelivery } from '../entities/fiscal-submission-attempt.entity';
 import type { FiscalNotice } from '../entities/fiscal-submission.entity';
 import { EntityManager } from 'typeorm';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { citedAuthorityMessages } from '../../markets';
 import { Invoice, PaymentMethod } from '../../invoices/entities/invoice.entity';
 import { LoadedCertificate } from '../services/certificate-vault.service';
 import type { FiscalDocumentEventsPort } from './fiscal-document-events.port';
@@ -134,6 +135,12 @@ export interface FiscalTransmissionResult {
    * authority's.
    */
   messages: string[];
+  /**
+   * The authority's own code beside each of its messages, by the message's text, where its answer
+   * carried one (the DGII's `mensajes[].codigo`). Kept as it came: the authorities that send codes
+   * do not all publish what they mean, so a screen shows the code beside the words, never instead.
+   */
+  messageCodes?: Record<string, string>;
   /**
    * The regime's own word on the outcome, where it has one: the authority could not be reached, a
    * lookup failed, the document was found already filed and adopted, communication is switched off
@@ -449,8 +456,12 @@ export abstract class FiscalCredentialsRefusedError extends BadRequestError {
     messageKey: string,
     /** What the authority said, verbatim, as the outbox records it. */
     readonly authorityMessages: readonly string[],
+    /** The market whose authority said it, so its words are cited in the reader's language. */
+    readonly countryCode: string,
   ) {
-    super(messageKey, { detail: authorityMessages.join(' · ') });
+    // Cited, not joined into one string: each message is worded in the reader's language where the
+    // market's catalogue knows it, and quoted as the authority wrote it where it does not.
+    super(messageKey, { detail: citedAuthorityMessages(countryCode, authorityMessages) });
   }
 }
 

@@ -26,7 +26,7 @@ import { PosSale } from '../../pos/entities/pos-sale.entity';
 import { posReturnAsInvoice, posSaleAsInvoice, settlementOf } from '../../pos/pos-sale-fiscal-document';
 import { PosSaleReturn } from '../../pos/entities/pos-sale-return.entity';
 import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
-import { adjustmentCodeFor, fiscalAuthorityOf, knownMarket } from '../../markets';
+import { AuthorityMessageView, adjustmentCodeFor, authorityMessagesOf, citedAuthorityMessages, fiscalAuthorityOf, knownMarket } from '../../markets';
 import { AuthorityConductService } from './authority-conduct.service';
 import { AUTHORITY_VERDICTS, OwedBacklog, PROBE_PATIENCE_MINUTES, QueuePosition } from './contingency-recovery';
 
@@ -668,7 +668,7 @@ export class FiscalSubmissionService {
       `UPDATE "fiscal_submission_attempts"
           SET "finished_at" = now(), "delivery" = $3, "outcome" = $4, "http_status" = $5, "tracking_id" = $6,
               "evidence" = COALESCE("evidence", '{}'::jsonb) || $7::jsonb,
-              "messages" = $8::jsonb, "notice" = $9::jsonb
+              "messages" = $8::jsonb, "notice" = $9::jsonb, "message_codes" = $10::jsonb
         WHERE "id" = $1 AND "organization_id" = $2 AND "finished_at" IS NULL`,
       [
         opened.id,
@@ -680,6 +680,7 @@ export class FiscalSubmissionService {
         JSON.stringify(result.evidence ?? {}),
         JSON.stringify(spoken(result).words),
         spoken(result).notice ? JSON.stringify(spoken(result).notice) : null,
+        JSON.stringify(codesOf(spoken(result).words, result.messageCodes)),
       ],
     );
   }
@@ -1086,14 +1087,22 @@ export class FiscalSubmissionService {
   }
 
   /** Every exchange with the authority and every change of state, oldest first: the document's evidence. */
-  async history(submissionId: string, organizationId: string): Promise<{ attempts: FiscalSubmissionAttempt[]; transitions: FiscalSubmissionTransition[] }> {
-    const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({ where: { id: submissionId, organizationId }, select: ['id'] });
+  async history(submissionId: string, organizationId: string): Promise<{ attempts: VisibleAttempt[]; transitions: FiscalSubmissionTransition[] }> {
+    const submission = await this.dataSource
+      .getRepository(FiscalSubmission)
+      .findOne({ where: { id: submissionId, organizationId }, select: ['id', 'countryCode'] });
     if (!submission) throw new NotFoundError('einvoicing.submission_not_found');
     const [attempts, transitions] = await Promise.all([
       this.dataSource.getRepository(FiscalSubmissionAttempt).find({ where: { submissionId, organizationId }, order: { startedAt: 'ASC' } }),
       this.dataSource.getRepository(FiscalSubmissionTransition).find({ where: { submissionId, organizationId }, order: { createdAt: 'ASC' } }),
     ]);
-    return { attempts, transitions };
+    return {
+      attempts: attempts.map((attempt) => ({
+        ...attempt,
+        authorityMessages: authorityMessagesOf(submission.countryCode, attempt.messages, attempt.messageCodes),
+      })),
+      transitions,
+    };
   }
 
   private reasonOf(reason: string): string {
@@ -1453,6 +1462,7 @@ export class FiscalSubmissionService {
     const base = {
       ...extra,
       messages: authorityWordsAfter(submission, result),
+      messageCodes: authorityCodesAfter(submission, result),
       response: result.raw ?? null,
       lastError: null,
       // What the authority said of the number, kept until it says otherwise (audit 2026-12-12, N-02).
@@ -1511,7 +1521,7 @@ export class FiscalSubmissionService {
         // Refused credentials stop the exchange for the whole company, not just this document: the
         // next authentication would be refused the same way (F-02).
         if (result.credentialsRefused) {
-          await this.conduct.suspend(submission.organizationId, submission.countryCode, result.messages.join(' · ') || 'credentials refused');
+          await this.conduct.suspend(submission.organizationId, submission.countryCode, spoken(result).words);
         }
         // A document already received (SENT), or that may have been (UNKNOWN), keeps that status: the
         // settings problem stops the exchange, it does not make the document merely owed.
@@ -1592,7 +1602,7 @@ export class FiscalSubmissionService {
     if (error instanceof FiscalCredentialsRefusedError) {
       const message = error.messageKey;
       const detail = [...error.authorityMessages];
-      await this.conduct.suspend(submission.organizationId, submission.countryCode, detail.join(' · ') || message);
+      await this.conduct.suspend(submission.organizationId, submission.countryCode, detail);
       return this.finish(
         submission,
         {
@@ -1600,9 +1610,12 @@ export class FiscalSubmissionService {
           lastError: message,
           // The authority's answer to the authentication: its words, replacing an earlier answer's.
           messages: detail.length ? detail : submission.messages ?? [],
+          // An authentication's answer carries no code; earlier words keep theirs.
+          messageCodes: detail.length ? {} : submission.messageCodes ?? {},
           nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
         },
-        { messageKey: message, params: { detail: detail.join(' · ') } },
+        // The authority's words cited, each worded in the reader's language where it is known.
+        { messageKey: message, params: { detail: citedAuthorityMessages(submission.countryCode, detail) } },
       );
     }
     if (error instanceof RegimeNotConfigured) {
@@ -1765,12 +1778,25 @@ const AUTHORITY_SILENT = new Set(['einvoicing.do.send_outcome_unknown', 'einvoic
  * is for a screen, and the payload is the evidence of what was declared — it is downloaded from its
  * own route, as a file, by whoever may read the document.
  */
-export function visibleSubmission(submission: FiscalSubmission): Omit<FiscalSubmission, 'payload' | 'response'> {
+export function visibleSubmission(submission: FiscalSubmission): VisibleSubmission {
   const visible: Partial<FiscalSubmission> = { ...submission };
   delete visible.payload;
   delete visible.response;
-  return visible as Omit<FiscalSubmission, 'payload' | 'response'>;
+  return {
+    ...(visible as Omit<FiscalSubmission, 'payload' | 'response'>),
+    authorityMessages: authorityMessagesOf(submission.countryCode, submission.messages, submission.messageCodes),
+  };
 }
+
+/**
+ * A submission as a screen sees it: without its payload and raw response, and with the authority's
+ * words as a screen shows them — each kept as it was written, with its code, and the key that says
+ * it in the reader's language where the market's catalogue recognises it.
+ */
+export type VisibleSubmission = Omit<FiscalSubmission, 'payload' | 'response'> & { authorityMessages: AuthorityMessageView[] };
+
+/** An exchange as a screen sees it, with the authority's words as `VisibleSubmission` has them. */
+export type VisibleAttempt = FiscalSubmissionAttempt & { authorityMessages: AuthorityMessageView[] };
 
 /** The rows of an `UPDATE … RETURNING`: the postgres driver answers `[rows, affectedCount]`. */
 function returnedRows<T>(result: unknown): T[] {
@@ -1811,6 +1837,28 @@ export function authorityWordsAfter(submission: Pick<FiscalSubmission, 'messages
   if (words.length) return words;
   const verdict = result.status === 'ACCEPTED' || result.status === 'ACCEPTED_WITH_OBSERVATIONS' || result.status === 'REJECTED';
   return verdict ? [] : submission.messages ?? [];
+}
+
+/**
+ * The authority's codes a document carries after an exchange: those of the words it carries, by the
+ * same rule (`authorityWordsAfter`) — a code never outlives its words, and never stands without them.
+ */
+export function authorityCodesAfter(
+  submission: Pick<FiscalSubmission, 'messages' | 'messageCodes'>,
+  result: FiscalTransmissionResult,
+): Record<string, string> {
+  const words = authorityWordsAfter(submission, result);
+  return spoken(result).words.length ? codesOf(words, result.messageCodes) : codesOf(words, submission.messageCodes);
+}
+
+/** The codes of these words, and of no others. */
+function codesOf(words: readonly string[], codes: Readonly<Record<string, string>> | null | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const word of words) {
+    const code = codes?.[word];
+    if (typeof code === 'string' && code !== '') out[word] = code;
+  }
+  return out;
 }
 
 /** SHA-256 of a sealed document, as the database computes `payload_sha256`. */

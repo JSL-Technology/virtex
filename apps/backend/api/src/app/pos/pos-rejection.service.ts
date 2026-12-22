@@ -9,6 +9,7 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 import { NotFoundError } from '../i18n/localized.exception';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { ReissueRejectedPosDto } from './dto/pos-rejection.dto';
+import { AuthorityMessageView, authorityMessagesOf } from '../markets';
 
 /** What the till's screens offer for a document the authority rejected or never received. */
 export interface PosRejectionState {
@@ -16,6 +17,8 @@ export interface PosRejectionState {
   cause: UnreceivedCause | null;
   numberReusable: boolean;
   messages: string[];
+  /** The same words as a screen shows them: each in the reader's language where the catalogue knows it. */
+  authorityMessages: AuthorityMessageView[];
   /** Why its regime refused to build it, for one it never received. */
   refusal: FiscalRefusal | null;
   history: VisibleRejection[];
@@ -51,7 +54,7 @@ export class PosRejectionService {
     const submission = await manager.findOne(FiscalSubmission, { where: { organizationId, ...ref } });
     const history = await this.rejections.history(organizationId, ref, manager);
     const cause = submission ? await this.rejections.causeOf(manager, submission) : null;
-    if (!submission || !cause) return { cause: null, numberReusable: false, messages: [], refusal: null, history };
+    if (!submission || !cause) return { cause: null, numberReusable: false, messages: [], authorityMessages: [], refusal: null, history };
     const document = await this.documentOf(manager, organizationId, ref);
     const expiry = await this.rejections.expiryOfNumber(manager, organizationId, {
       countryCode: submission.countryCode,
@@ -63,6 +66,7 @@ export class PosRejectionService {
       cause,
       numberReusable: this.rejections.mayReuseNumber(submission, cause, expiry, await organizationToday(manager, organizationId)),
       messages: submission.messages ?? [],
+      authorityMessages: authorityMessagesOf(submission.countryCode, submission.messages, submission.messageCodes),
       refusal: submission.refusal ?? null,
       history,
     };

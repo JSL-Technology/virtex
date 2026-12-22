@@ -98,6 +98,26 @@ Toda capacidad tiene un estado explícito. No existe la ausencia silenciosa:
 implementada si el mercado declara una implementación. Los textos de la cobertura son claves de
 catálogo, nunca literales en español.
 
+#### Los mensajes de la autoridad
+
+Una autoridad responde en su idioma: la DGII, en español. `einvoicing.authorityMessages` declara ese
+idioma y los mensajes que se sabe que envía. Cada uno lleva la redacción publicada
+(`publishedWording`), la clave de catálogo que lo dice en el idioma de quien lee y la fuente: el
+documento y la página, o dónde se observó si la autoridad no lo publica.
+
+- **El texto original no se toca.** Se guarda tal como llegó, con el código que lo acompañaba
+  (`message_codes`): es la evidencia del veredicto.
+- **Se interpreta al leer, no al recibir** (`authorityMessagesOf`). Un mensaje añadido hoy al
+  catálogo se muestra traducido también en los documentos de ayer.
+- **Se reconoce la frase entera o no se reconoce.** Un mensaje que dice algo más se muestra como la
+  autoridad lo escribió, con el aviso de que no tiene traducción. No hay traducción automática.
+- **Un código sin significado publicado no se interpreta.** La DGII no publica un catálogo de su
+  `codigo`, así que se muestra junto al texto y nada depende de él.
+
+Para añadir un mensaje: una entrada en `markets/<cc>/einvoicing/authority-messages.ts` con su
+fuente, su clave en `es`, `en` y `pt`, y su id en `composed-keys.json`. Las pruebas del catálogo
+exigen las tres cosas. En la web lo muestra `vx-authority-message`.
+
 ### 2.3 El registro
 
 `markets/index.ts` es la única puerta de entrada:

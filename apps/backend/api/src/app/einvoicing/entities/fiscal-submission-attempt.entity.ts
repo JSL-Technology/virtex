@@ -37,6 +37,7 @@ export enum FiscalDelivery {
 @Index('UQ_fiscal_submission_attempts_claim', ['submissionId', 'attempt', 'kind'], { unique: true })
 @Index('IDX_fiscal_submission_attempts_submission', ['organizationId', 'submissionId', 'startedAt'])
 @Index('IDX_fiscal_submission_attempts_open', ['organizationId', 'startedAt'], { where: '"finished_at" IS NULL' })
+@Check('CHK_fiscal_submission_attempts_message_codes', `jsonb_typeof("message_codes") = 'object'`)
 @Check('CHK_fiscal_submission_attempts_kind', `"kind" IN ('TRANSMIT', 'STATUS')`)
 @Check('CHK_fiscal_submission_attempts_delivery', `"delivery" IS NULL OR "delivery" IN ('NOT_DELIVERED', 'DELIVERED', 'UNKNOWN')`)
 @Check('CHK_fiscal_submission_attempts_closed', `("finished_at" IS NULL) = ("delivery" IS NULL)`)
@@ -104,6 +105,10 @@ export class FiscalSubmissionAttempt {
   /** What the authority said in this exchange, verbatim; empty where it said nothing or was not reached (QA-25). */
   @Column({ type: 'jsonb', default: () => `'[]'`, comment: 'What the authority said in this exchange, verbatim; empty where it said nothing or was not reached.' })
   messages: string[];
+
+  /** The authority's own code beside each of those messages, by the message's text, where its answer carried one. */
+  @Column({ name: 'message_codes', type: 'jsonb', default: () => `'{}'`, comment: "The authority's own code beside each of its messages, by the message's text, as its answer carried it; empty where it carried none." })
+  messageCodes: Record<string, string>;
 
   /** What this application had to say of the exchange (the authority was unreachable, a lookup failed…). */
   @Column({ type: 'jsonb', nullable: true, comment: "This application's own notice on the exchange (catalogue key and params), never the authority's words." })

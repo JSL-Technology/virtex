@@ -8,6 +8,8 @@ import { StepUpScope, StepUpService } from '../../../../core/services/step-up.se
 import { CountryService } from '../../../../core/services/country.service';
 import { signal } from '@angular/core';
 import { environment } from '../../../../../environments/environment';
+import { TranslateService } from '@ngx-translate/core';
+import { AuthorityMessageView, LocaleStore } from '@virtex/shared/ui-i18n';
 
 /**
  * The company's dealings with its authority (audit 2026-12-13): the environment, chosen through
@@ -245,6 +247,62 @@ describe('AuthorityConductCardComponent', () => {
       const text = fixture.nativeElement.textContent as string;
       expect(text).not.toContain('invoices.detail.reconcile.record_handle');
       expect(text).toContain('settings.fiscal.authority.history');
+    });
+  });
+
+  describe('the DGII\'s words for a reader who works in English', () => {
+    const NOT_DELEGATED: AuthorityMessageView = {
+      text: 'El RNC del certificado no está delegado para realizar transacciones para el RNC: 131880738',
+      code: null,
+      language: 'es',
+      messageKey: 'einvoicing.do.authority_message.certificate_not_delegated_for',
+      params: { rnc: '131880738' },
+    };
+    beforeEach(() => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', { 'einvoicing.do.authority_message.certificate_not_delegated_for': "The certificate's RNC is not delegated for RNC {{rnc}}." });
+      TestBed.inject(LocaleStore).setLanguage('en');
+      translate.use('en');
+    });
+    afterEach(() => TestBed.inject(LocaleStore).setLanguage('es'));
+
+    it('says in English why the exchange stopped, with the DGII\'s Spanish beside it, marked as such', () => {
+      create(
+        { environment: 'PRODUCTION', offered: dominican.offered },
+        { since: '2026-12-13T10:00:00Z', environment: 'PRODUCTION', certificateId: 'c-1', reason: NOT_DELEGATED.text, authorityMessages: [NOT_DELEGATED] },
+      );
+      const words = fixture.nativeElement.querySelector('.authority-alert__reason') as HTMLElement;
+      expect(words.querySelector('.vx-authority-message__text')?.textContent).toBe("The certificate's RNC is not delegated for RNC 131880738.");
+      expect(words.querySelector('q')?.textContent).toBe(NOT_DELEGATED.text);
+      expect(words.querySelector('q')?.getAttribute('lang')).toBe('es');
+    });
+
+    it('quotes nobody where the DGII refused without a word', () => {
+      create(
+        { environment: 'PRODUCTION', offered: dominican.offered },
+        { since: '2026-12-13T10:00:00Z', environment: 'PRODUCTION', certificateId: 'c-1', reason: null, authorityMessages: [] },
+      );
+      expect(fixture.nativeElement.querySelector('.authority-alert__reason')).toBeNull();
+    });
+
+    it('gives a document\'s reason and each exchange\'s words in English', () => {
+      const row = {
+        id: 's-3', invoiceId: 'i-3', posSaleId: null, posSaleReturnId: null, fiscalNumber: 'E310000000003', documentType: 'E31', status: 'SENT',
+        environment: 'PRODUCTION', lastError: null, messages: [NOT_DELEGATED.text], authorityMessages: [NOT_DELEGATED],
+        statusPolls: 2, reviewRequiredAt: '2026-12-14T10:00:00Z', sentAt: '2026-12-14T09:00:00Z',
+      } as SubmissionForReview;
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [row]);
+      expect(fixture.nativeElement.querySelector('.authority-review__reason').textContent).toBe("The certificate's RNC is not delegated for RNC 131880738.");
+
+      fixture.componentInstance.toggleHistory(row);
+      httpMock.expectOne(`${regime}/submissions/s-3/history`).flush({
+        attempts: [{ id: 'a-3', attempt: 1, kind: 'TRANSMIT', environment: 'PRODUCTION', startedAt: '2026-12-14T09:00:00Z', finishedAt: '2026-12-14T09:00:01Z', delivery: 'DELIVERED', outcome: 'REJECTED', httpStatus: 200, trackingId: null, authorizedBy: null, messages: [NOT_DELEGATED.text], authorityMessages: [NOT_DELEGATED] }],
+        transitions: [],
+      });
+      fixture.detectChanges();
+      const said = fixture.nativeElement.querySelector('.authority-said') as HTMLElement;
+      expect(said.textContent).toContain('settings.fiscal.authority.attempt_said');
+      expect(said.querySelector('.vx-authority-message__text')?.textContent).toBe("The certificate's RNC is not delegated for RNC 131880738.");
     });
   });
 

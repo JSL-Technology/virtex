@@ -1,6 +1,7 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
 import type { MarketEInvoicing } from '../contracts';
 import { needsCredentials } from '../kit/coverage';
+import { AUTHORITY_MESSAGES } from './einvoicing/authority-messages';
 
 /** Dominican Republic: whether the law requires electronic invoicing, and what the product does about it. */
 export const einvoicing: MarketEInvoicing = {
@@ -22,6 +23,8 @@ export const einvoicing: MarketEInvoicing = {
   // *Descripción Técnica Servicios DGII*: «se utilizará la versión 8 de código QR para la
   // representación impresa», for ConsultaTimbre and ConsultaTimbreFC alike (audit 2026-12-13, F-05).
   printedQrVersion: 8,
+  // The DGII answers in Spanish: what it is known to say, for a company that reads another language.
+  authorityMessages: AUTHORITY_MESSAGES,
   coverage: needsCredentials(
       'DGII e-CF',
       'tu certificado digital de la DGII',

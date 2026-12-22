@@ -389,6 +389,186 @@
     "en": "The DGII refused the company's signing credentials: {{detail}}. Check that the certificate is valid and delegated for the RNC in the Oficina Virtual; the documents will be sent once it is fixed.",
     "pt": "A DGII recusou as credenciais de assinatura da empresa: {{detail}}. Verifique se o certificado está válido e delegado para o RNC na Oficina Virtual; os comprovantes serão enviados quando for corrigido."
   },
+  "einvoicing.do.authority_message.signature_invalid": {
+    "es": "Certificado y/o firma inválida.",
+    "en": "Invalid certificate and/or signature.",
+    "pt": "Certificado e/ou assinatura inválidos."
+  },
+  "einvoicing.do.authority_message.xml_structure_invalid": {
+    "es": "Estructura del comprobante (XML) no es válida.",
+    "en": "The structure of the document (XML) is not valid.",
+    "pt": "A estrutura do comprovante (XML) não é válida."
+  },
+  "einvoicing.do.authority_message.signer_not_delegate": {
+    "es": "Firmante del comprobante fiscal electrónico no corresponde a un delegado autorizado para hacer transacciones para el RNC Emisor.",
+    "en": "The signer of the electronic tax document is not a delegate authorized to carry out transactions for the issuer's RNC.",
+    "pt": "O signatário do comprovante fiscal eletrônico não é um delegado autorizado a realizar transações para o RNC do emissor."
+  },
+  "einvoicing.do.authority_message.sequence_not_authorized": {
+    "es": "El e-NCF no está autorizado para el RNC Emisor del comprobante fiscal electrónico.",
+    "en": "The e-NCF is not authorized for the issuer's RNC on the electronic tax document.",
+    "pt": "O e-NCF não está autorizado para o RNC do emissor do comprovante fiscal eletrônico."
+  },
+  "einvoicing.do.authority_message.sequence_expired": {
+    "es": "El e-NCF autorizado se encuentra vencido a la fecha de envío del comprobante fiscal electrónico.",
+    "en": "The authorized e-NCF had expired on the date the electronic tax document was sent.",
+    "pt": "O e-NCF autorizado estava vencido na data de envio do comprovante fiscal eletrônico."
+  },
+  "einvoicing.do.authority_message.issuer_not_electronic": {
+    "es": "El RNC Emisor del comprobante no corresponde a un emisor electrónico.",
+    "en": "The issuer's RNC on the document does not belong to an electronic issuer.",
+    "pt": "O RNC do emissor do comprovante não corresponde a um emissor eletrônico."
+  },
+  "einvoicing.do.authority_message.issuer_does_not_exist": {
+    "es": "El RNC Emisor no existe.",
+    "en": "The issuer's RNC does not exist.",
+    "pt": "O RNC do emissor não existe."
+  },
+  "einvoicing.do.authority_message.issuer_inactive": {
+    "es": "El RNC Emisor no se encuentra activo.",
+    "en": "The issuer's RNC is not active.",
+    "pt": "O RNC do emissor não está ativo."
+  },
+  "einvoicing.do.authority_message.field_required": {
+    "es": "El campo {{field}} es requerido.",
+    "en": "The field {{field}} is required.",
+    "pt": "O campo {{field}} é obrigatório."
+  },
+  "einvoicing.do.authority_message.field_length_invalid": {
+    "es": "La longitud del {{field}} es inválida.",
+    "en": "The length of {{field}} is invalid.",
+    "pt": "O comprimento de {{field}} é inválido."
+  },
+  "einvoicing.do.authority_message.encf_invalid": {
+    "es": "El ENCF es inválido.",
+    "en": "The e-NCF is invalid.",
+    "pt": "O e-NCF é inválido."
+  },
+  "einvoicing.do.authority_message.token_not_delegated_for_tracking": {
+    "es": "El RNC del token no está autorizado a consultar el trackid de este e-NCF, favor verificar que se encuentre delegado por el emisor y volver a intentarlo.",
+    "en": "The RNC of the session is not authorized to look up the trackId of this e-NCF: check that the issuer has delegated it, then try again.",
+    "pt": "O RNC da sessão não está autorizado a consultar o trackId deste e-NCF: verifique se o emissor o delegou e tente novamente."
+  },
+  "einvoicing.do.authority_message.tracking_not_found": {
+    "es": "TrackId no encontrado.",
+    "en": "TrackId not found.",
+    "pt": "TrackId não encontrado."
+  },
+  "einvoicing.do.authority_message.file_invalid": {
+    "es": "Archivo no válido.",
+    "en": "Invalid file.",
+    "pt": "Arquivo inválido."
+  },
+  "einvoicing.do.authority_message.file_type_invalid": {
+    "es": "Tipo de archivo no válido, favor proveer un XML.",
+    "en": "Invalid file type: an XML file must be provided.",
+    "pt": "Tipo de arquivo inválido: deve ser fornecido um XML."
+  },
+  "einvoicing.do.authority_message.xml_schema_invalid": {
+    "es": "La estructura del archivo XML no es válido, favor proveer un XML con una estructura válida, verificar el XSD correspondiente.",
+    "en": "The structure of the XML file is not valid: an XML with a valid structure must be provided, checked against the corresponding XSD.",
+    "pt": "A estrutura do arquivo XML não é válida: deve ser fornecido um XML com estrutura válida, conferido com o XSD correspondente."
+  },
+  "einvoicing.do.authority_message.xml_schema_invalid_detail": {
+    "es": "La estructura del archivo XML no es válido, favor proveer un XML con una estructura válida, verificar el XSD correspondiente. {{detail}}",
+    "en": "The structure of the XML file is not valid: an XML with a valid structure must be provided, checked against the corresponding XSD. The DGII's schema validation reads: {{detail}}",
+    "pt": "A estrutura do arquivo XML não é válida: deve ser fornecido um XML com estrutura válida, conferido com o XSD correspondente. A validação de esquema da DGII diz: {{detail}}"
+  },
+  "einvoicing.do.authority_message.xml_signature_invalid": {
+    "es": "La firma del XML no es válida.",
+    "en": "The XML signature is not valid.",
+    "pt": "A assinatura do XML não é válida."
+  },
+  "einvoicing.do.authority_message.certificate_not_delegated_for": {
+    "es": "El RNC del certificado no está delegado para realizar transacciones para el RNC: {{rnc}}.",
+    "en": "The certificate's RNC is not delegated to carry out transactions for RNC {{rnc}}.",
+    "pt": "O RNC do certificado não está delegado para realizar transações para o RNC {{rnc}}."
+  },
+  "einvoicing.do.authority_message.certificate_not_delegated": {
+    "es": "El RNC del certificado no está delegado para realizar transacciones para el RNC.",
+    "en": "The certificate's RNC is not delegated to carry out transactions for the issuer's RNC.",
+    "pt": "O RNC do certificado não está delegado para realizar transações para o RNC do emissor."
+  },
+  "einvoicing.do.authority_message.certificate_rnc_not_delegated": {
+    "es": "El RNC {{rnc}} del certificado no está delegado para realizar transacciones.",
+    "en": "The certificate's RNC {{rnc}} is not delegated to carry out transactions.",
+    "pt": "O RNC {{rnc}} do certificado não está delegado para realizar transações."
+  },
+  "einvoicing.do.authority_message.approval_invoice_not_found": {
+    "es": "Factura no encontrada para esta Aprobación comercial.",
+    "en": "No invoice was found for this commercial approval.",
+    "pt": "Não foi encontrada uma fatura para esta aprovação comercial."
+  },
+  "einvoicing.do.authority_message.approval_not_required_for_type": {
+    "es": "Aprobación Comercial no es requerida para este tipo de e-CF.",
+    "en": "A commercial approval is not required for this type of e-CF.",
+    "pt": "A aprovação comercial não é exigida para este tipo de e-CF."
+  },
+  "einvoicing.do.authority_message.approval_not_required_for_referenced": {
+    "es": "Aprobación Comercial no es requerida para el e-CF Referenciado.",
+    "en": "A commercial approval is not required for the referenced e-CF.",
+    "pt": "A aprovação comercial não é exigida para o e-CF referenciado."
+  },
+  "einvoicing.do.authority_message.approval_no_valid_document": {
+    "es": "No se encuentra un e-CF válido para esta aprobación comercial.",
+    "en": "No valid e-CF was found for this commercial approval.",
+    "pt": "Não foi encontrado um e-CF válido para esta aprovação comercial."
+  },
+  "einvoicing.do.authority_message.approval_not_processed": {
+    "es": "No fue posible procesar la Aprobación comercial. Favor intentar nuevamente.",
+    "en": "The commercial approval could not be processed. Try again.",
+    "pt": "Não foi possível processar a aprovação comercial. Tente novamente."
+  },
+  "einvoicing.do.authority_message.document_signature_invalid": {
+    "es": "La firma del documento no es válida.",
+    "en": "The document's signature is not valid.",
+    "pt": "A assinatura do documento não é válida."
+  },
+  "einvoicing.do.authority_message.document_type_invalid": {
+    "es": "El tipo de comprobante no es válido.",
+    "en": "The document type is not valid.",
+    "pt": "O tipo de comprovante não é válido."
+  },
+  "einvoicing.do.authority_message.annulment_range_inverted": {
+    "es": "El valor del campo SecuenciaeNCFDesde es mayor al del campo SecuenciaeNCFHasta.",
+    "en": "The value of the SecuenciaeNCFDesde field is greater than that of the SecuenciaeNCFHasta field.",
+    "pt": "O valor do campo SecuenciaeNCFDesde é maior que o do campo SecuenciaeNCFHasta."
+  },
+  "einvoicing.do.authority_message.annulment_sequences_used": {
+    "es": "Las secuencias que está intentando anular han sido utilizadas.",
+    "en": "The sequences being voided have already been used.",
+    "pt": "As sequências que se tenta anular já foram utilizadas."
+  },
+  "einvoicing.do.authority_message.annulment_partial": {
+    "es": "Las secuencias fueron anuladas correctamente. Con excepción de las secuencias del detalle.",
+    "en": "The sequences were voided, except for those listed in the detail.",
+    "pt": "As sequências foram anuladas, exceto as listadas no detalhe."
+  },
+  "einvoicing.do.authority_message.annulment_line_order_invalid": {
+    "es": "El campo NoLinea no es válido, no cumple orden secuencial.",
+    "en": "The NoLinea field is not valid: it is not in sequential order.",
+    "pt": "O campo NoLinea não é válido: não segue a ordem sequencial."
+  },
+  "einvoicing.do.authority_message.annulment_failed": {
+    "es": "No fue posible anular las siguientes secuencias.",
+    "en": "The following sequences could not be voided.",
+    "pt": "Não foi possível anular as seguintes sequências."
+  },
+  "einvoicing.do.authority_message.annulment_failed_detail": {
+    "es": "No fue posible anular las siguientes secuencias: {{detail}}",
+    "en": "The following sequences could not be voided: {{detail}}",
+    "pt": "Não foi possível anular as seguintes sequências: {{detail}}"
+  },
+  "einvoicing.do.authority_message.number_not_for_rnc": {
+    "es": "Número de Comprobante Fiscal ingresado no es correcto o no corresponde a este RNC.",
+    "en": "The tax document number entered is not correct or does not belong to this RNC.",
+    "pt": "O número de comprovante fiscal informado não está correto ou não corresponde a este RNC."
+  },
+  "einvoicing.do.authority_message.document_not_found": {
+    "es": "e-CF no encontrado.",
+    "en": "e-CF not found.",
+    "pt": "e-CF não encontrado."
+  },
   "einvoicing.do.buyer_legal_name_required_for_type": {
     "es": "un comprobante tipo {{type}} requiere la razón social del comprador",
     "en": "a type {{type}} document requires the buyer's legal name",
@@ -1258,6 +1438,11 @@
     "es": "El intercambio con la autoridad está suspendido en el ambiente {{environment}}: rechazó las credenciales de la empresa. Corrige la delegación o el certificado y reanúdalo desde Configuración fiscal; el documento se enviará entonces.",
     "en": "The exchange with the authority is suspended in the {{environment}} environment: it refused the company's credentials. Fix the delegation or the certificate and resume it from Fiscal settings; the document will be sent then.",
     "pt": "O intercâmbio com a autoridade está suspenso no ambiente {{environment}}: ela recusou as credenciais da empresa. Corrija a delegação ou o certificado e retome-o nas Configurações fiscais; o documento será enviado então."
+  },
+  "einvoicing.authority_said_verbatim": {
+    "es": "«{{text}}»",
+    "en": "“{{text}}” (not translated)",
+    "pt": "“{{text}}” (sem tradução)"
   },
   "einvoicing.submission_environment_changed": {
     "es": "Este documento se envió al ambiente {{sentTo}} y la empresa está ahora en {{current}}: no se reenvía a otro ambiente. Revísalo; si debía tener efecto fiscal, emite un documento nuevo en el ambiente actual.",

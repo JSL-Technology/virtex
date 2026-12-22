@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type { FiscalRefusal } from './invoices';
+import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
 /**
  * Where a document stands with its authority. One vocabulary for every market: the Dominican e-CF
@@ -63,6 +64,8 @@ export interface FiscalSubmissionView {
   authorization: string | null;
   /** What the authority said on its latest answer, verbatim: its words, and only its (QA-25). */
   messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
   /** What this application has to say of where the document stands, one cause at a time (QA-25). */
   notice?: FiscalNoticeView | null;
   attempts: number;

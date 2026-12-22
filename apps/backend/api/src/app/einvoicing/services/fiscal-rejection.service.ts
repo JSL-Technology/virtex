@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRejectionResolution, FiscalSubmissionRejection, UnreceivedCause } from '../entities/fiscal-submission-rejection.entity';
 import { FiscalAttemptKind } from '../entities/fiscal-submission-attempt.entity';
 import { FiscalRangeService } from './fiscal-range.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
-import { knownMarket, validateTaxId } from '../../markets';
+import { AuthorityMessageView, authorityMessagesOf, knownMarket, validateTaxId } from '../../markets';
 
 export { UnreceivedCause };
 
@@ -38,7 +38,10 @@ export interface RedrawnNumber {
 }
 
 /** A rejected attempt as a screen may see it: without the signed document and the raw answer. */
-export type VisibleRejection = Omit<FiscalSubmissionRejection, 'payload' | 'response' | 'submission' | 'organization' | 'invoice' | 'posSale' | 'posSaleReturn' | 'vendorBill'>;
+export type VisibleRejection = Omit<FiscalSubmissionRejection, 'payload' | 'response' | 'submission' | 'organization' | 'invoice' | 'posSale' | 'posSaleReturn' | 'vendorBill'> & {
+  /** The authority's words on the attempt as a screen shows them, in the reader's language where known. */
+  authorityMessages: AuthorityMessageView[];
+};
 
 /**
  * What happens to a document its authority holds no valid document for (audit 2026-12-12, N-02;
@@ -129,6 +132,7 @@ export class FiscalRejectionService {
       documentKey: submission.documentKey ?? null,
       payload: submission.payload ?? null,
       messages: submission.messages ?? [],
+      messageCodes: submission.messageCodes ?? {},
       response: submission.response ?? null,
       sequenceConsumed: submission.sequenceConsumed ?? null,
       rejectedAt:
@@ -190,6 +194,7 @@ export class FiscalRejectionService {
         sealedAt: null,
         response: () => 'NULL',
         messages: [],
+        messageCodes: {},
         refusal: null,
         notice: null,
         attempts: 0,
@@ -337,11 +342,24 @@ export class FiscalRejectionService {
       .andWhere(`rejection.${camel(column)} = :id`, { id })
       .orderBy('rejection.rejectedAt', 'DESC')
       .getMany();
+    // Whose authority answered: the market of the document the attempts were of.
+    const countries = new Map<string, string>();
+    const submissionIds = [...new Set(rows.map((row) => row.submissionId))];
+    if (submissionIds.length > 0) {
+      const owners = await manager
+        .getRepository(FiscalSubmission)
+        .find({ where: { id: In(submissionIds), organizationId }, select: ['id', 'countryCode'] });
+      for (const owner of owners) countries.set(owner.id, owner.countryCode);
+    }
     return rows.map((row) => {
       const visible: Partial<FiscalSubmissionRejection> = { ...row };
       delete visible.payload;
       delete visible.response;
-      return visible as VisibleRejection;
+      delete visible.submission;
+      return {
+        ...(visible as Omit<VisibleRejection, 'authorityMessages'>),
+        authorityMessages: authorityMessagesOf(countries.get(row.submissionId), row.messages, row.messageCodes),
+      };
     });
   }
 }

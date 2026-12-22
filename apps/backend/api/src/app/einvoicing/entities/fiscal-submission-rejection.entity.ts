@@ -34,6 +34,7 @@ export enum FiscalRejectionResolution {
 @Index('IDX_fiscal_submission_rejections_submission', ['submissionId', 'rejectedAt'])
 @Index('IDX_fiscal_submission_rejections_invoice', ['invoiceId'], { where: '"invoice_id" IS NOT NULL' })
 @Index('IDX_fiscal_submission_rejections_vendor_bill', ['vendorBillId'], { where: '"vendor_bill_id" IS NOT NULL' })
+@Check('CHK_fiscal_submission_rejections_message_codes', `jsonb_typeof("message_codes") = 'object'`)
 @Check('CHK_fiscal_submission_rejections_resolution', `"resolution" IS NULL OR "resolution" IN ('REISSUED', 'ANNULLED')`)
 @Check('CHK_fiscal_submission_rejections_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id", "vendor_bill_id") = 1`)
 @Check('CHK_fiscal_submission_rejections_resolved', `("resolution" IS NULL) = ("resolved_at" IS NULL)`)
@@ -110,6 +111,10 @@ export class FiscalSubmissionRejection {
   /** The authority's messages, verbatim. */
   @Column({ type: 'jsonb', default: () => `'[]'` })
   messages: string[];
+
+  /** The authority's own code beside each of those messages, by the message's text, where its answer carried one. */
+  @Column({ name: 'message_codes', type: 'jsonb', default: () => `'{}'`, comment: "The authority's own code beside each of its messages, by the message's text, as its answer carried it; empty where it carried none." })
+  messageCodes: Record<string, string>;
 
   /** Why the regime refused to build it, for a document the authority never received. */
   @Column({ type: 'jsonb', nullable: true })

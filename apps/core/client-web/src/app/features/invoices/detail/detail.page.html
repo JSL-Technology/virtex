@@ -486,12 +486,12 @@
           </div>
         }
 
-        @if (s.messages.length) {
+        @if (authoritySaid().length) {
           <div class="authority-messages">
             <span class="detail-label">{{ 'invoices.detail.messages_from_authority' | translate: { authority: fiscalAuthority() } }}</span>
             <ul>
-              @for (message of s.messages; track $index) {
-                <li>{{ authorityMessage(message) }}</li>
+              @for (message of authoritySaid(); track $index) {
+                <li><vx-authority-message [message]="message" [authority]="fiscalAuthority()" /></li>
               }
             </ul>
           </div>
@@ -611,8 +611,8 @@
                     · {{ ('invoices.detail.rejection.cause.' + ((attempt.cause ?? 'REJECTED') | lowercase)) | translate }}
                     · {{ ('invoices.detail.rejection.resolution.' + ((attempt.resolution ?? 'OPEN') | lowercase)) | translate: { number: attempt.resolvedFiscalNumber ?? '—' } }}
                     @if (attempt.resolutionReason) { — {{ attempt.resolutionReason }} }
-                    @for (message of attempt.messages; track $index) {
-                      <div class="detail-hint">{{ authorityMessage(message) }}</div>
+                    @for (message of saidOf(attempt.authorityMessages, attempt.messages); track $index) {
+                      <div class="detail-hint"><vx-authority-message [message]="message" [authority]="fiscalAuthority()" /></div>
                     }
                   </li>
                 }
