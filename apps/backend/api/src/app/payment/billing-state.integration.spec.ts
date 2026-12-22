@@ -6,6 +6,7 @@ import { PlanChangeReason } from '../saas/plan-change';
 import { Organization } from '../organizations/entities/organization.entity';
 import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
 import { StripePaymentAdapter } from './adapters/stripe-payment.adapter';
+import { StripeOrphanedSubscriptions } from './stripe/orphaned-subscriptions';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 import type { Subscription } from '../control-plane/entities/subscription.entity';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
@@ -324,6 +325,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
       saas,
       billing,
       { emit: jest.fn(), emitAsync: jest.fn() } as never,
+      new StripeOrphanedSubscriptions(stripe as never),
     );
     const before = (await history(parentId)).length;
 

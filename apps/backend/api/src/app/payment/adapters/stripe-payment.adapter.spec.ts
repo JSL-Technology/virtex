@@ -7,6 +7,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import type Stripe from 'stripe';
 import { StripePaymentAdapter } from './stripe-payment.adapter';
 import { STRIPE_CLIENT } from '../stripe/stripe.provider';
+import { StripeOrphanedSubscriptions } from '../stripe/orphaned-subscriptions';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { SaasService } from '../../saas/saas.service';
 import { BillingStateService } from '../billing-state.service';
@@ -171,6 +172,7 @@ describe('StripePaymentAdapter', () => {
       providers: [
         StripePaymentAdapter,
         BillingStateService,
+        { provide: StripeOrphanedSubscriptions, useValue: { void: jest.fn() } },
         { provide: SubscriptionsService, useValue: subscriptions },
         { provide: STRIPE_CLIENT, useValue: stripe },
         { provide: getRepositoryToken(Organization), useValue: organizationRepository },
@@ -641,39 +643,6 @@ describe('StripePaymentAdapter', () => {
       const opened = held.get(enabled.get('org-new') as string) as HeldSubscription;
       expect(opened).toMatchObject({ externalSubscriptionId: 'sub_first', externalCustomerId: 'cus_1', status: 'active', planId: starter.id });
       expect(order).toEqual(['commit', 'invalidate:org-new']);
-    });
-  });
-
-  describe('compensating a charge whose account could not be created', () => {
-    it('cancels first and refunds second', async () => {
-      const steps: string[] = [];
-      stripe.subscriptions.cancel.mockImplementation(async () => void steps.push('cancel'));
-      stripe.invoices.list.mockResolvedValue({
-        data: [{ amount_paid: 4900, payment_intent: 'pi_1' }],
-      });
-      stripe.refunds.create.mockImplementation(async () => void steps.push('refund'));
-
-      await adapter.voidOrphanedSubscription('sub_1', 'materialisation failed');
-
-      // Stopping the recurring charge is the part that must not be missed; a refund can be issued
-      // by hand later, whereas an uncancelled subscription bills a stranger every month.
-      expect(steps).toEqual(['cancel', 'refund']);
-    });
-
-    it('never throws — it runs inside a failure path already', async () => {
-      stripe.subscriptions.cancel.mockRejectedValue(new Error('Stripe is down'));
-
-      await expect(
-        adapter.voidOrphanedSubscription('sub_1', 'materialisation failed'),
-      ).resolves.toBeUndefined();
-    });
-
-    it('does not attempt a refund when the cancellation failed', async () => {
-      stripe.subscriptions.cancel.mockRejectedValue(new Error('Stripe is down'));
-
-      await adapter.voidOrphanedSubscription('sub_1', 'reason');
-
-      expect(stripe.refunds.create).not.toHaveBeenCalled();
     });
   });
 });
