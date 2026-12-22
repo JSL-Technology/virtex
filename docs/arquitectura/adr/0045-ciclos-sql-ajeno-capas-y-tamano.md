@@ -175,7 +175,23 @@ actualizado:
   - de cada ciclo, el informe dice cuántos imports tiene cada tramo y dónde está el primero;
   - una prueba exige que la tabla de capas de [03 §3](../03-dominios-y-contextos.md) sea la de la
     configuración.
-- **Pendiente:** los pasos 2 y 3 de §6.
+- **Paso 2, hecho.** `foreign-table-sql` y `verify:table-owners`:
+  - **La línea base pasa de 1.983 a 2.374,** y solo suben claves de la regla: 391 en 161 pares de carpetas.
+    Son 306 entre contextos, 79 dentro de uno y 6 nombres que el archivo no dice, los seis de
+    `relationship-map`. Escriben 11; las demás leen.
+  - **Son 16 menos que en el borrador** (§3): estaban en código de prueba, que ya no cuenta
+    ([ADR-0046](0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md)). Otras 3 dejaron de contarse dos veces, y
+    aparecieron 3 que el borrador no veía, dos de ellas por el nombre de la entidad.
+  - **Una entidad sin el nombre de su tabla no deja medir.** Ocho lo dejaban al ORM. Repetir aquí su regla de
+    nombres ataría el catálogo a la versión del ORM, y con ella renombrar una clase ya renombraba su tabla.
+    Ahora lo escriben, con el mismo nombre: la base no cambia.
+  - **El catálogo cubre las 283 tablas y vistas** de una base recién migrada.
+  - **El lector definitivo da las mismas tablas que PostgreSQL** en las 1.269 consultas sin interpolar que su
+    analizador admite.
+  - **Límite: las relaciones declaradas por nombre** (`@ManyToOne('Organization')`). De las 72 que apuntan a
+    otra carpeta, 66 no las ve ninguna regla. Declaran la clave foránea, y ninguna consulta de producción carga
+    una sin importar también una entidad. Las listará el inventario de acoplamiento (guía 16 §11).
+- **Pendiente:** el paso 3 de §6.
 
 ## Cómo se verifica
 

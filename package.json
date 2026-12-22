@@ -87,6 +87,7 @@
     "verify:step-up-coverage": "node tools/verify/step-up-coverage.mjs",
     "verify:trust-store": "node --test tools/trust/build-ca-bundle.test.mjs",
     "trust:build-ca-bundle": "node tools/trust/build-ca-bundle.mjs",
+    "verify:table-owners": "node tools/verify/table-owners.mjs",
     "verify:supply-chain-policy": "node --test tools/supply-chain/advisory-policy.test.cjs tools/supply-chain/supply-chain-inventory.test.cjs",
     "verify:tenancy": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/cross-tenant-membership.ts",
     "verify:tenant-scope": "node tools/verify/tenant-scope-guard.mjs",

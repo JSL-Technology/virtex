@@ -12,7 +12,7 @@ import { numericTransformer, numericTransformerNotNull } from '../../common/data
  * was in another currency — all of which are ordinary, and the last of which is the difference
  * between a correct ledger and a wrong one.
  */
-@Entity()
+@Entity('vendor_payment')
 @Index('IDX_vendor_payments_bill', ['vendorBillId'])
 export class VendorPayment {
   @PrimaryGeneratedColumn('uuid')

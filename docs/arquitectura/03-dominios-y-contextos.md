@@ -70,7 +70,7 @@ Cada producto vertical sigue la misma regla ([15 §3](15-productos-verticales.md
 | Interfaz pública | De cada carpeta: su `index.ts`, su `.module.ts`, `contracts/`, `ports/` y `events/`. Solo para el código de prueba, los dobles de `*.testing.ts` o `testing/` | `PUBLIC_SURFACE` y `TESTING_SURFACE` en la configuración de la puerta ([ADR-0044 §1](adr/0044-medicion-del-verificador-de-fronteras.md)) |
 | Piezas de construcción | `common`, `shared`, `contracts`, `security`, `i18n` y `config` se importan por ruta: no tienen dueño de negocio | `BUILDING_BLOCKS` |
 | Contratos de entrada y salida | DTO propios (nunca la entidad como respuesta universal) y contratos en `contracts/` cuando otro módulo los consume | `dto/`, `contracts/` |
-| Propiedad de datos | Escribe solo en sus tablas | Registro de propiedad (fase 1) |
+| Propiedad de datos | Lee y escribe solo en sus tablas; lo de otro lo pide por su contrato | La tabla que declara su `@Entity`, con el nombre escrito, o `TABLES_WITHOUT_ENTITY`. `verify:table-owners` comprueba que cada tabla tiene una sola dueña ([02 §9](02-tenencia-y-datos.md)) |
 | Pruebas | Unitarias e integración contra PostgreSQL del propio módulo; verificador vivo si toca dinero, impuestos o aislamiento. Producción no importa nunca su apoyo ([ADR-0046](adr/0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md)) | `*.spec.ts`; su apoyo, en `*.testing.ts` o `testing/`; `tools/verify/` |
 | Eventos de dominio | Los que publica, con nombre y carga mínima en `contracts/business-events` | ADR-0009 |
 
@@ -152,7 +152,7 @@ que hoy le pide `common/money.ts`.
 
 | Prohibición | Control |
 |---|---|
-| Modificar las tablas internas de otro módulo | `foreign-entity-registration` (registrar en `forFeature` una entidad ajena) y `cross-module-transaction` (entregar la transacción a código de otro contexto, sea un servicio o una función). **Falta**: `foreign-table-sql`, el SQL sobre tablas ajenas (ADR-0039 §3) |
+| Modificar las tablas internas de otro módulo, o leerlas | `foreign-entity-registration` (registrar en `forFeature` una entidad ajena), `cross-module-transaction` (entregar la transacción a código de otro contexto, sea un servicio o una función) y `foreign-table-sql` (nombrar la tabla de otra carpeta en una consulta, [ADR-0045 §3](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)) |
 | Dependencias circulares | Entre contextos, `module-cycle`. Entre carpetas, `folder-cycle`: todo par A ↔ B y, dentro de un contexto, también los ciclos de tres o más ([ADR-0045 §1](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)). Y `forward-ref`, el ciclo que un módulo de Nest ya reconoce |
 | Depender de una capa superior de la plataforma | `platform-layer` (§3) |
 | Importar lógica interna de otro dominio | `private-import` (importar fuera de la superficie pública) y `forbidden-dependency` (arista no permitida). Entre carpetas del mismo contexto, `folder-private-import` y `folder-forbidden-dependency` |
@@ -178,7 +178,8 @@ cambiara, porque ahora ve deuda que ya existía ([ADR-0044](adr/0044-medicion-de
 Qué fue de cada entrada está en `tools/verify/module-boundaries.rekeys/`.
 
 **Las reglas nuevas del [ADR-0045](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md) también cuentan deuda que ya
-existía.** Con las dos primeras, `folder-cycle` y `platform-layer`, son 1.983.
+existía.** Con las dos primeras, `folder-cycle` y `platform-layer`, son 1.983. Con la tercera,
+`foreign-table-sql`, 2.374: 391 accesos a la tabla de otra carpeta, 11 de ellos para escribirla.
 
 **Las metas no cambian con la medida.** Ver más deuda no es un motivo para pedir menos. Ningún ciclo, sea de
 contextos o de carpetas, pasa de la fase 1:
@@ -194,7 +195,8 @@ contextos o de carpetas, pasa de la fase 1:
 | `folder-private-import` y `folder-forbidden-dependency` | 28 (+12 en pruebas) | **0** en cada frente al terminarlo (ADR-0039 §4) | 0 |
 | `folder-cycle` | 90 | **0** | 0 |
 | `platform-layer` | 9 (+3 en pruebas) | **0** | 0 |
-| **Total** | **1.983** | **≤ 400** | **0 en código de producción** |
+| `foreign-table-sql` | 391 (11 escriben) | ≤ 100, y ninguna escribe | 0 |
+| **Total** | **2.374** | **≤ 400** | **0 en código de producción** |
 
 Los pares con más deuda, por donde empezar. El detalle por contexto y carpeta, con archivo y línea, lo da
 `npm run verify:boundaries -- --report`:
@@ -205,6 +207,7 @@ Los pares con más deuda, por donde empezar. El detalle por contexto y carpeta, 
 | Dependencia prohibida | fiscal → ventas (36), lectura → ledger (27), control-plane → monetizacion (26), plataforma → identidad (18), lectura → ventas (17), control-plane → identidad (16) |
 | Import del interior | identidad → plataforma (50), ledger → identidad (38), fiscal → ventas (36), ledger → plataforma (33), ventas → identidad (31), ventas → fiscal (31) |
 | Registro de entidad ajena | lectura → ventas (6), lectura → identidad (4), consolidacion → identidad (3), fiscal → identidad (3) |
+| Tabla ajena | colaboracion → identidad (40), activos-fijos → ledger (23), lectura → ledger (21), compras → identidad (16), fiscal → ventas (15), ledger → identidad (14); entre carpetas del mismo contexto, ventas (22), ledger (19) e identidad (16) |
 | Ciclos entre contextos | `identidad` con `plataforma`, `control-plane`, `monetizacion`, `ledger` y `fiscal`; `ledger` con `plataforma`, `fiscal` y `activos-fijos`; `fiscal` ↔ `ventas`; `control-plane` ↔ `monetizacion`; `colaboracion` ↔ `plataforma` |
 | Ciclos entre carpetas | Dentro de `plataforma` (31), `identidad` (20) y `ledger` (11); 24 pares cruzan de contexto |
 | Capas de la plataforma | `common` → `shared` (2), `security`, `currencies` y `markets`; `config` y `security` → `shared`; `contracts` y `shared` → `markets` |

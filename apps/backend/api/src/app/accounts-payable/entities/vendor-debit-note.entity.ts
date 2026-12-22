@@ -17,7 +17,7 @@ export enum VendorDebitNoteStatus {
   VOIDED = 'VOIDED',
 }
 
-@Entity()
+@Entity('vendor_debit_note')
 @Index('UQ_vendor_debit_note_org_number', ['organizationId', 'number'], { unique: true })
 @Index('IDX_vendor_debit_note_bill', ['vendorBillId'])
 @Index('IDX_vendor_debit_note_org_date', ['organizationId', 'date'])

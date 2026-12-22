@@ -63,6 +63,13 @@ export function unwrap(expression) {
   return node;
 }
 
+/** El nombre de un decorador: `Entity` en `@Entity('x')`. */
+export function decoratorName({ expression }) {
+  const called = ts.isCallExpression(expression) ? expression.expression : expression;
+  if (ts.isPropertyAccessExpression(called)) return called.name.text;
+  return ts.isIdentifier(called) ? called.text : null;
+}
+
 /** Nombre local → especificador del módulo que lo trae. */
 export function importedNames(sourceFile) {
   const names = new Map();
@@ -77,6 +84,17 @@ export function importedNames(sourceFile) {
     if (!namedBindings) continue;
     if (ts.isNamespaceImport(namedBindings)) names.set(namedBindings.name.text, specifier);
     else for (const element of namedBindings.elements) names.set(element.name.text, specifier);
+  }
+  return names;
+}
+
+/** Nombre local → el que tiene en su módulo, de lo que se importa con otro (`import { a as b }`). */
+export function originalNames(sourceFile) {
+  const names = new Map();
+  for (const { importClause } of sourceFile.statements.filter(ts.isImportDeclaration)) {
+    const bindings = importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const { name, propertyName } of bindings.elements) if (propertyName) names.set(name.text, propertyName.text);
   }
   return names;
 }
@@ -129,6 +147,70 @@ export function declarationOf(identifier) {
     if (found) return found;
   }
   return null;
+}
+
+/** La propiedad `name` de la clase que encierra a `node`: un campo o un parámetro del constructor con modificador. */
+export function memberOf(node, name) {
+  let owner = node.parent;
+  while (owner && !ts.isClassLike(owner)) owner = owner.parent;
+  for (const member of owner?.members ?? []) {
+    if (ts.isPropertyDeclaration(member) && member.name.text === name) return member;
+    if (!ts.isConstructorDeclaration(member)) continue;
+    const parameter = member.parameters.find((p) => ts.isParameterPropertyDeclaration(p, member) && ts.isIdentifier(p.name) && p.name.text === name);
+    if (parameter) return parameter;
+  }
+  return null;
+}
+
+/** La interfaz o el alias que el archivo declara con ese nombre, o `null` si el tipo viene de otro. */
+export function typeDeclarationOf(identifier) {
+  const isIt = (s) => (ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)) && s.name.text === identifier.text;
+  for (let scope = identifier.parent; scope; scope = scope.parent) {
+    const found = scope.statements?.find(isIt);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** El tipo de la propiedad `name` de un tipo que el archivo escribe: `{ … }`, o una interfaz o un alias suyos. */
+export function propertyType(type, name) {
+  if (type && ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName)) {
+    const declaration = typeDeclarationOf(type.typeName);
+    return declaration && (ts.isInterfaceDeclaration(declaration) ? typeOfMember(declaration, name) : propertyType(declaration.type, name));
+  }
+  return type && ts.isTypeLiteralNode(type) ? typeOfMember(type, name) : undefined;
+}
+
+const typeOfMember = ({ members }, name) => members.find((m) => ts.isPropertySignature(m) && m.name.text === name)?.type;
+
+/**
+ * El tipo que declara un nombre: el de su variable o su parámetro, o el de su propiedad si se desestructura.
+ * `binding` es el elemento de `declaration` que lo declara (`bindingOf`).
+ */
+export function annotationOf(declaration, binding) {
+  if (!ts.isBindingElement(binding)) return declaration.type;
+  return propertyType(declaration.type, (binding.propertyName ?? binding.name).text);
+}
+
+/** La propiedad de una clase del archivo a la que se refiere un acceso: `this.x`, o `Clase.x` si es estática. */
+export function propertyOf(access) {
+  const owner = unwrap(access.expression);
+  if (owner.kind === ts.SyntaxKind.ThisKeyword) return memberOf(access, access.name.text);
+  const declaration = ts.isIdentifier(owner) ? declarationOf(owner) : null;
+  if (!declaration || !ts.isClassLike(declaration)) return null;
+  return declaration.members.find((m) => ts.isPropertyDeclaration(m) && m.name.text === access.name.text) ?? null;
+}
+
+/** El tipo con el que el archivo declara un nombre o una propiedad (`x`, `this.x`, `x.y`), o `undefined` si no lo dice. */
+export function declaredTypeOf(expression) {
+  const node = unwrap(expression);
+  if (ts.isIdentifier(node)) {
+    const declaration = declarationOf(node);
+    if (!declaration || !(ts.isVariableDeclaration(declaration) || ts.isParameter(declaration))) return undefined;
+    return annotationOf(declaration, bindingOf(declaration.name, node.text));
+  }
+  if (!ts.isPropertyAccessExpression(node)) return undefined;
+  return propertyOf(node)?.type ?? propertyType(declaredTypeOf(node.expression), node.name.text);
 }
 
 /** Tipos que envuelven a otro sin cambiar de quién es: el que importa es su primer argumento. */

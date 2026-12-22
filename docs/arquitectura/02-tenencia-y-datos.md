@@ -422,12 +422,16 @@ se añaden a su lista y quedan probadas igual.
 
 ## 9. Propiedad y separación lógica de los datos
 
-- Cada tabla tiene **un** contexto dueño, derivado de su entidad y de la carpeta que la declara
-  ([ADR-0039](adr/0039-reglas-de-frontera-revisadas.md) §3). Fase 1:
-  un registro de propiedad generado (como la clasificación de tenencia) y una regla de
-  `verify:boundaries` que rechace `INSERT`, `UPDATE` o `DELETE` por SQL crudo sobre tablas de otro
-  dominio.
-- Los demás dominios leen por el contrato del dueño o por un modelo de lectura que el dueño publica.
+- **Cada tabla tiene una sola dueña:** la carpeta cuya entidad la declara, y con ella su contexto
+  ([ADR-0045 §3](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)). Las que ninguna entidad declara están en
+  `TABLES_WITHOUT_ENTITY` con su dueña y su motivo.
+- **La entidad escribe el nombre de su tabla** (`@Entity('invoices')`). Si lo deduce el ORM, renombrar la
+  clase cambia la tabla. `verify:boundaries` no mide si falta uno.
+- **La base confirma el catálogo.** `verify:table-owners` lo compara en CI con una base recién migrada: ni una
+  tabla sin dueña, ni una entidad sin tabla.
+- Los demás dominios leen por el contrato del dueño o por un modelo de lectura que el dueño publica. Nombrar
+  la tabla de otra carpeta, para leerla o escribirla, es `foreign-table-sql` en `verify:boundaries`, con
+  trinquete y metas por fase ([03 §5](03-dominios-y-contextos.md)).
 - Esquemas de PostgreSQL por dominio (`finance`, `inventory`…) cuando se prepare la primera
   extracción: es un `ALTER TABLE … SET SCHEMA` mecánico una vez que nadie escribe en tablas ajenas.
 

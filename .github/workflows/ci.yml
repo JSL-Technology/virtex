@@ -294,6 +294,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run check:schema-drift
 
+      # Cada tabla de la base recién migrada tiene una sola dueña, y ninguna entidad declara una
+      # que no existe (ADR-0045 §3). `verify:boundaries` mide con ese catálogo qué consultas nombran
+      # la tabla de otra carpeta: una tabla que faltara saldría de la medición sin que nadie lo viera.
+      - name: npm run verify:table-owners
+        if: ${{ !cancelled() }}
+        run: npm run verify:table-owners
+
       # Proves no service reads a tenant table without a tenant filter. Application-level isolation
       # is a `WHERE` clause that must be remembered, and the audit that added this found the one
       # place it had been forgotten (a `manufacturing` list that returned every tenant's orders).

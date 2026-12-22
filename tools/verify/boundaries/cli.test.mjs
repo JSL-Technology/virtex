@@ -5,7 +5,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SNAPSHOT_FORMAT, parseArgs, run } from './cli.mjs';
 import { EXTRACTOR } from './extract.mjs';
-import { exampleConfig, tree, writeTree } from './test-support.mjs';
+import { entity, exampleConfig, tree, writeTree } from './test-support.mjs';
 
 const FILES = {
   'a/x.ts': "import { S } from '../b/services/s';",
@@ -88,6 +88,15 @@ test('producción que importa código de prueba falla sin medir: contaría como 
   const r = exec(t, { files, baseline: { counts: { [KEY]: 1 } } });
   assert.equal(r.code, 1);
   assert.match(r.err, /a\/y\.ts:1 {2}producción importa a\/testing\/clock/);
+  assert.equal(r.out, '');
+});
+
+test('una tabla con dos dueñas falla sin medir: no se sabría a quién se le lee', (t) => {
+  const files = { ...FILES, 'a/one.entity.ts': entity('One', 'shared'), 'b/other.entity.ts': entity('Other', 'shared') };
+  const r = exec(t, { files, baseline: { counts: { [KEY]: 1 } } });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /no tienen una sola dueña/);
+  assert.match(r.err, /shared la declaran dos carpetas: a\/one\.entity\.ts y b\/other\.entity\.ts/);
   assert.equal(r.out, '');
 });
 

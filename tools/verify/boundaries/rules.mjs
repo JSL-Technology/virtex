@@ -9,6 +9,7 @@
  */
 import { longCyclesOf, pairsOf } from './graph.mjs';
 import { compile } from './model.mjs';
+import { shortName, tableOwners } from './owners.mjs';
 import { folderOf } from './source.mjs';
 
 /**
@@ -44,7 +45,17 @@ export const RULES = {
   FOLDER_CYCLE: 'folder-cycle',
   /** Una carpeta de la plataforma que importa otra que su capa no permite (ADR-0045 §2). */
   PLATFORM_LAYER: 'platform-layer',
+  /**
+   * Leer o escribir por su nombre una tabla de otra carpeta (ADR-0045 §3). Es una dependencia que ningún import
+   * dice: el dueño cambia una columna, todo compila y la consulta falla en ejecución. El par es de carpetas.
+   */
+  FOREIGN_TABLE_SQL: 'foreign-table-sql',
 };
+
+/** El destino de una tabla cuyo nombre no dice el archivo. */
+const UNREADABLE_TABLE = '(tabla interpolada)';
+/** El origen de un archivo que no está en ninguna carpeta. */
+const ROOT = '(raíz)';
 
 /** La clave del baseline: `regla|origen|destino`. El par es la granularidad: mueve una y se ve. */
 export const keyOf = (v) => `${v.rule}|${v.from}|${v.to}`;
@@ -97,6 +108,11 @@ export const EDGE_RULES = {
     if (edge.toFolder === edge.fromFolder) return 'same-folder';
     return allowed.includes(edge.toFolder) ? 'allowed' : null;
   },
+  [RULES.FOREIGN_TABLE_SQL]: (m, edge) => {
+    if (edge.fromFolder === m.schemaFolder) return 'schema-folder';
+    // Una tabla ilegible no tiene carpeta, y un archivo de la raíz tampoco: no por eso son la misma.
+    return edge.toFolder !== null && edge.toFolder === edge.fromFolder ? 'same-folder' : null;
+  },
 };
 
 /** Las que se aplican a cada import. Son las únicas que cuentan las pruebas, en su clave `:spec`. */
@@ -112,7 +128,7 @@ const ON_IMPORTS = [
 export const whyAllowed = (m, rule, edge) => (edge.fromTest && !ON_IMPORTS.includes(rule) ? 'test-code' : EDGE_RULES[rule](m, edge));
 
 /** Las reglas de carpeta usan el par de carpetas; las de grupo, el par de grupos. */
-const FOLDER_PAIR = new Set([RULES.FOLDER_FORBIDDEN_DEPENDENCY, RULES.FOLDER_PRIVATE_IMPORT, RULES.PLATFORM_LAYER]);
+const FOLDER_PAIR = new Set([RULES.FOLDER_FORBIDDEN_DEPENDENCY, RULES.FOLDER_PRIVATE_IMPORT, RULES.FOREIGN_TABLE_SQL, RULES.PLATFORM_LAYER]);
 
 /** Identidad de una instancia: no depende del modelo, así que sirve para comparar dos modelos. */
 const instanceId = (rule, file, line, spec) => `${rule}|${file}|${line}|${spec}`;
@@ -149,6 +165,7 @@ const insideGroups = (graph, groupOf) =>
  * - `fromFolder`, `toFolder` y `target`, la arista tal como está en el árbol, sea cual sea el grupo
  *   (`null` donde no la hay, como en un ciclo o en la clase de un `forwardRef`);
  * - `file`, `line` y `spec`;
+ * - `table` y `receiver`, solo en el SQL ajeno: la tabla (`null` si no se puede leer) y quién recibe su nombre;
  * - `edges`, solo en un ciclo: cada tramo, con cuántos imports lo forman y dónde está el primero. Un ciclo se
  *   rompe por el tramo que se pueda quitar, y eso no lo dice su nombre.
  */
@@ -168,7 +185,7 @@ export function analyze(facts, model) {
     if (!edge || whyAllowed(m, rule, edge) !== null) return;
     const { fromFolder, toFolder, target } = edge;
     const pair = FOLDER_PAIR.has(rule)
-      ? { from: fromFolder, to: toFolder }
+      ? { from: fromFolder ?? ROOT, to: toFolder ?? UNREADABLE_TABLE }
       : { from: m.groupOf(fromFolder), to: m.groupOf(toFolder) };
     push(edge.fromTest ? `${rule}:spec` : rule, { ...pair, fromFolder, toFolder, target, ...at });
   };
@@ -206,6 +223,16 @@ export function analyze(facts, model) {
   // ── Transacción compartida entre grupos ───────────────────────────────────────────────────────
   for (const { file, line, receiver, argument, target } of facts.handoffs) {
     check(RULES.CROSS_MODULE_TRANSACTION, edgeTo(file, target), { file, line, spec: `${receiver}(…, ${argument})` });
+  }
+
+  // ── Tablas ajenas nombradas en una consulta ───────────────────────────────────────────────────
+  const owners = tableOwners(facts, m.tablesWithoutEntity);
+  for (const { file, line, action, table, expression, receiver } of facts.tableNames) {
+    const owner = owners.get(table);
+    if (table && !owner) continue; // una CTE, una vista del sistema: `verify:table-owners` dice que no falta ninguna
+    const edge = { fromFolder: folderOf(file, facts.folders), toFolder: owner?.folder ?? null, target: owner?.file ?? null, fromTest: m.isTest(file) };
+    const spec = `${table ? shortName(table) : expression} (${action})`;
+    check(RULES.FOREIGN_TABLE_SQL, edge, { file, line, spec, table, ...(receiver ? { receiver } : {}) });
   }
 
   // ── forwardRef en módulos ─────────────────────────────────────────────────────────────────────

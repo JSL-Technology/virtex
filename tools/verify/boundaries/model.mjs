@@ -6,9 +6,10 @@
  * modelos distintos se pueden comparar y explicar instancia por instancia.
  */
 import { closingCyclesOf, graphOfTable } from './graph.mjs';
+import { fullName } from './owners.mjs';
 
 /** Versión de la forma del modelo. Sube si cambia el significado de un campo. */
-export const MODEL_FORMAT = 4;
+export const MODEL_FORMAT = 5;
 
 /**
  * - `groupOfFolder`: carpeta → grupo. Las reglas de grupo comparan grupos: hoy, contextos (ADR-0039 §1).
@@ -20,6 +21,9 @@ export const MODEL_FORMAT = 4;
  * - `testFiles`: fuentes de las expresiones de los archivos que son código de prueba.
  * - `folderBoundaries`: fronteras entre carpetas (`strict`, `notImportedBy`).
  * - `platformDependencies`: carpeta de la plataforma → las de la plataforma de las que puede depender.
+ * - `schemaFolder`: la que crea el esquema, y nombra las tablas de todos.
+ * - `tablesWithoutEntity`: tabla (`esquema.tabla`) → su dueña, de las que ninguna entidad declara.
+ * - `tableNameReceivers`: las funciones y las propiedades que reciben el nombre de una tabla.
  */
 export function modelFromConfig(config) {
   return {
@@ -36,6 +40,9 @@ export function modelFromConfig(config) {
     testFiles: config.TEST_FILES.map((re) => re.source),
     folderBoundaries: structuredClone(config.FOLDER_BOUNDARIES),
     platformDependencies: structuredClone(config.PLATFORM_DEPENDENCIES),
+    schemaFolder: config.SCHEMA_FOLDER,
+    tablesWithoutEntity: Object.fromEntries(config.TABLES_WITHOUT_ENTITY.flatMap(({ owner, tables }) => tables.map((table) => [fullName(table), owner]))),
+    tableNameReceivers: structuredClone(config.TABLE_NAME_RECEIVERS),
   };
 }
 
@@ -61,6 +68,10 @@ export function compile(model) {
     isTest,
     /** Lo mismo para la ruta de un import, que no lleva extensión y puede ser el índice de una carpeta. */
     isTestModule: (target) => isTest(`${target}.ts`) || isTest(`${target}/index.ts`),
+    schemaFolder: model.schemaFolder,
+    tablesWithoutEntity: model.tablesWithoutEntity,
+    listedOwner: (table) => own(model.tablesWithoutEntity, table),
+    receivers: model.tableNameReceivers,
   };
 }
 
@@ -80,6 +91,8 @@ export function configProblems(config, { folders, files }) {
     ...layerProblems(config.CONTEXT_OF_FOLDER, config.PLATFORM_CONTEXT, config.PLATFORM_DEPENDENCIES),
     ...surfaceProblems(config.BUILDING_BLOCKS, folders, files),
     ...named('FOLDER_BOUNDARIES nombra carpetas que no existen', missing(boundaryFolders(config.FOLDER_BOUNDARIES), folders)),
+    ...named('SCHEMA_FOLDER nombra una carpeta que no existe', missing([config.SCHEMA_FOLDER], folders)),
+    ...tableProblems(config.TABLES_WITHOUT_ENTITY, folders),
   ];
 }
 
@@ -96,6 +109,16 @@ function mapProblems(name, map, folders) {
   return [
     ...named(`Carpetas sin entrada en ${name}`, missing(folders, Object.keys(map))),
     ...named(`Entradas de ${name} sin carpeta`, missing(Object.keys(map), folders)),
+  ];
+}
+
+/** Las tablas sin entidad tienen una dueña que existe, un motivo y una sola entrada (ADR-0045 §3). */
+function tableProblems(groups, folders) {
+  const tables = groups.flatMap((group) => group.tables.map(fullName));
+  return [
+    ...named('TABLES_WITHOUT_ENTITY nombra dueñas que no son carpetas', missing(groups.map((group) => group.owner), folders)),
+    ...named('TABLES_WITHOUT_ENTITY no dice el motivo de', groups.filter((group) => !group.reason?.trim()).flatMap((group) => group.tables)),
+    ...named('TABLES_WITHOUT_ENTITY repite', [...new Set(tables.filter((table, i) => tables.indexOf(table) !== i))]),
   ];
 }
 

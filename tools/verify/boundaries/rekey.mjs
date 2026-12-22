@@ -22,6 +22,7 @@
  * error, no una entrada.
  */
 import { compile } from './model.mjs';
+import { receiverId } from './receivers.mjs';
 import { EDGE_RULES, RULES, keyOf, whyAllowed } from './rules.mjs';
 
 /**
@@ -68,6 +69,18 @@ function matchIds(violations, regrouped) {
 }
 
 /**
+ * Lo mismo para una tabla ajena: además de la arista, el modelo dice de quién es una tabla que ninguna entidad
+ * declara y qué funciones reciben su nombre. Dentro de una de esas funciones el nombre lo da quien la llama.
+ */
+function whyNotTable(m, v, edge) {
+  const allowed = whyAllowed(m, RULES.FOREIGN_TABLE_SQL, edge);
+  if (allowed !== null) return allowed;
+  if (v.receiver) return m.receivers.some((receiver) => receiverId(receiver) === v.receiver) ? null : 'undeclared-receiver';
+  if (!v.table) return m.receivers.some(({ module }) => v.file === `${module}.ts`) ? 'declared-receiver' : null;
+  return edge.toFolder ? null : 'unowned-table';
+}
+
+/**
  * Por qué `v` (una violación de la otra medición) no es una violación con `model`, o `null` si lo
  * es: entonces la diferencia no la explica el modelo.
  */
@@ -82,6 +95,8 @@ export function whyNot(model, v) {
   }
   if (rule === RULES.FORWARD_REF) return m.isTest(v.file) ? 'test-code' : m.groupOf(v.fromFolder) ? null : 'unmapped';
   const edge = { fromFolder: v.fromFolder, toFolder: v.toFolder, target: v.target, fromTest: m.isTest(v.file) };
+  // Una tabla con entidad (`target`) es de la misma carpeta en los dos modelos; una de la lista, de la que diga cada uno.
+  if (rule === RULES.FOREIGN_TABLE_SQL) return whyNotTable(m, v, v.target ? edge : { ...edge, toFolder: m.listedOwner(v.table) ?? null });
   if (rule !== RULES.PRIVATE_IMPORT && rule !== RULES.FOLDER_PRIVATE_IMPORT) return whyAllowed(m, rule, edge);
   const between = EDGE_RULES[RULES.PRIVATE_IMPORT](m, edge);
   const within = EDGE_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge);

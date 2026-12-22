@@ -231,8 +231,9 @@ export class BranchesService {
   }
 
   /**
-   * Warehouses belong to supply chain; this asks the table rather than importing its entity, which
-   * the module boundary forbids. Tenant-scoped explicitly as well as by row-level security.
+   * Warehouses belong to supply chain, and reading their table depends on it: `verify:boundaries`
+   * counts it (`foreign-table-sql`, ADR-0045 §3) until supply chain answers through a contract.
+   * Tenant-scoped explicitly as well as by row-level security.
    */
   private async assertWarehouseOfBranch(
     manager: EntityManager,

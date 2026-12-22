@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { EXTRACTOR, extractFacts } from './extract.mjs';
 import { compile, configProblems, modelFromConfig } from './model.mjs';
+import { ownershipProblems } from './owners.mjs';
 import { citesAdr, compare, countByKey, countByRule, planUpdate, sum } from './ratchet.mjs';
 import { canonical, correspond } from './rekey.mjs';
 import { locate, reportLines } from './report.mjs';
@@ -15,7 +16,7 @@ import { listSourceFiles, readSources, topLevelFolders, treeFingerprint } from '
 export const GENERATED_FROM = 'tools/verify/module-boundaries.mjs';
 
 /** Formato de las instantáneas de `--json`. */
-export const SNAPSHOT_FORMAT = 'virtex.boundaries.snapshot/4';
+export const SNAPSHOT_FORMAT = 'virtex.boundaries.snapshot/5';
 
 /** Carpeta de las correspondencias publicadas, junto al baseline. */
 export const REKEYS_DIR = 'module-boundaries.rekeys';
@@ -41,11 +42,11 @@ export function parseArgs(argv) {
 }
 
 /**
- * Mide el árbol: el modelo, las violaciones y la huella. Si la configuración no describe el árbol, un archivo
- * no se puede leer entero o producción importa código de prueba, devuelve solo `refused`: una medición que se
- * quedaría corta no se compara ni se guarda (ADR-0044 §2, ADR-0046).
+ * El árbol leído: `{ model, facts, tree }`. Si la configuración no lo describe, un archivo no se puede leer entero,
+ * producción importa código de prueba o una tabla tiene dos dueñas, devuelve solo `refused`: lo que se midiera con
+ * él se quedaría corto (ADR-0044 §2, ADR-0045 §3, ADR-0046).
  */
-export function measure({ appRoot, config }) {
+export function readTree({ appRoot, config }) {
   const folders = topLevelFolders(appRoot);
   const files = listSourceFiles(appRoot);
   const problems = configProblems(config, { folders, files });
@@ -57,8 +58,19 @@ export function measure({ appRoot, config }) {
     const unreadable = facts.unreadable.map(({ file, line, message }) => `${file}:${line}  ${message}`);
     return { refused: { why: 'Hay código que el verificador no puede medir', problems: unreadable } };
   }
-  return { model, tree: treeFingerprint(sources), violations: analyze(facts, model) };
+  const ownership = ownershipProblems(facts, model.tablesWithoutEntity);
+  if (ownership.length) return { refused: { why: 'Hay tablas que no tienen una sola dueña', problems: ownership } };
+  return { model, facts, tree: treeFingerprint(sources) };
 }
+
+/** Mide el árbol: el modelo, la huella y las violaciones, o `refused` si no se puede leer. */
+export function measure(where) {
+  const { refused, model, facts, tree } = readTree(where);
+  return refused ? { refused } : { model, tree, violations: analyze(facts, model) };
+}
+
+/** Por qué se rechaza una medición, en líneas. */
+export const refusalLines = ({ why, problems }) => [`\n✗ ${why}, así que no se mide:`, ...problems.map((problem) => `   ${problem}`)];
 
 /** La instantánea de una medición: suficiente para compararla con otra del mismo árbol. */
 export function snapshotOf(measurement) {
@@ -197,9 +209,7 @@ export function run({
   const args = parseArgs(argv);
   const measurement = measure({ appRoot, config });
   if (measurement.refused) {
-    const { why, problems } = measurement.refused;
-    err(`\n✗ ${why}, así que no se mide:`);
-    for (const problem of problems) err(`   ${problem}`);
+    refusalLines(measurement.refused).forEach((line) => err(line));
     return 1;
   }
   const { violations, model } = measurement;

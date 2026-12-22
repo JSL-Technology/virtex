@@ -411,6 +411,74 @@ export const TEST_FILES = [/\.spec\.ts$/, /\.testing\.ts$/, /(^|\/)testing\//];
 export const TESTING_SURFACE = [/^[^/]+\/([^/]+\.testing(\.ts)?$|testing(\/|$))/];
 
 /**
+ * La carpeta que crea y siembra el esquema: las migraciones y las semillas nombran las tablas de todos, porque ese
+ * es su oficio (ADR-0045 §3).
+ */
+export const SCHEMA_FOLDER = 'database';
+
+/**
+ * Las tablas y las vistas que ninguna entidad declara: de quién son y por qué no la tienen (ADR-0045 §3). Las demás
+ * son de la carpeta que las declara con `@Entity`, `@ViewEntity` o `@JoinTable`.
+ *
+ * `npm run verify:table-owners` compara el catálogo con una base recién migrada: aquí no falta ni sobra ninguna.
+ * `requires` es la extensión de PostgreSQL sin la que su migración no la crea.
+ */
+export const TABLES_WITHOUT_ENTITY = [
+  {
+    owner: 'ai',
+    reason: 'El contrato de lectura del motor de IA: vistas que él lee desde Python y que nadie escribe.',
+    tables: [
+      'ai_src_customer_payments', 'ai_src_customer_receipts', 'ai_src_daily_demand', 'ai_src_daily_prices',
+      'ai_src_document_changes', 'ai_src_invoice_lines', 'ai_src_issued_invoices', 'ai_src_lead_times',
+      'ai_src_organizations', 'ai_src_payroll_outflows', 'ai_src_pos_sales', 'ai_src_posted_bills',
+      'ai_src_price_changes', 'ai_src_products', 'ai_src_purchase_order_lines', 'ai_src_purchase_orders',
+      'ai_src_stock_daily_net', 'ai_src_stock_movements', 'ai_src_stock_on_hand', 'ai_src_vendor_settlements',
+      'ai_src_warehouses',
+    ],
+  },
+  {
+    owner: 'ai',
+    reason: 'Los vectores de las fotos de producto, que `ai/embeddings` lee y escribe por SQL donde la base los admite.',
+    tables: ['product_embeddings'],
+    requires: 'vector',
+  },
+  {
+    owner: 'compliance',
+    reason: 'Los años que cada país obliga a conservar un registro fiscal. La lee el disparador que impide borrarlo.',
+    tables: ['fiscal_retention_policies'],
+  },
+  {
+    owner: 'taxes',
+    reason: 'Vienen del esquema inicial y ningún código las usa.',
+    tables: ['tax_categories', 'tax_configurations', 'tax_rules'],
+  },
+  {
+    owner: 'database',
+    reason: 'El registro de TypeORM: qué migraciones ha aplicado y qué vistas conoce.',
+    tables: ['migrations', 'typeorm_metadata'],
+  },
+];
+
+/** Las entidades cuya tabla no crea ninguna migración: un fallo conocido, con quién lo resuelve. */
+export const ENTITIES_WITHOUT_TABLE = {
+  sales_cube_view: '`GET /bi/sales` falla siempre (IA-B05, auditoría del 2026-11-07). La resuelve el frente de lectura (guía 16 §4.13).',
+};
+
+/**
+ * Las funciones que reciben el nombre de una tabla y arman el SQL con él (ADR-0045 §3). Quien las llama nombra la
+ * tabla igual que si escribiera la consulta, así que cuentan sus llamadas y no el SQL que arman.
+ *
+ * Una función nueva aparece en `(tabla interpolada)` hasta que se declara aquí. Se declara por el argumento que
+ * recibe el nombre, o por la propiedad del objeto que lo lleva.
+ */
+export const TABLE_NAME_RECEIVERS = [
+  { module: 'shared/tenancy/tenant-ownership', function: 'assertTenantOwns', argument: 1 },
+  { module: 'common/database/dependents', function: 'assertNotInUse', argument: 1 },
+  { module: 'common/database/dependents', function: 'discoverReferences', argument: 1 },
+  { module: 'common/database/dependents', property: 'table' },
+];
+
+/**
  * Fronteras entre **carpetas** (ADR-0039 §4): la transición hasta que cada contexto sea una librería Nx.
  *
  * Dos carpetas del mismo contexto se importan por dentro sin que las reglas de grupo lo cuenten. Esta

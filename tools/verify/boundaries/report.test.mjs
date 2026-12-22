@@ -83,6 +83,14 @@ test('una regla de carpetas se lista bajo sus contextos, y un ciclo entre contex
   assert.match(text, /═══ forward-ref \(1\) ═══\n\n {2}beta -> AModule {2}\(1\)\n {4}b {2}\(1\)\n {6}b\/b\.module\.ts:9 {2}AModule/);
 });
 
+test('una tabla que no se puede leer se lista bajo el contexto del que la nombra, y sin carpeta, por la raíz', () => {
+  const unreadable = { from: 'a', to: '(tabla interpolada)', toFolder: null, spec: '${table} (lee)' };
+  const root = { from: '(raíz)', to: 'b', fromFolder: null, file: 'main.ts', spec: 'invoices (lee)' };
+  const text = reportLines([edge('foreign-table-sql', 'a', 'b', 3, unreadable), edge('foreign-table-sql', 'a', 'b', 4, root)], CONTEXT).join('\n');
+  assert.match(text, /\n {2}\(raíz\) -> beta {2}\(1\)\n {4}b {2}\(1\)\n {6}main\.ts:4 {2}invoices \(lee\)/);
+  assert.match(text, /\n {2}alpha -> \(tabla interpolada\) {2}\(1\)\n {4}a {2}\(1\)\n {6}a\/x\.ts:3 {2}\$\{table\} \(lee\)/);
+});
+
 test('de un ciclo se lista cada tramo, y los de un mismo contexto no se recortan', () => {
   const inside = Array.from({ length: 13 }, (_, i) => cycle('folder-cycle', `b <-> b${i}`, ['b', `b${i}`, 58], [`b${i}`, 'b', 1]));
   const folders = Object.fromEntries(inside.map((v) => [v.edges[1].from, 'beta']));

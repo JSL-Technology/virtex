@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { run } from './cli.mjs';
 import { correspond, whyNot } from './rekey.mjs';
 import { analyze } from './rules.mjs';
-import { exampleConfig, exampleModel, factsOf, tree } from './test-support.mjs';
+import { entity, exampleConfig, exampleModel, factsOf, tree } from './test-support.mjs';
 
 const FILES = {
   // alpha → beta, permitido; interior de beta: private-import.
@@ -133,6 +133,43 @@ test('una capa que deja de permitir una carpeta la empieza a medir, con el motiv
   const result = correspond(measure(facts, layered(['p'])), measure(facts, layered([])));
   assertBalanced(result);
   assert.deepEqual(result.newlyMeasured.map((e) => [e.key, e.why]), [['platform-layer|q|p', 'allowed']]);
+});
+
+/** Por qué empieza a medirse, o deja de hacerlo, cada tabla ajena al pasar de un modelo al otro. */
+function tablesBetween(t, files, before, after) {
+  const measured = (model) => measure(factsOf(t, files, model), model);
+  const result = correspond(measured(before), measured(after));
+  assertBalanced(result);
+  assert.deepEqual(result.unexplained, []);
+  return { added: result.newlyMeasured.map((e) => [e.key, e.why]), removed: result.noLongerMeasured.map((e) => [e.key, e.why]), byOldKey: result.byOldKey };
+}
+
+test('una tabla sin entidad cambia de dueña, la gana o la pierde', (t) => {
+  const files = { 'a/q.ts': "const q = 'SELECT 1 FROM legacy';", 'b/x.ts': '', 'c/x.ts': '' };
+  const owned = (owner) => exampleModel({ tablesWithoutEntity: owner ? { 'public.legacy': owner } : {} });
+  assert.deepEqual(tablesBetween(t, files, owned('b'), owned('c')).byOldKey['foreign-table-sql|a|b'].to, { 'foreign-table-sql|a|c': 1 });
+  assert.deepEqual(tablesBetween(t, files, owned(null), owned('b')).added, [['foreign-table-sql|a|b', 'unowned-table']]);
+  assert.deepEqual(tablesBetween(t, files, owned('b'), owned('a')).removed, [['foreign-table-sql|a|b', 'same-folder']]);
+});
+
+test('declarar una función que recibe un nombre cuenta sus llamadas en vez de su consulta', (t) => {
+  const files = {
+    'b/invoice.entity.ts': entity('Invoice', 'invoices'),
+    'c/owns.ts': 'export const owns = (table: string) => query(`SELECT 1 FROM ${table}`);',
+    'a/x.ts': "import { owns } from '../c/owns';\nowns('invoices');",
+  };
+  const undeclared = exampleModel();
+  const declared = exampleModel({ tableNameReceivers: [{ module: 'c/owns', function: 'owns', argument: 0 }] });
+  const { added, removed } = tablesBetween(t, files, undeclared, declared);
+  assert.deepEqual(added, [['foreign-table-sql|a|b', 'undeclared-receiver']]);
+  assert.deepEqual(removed, [['foreign-table-sql|c|(tabla interpolada)', 'declared-receiver']]);
+  assert.deepEqual(tablesBetween(t, files, declared, undeclared).added, [['foreign-table-sql|c|(tabla interpolada)', 'declared-receiver']]);
+});
+
+test('la carpeta del esquema y el código de prueba dejan de contar sus consultas', (t) => {
+  const files = { 'b/invoice.entity.ts': entity('Invoice', 'invoices'), 'a/q.ts': "const q = 'SELECT 1 FROM invoices';" };
+  assert.deepEqual(tablesBetween(t, files, exampleModel(), exampleModel({ schemaFolder: 'a' })).removed, [['foreign-table-sql|a|b', 'schema-folder']]);
+  assert.deepEqual(tablesBetween(t, files, exampleModel(), exampleModel({ testFiles: ['^a/q'] })).removed, [['foreign-table-sql|a|b', 'test-code']]);
 });
 
 test('folder-private-import pasa a private-import cuando las carpetas dejan de compartir grupo', (t) => {

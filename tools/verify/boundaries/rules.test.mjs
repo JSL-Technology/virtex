@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from './model.mjs';
-import { EDGE_RULES, RULES, analyze } from './rules.mjs';
-import { exampleModel, factsOf, keysOf, violationsOf } from './test-support.mjs';
+import { EDGE_RULES, RULES, analyze, whyAllowed } from './rules.mjs';
+import { entity, exampleModel, factsOf, keysOf, violationsOf } from './test-support.mjs';
 
 /** Un archivo de `a` por cada ruta, y las que quedan como interior de `b`. */
 const interiorOf = (t, paths, importer) => {
@@ -319,4 +319,68 @@ test('la identidad de una instancia no depende del modelo', (t) => {
   const privateOf = (list) => list.find((v) => v.rule === RULES.PRIVATE_IMPORT);
   assert.equal(privateOf(asGroups).id, privateOf(regrouped).id);
   assert.notEqual(`${privateOf(asGroups).from}`, `${privateOf(regrouped).from}`);
+});
+
+// ── Tablas ajenas nombradas en una consulta ──────────────────────────────────────────────────────
+
+const TABLES = {
+  'a/own.entity.ts': entity('Own', 'own_rows'),
+  'b/invoice.entity.ts': entity('Invoice', 'invoices'),
+  'b2/catalog.entity.ts': entity('CatalogProduct', 'products', 'control_plane'),
+  'c/product.entity.ts': entity('Product', 'products'),
+};
+/** Las tablas ajenas que nombran unos archivos, como `origen → destino: qué`. */
+const foreignTables = (t, files, model) =>
+  violationsOf(t, { ...TABLES, ...files }, model)
+    .filter((v) => v.rule === 'foreign-table-sql')
+    .map((v) => `${v.from} → ${v.to}: ${v.spec}`);
+
+test('una consulta sobre la tabla de otra carpeta es foreign-table-sql, comparta o no su contexto', (t) => {
+  assert.deepEqual(foreignTables(t, { 'a/q.ts': "const q = 'SELECT 1 FROM invoices JOIN own_rows ON true';" }), ['a → b: invoices (lee)']);
+  assert.deepEqual(foreignTables(t, { 'b2/q.ts': "const q = 'UPDATE invoices SET x = 1';" }), ['b2 → b: invoices (escribe)']);
+  const [violation] = violationsOf(t, { ...TABLES, 'a/q.ts': "\nconst q = 'SELECT 1 FROM invoices';" });
+  assert.deepEqual(violation, {
+    id: 'foreign-table-sql|a/q.ts|2|invoices (lee)',
+    rule: 'foreign-table-sql',
+    from: 'a',
+    to: 'b',
+    fromFolder: 'a',
+    toFolder: 'b',
+    target: 'b/invoice.entity.ts',
+    file: 'a/q.ts',
+    line: 2,
+    spec: 'invoices (lee)',
+    table: 'public.invoices',
+  });
+});
+
+test('dos tablas con el mismo nombre se distinguen por su esquema', (t) => {
+  assert.deepEqual(foreignTables(t, { 'a/q.ts': "const q = 'SELECT 1 FROM products p JOIN control_plane.products c ON true';" }), [
+    'a → c: products (lee)',
+    'a → b2: control_plane.products (lee)',
+  ]);
+});
+
+test('la tabla que ninguna entidad declara es de quien dice la lista; un nombre que nadie declara no cuenta', (t) => {
+  const model = exampleModel({ tablesWithoutEntity: { 'public.legacy': 'b' } });
+  const files = { 'a/q.ts': "const q = 'SELECT 1 FROM legacy JOIN pg_catalog.pg_class c ON true';", 'b/q.ts': "const q = 'SELECT 1 FROM legacy';" };
+  assert.deepEqual(foreignTables(t, files, model), ['a → b: legacy (lee)']);
+  assert.deepEqual(foreignTables(t, files), []);
+});
+
+test('un nombre que no se puede leer cuenta, sea de quien sea, y un archivo sin carpeta sale de la raíz', (t) => {
+  assert.deepEqual(foreignTables(t, { 'a/q.ts': 'const q = `SELECT 1 FROM ${table}`;' }), ['a → (tabla interpolada): ${table} (lee)']);
+  assert.deepEqual(foreignTables(t, { 'app.ts': "const q = 'SELECT 1 FROM invoices';" }), ['(raíz) → b: invoices (lee)']);
+  assert.deepEqual(foreignTables(t, { 'app.ts': 'const q = `SELECT 1 FROM ${table}`;' }), ['(raíz) → (tabla interpolada): ${table} (lee)']);
+});
+
+test('no cuentan las pruebas ni la carpeta que crea el esquema', (t) => {
+  const query = "const q = `DELETE FROM invoices; DELETE FROM ${table}`;";
+  assert.deepEqual(foreignTables(t, { 'a/q.spec.ts': query, 'a/testing/q.ts': query, 'p/migrations/q.ts': query }), []);
+  const m = compile(exampleModel());
+  const edge = (fromFolder, fromTest = false) => ({ fromFolder, toFolder: 'b', target: null, fromTest });
+  assert.equal(whyAllowed(m, RULES.FOREIGN_TABLE_SQL, edge('p')), 'schema-folder');
+  assert.equal(whyAllowed(m, RULES.FOREIGN_TABLE_SQL, edge('b')), 'same-folder');
+  assert.equal(whyAllowed(m, RULES.FOREIGN_TABLE_SQL, edge('a', true)), 'test-code');
+  assert.equal(whyAllowed(m, RULES.FOREIGN_TABLE_SQL, edge('a')), null);
 });

@@ -1,7 +1,7 @@
 
 import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
 
-@Entity()
+@Entity('unit_of_measure')
 export class UnitOfMeasure {
   @PrimaryGeneratedColumn('uuid')
   id: string;

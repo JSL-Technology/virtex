@@ -28,8 +28,10 @@ eventos (ADR-0009).
 
 ## Estado en el código
 
-`verify:boundaries` (la deuda heredada, bajo trinquete: [03 §5](../03-dominios-y-contextos.md)), contratos en `contracts/`. Falta el
-registro de propiedad de tablas y la detección de escrituras por SQL crudo en tablas ajenas.
+`verify:boundaries` (la deuda heredada, bajo trinquete: [03 §5](../03-dominios-y-contextos.md)), contratos en `contracts/`. Desde el
+2026-12-22, también el registro de propiedad de tablas (`verify:table-owners`) y la detección de consultas que
+nombran la tabla de otra carpeta, para leerla o escribirla (`foreign-table-sql`,
+[ADR-0045 §3](0045-ciclos-sql-ajeno-capas-y-tamano.md)).
 
 ## Cómo se verifica
 

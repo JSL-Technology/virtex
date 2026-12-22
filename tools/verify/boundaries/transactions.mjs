@@ -11,7 +11,7 @@
  * transacción.
  */
 import ts from 'typescript';
-import { bindingOf, declarationOf, importedNames, namedTypes, unwrap } from './syntax.mjs';
+import { annotationOf, bindingOf, declarationOf, importedNames, namedTypes, unwrap } from './syntax.mjs';
 
 const TRANSACTION_TYPES = new Set(['EntityManager', 'QueryRunner']);
 
@@ -42,8 +42,8 @@ const BOUND_REPOSITORY = new Set(['getRepository', 'getTreeRepository', 'withRep
 /** Operadores que eligen uno de sus dos lados. */
 const CHOICES = new Set([ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.AmpersandAmpersandToken]);
 
-const GLOBAL = { global: true, name: null };
-const transaction = (name) => ({ global: false, name });
+const GLOBAL = { global: true, name: null, isRepository: false };
+const transaction = (name) => ({ global: false, name, isRepository: false });
 const byConvention = (name) => (TRANSACTION_NAMES.has(name) ? transaction(name) : null);
 
 /** Entre dos opciones, la transacción pesa más que el gestor global: si una la entrega, se entrega. */
@@ -68,14 +68,6 @@ function isTransactionParameter(declaration) {
   );
 }
 
-/** El tipo que declara un nombre: el de su variable o parámetro, o el de su propiedad si se desestructura. */
-function annotationOf(declaration, binding) {
-  if (!ts.isBindingElement(binding)) return declaration.type;
-  if (!declaration.type || !ts.isTypeLiteralNode(declaration.type)) return undefined;
-  const property = (binding.propertyName ?? binding.name).text;
-  return declaration.type.members.find((m) => ts.isPropertySignature(m) && m.name.text === property)?.type;
-}
-
 function ofName(identifier, seen) {
   const { text: name } = identifier;
   const declaration = declarationOf(identifier);
@@ -94,7 +86,7 @@ function ofName(identifier, seen) {
     ? ofProperty(declaration.initializer, (binding.propertyName ?? binding.name).text, seen)
     : transactionOf(declaration.initializer, seen);
   if (!value) return byConvention(name);
-  return value.global ? value : transaction(name);
+  return value.global ? value : { ...value, name };
 }
 
 /**
@@ -106,7 +98,7 @@ function ofProperty(owner, property, seen) {
   if (!TRANSACTION_NAMES.has(property)) return null;
   const holder = unwrap(owner);
   const held = transactionOf(holder, seen);
-  if (held) return held;
+  if (held) return { ...held, isRepository: false };
   if (startsAtThis(holder)) return GLOBAL;
   if (ts.isIdentifier(holder)) {
     const declaration = declarationOf(holder);
@@ -119,7 +111,8 @@ function ofProperty(owner, property, seen) {
 
 /**
  * Lo que vale una expresión como gestor: `{ global: false, name }` si es la transacción del llamador,
- * `{ global: true }` si es el gestor global, o `null` si no es un gestor.
+ * `{ global: true }` si es el gestor global, o `null` si no es un gestor. `isRepository` dice que no es el
+ * gestor, sino un repositorio atado a él.
  */
 export function transactionOf(expression, seen = new Set()) {
   const node = unwrap(expression);
@@ -132,9 +125,18 @@ export function transactionOf(expression, seen = new Set()) {
   if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
     const { expression: owner, name: method } = node.expression;
     if (method.text === 'createQueryRunner') return transaction('queryRunner');
-    if (BOUND_REPOSITORY.has(method.text)) return transactionOf(owner, seen);
+    if (BOUND_REPOSITORY.has(method.text)) {
+      const manager = transactionOf(owner, seen);
+      return manager && { ...manager, isRepository: true };
+    }
   }
   return null;
+}
+
+/** Si una expresión es un gestor o un `QueryRunner`, propio o global, y no un repositorio suyo. */
+export function isManager(expression) {
+  const held = transactionOf(expression);
+  return held !== null && !held.isRepository;
 }
 
 /**

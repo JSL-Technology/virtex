@@ -92,7 +92,8 @@ function totals(violations, groupOfFolder) {
 function details(violations, groupOfFolder) {
   const contextsOf = (v) => {
     if (v.edges) return nodesOf(v, groupOfFolder).contexts.sort().join(' <-> ');
-    return v.fromFolder && v.toFolder ? `${groupOfFolder[v.fromFolder]} -> ${groupOfFolder[v.toFolder]}` : `${v.from} -> ${v.to}`;
+    // Un extremo sin carpeta (la clase de un `forwardRef`, una tabla que no se puede leer) se llama por su nombre.
+    return `${groupOfFolder[v.fromFolder] ?? v.from} -> ${groupOfFolder[v.toFolder] ?? v.to}`;
   };
   // Cada ciclo es su propio grupo, así que se listan todos.
   const foldersOf = (v) => (v.edges ? v.spec : [v.fromFolder, v.toFolder].filter(Boolean).join(' -> '));

@@ -1,23 +1,28 @@
 /**
  * Los hechos del árbol, sin interpretar la frontera: qué importa cada archivo, qué entidades declara,
- * cuáles registra con `forFeature`, a quién entrega su transacción y qué `forwardRef` usa.
+ * cuáles registra con `forFeature`, a quién entrega su transacción, qué `forwardRef` usa y qué tablas nombra.
  *
  * Las reglas (`rules.mjs`) los interpretan con un modelo (qué carpeta es de qué grupo, qué grupo puede
  * depender de cuál). Separar los hechos del modelo permite medir el mismo árbol con dos modelos y
- * comparar el resultado instancia por instancia. Del modelo, el lector solo necesita saber qué archivos son
- * código de prueba: ninguno declara una entidad de la aplicación, y producción no puede importarlos.
+ * comparar el resultado instancia por instancia. Del modelo, el lector solo necesita dos cosas:
+ *
+ * - qué archivos son código de prueba: ninguno declara una entidad ni una tabla de la aplicación, sus consultas
+ *   no son de ella y producción no puede importarlos;
+ * - qué funciones reciben el nombre de una tabla: sus llamadas la nombran.
  *
  * Los lee el compilador de TypeScript (`syntax.mjs`), no expresiones regulares: un decorador con
  * paréntesis anidados, un `/*` dentro de una cadena o un texto que cita un import no cambian lo que
  * hay en el árbol (ADR-0044 §2).
  */
 import ts from 'typescript';
-import { declarationOf, importedNames, lineOf, namedTypes, parseSources, unwrap } from './syntax.mjs';
+import { declarationOf, decoratorName, importedNames, lineOf, memberOf, namedTypes, parseSources, unwrap } from './syntax.mjs';
+import { missingReceivers } from './receivers.mjs';
 import { folderOf, resolveSpecifier } from './source.mjs';
+import { readTables, resolveNames } from './tables.mjs';
 import { handedOver } from './transactions.mjs';
 
 /** Identifica el lector en las instantáneas: dos mediciones con lectores distintos no se mezclan. */
-export const EXTRACTOR = 'typescript-1';
+export const EXTRACTOR = 'typescript-2';
 
 const ENTITY_DECORATORS = new Set(['ChildEntity', 'Entity', 'ViewEntity']);
 
@@ -33,13 +38,6 @@ function specifierOf(node) {
     if (loads) [literal] = args;
   }
   return literal && ts.isStringLiteralLike(literal) && literal.text.startsWith('.') ? literal : null;
-}
-
-/** El nombre de un decorador: `Entity` en `@Entity('x')`. */
-function decoratorName({ expression }) {
-  const called = ts.isCallExpression(expression) ? expression.expression : expression;
-  if (ts.isPropertyAccessExpression(called)) return called.name.text;
-  return ts.isIdentifier(called) ? called.text : null;
 }
 
 /** El último nombre de un identificador o de un acceso (`Entity`, `entities.Entity`), o `null`. */
@@ -58,19 +56,6 @@ function moduleOfDeclaration({ type, initializer }, imports) {
   if (type) return namedTypes(type, imports).find((t) => t.specifier)?.specifier ?? null;
   const value = initializer && unwrap(initializer);
   return value && ts.isNewExpression(value) && ts.isIdentifier(value.expression) ? (imports.get(value.expression.text) ?? null) : null;
-}
-
-/** La propiedad `name` de la clase que encierra a `node`: un campo o un parámetro del constructor con modificador. */
-function memberOf(node, name) {
-  let owner = node.parent;
-  while (owner && !ts.isClassLike(owner)) owner = owner.parent;
-  for (const member of owner?.members ?? []) {
-    if (ts.isPropertyDeclaration(member) && member.name.text === name) return member;
-    if (!ts.isConstructorDeclaration(member)) continue;
-    const parameter = member.parameters.find((p) => ts.isParameterPropertyDeclaration(p, member) && ts.isIdentifier(p.name) && p.name.text === name);
-    if (parameter) return parameter;
-  }
-  return null;
 }
 
 /**
@@ -107,14 +92,23 @@ function forwardedClass(call) {
  * @returns `imports` `{file,line,specifier,target}` (`target` es `null` si sale de la aplicación);
  *   `entities` `{file,className}`; `registrations` `{file,line,className,entityFile}`; `handoffs`
  *   `{file,line,receiver,argument,target}`: a quién se entrega la transacción y qué archivo lo declara;
- *   `forwardRefs` `{file,line,target}`; y `unreadable` `{file,line,message}`: lo que no se puede leer, o se
- *   contaría como prueba sin serlo, y dejaría la medición corta.
+ *   `forwardRefs` `{file,line,target}`; `tables` `{file,line,className,table}` y `tableNames`
+ *   `{file,line,action,table,expression,receiver}`, las que declara y las que nombra producción (`tables.mjs`); y
+ *   `unreadable` `{file,line,message}`: lo que no se puede leer, o se contaría como prueba sin serlo, y dejaría la
+ *   medición corta.
  */
 export function extractFacts(sources, folders, m) {
   const { files, unreadable } = parseSources(sources);
-  const facts = { folders, imports: [], entities: [], registrations: [], handoffs: [], forwardRefs: [], unreadable };
+  const facts = { folders, imports: [], entities: [], registrations: [], handoffs: [], forwardRefs: [], tables: [], tableNames: [], unreadable };
+  unreadable.push(...missingReceivers(m.receivers, files));
 
   for (const [file, sourceFile] of files) {
+    if (!m.isTest(file)) {
+      const { tables, names, unreadable: unnamed } = readTables(file, sourceFile, m.receivers);
+      facts.tables.push(...tables);
+      facts.tableNames.push(...names);
+      unreadable.push(...unnamed);
+    }
     const imports = importedNames(sourceFile);
     const targetOf = (specifier) => (specifier?.startsWith('.') ? resolveSpecifier(file, specifier) : null);
     const cannotRead = (node, message) => unreadable.push({ file, line: lineOf(node), message });
@@ -154,6 +148,7 @@ export function extractFacts(sources, folders, m) {
     unreadable.push({ file, line, message: `producción importa ${target}, que es código de prueba (TEST_FILES)` });
   }
   const production = facts.entities.filter((entity) => !m.isTest(entity.file));
+  facts.tableNames = resolveNames(facts.tableNames, { entities: production, tables: facts.tables }, unreadable);
   facts.registrations = facts.registrations.map(({ target, ...registration }) => ({
     ...registration,
     entityFile: entityFileOf({ target, ...registration }, production, folders, unreadable),

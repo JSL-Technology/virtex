@@ -7,8 +7,9 @@
  *
  * Antes de medir, dos cosas. Que la configuración describe el árbol: los dos mapas de carpetas son exactos, los
  * grafos de destino no tienen ciclos y las piezas de construcción existen. Y que todo el código se puede leer:
- * un archivo con un error de sintaxis, un `forFeature` sin la lista escrita en la llamada o un archivo de
- * producción que importa código de prueba mediría de menos sin avisar. Después, diez familias de violación.
+ * un archivo con un error de sintaxis, un `forFeature` sin la lista escrita en la llamada, una entidad que no
+ * escribe el nombre de su tabla o un archivo de producción que importa código de prueba mediría de menos sin
+ * avisar. Y una tabla con dos dueñas, a quién se le lee. Después, once familias de violación.
  *
  * Seis se miden entre **contextos** (`CONTEXT_OF_FOLDER`):
  *
@@ -25,7 +26,7 @@
  * 6. `forward-ref` — `forwardRef` en un `@Module`. No resuelve el ciclo; lo esconde del compilador
  *    dejándolo intacto en el grafo de despliegue.
  *
- * Y cuatro, entre **carpetas**, aunque sean del mismo contexto:
+ * Y cinco, entre **carpetas**, aunque sean del mismo contexto:
  *
  * 7. `folder-private-import` — import del interior de una carpeta `strict` (`FOLDER_BOUNDARIES`) desde otra del
  *    mismo contexto, o del interior de otra desde una `strict`.
@@ -36,6 +37,11 @@
  *    una clave con su recorrido, y el detalle dice cuántos imports tiene cada tramo: por ahí se corta.
  * 10. `platform-layer` — una carpeta de la plataforma que importa otra que su capa no permite
  *    (`PLATFORM_DEPENDENCIES`).
+ * 11. `foreign-table-sql` — nombrar la tabla de otra carpeta, para leerla o escribirla, en un texto SQL, en un
+ *    constructor de consultas, al pedir un repositorio o en la llamada a una función que recibe el nombre
+ *    (`TABLE_NAME_RECEIVERS`). Es la misma dependencia que importar su entidad, sin que el compilador la vea.
+ *    Un nombre que el archivo no dice cuenta como `(tabla interpolada)`. No cuentan las pruebas ni la carpeta
+ *    que crea el esquema (`SCHEMA_FOLDER`).
  *
  * ## Cómo falla (el trinquete)
  *
@@ -81,8 +87,13 @@
  * - `source.mjs`: qué archivos se miden, en qué orden, y la huella del árbol;
  * - `syntax.mjs`: el árbol de sintaxis de cada archivo, leído con el compilador de TypeScript, y sus nombres;
  * - `transactions.mjs`: qué argumento entrega la transacción del llamador;
+ * - `texts.mjs`: los textos de un archivo, enteros aunque estén escritos en trozos;
+ * - `sql.mjs`: qué tablas nombra un texto y cuáles escribe;
+ * - `receivers.mjs`: las funciones que reciben el nombre de una tabla y arman el SQL;
+ * - `tables.mjs`: qué tablas declara cada archivo y cuáles nombra, por cualquiera de esas vías;
  * - `extract.mjs`: los hechos de cada archivo (imports, entidades, `forFeature`, transacciones
- *   entregadas, `forwardRef`), sin interpretar la frontera;
+ *   entregadas, `forwardRef`, tablas), sin interpretar la frontera;
+ * - `owners.mjs`: de quién es cada tabla. Lo usa también `verify:table-owners`, que lo compara con la base;
  * - `graph.mjs`: los ciclos de un grafo, sea de contextos, de carpetas o de capas;
  * - `model.mjs`: la configuración convertida en un modelo de datos, y lo que se rechaza de ella;
  * - `rules.mjs`: las reglas, que interpretan los hechos con el modelo;

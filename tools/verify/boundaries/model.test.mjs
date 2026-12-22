@@ -16,7 +16,21 @@ test('el modelo lleva la configuración como datos', () => {
   assert.deepEqual(model.testingSurface, TESTING.map((re) => re.source));
   assert.deepEqual(model.testFiles, TEST_FILES.map((re) => re.source));
   assert.deepEqual(model.platformDependencies, config.PLATFORM_DEPENDENCIES);
+  assert.equal(model.schemaFolder, 'p');
   assert.deepEqual(JSON.parse(JSON.stringify(model)), model);
+});
+
+test('el modelo lleva la dueña de cada tabla sin entidad y las funciones que reciben un nombre', () => {
+  const receivers = [{ module: 'p/ownership', function: 'assertOwns', argument: 1 }];
+  const listed = [
+    { owner: 'a', reason: 'x', tables: ['uno', 'control_plane.dos'] },
+    { owner: 'b', reason: 'x', tables: ['tres'], requires: 'vector' },
+  ];
+  const model = modelFromConfig(exampleConfig({ TABLES_WITHOUT_ENTITY: listed, TABLE_NAME_RECEIVERS: receivers }));
+  assert.deepEqual(model.tablesWithoutEntity, { 'public.uno': 'a', 'control_plane.dos': 'a', 'public.tres': 'b' });
+  assert.deepEqual(model.tableNameReceivers, receivers);
+  assert.equal(compile(model).listedOwner('public.tres'), 'b');
+  assert.equal(compile(model).listedOwner('constructor'), undefined);
 });
 
 test('es código de prueba un .spec.ts, un .testing.ts y lo que hay en una carpeta testing, y nada más', () => {
@@ -102,5 +116,19 @@ test('las piezas de construcción, sus excepciones y las fronteras por carpeta e
     'BUILDING_BLOCKS.except nombra rutas fuera de esas carpetas: a/x',
     'BUILDING_BLOCKS.except nombra rutas que no existen: p/se-fue',
     'FOLDER_BOUNDARIES nombra carpetas que no existen: w, z',
+  ]);
+});
+
+test('la carpeta del esquema existe, y cada tabla sin entidad tiene una dueña, un motivo y una entrada', () => {
+  assert.deepEqual(configProblems(exampleConfig({ SCHEMA_FOLDER: 'database' }), TREE), ['SCHEMA_FOLDER nombra una carpeta que no existe: database']);
+  const listed = [
+    { owner: 'a', reason: 'x', tables: ['uno', 'dos'] },
+    { owner: 'z', reason: 'x', tables: ['tres'] },
+    { owner: 'b', reason: ' ', tables: ['cuatro', 'public.uno'] },
+  ];
+  assert.deepEqual(configProblems(exampleConfig({ TABLES_WITHOUT_ENTITY: listed }), TREE), [
+    'TABLES_WITHOUT_ENTITY nombra dueñas que no son carpetas: z',
+    'TABLES_WITHOUT_ENTITY no dice el motivo de: cuatro, public.uno',
+    'TABLES_WITHOUT_ENTITY repite: public.uno',
   ]);
 });

@@ -45,6 +45,9 @@ export function exampleConfig(overrides = {}) {
     FOLDER_BOUNDARIES: {},
     PLATFORM_CONTEXT: 'base',
     PLATFORM_DEPENDENCIES: { p: [] },
+    SCHEMA_FOLDER: 'p',
+    TABLES_WITHOUT_ENTITY: [],
+    TABLE_NAME_RECEIVERS: [],
     ...overrides,
   };
 }
@@ -65,9 +68,16 @@ export function exampleModel(overrides = {}) {
     testFiles: TEST_FILES.map((re) => re.source),
     folderBoundaries: {},
     platformDependencies: { p: [] },
+    schemaFolder: 'p',
+    tablesWithoutEntity: {},
+    tableNameReceivers: [],
     ...overrides,
   };
 }
+
+/** Una entidad de ejemplo: `entity('Invoice', 'invoices')`. */
+export const entity = (className, table, schema) =>
+  `import { Entity } from 'typeorm';\n@Entity({ name: '${table}'${schema ? `, schema: '${schema}'` : ''} })\nexport class ${className} {}`;
 
 /** Los hechos de un árbol de ejemplo. */
 export function factsOf(t, files, model = exampleModel()) {

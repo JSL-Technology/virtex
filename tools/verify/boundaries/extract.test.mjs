@@ -107,7 +107,7 @@ test('ve una entidad con cualquier decorador delante, detrás o con paréntesis 
 
 test('cada entidad de forFeature apunta al archivo que la declara', () => {
   const { registrations, unreadable } = facts({
-    'b/bee.entity.ts': '@Entity() export class Bee {}',
+    'b/bee.entity.ts': "@Entity('bees') export class Bee {}",
     'a/a.module.ts': [
       '@Module({',
       '  imports: [',
@@ -129,7 +129,7 @@ test('cada entidad de forFeature apunta al archivo que la declara', () => {
 });
 
 test('si dos carpetas tienen una entidad con el mismo nombre, decide el import', () => {
-  const twins = { 'b/line.ts': '@Entity() export class Line {}', 'c/line.ts': '@Entity() export class Line {}' };
+  const twins = { 'b/line.ts': "@Entity('b_lines') export class Line {}", 'c/line.ts': "@Entity('c_lines') export class Line {}" };
   const module = (from) => `import { Line } from '${from}';\nTypeOrmModule.forFeature([Line]);`;
   const imported = facts({ ...twins, 'a/a.module.ts': module('../c/line'), 'b/b.module.ts': module('./line') });
   assert.deepEqual(imported.registrations.map((r) => r.entityFile), ['c/line.ts', 'b/line.ts']);

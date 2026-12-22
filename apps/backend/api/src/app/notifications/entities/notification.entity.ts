@@ -16,7 +16,7 @@ import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn, In
  * leaves the system immediately and cannot be re-rendered, and rows created before this existed
  * have nothing else. Reading prefers the keys and falls back to the text.
  */
-@Entity()
+@Entity('notification')
 @Index('IDX_notification_user_org_created', ['userId', 'organizationId', 'createdAt'])
 export class Notification {
   @PrimaryGeneratedColumn('uuid')

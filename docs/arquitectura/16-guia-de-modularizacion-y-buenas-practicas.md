@@ -930,7 +930,9 @@ puerto. `reconciliation` concilia contra ese movimiento y contra el mayor por co
 - `datasheets`, `relationship-map`, `dashboard` y `overview` leen con SQL directo tablas como `invoices`,
   `journal_entry_lines`, `customers`, `products`, `budgets` u `organization_settings`;
 - `relationship-map` usa el `DataSource` global y los metadatos de TypeORM: no importa módulos, pero está
-  acoplado al esquema de todos.
+  acoplado al esquema de todos;
+- `bi` lee `sales_cube_view`, una vista que una migración borró y ninguna volvió a crear: `GET /bi/sales` falla
+  siempre (IA-B05 de la [auditoría de noviembre](../auditorias/2026-11-07-auditoria-madurez-construccion-produccion/modulos/bi-dashboard-overview-reports.md)).
 
 Esto contradice la regla declarada: "Reportes no lee las tablas transaccionales de nadie".
 
@@ -956,8 +958,9 @@ Más evidencia:
 - `dashboard` y `overview` se fusionan; `bi` y `analytical-reporting` se fusionan.
 - El mapa de relaciones consume un contrato de "vínculos entre documentos" que publica cada dominio.
 
-**Criterio de salida.** Ningún módulo de informes registra entidades ajenas ni consulta tablas ajenas, y una
-regla nueva en CI lo detecta (§4.15).
+**Criterio de salida.** Ningún módulo de informes registra entidades ajenas ni consulta tablas ajenas. Lo mide
+`foreign-table-sql` desde el 2026-12-22 (§4.15). `sales_cube_view` se crea o desaparece con su endpoint, y sale de
+`ENTITIES_WITHOUT_TABLE`.
 
 ### 4.14 Servicios y páginas demasiado grandes
 
@@ -1054,6 +1057,9 @@ carpetas, capas de la plataforma, SQL sobre tablas ajenas y tamaño de archivo.
 - El problema 4. `folder-cycle` cuenta 90 ciclos: los 42 pares de la guía y 48 de tres o más carpetas dentro de
   un contexto, que un par roto habría dejado sin ver. `platform-layer` cuenta 9 dependencias contra las capas de
   §4.6.
+- El problema 5. `foreign-table-sql` cuenta 391 accesos a la tabla de otra carpeta: en un texto SQL, por nombre o a
+  través de una función que arma la consulta. Cambiar un import por el nombre de la tabla ya no baja la cuenta.
+  `verify:table-owners` comprueba en CI que cada tabla tiene una sola dueña.
 - El apoyo de pruebas (`testing/` y `*.testing.ts`) dejó de contarse como código del producto
   ([ADR-0046](adr/0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md)).
 
@@ -1680,6 +1686,9 @@ principal. El listado que imprime hoy `--report` se recorta a 12 líneas por par
 ### Límites de este análisis
 
 - Es un análisis estático de imports y de lectura de archivos clave; no se ejecutó la suite de pruebas.
-- El acoplamiento por SQL directo se buscó en los módulos de informes, no en todo el código.
+- El acoplamiento por SQL directo se buscó en los módulos de informes, no en todo el código. Desde el 2026-12-22
+  lo mide en todo el backend `foreign-table-sql` (§4.15).
+- Una relación declarada por el nombre de la entidad (`@ManyToOne('Organization')`) no la ve ninguna regla: declara
+  la clave foránea y no lee la tabla. Hay 72 hacia otra carpeta. Las debe listar el inventario de arriba.
 - Las conclusiones sobre partes que no se leyeron en detalle son inferencias y la fase 0 de cada frente
   puede matizarlas.
