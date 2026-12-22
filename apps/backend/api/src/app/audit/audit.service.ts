@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
+import { currentApiKeyId } from '../shared/tenancy/tenant-context';
 
 /**
  * A trail row as read: the log plus what a reader needs to recognise it — the actor's display name,
@@ -77,6 +78,7 @@ export class AuditTrailService {
   ): Promise<void> {
     const auditLog = this.auditLogRepository.create({
       userId,
+      apiKeyId: currentApiKeyId(),
       entity,
       entityId,
       actionType,
@@ -131,6 +133,7 @@ export class AuditTrailService {
     await manager.save(
       manager.create(AuditLog, {
         userId: event.userId ?? null,
+        apiKeyId: currentApiKeyId(),
         entity: event.entity,
         entityId: event.entityId,
         actionType: event.actionType,
@@ -154,6 +157,7 @@ export class AuditTrailService {
   ): Promise<void> {
     const rows = events.map((event) => ({
       userId: event.userId ?? null,
+      apiKeyId: currentApiKeyId(),
       entity: event.entity,
       entityId: event.entityId,
       actionType: event.actionType,

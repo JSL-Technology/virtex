@@ -20,6 +20,8 @@ import { ProductAccessGuard } from './saas/guards/product-access.guard';
 import { CompanyPlacementGuard } from './control-plane/placement/company-placement.guard';
 import { ControlPlaneModule } from './control-plane/control-plane.module';
 import { JwtAuthGuard } from './auth/guards/jwt/jwt.guard';
+import { PublicApiGuard } from './security/guards/public-api.guard';
+import { IntegrationsModule } from './integrations/integrations.module';
 import { isDevLikeEnvironment } from './config/environment';
 import { CsrfGuard } from './auth/guards/csrf.guard';
 import { MfaEnrolmentGuard } from './auth/guards/mfa-enrolment.guard';
@@ -154,7 +156,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
             // on the raw request, because the access line is written after the handler returns.
             customProps: (req) => {
               const context = (req as unknown as Record<symbol, RequestLogContext | undefined>)[REQUEST_LOG_CONTEXT];
-              return context ? { organizationId: context.organizationId ?? null, userId: context.userId ?? null } : {};
+              return context ? { organizationId: context.organizationId ?? null, userId: context.userId ?? null, ...(context.apiKeyId ? { apiKeyId: context.apiKeyId } : {}) } : {};
             },
             // Credentials and personal data stay out of the access log: headers and body fields by
             // path, and the query string — a signed link to a file, an OAuth code — by serializer.
@@ -365,11 +367,19 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     PosModule,
     RelationshipMapModule,
     WorkflowEngineModule,
+    // API keys, webhooks and the public API's own routes (ADR-0017).
+    IntegrationsModule,
     AiModule,
   ],
   providers: [
     // The connection scheduled jobs take their one-replica-at-a-time lock on (`@ExclusiveJob`).
     ExclusiveJobsRegistrar,
+    {
+      // The public API, authenticated by API key and closed to sessions; and every other route closed
+      // to API keys. Before JwtAuthGuard, which has nothing to verify on a public API route.
+      provide: APP_GUARD,
+      useClass: PublicApiGuard,
+    },
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,

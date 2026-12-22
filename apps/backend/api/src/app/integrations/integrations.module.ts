@@ -1,0 +1,28 @@
+import { Global, Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from '../auth/auth.module';
+import { ApiKeyAuthenticator } from '../security/ports/api-key-authenticator.port';
+import { ApiKey } from './api-keys/api-key.entity';
+import { ApiKeyExpiryNotifier } from './api-keys/api-key-expiry.notifier';
+import { ApiKeysController } from './api-keys/api-keys.controller';
+import { ApiKeysService } from './api-keys/api-keys.service';
+
+/**
+ * How programs outside the product work with a company's data (ADR-0017): the keys they come in
+ * with and the webhooks they are told by. The public API's routes live in the domain that owns the
+ * data; this module owns who may call them.
+ *
+ * Global because the application's guard chain asks it who a key belongs to.
+ */
+@Global()
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([ApiKey]),
+    // Who a key acts as, resolved the way a session is.
+    AuthModule,
+  ],
+  controllers: [ApiKeysController],
+  providers: [ApiKeysService, { provide: ApiKeyAuthenticator, useExisting: ApiKeysService }, ApiKeyExpiryNotifier],
+  exports: [ApiKeyAuthenticator],
+})
+export class IntegrationsModule {}

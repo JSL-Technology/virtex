@@ -514,6 +514,11 @@
     "en": "Inbound e-mail",
     "pt": "E-mail recebido"
   },
+  "permissions.groups.integrations": {
+    "es": "Integraciones",
+    "en": "Integrations",
+    "pt": "Integrações"
+  },
   "permissions.groups.intercompany": {
     "es": "Intercompañía",
     "en": "Intercompany",

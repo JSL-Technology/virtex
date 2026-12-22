@@ -1,6 +1,14 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { EntityManager } from 'typeorm';
 
+/** Who a request acts for, and from where. */
+export interface TenantActor {
+  userId: string | null;
+  ipAddress: string | null;
+  /** The API key the person's request came with, when a program sent it for them. */
+  apiKeyId?: string | null;
+}
+
 /**
  * The tenant whose data the current unit of work may touch, and the connection bound to it.
  *
@@ -23,7 +31,7 @@ export interface TenantStore {
    * Who the request acts for, and from where — what an audit row records as its author. Absent for
    * background jobs, which have no person behind them (their rows name the job instead).
    */
-  actor?: { userId: string | null; ipAddress: string | null };
+  actor?: TenantActor;
   /**
    * A background job (`runAsTenantJob`): ALL of its data access runs on its one pinned connection,
    * `dataSource.query` and `dataSource.manager` included. A job that held one connection and asked
@@ -34,11 +42,16 @@ export interface TenantStore {
 }
 
 /** The person and address the current request acts for, when there is a request. */
-export function currentActor(): { userId: string | null; ipAddress: string | null } | undefined {
+export function currentActor(): TenantActor | undefined {
   return storage.getStore()?.actor;
 }
 
 const storage = new AsyncLocalStorage<TenantStore>();
+
+/** The API key the current request came with; null at a screen, in a job, or outside a request. */
+export function currentApiKeyId(): string | null {
+  return currentActor()?.apiKeyId ?? null;
+}
 
 export function runInTenantContext<T>(store: TenantStore, fn: () => T): T {
   return storage.run(store, fn);

@@ -14,7 +14,7 @@ puerta falla.
 | Dominio | Módulo de la puerta | Contextos y carpetas |
 |---|---|---|
 | **Platform** | `identidad` | Identity (`auth`, `users`, `roles`), Tenancy (`organizations` y `control-plane`, dueño del esquema `control_plane`), Subscriptions y Licensing (`saas`, `payment`), `geo`, `legal` |
-| | `configuracion` | Audit (`audit`), Marketplace (`extensions`), Workflow (`workflow-engine`, el único motor de procesos, y `workflows`, las políticas de aprobación que corren sobre él: [ADR-0031](adr/0031-un-solo-motor-de-procesos.md)), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `projects` |
+| | `configuracion` | Audit (`audit`), Marketplace (`extensions`), Workflow (`workflow-engine`, el único motor de procesos, y `workflows`, las políticas de aprobación que corren sobre él: [ADR-0031](adr/0031-un-solo-motor-de-procesos.md)), `documents`, `notifications`, `push-notifications`, `data-transfer`, `inbound-mail`, `integrations` (claves de API y webhooks: [ADR-0017](adr/0017-api-publica-y-marketplace.md)), `projects` |
 | **Finance** | `contabilidad` | Accounting (`accounting`, `journal-entries`, `chart-of-accounts`, `financial-reporting`, `dimensions`, `batch-processes`), Fixed Assets (`fixed-assets`), Group (`consolidation`, `intercompany`) |
 | | `finanzas` | Treasury (`treasury`, `reconciliation`), Budgets (`budgets`) |
 | **Sales** | `ventas` | `invoices`, `sales`, `customers`, `collections`, `price-lists`, `customer-service`, `einvoicing` (motor de transmisión), `compliance` (conjuntos de datos de declaraciones) |

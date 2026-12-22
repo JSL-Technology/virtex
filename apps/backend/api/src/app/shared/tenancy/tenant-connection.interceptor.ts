@@ -41,6 +41,8 @@ import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
  * inquilino no viajaba. Envolver la suscripción cubre a cualquier interceptor que aplace, no
  * solo al que lo hacía hoy.
  */
+const keyOf = (user: unknown): string | null => (user as { apiKey?: { id: string } } | undefined)?.apiKey?.id ?? null;
+
 /** How long a transaction left open by late work may run before it is rolled back. */
 const TRANSACTION_GRACE_MS = 5_000;
 
@@ -62,7 +64,7 @@ export class TenantConnectionInterceptor implements NestInterceptor {
     // For the access log line (OBS-02), which is written from the raw request after this returns.
     const raw = (request as unknown as { raw?: Record<symbol, RequestLogContext> }).raw;
     if (raw && request.user) {
-      raw[REQUEST_LOG_CONTEXT] = { organizationId: organizationId ?? null, userId: request.user.id ?? null };
+      raw[REQUEST_LOG_CONTEXT] = { organizationId: organizationId ?? null, userId: request.user.id ?? null, apiKeyId: keyOf(request.user) };
     }
 
     if (!organizationId) return next.handle();
@@ -97,6 +99,7 @@ export class TenantConnectionInterceptor implements NestInterceptor {
             actor: {
               userId: request.user?.id ?? null,
               ipAddress: (request as { ip?: string }).ip ?? null,
+              apiKeyId: keyOf(request.user),
             },
           };
 

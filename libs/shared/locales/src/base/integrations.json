@@ -1,0 +1,37 @@
+{
+  "integrations.api_key_not_active": {
+    "es": "Esta clave ya no está activa: caducó o fue revocada.",
+    "en": "This key is no longer active: it expired or was revoked.",
+    "pt": "Esta chave não está mais ativa: venceu ou foi revogada."
+  },
+  "integrations.api_key_not_found": {
+    "es": "No existe esa clave de API en esta empresa.",
+    "en": "That API key does not exist in this company.",
+    "pt": "Essa chave de API não existe nesta empresa."
+  },
+  "integrations.invalid_api_key": {
+    "es": "Falta una clave de API válida. Envíala en el encabezado Authorization: Bearer y comprueba que no haya caducado ni esté revocada.",
+    "en": "A valid API key is required. Send it in the Authorization: Bearer header and check that it has not expired or been revoked.",
+    "pt": "É necessária uma chave de API válida. Envie-a no cabeçalho Authorization: Bearer e verifique se não venceu nem foi revogada."
+  },
+  "integrations.not_while_impersonating": {
+    "es": "No se pueden emitir credenciales mientras se suplanta a otra persona.",
+    "en": "Credentials cannot be issued while impersonating someone.",
+    "pt": "Não é possível emitir credenciais enquanto se personifica outra pessoa."
+  },
+  "integrations.route_not_public": {
+    "es": "Las claves de API solo funcionan en la API pública (/api/v1/public).",
+    "en": "API keys only work on the public API (/api/v1/public).",
+    "pt": "As chaves de API só funcionam na API pública (/api/v1/public)."
+  },
+  "integrations.scope_not_held": {
+    "es": "No puedes dar a una clave un permiso que tú no tienes ({{scope}}).",
+    "en": "You cannot give a key a permission you do not hold yourself ({{scope}}).",
+    "pt": "Você não pode dar a uma chave uma permissão que você mesmo não tem ({{scope}})."
+  },
+  "integrations.too_many_api_keys": {
+    "es": "La empresa ya tiene {{max}} claves activas. Revoca las que no uses antes de emitir otra.",
+    "en": "The company already has {{max}} active keys. Revoke the ones you do not use before issuing another.",
+    "pt": "A empresa já tem {{max}} chaves ativas. Revogue as que não usa antes de emitir outra."
+  }
+}

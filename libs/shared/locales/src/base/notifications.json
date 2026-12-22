@@ -14,6 +14,16 @@
     "en": "Access request",
     "pt": "Solicitação de acesso"
   },
+  "notifications.api_key_expiring.body": {
+    "es": "La clave de API «{{name}}» (termina en {{hint}}) deja de funcionar el {{date}}: rótala en Configuración › Integraciones antes de esa fecha para que la integración no se detenga.",
+    "en": "API key “{{name}}” (ending in {{hint}}) stops working on {{date}}: rotate it in Settings › Integrations before then so the integration does not stop.",
+    "pt": "A chave de API «{{name}}» (final {{hint}}) deixa de funcionar em {{date}}: troque-a em Configurações › Integrações antes dessa data para que a integração não pare."
+  },
+  "notifications.api_key_expiring.title": {
+    "es": "Clave de API por caducar",
+    "en": "API key about to expire",
+    "pt": "Chave de API prestes a vencer"
+  },
   "notifications.access_request_no_administrator": {
     "es": "Tu empresa no tiene un administrador activo al que enviar la solicitud.",
     "en": "Your company has no active administrator to send the request to.",
