@@ -1,0 +1,1092 @@
+{
+ "prefijos": 94,
+ "candidatas": [
+  {
+   "prefijo": "ai.admin.run_kind",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.html",
+     93,
+     "kind"
+    ]
+   ],
+   "catalogo": [
+    "anomaly",
+    "forecast"
+   ],
+   "faltan": [
+    "cashflow",
+    "scenario"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/ai/entities/ai-model-run.entity.ts:4"
+   ]
+  },
+  {
+   "prefijo": "ai.admin.run_kind",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.html",
+     93,
+     "kind"
+    ]
+   ],
+   "catalogo": [
+    "anomaly",
+    "forecast"
+   ],
+   "faltan": [
+    "cashflow"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/contracts/ai-insights/ai-run-findings.contract.ts:16"
+   ]
+  },
+  {
+   "prefijo": "ai.admin.run_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.html",
+     96,
+     "latest.status"
+    ]
+   ],
+   "catalogo": [
+    "failed",
+    "queued",
+    "running",
+    "succeeded"
+   ],
+   "faltan": [
+    "nothing_to_do"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/ai/agents/agents.service.ts:18",
+    "apps/backend/api/src/app/ai/entities/ai-agent-run.entity.ts:30",
+    "apps/backend/api/src/app/procurement/replenishment/replenishment-agent.service.ts:167",
+    "apps/backend/api/src/app/contracts/ai/agent-runs.contract.ts:26"
+   ]
+  },
+  {
+   "prefijo": "ai.admin.run_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.html",
+     96,
+     "latest.status"
+    ]
+   ],
+   "catalogo": [
+    "failed",
+    "queued",
+    "running",
+    "succeeded"
+   ],
+   "faltan": [
+    "refused"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/ai/data/ai.service.ts:21"
+   ]
+  },
+  {
+   "prefijo": "ai.admin.run_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.html",
+     96,
+     "latest.status"
+    ]
+   ],
+   "catalogo": [
+    "failed",
+    "queued",
+    "running",
+    "succeeded"
+   ],
+   "faltan": [
+    "cancelled",
+    "completed"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/workflow/data/workflow.service.ts:127",
+    "apps/backend/api/src/app/workflow-engine/entities/workflow-instance.entity.ts:15"
+   ]
+  },
+  {
+   "prefijo": "ai.admin.run_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.html",
+     96,
+     "latest.status"
+    ]
+   ],
+   "catalogo": [
+    "failed",
+    "queued",
+    "running",
+    "succeeded"
+   ],
+   "faltan": [
+    "cancelled",
+    "refused"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/ai/entities/ai-request.entity.ts:5"
+   ]
+  },
+  {
+   "prefijo": "ai.admin.run_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.html",
+     96,
+     "latest.status"
+    ]
+   ],
+   "catalogo": [
+    "failed",
+    "queued",
+    "running",
+    "succeeded"
+   ],
+   "faltan": [
+    "skipped"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/currencies/entities/exchange-rate-feed-run.entity.ts:4"
+   ]
+  },
+  {
+   "prefijo": "ai.admin.state",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.html",
+     20,
+     "feature.state"
+    ]
+   ],
+   "catalogo": [
+    "available",
+    "not_in_plan",
+    "provider_missing"
+   ],
+   "faltan": [
+    "engine_offline"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/settings/system/ai/ai-settings.page.ts:13"
+   ]
+  },
+  {
+   "prefijo": "ai.agents.status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.html",
+     37,
+     "run.status"
+    ]
+   ],
+   "catalogo": [
+    "failed",
+    "nothing_to_do",
+    "succeeded"
+   ],
+   "faltan": [
+    "refused"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/ai/data/ai.service.ts:21"
+   ]
+  },
+  {
+   "prefijo": "ai.agents.status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.html",
+     37,
+     "run.status"
+    ]
+   ],
+   "catalogo": [
+    "failed",
+    "nothing_to_do",
+    "succeeded"
+   ],
+   "faltan": [
+    "queued",
+    "running"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/ai/data/ai.service.ts:31",
+    "apps/core/client-web/src/app/features/ai/data/ai.service.ts:153",
+    "apps/core/client-web/src/app/features/ai/cashflow/cashflow.service.ts:9",
+    "apps/core/client-web/src/app/features/ai/cashflow/cashflow.service.ts:103"
+   ]
+  },
+  {
+   "prefijo": "ai.agents.status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.html",
+     37,
+     "run.status"
+    ]
+   ],
+   "catalogo": [
+    "failed",
+    "nothing_to_do",
+    "succeeded"
+   ],
+   "faltan": [
+    "cancelled",
+    "refused"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/ai/entities/ai-request.entity.ts:5"
+   ]
+  },
+  {
+   "prefijo": "ai.agents.status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.html",
+     37,
+     "run.status"
+    ]
+   ],
+   "catalogo": [
+    "failed",
+    "nothing_to_do",
+    "succeeded"
+   ],
+   "faltan": [
+    "skipped"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/currencies/entities/exchange-rate-feed-run.entity.ts:4"
+   ]
+  },
+  {
+   "prefijo": "ai.agents.trigger",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.html",
+     37,
+     "run.trigger"
+    ]
+   ],
+   "catalogo": [
+    "manual",
+    "scheduled",
+    "workflow"
+   ],
+   "faltan": [
+    "event"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/ai/data/ai.service.ts:32",
+    "apps/backend/api/src/app/ai/entities/ai-model-run.entity.ts:6"
+   ]
+  },
+  {
+   "prefijo": "ai.agents.verdict",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.html",
+     84,
+     "item.verdict"
+    ]
+   ],
+   "catalogo": [
+    "down",
+    "report",
+    "up"
+   ],
+   "faltan": [
+    "off"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/common/uploads/scanning/malware-scanner.ts:42"
+   ]
+  },
+  {
+   "prefijo": "ai.anomalies.category_label",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/ai/anomalies/anomalies.page.html",
+     45,
+     "category"
+    ],
+    [
+     "apps/core/client-web/src/app/features/ai/anomalies/anomalies.page.html",
+     76,
+     "anomaly.category"
+    ]
+   ],
+   "catalogo": [
+    "cash",
+    "inventory",
+    "purchases",
+    "sales",
+    "security"
+   ],
+   "faltan": [
+    "bank",
+    "general"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/core/models/journal.model.ts:2",
+    "apps/backend/api/src/app/journal-entries/entities/journal.entity.ts:7",
+    "apps/backend/api/src/app/contracts/ledger-posting/system-journals.ts:20"
+   ]
+  },
+  {
+   "prefijo": "ai.anomalies.severity_label",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/ai/anomalies/anomalies.page.html",
+     36,
+     "severity"
+    ],
+    [
+     "apps/core/client-web/src/app/features/ai/anomalies/anomalies.page.html",
+     73,
+     "anomaly.severity"
+    ]
+   ],
+   "catalogo": [
+    "critical",
+    "high",
+    "low",
+    "medium"
+   ],
+   "faltan": [
+    "max",
+    "xhigh"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/ai/gateway/ai-models.ts:22"
+   ]
+  },
+  {
+   "prefijo": "ai.copilot.proposal_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.html",
+     66,
+     "item.status"
+    ],
+    [
+     "apps/core/client-web/src/app/features/ai/proposals/proposal.page.ts",
+     26,
+     "proposal("
+    ],
+    [
+     "apps/core/client-web/src/app/features/ai/proposals/proposal.page.ts",
+     65,
+     "p.status"
+    ]
+   ],
+   "catalogo": [
+    "confirmed",
+    "expired",
+    "failed",
+    "proposed",
+    "rejected"
+   ],
+   "faltan": [
+    "committing"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/ai/entities/ai-pending-action.entity.ts:5"
+   ]
+  },
+  {
+   "prefijo": "all_selected",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     184,
+     "{ count }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "billing.invoice_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/billing/billing.page.ts",
+     286,
+     "status"
+    ]
+   ],
+   "catalogo": [
+    "draft",
+    "open",
+    "paid",
+    "uncollectible",
+    "void"
+   ],
+   "faltan": [
+    "approved",
+    "submitted"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/core/services/accounts-payable.ts:12"
+   ]
+  },
+  {
+   "prefijo": "billing.invoice_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/billing/billing.page.ts",
+     286,
+     "status"
+    ]
+   ],
+   "catalogo": [
+    "draft",
+    "open",
+    "paid",
+    "uncollectible",
+    "void"
+   ],
+   "faltan": [
+    "on_hold",
+    "partially_paid",
+    "pending_approval",
+    "rejected"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/core/services/accounts-payable.ts:18",
+    "apps/backend/api/src/app/accounts-payable/entities/vendor-bill.entity.ts:21"
+   ]
+  },
+  {
+   "prefijo": "billing.invoice_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/billing/billing.page.ts",
+     286,
+     "status"
+    ]
+   ],
+   "catalogo": [
+    "draft",
+    "open",
+    "paid",
+    "uncollectible",
+    "void"
+   ],
+   "faltan": [
+    "pending"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/invoices/entities/invoice.entity.ts:23"
+   ]
+  },
+  {
+   "prefijo": "connect_started",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     191,
+     "{ label }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "connect_target",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     192,
+     "{ label, index, total }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "connected",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     193,
+     "{ source, target }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "connection_focused",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     183,
+     "{ label }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "connection_label",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     181,
+     "{ source, target }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "dashboard.summary",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/dashboard/widgets/stat-summary/stat-summary.ts",
+     64,
+     "keyOf(this.stat"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "delete_requested",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     197,
+     "{ count }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "dialog",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/user-management/user-management.page.ts",
+     505,
+     "section, 'title'"
+    ],
+    [
+     "apps/core/client-web/src/app/features/settings/user-management/user-management.page.ts",
+     506,
+     "section, 'message'"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "dropped",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     189,
+     "{ label, x: Math.round(x"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "grabbed",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     187,
+     "{ label }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "items_count",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     186,
+     "{ count }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "move_cancelled",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     190,
+     "{ label }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "moved",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     188,
+     "{ x: Math.round(x"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "node_focused",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     182,
+     "{ label, index, total }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  },
+  {
+   "prefijo": "settings.pages.withholding.capability",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/settings/finance/withholding-regimes/withholding-regimes.page.ts",
+     193,
+     "capability"
+    ]
+   ],
+   "catalogo": [
+    "accounting",
+    "electronic_accounting",
+    "electronic_invoicing",
+    "payroll",
+    "periodic_returns",
+    "tax_determination",
+    "withholding"
+   ],
+   "faltan": [
+    "debit_notes",
+    "document_cancellation"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/markets/contracts/coverage.ts:27"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.instance_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/data/workflow-labels.ts",
+     144,
+     "status"
+    ]
+   ],
+   "catalogo": [
+    "cancelled",
+    "completed",
+    "failed",
+    "running"
+   ],
+   "faltan": [
+    "queued",
+    "succeeded"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/ai/data/ai.service.ts:31",
+    "apps/core/client-web/src/app/features/ai/data/ai.service.ts:153",
+    "apps/core/client-web/src/app/features/ai/cashflow/cashflow.service.ts:9",
+    "apps/core/client-web/src/app/features/ai/cashflow/cashflow.service.ts:103"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.instance_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/data/workflow-labels.ts",
+     144,
+     "status"
+    ]
+   ],
+   "catalogo": [
+    "cancelled",
+    "completed",
+    "failed",
+    "running"
+   ],
+   "faltan": [
+    "open"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/workflow/data/workflow.service.ts:128",
+    "apps/backend/api/src/app/workflow-engine/entities/workflow-task.entity.ts:15"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.instance_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/data/workflow-labels.ts",
+     144,
+     "status"
+    ]
+   ],
+   "catalogo": [
+    "cancelled",
+    "completed",
+    "failed",
+    "running"
+   ],
+   "faltan": [
+    "partial",
+    "validated"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/core/api/data-transfer.service.ts:9",
+    "apps/backend/api/src/app/data-transfer/entities/data-transfer-run.entity.ts:9"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.instance_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/data/workflow-labels.ts",
+     144,
+     "status"
+    ]
+   ],
+   "catalogo": [
+    "cancelled",
+    "completed",
+    "failed",
+    "running"
+   ],
+   "faltan": [
+    "refused",
+    "succeeded"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/ai/entities/ai-request.entity.ts:5"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.instance_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/data/workflow-labels.ts",
+     144,
+     "status"
+    ]
+   ],
+   "catalogo": [
+    "cancelled",
+    "completed",
+    "failed",
+    "running"
+   ],
+   "faltan": [
+    "expired",
+    "pending"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/auth/entities/pending-registration.entity.ts:12"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.instance_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/data/workflow-labels.ts",
+     144,
+     "status"
+    ]
+   ],
+   "catalogo": [
+    "cancelled",
+    "completed",
+    "failed",
+    "running"
+   ],
+   "faltan": [
+    "pending",
+    "processing"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/intercompany/entities/intercompany-transaction.entity.ts:13"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.instance_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/data/workflow-labels.ts",
+     144,
+     "status"
+    ]
+   ],
+   "catalogo": [
+    "cancelled",
+    "completed",
+    "failed",
+    "running"
+   ],
+   "faltan": [
+    "pending"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/reports/entities/report.entity.ts:5"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.palette.describe",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/designer-palette.component.ts",
+     117,
+     "type"
+    ]
+   ],
+   "catalogo": [
+    "action",
+    "approval",
+    "condition",
+    "end",
+    "lane",
+    "task",
+    "timer"
+   ],
+   "faltan": [
+    "start"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/workflow/data/workflow.service.ts:8",
+    "apps/backend/api/src/app/workflow-engine/contracts/workflow-graph.ts:16"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.run_state",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/instances/workflow-instance.page.ts",
+     183,
+     "state"
+    ],
+    [
+     "apps/core/client-web/src/app/features/workflow/instances/workflow-instance.page.ts",
+     188,
+     "state"
+    ]
+   ],
+   "catalogo": [
+    "active",
+    "cancelled",
+    "done",
+    "failed",
+    "pending",
+    "waiting"
+   ],
+   "faltan": [
+    "completed",
+    "delayed",
+    "unknown"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/core/jobs/jobs-panel.service.ts:10",
+    "apps/backend/api/src/app/shared/jobs/jobs-panel.service.ts:13"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.task_status",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/instances/workflow-instance.page.ts",
+     390,
+     "task.status"
+    ]
+   ],
+   "catalogo": [
+    "cancelled",
+    "completed",
+    "open"
+   ],
+   "faltan": [
+    "failed",
+    "running"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/workflow/data/workflow.service.ts:127",
+    "apps/backend/api/src/app/workflow-engine/entities/workflow-instance.entity.ts:15"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.timeline",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/instances/workflow-instance.page.ts",
+     507,
+     "key"
+    ]
+   ],
+   "catalogo": [
+    "a_role",
+    "action",
+    "action_plain",
+    "cancelled",
+    "cancelled_auto",
+    "completed",
+    "completed_plain",
+    "condition",
+    "entered",
+    "error",
+    "escalated",
+    "retried",
+    "started_auto",
+    "started_by",
+    "task_completed",
+    "task_created",
+    "timer_fired",
+    "timer_set"
+   ],
+   "faltan": [
+    "enter",
+    "started"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/workflow-engine/entities/workflow-transition.entity.ts:7"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.variable_type",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/panels/variables-editor.component.ts",
+     144,
+     "type"
+    ]
+   ],
+   "catalogo": [
+    "boolean",
+    "date",
+    "number",
+    "select",
+    "string",
+    "text",
+    "user"
+   ],
+   "faltan": [
+    "json",
+    "process",
+    "url",
+    "variable"
+   ],
+   "tipo": [
+    "apps/core/client-web/src/app/features/workflow/data/workflow.service.ts:273",
+    "apps/backend/api/src/app/workflow-engine/validation/workflow-graph.validator.ts:36"
+   ]
+  },
+  {
+   "prefijo": "workflow_engine.webhook_result",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/instances/workflow-instance.page.ts",
+     463,
+     "reason"
+    ]
+   ],
+   "catalogo": [
+    "credentials_in_url",
+    "host_unresolvable",
+    "http_error",
+    "invalid_url",
+    "method_not_allowed",
+    "network_error",
+    "ok",
+    "port_not_allowed",
+    "private_address",
+    "scheme_not_allowed",
+    "timeout"
+   ],
+   "faltan": [
+    "too_long"
+   ],
+   "tipo": [
+    "apps/backend/api/src/app/common/net/outbound-address.ts:82"
+   ]
+  },
+  {
+   "prefijo": "zoom",
+   "sitios": [
+    [
+     "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+     198,
+     "{ percent }"
+    ]
+   ],
+   "catalogo": [],
+   "faltan": [
+    "(ninguna clave con este prefijo)"
+   ],
+   "tipo": null
+  }
+ ]
+}

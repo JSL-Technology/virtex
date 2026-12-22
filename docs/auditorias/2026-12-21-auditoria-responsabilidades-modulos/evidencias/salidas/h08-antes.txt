@@ -1,0 +1,110 @@
+┌───────────────────────────────────────────────────────────────────────────┐
+  │  ⚠  No database configured (DB_HOST / DB_NAME unset).                       │
+  │     Integration suites — ledger integrity, period close, reconciliation,   │
+  │     invoicing — will be SKIPPED, not run. A green result does not cover     │
+  │     them.                                                                   │
+  │                                                                             │
+  │     Run them locally with a throwaway database:                             │
+  │       docker compose -f docker-compose.test.yml up -d                       │
+  │       DB_HOST=localhost DB_NAME=virtex_test DB_USERNAME=postgres \         │
+  │         DB_PASSWORD=postgres npx nx test api                                │
+  └───────────────────────────────────────────────────────────────────────────┘
+
+FAIL api src/app/shared/tenancy/tenant-job.spec.ts (18.714 s)
+  ● withTenant › after a request has answered, on one of its own
+
+    Query runner already released. Cannot run queries anymore.
+
+      49 |     }
+      50 |     async query(sql: string, params?: unknown[]): Promise<unknown[]> {
+    > 51 |       if (this.isReleased) throw new Error('Query runner already released. Cannot run queries anymore.');
+         |                                  ^
+      52 |       if (sql.includes('set_config')) this.tenant = String(params?.[0]);
+      53 |       if (sql.startsWith('RESET')) {
+      54 |         this.tenant = null;
+
+      at FakeRunner.query (src/app/shared/tenancy/tenant-job.spec.ts:51:34)
+      at read (src/app/shared/tenancy/tenant-job.spec.ts:67:18)
+      at withTenant (src/app/shared/tenancy/tenant-job.ts:56:33)
+      at src/app/shared/tenancy/tenant-job.spec.ts:110:24
+
+  ● withTenant › and in the instant its connection is being reset, where a read would see no tenant and no rows
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 2
+    + Received  + 7
+
+      Object {
+    -   "runner": undefined,
+    -   "tenant": "org-1",
+    +   "runner": FakeRunner {
+    +     "gate": [Function anonymous],
+    +     "isReleased": false,
+    +     "isTransactionActive": false,
+    +     "tenant": null,
+    +   },
+    +   "tenant": null,
+      }
+
+      123 |       return withTenant(dataSource, 'org-1', read);
+      124 |     });
+    > 125 |     expect(seen).toMatchObject({ runner: runners[1], tenant: 'org-1' });
+          |                  ^
+      126 |   });
+      127 |
+      128 |   it('after a job has ended, the same', async () => {
+
+      at Object.<anonymous> (src/app/shared/tenancy/tenant-job.spec.ts:125:18)
+
+  ● withTenant › after a job has ended, the same
+
+    Query runner already released. Cannot run queries anymore.
+
+      49 |     }
+      50 |     async query(sql: string, params?: unknown[]): Promise<unknown[]> {
+    > 51 |       if (this.isReleased) throw new Error('Query runner already released. Cannot run queries anymore.');
+         |                                  ^
+      52 |       if (sql.includes('set_config')) this.tenant = String(params?.[0]);
+      53 |       if (sql.startsWith('RESET')) {
+      54 |         this.tenant = null;
+
+      at FakeRunner.query (src/app/shared/tenancy/tenant-job.spec.ts:51:34)
+      at read (src/app/shared/tenancy/tenant-job.spec.ts:67:18)
+      at withTenant (src/app/shared/tenancy/tenant-job.ts:56:33)
+      at src/app/shared/tenancy/tenant-job.spec.ts:132:84
+      at Object.<anonymous> (src/app/shared/tenancy/tenant-job.spec.ts:134:18)
+
+[Nest] 15253  - 12/22/2026, 2:28:53 AM    WARN [PlanFeaturesInterceptor] Could not read the plan features of org-1: Query runner already released. Cannot run queries anymore.
+[Nest] 15253  - 12/22/2026, 2:28:53 AM    WARN [PlanFeaturesInterceptor] Could not read the plan features of org-1: redis down
+[Nest] 15253  - 12/22/2026, 2:28:53 AM    WARN [PlanFeaturesInterceptor] Could not read the products of org-1: redis down
+[Nest] 15253  - 12/22/2026, 2:28:53 AM    WARN [PlanFeaturesInterceptor] Could not read where org-1 is placed: redis down
+FAIL api src/app/saas/plan-features.spec.ts (20.204 s)
+  ● plan features › SaasService.features › are still in the session a minute after signing in, when the cached answer has expired
+
+    expect(received).resolves.toEqual(expected) // deep equality
+
+    - Expected  - 3
+    + Received  + 1
+
+    - Array [
+    -   "ai_cashflow",
+    - ]
+    + Array []
+
+      130 |       };
+      131 |
+    > 132 |       await expect(session()).resolves.toEqual(['ai_cashflow']);
+          |                                        ^
+      133 |       store.clear();
+      134 |       await expect(session()).resolves.toEqual(['ai_cashflow']);
+      135 |       // Answered from the cache, it takes no connection besides the request's own.
+
+      at Object.toEqual (../../../../../../../../../../..node_modules/expect/build/index.js:2140:20)
+      at Object.<anonymous> (src/app/saas/plan-features.spec.ts:132:40)
+
+Test Suites: 2 failed, 2 total
+Tests:       4 failed, 15 passed, 19 total
+Snapshots:   0 total
+Time:        20.664 s, estimated 25 s
+Ran all test suites matching src/app/saas/plan-features.spec.ts|src/app/shared/tenancy/tenant-job.spec.ts.

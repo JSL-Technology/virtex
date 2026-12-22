@@ -6,7 +6,7 @@
 | Medido sobre | `bbe84482`, 22 de diciembre de 2026. Las rutas de código son relativas a `apps/backend/api/src/app` (servidor) o a `apps/core/client-web/src/app` (cliente) |
 | Empresas de prueba | «Conta33», con flujos normales, y «Conta33P», con pruebas que alteran la empresa. Son sintéticas (`QA-`), de República Dominicana, y no hubo efectos externos |
 | Anexos | [Acciones de cada vista](evidencias/acciones-de-contabilidad.md) · [mapa del menú, entrada por entrada](evidencias/mapa-del-menu-de-contabilidad.md) · [salidas del cuadre](evidencias/salidas/) · [herramientas](herramientas/README.md) |
-| Estado | Los 41 hallazgos están **ABIERTOS**. Este documento analiza y propone; no cambia el producto |
+| Estado | Los 41 hallazgos están **ABIERTOS**. Este documento analiza y propone; no cambia el producto. Aparte, la auditoría visual encontró un defecto en tres formularios de este módulo (asiento, ajuste de auditoría y presupuesto), y ya está **CORREGIDO**: [V-35](09-auditoria-visual.md#v-35-lo-que-se-veía-en-una-línea-no-era-lo-que-se-guardaba) |
 | Naturaleza | Dictamen técnico. Lo marcado **[PC]** debe confirmarlo un contador público autorizado o un abogado local |
 
 **Contenido.** [1. Respuesta corta](#1-respuesta-corta) · [2. Cómo se revisó](#2-cómo-se-revisó) · [3. Cómo está
@@ -145,7 +145,7 @@ la ruta de la API a la que llegan, están en [acciones de cada vista](evidencias
 |---|---|---|---|---|
 | **Asientos** `/accounting/journal-entries` | Lista paginada con fecha, número, descripción, importes y estado; no dice el diario ni el origen. Revertir solo sale con el botón derecho | A medias | No se puede buscar ni filtrar, y es la lista más grande del sistema. Debe ser la única lista de trabajo: buscar por número, cuenta, importe o documento; filtrar por fecha, diario, estado y origen; y enseñar «Ver», «Corregir» y «Revertir» | [C-12](#c-12-asientos-y-libro-diario-son-la-misma-lista-y-ninguna-sirve-del-todo) |
 | **Nuevo asiento** y **Editar** `/new`, `/:id/edit` | Un solo formulario para crear, corregir y también para consultar. Corregir un asiento contabilizado no lo reescribe: lo revierte y contabiliza otro que lo cita | A medias | La corrección es ejemplar. Pero «Guardar asiento» contabiliza en el acto, no hay borrador, no admite adjuntos y es la única vista de un asiento. Debe haber una vista de documento de solo lectura, borradores y un permiso aparte para contabilizar | [C-13](#c-13-un-asiento-solo-se-puede-ver-dentro-de-un-formulario) |
-| **Importar asientos** `/import` | Vista previa y confirmación en dos pasos, con el motivo por fila | A medias | El proceso es bueno. Falla la entrada: no lee un CSV con punto y coma, calla el motivo, acepta el mismo archivo dos veces y no está en ningún menú | [C-20](#c-20-la-importación-no-lee-el-csv-del-propio-producto-y-calla-por-qué), V-29 |
+| **Importar asientos** `/import` | Vista previa y confirmación en dos pasos, con el motivo por fila | A medias | El proceso es bueno. Falla la entrada: no lee un CSV con punto y coma, calla el motivo, acepta el mismo archivo dos veces y no está en ningún menú | [C-20](#c-20-la-importación-no-lee-el-csv-del-propio-producto-y-calla-por-qué), [V-29](09-auditoria-visual.md#v-29-funciones-sin-puerta-y-puertas-sin-función) |
 | **Asientos recurrentes** lista y formulario | Repite un asiento con su frecuencia; recupera fechas perdidas y no puede contabilizar dos veces | A medias | Lo contabiliza sin aprobación y sin autor, y después nadie puede revertirlo. Debe pasar por la política y dejar «Ejecutar ahora» y «Ver los asientos generados» a la vista | [C-02](#c-02-la-política-de-aprobación-solo-mira-dos-puertas-de-siete), [C-14](#c-14-un-asiento-automático-no-dice-de-qué-documento-viene) |
 | **Plantillas de asiento** lista y formulario | Reparte un importe por porcentajes, al centavo | A medias | Usar la plantilla está al final del formulario que la modifica: quien solo quiere usarla entra a editarla. «Usar plantilla» debe estar en la lista y en «Nuevo asiento» | [C-27](#c-27) |
 
@@ -209,11 +209,11 @@ la ruta de la API a la que llegan, están en [acciones de cada vista](evidencias
 
 | Vista | Qué hace hoy | ¿Está bien? | Por qué, y cómo debería ser | Ver |
 |---|---|---|---|---|
-| **Plan de cuentas** | Árbol con búsqueda y filtros | A medias | Abre con 5 cuentas de 63 y dice «Mostrando 5 cuentas»; filtrar por «Inactiva» responde que no hay ninguna; «Eliminar» siempre falla | [C-16](#c-16-el-plan-de-cuentas-esconde-las-cuentas-que-tiene), V-18 |
+| **Plan de cuentas** | Árbol con búsqueda y filtros | A medias | Abre con 5 cuentas de 63 y dice «Mostrando 5 cuentas»; filtrar por «Inactiva» responde que no hay ninguna; «Eliminar» siempre falla | [C-16](#c-16-el-plan-de-cuentas-esconde-las-cuentas-que-tiene), [V-18](09-auditoria-visual.md#v-18-eliminar-una-cuenta-no-funciona-para-nadie) |
 | **Nueva cuenta** y **Editar cuenta** | Tipo, jerarquía, moneda, revaluación, dimensiones obligatorias y motivo de cada cambio | A medias | Muy completa. Permite desactivar una cuenta con movimientos que la API protege, y la pestaña «Mapeos» pide tres datos que no usa nadie | [C-04](#c-04-una-cuenta-inactiva-o-vencida-sigue-recibiendo-asientos), [C-28](#c-28) |
 | **Fusionar cuentas** | Vista previa, bloqueos y motivo | Mal | No bloquea las cuentas que el producto usa para contabilizar, y no avisa del resultado | [C-03](#c-03-fusionar-una-cuenta-del-producto-detiene-la-facturación), [C-38](#c-38) |
 | **Segmentos** | Define la forma del código de cuenta | A medias | El servidor rechaza el cambio cuando ya hay cuentas, y hace bien; la pantalla deja editarlo todo igual | [C-16](#c-16-el-plan-de-cuentas-esconde-las-cuentas-que-tiene) |
-| **Dimensiones analíticas** | Dimensiones, valores y reglas por cuenta | Bien | No deja renombrar ni borrar lo usado. Quitar una regla no pregunta | V-31 |
+| **Dimensiones analíticas** | Dimensiones, valores y reglas por cuenta | Bien | No deja renombrar ni borrar lo usado. Quitar una regla no pregunta | [V-31](09-auditoria-visual.md#v-31-acciones-con-consecuencias-que-no-preguntan) |
 | **Diarios** lista y formulario | Alta, edición y baja de diarios | Mal | Deja eliminar dos diarios que el producto necesita. El formulario se abre con un permiso y se guarda con otro | [C-10](#c-10-se-pueden-eliminar-diarios-que-el-producto-necesita) |
 | **Multilibros** lista y formulario | Alta y edición de libros paralelos | Mal | Tiene tres nombres distintos, al guardar abre otro informe, y una casilla cambia el libro de todos los estados | [C-06](#c-06-una-casilla-cambia-el-libro-de-todos-los-informes), [C-22](#c-22-un-mismo-concepto-con-tres-nombres), [C-36](#c-36-los-libros-paralelos-están-a-medias) |
 | **Tipos de cambio** | Consulta, registro, importación y borrado de tasas | Bien | Guarda la procedencia de cada tasa | — |
@@ -1640,7 +1640,7 @@ que solo puede bajar:
 | Ninguna guarda escribe | C-07 | 1 |
 | La protección de cuentas y diarios lee el catálogo único | C-03, C-10 | 2 listas aparte |
 | Los cuatro estados coinciden entre sí y con la base | C-01, C-17 | — |
-| Toda dirección que envía el servidor existe en el cliente | C-02, C-41 | 101 direcciones: 4 rotas, 2 de contabilidad |
+| Toda dirección que envía el servidor existe en el cliente | C-02, C-41 | 101 direcciones: 3 rotas en cuatro sitios, 2 de ellos de contabilidad ([V-34](09-auditoria-visual.md#v-34-avisos-con-un-botón-que-no-lleva-a-ninguna-parte)) |
 | Cada evento de negocio se emite en el único punto donde ocurre el hecho | C-41 | 1 |
 | Toda clase con `@Cron`, `@Processor` u `@OnEvent` es proveedor de un módulo | C-34 | 1 |
 | Una acción visible exige el mismo permiso que la API | C-09, C-10 | 20 en contabilidad |

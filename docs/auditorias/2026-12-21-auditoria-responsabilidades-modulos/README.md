@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Objeto auditado | `JSL-Technology/virtex`, rama `ccr-9b0cad08-7j3bvn`. Medición sobre **`39a4dace`** (antes de las correcciones) y **`ef455d34`** (después de H-01 y H-02). Contabilidad, sobre **`bbe84482`**. |
+| Objeto auditado | `JSL-Technology/virtex`, rama `ccr-9b0cad08-7j3bvn`. Medición sobre **`39a4dace`** (antes de las correcciones) y **`ef455d34`** (después de H-01 y H-02). Contabilidad y la auditoría visual, sobre **`bbe84482`**; los recorridos completos, sobre **`25a32100`** (después de H-08 y H-09). |
 | Fecha | 21 y 22 de diciembre de 2026 |
 | Origen | Un documento pegado en la conversación, «Arquitectura de plantillas en un ERP», que afirma que el repositorio de archivos **mezcla responsabilidades**. Se conserva íntegro en [`evidencias/documento-pegado.md`](evidencias/documento-pegado.md). |
-| Alcance | 1) Validar la veracidad del documento afirmación por afirmación. 2) Comprobar si el módulo de documentos mezcla responsabilidades. 3) Revisar **todos** los módulos del backend (77 carpetas) y del cliente web (34 features): mezcla de responsabilidades, acoplamiento y responsabilidades dispersas. 4) Evaluar robustez, escalabilidad, buenas prácticas y una sola responsabilidad por módulo. 5) Mostrar capturas de cada problema. 6) Analizar **el módulo de Contabilidad a fondo**: vistas, rutas, acciones, flujos, arquitectura de la información y construcción. |
+| Alcance | 1) Validar la veracidad del documento afirmación por afirmación. 2) Comprobar si el módulo de documentos mezcla responsabilidades. 3) Revisar **todos** los módulos del backend (77 carpetas) y del cliente web (34 features): mezcla de responsabilidades, acoplamiento y responsabilidades dispersas. 4) Evaluar robustez, escalabilidad, buenas prácticas y una sola responsabilidad por módulo. 5) Mostrar capturas de cada problema. 6) Analizar **el módulo de Contabilidad a fondo**: vistas, rutas, acciones, flujos, arquitectura de la información y construcción. 7) Auditar **lo que ve el usuario**: qué hace cada pantalla y dónde debería estar, permisos, flujos de punta a punta, volumen, accesibilidad y competencia. |
 | Entorno | Desarrollo local: PostgreSQL 16, Redis, ClamAV con firmas de prueba, API y cliente web reales. Datos sintéticos `QA-`. Sin efectos externos y sin secretos en el repositorio. |
 | Naturaleza | Dictamen técnico. **No es opinión jurídica ni fiscal.** Lo marcado **[PC]** debe confirmarlo un contador público autorizado o un abogado local. |
 
@@ -30,6 +30,19 @@
 > completo de todos estos módulos que tienen esos problemas o no cumplen con los estándares exigidos,
 > no escatimes y se proactivo, el tiempo y el dinero no son problemas, muestra capturas de los
 > problemas que detectes como evidencia, no solo citar a donde están los problemas.»
+
+**Ampliación del 21 de diciembre, a lo que ve el usuario:**
+
+> «Antes de continuar, quiero que tomes lo siguiente en cuenta, cuando digo mezcla de responsabilidades no
+> solo me refiero a nivel de código, tambien me refiero a nivel visual, mezcla de responsabilidades, flujos
+> incorrecto, arquitectura incorrecta, principios incorrecto, acoplamiento, módulos o pantallas con
+> responsabilidades o funciones en otras pantallas o dispersas, ect. a todo esto me refiero pero a nivel visual,
+> como lo ve el usuario, por ejemplo la pantalla de repositorio debe de manejar plantillas de facturas u otros
+> tipos de plantillas o debería de ser otro módulo? […] Analiza como lo hace la competencia para que tengas un
+> panorama más claro y mucho más contexto y cita evidencia […] Ojo no te limines a lo que te estoy pidiendo, si
+> hay algo que se debería de tomar en cuenta […] hazlo, se proactivo.»
+
+La respuesta está en [09](09-auditoria-visual.md).
 
 **Ampliación del 22 de diciembre, con prioridad:**
 
@@ -68,11 +81,15 @@ sus afirmaciones es **falsa**:
 
 Detalle afirmación por afirmación: [01-veracidad-del-documento.md](01-veracidad-del-documento.md).
 
-**¿Qué se encontró al revisar todo el sistema?** Siete hallazgos concretos, dos de ellos
-**corregidos en esta rama** con pruebas, doce hallazgos transversales del backend (T-01 a T-12) y
-cuatro del cliente web (F-01 a F-04). Lo más grave no estaba en el documento:
+**¿Qué se encontró al revisar todo el sistema?** Nueve hallazgos concretos, cuatro de ellos
+**corregidos en esta rama** con pruebas; doce hallazgos transversales del backend (T-01 a T-12), cuatro
+del cliente web (F-01 a F-04), 41 de Contabilidad (C-01 a C-41) y 37 de lo que ve el usuario (V-01 a V-37). Lo
+más grave no estaba en el documento:
 
 - **H-01:** imprimir una factura rompía los correos de cobro hasta reiniciar el servidor.
+- **H-08:** un minuto después de entrar, desaparecía del menú lo que la empresa paga.
+- **H-09:** en 14 formularios, la fila enseñaba una línea y el documento guardaba otra. Un cobro mostraba 3 y
+  aplicaba 118.
 - **H-07:** «Eliminar usuario» mezcla quitar a la persona de la empresa con borrar su identidad
   global. Por eso su resultado depende de datos de otros módulos y de **otras empresas**, y borra
   registros de consentimiento legal.
@@ -84,8 +101,14 @@ cuatro del cliente web (F-01 a F-04). Lo más grave no estaba en el documento:
 | **H-03** | **ALTA** [PC] | Reimprimir una factura **ya emitida** la dibuja con los datos del emisor **de hoy**: tras cambiar la dirección de la empresa, la B0200000001 se reimprime con la nueva. Lo impreso deja de coincidir con lo emitido. | ABIERTO | [09](capturas/09-factura-reimpresa-antes-y-despues.png), [15](capturas/15-codigo-reimpresion-con-datos-de-hoy.png) |
 | **H-04** | MEDIA (PREVENTIVO) | El renderizador de PDF arranca Chromium con `--no-sandbox`, JavaScript activo y sin filtro de red. Hoy es aceptable porque la plantilla es fija y los datos se escapan; con plantillas subidas por el usuario, como propone el documento, sería SSRF y lectura de archivos locales. | PREVENTIVO | [27](capturas/27-codigo-renderizador-sin-endurecer.png) |
 | **H-05** | MEDIA | Una sola tubería de subida, pero **ocho sitios** guardan la referencia a un archivo, cada uno con su columna y sus reglas. Solo dos guardan la huella SHA-256 y **ninguno** el resultado del análisis antivirus, así que no se puede volver a analizar ni poner en cuarentena lo de una empresa. | ABIERTO | [28](capturas/28-codigo-metadatos-de-archivos-dispersos.png) |
-| **H-06** | MEDIA | «Enviar» en cotizaciones, órdenes de compra y solicitudes de cotización **solo cambia el estado**: no genera ni manda ningún documento. La factura es el único documento imprimible y no hay un servicio común de generación. | ABIERTO | [29](capturas/29-codigo-enviar-solo-cambia-estado.png) |
+| **H-06** | MEDIA | «Enviar» en cotizaciones, órdenes de compra y solicitudes de cotización **solo cambia el estado**: no genera ni manda ningún documento. En las dos primeras el botón lo dice («Marcar como enviada»); en las solicitudes dice «Enviar a los proveedores». La factura es el único documento imprimible y no hay un servicio común de generación. | ABIERTO | [29](capturas/29-codigo-enviar-solo-cambia-estado.png), [v29d](capturas/v29d-solicitud-enviada-que-no-se-envia.png) |
 | **H-07** | **ALTA** [PC] | «Eliminar usuario» quita la membresía **y** borra la identidad global si no le queda otra empresa. Con 30 claves foráneas hacia `users`, el resultado es 200, 409 o 400 según lo que la persona haya tocado en CRM, cotizaciones, notificaciones o auditoría, y según pertenezca o no **a otra empresa**. Además borra en cascada sus aceptaciones legales. | ABIERTO | [30a](capturas/30a-eliminar-miembro-confirmacion.png), [30b](capturas/30b-eliminar-miembro-rechazado.png), [30c](capturas/30c-miembro-sigue-en-la-empresa.png), [31](capturas/31-codigo-quitar-miembro-borra-identidad.png) |
+| **H-08** | **ALTA** | Un minuto después de entrar, al vencer una caché, la empresa perdía del menú las funciones de su plan, y a su propio dueño se le decía «No incluido en tu plan». La sesión leía el plan con una conexión que la petición ya había devuelto. | **CORREGIDO** (`fb026cb4`) | [v26a](capturas/v26a-antes-menu-sin-lo-que-paga.png), [v26b](capturas/v26b-antes-propietario-acceso-denegado.png) → [v26c](capturas/v26c-despues-menu-completo.png) |
+| **H-09** | **ALTA** | En 14 formularios con líneas, la fila se seguía por su posición. Al quitar una línea o rehacer la lista, la pantalla enseñaba una y el documento guardaba otra: importes, cantidades y cuentas. | **CORREGIDO** (`25a32100`) | [v35a](capturas/v35a-cobro-que-muestra-3-y-aplica-118.png), [v35b](capturas/v35b-factura-que-ignora-lo-escrito.png), [v35d](capturas/v35d-asiento-desaparece-la-de-300.png) → [v35e](capturas/v35e-cobro-corregido.png), [v35f](capturas/v35f-factura-corregida.png), [v35g](capturas/v35g-asiento-corregido.png) |
+
+H-08 y H-09 salieron de la auditoría visual, donde son
+[V-26](09-auditoria-visual.md#v-26-las-funciones-del-plan-desaparecían-al-minuto-de-entrar) y
+[V-35](09-auditoria-visual.md#v-35-lo-que-se-veía-en-una-línea-no-era-lo-que-se-guardaba).
 
 Los **hallazgos transversales** están en
 [03-hallazgos-transversales-backend.md](03-hallazgos-transversales-backend.md) (T-01 a T-12) y
@@ -117,6 +140,25 @@ entrada no: quién puede escribir, con qué tipo y con qué aprobación depende 
 
 El detalle, la arquitectura propuesta y el plan están en [08-modulo-contabilidad.md](08-modulo-contabilidad.md).
 
+**¿Y lo que ve el usuario?** El repositorio **no** debe manejar plantillas: guarda archivos. El diseño de los
+documentos necesita su propia pantalla en Ajustes, con versiones, vista previa y publicación
+([la respuesta completa](09-auditoria-visual.md#4-la-pregunta-de-las-plantillas)). No es un caso aislado:
+
+- **Dónde está cada cosa.** De 117 entradas (88 de menú y 29 de Ajustes), 71 están bien, 27 deberían cambiar de
+  sitio, 14 de nombre y 5 integrarse en otra. «Mi trabajo» y «Contabilidad» mezclan trabajos distintos
+  ([mapa de hoy](capturas/v00a-las-areas-de-hoy.png), [propuesta](capturas/v00b-las-areas-propuestas.png)).
+- **Los flujos.** De doce, tres se completan, cuatro tienen cortes y cinco se rompen para quien debería poder
+  hacerlos. Almacén, por ejemplo, no puede trasladar mercancía
+  ([captura](capturas/v20b-almacen-no-puede-trasladar.png)).
+- **Los permisos.** El servidor rechazó cada acción que no correspondía, pero la pantalla ofrece 166 acciones que
+  se van a rechazar, en 57 pantallas ([captura](capturas/v06b-consulta-departamentos-eliminar-rechazado.png)).
+- **Lo que no pregunta.** Se puede cerrar un mes con una factura de proveedor sin aprobar
+  ([captura](capturas/v28b-periodos-contables-cierra-sin-avisar.png)), y un clic borra un régimen de retención.
+- **El volumen.** 55 de 73 listas no tienen páginas.
+
+Son **37 hallazgos** (9 de gravedad alta, dos ya corregidos) con 98 capturas, la comparación con ocho productos, la
+arquitectura propuesta y el plan, en [09-auditoria-visual.md](09-auditoria-visual.md).
+
 ## 2. Evaluación contra los estándares pedidos
 
 | Criterio | Dictamen | Base |
@@ -126,7 +168,8 @@ El detalle, la arquitectura propuesta y el plan están en [08-modulo-contabilida
 | **Responsabilidades dispersas** | **Sí, en cinco frentes:** plantillas (3 sitios), metadatos de archivos (8 sitios), configuración (66 columnas en identidad, leídas por 21 carpetas), permisos (dominios en archivos ajenos) y generación de documentos (solo existe para la factura). | [11](capturas/11-codigo-plantilla-es-una-etiqueta.png), [18](capturas/18-codigo-catalogo-de-permisos-disperso.png), [19](capturas/19-tabla-organization-settings.png), [28](capturas/28-codigo-metadatos-de-archivos-dispersos.png), [29](capturas/29-codigo-enviar-solo-cambia-estado.png) |
 | **Robustez** | **Buena en la infraestructura** (RLS forzada, análisis antes de guardar, inmutabilidad fiscal en la base de datos, paso de verificación de un solo uso). **Débil en los límites entre módulos.** H-01 nació de un estado global compartido y H-07 de una operación que depende de tablas de otros módulos. | [16](capturas/16-codigo-infectado-frente-a-no-disponible.png), [24](capturas/24-terminal-rls-document-nodes.png), [10](capturas/10-correo-aviso-antes-y-despues.png), [30b](capturas/30b-eliminar-miembro-rechazado.png) |
 | **Escalabilidad (del código y del equipo)** | **Limitada por el acoplamiento.** Hoy no se puede extraer ningún módulo sin arrastrar el ciclo. Renombrar una columna de `journal_entries` rompe, en ejecución y no al compilar, el SQL escrito a mano de 13 carpetas ajenas (16 en el caso de `organizations`). `InvoicesService` concentra 21 dependencias. | [21](capturas/21-matriz-ciclo-de-45-carpetas.png), [26](capturas/26-tabla-sql-crudo-sobre-tablas-ajenas.png), [17](capturas/17-codigo-servicios-con-demasiadas-responsabilidades.png) |
-| **Buenas prácticas** | **Mixto.** Hay prácticas ejemplares (verificador de fronteras de tipo trinquete, política de subida por propósito, mapeo de errores de PostgreSQL a mensajes útiles). En contra: estado global mutable (H-01), comprobación de permisos solo en el servidor (H-02), escrituras en tablas ajenas y features del cliente sin pruebas (workflow: 8,272 líneas y 0 specs). | [03](03-hallazgos-transversales-backend.md), [04](04-frontend.md) |
+| **Buenas prácticas** | **Mixto.** Hay prácticas ejemplares (verificador de fronteras de tipo trinquete, política de subida por propósito, mapeo de errores de PostgreSQL a mensajes útiles). En contra: estado global mutable (H-01), permisos que solo comprueba el servidor (H-02, ya corregido en el repositorio; quedan 57 pantallas), escrituras en tablas ajenas y features del cliente sin pruebas (workflow: 8,272 líneas y 0 specs). | [03](03-hallazgos-transversales-backend.md), [04](04-frontend.md), [V-06](09-auditoria-visual.md#v-06-la-pantalla-ofrece-lo-que-el-servidor-va-a-negar) |
+| **Lo que ve el usuario** | **La base es buena; su uso, desigual.** La pieza compartida ya sabe hacerlo bien, pero la mayoría de las pantallas no la usa: 2 de 35 plantillas de documento activan el modo de solo lectura y 11 de 73 listas usan el buscador. | [09](09-auditoria-visual.md#1-respuesta-corta), [v00a](capturas/v00a-las-areas-de-hoy.png), [v00c](capturas/v00c-ajustes-de-hoy-y-propuestos.png) |
 
 **Prácticas que conviene conservar** (comprobadas en esta auditoría):
 
@@ -152,6 +195,7 @@ El detalle, la arquitectura propuesta y el plan están en [08-modulo-contabilida
 | [06-recomendaciones-y-hoja-de-ruta.md](06-recomendaciones-y-hoja-de-ruta.md) | El diseño corregido para plantillas, archivos y generación de documentos en VIRTEX, la corrección de H-03 a H-07 y las fases con criterios de aceptación. |
 | [07-metodo-y-verificacion.md](07-metodo-y-verificacion.md) | Cómo se midió, qué se ejecutó, comprobaciones del repositorio y límites del método. |
 | [08-modulo-contabilidad.md](08-modulo-contabilidad.md) | El módulo de Contabilidad a fondo: vista por vista, flujos, C-01 a C-41, cuadre de los números, arquitectura de la información, construcción, competencia y plan. |
+| [09-auditoria-visual.md](09-auditoria-visual.md) | Lo que ve el usuario: la pregunta de las plantillas, V-01 a V-37, doce flujos de punta a punta, la arquitectura de la información propuesta, la competencia, los estándares y el plan. |
 | [evidencias/](evidencias/) | Documento pegado, mediciones en JSON, salidas de terminal, anexos, registro de búsquedas y fuentes primarias con SHA-256. |
 | [herramientas/](herramientas/README.md) | Los scripts que produjeron cada medición y captura, sin rutas de la máquina. |
 
@@ -160,7 +204,8 @@ El detalle, la arquitectura propuesta y el plan están en [08-modulo-contabilida
 Todas están en [`capturas/`](capturas/). Las de interfaz son del cliente web real contra el API
 real con datos `QA-`. Las de código son fragmentos del repositorio en `ef455d34`, con las líneas
 relevantes resaltadas, y cada una lleva su ruta y su rango de líneas. Las que empiezan por **c** son de
-Contabilidad y se explican en su hallazgo, en [08](08-modulo-contabilidad.md).
+Contabilidad y las que empiezan por **v**, de la auditoría visual. Cada una se explica en su hallazgo, en
+[08](08-modulo-contabilidad.md) y [09](09-auditoria-visual.md).
 
 | Captura | Qué demuestra |
 |---|---|
@@ -217,10 +262,15 @@ Contabilidad y se explican en su hallazgo, en [08](08-modulo-contabilidad.md).
    - fotos con los `shots-*.js`.
 
    Todos usan datos `QA-` y escriben en `AUDITORIA_DIR`.
-5. Las pruebas de H-01 y H-02 forman parte de las suites del proyecto:
+5. La auditoría visual y la de Contabilidad: sus guiones, uno por uno, en
+   [herramientas/README.md](herramientas/README.md#auditoría-visual).
+6. Las pruebas de las cuatro correcciones forman parte de las suites del proyecto:
    - `invoice-renderer.service.spec.ts`, prueba «leaves the global Handlebars helpers of the e-mail
      templates untouched (H-01)»;
-   - `repository.spec.ts`, bloque «what a seat may change (H-02)».
+   - `repository.spec.ts`, bloque «what a seat may change (H-02)»;
+   - `tenant-job.spec.ts` y `plan-features.spec.ts`, para H-08;
+   - `form-rows.spec.ts`, bloque «las filas de un formulario con líneas», para H-09. Lee todas las plantillas del
+     cliente, así que el defecto no puede volver en otra pantalla.
 
 El detalle está en [herramientas/README.md](herramientas/README.md) y en
 [07-metodo-y-verificacion.md](07-metodo-y-verificacion.md).
@@ -231,8 +281,9 @@ El detalle está en [herramientas/README.md](herramientas/README.md) y en
   escucha en `localhost`.
 - Sin secretos ni datos personales: las capturas muestran solo personas y empresas `QA-`.
 - Sin microservicios: todas las recomendaciones mantienen el monolito modular (ADR-0003).
-- Ninguna prueba se desactivó. Las dos correcciones añaden pruebas que fallaban antes del cambio.
-- Lo regulatorio (H-03 y el borrado de aceptaciones legales en H-07) queda marcado **[PC]**.
+- Ninguna prueba se desactivó. Las cuatro correcciones añaden pruebas que fallaban antes del cambio.
+- Lo regulatorio queda marcado **[PC]**: H-03, el borrado de aceptaciones legales en H-07 y las preguntas de
+  [08](08-modulo-contabilidad.md#13-límites) y [09](09-auditoria-visual.md#11-límites).
 
 ## 7. Correcciones y matices honestos
 
@@ -257,6 +308,10 @@ El detalle está en [herramientas/README.md](herramientas/README.md) y en
   para reutilizar el generador del e-CF. No escribe en `invoices`: el acoplamiento es con la forma
   de la entidad ([captura 25](capturas/25-tabla-escrituras-en-tablas-ajenas.png)).
 - **`forwardRef`: no todos esconden un ciclo.** T-11 lo decía así y se corrigió: 16 de los 29 sobran.
+- **H-06, el botón.** Se decía que los tres «Enviar» inducían a error. En vivo, las cotizaciones y las órdenes ya
+  dicen «Marcar como enviada»; solo falta la solicitud de cotización.
+- **Acciones sin permiso: 166, no 163.** Una regla más fina encontró tres más. La comprobación en vivo se hizo con la
+  lista de 163.
 
 ## 8. Decisiones que corresponden al responsable del producto
 
@@ -267,3 +322,8 @@ El detalle está en [herramientas/README.md](herramientas/README.md) y en
    legales de una persona que deja la empresa.
 3. **Contabilidad:** aprobar la fase A y resolver, con un contador, las cinco preguntas de
    [08, sección 13](08-modulo-contabilidad.md#13-límites).
+4. **Lo que ve el usuario:** aprobar la fase A de [09, sección 10](09-auditoria-visual.md#10-plan-por-fases-y-controles)
+   y la arquitectura propuesta. Conviene probar esta antes con personas ajenas al proyecto: las ocho tareas están en
+   [09, sección 7.6](09-auditoria-visual.md#76-cómo-se-comprueba-antes-de-construir).
+5. **El orden entre los tres planes.** La propuesta conjunta está en
+   [06, sección 6](06-recomendaciones-y-hoja-de-ruta.md#6-fases).

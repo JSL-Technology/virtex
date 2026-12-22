@@ -337,8 +337,11 @@ tendrá que montar su propio Chromium, su propio Handlebars y sus propios helper
 exactamente el patrón que produjo H-01. El servicio común de generación de
 [06](06-recomendaciones-y-hoja-de-ruta.md) debe existir **antes** que el segundo documento.
 
-**Nota de producto.** Un botón «Enviar» que no envía induce a error a quien lo pulsa.
-Mientras no exista el documento, la etiqueta correcta sería «Marcar como enviada».
+**Nota de producto.** Un botón «Enviar» que no envía induce a error a quien lo pulsa. En vivo se comprobó que
+las cotizaciones y las órdenes de compra ya dicen la verdad: «Marcar como enviada». Falta la solicitud de
+cotización, que dice «Enviar a los proveedores»
+([captura](capturas/v29d-solicitud-enviada-que-no-se-envia.png),
+[V-29](09-auditoria-visual.md#v-29-funciones-sin-puerta-y-puertas-sin-función)).
 
 ## 4. Evaluación del ámbito «documentos y plantillas»
 

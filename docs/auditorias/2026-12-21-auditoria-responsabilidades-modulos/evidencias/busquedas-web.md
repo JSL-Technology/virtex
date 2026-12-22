@@ -1,6 +1,6 @@
 # Registro de búsquedas web de la auditoría
 
-**Fechas:** 21 y 22-12-2026. Son las 17 búsquedas que respaldan la auditoría visual y la del
+**Fechas:** 21 y 22-12-2026. Son las 17 búsquedas que respaldan la [auditoría visual](../09-auditoria-visual.md) y la del
 [módulo de Contabilidad](../08-modulo-contabilidad.md).
 
 ## Cómo leer este registro
@@ -16,17 +16,17 @@
 
 | # | Fecha y hora (UTC) | Consulta | Enlaces | Dónde se usa |
 |---:|---|---|---:|---|
-| [1](#búsqueda-1) | 2026-12-21 12:02:22 | NetSuite Advanced PDF/HTML Templates Customization Forms Transaction Form PDF Layouts help center | 19 | auditoría visual, V-01 (NetSuite separa las plantillas PDF/HTML) |
-| [2](#búsqueda-2) | 2026-12-21 12:02:22 | Zoho Books templates customize invoice template settings help | 13 | auditoría visual, V-01 (plantillas de Zoho Books) |
-| [3](#búsqueda-3) | 2026-12-21 12:02:23 | Xero invoice branding themes settings help article | 19 | auditoría visual, V-01 (temas de marca de Xero, según terceros) |
-| [4](#búsqueda-4) | 2026-12-21 12:02:23 | QuickBooks Online custom form styles customize invoices sales forms help article | 17 | auditoría visual, V-01 (estilos de formulario de QuickBooks) |
-| [5](#búsqueda-5) | 2026-12-21 12:02:37 | central.xero.com branding themes invoice settings | 15 | auditoría visual, V-01 (temas de marca de Xero, según terceros) |
-| [6](#búsqueda-6) | 2026-12-21 12:02:38 | Zoho Books Documents module upload files inbox help | 18 | auditoría visual, V-01 (el módulo Documents de Zoho Books) |
-| [7](#búsqueda-7) | 2026-12-21 12:02:38 | NetSuite File Cabinet overview documents files folders help | 18 | auditoría visual, V-01 (File Cabinet de NetSuite) |
-| [8](#búsqueda-8) | 2026-12-21 12:02:39 | Nielsen Norman Group hide or disable menu items permissions users cannot use | 19 | auditoría visual, V-06 (ocultar o desactivar) |
-| [9](#búsqueda-9) | 2026-12-21 12:02:53 | nngroup 10 usability heuristics for user interface design consistency and standards | 10 | auditoría visual, V-09 y V-16 (consistencia) |
-| [10](#búsqueda-10) | 2026-12-21 12:02:54 | SAP S/4HANA Fiori app "Maintain Form Templates" output management form templates logo | 20 | auditoría visual, V-01 (plantillas de formularios de SAP) |
-| [11](#búsqueda-11) | 2026-12-22 02:37:08 | NetSuite Period Close Checklist lock transactions tasks must be completed before closing accounting period help documentation | 17 | auditoría visual, V-28, y [08](../08-modulo-contabilidad.md), C-11 (lista de cierre de NetSuite) |
+| [1](#búsqueda-1) | 2026-12-21 12:02:22 | NetSuite Advanced PDF/HTML Templates Customization Forms Transaction Form PDF Layouts help center | 19 | [09](../09-auditoria-visual.md), V-01 (NetSuite separa las plantillas PDF/HTML) |
+| [2](#búsqueda-2) | 2026-12-21 12:02:22 | Zoho Books templates customize invoice template settings help | 13 | [09](../09-auditoria-visual.md), V-01 (plantillas de Zoho Books) |
+| [3](#búsqueda-3) | 2026-12-21 12:02:23 | Xero invoice branding themes settings help article | 19 | [09](../09-auditoria-visual.md), V-01 (temas de marca de Xero, según terceros) |
+| [4](#búsqueda-4) | 2026-12-21 12:02:23 | QuickBooks Online custom form styles customize invoices sales forms help article | 17 | [09](../09-auditoria-visual.md), V-01 (estilos de formulario de QuickBooks) |
+| [5](#búsqueda-5) | 2026-12-21 12:02:37 | central.xero.com branding themes invoice settings | 15 | [09](../09-auditoria-visual.md), V-01 (temas de marca de Xero, según terceros) |
+| [6](#búsqueda-6) | 2026-12-21 12:02:38 | Zoho Books Documents module upload files inbox help | 18 | [09](../09-auditoria-visual.md), V-01 (el módulo Documents de Zoho Books) |
+| [7](#búsqueda-7) | 2026-12-21 12:02:38 | NetSuite File Cabinet overview documents files folders help | 18 | [09](../09-auditoria-visual.md), V-01 (File Cabinet de NetSuite) |
+| [8](#búsqueda-8) | 2026-12-21 12:02:39 | Nielsen Norman Group hide or disable menu items permissions users cannot use | 19 | [09](../09-auditoria-visual.md), V-06 (ocultar o desactivar). El informe cita la guía de Carbon, que está guardada |
+| [9](#búsqueda-9) | 2026-12-21 12:02:53 | nngroup 10 usability heuristics for user interface design consistency and standards | 10 | [09](../09-auditoria-visual.md), V-09, V-22, V-31 y V-33 (las diez heurísticas) |
+| [10](#búsqueda-10) | 2026-12-21 12:02:54 | SAP S/4HANA Fiori app "Maintain Form Templates" output management form templates logo | 20 | [09](../09-auditoria-visual.md), V-01 (plantillas de formularios de SAP) |
+| [11](#búsqueda-11) | 2026-12-22 02:37:08 | NetSuite Period Close Checklist lock transactions tasks must be completed before closing accounting period help documentation | 17 | [09](../09-auditoria-visual.md), V-28, y [08](../08-modulo-contabilidad.md), C-11 (lista de cierre de NetSuite) |
 | [12](#búsqueda-12) | 2026-12-22 09:52:04 | IAS 7 Statement of Cash Flows paragraph 16 investing activities "cash payments to acquire property, plant and equipment" paragraph 17 financing activities "proceeds from issuing debentures, loans" text of the standard | 16 | [08](../08-modulo-contabilidad.md), C-17 (NIC 7) |
 | [13](#búsqueda-13) | 2026-12-22 09:52:05 | IFRS 18 Presentation and Disclosure in Financial Statements effective date 1 January 2027 operating investing financing categories statement of profit or loss replaces IAS 1 | 16 | [08](../08-modulo-contabilidad.md), C-33 y plan por fases (NIIF 18) |
 | [14](#búsqueda-14) | 2026-12-22 09:52:06 | segregation of duties journal entries accounting preparer approver "management override" ISA 240 journal entries testing manual entries post-closing | 10 | [08](../08-modulo-contabilidad.md), C-01 y C-02 (ISA 240 y segregación de funciones) |

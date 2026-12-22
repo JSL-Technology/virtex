@@ -128,8 +128,19 @@ El repositorio de archivos mostraba subir, cambiar tipo, renombrar y eliminar a 
 **La corrección** (`ef455d34`) aplica la directiva `appRequires`, la que ya protegía «Nueva carpeta»,
 a esas acciones. La fija una prueba (`repository.spec.ts:153-267`).
 
-**Lo que falta.** Esta auditoría no había revisado de forma sistemática las demás pantallas. Ese
-barrido, acción por acción, lo hace la auditoría visual que completa este informe.
+**Las demás pantallas.** El barrido, acción por acción, está en la auditoría visual: 166 acciones se ofrecen sin
+comprobar el permiso, en 57 pantallas ([V-06](09-auditoria-visual.md#v-06-la-pantalla-ofrece-lo-que-el-servidor-va-a-negar) y su
+[anexo](evidencias/acciones-ofrecidas-sin-permiso.md)).
+
+### Lo que encontró la auditoría visual en el código del cliente
+
+Tres causas son de construcción, no de diseño, y se corrigen una sola vez:
+
+| Causa | Qué se ve | Hallazgo |
+|---|---|---|
+| Las filas de un formulario se seguían por su posición y no por su línea | La fila enseña una línea y el documento guarda otra | [V-35](09-auditoria-visual.md#v-35-lo-que-se-veía-en-una-línea-no-era-lo-que-se-guardaba), **CORREGIDO** (H-09) |
+| `strictTemplates` está apagado: el compilador no revisa las plantillas | La palabra «true» en lugar de un error, y una moneda que no aparece nunca | [V-23](09-auditoria-visual.md#v-23-el-compilador-no-revisa-las-plantillas) |
+| Cada pantalla decide cómo tratar un fallo de la API | Un error se lee como «no hay datos», en 231 sitios posibles | [V-22](09-auditoria-visual.md#v-22-un-error-se-muestra-como-no-hay-datos-o-como-la-palabra-true) |
 
 ## 3. Evaluación
 

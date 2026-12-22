@@ -1,0 +1,12 @@
+{
+  "extends": "../../../../../apps/core/client-web/tsconfig.app.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "typeRoots": ["../../../../../node_modules/@types"]
+  },
+  "angularCompilerOptions": {
+    "strictTemplates": true,
+    "fullTemplateTypeCheck": true
+  }
+}

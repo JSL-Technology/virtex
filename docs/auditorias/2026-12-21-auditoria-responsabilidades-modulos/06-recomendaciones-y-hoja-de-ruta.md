@@ -1,7 +1,9 @@
 # 06. Recomendaciones y hoja de ruta
 
 Estas recomendaciones corrigen lo encontrado en [02](02-modulo-documentos-y-plantillas.md),
-[03](03-hallazgos-transversales-backend.md) y [04](04-frontend.md). Todas respetan las
+[03](03-hallazgos-transversales-backend.md) y [04](04-frontend.md). Las de Contabilidad están en
+[08](08-modulo-contabilidad.md#11-plan-por-fases-y-controles) y las de lo que ve el usuario, en
+[09](09-auditoria-visual.md#10-plan-por-fases-y-controles); la [sección 6](#6-fases) ordena los tres planes en uno. Todas respetan las
 restricciones del proyecto:
 
 - monolito modular, sin microservicios (ADR-0003);
@@ -24,6 +26,9 @@ restricciones del proyecto:
 6. **Un control se escribe una vez, donde pasan todos los caminos.** Es la lección del módulo de
    Contabilidad: la regla correcta ya existía, pero otra puerta miraba una marca, una lista o una fórmula
    distinta ([08](08-modulo-contabilidad.md)).
+7. **La pieza común es el camino corto.** Casi todos los defectos visuales están en pantallas que no usan la pieza
+   que ya lo hace bien. Hacerlo bien debe costar menos que hacerlo a mano, y CI debe notar cuando no se usa
+   ([09](09-auditoria-visual.md#1-respuesta-corta)).
 
 ## 2. Plantillas, archivos y generación de documentos
 
@@ -97,17 +102,25 @@ personales. La plantilla solo puede usar variables del catálogo. Esto da dos ve
 3. `invoice-document.hbs` y las plantillas de correo pasan a ser la **versión 1 publicada** de su
    familia en cada empresa.
 
+### 2.7 Cómo lo ve el usuario
+
+Una sola pantalla, **Ajustes › Documentos y envío › Diseño de documentos**. Se entra por el tipo de documento, se
+parte de un diseño que ya funciona, y la vista previa está al lado de las opciones. El detalle, con lo que hacen ocho
+productos, está en [09, sección 4](09-auditoria-visual.md#4-la-pregunta-de-las-plantillas).
+
 ## 3. Corrección de los hallazgos concretos
 
 | ID | Corrección | Criterio de aceptación |
 |---|---|---|
 | **H-01** | **Hecho** (`9dec9683`) | Prueba «leaves the global Handlebars helpers… untouched (H-01)» |
-| **H-02** | **Hecho** (`ef455d34`). Falta el barrido de las demás pantallas. | Bloque «what a seat may change (H-02)» |
+| **H-02** | **Hecho** (`ef455d34`) en el repositorio de archivos. El barrido de las demás pantallas también está hecho: quedan 166 acciones en 57 pantallas, que corrige [V-06](09-auditoria-visual.md#v-06-la-pantalla-ofrece-lo-que-el-servidor-va-a-negar) | Bloque «what a seat may change (H-02)» |
 | **H-03** [PC] | Guardar el PDF al emitir (`generated_documents`). Reimprimir entrega el guardado. Si el documento se emitió antes del cambio y no tiene PDF guardado, reconstruirlo con los datos **congelados** en la factura, no con los vivos. | Prueba: emitir, cambiar la dirección, reimprimir y obtener la misma huella SHA-256 |
 | **H-04** | Endurecimiento de §2.5 | Pruebas: una plantilla con `<script>`, con `file:///etc/passwd` y con una URL externa no ejecuta ni carga nada |
 | **H-05** | Registro único `files` (§2.2), migrando los ocho sitios | Un análisis por empresa encuentra todos sus archivos desde una sola tabla |
-| **H-06** | Hasta que exista el envío real, renombrar «Enviar» a **«Marcar como enviada»** en cotizaciones, órdenes de compra y solicitudes. Con el envío real: generar el documento, adjuntarlo y registrar destinatario, fecha y estado de entrega. | El botón dice lo que hace. Con envío real, cada envío deja un registro consultable. |
+| **H-06** | Hasta que exista el envío real, la solicitud de cotización debe decir **«Marcar como enviada»**, como ya dicen las cotizaciones y las órdenes de compra. Con el envío real: generar el documento, adjuntarlo y registrar destinatario, fecha y estado de entrega. | El botón dice lo que hace. Con envío real, cada envío deja un registro consultable. |
 | **H-07** [PC] | Ver §3.1 | Ver §3.1 |
+| **H-08** | **Hecho** (`fb026cb4`) | Cuatro pruebas en `tenant-job.spec.ts` y `plan-features.spec.ts`, y la recarga con la caché vencida en `verify:collections` |
+| **H-09** | **Hecho** (`25a32100`) | `form-rows.spec.ts` lee todas las plantillas del cliente y falla si una fila se sigue por su posición |
 
 ### 3.1 H-07: quitar a alguien de la empresa no es borrar a la persona
 
@@ -157,9 +170,28 @@ personales. La plantilla solo puede usar variables del catálogo. Esto da dos ve
 
 ## 6. Fases
 
+Hay tres planes: el de esta página, el de Contabilidad (fases A a E) y el de lo que ve el usuario (también A a E).
+Este es el orden conjunto. La pregunta que lo ordena es la misma en los tres: **¿qué está engañando hoy a alguien?**
+
+| Orden | Qué se consigue | Este documento | [Contabilidad](08-modulo-contabilidad.md#11-plan-por-fases-y-controles) | [Lo que ve el usuario](09-auditoria-visual.md#10-plan-por-fases-y-controles) |
+|---|---|---|---|---|
+| **1** | Ninguna cifra queda mal y ninguna pantalla engaña | Fase 0 | Fase A | Fase A |
+| **2** | Lo emitido no cambia nunca | Fase 1 | — | — |
+| **3** | Cada persona puede hacer su trabajo, con el control debido | — | Fase B | Fase B |
+| **4** | Aguanta el volumen de una empresa grande | — | C-37 | Fase C |
+| **5** | Cada cosa está en su sitio y se llama de una sola forma | — | Fase C | Fase D |
+| **6** | Diseño de documentos | Fase 2 | — | Fase E |
+| **7** | Capacidades que hoy faltan | — | Fase D | — |
+| **En paralelo, desde el principio** | Las fronteras del código y los controles de CI | Fases 3 y 4 | Fase E | Los controles |
+
+Tres trabajos son el mismo, visto desde dos documentos, y se hacen una sola vez: una única puerta para cerrar el mes
+(C-11 y V-28), los roles de fábrica (C-09 y V-19) y el menú de Contabilidad (C-32 y V-08).
+
+Las fases de este documento:
+
 | Fase | Contenido | Por qué en este orden |
 |---|---|---|
-| **0. Inmediata** | H-06 (renombrar), H-07 (pruebas y separar las dos operaciones), T-11, F-01 (barriles), regla de ciclos largos (T-02) | Bajo costo, alto riesgo evitado |
+| **0. Inmediata** | H-06 (el botón de las solicitudes), H-07 (pruebas y separar las dos operaciones), T-11, F-01 (barriles), regla de ciclos largos (T-02) | Bajo costo, alto riesgo evitado |
 | **1. Integridad de lo emitido** | H-03 (conservar lo emitido) y H-04 (renderizador endurecido) | Lo emitido es la obligación más seria, y el endurecimiento es requisito de la fase 2 |
 | **2. Dominio de plantillas** | §2 completo: registro de archivos, plantillas, versiones, asignaciones y pantalla propia | Sustituye la promesa sin función del repositorio |
 | **3. Fronteras** | T-12, T-10, T-07, T-08, T-03 | De lo más barato a lo más profundo |
@@ -168,15 +200,18 @@ personales. La plantilla solo puede usar variables del catálogo. Esto da dos ve
 Cada fase se entrega con pruebas que fallan antes y pasan después, y sin desactivar ninguna
 prueba existente.
 
-**Contabilidad tiene su propio plan**, con sus fases A a E y diez controles de CI
-([08, sección 11](08-modulo-contabilidad.md#11-plan-por-fases-y-controles)). Su fase A, lo que puede dejar cifras
-equivocadas sin que nadie lo note, va a la par de la fase 0 de esta tabla y antes que las demás. Su fase E es la
-parte contable de la fase 3.
+**Los controles de CI van primero.** Contabilidad propone diez y la auditoría visual, 17. Casi todos parten de la
+cifra de hoy, que solo puede bajar. Por eso se pueden encender antes de corregir nada: desde ese día, ningún defecto
+de la lista crece.
 
 ## 7. Lo que no se recomienda
 
 - **Microservicios.** El problema es de fronteras dentro del código, no de despliegue. Separar
   procesos con este acoplamiento convertiría imports en llamadas de red con los mismos ciclos.
 - **Reescribir.** Los hallazgos se corrigen por partes, con el verificador como red de seguridad.
+- **Cambiar todo el menú de una vez.** Primero los nombres, después los sitios, y las direcciones de hoy se conservan
+  como alias ([09, sección 7.5](09-auditoria-visual.md#75-cómo-se-cambia-sin-romper-nada)).
+- **Arreglar pantalla por pantalla lo que es de una pieza común.** Los permisos, los avisos, los errores y las listas se
+  corrigen en el marco compartido; si no, el defecto vuelve en la pantalla siguiente.
 - **Plantillas de usuario antes de la fase 1.** Sin el renderizador endurecido, aceptar HTML o
   Handlebars de un usuario es abrir SSRF y lectura de archivos del servidor.

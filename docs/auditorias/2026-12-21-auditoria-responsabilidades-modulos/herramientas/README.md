@@ -21,14 +21,17 @@ Reglas comunes:
 | `analizar_modulos.py` | `python3 -I analizar_modulos.py <repo> <boundaries-config.json> <salida.json>` | Grafo de carpetas del backend, ciclos, repositorios, escrituras, creaciones y SQL sobre tablas ajenas, tamaños y módulos globales |
 | `analizar_frontend.py` | `python3 -I analizar_frontend.py <repo> <salida.json>` | Imports entre features y de la base hacia features (composición, barriles y estáticos), tamaños y recursos HTTP |
 | `matriz_por_modulo.py` | `python3 -I matriz_por_modulo.py <backend.json> <frontend.json> <boundaries-config.json> <salida.md>` | `05-matriz-por-modulo.md` |
-
-| `inventario_ui.py` | `python3 -I inventario_ui.py <repo> <inventario-ui.json>` | Las rutas, el menú y las secciones de Ajustes del cliente, con su permiso. Es la entrada de los cuatro siguientes |
+| `inventario_ui.py` | `python3 -I inventario_ui.py <repo> <inventario-ui.json>` | Las rutas, el menú y las secciones de Ajustes del cliente, con su permiso. Es la entrada de los siete siguientes |
 | `acciones_vs_permisos.mjs` | `node acciones_vs_permisos.mjs <repo> <inventario-ui.json> <salida.json> [grafo.json] [acciones.json]` | Cada acción de pantalla frente al permiso que exige la API. Sigue el código con el compilador de TypeScript y el de Angular |
 | `acciones_por_vista.py` | `python3 -I acciones_por_vista.py <inventario-ui.json> <acciones.json> <salida-anterior.json> <salida.md>` | El anexo [acciones de Contabilidad](../evidencias/acciones-de-contabilidad.md) |
 | `mapa_del_menu.py` | `python3 -I mapa_del_menu.py <inventario-ui.json> <salida.md>` | El anexo [mapa del menú](../evidencias/mapa-del-menu-de-contabilidad.md) |
+| `acciones_sin_permiso.py` | `python3 -I acciones_sin_permiso.py <acciones.json> <salida.md>` | El anexo [acciones ofrecidas sin permiso](../evidencias/acciones-ofrecidas-sin-permiso.md) |
+| `mapa_del_producto.py` | `python3 -I mapa_del_producto.py <inventario-ui.json> <salida.md> <carpeta-html>` | El anexo [mapa del producto](../evidencias/mapa-del-producto.md) y las tres figuras v00 |
 | `rutas_del_servidor.py` | `python3 -I rutas_del_servidor.py <repo> <inventario-ui.json> <salida.json>` | Las direcciones de pantalla que envía el servidor y no existen en el cliente |
 | `acoplamiento.cjs` | `node acoplamiento.cjs <repo> <aristas.json>` | Quién importa a quién entre las 77 carpetas, símbolo por símbolo, con el analizador de TypeScript |
 | `grafo-nest.cjs` | `node grafo-nest.cjs <repo>` | Cada `forwardRef` y si hay, entre archivos, un camino de vuelta que lo justifique |
+| `citas_en_fuentes.py` | `python3 -I citas_en_fuentes.py <repo> <documento.md>… [--ver]` | Comprueba que cada cita textual en inglés del informe está en una fuente guardada |
+| `ver_citas.py` | `python3 -I ver_citas.py <repo> <documento.md>` | Enseña cada referencia `archivo:línea` junto a la frase que la usa y al código que señala, para leerlas una por una |
 
 `boundaries-config.json` se exporta desde la raíz del repositorio con:
 
@@ -90,3 +93,45 @@ Los guiones de [`contabilidad/`](contabilidad/) guardan sus datos y sesiones en 
 |---|---|
 | `cuadre-de-estados.mjs` | `node cuadre-de-estados.mjs <empresa> <año>`. Compara cada estado con una suma independiente en SQL. Solo lee |
 | `volumen/volumen.sh` | Copia la base `QA-`, le añade 300,000 asientos, mide los informes y borra la copia |
+
+## Auditoría visual
+
+Los guiones de [`visual/`](visual/) guardan sus datos, capturas y sesiones en `$AUDITORIA_DIR/visual/`, nunca en el
+repositorio. Las contraseñas se pasan con `QA_PASSWORD` (propietario) y `QA_PASSWORD_2` (segunda persona): son de
+personas sintéticas de prueba. Sus resultados están en [`evidencias/visual/`](../evidencias/visual/README.md).
+
+**Leen el código**
+
+| Guion | Uso | Hallazgos |
+|---|---|---|
+| `acciones_sin_preguntar.py` | `python3 -I acciones_sin_preguntar.py <repo> <acciones.json> <salida.json>` | V-31 |
+| `errores_como_vacio.mjs` | `node errores_como_vacio.mjs <repo> <salida.json>` | V-22 |
+| `indicaciones_de_ajustes.py` | `python3 -I indicaciones_de_ajustes.py <repo> <inventario-ui.json> <salida.json>` | V-33 |
+| `claves_dinamicas.py` | `python3 -I claves_dinamicas.py <repo> <salida.json>` | V-14 |
+| `tsconfig.estricto.json` | `npx ngc -p tsconfig.estricto.json` | V-23 |
+
+**Miden el producto en marcha, sin cambiar nada**
+
+| Guion | Qué hace | Hallazgos |
+|---|---|---|
+| `consistencia.js`, `margenes.js` | Abren las 88 pantallas: nombres, márgenes, acción principal, llamadas y tiempos | V-09, V-12, V-16 |
+| `verificar_en_vivo.js`, `menu_denegado.js`, `menu_lista.js` | Qué encuentra cada persona a la vista, y qué le niega el servidor | V-06, V-19, V-20 |
+| `volumen.js` | Las listas con miles de filas. Los datos se crean y se borran aparte | V-30 |
+| `axe-visual.js`, `contraste.js`, `adaptacion.js`, `telefono.js` | Accesibilidad, dos temas, 390 y 320 px | V-15, V-25 |
+| `funciones_del_plan.js`, `funciones_sesion.js` | Las funciones del plan al entrar y un minuto después | V-26 |
+| `flujos.js`, `indicaciones_en_vivo.js`, `pestanas.js` | Botones sin efecto, indicaciones y el límite de pestañas | V-27, V-29, V-33, V-36 |
+| `quitar_linea.js`, `quitar_linea_datos.js` | Quitan la segunda de tres líneas y miran cuál queda. No guardan | V-35 |
+
+**Recorren un flujo entero** (crean documentos `QA-`)
+
+| Guion | Flujo |
+|---|---|
+| `recorrido-ventas.js` | Cotización, factura, emisión y cobro |
+| `recorrido-caja.js` | Turno, venta, cobro y cierre |
+| `recorrido-compras.js` | Requisición, aprobación, orden, recepción, factura y pago, con dos personas |
+| `recorrido-nomina.js` | Empleado, cálculo, aprobación y pago, con dos personas |
+
+**Capturas.** `shots-visual.js`, `shots-visual-2.js`, `-3` y `-4` toman la mayoría; `shots-h09.js`, `shots-fichas.js`,
+`shot-ncf.js`, `shot-nomina.js` y `shot-verificacion.js`, el resto. `seed-visual-33.ts` y `seed-documentos-33.mjs`
+preparan las personas y los documentos. `comun.js`, `sesion.js` y `marcas.js` son la base común, y `lado_a_lado.js` junta
+varias imágenes para revisarlas.

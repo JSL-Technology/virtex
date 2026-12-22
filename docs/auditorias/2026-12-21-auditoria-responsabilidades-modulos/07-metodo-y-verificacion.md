@@ -4,7 +4,7 @@
 
 | Pieza | Cómo |
 |---|---|
-| Código | Rama `ccr-9b0cad08-7j3bvn`. Mediciones sobre `ef455d34`; capturas de «antes» sobre `39a4dace`; Contabilidad, sobre `bbe84482` |
+| Código | Rama `ccr-9b0cad08-7j3bvn`. Mediciones sobre `ef455d34`; capturas de «antes» sobre `39a4dace`; Contabilidad y la auditoría visual, sobre `bbe84482`; los recorridos completos, sobre `25a32100` |
 | Base de datos | PostgreSQL 16 local, con todas las migraciones. Las consultas de evidencia usan el rol de la aplicación (`virtex_app`), sujeto a RLS, salvo donde se dice lo contrario |
 | Colas y caché | Redis local |
 | Antivirus | ClamAV (`clamd`) con una base de firmas de prueba que reconoce EICAR |
@@ -82,6 +82,24 @@ está en [`evidencias/salidas/`](evidencias/salidas/).
 6. **Arquitectura.** Los imports se contaron con el analizador de TypeScript, y los `forwardRef` se probaron
    arrancando la aplicación sin ellos.
 
+### 2.7 Lo que ve el usuario
+
+1. **Inventario.** Las mismas herramientas que en Contabilidad, aplicadas a todo el cliente: 88 entradas de menú, 175
+   rutas y 29 secciones de Ajustes.
+2. **Recorrido.** Se abrieron las 88 pantallas y de cada una se midieron nombres, márgenes, acción principal, llamadas a
+   la API y tiempo ([`consistencia.json`](evidencias/visual/consistencia.json)).
+3. **Permisos.** Se siguió cada acción desde el botón hasta su ruta. Después se comprobó en vivo con cuatro personas.
+4. **Flujos.** Doce, con varias personas. Cuatro se recorrieron enteros usando solo los botones de cada pantalla
+   ([`flujos/`](evidencias/visual/flujos/)).
+5. **Volumen, accesibilidad y teléfono.** Con 5,000 clientes sintéticos en una base aislada, con axe y a 390 y 320 px.
+6. **Competencia y estándares.** Cada cita en inglés del informe se busca en las fuentes guardadas con
+   [`citas_en_fuentes.py`](herramientas/citas_en_fuentes.py). De 58, están 57. La otra es de ERPNext, cuyo código
+   (GPL-3.0) se cita por archivo y línea y no se copió aquí.
+7. **Referencias al código.** `ver_citas.py` enseña cada referencia junto a la frase que la usa, y se leyeron una por una
+   en [08](08-modulo-contabilidad.md) y [09](09-auditoria-visual.md). Así apareció una que apuntaba al archivo equivocado.
+
+Los límites de cada parte están en [09, sección 11](09-auditoria-visual.md#11-límites).
+
 ## 3. Comprobaciones ejecutadas
 
 | Comprobación | Resultado | Salida |
@@ -90,6 +108,13 @@ está en [`evidencias/salidas/`](evidencias/salidas/).
 | H-01 después | 22 de 22 | [`h01-despues.txt`](evidencias/salidas/h01-despues.txt) |
 | H-02 antes | 3 fallan, 8 pasan | [`h02-antes.txt`](evidencias/salidas/h02-antes.txt) |
 | H-02 después | 11 de 11 | [`h02-despues.txt`](evidencias/salidas/h02-despues.txt) |
+| H-08 antes: sus cuatro pruebas nuevas | 4 fallan | [`h08-antes.txt`](evidencias/salidas/h08-antes.txt) |
+| H-08 después | 3 suites, 26 de 26; con base de datos, 21 suites y 332 pruebas de aislamiento, plan y caja | [`h08-despues.txt`](evidencias/salidas/h08-despues.txt) |
+| H-09 antes | 6 fallan, 61 pasan | [`h09-antes.txt`](evidencias/salidas/h09-antes.txt) |
+| H-09 después | 5 suites, 67 de 67 | [`h09-despues.txt`](evidencias/salidas/h09-despues.txt) |
+| H-09 en vivo: quitar la segunda de tres líneas | Antes, mal en 11 de 11 pantallas. Después, bien en 11 de 11 | [`quitar-una-linea.json`](evidencias/visual/quitar-una-linea.json) |
+| Jest del cliente, completo, con H-09 | 283 suites, 1,801 de 1,801 | [`h09-cliente-completo.txt`](evidencias/salidas/h09-cliente-completo.txt) |
+| Plantillas del cliente con la comprobación estricta | 37 errores (V-23) | [`plantillas-comprobacion-estricta.txt`](evidencias/salidas/plantillas-comprobacion-estricta.txt) |
 | Reproducción aislada de H-01 | 1 de 1 (muestra «{{amount}}» después de imprimir) | [`repro-handlebars.txt`](evidencias/salidas/repro-handlebars.txt) |
 | Jest de la API, suites tocadas | 5 suites, 113 de 113 | [`chk-jest-api.txt`](evidencias/salidas/chk-jest-api.txt) |
 | Jest del cliente, suites tocadas | 2 suites, 13 de 13 | [`chk-jest-client.txt`](evidencias/salidas/chk-jest-client.txt) |
@@ -133,7 +158,8 @@ está en [`evidencias/salidas/`](evidencias/salidas/).
    [`shots-flow.txt`](evidencias/salidas/shots-flow.txt) es de antes de corregir la herramienta:
    ese 1 significa que el botón **estaba en el DOM**, no que se viera. La captura 06 muestra que
    estaba oculto.
-6. **Contabilidad** tiene sus propios límites en [08, sección 13](08-modulo-contabilidad.md#13-límites).
+6. **Contabilidad** tiene sus propios límites en [08, sección 13](08-modulo-contabilidad.md#13-límites), y la auditoría
+   visual, en [09, sección 11](09-auditoria-visual.md#11-límites).
 
 ## 5. Restricciones
 

@@ -1,0 +1,516 @@
+{
+ "listas": 73,
+ "filas": [
+  {
+   "archivo": "features/accounting/audit-adjustments/audit-adjustments.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/budgets/budgets.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/chart-of-accounts/chart-of-accounts.page.html",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/consolidation/consolidation.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/daily-journal/daily-journal.page.html",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/dimensions/dimensions.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/entry-templates/entry-templates.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/fiscal-returns/fiscal-returns.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/fixed-assets/depreciation-run.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/fixed-assets/depreciation-runs.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/fixed-assets/fixed-asset-categories.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/fixed-assets/fixed-asset-reconciliation.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/fixed-assets/fixed-assets.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": true,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/fixed-assets/tax-depreciation.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/general-ledger/general-ledger.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/inflation-adjustment/inflation-adjustment.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/journal-entries/journal-entries.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/journal-list/journal-list.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/ledger-list/ledger-list.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/partner-ledger/partner-ledger.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/periods/periods.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/recurring/recurring-entries.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounting/variance-analysis/variance-analysis.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounts-payable/debit-notes/debit-notes.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounts-payable/list/list.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounts-payable/payments/payments.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/accounts-payable/received/received.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/ai/anomalies/anomalies.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/ai/data-quality/data-quality.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/ai/predictions/predictions.page.html",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/contacts/customers/customers.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/contacts/suppliers/suppliers.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/customer-receipts/list/list.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/data-exports/data-exports.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/datasheets/pages/datasheet-list/datasheet-list.page.ts",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/documents/repository/repository.page.html",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/extensions/extensions.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/global-search/global-search.page.html",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/hcm/departments/departments.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/hcm/employees/employees.page.html",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/inventory/adjustments/adjustments.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/inventory/categories/categories.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/inventory/lots/lots.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": true,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/inventory/movements/movements.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/inventory/products/products.page.html",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/inventory/reservations/reservations.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/inventory/stock/stock.page.html",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/inventory/transfers/transfers.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/invoices/list/list.page.html",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/masters/banks/banks.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/masters/currencies/currencies.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/masters/exchange-rates/exchange-rates.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/masters/payment-methods/payment-methods.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/masters/payment-terms/payment-terms.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/masters/price-lists/price-lists.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/masters/taxes/taxes.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/masters/units-of-measure/units-of-measure.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/masters/warehouses/warehouses.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/notifications/notifications.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/payroll/concepts/concepts.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/payroll/my-payslips/my-payslips.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/payroll/runs/runs.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/purchasing/agreements/agreements.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/purchasing/landed-costs/landed-costs.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/purchasing/orders/orders.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/purchasing/receipts/receipts.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/purchasing/requisitions/requisitions.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/purchasing/rfqs/rfqs.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/sales/collections/collections.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/sales/history/history.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/sales/quotes/list/quotes.page.html",
+   "buscador_del_armazon": false,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/workflow/instances/workflow-instances.page.ts",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": true,
+   "cargar_mas": false
+  },
+  {
+   "archivo": "features/workflow/list/workflow-list.page.ts",
+   "buscador_del_armazon": true,
+   "buscador_propio": false,
+   "paginador": false,
+   "cargar_mas": false
+  }
+ ]
+}

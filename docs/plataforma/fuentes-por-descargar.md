@@ -246,7 +246,8 @@ Subcarpeta: `proveedores/`. Respaldan las piezas de VIRTEX que la API reutiliza.
 Carpeta: `docs/auditorias/2026-12-21-auditoria-responsabilidades-modulos/evidencias/fuentes/`, junto a las
 que ya están (con su `SHA256SUMS`). Las tres primeras respaldan las afirmaciones A-11, A-19, R-1, R-2 y R-4 del
 [análisis del documento pegado](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/01-veracidad-del-documento.md);
-las demás, los hallazgos del [módulo de Contabilidad](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/08-modulo-contabilidad.md).
+las N, los hallazgos del [módulo de Contabilidad](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/08-modulo-contabilidad.md);
+y las U, la comparación de la [auditoría visual](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/09-auditoria-visual.md).
 Sus sitios no están en la lista de red de la sesión.
 
 | # | Prioridad | Fuente | Qué respalda | Guardar como |
@@ -258,10 +259,19 @@ Sus sitios no están en la lista de red de la sesión.
 | N2 | Media | [NIIF 18: Presentación e información a revelar](https://www.ifrs.org/issued-standards/list-of-standards/ifrs-18-presentation-and-disclosure-in-financial-statements/) | La fecha de vigencia y las categorías nuevas del estado de resultados (C-33) | `AAAA-MM-DD_niif-18.pdf` |
 | N3 | Media | [NIC 1: Presentación de estados financieros](https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2024/issued/ias1.html) | El párrafo 38: información comparativa (C-33) | `AAAA-MM-DD_nic-1.pdf` |
 | N4 | Media | [ICAEW: Management override](https://www.icaew.com/technical/audit-and-assurance/faculty-resources/implementing--isas-international/management-override) | Que la ISA 240 obliga a probar los asientos y por qué (C-01 y C-02) | `AAAA-MM-DD_icaew-management-override.pdf` |
+| U1 | Media | [NetSuite: Advanced PDF/HTML Templates](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/chapter_4453550706.html) | Que el diseño de los documentos vive en *Customization › Forms* y tiene un permiso propio (V-01) | `AAAA-MM-DD_netsuite-advanced-pdf-html-templates.pdf` |
+| U2 | Media | [NetSuite: File Cabinet](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/chapter_N541319.html) | Que el archivo de documentos es otra función, con su permiso *Documents and Files* (V-01) | `AAAA-MM-DD_netsuite-file-cabinet.pdf` |
+| U3 | Media | [NetSuite: cierre del período](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/chapter_N1445226.html) | Que el cierre es una lista de tareas que se completan en orden (V-28 y C-11) | `AAAA-MM-DD_netsuite-period-close.pdf` |
+| U4 | Media | [Zoho Books: plantillas](https://www.zoho.com/ae/books/help/settings/templates.html) | Que el diseño se elige en Ajustes, por tipo de documento (V-01) | `AAAA-MM-DD_zoho-books-templates.pdf` |
+| U5 | Baja | [Zoho Books: Documents](https://www.zoho.com/books/help/documents/documents.html) | Que los archivos son un módulo aparte (V-01) | `AAAA-MM-DD_zoho-books-documents.pdf` |
+| U6 | Media | [QuickBooks Online: diseñar facturas y cotizaciones](https://quickbooks.intuit.com/learn-support/en-us/help-article/customize-forms/customize-invoices-estimates-sales-receipts-online/L57kKA6b6_US_en_US) | Que el diseño vive en *Custom form styles*, dentro de Ajustes (V-01) | `AAAA-MM-DD_quickbooks-custom-form-styles.pdf` |
+| U7 | Media | [Xero, según Ignition: temas de marca](https://support.ignitionapp.com/en/articles/7028638-creating-and-linking-your-xero-invoice-branding-theme-to-ignition) | Que Xero agrupa el diseño por temas de marca (V-01). Es de segunda mano: si encuentras la página de Xero Central sobre *branding themes*, sirve más | `AAAA-MM-DD_xero-branding-themes.pdf` |
+| U8 | Baja | [SAP S/4HANA: plantillas de formularios](https://learning.sap.com/courses/implementing-sap-s-4hana-cloud-public-edition/using-key-user-in-app-extensibility-to-customize-output-management-templates) | Que las plantillas y los logos tienen sus propias aplicaciones (V-01) | `AAAA-MM-DD_sap-form-templates.pdf` |
+| U9 | Baja | [Nielsen Norman Group: las diez heurísticas](https://www.nngroup.com/articles/ten-usability-heuristics/) | Coherencia, prevención de errores y mensajes que ayudan a salir de ellos (V-09, V-22, V-31 y V-33) | `AAAA-MM-DD_nngroup-ten-heuristics.pdf` |
 
-Las dos hojas de OWASP (subida de archivos y renderizado de documentos en el servidor) y la documentación
-de informes de Odoo 18 no hace falta descargarlas: se leyeron de su fuente en GitHub y están en esa misma
-carpeta con su licencia y su huella.
+No hace falta descargar la documentación de Odoo 18 y de Business Central, las hojas de OWASP, los criterios del
+W3C, la guía de Carbon ni la de Angular: se leyeron de su fuente en GitHub y están en esa misma carpeta con su licencia
+y su huella.
 
 ---
 
@@ -412,4 +422,13 @@ https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2026/i
 https://www.ifrs.org/issued-standards/list-of-standards/ifrs-18-presentation-and-disclosure-in-financial-statements/
 https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2024/issued/ias1.html
 https://www.icaew.com/technical/audit-and-assurance/faculty-resources/implementing--isas-international/management-override
+https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/chapter_4453550706.html
+https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/chapter_N541319.html
+https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/chapter_N1445226.html
+https://www.zoho.com/ae/books/help/settings/templates.html
+https://www.zoho.com/books/help/documents/documents.html
+https://quickbooks.intuit.com/learn-support/en-us/help-article/customize-forms/customize-invoices-estimates-sales-receipts-online/L57kKA6b6_US_en_US
+https://support.ignitionapp.com/en/articles/7028638-creating-and-linking-your-xero-invoice-branding-theme-to-ignition
+https://learning.sap.com/courses/implementing-sap-s-4hana-cloud-public-edition/using-key-user-in-app-extensibility-to-customize-output-management-templates
+https://www.nngroup.com/articles/ten-usability-heuristics/
 ```

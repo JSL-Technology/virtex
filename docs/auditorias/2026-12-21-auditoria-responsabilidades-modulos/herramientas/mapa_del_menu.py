@@ -71,4 +71,5 @@ def main() -> None:
     print(len(hoy), 'entradas;', quedan, 'propias')
 
 
-main()
+if __name__ == '__main__':
+    main()
