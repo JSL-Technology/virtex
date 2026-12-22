@@ -227,6 +227,7 @@
   "einvoicing.do.summary_disagrees_with_document": "the summary of consumer invoice {{eNcf}} does not match the signed document; it was not sent",
   "einvoicing.do.summary_only_for_consumo_invoice": "only a consumer invoice (E32) is declared with an RFCE summary; this document is type {{type}}",
   "einvoicing.do.tracking_id_not_found": "The DGII does not recognize this document's Track ID. It is not taken as a rejection: review it and record the correct Track ID, or authorize resending it.",
+  "einvoicing.do.value_has_unwritable_character": "{{element}} has an invisible character XML does not allow: type it again by hand",
   "einvoicing.do.value_not_ncf_format": "\"{{value}}\" is not in NCF format",
   "einvoicing.do.value_not_ncf_format_12_digits": "\"{{value}}\" is not in e-NCF format (E + 12 digits)",
   "einvoicing.document_document_has_no_fiscal_number": "Document {{document}} has no fiscal number assigned. The internal numbering will not do: the authority recognises only the number from the range it authorised.",

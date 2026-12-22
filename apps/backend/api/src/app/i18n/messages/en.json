@@ -3824,6 +3824,7 @@
   "einvoicing.do.tracking_id_not_found": "The DGII does not recognize this document's Track ID. It is not taken as a rejection: review it and record the correct Track ID, or authorize resending it.",
   "einvoicing.do.type_not_electronic_type_voiding_ranges": "{{type}} is not an electronic type; voiding ranges applies only to e-NCF.",
   "einvoicing.do.unknown_received_document_kind": "unknown received document kind: {{kind}}; use ECF or ACECF",
+  "einvoicing.do.value_has_unwritable_character": "{{element}} has an invisible character XML does not allow: type it again by hand",
   "einvoicing.do.value_not_ncf_format": "\"{{value}}\" is not in NCF format",
   "einvoicing.do.value_not_ncf_format_12_digits": "\"{{value}}\" is not in e-NCF format (E + 12 digits)",
   "einvoicing.document_document_has_no_fiscal_number": "Document {{document}} has no fiscal number assigned. The internal numbering will not do: the authority recognises only the number from the range it authorised.",

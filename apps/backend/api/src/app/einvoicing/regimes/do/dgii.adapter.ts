@@ -1,3 +1,4 @@
+import { ecfStampUrl, tagOf } from '@virtex/shared/ecf';
 import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { DgiiServiceStatusService } from './dgii-service-status.service';
 import { EntityManager } from 'typeorm';
@@ -229,7 +230,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       ...document,
       payload,
       documentKey: securityCode,
-      verificationUrl: await this.timbreUrl(context.organizationId, payload, securityCode),
+      verificationUrl: ecfStampUrl(payload, securityCode, await this.dgiiConfig.endpointsFor(context.organizationId)),
       signedAt: tagOf(payload, 'FechaHoraFirma'),
     };
   }
@@ -775,40 +776,6 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     return organization;
   }
 
-  /**
-   * The QR of the representación impresa, from the signed document's own fields.
-   *
-   * Built by hand rather than with URLSearchParams: that encodes a space as `+`, and the DGII's
-   * timbre lookup expects the percent-encoded form in `FechaFirma`.
-   */
-  private async timbreUrl(organizationId: string, signedXml: string, securityCode: string): Promise<string> {
-    const field = (name: string): string | null => tagOf(signedXml, name);
-    const endpoints = await this.dgiiConfig.endpointsFor(organizationId);
-    const params: Array<[string, string]> = [['RncEmisor', field('RNCEmisor') ?? '']];
-
-    // An E32 below RD$250,000 is looked up on the consumo host, by four parameters only
-    // (*Informe Técnico e-CF* §18.2.3). Every other document, an E32 at or above it included,
-    // by the seven of ConsultaTimbre.
-    if (EcfXmlBuilderService.isConsumoSummary(field('TipoeCF') ?? '', Number(field('MontoTotal')))) {
-      params.push(['ENCF', field('eNCF') ?? ''], ['MontoTotal', field('MontoTotal') ?? ''], ['CodigoSeguridad', securityCode]);
-      return `${endpoints.timbreConsumo}?${this.query(params)}`;
-    }
-
-    const buyer = field('RNCComprador');
-    if (buyer) params.push(['RncComprador', buyer]);
-    params.push(['ENCF', field('eNCF') ?? '']);
-    params.push(['FechaEmision', field('FechaEmision') ?? '']);
-    params.push(['MontoTotal', field('MontoTotal') ?? '']);
-    params.push(['FechaFirma', field('FechaHoraFirma') ?? '']);
-    params.push(['CodigoSeguridad', securityCode]);
-    return `${endpoints.timbre}?${this.query(params)}`;
-  }
-
-  private query(params: Array<[string, string]>): string {
-    return params.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
-  }
-
-
   /** The invoice as the DGII's schema describes it. */
   private async buildContext(context: FiscalRegimeContext, org: Organization): Promise<EcfBuildContext> {
     const { invoice, manager } = context;
@@ -1095,11 +1062,6 @@ function toDgiiDate(isoDate: string): string {
   const [y, m, d] = datePart.split('-');
   if (!y || !m || !d) return datePart;
   return `${d}-${m}-${y}`;
-}
-
-/** The text of the first `<name>` element of a document, or null. */
-function tagOf(xml: string, name: string): string | null {
-  return new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1] ?? null;
 }
 
 /**

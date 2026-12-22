@@ -959,6 +959,11 @@
     "en": "The signed document contains no SignatureValue.",
     "pt": "O documento assinado não contém um SignatureValue."
   },
+  "einvoicing.do.value_has_unwritable_character": {
+    "es": "{{element}} tiene un carácter invisible que un XML no admite: escríbelo de nuevo a mano",
+    "en": "{{element}} has an invisible character XML does not allow: type it again by hand",
+    "pt": "{{element}} tem um caractere invisível que um XML não admite: digite-o novamente à mão"
+  },
   "einvoicing.do.specific_excise_not_in_bulk": {
     "es": "Línea {{line}}: un ítem a granel no lleva ISC específico ({{code}}).",
     "en": "Line {{line}}: a bulk item bears no specific excise ({{code}}).",

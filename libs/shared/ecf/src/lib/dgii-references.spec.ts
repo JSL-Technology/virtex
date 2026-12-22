@@ -1,4 +1,4 @@
-import { withDgiiCharacterReferences } from './xml-dgii-references';
+import { withDgiiCharacterReferences } from './dgii-references';
 
 describe('withDgiiCharacterReferences', () => {
   it('rewrites text between tags only', () => {

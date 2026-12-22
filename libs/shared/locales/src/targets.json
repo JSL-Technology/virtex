@@ -295,7 +295,6 @@
       "apps/backend/api/src/app/einvoicing/regimes/do/dgii.adapter.ts",
       "apps/backend/api/src/app/einvoicing/regimes/do/ecf-signer.service.ts",
       "apps/backend/api/src/app/einvoicing/regimes/do/ecf-validator.service.ts",
-      "apps/backend/api/src/app/einvoicing/regimes/do/ecf-xml-builder.service.ts",
       "apps/backend/api/src/app/einvoicing/regimes/fiscal-number.ts",
       "apps/backend/api/src/app/einvoicing/regimes/modified-document.ts",
       "apps/backend/api/src/app/einvoicing/regimes/regime-adapter.base.ts",
@@ -307,7 +306,8 @@
       "apps/backend/api/src/app/inventory/stock-ledger.service.ts",
       "apps/backend/api/src/app/invoices/adapters",
       "apps/backend/api/src/app/markets/do/taxes/excise.ts",
-      "apps/backend/api/src/app/organizations/contracts"
+      "apps/backend/api/src/app/organizations/contracts",
+      "libs/shared/ecf/src/lib"
     ]
   },
   "desktop": {
