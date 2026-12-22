@@ -41,18 +41,23 @@ export function parseArgs(argv) {
 }
 
 /**
- * Mide el árbol: el modelo, las violaciones y la huella. Si la configuración no describe el árbol, solo
- * devuelve los problemas: una medición hecha con ella no se compara ni se guarda.
+ * Mide el árbol: el modelo, las violaciones y la huella. Si la configuración no describe el árbol o un
+ * archivo no se puede leer entero, devuelve solo `refused`: una medición que se quedaría corta no se
+ * compara ni se guarda (ADR-0044 §2).
  */
 export function measure({ appRoot, config }) {
   const folders = topLevelFolders(appRoot);
   const files = listSourceFiles(appRoot);
   const problems = configProblems(config, { folders, files });
-  if (problems.length) return { problems };
+  if (problems.length) return { refused: { why: 'La configuración no describe el árbol', problems } };
   const sources = readSources(appRoot, files);
-  const model = modelFromConfig(config);
   const facts = extractFacts(sources, new Set(folders));
-  return { problems, model, tree: treeFingerprint(sources), violations: analyze(facts, model) };
+  if (facts.unreadable.length) {
+    const unreadable = facts.unreadable.map(({ file, line, message }) => `${file}:${line}  ${message}`);
+    return { refused: { why: 'Hay código que el verificador no puede leer', problems: unreadable } };
+  }
+  const model = modelFromConfig(config);
+  return { model, tree: treeFingerprint(sources), violations: analyze(facts, model) };
 }
 
 /** La instantánea de una medición: suficiente para compararla con otra del mismo árbol. */
@@ -191,9 +196,10 @@ export function run({
 }) {
   const args = parseArgs(argv);
   const measurement = measure({ appRoot, config });
-  if (measurement.problems.length) {
-    err('\n✗ La configuración no describe el árbol, así que no se mide:');
-    for (const problem of measurement.problems) err(`   ${problem}`);
+  if (measurement.refused) {
+    const { why, problems } = measurement.refused;
+    err(`\n✗ ${why}, así que no se mide:`);
+    for (const problem of problems) err(`   ${problem}`);
     return 1;
   }
   const { violations, model } = measurement;

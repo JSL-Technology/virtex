@@ -23,7 +23,7 @@ const FILES = {
   'b/services/t.ts': '',
 };
 
-const measure = (facts, model) => ({ model, extractor: 'regex-1', violations: analyze(facts, model) });
+const measure = (facts, model) => ({ model, extractor: 'lector-1', violations: analyze(facts, model) });
 
 /** Cada clave cuadra: lo que tenía = lo que se reclaveó + lo que dejó de medirse, y al revés. */
 function assertBalanced(result) {

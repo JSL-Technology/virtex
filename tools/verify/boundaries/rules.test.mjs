@@ -146,24 +146,37 @@ test('registrar una entidad de otro grupo es foreign-entity-registration; en una
   assert.equal(found[0].spec, 'Bee (b)');
 });
 
-test('entregar el manager a un servicio de otro grupo es cross-module-transaction, salvo por contracts/', (t) => {
-  const service = (from) =>
-    [
-      `import { BService } from '${from}';`,
-      'export class S {',
-      '  constructor(private readonly bService: BService) {}',
-      '  run(manager) { return this.bService.save(1, manager); }',
-      '}',
-    ].join('\n');
-  const direct = violationsOf(t, { 'a/s.ts': service('../b/b.service'), 'b/b.service.ts': '' });
-  assert.deepEqual(keysOf(direct), ['cross-module-transaction|alpha|beta', 'private-import|alpha|beta']);
-  assert.equal(direct.find((v) => v.rule === RULES.CROSS_MODULE_TRANSACTION).spec, 'bService.save(…, manager)');
-  const contracts = violationsOf(
-    t,
-    { 'a/s.ts': service('../contracts/b-registry'), 'contracts/b-registry.ts': 'export abstract class BService {}' },
-    exampleModel({ groupOfFolder: { ...exampleModel().groupOfFolder, contracts: 'base' }, buildingBlocks: { folders: ['p', 'contracts'], except: [] } }),
+/** Un servicio de `a` que entrega su transacción a lo que importa de `from`. */
+const handsOver = (from) =>
+  [
+    "import { EntityManager } from 'typeorm';",
+    `import { BService, closePeriod } from '${from}';`,
+    'export class S {',
+    '  constructor(private readonly bService: BService) {}',
+    '  run(manager: EntityManager) {',
+    '    closePeriod(manager);',
+    '    return this.bService.save(1, manager);',
+    '  }',
+    '}',
+  ].join('\n');
+const transactionsOf = (found) => found.filter((v) => v.rule === RULES.CROSS_MODULE_TRANSACTION);
+
+test('entregar la transacción a otro grupo cuenta igual si la recibe un servicio o una función', (t) => {
+  const found = violationsOf(t, { 'a/s.ts': handsOver('../b/contracts/b'), 'a/s.spec.ts': handsOver('../b/contracts/b'), 'b/contracts/b.ts': '' });
+  assert.deepEqual(
+    transactionsOf(found).map((v) => `${v.file}:${v.line} ${v.from} → ${v.to} ${v.spec}`),
+    ['a/s.ts:6 alpha → beta closePeriod(…, manager)', 'a/s.ts:7 alpha → beta bService.save(…, manager)'],
+    'también si es un contrato publicado, y nunca en una prueba',
   );
-  assert.deepEqual(contracts, []);
+});
+
+test('entregarla dentro del grupo, o a una pieza de construcción, no comparte ninguna transacción', (t) => {
+  assert.deepEqual(violationsOf(t, { 'b/s.ts': handsOver('../b2/b'), 'b2/b.ts': '' }), []);
+  assert.deepEqual(violationsOf(t, { 'a/s.ts': handsOver('../p/helper'), 'p/helper.ts': '' }), []);
+  // Lo que la pieza exceptúa es dominio: entregarle la transacción sí la comparte.
+  const model = exampleModel({ buildingBlocks: { folders: ['p'], except: ['p/domain'] } });
+  const found = violationsOf(t, { 'a/s.ts': handsOver('../p/domain/clock'), 'p/domain/clock.ts': '' }, model);
+  assert.equal(transactionsOf(found).length, 2);
 });
 
 test('un forwardRef en un módulo se cuenta por la clase a la que apunta', (t) => {
@@ -180,6 +193,8 @@ test('cada predicado dice por qué una arista no lo viola', () => {
   assert.equal(EDGE_RULES[RULES.PRIVATE_IMPORT](m, edge('a', 'p', 'p/x')), 'building-block');
   assert.equal(EDGE_RULES[RULES.PRIVATE_IMPORT](m, edge('a', 'b', 'b/b.module')), 'public-surface');
   assert.equal(EDGE_RULES[RULES.PRIVATE_IMPORT](m, edge('a', null, 'main')), 'unmapped');
+  assert.equal(EDGE_RULES[RULES.CROSS_MODULE_TRANSACTION](m, edge('a', 'p', 'p/x')), 'building-block');
+  assert.equal(EDGE_RULES[RULES.CROSS_MODULE_TRANSACTION](m, edge('a', 'b', 'b/contracts/x')), null);
   assert.equal(EDGE_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('c', 'a', 'a/x')), 'not-strict');
   assert.equal(EDGE_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('a', 'b', 'b/x')), 'other-group');
   assert.equal(EDGE_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('b', 'b', 'b/x')), 'same-folder');

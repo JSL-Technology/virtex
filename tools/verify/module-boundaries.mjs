@@ -4,8 +4,10 @@
  *
  * ## Qué comprueba
  *
- * Antes de medir, que la configuración describe el árbol: los dos mapas de carpetas son exactos, el grafo de
- * destino no tiene ciclos y las piezas de construcción existen. Después, ocho familias de violación.
+ * Antes de medir, dos cosas. Que la configuración describe el árbol: los dos mapas de carpetas son exactos, el
+ * grafo de destino no tiene ciclos y las piezas de construcción existen. Y que todo el código se puede leer: un
+ * archivo con un error de sintaxis, o un `forFeature` sin la lista escrita en la llamada, mediría de menos sin
+ * avisar. Después, ocho familias de violación.
  *
  * Seis se miden entre **contextos** (`CONTEXT_OF_FOLDER`):
  *
@@ -16,9 +18,9 @@
  *    tiene derecho a cambiar sin avisar.
  * 4. `foreign-entity-registration` — `forFeature([X])` con `X` de otro dueño: repositorio directo
  *    sobre la tabla ajena, que es la negación de «una tabla, un dueño».
- * 5. `cross-module-transaction` — pasar un `EntityManager` o un `QueryRunner` a un servicio de otro
- *    contexto. Una transacción que abarca dos dueños es el bloqueo más duro para separarlos: dos
- *    bases de datos no comparten un `BEGIN`.
+ * 5. `cross-module-transaction` — entregar un `EntityManager` o un `QueryRunner` a código de otro contexto,
+ *    sea un servicio, una función, un método estático o un constructor. Una transacción que abarca dos
+ *    dueños es el bloqueo más duro para separarlos: dos bases de datos no comparten un `BEGIN`.
  * 6. `forward-ref` — `forwardRef` en un `@Module`. No resuelve el ciclo; lo esconde del compilador
  *    dejándolo intacto en el grafo de despliegue.
  *
@@ -68,6 +70,8 @@
  * verify:boundaries` ejecuta antes de medir):
  *
  * - `source.mjs`: qué archivos se miden, en qué orden, y la huella del árbol;
+ * - `syntax.mjs`: el árbol de sintaxis de cada archivo, leído con el compilador de TypeScript, y sus nombres;
+ * - `transactions.mjs`: qué argumento entrega la transacción del llamador;
  * - `extract.mjs`: los hechos de cada archivo (imports, entidades, `forFeature`, transacciones
  *   entregadas, `forwardRef`), sin interpretar la frontera;
  * - `model.mjs`: la configuración convertida en un modelo de datos, y lo que se rechaza de ella;

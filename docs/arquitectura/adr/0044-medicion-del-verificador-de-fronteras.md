@@ -146,13 +146,18 @@ Cada paso es un commit propio:
 
 - **Paso 1, hecho** (`06c170b8`). `tools/verify/boundaries/rekey.mjs` y la orden `--rekey-from`, y el modelo con
   piezas de construcción, excepciones y superficie de pruebas. La medición no cambia.
-- **Paso 2, hecho.** Los contextos, el DAG y la superficie de §1, en `module-boundaries.config.mjs`:
+- **Paso 2, hecho** (`a925546e`). Los contextos, el DAG y la superficie de §1, en `module-boundaries.config.mjs`:
   - la línea base pasa de 1.245 a 1.748: 1.082 reclaveadas, 666 medidas por primera vez y 163 que el grafo ya
     permite o que cambian de grupo, todas con su motivo;
   - la configuración se comprueba al cargarla. Además de lo que pide el ADR-0039, una pieza de construcción,
     una excepción o una frontera de carpeta que nombra algo que no existe es un error: una excepción que se
     queda atrás no mide nada, y parece que sí.
-- **Paso 3, pendiente.** El lector sigue siendo el de expresiones regulares.
+- **Paso 3, hecho.** El lector es el compilador (`syntax.mjs`, `transactions.mjs` y `extract.mjs`):
+  - la línea base pasa de 1.748 a 1.881: 22 entidades ajenas y 119 transacciones que no se veían (112 a
+    funciones y 7 a servicios), y 8 entradas que no eran ninguna y dejan de contarse;
+  - ninguna otra regla cambia, y ninguna clave cambia de nombre.
+- **Pendiente:** `entity-manager-in-contract` con el alcance de §3, que llega con `verify:unit-of-work`
+  (ADR-0033 §1.4).
 
 ## Cómo se verifica
 

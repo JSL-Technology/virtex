@@ -1,91 +1,168 @@
 /**
  * Los hechos del árbol, sin interpretar la frontera: qué importa cada archivo, qué entidades declara,
- * cuáles registra con `forFeature`, a qué servicio entrega su transacción y qué `forwardRef` usa.
+ * cuáles registra con `forFeature`, a quién entrega su transacción y qué `forwardRef` usa.
  *
  * Las reglas (`rules.mjs`) los interpretan con un modelo (qué carpeta es de qué grupo, qué grupo puede
  * depender de cuál). Separar los hechos del modelo permite medir el mismo árbol con dos modelos y
  * comparar el resultado instancia por instancia.
+ *
+ * Los lee el compilador de TypeScript (`syntax.mjs`), no expresiones regulares: un decorador con
+ * paréntesis anidados, un `/*` dentro de una cadena o un texto que cita un import no cambian lo que
+ * hay en el árbol (ADR-0044 §2).
  */
-import { resolveSpecifier } from './source.mjs';
+import ts from 'typescript';
+import { declarationOf, importedNames, lineOf, namedTypes, parseSources, unwrap } from './syntax.mjs';
+import { folderOf, resolveSpecifier } from './source.mjs';
+import { handedOver } from './transactions.mjs';
 
 /** Identifica el lector en las instantáneas: dos mediciones con lectores distintos no se mezclan. */
-export const EXTRACTOR = 'regex-1';
+export const EXTRACTOR = 'typescript-1';
 
-/**
- * Comentarios fuera. Un docstring que cita el antipatrón no es una violación, y un import comentado
- * tampoco es una dependencia.
- */
-export function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/\/\/[^\n]*/g, '');
+const ENTITY_DECORATORS = new Set(['ChildEntity', 'Entity', 'ViewEntity']);
+
+/** El especificador de un nodo que importa otro archivo, o `null`. Un import de solo tipos también acopla. */
+function specifierOf(node) {
+  let literal = null;
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) literal = node.moduleSpecifier;
+  else if (ts.isExternalModuleReference(node)) literal = node.expression;
+  else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) literal = node.argument.literal;
+  else if (ts.isCallExpression(node)) {
+    const { expression, arguments: args } = node;
+    const loads = expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(expression) && expression.text === 'require');
+    if (loads) [literal] = args;
+  }
+  return literal && ts.isStringLiteralLike(literal) && literal.text.startsWith('.') ? literal : null;
 }
 
-const lineAt = (source, index) => source.slice(0, index).split('\n').length;
+/** El nombre de un decorador: `Entity` en `@Entity('x')`. */
+function decoratorName({ expression }) {
+  const called = ts.isCallExpression(expression) ? expression.expression : expression;
+  if (ts.isPropertyAccessExpression(called)) return called.name.text;
+  return ts.isIdentifier(called) ? called.text : null;
+}
 
-const IMPORT_FROM = /from\s+['"](\.[^'"]+)['"]/;
-const DYNAMIC_IMPORT = /import\(\s*['"](\.[^'"]+)['"]\s*\)/;
-const ENTITY = /@Entity\([^)]*\)\s*(?:@[\w.]+\([^)]*\)\s*)*export\s+class\s+(\w+)/g;
-const FOR_FEATURE = /forFeature\(\s*\[([^\]]*)\]/gs;
-const INJECTED = /(?:private|public|protected)\s+(?:readonly\s+)?(\w+)\s*:\s*(\w+)/g;
+/** El último nombre de un identificador o de un acceso (`Entity`, `entities.Entity`), o `null`. */
+const lastName = (node) => (ts.isIdentifier(node) ? node.text : ts.isPropertyAccessExpression(node) ? node.name.text : null);
+
+/** La lista de entidades de `TypeOrmModule.forFeature([…])`, o `null` si la llamada es otra. */
+function registrationOf(call) {
+  const { expression, arguments: args } = call;
+  if (!ts.isPropertyAccessExpression(expression) || expression.name.text !== 'forFeature') return null;
+  if (lastName(expression.expression) !== 'TypeOrmModule') return null;
+  return { at: expression.name, entities: args[0] && ts.isArrayLiteralExpression(args[0]) ? [...args[0].elements] : [null] };
+}
+
+/** El módulo del que viene el valor o el tipo de una declaración: `x: Servicio` o `x = new Servicio()`. */
+function moduleOfDeclaration({ type, initializer }, imports) {
+  if (type) return namedTypes(type, imports).find((t) => t.specifier)?.specifier ?? null;
+  const value = initializer && unwrap(initializer);
+  return value && ts.isNewExpression(value) && ts.isIdentifier(value.expression) ? (imports.get(value.expression.text) ?? null) : null;
+}
+
+/** La propiedad `name` de la clase que encierra a `node`: un campo o un parámetro del constructor con modificador. */
+function memberOf(node, name) {
+  let owner = node.parent;
+  while (owner && !ts.isClassLike(owner)) owner = owner.parent;
+  for (const member of owner?.members ?? []) {
+    if (ts.isPropertyDeclaration(member) && member.name.text === name) return member;
+    if (!ts.isConstructorDeclaration(member)) continue;
+    const parameter = member.parameters.find((p) => ts.isParameterPropertyDeclaration(p, member) && ts.isIdentifier(p.name) && p.name.text === name);
+    if (parameter) return parameter;
+  }
+  return null;
+}
+
 /**
- * `this.<algo>Service.metodo(..., manager)`: el `EntityManager` (o el `QueryRunner`) del llamador
- * entregado a otro servicio.
+ * Quién recibe una llamada y de qué módulo viene, si el archivo lo dice: un servicio inyectado
+ * (`this.ledger.post`), una función importada (`closePeriod`), un método estático o un espacio de
+ * nombres (`periods.close`), una variable con tipo (`port.post`) o una clase (`new Post`).
  */
-const HANDOFF =
-  /this\.(\w+)\s*\.\s*(\w+)\s*\(([^;]{0,400}?)\b(manager|em|entityManager|queryRunner|outerManager|trxManager)\b/g;
-const FORWARD_REF = /forwardRef\(\s*\(\)\s*=>\s*(\w+)/g;
+function receiverOf(call, imports) {
+  const callee = unwrap(call.expression);
+  const imported = (identifier) => (declarationOf(identifier) ? null : (imports.get(identifier.text) ?? null));
+  if (ts.isIdentifier(callee)) return { name: ts.isNewExpression(call) ? `new ${callee.text}` : callee.text, module: imported(callee) };
+  if (!ts.isPropertyAccessExpression(callee)) return null;
+  const owner = unwrap(callee.expression);
+  const method = callee.name.text;
+  if (ts.isPropertyAccessExpression(owner) && owner.expression.kind === ts.SyntaxKind.ThisKeyword) {
+    const member = memberOf(call, owner.name.text);
+    return { name: `${owner.name.text}.${method}`, module: member && moduleOfDeclaration(member, imports) };
+  }
+  if (!ts.isIdentifier(owner)) return null;
+  const declaration = declarationOf(owner);
+  return { name: `${owner.text}.${method}`, module: declaration ? moduleOfDeclaration(declaration, imports) : imported(owner) };
+}
+
+/** La clase de `forwardRef(() => Clase)`, o `null` si el argumento no la dice así. */
+function forwardedClass(call) {
+  const [factory] = call.arguments;
+  return factory && ts.isArrowFunction(factory) && !ts.isBlock(factory.body) ? lastName(unwrap(factory.body)) : null;
+}
 
 /**
  * @param {Map<string, string>} sources ruta relativa → texto
  * @param {Set<string>} folders carpetas de primer nivel
+ * @returns `imports` `{file,line,specifier,target}` (`target` es `null` si sale de la aplicación);
+ *   `entities` `{file,className}`; `registrations` `{file,line,className,entityFile}`; `handoffs`
+ *   `{file,line,receiver,argument,target}`: a quién se entrega la transacción y qué archivo lo declara;
+ *   `forwardRefs` `{file,line,target}`; y `unreadable` `{file,line,message}`: lo que no se puede leer y
+ *   dejaría la medición corta.
  */
 export function extractFacts(sources, folders) {
-  /** `{ file, line, specifier, target }`; `target` es `null` si el import sale de la aplicación. */
-  const imports = [];
-  /** `{ file, className }`. */
-  const entities = [];
-  /** `{ file, line, className }`: cada clase listada en un `forFeature([...])`. */
-  const registrations = [];
-  /** Archivo → `[{ property, target }]` en orden: el tipo de cada propiedad inyectada y de dónde se importa. */
-  const injections = new Map();
-  /** `{ file, line, property, method, argument }`. */
-  const handoffs = [];
-  /** `{ file, line, target }`: la clase que un `@Module` referencia con `forwardRef`. */
-  const forwardRefs = [];
+  const { files, unreadable } = parseSources(sources);
+  const facts = { folders, imports: [], entities: [], registrations: [], handoffs: [], forwardRefs: [], unreadable };
 
-  for (const [file, text] of sources) {
-    const source = stripComments(text);
+  for (const [file, sourceFile] of files) {
+    const imports = importedNames(sourceFile);
+    const targetOf = (specifier) => (specifier?.startsWith('.') ? resolveSpecifier(file, specifier) : null);
+    const cannotRead = (node, message) => unreadable.push({ file, line: lineOf(node), message });
 
-    source.split('\n').forEach((line, i) => {
-      const m = line.match(IMPORT_FROM) || line.match(DYNAMIC_IMPORT);
-      if (m) imports.push({ file, line: i + 1, specifier: m[1], target: resolveSpecifier(file, m[1]) });
-    });
+    const visit = (node) => {
+      const specifier = specifierOf(node);
+      if (specifier) facts.imports.push({ file, line: lineOf(specifier), specifier: specifier.text, target: targetOf(specifier.text) });
 
-    for (const m of source.matchAll(ENTITY)) entities.push({ file, className: m[1] });
-
-    for (const m of source.matchAll(FOR_FEATURE)) {
-      const line = lineAt(source, m.index);
-      for (const raw of m[1].split(',')) {
-        const className = raw.trim();
-        if (/^\w+$/.test(className)) registrations.push({ file, line, className });
+      if (ts.isClassDeclaration(node) && node.name && ts.getDecorators(node)?.some((d) => ENTITY_DECORATORS.has(decoratorName(d)))) {
+        facts.entities.push({ file, className: node.name.text });
       }
-    }
 
-    const typed = [];
-    for (const m of source.matchAll(INJECTED)) {
-      const [, property, type] = m;
-      const imported = source.match(new RegExp(`import\\s*\\{[^}]*\\b${type}\\b[^}]*\\}\\s*from\\s*['"](\\.[^'"]+)['"]`));
-      if (imported) typed.push({ property, target: resolveSpecifier(file, imported[1]) });
-    }
-    injections.set(file, typed);
-
-    for (const m of source.matchAll(HANDOFF)) {
-      handoffs.push({ file, line: lineAt(source, m.index), property: m[1], method: m[2], argument: m[4] });
-    }
-
-    if (file.endsWith('.module.ts')) {
-      for (const m of source.matchAll(FORWARD_REF)) forwardRefs.push({ file, line: lineAt(source, m.index), target: m[1] });
-    }
+      if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+        const registration = ts.isCallExpression(node) ? registrationOf(node) : null;
+        for (const entity of registration?.entities ?? []) {
+          const className = entity && lastName(entity);
+          if (className) facts.registrations.push({ file, line: lineOf(registration.at), className, target: targetOf(imports.get(className)) });
+          else cannotRead(entity ?? node, 'forFeature sin la lista de entidades escrita en la llamada');
+        }
+        const argument = (node.arguments ?? []).map(handedOver).find(Boolean);
+        const receiver = argument && receiverOf(node, imports);
+        const target = receiver && targetOf(receiver.module);
+        if (target != null) facts.handoffs.push({ file, line: lineOf(node), receiver: receiver.name, argument, target });
+        if (file.endsWith('.module.ts') && ts.isIdentifier(node.expression) && node.expression.text === 'forwardRef') {
+          const target = forwardedClass(node);
+          if (target) facts.forwardRefs.push({ file, line: lineOf(node), target });
+          else cannotRead(node, 'forwardRef sin una clase: escribe forwardRef(() => Clase)');
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
   }
 
-  return { folders, imports, entities, registrations, injections, handoffs, forwardRefs };
+  facts.registrations = facts.registrations.map(({ target, ...registration }) => ({
+    ...registration,
+    entityFile: entityFileOf({ target, ...registration }, facts.entities, folders, unreadable),
+  }));
+  return facts;
+}
+
+/**
+ * El archivo que declara la entidad registrada, o `null` si no es una entidad de la aplicación. Dos
+ * contextos pueden tener una entidad con el mismo nombre: entonces lo dice el import.
+ */
+function entityFileOf({ file, line, className, target }, entities, folders, unreadable) {
+  const declared = entities.filter((e) => e.className === className && !e.file.endsWith('.spec.ts')).map((e) => e.file);
+  if (declared.length < 2) return declared[0] ?? null;
+  const folder = folderOf(target ?? file, folders);
+  const own = declared.filter((path) => folderOf(path, folders) === folder);
+  if (own.length !== 1) unreadable.push({ file, line, message: `${className} está declarada en ${declared.join(' y ')}: impórtala desde su archivo` });
+  return own[0] ?? null;
 }

@@ -1040,8 +1040,9 @@ Cómo se mide lo decide [ADR-0044](adr/0044-medicion-del-verificador-de-frontera
 carpeta, también las de la plataforma; la lectura con el compilador en lugar de expresiones regulares; qué es
 una transacción compartida; y la correspondencia que exige cambiar de medida.
 
-**Hecho el 2026-12-22:** los problemas 1 y 3. El verificador mide por contexto con el grafo del ADR-0039, y su
-línea base se reclaveó de 1.245 a 1.748 entradas con la correspondencia publicada.
+**Hecho el 2026-12-22:** los problemas 1 y 3. El verificador mide por contexto con el grafo del ADR-0039 y lee
+con el compilador. La línea base pasó de 1.245 a 1.881 entradas sin que el código cambiara, con la
+correspondencia de cada paso publicada.
 
 ### 4.16 Frontend
 

@@ -127,7 +127,7 @@ Ninguno de los dos conoce a quien los usa.
 
 | Prohibición | Control |
 |---|---|
-| Modificar las tablas internas de otro módulo | `foreign-entity-registration` (registrar en `forFeature` una entidad ajena) y `cross-module-transaction` (entregar la transacción a código de otro contexto). **Falta**: `foreign-table-sql`, el SQL sobre tablas ajenas (ADR-0039 §3) |
+| Modificar las tablas internas de otro módulo | `foreign-entity-registration` (registrar en `forFeature` una entidad ajena) y `cross-module-transaction` (entregar la transacción a código de otro contexto, sea un servicio o una función). **Falta**: `foreign-table-sql`, el SQL sobre tablas ajenas (ADR-0039 §3) |
 | Dependencias circulares | `module-cycle` y `forward-ref`. **Falta**: `folder-cycle`, los ciclos entre carpetas (ADR-0039 §3) |
 | Importar lógica interna de otro dominio | `private-import` (importar fuera de la superficie pública) y `forbidden-dependency` (arista no permitida). Entre carpetas del mismo contexto, `folder-private-import` y `folder-forbidden-dependency` |
 | Compartir una entidad de dominio como DTO universal | `verify:body-dto` cubre las entradas. **Falta**: regla de salida que detecte controladores que devuelven entidades de otro módulo (fase 1) |
@@ -142,10 +142,14 @@ reciben un `EntityManager` son deuda con nombre, no el modelo a seguir.
 
 La línea base está en `tools/verify/module-boundaries.baseline.json`, y cada una de sus claves solo baja.
 
-**Desde el 2026-12-22 mide por contexto.** Subió de 1.245 a 1.748 sin que el código cambiara: ahora ve la deuda
-entre carpetas que compartían módulo de producto y la que entra en el interior de la plataforma
-([ADR-0044](adr/0044-medicion-del-verificador-de-fronteras.md)). Qué fue de cada entrada está en
-`tools/verify/module-boundaries.rekeys/`.
+**Desde el 2026-12-22 mide por contexto y lee con el compilador.** Subió de 1.245 a 1.881 sin que el código
+cambiara, porque ahora ve deuda que ya existía ([ADR-0044](adr/0044-medicion-del-verificador-de-fronteras.md)):
+
+- la que hay entre carpetas que compartían módulo de producto;
+- la que entra en el interior de la plataforma;
+- las entidades y las transacciones que el lector anterior no reconocía.
+
+Qué fue de cada entrada está en `tools/verify/module-boundaries.rekeys/`.
 
 **Las metas no cambian con la medida.** Ver más deuda no es un motivo para pedir menos:
 
@@ -153,22 +157,22 @@ entre carpetas que compartían módulo de producto y la que entra en el interior
 |---|---|---|---|
 | `module-cycle` | 11 | **0** | 0 |
 | `forward-ref` | 29 | **0** | 0 |
-| `cross-module-transaction` | 171 | ≤ 40 | 0 |
-| `foreign-entity-registration` | 17 | **0** | 0 |
+| `cross-module-transaction` | 282 | ≤ 40 | 0 |
+| `foreign-entity-registration` | 39 | **0** | 0 |
 | `forbidden-dependency` | 208 (+103 en pruebas) | ≤ 60 | 0 |
 | `private-import` | 720 (+449 en pruebas) | ≤ 200 | 0 en código de producción |
 | `folder-private-import` y `folder-forbidden-dependency` | 28 (+12 en pruebas) | **0** en cada frente al terminarlo (ADR-0039 §4) | 0 |
-| **Total** | **1.748** | **≤ 400** | **0 en código de producción** |
+| **Total** | **1.881** | **≤ 400** | **0 en código de producción** |
 
 Los pares con más deuda, por donde empezar. El detalle por contexto y carpeta, con archivo y línea, lo da
 `npm run verify:boundaries -- --report`:
 
 | Regla | Pares principales |
 |---|---|
-| Transacción compartida | ventas → fiscal (42), ventas → ledger (15), activos-fijos → ledger (15), compras → ledger (12), tesoreria → ledger (11), compras → inventario (9) |
+| Transacción compartida | ventas → fiscal (43), ventas → identidad (36), compras → identidad (23), activos-fijos → ledger (19), activos-fijos → identidad (15), ventas → ledger (14) |
 | Dependencia prohibida | fiscal → ventas (36), lectura → ledger (27), control-plane → monetizacion (26), plataforma → identidad (18), lectura → ventas (17), control-plane → identidad (16) |
 | Import del interior | identidad → plataforma (50), ledger → identidad (38), fiscal → ventas (36), ledger → plataforma (33), ventas → identidad (31), ventas → fiscal (31) |
-| Registro de entidad ajena | presupuestos → ledger (2), consolidacion → identidad (2), lectura → compras (2) |
+| Registro de entidad ajena | lectura → ventas (6), lectura → identidad (4), consolidacion → identidad (3), fiscal → identidad (3) |
 | Ciclos | `identidad` con `plataforma`, `control-plane`, `monetizacion`, `ledger` y `fiscal`; `ledger` con `plataforma`, `fiscal` y `activos-fijos`; `fiscal` ↔ `ventas`; `control-plane` ↔ `monetizacion`; `colaboracion` ↔ `plataforma` |
 
 Las metas pasan a ser parte de la puerta en la fase 1: además del trinquete, `verify:boundaries`

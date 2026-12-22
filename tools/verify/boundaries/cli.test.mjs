@@ -64,6 +64,18 @@ test('una configuración que no describe el árbol falla sin medir, comparar ni 
   assert.deepEqual(cycle.written, baseline);
 });
 
+test('un archivo que no se puede leer entero falla sin medir, comparar ni escribir', (t) => {
+  const baseline = { counts: { [KEY]: 9 } };
+  const files = { ...FILES, 'b/b.module.ts': 'const all = [];\nTypeOrmModule.forFeature(all);', 'b/roto.ts': 'export class {' };
+  const r = exec(t, { files, baseline, argv: ['--update'] });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /no puede leer/);
+  assert.match(r.err, /b\/b\.module\.ts:2 {2}forFeature sin la lista/);
+  assert.match(r.err, /b\/roto\.ts:1 /);
+  assert.equal(r.out, '');
+  assert.deepEqual(r.written, baseline);
+});
+
 test('--report añade el detalle por contexto y carpeta, y no cambia el resultado', (t) => {
   const r = exec(t, { baseline: { counts: {} }, argv: ['--report'] });
   assert.equal(r.code, 1);

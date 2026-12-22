@@ -22,7 +22,7 @@ export const RULES = {
   PRIVATE_IMPORT: 'private-import',
   /** `TypeOrmModule.forFeature([X])` donde `X` pertenece a otro grupo: escribir la tabla ajena. */
   FOREIGN_ENTITY_REGISTRATION: 'foreign-entity-registration',
-  /** Pasar un `EntityManager`/`QueryRunner` a un servicio de otro grupo: transacción compartida. */
+  /** Entregar la transacción (`EntityManager`/`QueryRunner`) a código de otro grupo, sea clase o función. */
   CROSS_MODULE_TRANSACTION: 'cross-module-transaction',
   /** `forwardRef` en un `@Module`: un ciclo que el equipo ya reconoció. */
   FORWARD_REF: 'forward-ref',
@@ -76,7 +76,12 @@ function isPublished(m, edge) {
 }
 
 /**
- * Las reglas sobre una arista. `edge` es `{ fromFolder, toFolder, target, fromSpec }`: ningún campo
+ * Las reglas sobre una arista.
+ *
+ * Entregar la transacción a una pieza de construcción no la comparte: corre en la base de quien la usa.
+ * `contracts` es una de ellas. Lo que declara un contrato lo mide `entity-manager-in-contract` (ADR-0033).
+ *
+ * `edge` es `{ fromFolder, toFolder, target, fromSpec }`: ningún campo
  * depende del modelo.
  */
 export const EDGE_RULES = {
@@ -96,7 +101,8 @@ export const EDGE_RULES = {
     staysInside(m, edge) ?? (m.allows(m.groupOf(edge.fromFolder), m.groupOf(edge.toFolder)) ? 'allowed' : null),
   [RULES.PRIVATE_IMPORT]: (m, edge) => staysInside(m, edge) ?? isPublished(m, edge),
   [RULES.FOREIGN_ENTITY_REGISTRATION]: staysInside,
-  [RULES.CROSS_MODULE_TRANSACTION]: staysInside,
+  [RULES.CROSS_MODULE_TRANSACTION]: (m, edge) =>
+    staysInside(m, edge) ?? (m.isBuildingBlock(edge.toFolder, edge.target) ? 'building-block' : null),
 };
 
 /** Las que se aplican a cada import. Cuentan las pruebas en su clave `:spec`; las demás, solo producción. */
@@ -167,21 +173,16 @@ export function analyze(facts, model) {
   }
 
   // ── Entidades ajenas registradas ──────────────────────────────────────────────────────────────
-  /** Clase de entidad → archivo que la declara. */
-  const entityFile = new Map(facts.entities.map(({ className, file }) => [className, file]));
-  for (const { file, line, className } of facts.registrations) {
-    if (isSpecFile(file) || !entityFile.has(className)) continue;
-    const edge = edgeTo(file, entityFile.get(className));
+  for (const { file, line, className, entityFile } of facts.registrations) {
+    if (isSpecFile(file) || entityFile == null) continue;
+    const edge = edgeTo(file, entityFile);
     check(RULES.FOREIGN_ENTITY_REGISTRATION, edge, { file, line, spec: `${className} (${edge.toFolder})` });
   }
 
   // ── Transacción compartida entre grupos ───────────────────────────────────────────────────────
-  const injected = new Map();
-  for (const { file, line, property, method, argument } of facts.handoffs) {
+  for (const { file, line, receiver, argument, target } of facts.handoffs) {
     if (isSpecFile(file)) continue;
-    if (!injected.has(file)) injected.set(file, injectedServices(m, facts, file));
-    const edge = edgeTo(file, injected.get(file).get(property) ?? null);
-    check(RULES.CROSS_MODULE_TRANSACTION, edge, { file, line, spec: `${property}.${method}(…, ${argument})` });
+    check(RULES.CROSS_MODULE_TRANSACTION, edgeTo(file, target), { file, line, spec: `${receiver}(…, ${argument})` });
   }
 
   // ── forwardRef en módulos ─────────────────────────────────────────────────────────────────────
@@ -192,23 +193,4 @@ export function analyze(facts, model) {
   }
 
   return violations;
-}
-
-/**
- * Propiedad inyectada → archivo que declara el tipo del servicio, leído del tipo de la propiedad y del
- * import de ese tipo.
- *
- * Un registro declarado en `contracts/` es la costura sancionada: la transacción cruza un contrato
- * explícito y tipado cuya implementación registra el grupo dueño. Es la forma legítima y acotada de
- * una transacción compartida (por ejemplo, comprobar el periodo contable dentro de la transacción del
- * ajuste de inventario, para que un cierre no se cuele entre medias). Lo que esta regla caza es un
- * grupo que alcanza el servicio de OTRO grupo con su manager.
- */
-function injectedServices(m, facts, file) {
-  const byProperty = new Map();
-  for (const { property, target } of facts.injections.get(file) ?? []) {
-    if (target == null || target.startsWith('contracts/')) continue;
-    if (m.groupOf(folderOf(target, facts.folders))) byProperty.set(property, target);
-  }
-  return byProperty;
 }
