@@ -1,4 +1,5 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { ECF_QR_VERSION } from '@virtex/shared/ecf';
 import type { MarketEInvoicing } from '../contracts';
 import { needsCredentials } from '../kit/coverage';
 import { AUTHORITY_MESSAGES } from './einvoicing/authority-messages';
@@ -20,9 +21,7 @@ export const einvoicing: MarketEInvoicing = {
   // in certification (audit 2026-12-13, A-04). Whether the DGII's certification tests that step, and
   // at which URL, is to be confirmed with the DGII: the audit could not verify it.
   environmentLimitations: { CERTIFICATION: ['einvoicing.do.certification_no_directory'] },
-  // *Descripción Técnica Servicios DGII*: «se utilizará la versión 8 de código QR para la
-  // representación impresa», for ConsultaTimbre and ConsultaTimbreFC alike (audit 2026-12-13, F-05).
-  printedQrVersion: 8,
+  printedQrVersion: ECF_QR_VERSION,
   // The DGII answers in Spanish: what it is known to say, for a company that reads another language.
   authorityMessages: AUTHORITY_MESSAGES,
   coverage: needsCredentials(

@@ -23,7 +23,13 @@ interface ReserveTarget {
 /** What a terminal keeps for its offline sales, and what the company must do before using them. */
 export interface OfflineNumbersView {
   terminalId: string;
-  numbers: Array<{ fiscalNumber: string; documentType: string; expiresOn: string | null }>;
+  numbers: Array<{
+    fiscalNumber: string;
+    documentType: string;
+    expiresOn: string | null;
+    /** It takes a document the till signs; the others are pre-printed. */
+    electronic: boolean;
+  }>;
   /**
    * How many of each type it should hold, by the company's policy: what the till tops itself up
    * to. An electronic type appears only for a device authorised to sign (R-05).
@@ -314,6 +320,7 @@ export class PosOfflineNumbersService {
         fiscalNumber: row.fiscalNumber,
         documentType: row.fiscalDocumentType,
         expiresOn: dateOf(row.expiresOn),
+        electronic: Boolean(row.deviceId),
       })),
       targets: targets.map(({ documentType, count }) => ({ documentType, count })),
       contingencyRequired: paper.declarationRequired,

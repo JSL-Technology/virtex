@@ -1,6 +1,18 @@
 import { isConsumoSummary } from './ecf-builder';
 import { tagOf } from './xml';
 
+/**
+ * *Descripción Técnica Servicios DGII*: «se utilizará la versión 8 de código QR para la
+ * representación impresa», for ConsultaTimbre and ConsultaTimbreFC alike (audit 2026-12-13, F-05).
+ */
+export const ECF_QR_VERSION = 8;
+
+/**
+ * The words a printed e-CF carries until the DGII has received it, as a catalogue key: one issued
+ * without connection can be looked up only once it has been sent (Decreto 587-24, art. 40.1).
+ */
+export const ECF_CONTINGENCY_LEGEND_KEY = 'invoice.pdf.contingency_legend_do';
+
 /** Where the DGII resolves the QR of a printed e-CF, for the environment the company issues in. */
 export interface EcfStampEndpoints {
   timbre: string;

@@ -14,6 +14,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -75,10 +76,6 @@ export class TillSignedDocumentDto {
   @IsUUID('all', { message: 'validation.constraints.is_uuid' })
   leaseId: string;
 
-  /** The sale's id, chosen by the till because the document carries a number made from it. */
-  @IsUUID('4', { message: 'validation.constraints.is_uuid' })
-  saleId: string;
-
   /** The signed document, untouched. Five hundred lines take under half of this. */
   @IsString()
   @MaxLength(512_000, { message: 'validation.constraints.max_length|{"max":512000}' })
@@ -97,6 +94,14 @@ export class OfflineSaleDto {
   @Type(() => Date)
   @IsDate()
   issuedAt: Date;
+
+  /**
+   * The sale's id, chosen by the till: the ticket is numbered from it, and so is the document it
+   * signed. Absent only from a till of before tills chose it, whose documents are pre-printed.
+   */
+  @ValidateIf((sale: OfflineSaleDto) => sale.saleId !== undefined || sale.document !== undefined)
+  @IsUUID('4', { message: 'validation.constraints.is_uuid' })
+  saleId?: string;
 
   /** Present when the comprobante is electronic: the till signed it, and this is it. */
   @IsOptional()

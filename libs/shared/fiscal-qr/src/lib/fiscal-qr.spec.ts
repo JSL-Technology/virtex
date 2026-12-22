@@ -1,9 +1,6 @@
 import * as QRCode from 'qrcode';
+import { ECF_QR_VERSION as DGII_QR_VERSION } from '@virtex/shared/ecf';
 import { fiscalQrDataUri, fiscalQrLayout } from './fiscal-qr';
-import { knownMarket } from '../markets';
-
-/** The version the Dominican market declares, read where every caller reads it. */
-const DGII_QR_VERSION = knownMarket('DO')?.einvoicing.printedQrVersion as number;
 
 /** The printed QR at the version the DGII names, where the URL fits it (audit 2026-12-13, F-05). */
 describe('fiscalQrLayout', () => {
@@ -13,7 +10,7 @@ describe('fiscalQrLayout', () => {
     'https://ecf.dgii.gov.do/certecf/ConsultaTimbre?RncEmisor=131246753&RncComprador=101123451&ENCF=E310000000007' +
     '&FechaEmision=10-10-2026&MontoTotal=7080.00&FechaFirma=10-10-2026%2010:15:42&CodigoSeguridad=A1B2C3';
 
-  it('the Dominican market prescribes version 8; a market that prescribes none gets the smallest that fits', () => {
+  it('the DGII prescribes version 8; an authority that prescribes none gets the smallest that fits', () => {
     expect(DGII_QR_VERSION).toBe(8);
     expect(fiscalQrLayout(consumo, 'M')).toEqual({ version: undefined, errorCorrectionLevel: 'M' });
   });

@@ -1,4 +1,4 @@
-import { fiscalQrDataUri } from '../fiscal-qr';
+import { fiscalQrDataUri } from '@virtex/shared/fiscal-qr';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { attemptsOfDocument, FiscalNotice, FiscalSubmission, FiscalSubmissionStatus, noticeAfter, receivedByAuthority } from '../entities/fiscal-submission.entity';

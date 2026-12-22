@@ -15,15 +15,15 @@
     <div class="status">
       <span
         class="chip"
-        [class.chip--offline]="till.offline()"
+        [class.chip--offline]="offline.offline()"
         role="status"
       >
         <lucide-icon
-          [img]="till.offline() ? icons.offline : icons.online"
+          [img]="offline.offline() ? icons.offline : icons.online"
           size="14"
           aria-hidden="true"
         />
-        {{ (till.offline() ? 'pos.offline' : 'pos.online') | translate }}
+        {{ (offline.offline() ? 'pos.offline' : 'pos.online') | translate }}
       </span>
       <span class="chip" [title]="'pos.settings.terminal' | translate">
         @if (till.terminalId() === defaultTerminal) {

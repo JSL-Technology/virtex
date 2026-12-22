@@ -554,6 +554,16 @@
     "en": "That device can still issue with the numbers it holds: revoke it and wait for its offline authorisation to end.",
     "pt": "Esse equipamento ainda pode emitir com os números que tem: revogue-o e espere que termine sua autorização sem conexão."
   },
+  "pos.offline_signing.kit_failed": {
+    "es": "Este equipo está autorizado, pero no pudo recibir la firma de tu empresa. Lo intentará de nuevo en unos minutos.",
+    "en": "This device is authorized but could not receive your company’s signature. It will try again in a few minutes.",
+    "pt": "Este equipamento está autorizado, mas não conseguiu receber a assinatura da sua empresa. Tentará de novo em alguns minutos."
+  },
+  "pos.offline_signing.kit_unusable": {
+    "es": "Este equipo recibió la firma de tu empresa y no pudo usarla. Actualiza la página; si sigue igual, un supervisor debe solicitar la autorización otra vez.",
+    "en": "This device received your company’s signature and could not use it. Reload the page; if nothing changes, a supervisor must request the authorization again.",
+    "pt": "Este equipamento recebeu a assinatura da sua empresa e não conseguiu usá-la. Atualize a página; se continuar igual, um supervisor deve solicitar a autorização de novo."
+  },
   "pos.offline_document.authorization_unknown": {
     "es": "El comprobante de esta venta se firmó con una autorización que tu empresa no dio a esta caja. Revísala con quien administra los comprobantes fiscales.",
     "en": "The document of this sale was signed under an authorisation your company did not give this till. Review it with whoever manages your fiscal documents.",
@@ -584,11 +594,6 @@
     "en": "Declaration reference",
     "pt": "Referência da declaração"
   },
-  "pos.offline_sale.duplicate_of_online": {
-    "es": "Esta venta ya había llegado al servidor antes de perder la conexión y quedó registrada con otro comprobante. Un supervisor debe conciliar los dos tickets y reportar el comprobante sin conexión como anulado.",
-    "en": "This sale had already reached the server before the connection dropped and was recorded with another receipt. A supervisor must reconcile the two tickets and report the offline receipt as voided.",
-    "pt": "Esta venda já tinha chegado ao servidor antes da queda da conexão e foi registrada com outro comprovante. Um supervisor deve conciliar os dois tickets e informar o comprovante sem conexão como anulado."
-  },
   "pos.offline_sale.no_numbers": {
     "es": "Sin conexión y sin comprobantes reservados para esta caja: no se puede registrar la venta. Reconecta la caja para reservar comprobantes.",
     "en": "Offline and with no receipts reserved for this till: the sale cannot be recorded. Reconnect the till to reserve receipts.",
@@ -604,10 +609,25 @@
     "en": "Offline and with no reserved receipts: you cannot charge until the connection returns.",
     "pt": "Sem conexão e sem comprovantes reservados: você não pode cobrar até a conexão voltar."
   },
+  "pos.offline_sale.no_taxpayer_numbers": {
+    "es": "Sin conexión y sin comprobantes reservados para compradores con identificación fiscal: esta venta necesita conexión.",
+    "en": "Offline, with no documents set aside for buyers with a tax ID: this sale needs a connection.",
+    "pt": "Sem conexão e sem documentos reservados para compradores com identificação fiscal: esta venda precisa de conexão."
+  },
+  "pos.offline_sale.not_kept": {
+    "es": "La venta no se pudo guardar en este equipo y no quedó registrada. Inténtalo de nuevo antes de entregar la mercancía.",
+    "en": "The sale could not be saved on this device and was not recorded. Try again before handing over the goods.",
+    "pt": "A venda não pôde ser salva neste equipamento e não ficou registrada. Tente de novo antes de entregar a mercadoria."
+  },
   "pos.offline_sale.offline_notice": {
     "es": "Sin conexión: puedes seguir cobrando con los comprobantes reservados ({{count}}).",
     "en": "Offline: you can keep charging on the reserved receipts ({{count}}).",
     "pt": "Sem conexão: você pode continuar cobrando com os comprovantes reservados ({{count}})."
+  },
+  "pos.offline_sale.offline_notice_electronic": {
+    "es": "Sin conexión: hasta el {{date}} puedes seguir cobrando con comprobantes electrónicos (quedan {{count}}).",
+    "en": "Offline: until {{date}} you can keep selling with electronic documents ({{count}} left).",
+    "pt": "Sem conexão: até {{date}} você pode continuar cobrando com documentos eletrônicos (restam {{count}})."
   },
   "pos.offline_sale.pending_notice": {
     "es": "Ventas sin conexión por enviar: {{count}}. Se envían solas al volver la conexión.",
@@ -629,6 +649,11 @@
     "en": "Rung up",
     "pt": "Cobrada"
   },
+  "pos.offline_sale.print_named": {
+    "es": "Imprimir el ticket {{number}}",
+    "en": "Print receipt {{number}}",
+    "pt": "Imprimir o cupom {{number}}"
+  },
   "pos.offline_sale.send_now": {
     "es": "Enviar ahora",
     "en": "Send now",
@@ -648,6 +673,11 @@
     "es": "Venta registrada sin conexión, con un comprobante en papel de contingencia. Se enviará al servidor al recuperar la conexión; después se reemplaza por uno electrónico.",
     "en": "Sale recorded offline, on a paper contingency receipt. It will be sent to the server when the connection returns, and an electronic one will replace it later.",
     "pt": "Venda registrada sem conexão, com um comprovante em papel de contingência. Será enviada ao servidor quando a conexão voltar; depois é substituída por um eletrônico."
+  },
+  "pos.offline_sale.sold_electronic": {
+    "es": "Venta registrada sin conexión, con su comprobante electrónico. Se enviará al recuperar la conexión.",
+    "en": "Sale recorded offline, with its electronic document. It will be sent when the connection returns.",
+    "pt": "Venda registrada sem conexão, com o seu documento eletrônico. Será enviada quando a conexão voltar."
   },
   "pos.offline_sale.state": {
     "es": "Estado",
@@ -678,6 +708,41 @@
     "es": "Por enviar",
     "en": "To be sent",
     "pt": "Por enviar"
+  },
+  "pos.duplicates.title": {
+    "es": "Compras registradas dos veces",
+    "en": "Purchases recorded twice",
+    "pt": "Compras registradas duas vezes"
+  },
+  "pos.duplicates.help": {
+    "es": "La conexión se cortó cuando el servidor ya había registrado la venta, y la caja la cobró otra vez sin conexión. El cliente tiene el comprobante de la segunda: devuelve la primera para no declararla.",
+    "en": "The connection dropped after the server had recorded the sale, and the till rang it again offline. The customer has the second document: return the first sale so it is not declared.",
+    "pt": "A conexão caiu depois que o servidor já tinha registrado a venda, e o caixa a cobrou de novo sem conexão. O cliente tem o documento da segunda: devolva a primeira para não a declarar."
+  },
+  "pos.duplicates.ask": {
+    "es": "La conexión se cortó cuando el servidor ya había registrado la venta, y la caja la cobró otra vez sin conexión. Pide a un supervisor que devuelva la primera para no declararla.",
+    "en": "The connection dropped after the server had recorded the sale, and the till rang it again offline. Ask a supervisor to return the first sale so it is not declared.",
+    "pt": "A conexão caiu depois que o servidor já tinha registrado a venda, e o caixa a cobrou de novo sem conexão. Peça a um supervisor que devolva a primeira para não a declarar."
+  },
+  "pos.duplicates.held": {
+    "es": "Lo tiene el cliente",
+    "en": "Held by the customer",
+    "pt": "Está com o cliente"
+  },
+  "pos.duplicates.to_return": {
+    "es": "Por devolver",
+    "en": "To return",
+    "pt": "A devolver"
+  },
+  "pos.duplicates.action": {
+    "es": "Devolver",
+    "en": "Return",
+    "pt": "Devolver"
+  },
+  "pos.duplicates.notice": {
+    "es": "Compras registradas dos veces: {{count}}. Hay que devolver una de las dos ventas.",
+    "en": "Purchases recorded twice: {{count}}. One of the two sales must be returned.",
+    "pt": "Compras registradas duas vezes: {{count}}. É preciso devolver uma das duas vendas."
   },
   "pos.online": {
     "es": "En línea",
@@ -1373,6 +1438,91 @@
     "es": "Ajustes de la caja",
     "en": "Till settings",
     "pt": "Configurações do caixa"
+  },
+  "pos.signing.title": {
+    "es": "Comprobantes electrónicos sin conexión",
+    "en": "Electronic documents while offline",
+    "pt": "Documentos eletrônicos sem conexão"
+  },
+  "pos.signing.unsupported": {
+    "es": "Este navegador no puede guardar la clave que identifica a este equipo, así que aquí no se pueden emitir comprobantes electrónicos sin conexión. Usa una versión actual de Chrome, Edge o Firefox, fuera de una ventana privada.",
+    "en": "This browser cannot keep the key that identifies this device, so electronic documents cannot be issued here while offline. Use a current version of Chrome, Edge or Firefox, outside a private window.",
+    "pt": "Este navegador não consegue guardar a chave que identifica este equipamento, por isso aqui não é possível emitir documentos eletrônicos sem conexão. Use uma versão atual do Chrome, Edge ou Firefox, fora de uma janela privada."
+  },
+  "pos.signing.none": {
+    "es": "Con la autorización de tu empresa, este equipo puede seguir emitiendo comprobantes electrónicos cuando se corte la conexión.",
+    "en": "With your company’s authorization, this device can keep issuing electronic documents when the connection drops.",
+    "pt": "Com a autorização da sua empresa, este equipamento pode continuar emitindo documentos eletrônicos quando a conexão cair."
+  },
+  "pos.signing.none_ask": {
+    "es": "Este equipo no está autorizado a emitir comprobantes electrónicos sin conexión. Un supervisor puede solicitarlo desde aquí.",
+    "en": "This device is not authorized to issue electronic documents while offline. A supervisor can request it from here.",
+    "pt": "Este equipamento não está autorizado a emitir documentos eletrônicos sem conexão. Um supervisor pode solicitar isso daqui."
+  },
+  "pos.signing.request": {
+    "es": "Solicitar autorización",
+    "en": "Request authorization",
+    "pt": "Solicitar autorização"
+  },
+  "pos.signing.requesting": {
+    "es": "Solicitando…",
+    "en": "Requesting…",
+    "pt": "Solicitando…"
+  },
+  "pos.signing.request_failed": {
+    "es": "No se pudo solicitar la autorización. Inténtalo de nuevo.",
+    "en": "The authorization could not be requested. Try again.",
+    "pt": "Não foi possível solicitar a autorização. Tente de novo."
+  },
+  "pos.signing.pending": {
+    "es": "Autorización solicitada el {{date}}, con este código:",
+    "en": "Authorization requested on {{date}}, with this code:",
+    "pt": "Autorização solicitada em {{date}}, com este código:"
+  },
+  "pos.signing.pending_help": {
+    "es": "Un administrador debe aprobarla en Configuración › Comprobantes fiscales, después de comprobar que ve el mismo código.",
+    "en": "An administrator must approve it in Settings › Fiscal documents, after checking that they see the same code.",
+    "pt": "Um administrador deve aprová-la em Configurações › Comprovantes fiscais, depois de verificar que vê o mesmo código."
+  },
+  "pos.signing.revoked": {
+    "es": "Este equipo perdió la autorización el {{date}} y no emite comprobantes electrónicos sin conexión.",
+    "en": "This device lost its authorization on {{date}} and issues no electronic documents while offline.",
+    "pt": "Este equipamento perdeu a autorização em {{date}} e não emite documentos eletrônicos sem conexão."
+  },
+  "pos.signing.revoked_reason": {
+    "es": "Motivo: {{reason}}",
+    "en": "Reason: {{reason}}",
+    "pt": "Motivo: {{reason}}"
+  },
+  "pos.signing.ready": {
+    "es": "Listo para emitir sin conexión hasta el {{date}} como máximo",
+    "en": "Ready to issue offline until {{date}} at the latest",
+    "pt": "Pronto para emitir sem conexão até {{date}} no máximo"
+  },
+  "pos.signing.ready_help": {
+    "es": "El plazo y los comprobantes se renuevan solos mientras haya conexión y un turno abierto.",
+    "en": "The deadline and the documents renew themselves while there is a connection and an open shift.",
+    "pt": "O prazo e os documentos se renovam sozinhos enquanto houver conexão e um turno aberto."
+  },
+  "pos.signing.consumer_left": {
+    "es": "Comprobantes de consumo reservados",
+    "en": "Consumer documents set aside",
+    "pt": "Documentos de consumo reservados"
+  },
+  "pos.signing.taxpayer_left": {
+    "es": "Comprobantes con identificación fiscal reservados",
+    "en": "Documents with a tax ID set aside",
+    "pt": "Documentos com identificação fiscal reservados"
+  },
+  "pos.signing.preparing": {
+    "es": "Este equipo está autorizado. Recibiendo la firma de tu empresa…",
+    "en": "This device is authorized. Receiving your company’s signature…",
+    "pt": "Este equipamento está autorizado. Recebendo a assinatura da sua empresa…"
+  },
+  "pos.signing.needs_shift": {
+    "es": "Este equipo está autorizado. Recibirá la firma de tu empresa al abrir un turno.",
+    "en": "This device is authorized. It will receive your company’s signature when a shift is opened.",
+    "pt": "Este equipamento está autorizado. Receberá a assinatura da sua empresa ao abrir um turno."
   },
   "pos.shift_already_closed": {
     "en": "That shift is already closed.",

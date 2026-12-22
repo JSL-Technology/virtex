@@ -255,7 +255,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
         subtotal, tax, total, payments,
         ...(ticket.buyer ? { customerName: ticket.buyer.name, customerTaxId: ticket.buyer.taxId } : {}),
         offline: {
-          fiscalNumber: number.fiscalNumber, issuedAt, document: { leaseId: kit.leaseId, saleId, payload: signed.xml },
+          fiscalNumber: number.fiscalNumber, issuedAt, saleId, document: { leaseId: kit.leaseId, payload: signed.xml },
           ...(ticket.attemptKey ? { attemptKey: ticket.attemptKey } : {}),
         },
       } as ProcessSaleDto,
@@ -412,11 +412,11 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     const device = await authorisedTill();
     const rung = await ringOffline(device);
     await handOver(rung.dto);
-    device.numbers.unshift({ fiscalNumber: 'E320000000001', documentType: 'E32', expiresOn: null });
+    device.numbers.unshift({ fiscalNumber: 'E320000000001', documentType: 'E32', expiresOn: null, electronic: true });
     await expect(handOver((await ringOffline(device)).dto)).rejects.toMatchObject({ messageKey: 'pos.offline_number_used' });
 
     const next = await ringOffline(device);
-    const taken = { ...next.dto, offline: { ...next.dto.offline, document: { ...next.dto.offline?.document, saleId: rung.saleId } } } as ProcessSaleDto;
+    const taken = { ...next.dto, offline: { ...next.dto.offline, saleId: rung.saleId } } as ProcessSaleDto;
     await expect(handOver(taken)).rejects.toMatchObject({ messageKey: 'pos.offline_document.sale_already_recorded' });
     expect((await till.getSale(organizationId, rung.saleId)).fiscalNumber).toBe('E320000000001');
   });

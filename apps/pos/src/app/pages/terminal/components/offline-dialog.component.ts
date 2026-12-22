@@ -8,12 +8,17 @@ import {
 } from '@angular/core';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
+import { DocumentsService } from '../../../core/documents.service';
+import type { DuplicatedSale, PosSale } from '../../../core/pos-api.service';
+import { ToastService } from '../../../core/toast.service';
 import {
   CONTINGENCY_REFERENCE_MAX,
-  TillStore,
-} from '../../../state/till.store';
+  OfflineTillStore,
+} from '../../../state/offline-till.store';
+import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
 import { MomentFieldComponent } from './moment-field.component';
+import { ReturnDialogComponent } from './return-dialog.component';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The shortest reason the server takes. */
@@ -21,7 +26,8 @@ const MIN_REASON = 3;
 
 /**
  * What the till did without the server, and what it needs to go on: the sales not handed over yet,
- * each with why it was refused, and the contingency an electronic issuer prints on paper under.
+ * each with why it was refused; the purchases that ended up recorded twice; and the contingency an
+ * electronic issuer prints on paper under.
  *
  * - **Cut off, with no contingency known.** The cashier records the reference of the one declared
  *   to the authority; the till sells on paper from then on, for as long as a contingency lasts.
@@ -32,25 +38,28 @@ const MIN_REASON = 3;
 @Component({
   selector: 'pos-offline-dialog',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, DialogComponent, MomentFieldComponent],
+  imports: [TranslateModule, ...FORMAT_PIPES, DialogComponent, MomentFieldComponent, ReturnDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './offline-dialog.component.html',
   styleUrl: './offline-dialog.component.scss',
 })
 export class OfflineDialogComponent {
   protected readonly till = inject(TillStore);
+  protected readonly offline = inject(OfflineTillStore);
   protected readonly auth = inject(AuthService);
+  private readonly documents = inject(DocumentsService);
+  private readonly toast = inject(ToastService);
   readonly closed = output<void>();
 
   protected readonly referenceMax = CONTINGENCY_REFERENCE_MAX;
-  protected readonly missing = computed(() => this.till.offline() && this.till.contingencyMissing());
+  protected readonly missing = computed(() => this.offline.offline() && this.offline.contingencyMissing());
 
   // ── The cashier's record, while cut off ─────────────────────────────────────
   protected readonly recorded = signal('');
   protected readonly recordChecked = signal(false);
 
   // ── Registering it with the server ──────────────────────────────────────────
-  protected readonly undeclared = this.till.contingencyUndeclared;
+  protected readonly undeclared = this.offline.contingencyUndeclared;
   protected readonly branch = computed(() => {
     const id = this.till.shift()?.branchId;
     const name = this.till.shiftBranchName();
@@ -76,7 +85,7 @@ export class OfflineDialogComponent {
   protected readonly startProblem = computed(() => {
     const at = this.startedAt();
     if (!at || at.getTime() > Date.now()) return 'pos.contingency.moment_invalid';
-    const days = this.till.contingencyTermDays();
+    const days = this.offline.contingencyTermDays();
     if (days && at.getTime() < Date.now() - days * DAY_MS) return 'pos.contingency.started_too_early';
     const since = this.undeclared()?.since;
     // Declared as starting later, it would leave the first of these sales out.
@@ -86,7 +95,7 @@ export class OfflineDialogComponent {
   protected record(): void {
     this.recordChecked.set(true);
     if (!this.recorded().trim()) return;
-    void this.till.attestContingency(this.recorded()).then(() => {
+    void this.offline.attestContingency(this.recorded()).then(() => {
       this.recorded.set('');
       this.recordChecked.set(false);
     });
@@ -109,7 +118,7 @@ export class OfflineDialogComponent {
     const reference = this.reference().trim();
     this.busy.set(true);
     this.failure.set(null);
-    this.till
+    this.offline
       .declareContingency({
         scope: branch ? 'PARTIAL' : 'TOTAL',
         ...(branch ? { branchIds: [branch.id] } : {}),
@@ -131,5 +140,29 @@ export class OfflineDialogComponent {
           });
         },
       });
+  }
+
+  // ── Recorded twice ──────────────────────────────────────────────────────────
+  /** The online sale being returned: the one whose comprobante no customer has. */
+  protected readonly returning = signal<PosSale | null>(null);
+  protected readonly opening = signal<string | null>(null);
+
+  protected giveBack({ online }: DuplicatedSale): void {
+    if (this.opening()) return;
+    this.opening.set(online.id);
+    void this.offline
+      .sale(online.id)
+      .then((sale) => this.returning.set(sale))
+      .catch((error: unknown) => this.toast.error(this.till.errorKey(error, 'pos.journal.error')))
+      .finally(() => this.opening.set(null));
+  }
+
+  protected returned(): void {
+    this.returning.set(null);
+    void this.offline.loadDuplicates();
+  }
+
+  protected print(sale: PosSale): void {
+    void this.documents.printReceipt(sale);
   }
 }

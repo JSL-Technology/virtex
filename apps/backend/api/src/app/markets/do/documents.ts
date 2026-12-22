@@ -1,4 +1,5 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { ECF_CONTINGENCY_LEGEND_KEY } from '@virtex/shared/ecf';
 import type { DocumentToNumber, MarketAdjustmentCodes, MarketCounterpartyVerdictCodes, MarketDocuments, MarketFiscalDocumentType, MarketNumbering } from '../contracts';
 import { CREDIT_NOTE_ONLY, REPORT_IN_RETURN, formatByMask } from '../kit/documents';
 import { isValidDominicanTaxId } from './identity';
@@ -167,7 +168,7 @@ export const documents: MarketDocuments = {
     legalBasis: 'Ley 32-23, art. 21; Decreto 587-24, arts. 40–43; Norma General 01-2020, art. 10',
     // Art. 40.1, párrafo: «e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado
     // para su validez fiscal, a partir de las setenta y dos (72) horas.»
-    offlineLegendKey: 'invoice.pdf.contingency_legend_do',
+    offlineLegendKey: ECF_CONTINGENCY_LEGEND_KEY,
     offlineTransmissionHours: 72,
     // Art. 40.2, párrafo: a contingency in which no e-CF can be issued lasts fifteen calendar days at
     // most. Art. 41: the e-CF that replace what was issued on paper are sent within thirty calendar

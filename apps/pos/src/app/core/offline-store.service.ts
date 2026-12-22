@@ -34,16 +34,45 @@ export class OfflineStore {
     });
   }
 
+  /**
+   * Whether this browser can keep a key it will not show (`CryptoKey`): only IndexedDB can. The
+   * fallback keeps text, and a signing device's key must never exist as text.
+   */
+  async keepsKeys(): Promise<boolean> {
+    return (await this.open()) !== null;
+  }
+
   /** Resolves once the value is committed: the caller may then act on it having been kept. */
-  async write<T>(key: string, value: T): Promise<void> {
+  write<T>(key: string, value: T): Promise<void> {
+    return this.writeAll({ [key]: value });
+  }
+
+  /** The same for several values that only make sense together: all of them are kept, or none. */
+  async writeAll(values: Readonly<Record<string, unknown>>): Promise<void> {
     const db = await this.open();
     if (!db) {
-      localStorage.setItem(FALLBACK_PREFIX + key, JSON.stringify(value));
+      for (const [key, value] of Object.entries(values)) localStorage.setItem(FALLBACK_PREFIX + key, JSON.stringify(value));
       return;
     }
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction(STORE, 'readwrite');
-      transaction.objectStore(STORE).put(value, key);
+      const kept = transaction.objectStore(STORE);
+      for (const [key, value] of Object.entries(values)) kept.put(value, key);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  }
+
+  async remove(key: string): Promise<void> {
+    const db = await this.open();
+    if (!db) {
+      localStorage.removeItem(FALLBACK_PREFIX + key);
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, 'readwrite');
+      transaction.objectStore(STORE).delete(key);
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
@@ -71,7 +100,12 @@ export class OfflineStore {
         request.onupgradeneeded = () => {
           if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
         };
-        request.onsuccess = () => resolve(request.result);
+        request.onsuccess = () => {
+          resolve(request.result);
+          // What is kept here is money in the drawer and comprobantes: ask the browser not to clear
+          // it when the disk runs low. Best effort: one that refuses keeps it as it would anyway.
+          void navigator.storage?.persist?.().catch(() => false);
+        };
         // A profile that refuses IndexedDB still keeps the queue, in localStorage.
         request.onerror = () => resolve(null);
         request.onblocked = () => resolve(null);

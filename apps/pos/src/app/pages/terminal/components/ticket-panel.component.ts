@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   output,
   signal,
@@ -22,6 +23,7 @@ import {
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import { lineTotal } from '../../../domain/cart';
+import { OfflineTillStore } from '../../../state/offline-till.store';
 import { TillStore } from '../../../state/till.store';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { roundTyped } from '@virtex/shared/money';
@@ -92,9 +94,14 @@ import { roundTyped } from '@virtex/shared/money';
           [title]="'pos.customer_tax_id_hint' | translate"
           [ngModel]="till.customerTaxId()"
           (ngModelChange)="till.customerTaxId.set($event)"
+          [attr.aria-invalid]="buyerRefusal() ? 'true' : null"
+          [attr.aria-describedby]="buyerRefusal() ? 'pos-customer-tax-id-error' : null"
           data-testid="pos-customer-tax-id"
         />
       </label>
+      @if (buyerRefusal(); as why) {
+        <p class="field-error" id="pos-customer-tax-id-error" role="alert">{{ why | translate }}</p>
+      }
     }
 
     <div
@@ -332,6 +339,12 @@ import { roundTyped } from '@virtex/shared/money';
   `,
   styles: [
     `
+      .field-error {
+        margin: 0;
+        padding: 0 14px 8px;
+        color: var(--pos-danger);
+        font-size: 0.85rem;
+      }
       :host {
         display: flex;
         flex-direction: column;
@@ -547,6 +560,12 @@ import { roundTyped } from '@virtex/shared/money';
 export class TicketPanelComponent {
   protected readonly till = inject(TillStore);
   protected readonly auth = inject(AuthService);
+  private readonly offline = inject(OfflineTillStore);
+
+  /** Cut off, whether a buyer who gives their tax ID can be handed its document: said as they give it. */
+  protected readonly buyerRefusal = computed(() =>
+    this.offline.offline() && this.till.customerTaxId().trim() ? this.offline.buyerOutlook().refusal : null,
+  );
 
   readonly chargeRequested = output<void>();
   readonly recallRequested = output<void>();

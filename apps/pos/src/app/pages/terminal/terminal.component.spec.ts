@@ -6,6 +6,8 @@ import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import catalogue from '../../../assets/i18n/es.json';
 import { AuthService } from '../../core/auth.service';
 import { DocumentsService } from '../../core/documents.service';
+import type { OfflineOutlook } from '../../domain/offline-sale';
+import { OfflineTillStore } from '../../state/offline-till.store';
 import { TillStore } from '../../state/till.store';
 import { TerminalComponent } from './terminal.component';
 
@@ -24,13 +26,19 @@ describe('TerminalComponent, cut off from the server', () => {
     lines: signal([{ productId: 'p1' }]),
     selectedId: signal(null),
     lastSale: signal(null),
+  };
+  const onPaper: OfflineOutlook = { route: 'PAPER', count: 20, refusal: null };
+  const offline = {
     offline: signal(false),
+    outlook: signal<OfflineOutlook>(onPaper),
+    signsUntil: signal<string | null>(null),
     contingencyMissing: signal(false),
     contingencyUntil: signal<string | null>(null),
-    offlinePending: signal(0),
-    offlineRefused: signal(0),
-    offlineNumbersLeft: signal(20),
-    refreshOfflineHolding: jest.fn(),
+    pending: signal(0),
+    refused: signal(0),
+    duplicates: signal<unknown[]>([]),
+    refreshHolding: jest.fn(async () => undefined),
+    tick: jest.fn(),
   };
 
   function create() {
@@ -40,6 +48,7 @@ describe('TerminalComponent, cut off from the server', () => {
         provideRouter([]),
         provideTranslateService(),
         { provide: TillStore, useValue: till },
+        { provide: OfflineTillStore, useValue: offline },
         { provide: AuthService, useValue: { user: signal(null), displayName: signal('Ana') } },
         { provide: DocumentsService, useValue: {} },
       ],
@@ -57,13 +66,15 @@ describe('TerminalComponent, cut off from the server', () => {
   }
 
   beforeEach(() => {
-    till.offline.set(false);
-    till.contingencyMissing.set(false);
-    till.contingencyUntil.set(null);
-    till.offlinePending.set(0);
-    till.offlineRefused.set(0);
-    till.offlineNumbersLeft.set(20);
-    till.refreshOfflineHolding.mockClear();
+    offline.offline.set(false);
+    offline.contingencyMissing.set(false);
+    offline.contingencyUntil.set(null);
+    offline.pending.set(0);
+    offline.refused.set(0);
+    offline.outlook.set(onPaper);
+    offline.signsUntil.set(null);
+    offline.duplicates.set([]);
+    offline.refreshHolding.mockClear();
   });
 
   const notice = (root: HTMLElement) => root.querySelector('.notice');
@@ -75,8 +86,8 @@ describe('TerminalComponent, cut off from the server', () => {
   });
 
   it('asks for the contingency before the money changes hands, not after', () => {
-    till.offline.set(true);
-    till.contingencyMissing.set(true);
+    offline.offline.set(true);
+    offline.contingencyMissing.set(true);
     const { fixture, root } = create();
     expect(notice(root)?.textContent).toContain('no puedes cobrar');
     root.querySelector('pos-ticket-panel')?.dispatchEvent(new Event('chargeRequested'));
@@ -84,15 +95,15 @@ describe('TerminalComponent, cut off from the server', () => {
     expect(root.querySelector('pos-payment-dialog')).toBeNull();
     expect(root.querySelector('pos-offline-dialog')).not.toBeNull();
     // It may be back already: the till asks before it makes anyone record anything.
-    expect(till.refreshOfflineHolding).toHaveBeenCalledTimes(1);
+    expect(offline.refreshHolding).toHaveBeenCalledTimes(1);
   });
 
   it('says whether it can go on selling without the server, and on how many receipts', () => {
-    till.offline.set(true);
+    offline.offline.set(true);
     const { fixture, root } = create();
     expect(notice(root)?.textContent).toContain('comprobantes reservados (20)');
     expect(notice(root)?.classList).not.toContain('notice--error');
-    till.offlineNumbersLeft.set(0);
+    offline.outlook.set({ route: null, count: 0, refusal: 'pos.offline_sale.no_numbers' });
     fixture.detectChanges();
     expect(notice(root)?.textContent).toContain('no puedes cobrar hasta tener conexión');
     // Nothing to do about it from here.
@@ -100,8 +111,8 @@ describe('TerminalComponent, cut off from the server', () => {
   });
 
   it('counts what waits for a person, and leads to the list with the reasons', () => {
-    till.offlinePending.set(3);
-    till.offlineRefused.set(2);
+    offline.pending.set(3);
+    offline.refused.set(2);
     const { fixture, root } = create();
     expect(notice(root)?.classList).toContain('notice--error');
     expect(notice(root)?.textContent).toContain('no aceptó: 2');
@@ -111,10 +122,40 @@ describe('TerminalComponent, cut off from the server', () => {
   });
 
   it('says until when receipts go out on paper, and stops when the term is over', () => {
-    till.contingencyUntil.set(new Date(Date.now() + 86_400_000).toISOString());
+    offline.contingencyUntil.set(new Date(Date.now() + 86_400_000).toISOString());
     expect(notice(create().root)?.textContent).toMatch(/Contingencia abierta: hasta el .+ los comprobantes salen en papel/);
     TestBed.resetTestingModule();
-    till.contingencyUntil.set(new Date(Date.now() - 1000).toISOString());
+    offline.contingencyUntil.set(new Date(Date.now() - 1000).toISOString());
     expect(notice(create().root)).toBeNull();
+  });
+
+  it('says until when it issues electronic documents by itself, and on how many', () => {
+    offline.offline.set(true);
+    offline.outlook.set({ route: 'ELECTRONIC', count: 98, refusal: null });
+    offline.signsUntil.set('2026-12-24T18:30:00.000Z');
+    const { root } = create();
+    expect(notice(root)?.textContent).toMatch(/hasta el .*2026.* puedes seguir cobrando con comprobantes electrónicos \(quedan 98\)/);
+    expect(notice(root)?.classList).not.toContain('notice--error');
+  });
+
+  it('asks a person to undo a purchase recorded twice', () => {
+    offline.duplicates.set([{}]);
+    const { fixture, root } = create();
+    expect(notice(root)?.textContent).toContain('Compras registradas dos veces: 1');
+    (root.querySelector('[data-testid="pos-offline-review"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('pos-offline-dialog')).not.toBeNull();
+  });
+
+  it('has the browser ask before the page is closed while it is all there is', () => {
+    create();
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+    offline.offline.set(true);
+    expect(leave()).toBe(true);
   });
 });

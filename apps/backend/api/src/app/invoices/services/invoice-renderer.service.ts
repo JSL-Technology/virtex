@@ -1,4 +1,4 @@
-import { fiscalQrDataUri } from '../../einvoicing/fiscal-qr';
+import { fiscalQrDataUri } from '@virtex/shared/fiscal-qr';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';

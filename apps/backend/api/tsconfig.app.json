@@ -35,7 +35,8 @@
   },
   "include": ["src/**/*.ts", "src/app/i18n/messages/*.json", "../../../libs/shared/util-auth/src/**/*.ts",
     "../../../libs/shared/types/src/**/*.ts", "../../../libs/shared/money/src/**/*.ts",
-    "../../../libs/shared/ecf/src/**/*.ts", "../../../libs/shared/offline-signing/src/**/*.ts"],
+    "../../../libs/shared/ecf/src/**/*.ts", "../../../libs/shared/offline-signing/src/**/*.ts",
+    "../../../libs/shared/fiscal-qr/src/**/*.ts"],
   "exclude": [
     "../../../libs/**/*.spec.ts",
     // Test-only helpers: they use jest globals and belong to the spec project.

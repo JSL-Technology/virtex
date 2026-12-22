@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
-import { signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { TerminalConfigService } from '../../../core/terminal-config.service';
 import { ToastService } from '../../../core/toast.service';
 import { TillStore } from '../../../state/till.store';
+import { OfflineSigningPanelComponent } from './offline-signing-panel.component';
 import { SettingsDialogComponent } from './settings-dialog.component';
 
 /** POS-01 / POS-02 / POS-04: the till's settings say what is wrong, keep to settings, and say where they live. */
@@ -17,6 +18,8 @@ describe('SettingsDialogComponent', () => {
       imports: [SettingsDialogComponent],
       providers: [provideTranslateService(), { provide: TillStore, useValue: till }, { provide: ToastService, useValue: toast }],
     });
+    // Its own tests; here, only that it is there.
+    TestBed.overrideComponent(SettingsDialogComponent, { remove: { imports: [OfflineSigningPanelComponent] }, add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
     const fixture = TestBed.createComponent(SettingsDialogComponent);
     fixture.detectChanges();
     return { fixture, root: fixture.nativeElement as HTMLElement };
@@ -60,6 +63,7 @@ describe('SettingsDialogComponent', () => {
   it('keeps the shortcuts out, linked, and says the settings live on this device', () => {
     const { fixture, root } = create();
     expect(root.querySelector('kbd')).toBeNull();
+    expect(root.querySelector('pos-offline-signing-panel')).not.toBeNull();
     expect(root.querySelector('.note')?.textContent).toContain('pos.settings.device_note');
     const opened = jest.fn();
     fixture.componentInstance.showShortcuts.subscribe(opened);

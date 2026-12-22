@@ -27,6 +27,7 @@
       "@virtex/shared/types": ["libs/shared/types/src/index.ts"],
       "@virtex/shared/money": ["libs/shared/money/src/index.ts"],
       "@virtex/shared/ecf": ["libs/shared/ecf/src/index.ts"],
+      "@virtex/shared/fiscal-qr": ["libs/shared/fiscal-qr/src/index.ts"],
       "@virtex/shared/offline-signing": ["libs/shared/offline-signing/src/index.ts"],
       "@virtex/shared/ui-i18n": ["libs/shared/ui-i18n/src/index.ts"],
       "@virtex/shared/ui-a11y": ["libs/shared/ui-a11y/src/index.ts"]

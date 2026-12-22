@@ -130,6 +130,8 @@ interface OfflineRinging {
   issuedAt: Date;
   /** The company's date at that moment. */
   issuedOn: string;
+  /** The id the till gave the sale; null from one that does not choose it. */
+  saleId: string | null;
   /** The electronic document the till signed for it, and the authorisation it did so under (R-05). */
   document: TillSignedDocumentDto | null;
   lease: PosSigningLease | null;
@@ -303,10 +305,10 @@ export class PosService {
       const received = await this.sales.findOne({
         where: { organizationId, terminalId: dto.terminalId, fiscalNumber: dto.offline.fiscalNumber },
       });
-      // A till that signed two documents with one number did not send one sale twice: the second is
-      // refused below, where it can be seen, instead of being taken for the first.
-      const document = dto.offline.document;
-      if (received && (!document || document.saleId.toLowerCase() === received.id)) return received;
+      // A till that rang two sales on one number did not send one sale twice: the second is refused
+      // below, where it can be seen, instead of being taken for the first.
+      const chosenId = dto.offline.saleId?.toLowerCase();
+      if (received && (!chosenId || chosenId === received.id)) return received;
     }
     let owed: string | null = null;
     let sealedByTill = false;
@@ -324,8 +326,8 @@ export class PosService {
       if (!offline && key) await PosService.assertNotRungOffline(manager, organizationId, key);
 
       // The sale's id is chosen before its stock moves, so the kardex can point at the sale. A till
-      // that signed the sale's document chose it, since the document carries a number made from it.
-      const saleId = offline?.document ? await PosService.saleIdOf(manager, organizationId, offline.document) : randomUUID();
+      // that rang it alone chose it: the ticket it printed, and any document it signed, state it.
+      const saleId = offline?.saleId ? await PosService.unusedSaleId(manager, organizationId, offline.saleId) : randomUUID();
       const lines: PosSaleItem[] = [];
       // What the books need beyond the ticket: revenue split by goods and services, and the cost
       // of the goods at the unit cost the kardex used (QA R3-C02).
@@ -531,7 +533,7 @@ export class PosService {
         offline ? offline.issuedOn : await organizationToday(manager, organizationId),
         cashier.id,
       );
-      const saved = await PosService.insertSale(manager, sale);
+      const saved = await PosService.insertSale(manager, sale, Boolean(offline?.saleId));
       if (reserved) await this.offlineNumbers.markSpent(manager, reserved, saved.id);
       // The obligation to transmit commits with the sale (outbox); it is sent after the commit, so
       // a slow or unreachable DGII never undoes a sale already in the drawer.
@@ -973,7 +975,7 @@ export class PosService {
     manager: EntityManager,
     organizationId: string,
     terminalId: string,
-    { fiscalNumber, issuedAt, document }: NonNullable<ProcessSaleDto['offline']>,
+    { fiscalNumber, issuedAt, saleId, document }: NonNullable<ProcessSaleDto['offline']>,
   ): Promise<OfflineRinging> {
     const at = new Date(issuedAt);
     if (Number.isNaN(at.getTime()) || at.getTime() > Date.now() + OFFLINE_CLOCK_SKEW_MS) {
@@ -983,6 +985,7 @@ export class PosService {
       fiscalNumber,
       issuedAt: at,
       issuedOn: fiscalDate(await organizationTimeZoneOf(manager, organizationId), at),
+      saleId: saleId?.toLowerCase() ?? null,
       document: document ?? null,
       lease: document ? await this.offlineDocuments.leaseOf(manager, organizationId, terminalId, document, at) : null,
     };
@@ -998,18 +1001,17 @@ export class PosService {
   }
 
   /** The id a till chose for a sale, if no sale has it: two sales under one would be one overwritten. */
-  private static async saleIdOf(manager: EntityManager, organizationId: string, document: TillSignedDocumentDto): Promise<string> {
-    const id = document.saleId.toLowerCase();
+  private static async unusedSaleId(manager: EntityManager, organizationId: string, id: string): Promise<string> {
     if (await manager.exists(PosSale, { where: { id, organizationId } })) throw new ConflictError('pos.offline_document.sale_already_recorded');
     return id;
   }
 
   /** Records a sale that must be new: another request may have taken the id since it was looked up. */
-  private static async insertSale(manager: EntityManager, sale: PosSale): Promise<PosSale> {
+  private static async insertSale(manager: EntityManager, sale: PosSale, chosenByTill: boolean): Promise<PosSale> {
     try {
       return await manager.save(PosSale, sale);
     } catch (error) {
-      if (sale.offlineLeaseId && PosService.isUniqueViolation(error)) throw new ConflictError('pos.offline_document.sale_already_recorded');
+      if (chosenByTill && PosService.isUniqueViolation(error)) throw new ConflictError('pos.offline_document.sale_already_recorded');
       throw error;
     }
   }
