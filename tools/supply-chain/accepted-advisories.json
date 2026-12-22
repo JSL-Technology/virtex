@@ -53,13 +53,12 @@
       "package": "glob",
       "severity": "moderate",
       "advisories": [
-        "GHSA-c6wh-w8c3-cv3g",
         "GHSA-qxr8-q827-836c",
         "GHSA-3g3m-2fjr-6pw4"
       ],
       "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "GHSA-c6wh-w8c3-cv3g skips an absolute ignore pattern when the root or cwd path contains braces; GHSA-qxr8-q827-836c expands an ignore pattern without the brace limit a pattern has; GHSA-3g3m-2fjr-6pw4 lets a traversal go on after its AbortSignal fires. Each needs a caller that passes ignore or signal. Where a consumer runs here it passes neither, and its patterns are fixed in its own code or written in this repository's configuration; the two that pass ignore (js-beautify's command line and test-exclude's glob methods) never run here.",
-      "blockedBy": "glob 14.0.6 is the only fix for GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c, and every consumer declares a major below 14: ^13 (@fastify/static, @nestjs-modules/mailer, jest 30, js-beautify, mjml-cli, cacache, @npmcli/package-json), ^10 (typeorm 0.3, test-exclude 7) or ^7 (archiver-utils, rimraf 2, @electron/asar). GHSA-3g3m-2fjr-6pw4 is fixed in glob 13.0.7, which the glob 13 copy has because the overrides of package.json raise the exact 13.0.6 that @nestjs-modules/mailer pins; no glob 10 release fixes it (it covers >=9.0.0 <13.0.7). Forcing glob 14 by override would hand the glob 7 consumers an API they do not speak (the callback form is gone since glob 9), and neither typeorm 0.3 nor jest 30 is tested against it. The first to move: @electron/asar 4.3.4, which electron-builder 27 (in alpha) admits, declares glob ^14.0.2.",
+      "reason": "GHSA-qxr8-q827-836c expands an ignore pattern without the brace limit a pattern has; GHSA-3g3m-2fjr-6pw4 lets a traversal go on after its AbortSignal fires. Each needs a caller that passes ignore or signal. Where a consumer runs here it passes neither, and its patterns are fixed in its own code or written in this repository's configuration; the two that pass ignore (js-beautify's command line and test-exclude's glob methods) never run here.",
+      "blockedBy": "glob 14.0.6 is the only fix for GHSA-qxr8-q827-836c (>=13.0.5 <14.0.6), and every consumer of the glob 13 copy declares ^13: @fastify/static, @nestjs-modules/mailer, jest 30, js-beautify, mjml-cli, cacache and @npmcli/package-json. GHSA-3g3m-2fjr-6pw4 is fixed in glob 13.0.7, which that copy has because the overrides of package.json raise the exact 13.0.6 that @nestjs-modules/mailer pins; no glob 10 release fixes it (it covers >=9.0.0 <13.0.7), and typeorm 0.3 and test-exclude 7 declare ^10. Forcing glob 14 by override would run typeorm 0.3 and jest 30 on a major neither is tested against.",
       "consumers": {
         "@fastify/static": {
           "install": "runtime",
@@ -80,18 +79,6 @@
         "typeorm": {
           "install": "runtime",
           "use": "Calls glob.sync(pattern) with no options for the string entries of a DataSource's entities, migrations and subscribers (util/DirectoryExportedClassesLoader.js). The only such strings are written in this repository: the migrations path of data-source.ts and the entity path of the test database."
-        },
-        "archiver-utils": {
-          "install": "runtime",
-          "use": "Loads glob in file.js for its expand() helpers, which neither archiver nor zip-stream calls. The API reaches archiver only through exceljs's streaming writer, which it does not use: it calls workbook.xlsx.load() and writeBuffer(), which go through JSZip."
-        },
-        "rimraf": {
-          "install": "runtime",
-          "use": "rimraf 2, in two copies. Under fstream (runtime), which unzipper uses only to extract to disk (Extract, and Open's directory extraction); exceljs uses unzipper only in its streaming reader, through Parse, and the API does not use that reader either. Under temp (development, for electron-winstaller), temp calls it with { maxBusyTries } and rimraf globs with its fixed { nosort, silent }."
-        },
-        "@electron/asar": {
-          "install": "development",
-          "use": "Globs only in createPackageWithOptions, with its caller's options; the one caller in this build is @electron/universal's mergeASARs, which passes { unpack } alone (app-builder-lib packs through createPackageFromStreams, which does not glob)."
         },
         "test-exclude": {
           "install": "development",
@@ -232,6 +219,86 @@
         }
       },
       "reviewBy": "2027-06-01"
+    },
+    {
+      "ecosystem": "npm",
+      "package": "cron-parser",
+      "severity": "moderate",
+      "advisories": [
+        "GHSA-r9w7-75q6-r884"
+      ],
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Parsing a crafted cron expression of megabytes (a field that repeats *,*,*,…) exhausts the heap. Its one consumer, bullmq, parses an expression only for a repeatable job or a job scheduler that has a pattern, and no queue of this repository declares either: nothing under apps/, libs/ or tools/ passes repeat or calls upsertJobScheduler(). The API's schedules run on @nestjs/schedule, which does not use cron-parser, and their expressions are literals in its code; no screen or endpoint takes one from a person.",
+      "blockedBy": "cron-parser 5.10.1 is the first fixed release, and no 4.x has the fix. Every bullmq 5, up to 5.81.6 (2026-11-21), pins cron-parser 4.9.0 exactly and calls parseExpression(), which cron-parser 5 no longer exports, so an override would break bullmq at run time. bullmq 6 moves to cron-parser 5 (6.9.0 pins 5.10.7): a new major of the library under every queue, to be migrated and tested on its own.",
+      "consumers": {
+        "bullmq": {
+          "install": "runtime",
+          "use": "Computes the next run of a repeatable job (classes/repeat.js) or of a job scheduler (classes/job-scheduler.js) from its pattern. No queue here has one: the jobs are added once, by the API's own code, and what must recur is started by @nestjs/schedule."
+        }
+      },
+      "reviewBy": "2027-03-01"
+    },
+    {
+      "ecosystem": "npm",
+      "package": "plist",
+      "severity": "high",
+      "advisories": [
+        "GHSA-rwwr-mcmf-whxp"
+      ],
+      "justification": "vulnerable_code_not_present",
+      "reason": "The advisory concerns parseBinary(), the binary property-list parser, whose unmemoized references a crafted file of under 200 bytes turns into exponential work. plist 3.1.0 does not have it: its lib/ holds parse.js, which reads XML through @xmldom/xmldom, and build.js. The database gives the range no lower bound, which is why it covers this version. plist also installs for development only: nothing npm ci --omit=dev installs depends on it, so it reaches neither the API nor the web clients nor the installer.",
+      "blockedBy": "plist 5.0.1 is the first fixed release. app-builder-lib pins plist 3.1.0 exactly in 26.18.0, its latest release, and @electron/osx-sign 1.3.3 and @electron/universal 2.0.3, which it pins, declare ^3. Forcing plist 5 or 6, ES modules, under the signing and notarisation of the macOS installer could only be tested on a Mac with the signing identity, and would remove no code we are exposed to.",
+      "consumers": {
+        "app-builder-lib": {
+          "install": "development",
+          "use": "electron-builder's packager. Reads and writes the Info.plist files, the entitlements and the component lists of the macOS packages this repository builds, and the version Apple's actool prints (out/util/plist.js, out/electron/electronMac.js, out/targets/pkg.js, out/util/macosIconComposer.js): XML written by Electron, by this build or by Apple's tools."
+        },
+        "@electron/osx-sign": {
+          "install": "development",
+          "use": "Signs the macOS app this repository builds: reads its entitlements (apps/desktop/build/entitlements.mac.plist), its Info.plist and the provisioning profile Apple's security tool decodes, and writes them back."
+        },
+        "@electron/universal": {
+          "install": "development",
+          "use": "Merges the Info.plist files of the x64 and arm64 builds of the same app, only for the universal target, which apps/desktop/electron-builder.config.cjs does not build."
+        }
+      },
+      "reviewBy": "2027-03-01"
+    },
+    {
+      "ecosystem": "PyPI",
+      "package": "lightgbm",
+      "severity": "high",
+      "advisories": [
+        "GHSA-fhjh-xqqj-cjf5"
+      ],
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "A crafted text model makes the SHAP prediction (pred_contrib) write outside its buffer. The engine never loads a model: forecasting/global_model.py trains one in memory with LGBMRegressor on the company's own sales, predicts with it in the same call and discards it. Nothing in apps/ai-engine/src reads a model from a file, a string or a pickle, and neither it nor mlforecast, through which it trains and predicts, asks for SHAP contributions.",
+      "blockedBy": "LightGBM 4.7.0 is the latest release (2026-07-18) and the advisory covers it: no fixed version exists yet.",
+      "consumers": {
+        "(root)": {
+          "install": "runtime",
+          "use": "The global demand model, one candidate of the forecast (forecasting/global_model.py): trained and used in memory within one job. The benchmark (benchmark.py), a command for development, does the same."
+        }
+      },
+      "reviewBy": "2027-03-01"
+    },
+    {
+      "ecosystem": "PyPI",
+      "package": "pillow",
+      "severity": "moderate",
+      "advisories": [
+        "GHSA-rr9w-vmjp-9cg9"
+      ],
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "ImageMath divides INT32_MIN by -1 without a guard, which crashes the process: an application must evaluate an ImageMath division or modulo over an image an attacker supplies. The engine opens no images: it reads its series from PostgreSQL and its jobs from Redis, never imports Pillow, and Pillow is in the image only because matplotlib requires it. Neither matplotlib nor the two libraries that bring it use ImageMath.",
+      "blockedBy": "Pillow 13.0.0 is the latest release (2026-10-16) and the advisory, published on 2026-12-22, covers it: no fixed version exists yet.",
+      "consumers": {
+        "matplotlib": {
+          "install": "runtime",
+          "use": "Required by hierarchicalforecast and pyod for their plotting helpers. The engine draws nothing: it never imports matplotlib nor calls those helpers."
+        }
+      },
+      "reviewBy": "2027-03-01"
     }
   ]
 }
