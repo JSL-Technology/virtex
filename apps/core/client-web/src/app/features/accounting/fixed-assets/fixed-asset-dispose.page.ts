@@ -17,8 +17,8 @@ import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.s
 import { disposalProceedsAccounts, disposalResultAccounts } from '../../../core/services/account-selection';
 import { Account } from '../../../core/models/account.model';
 import { FixedAsset, FixedAssetSchedule, FixedAssetsService } from '../data/fixed-assets.service';
+import { roundTyped } from '@virtex/shared/money';
 
-const round2 = (value: number): number => Math.round(value * 100) / 100;
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
 
@@ -29,7 +29,7 @@ const todayIso = (): string => tenantToday();
 export function carryingOnDisposal(asset: FixedAsset, schedule: FixedAssetSchedule | null, disposalDate: string): number {
   const monthStart = `${disposalDate.slice(0, 7)}-01`;
   const charged = (schedule?.projected ?? []).filter((row) => row.periodEnd < monthStart);
-  return charged.length ? charged[charged.length - 1].bookValueAfter : round2(asset.cost - asset.accumulatedDepreciation);
+  return charged.length ? charged[charged.length - 1].bookValueAfter : roundTyped(asset.cost - asset.accumulatedDepreciation);
 }
 
 /**
@@ -80,10 +80,10 @@ export class FixedAssetDisposePage implements OnInit {
     const values = this.values();
     if (!asset || !values.disposalDate) return null;
     const carrying = carryingOnDisposal(asset, this.schedule(), values.disposalDate);
-    const price = round2(Number(values.salePrice) || 0);
+    const price = roundTyped(Number(values.salePrice) || 0);
     const monthStart = `${values.disposalDate.slice(0, 7)}-01`;
     const catchUp = (this.schedule()?.projected ?? []).filter((row) => row.periodEnd < monthStart).length;
-    return { carrying, price, result: round2(price - carrying), catchUp };
+    return { carrying, price, result: roundTyped(price - carrying), catchUp };
   });
 
   protected readonly searchProceeds = (query: string, limit: number): Observable<Account[]> =>

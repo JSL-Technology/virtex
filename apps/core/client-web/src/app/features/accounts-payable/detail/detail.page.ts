@@ -31,6 +31,7 @@ import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-ba
 import { CapitalizationSource, FixedAssetsService } from '../../accounting/data/fixed-assets.service';
 import { VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 import { SelfIssuedDocumentComponent } from './self-issued-document.component';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * A supplier bill, in full.
@@ -457,7 +458,7 @@ export class VendorBillDetailPage implements OnInit {
 }
 
 function round2(value: number): number {
-  return Math.round((Number(value) || 0) * 100) / 100;
+  return roundTyped(value);
 }
 
 function serverKey(error: unknown): string {

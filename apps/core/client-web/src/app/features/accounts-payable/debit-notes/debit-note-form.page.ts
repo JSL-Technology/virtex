@@ -18,8 +18,8 @@ import { chargeableExpenseAccounts } from '../../../core/services/account-select
 import { Account } from '../../../core/models/account.model';
 import { AccountsPayableService, VendorBill } from '../../../core/services/accounts-payable';
 import { CountryPackService } from '../../../core/api/country-pack.service';
+import { roundTyped } from '@virtex/shared/money';
 
-const round2 = (value: number): number => Math.round(value * 100) / 100;
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
 
@@ -91,7 +91,7 @@ export class VendorDebitNoteFormPage implements OnInit {
   /** Input tax the bill took as a credit: the most a note can give back. */
   readonly deductibleTax = computed(() => {
     const bill = this.bill();
-    return bill ? round2(bill.taxAmount - bill.taxToCost - bill.taxProportional) : 0;
+    return bill ? roundTyped(bill.taxAmount - bill.taxToCost - bill.taxProportional) : 0;
   });
 
   protected readonly billLabel = (bill: VendorBill): string =>
@@ -138,8 +138,8 @@ export class VendorDebitNoteFormPage implements OnInit {
       .createDebitNote({
         vendorBillId: raw.vendorBillId as string,
         date: raw.date as string,
-        amount: round2(Number(raw.amount)),
-        taxAmount: round2(Number(raw.taxAmount) || 0),
+        amount: roundTyped(Number(raw.amount)),
+        taxAmount: roundTyped(Number(raw.taxAmount) || 0),
         expenseAccountId: raw.expenseAccountId as string,
         supplierFiscalNumber:
           (this.asksSupplierDocument() && (raw.supplierFiscalNumber ?? '').trim().toUpperCase()) || undefined,

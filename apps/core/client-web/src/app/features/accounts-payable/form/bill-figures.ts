@@ -1,4 +1,5 @@
 import type { VendorBillQuoteRequest } from '../../../core/services/accounts-payable';
+import { roundTyped } from '@virtex/shared/money';
 
 /** The parts of the bill form its figures depend on, as the form holds them. */
 export interface BillFormValue {
@@ -159,7 +160,7 @@ export function uniformRateOf(lineTotals: readonly number[], taxAmount: number, 
 }
 
 export function round2(value: number): number {
-  return Math.round((Number(value) || 0) * 100) / 100;
+  return roundTyped(value);
 }
 
 /** A figure as typed: undefined when empty or not a number, never negative. */

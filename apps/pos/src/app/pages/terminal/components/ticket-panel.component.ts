@@ -24,6 +24,7 @@ import { AuthService } from '../../../core/auth.service';
 import { lineTotal } from '../../../domain/cart';
 import { TillStore } from '../../../state/till.store';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * The open ticket: who it is for, what is on it, what it comes to — and, while the till has no
@@ -575,7 +576,7 @@ export class TicketPanelComponent {
     if (this.opening() || !this.validFloat()) return;
     this.opening.set(true);
     this.till
-      .openShift(Math.round(Number(this.openingFloat) * 100) / 100)
+      .openShift(roundTyped(this.openingFloat))
       .subscribe({
         next: () => this.opening.set(false),
         error: () => this.opening.set(false),

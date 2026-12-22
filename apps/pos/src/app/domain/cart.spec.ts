@@ -5,6 +5,8 @@ import {
   filterCatalogue,
   findByCode,
   isOutOfStock,
+  lineTax,
+  lineTotal,
   repriceCart,
   setQuantity,
   unitPriceAt,
@@ -131,5 +133,12 @@ describe('cart', () => {
     it('an item an older server sent without breaks keeps its single price', () => {
       expect(addToCart([], item({ price: 385 }), 2).lines[0].price).toBe(385);
     });
+  });
+
+  it('charges the tax the server charges on a price whose tax ends in half a cent', () => {
+    // RD$13.25 at 18 % is 2.385: the till said 2.38, the server 2.39, and the sale was refused.
+    const line = { price: 13.25, quantity: 1, taxRate: 0.18 };
+    expect(lineTax(line)).toBe(2.39);
+    expect(lineTotal(line)).toBe(15.64);
   });
 });

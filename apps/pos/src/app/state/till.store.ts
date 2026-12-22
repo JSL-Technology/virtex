@@ -52,6 +52,7 @@ import {
   takeNumber,
   undeclaredContingency,
 } from '../domain/offline-sale';
+import { sumAmounts } from '@virtex/shared/money';
 
 /** A ticket set aside while the customer fetches something, to be recalled later. */
 export interface ParkedTicket {
@@ -633,7 +634,7 @@ export class TillStore {
         ? {
             ...current,
             salesCount: current.salesCount + 1,
-            salesTotal: Math.round((Number(current.salesTotal) + Number(sale.total)) * 100) / 100,
+            salesTotal: sumAmounts([Number(current.salesTotal), Number(sale.total)]),
           }
         : current,
     );
@@ -905,10 +906,10 @@ export class TillStore {
               ? {
                   ...shift,
                   refundsCount: (shift.refundsCount ?? 0) + 1,
-                  refundsTotal: Math.round((Number(shift.refundsTotal ?? 0) + total) * 100) / 100,
+                  refundsTotal: sumAmounts([Number(shift.refundsTotal ?? 0), total]),
                   cashRefundsTotal:
                     saleReturn.refundMethod === 'cash'
-                      ? Math.round((Number(shift.cashRefundsTotal ?? 0) + total) * 100) / 100
+                      ? sumAmounts([Number(shift.cashRefundsTotal ?? 0), total])
                       : shift.cashRefundsTotal,
                 }
               : shift,

@@ -1,4 +1,6 @@
 import type { PosSale, PosSaleReturn } from '../core/pos-api.service';
+import { round2 } from './money';
+import { roundTyped } from '@virtex/shared/money';
 
 /** A line of the sale as the return dialog offers it: what was sold, what is left to return. */
 export interface ReturnableLine {
@@ -17,9 +19,8 @@ export interface ReturnableLine {
   refundedTax: number;
 }
 
-const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 /** Quantities carry up to six decimals (weighed goods): compare and subtract them as such. */
-const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
+const round6 = (value: number) => roundTyped(value, 6);
 
 /** Each line of the sale with what earlier returns already took back. */
 export function returnableLines(sale: PosSale, previous: readonly PosSaleReturn[]): ReturnableLine[] {

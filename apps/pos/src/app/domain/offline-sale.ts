@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { PosPayment, PosSale, ProcessSalePayload } from '../core/pos-api.service';
 import { CartLine, lineSubtotal, lineTax } from './cart';
+import { round2 } from './money';
 
 /** A comprobante the server reserved for this terminal, to print on a sale rung offline. */
 export interface OfflineNumber {
@@ -157,8 +158,8 @@ export function offlineTicket(input: {
     customerName: input.customerName,
     customerTaxId: null,
     payments: input.payments,
-    amountTendered: Math.round(tendered * 100) / 100,
-    changeDue: Math.max(0, Math.round((tendered - input.totals.total) * 100) / 100),
+    amountTendered: round2(tendered),
+    changeDue: Math.max(0, round2(tendered - input.totals.total)),
     status: 'PAID',
     fiscalNumber: input.number.fiscalNumber,
     fiscalDocumentType: input.number.documentType,

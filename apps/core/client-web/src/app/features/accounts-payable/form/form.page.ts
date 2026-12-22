@@ -73,6 +73,7 @@ import {
   taxIsTyped,
   uniformRateOf,
 } from './bill-figures';
+import { roundTyped } from '@virtex/shared/money';
 
 /** The date pickers hand back `YYYY-MM-DD` already; this only normalises what the API returns. */
 function isoOf(value: string | Date): string {
@@ -830,7 +831,7 @@ export class VendorBillFormPage implements OnInit {
             const pending = received > billed ? received - billed : Number(line.quantity) - billed;
             return {
               product: line.description,
-              quantity: Math.round(pending * 1e6) / 1e6,
+              quantity: roundTyped(pending, 6),
               unitPrice: Number(line.unitPrice),
               productId: line.productId ?? '',
               purchaseOrderLineId: line.id ?? '',
