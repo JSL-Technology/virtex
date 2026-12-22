@@ -3,7 +3,7 @@ import { envValidation } from '../app/config/env.validation';
 import { AiGatewayService } from '../app/ai/gateway/ai-gateway.service';
 import { CopilotService } from '../app/ai/copilot/copilot.service';
 import { CopilotToolRegistry, CopilotUser, s } from '../app/contracts/copilot/copilot-tools.contract';
-import { fakeTenantDataSource } from '../app/shared/tenancy/testing';
+import { fakeTenantDataSource } from '../app/shared/tenancy/tenant-data-source.testing';
 
 /** The deployment's AI settings, from the environment, with the same defaults the API boots with. */
 const AI_KEYS = [

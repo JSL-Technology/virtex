@@ -1,4 +1,4 @@
-import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { fakeTenantDataSource } from '../../shared/tenancy/tenant-data-source.testing';
 import { CopilotService, transcriptEntries } from './copilot.service';
 import { CopilotToolRegistry, CopilotUser, s } from '../../contracts/copilot/copilot-tools.contract';
 import type { ConverseRequest } from '../gateway/ai-gateway.service';

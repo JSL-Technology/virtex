@@ -1,4 +1,4 @@
-import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { fakeTenantDataSource } from '../../shared/tenancy/tenant-data-source.testing';
 import { AiGatewayService, numbersNotInFacts } from './ai-gateway.service';
 
 /**

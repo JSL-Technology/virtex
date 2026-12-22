@@ -4,7 +4,7 @@ import { BillCaptureSuggestion, SupplierDocument } from '../bill-capture.service
 import { InboundMailAttachment, InboundMailHandlerRegistry, InboundMailMessage } from '../../contracts/inbound-mail/inbound-mail.contract';
 import { UploadInspector } from '../../common/uploads/upload-inspector';
 import { brokenPng, sampleHeic, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
-import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { fakeTenantDataSource } from '../../shared/tenancy/tenant-data-source.testing';
 
 const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCaptureSuggestion =>
   ({

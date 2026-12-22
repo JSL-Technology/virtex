@@ -1,4 +1,4 @@
-import { fakeTenantDataSource } from '../../shared/tenancy/testing';
+import { fakeTenantDataSource } from '../../shared/tenancy/tenant-data-source.testing';
 import Anthropic from '@anthropic-ai/sdk';
 import { AiGatewayService } from './ai-gateway.service';
 import { costMicroUsd } from './ai-models';

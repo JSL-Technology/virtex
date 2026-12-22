@@ -52,6 +52,10 @@ llevarlas a cero corrigiendo el producto.
 - **Hecho el 2026-12-22:** `TEST_FILES` en `tools/verify/module-boundaries.config.mjs`, el rechazo de §3 y la
   exclusión de `*.testing.ts` en `apps/backend/api/tsconfig.app.json`. La línea base sigue en 1.983: solo cambian
   de clave las 4 entradas de `currencies/exchange-rate-resolver.testing.ts`.
+- **El noveno.** `shared/tenancy/testing.ts` también existía solo para las pruebas: lo importaban siete y la
+  evaluación de la IA. Su nombre no lo decía, así que se desplegaba. Ahora es
+  `shared/tenancy/tenant-data-source.testing.ts`. No queda otro archivo de producción que solo importe el código de
+  prueba.
 
 ## Cómo se verifica
 

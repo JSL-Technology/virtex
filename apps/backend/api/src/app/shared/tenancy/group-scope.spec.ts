@@ -1,7 +1,7 @@
 import { UnauthorizedException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../security/principal';
 import { GroupScope } from './group-scope';
-import { fakeTenantDataSource } from './testing';
+import { fakeTenantDataSource } from './tenant-data-source.testing';
 import { currentTenantStore, runInTenantContext } from './tenant-context';
 
 /**
