@@ -45,7 +45,7 @@ node --input-type=module -e "import * as m from './tools/verify/module-boundarie
 | `figuras_contabilidad.py` | `python3 -I figuras_contabilidad.py <carpeta-html> [prefijos]`. Los esquemas: menús, enlaces, arquitectura, volumen y cuadre. |
 | `paginas.py` | Lo que comparten las dos anteriores. No se ejecuta. |
 | `fotografiar-html.js` | `node fotografiar-html.js <carpeta-html> <carpeta-png>`. Fotografía cada página completa a escala 2 y bloquea toda petición que no sea `file://`. |
-| `comprimir.mjs` | `node comprimir.mjs <de> <a> <filtro>`. Comprime las PNG con `sharp`. |
+| `comprimir.mjs` | `node comprimir.mjs <de> <a> <comienzos>`. Comprime con `sharp` las PNG cuyo nombre empieza por alguno de los textos dados («v00,v01a») |
 
 ## Pruebas y capturas en vivo
 

@@ -1,4 +1,5 @@
-/** Base de las capturas de Contabilidad: abre la sesión de una persona QA y ejecuta cada toma; si una falla, sigue con las demás. */
+/** Base de las capturas de Contabilidad: abre la sesión de una persona QA y ejecuta cada toma; si una falla, sigue con las demás.
+ * El primer argumento, opcional, elige las tomas cuyo nombre contiene alguno de los textos dados: «c41d,c42». */
 const os = require('os');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -16,7 +17,7 @@ async function tomas(
   lista,
   { scale = 2, viewport = { width: 1500, height: 900 } } = {},
 ) {
-  const solo = process.argv[2] ? new RegExp(process.argv[2]) : null;
+  const solo = (process.argv[2] ?? '').split(',');
   const browser = await chromium.launch();
   const s = await openAs(browser, emp[company][who], {
     password: who === 'owner' ? 'QaVerificador!2026' : 'QaMiembro!2026',
@@ -33,7 +34,7 @@ async function tomas(
     console.log('foto', name);
   };
   for (const [name, fn] of Object.entries(lista)) {
-    if (solo && !solo.test(name)) continue;
+    if (!solo.some((parte) => name.includes(parte))) continue;
     try {
       await fn(s, foto);
     } catch (e) {

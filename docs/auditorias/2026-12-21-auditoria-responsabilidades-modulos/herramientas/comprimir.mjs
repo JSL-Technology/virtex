@@ -1,12 +1,13 @@
-// Uso: node comprimir.mjs <carpeta-origen> <carpeta-destino> <expresión regular> — comprime PNG en paralelo (4 a la vez).
+// Uso: node comprimir.mjs <carpeta-origen> <carpeta-destino> <comienzos> — comprime en paralelo (4 a la vez) las PNG cuyo
+// nombre empieza por alguno de los textos dados, separados por comas: «v00,v01a». Con «» van todas.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 const sharp = createRequire(path.join(process.cwd(), 'package.json'))('sharp');
-const [de, a, re] = process.argv.slice(2);
-const cola = fs
-  .readdirSync(de)
-  .filter((f) => f.endsWith('.png') && new RegExp(re).test(f));
+const [de, a, comienzos = ''] = process.argv.slice(2);
+const elegida = (nombre) =>
+  comienzos.split(',').some((texto) => nombre.startsWith(texto));
+const cola = fs.readdirSync(de).filter((f) => f.endsWith('.png') && elegida(f));
 let antes = 0,
   luego = 0;
 await Promise.all(

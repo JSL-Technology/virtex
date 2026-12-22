@@ -11,7 +11,7 @@ const DIR = path.join(
   process.env.AUDITORIA_DIR || path.join(os.tmpdir(), 'auditoria-33'),
   'contabilidad',
 );
-const [company, who, out, filtro] = process.argv.slice(2);
+const [company, who, out, filtro = ''] = process.argv.slice(2);
 const emp = JSON.parse(fs.readFileSync(`${DIR}/datos/empresas.json`));
 const b = JSON.parse(fs.readFileSync(`${DIR}/datos/base.json`));
 const inv = JSON.parse(fs.readFileSync(path.join(DIR, 'inventario-ui.json')));
@@ -38,7 +38,7 @@ const rutas = inv.modulos
   .filter((m) => /^contabilidad/.test(m.id ?? m.nombre ?? m.key))
   .flatMap((m) => m.rutas)
   .map((r) => r.path)
-  .filter((p) => !filtro || new RegExp(filtro).test(p));
+  .filter((p) => filtro.split(',').some((parte) => p.includes(parte)));
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
