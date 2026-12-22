@@ -218,9 +218,9 @@ Archivos más grandes:
 
 ## 3. Decisiones de arquitectura que hay que registrar primero
 
-El último ADR es el 0030. Las decisiones siguientes cambian la dirección de muchos frentes y se registran
-**antes** de mover código. Cada ADR sigue la estructura habitual: estado, decide, relacionados, contexto,
-decisión, consecuencias, estado en el código y cómo se verifica.
+Las decisiones siguientes cambian la dirección de muchos frentes y se registran **antes** de mover código.
+Cada ADR sigue la estructura habitual: estado, decide, relacionados, contexto, decisión, consecuencias,
+estado en el código y cómo se verifica.
 
 | ADR | Decisión | Por qué primero |
 | --- | --- | --- |
@@ -237,8 +237,9 @@ decisión, consecuencias, estado en el código y cómo se verifica.
 | 0041 | Rastro de auditoría como puerto de plataforma; ajustes de auditoría en Ledger (§4.18) | `audit` tiene ciclos con cinco carpetas. |
 | 0042 | Código por país solo en `markets` (§4.24) | Cierra la segunda ubicación del código por país. |
 | 0043 | Identidades externas (portal de clientes) (§4.19) | Separa un tipo de principal con riesgos propios. |
+| [0044](adr/0044-medicion-del-verificador-de-fronteras.md) | Medición del verificador de fronteras: superficie pública por carpeta, lectura con el compilador y reclaveado (§4.15). **Aceptado el 2026-12-22.** | Sin ella, medir por contexto borraría deuda real de la línea base y dejaría otra sin ver. |
 
-La numeración es orientativa; se asigna al crear cada ADR. Los ADR 0031 a 0043 forman un solo programa. También hay que actualizar
+La numeración es orientativa; se asigna al crear cada ADR. Los ADR 0031 a 0044 forman un solo programa. También hay que actualizar
 `03-dominios-y-contextos.md`, `04-integracion-interna.md` y `12-hoja-de-ruta.md`.
 
 ---
@@ -1030,6 +1031,10 @@ Decidido en [ADR-0039](adr/0039-reglas-de-frontera-revisadas.md). La lista de co
 resumen. La completa es la columna «Contexto destino» de §4.0, que el ADR convierte en `CONTEXT_OF_FOLDER`
 con su DAG: 22 contextos, entre ellos Producción, Proyectos, Inteligencia, Integración de datos y los
 vecinos de Ledger.
+
+Cómo se mide lo decide [ADR-0044](adr/0044-medicion-del-verificador-de-fronteras.md): qué publica cada
+carpeta, también las de la plataforma; la lectura con el compilador en lugar de expresiones regulares; qué es
+una transacción compartida; y la correspondencia que exige cambiar de medida.
 
 ### 4.16 Frontend
 

@@ -1,6 +1,6 @@
 # ADR-0039 · Contextos y reglas de frontera revisados
 
-**Estado:** Aceptada · 2026-12-18
+**Estado:** Aceptada · 2026-12-18 · la superficie pública (§2) y la última viñeta de §5, sobre reclavear, en [ADR-0044](0044-medicion-del-verificador-de-fronteras.md)
 **Decide:** dirección técnica ([ADR-0026](0026-delegacion-de-decisiones-tecnicas.md))
 **Relacionados:** [ADR-0003](0003-monolito-modular.md), [ADR-0008](0008-ddd-hexagonal-y-propiedad-de-datos.md), [ADR-0011](0011-infraestructura-celdas.md), [ADR-0015](0015-calidad-y-criterios-de-salida.md), [ADR-0025](0025-marco-de-producto-vertical.md), [ADR-0031](0031-division-del-dominio-de-monetizacion.md), [ADR-0033](0033-outbox-inbox-y-unidad-de-trabajo.md); [guía 16 §4.0, §4.15 y §5.9](../16-guia-de-modularizacion-y-buenas-practicas.md#415-reglas-de-frontera-revisadas) y [anexo 16-A](../16-anexo-inventario-completo.md)
 

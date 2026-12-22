@@ -1,6 +1,6 @@
 # ADR-0033 · Unidad de trabajo implícita, outbox transaccional e inbox
 
-**Estado:** Aceptada · 2026-12-18
+**Estado:** Aceptada · 2026-12-18 · el alcance de la regla `entity-manager-in-contract` (§1.4), en [ADR-0044](0044-medicion-del-verificador-de-fronteras.md)
 **Decide:** dirección técnica ([ADR-0026](0026-delegacion-de-decisiones-tecnicas.md))
 **Relacionados:** [ADR-0005](0005-modelo-de-tenencia.md), [ADR-0009](0009-integracion-interna-y-outbox.md) (lo implementa y reemplaza en parte su punto 6), [ADR-0012](0012-seguridad-zero-trust.md), [ADR-0016](0016-confiabilidad-y-observabilidad.md), [ADR-0022](0022-rabbitmq-broker-inicial.md), [ADR-0031](0031-division-del-dominio-de-monetizacion.md) (lo necesita); [04](../04-integracion-interna.md); [guía 16 §4.1](../16-guia-de-modularizacion-y-buenas-practicas.md#41-fundamentos-de-integración-outbox-inbox-y-unidad-de-trabajo)
 

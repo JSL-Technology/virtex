@@ -37,8 +37,9 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0029](0029-virtex-accounting.md) | VIRTEX Accounting: producto para firmas contables, con acceso delegado multicliente | Aceptada |
 | [ADR-0030](0030-documento-emitido-inmutable-y-redondeo-unico.md) | El documento emitido es una instantánea inmutable, y los importes se redondean con una sola regla | Aceptada |
 | [ADR-0031](0031-division-del-dominio-de-monetizacion.md) | División del dominio de monetización: catálogo y suscripción en el control-plane; entitlements y usage como contextos propios de la celda | Aceptada |
-| [ADR-0033](0033-outbox-inbox-y-unidad-de-trabajo.md) | Unidad de trabajo implícita, outbox transaccional e inbox | Aceptada |
-| [ADR-0039](0039-reglas-de-frontera-revisadas.md) | Contextos y reglas de frontera revisados | Aceptada |
+| [ADR-0033](0033-outbox-inbox-y-unidad-de-trabajo.md) | Unidad de trabajo implícita, outbox transaccional e inbox | Aceptada (alcance de `entity-manager-in-contract`: ADR-0044) |
+| [ADR-0039](0039-reglas-de-frontera-revisadas.md) | Contextos y reglas de frontera revisados | Aceptada (superficie pública y reclaveado: ADR-0044) |
+| [ADR-0044](0044-medicion-del-verificador-de-fronteras.md) | Medición del verificador de fronteras: superficie pública por carpeta, lectura con el compilador y reclaveado instancia por instancia | Aceptada |
 
 ## Plantilla
 
