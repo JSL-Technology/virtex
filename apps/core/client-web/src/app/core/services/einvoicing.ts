@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type { FiscalRefusal } from './invoices';
+import type { ReceivedAnswerVerdict } from './accounts-payable';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
 /**
@@ -132,6 +133,16 @@ export interface CounterpartyDeliveryView {
   hasAcknowledgement: boolean;
 }
 
+/** What the customer answered about a document the company issued to it (QA-16). */
+export interface CustomerAnswerView {
+  verdict: ReceivedAnswerVerdict;
+  reason: string | null;
+  customerTaxId: string | null;
+  /** Whether the customer itself signed it, rather than a person whose authority is not verified. */
+  verified: boolean;
+  receivedAt: string;
+}
+
 /**
  * Client for the electronic-invoicing API: certificate management and per-invoice transmission
  * status, in every market with a regime. The authorised ranges are every market's
@@ -212,5 +223,10 @@ export class EinvoicingService {
 
   downloadAcknowledgement(invoiceId: string): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/invoices/${invoiceId}/delivery/acknowledgement`, { responseType: 'blob' });
+  }
+
+  /** What the buyer answered about the document; `null` while it answered nothing. */
+  getCustomerAnswer(invoiceId: string): Observable<CustomerAnswerView | null> {
+    return this.http.get<CustomerAnswerView | null>(`${this.baseUrl}/invoices/${invoiceId}/customer-answer`);
   }
 }

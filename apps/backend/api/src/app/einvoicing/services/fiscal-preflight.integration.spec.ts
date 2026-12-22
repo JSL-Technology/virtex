@@ -48,6 +48,7 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
     // Where the documents go: the test environment. Nothing is sent from this suite.
     { environmentFor: async () => 'TesteCF', httpTimeoutMs: 1_000 } as never,
     {} as never,
+    {} as never,
     new DgiiSchemaValidatorService(),
   );
   const registry = { forCountry: (country: string | null) => ((country ?? '').toUpperCase() === 'DO' ? adapter : null) };

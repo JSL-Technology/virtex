@@ -58,6 +58,7 @@ import {
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { SelfIssuedBillsService } from './self-issued-bills.service';
 import type { SelfIssuedDocument, SelfIssuedStanding } from '../contracts/fiscal-records/self-issued-purchase.contract';
+import { documentKey, lockSupplierDocument, ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { supplierInvoiceKey } from './supplier-invoice-key';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
@@ -128,6 +129,8 @@ export class AccountsPayableService {
     private readonly goodsReceipt: GoodsReceiptPort,
     /** The document the company issues itself for a purchase, where the supplier issues none (QA-01). */
     private readonly selfIssued: SelfIssuedBillsService,
+    /** Whether the company refused the document a bill is entered from (QA-16). */
+    private readonly answers: ReceivedDocumentAnswerRegistry,
   ) {}
 
   /**
@@ -489,17 +492,15 @@ export class AccountsPayableService {
     // in twice, and the purchases return reported one purchase twice.
     // `UQ_vendor_bills_issuer_fiscal_number` enforces the same rule in the database; this check is
     // what turns it into a readable 409 before the insert.
-    const issuerKey = (supplier?.taxId ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    const issuerKey = documentKey(supplier?.taxId);
     // Upper-cased here as the database trigger upper-cases the stored key: a market that keeps the
     // number as printed can hand back mixed case, and a case-sensitive comparison would miss the
     // duplicate this check exists to find.
-    const documentKey = normalized.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    const numberKey = documentKey(normalized);
     if (supplier?.id || issuerKey) {
       // Two people saving the same bill at once must not both pass the check: the second waits for
-      // the first's transaction, then sees its row.
-      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-        `vendor-bill-document:${organizationId}:${issuerKey || supplier?.id}:${documentKey}`,
-      ]);
+      // the first's transaction, then sees its row. So does whoever refuses the document meanwhile.
+      await lockSupplierDocument(manager, organizationId, issuerKey || (supplier?.id as string), numberKey);
       const [duplicate] = await manager.query(
         `SELECT b."id" FROM "vendor_bills" b
           WHERE b."organization_id" = $1
@@ -508,13 +509,19 @@ export class AccountsPayableService {
             AND b."status" NOT IN ('VOID', 'REJECTED')
             AND ($5::uuid IS NULL OR b."id" <> $5::uuid)
           LIMIT 1`,
-        [organizationId, issuerKey, supplier?.id ?? null, documentKey, billId],
+        [organizationId, issuerKey, supplier?.id ?? null, numberKey, billId],
       );
       if (duplicate) {
         throw new ConflictError('accounts_payable.supplier_document_already_recorded', {
           document: normalized,
           supplier: supplier?.name ?? '',
         });
+      }
+      // A document the company told its supplier it does not accept is not its purchase: the supplier
+      // annuls it with a credit note and issues another. Recording it as well would claim its tax and
+      // state a conformity that was denied (QA-16).
+      if (issuerKey && (await this.answers.refused(manager, organizationId, { issuerTaxId: issuerKey, documentNumber: numberKey }))) {
+        throw new ConflictError('accounts_payable.supplier_document_refused_by_company', { document: normalized, authority });
       }
     }
     // Stored in the market's canonical form where it has one; as typed where the market keeps the

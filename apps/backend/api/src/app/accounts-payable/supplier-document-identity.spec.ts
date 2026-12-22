@@ -1,3 +1,4 @@
+import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { AccountsPayableService } from './accounts-payable.service';
 
 /**
@@ -10,7 +11,10 @@ import { AccountsPayableService } from './accounts-payable.service';
  * named the Dominican comprobante to a tenant of any country.
  */
 describe('the supplier’s document, by its market’s rule', () => {
-  const service = Object.create(AccountsPayableService.prototype) as AccountsPayableService;
+  // No answer given to any supplier's document: that refusal has its own case in accounts-payable.spec.
+  const service = Object.assign(Object.create(AccountsPayableService.prototype) as AccountsPayableService, {
+    answers: new ReceivedDocumentAnswerRegistry(),
+  });
 
   type Manager = { query: jest.Mock<Promise<unknown[]>, [string, unknown[]?]> };
   const managerFor = (country: string | null, existing: Array<{ id: string }>): Manager => ({

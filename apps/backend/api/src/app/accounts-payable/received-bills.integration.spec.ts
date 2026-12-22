@@ -14,6 +14,8 @@ import {
   type ReceivedVerification,
 } from '../contracts/fiscal-records/received-document-verification.contract';
 
+import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
+
 /**
  * From the receptor's table to a purchase, against the migrated schema: which received documents are
  * purchases to enter, which are entered already, and what a suggested bill is read from.
@@ -29,6 +31,8 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
   const verify = jest.fn(async (_org: string, _id: string): Promise<ReceivedVerification> => accepted);
   const verifier = new ReceivedDocumentVerifierRegistry();
   verifier.register({ verify });
+  // The answers are electronic invoicing's too; how one is given is proven in received-document-answers.
+  const answers = new ReceivedDocumentAnswerRegistry();
   const capture = {
     stage: jest.fn(
       async (
@@ -85,9 +89,9 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
     ) =>
       one(
         `INSERT INTO received_fiscal_documents (organization_id, country_code, kind, issuer_tax_id, buyer_tax_id, document_number,
-                                                document_type, issue_date, total, status, payload)
-         VALUES ($1, 'DO', $2, $3, '131246753', $4, $7, '2026-09-05', 1180, $5, $6) RETURNING id`,
-        [org, kind, issuer, number, status, payload, number.slice(1, 3)],
+                                                document_type, issue_date, total, status, payload, issuer_name)
+         VALUES ($1, 'DO', $2, $3, '131246753', $4, $7, '2026-09-05', 1180, $5, $6, $8) RETURNING id`,
+        [org, kind, issuer, number, status, payload, number.slice(1, 3), issuer === '101234563' ? 'Colmado La Fe' : 'Suplidor SRL'],
       );
     ids.entered = await received(
       'FISCAL_DOCUMENT',
@@ -144,7 +148,9 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       capture as unknown as BillCaptureService,
       new UploadInspector(),
       verifier,
+      answers,
     );
+    service.onModuleInit();
   });
 
   afterAll(() => dropTestOrganization(ds, organizationId));
@@ -175,6 +181,19 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       supplier: null,
       billId: null,
     });
+  });
+
+  it('names an issuer the company has not recorded as its document does (QA-16)', async () => {
+    const row = (await service.list(organizationId)).find((one) => one.id === ids.unknownSupplier);
+    expect(row).toMatchObject({ supplier: null, issuerName: 'Colmado La Fe', issuerTaxId: '101234563' });
+  });
+
+  it('knows the live purchase recorded from a document, whatever way its number was written', async () => {
+    const purchase = (documentNumber: string, issuerTaxId = '130-86234-6') =>
+      answers.purchaseOf(ds.manager, organizationId, { issuerTaxId, documentNumber });
+    expect(await purchase('E310000000123')).toEqual({ id: expect.any(String) });
+    expect(await purchase('E310000000124')).toBeNull();
+    expect(await purchase('E310000000123', '101234563')).toBeNull();
   });
 
   it('reads a received e-CF into a suggested bill, staging its XML as the evidence', async () => {

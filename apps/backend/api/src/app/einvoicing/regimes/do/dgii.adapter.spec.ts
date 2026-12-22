@@ -158,6 +158,7 @@ describe('the DGII regime, as an adapter', () => {
       { endpointsFor: jest.fn(async () => ({ timbre: 'https://ecf.dgii.gov.do/certecf/consultatimbre', timbreConsumo: 'https://fc.dgii.gov.do/certecf/consultatimbrefc' })) } as never,
       // What the DGII receives ABOUT documents; none of these cases declares one.
       {} as never,
+      {} as never,
       schema as never,
     );
     const context: FiscalRegimeContext = {

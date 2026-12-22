@@ -2131,6 +2131,191 @@
     "en": "The Purchases journal (COMPRAS) was not found.",
     "pt": "O diário de Compras (COMPRAS) não foi encontrado."
   },
+  "accounts_payable.received.answer.accept": {
+    "es": "Aceptar",
+    "en": "Accept",
+    "pt": "Aceitar"
+  },
+  "accounts_payable.received.answer.accept_label": {
+    "es": "Aceptar el comprobante {{document}}",
+    "en": "Accept document {{document}}",
+    "pt": "Aceitar o documento {{document}}"
+  },
+  "accounts_payable.received.answer.accepted": {
+    "es": "Aceptaste",
+    "en": "You accepted it",
+    "pt": "Você aceitou"
+  },
+  "accounts_payable.received.answer.answered": {
+    "es": "Respuesta registrada.",
+    "en": "Answer recorded.",
+    "pt": "Resposta registrada."
+  },
+  "accounts_payable.received.answer.authority_status.accepted": {
+    "es": "Copia a {{authority}}: recibida",
+    "en": "Copy to {{authority}}: received",
+    "pt": "Cópia para {{authority}}: recebida"
+  },
+  "accounts_payable.received.answer.authority_status.accepted_with_observations": {
+    "es": "Copia a {{authority}}: recibida con observaciones",
+    "en": "Copy to {{authority}}: received with observations",
+    "pt": "Cópia para {{authority}}: recebida com observações"
+  },
+  "accounts_payable.received.answer.authority_status.contingency": {
+    "es": "Copia a {{authority}}: sin conexión; se reenvía sola",
+    "en": "Copy to {{authority}}: no connection; it is sent again on its own",
+    "pt": "Cópia para {{authority}}: sem conexão; é reenviada automaticamente"
+  },
+  "accounts_payable.received.answer.authority_status.error": {
+    "es": "Copia a {{authority}}: no se pudo enviar",
+    "en": "Copy to {{authority}}: it could not be sent",
+    "pt": "Cópia para {{authority}}: não foi possível enviar"
+  },
+  "accounts_payable.received.answer.authority_status.pending": {
+    "es": "Copia a {{authority}}: pendiente de enviar",
+    "en": "Copy to {{authority}}: waiting to be sent",
+    "pt": "Cópia para {{authority}}: aguardando envio"
+  },
+  "accounts_payable.received.answer.authority_status.rejected": {
+    "es": "Copia a {{authority}}: no la aceptó",
+    "en": "Copy to {{authority}}: not accepted",
+    "pt": "Cópia para {{authority}}: não aceita"
+  },
+  "accounts_payable.received.answer.authority_status.sent": {
+    "es": "Copia a {{authority}}: enviada",
+    "en": "Copy to {{authority}}: sent",
+    "pt": "Cópia para {{authority}}: enviada"
+  },
+  "accounts_payable.received.answer.confirm_accept": {
+    "es": "Le dices a {{supplier}} que estás conforme con {{document}}, y {{authority}} recibe una copia. Una vez enviada, la respuesta no se puede cambiar.",
+    "en": "You tell {{supplier}} that you agree with {{document}}, and {{authority}} receives a copy. Once sent, the answer cannot be changed.",
+    "pt": "Você informa a {{supplier}} que está de acordo com {{document}}, e {{authority}} recebe uma cópia. Depois de enviada, a resposta não pode ser alterada."
+  },
+  "accounts_payable.received.answer.confirm_reject": {
+    "es": "Le dices a {{supplier}} que no aceptas {{document}}, y {{authority}} recibe una copia. El proveedor debe anularlo con una nota de crédito, y tú no podrás registrarlo como compra. Una vez enviada, la respuesta no se puede cambiar.",
+    "en": "You tell {{supplier}} that you do not accept {{document}}, and {{authority}} receives a copy. The supplier must annul it with a credit note, and you will not be able to enter it as a purchase. Once sent, the answer cannot be changed.",
+    "pt": "Você informa a {{supplier}} que não aceita {{document}}, e {{authority}} recebe uma cópia. O fornecedor deve anulá-lo com uma nota de crédito, e você não poderá registrá-lo como compra. Depois de enviada, a resposta não pode ser alterada."
+  },
+  "accounts_payable.received.answer.failed": {
+    "es": "No se pudo enviar la respuesta.",
+    "en": "The answer could not be sent.",
+    "pt": "Não foi possível enviar a resposta."
+  },
+  "accounts_payable.received.answer.optional": {
+    "es": "Responder es opcional: al registrar la compra también expresas tu conformidad.",
+    "en": "Answering is optional: entering the purchase also states your agreement.",
+    "pt": "Responder é opcional: registrar a compra também expressa sua concordância."
+  },
+  "accounts_payable.received.answer.reason": {
+    "es": "Motivo del rechazo",
+    "en": "Reason for the rejection",
+    "pt": "Motivo da rejeição"
+  },
+  "accounts_payable.received.answer.reason_given": {
+    "es": "Motivo: {{reason}}",
+    "en": "Reason: {{reason}}",
+    "pt": "Motivo: {{reason}}"
+  },
+  "accounts_payable.received.answer.reason_help": {
+    "es": "El proveedor y {{authority}} leen este texto. Máximo {{max}} caracteres.",
+    "en": "The supplier and {{authority}} read this text. {{max}} characters at most.",
+    "pt": "O fornecedor e {{authority}} leem este texto. Máximo de {{max}} caracteres."
+  },
+  "accounts_payable.received.answer.reason_required": {
+    "es": "Escribe el motivo: el proveedor lo necesita para corregir.",
+    "en": "Write the reason: the supplier needs it to correct the document.",
+    "pt": "Escreva o motivo: o fornecedor precisa dele para corrigir."
+  },
+  "accounts_payable.received.answer.reject": {
+    "es": "Rechazar",
+    "en": "Reject",
+    "pt": "Rejeitar"
+  },
+  "accounts_payable.received.answer.reject_label": {
+    "es": "Rechazar el comprobante {{document}}",
+    "en": "Reject document {{document}}",
+    "pt": "Rejeitar o documento {{document}}"
+  },
+  "accounts_payable.received.answer.rejected": {
+    "es": "Rechazaste",
+    "en": "You rejected it",
+    "pt": "Você rejeitou"
+  },
+  "accounts_payable.received.answer.resend": {
+    "es": "Enviar de nuevo",
+    "en": "Send again",
+    "pt": "Enviar novamente"
+  },
+  "accounts_payable.received.answer.resend_label": {
+    "es": "Enviar de nuevo la respuesta al comprobante {{document}}",
+    "en": "Send the answer to document {{document}} again",
+    "pt": "Enviar novamente a resposta ao documento {{document}}"
+  },
+  "accounts_payable.received.answer.resent": {
+    "es": "Se intentó el envío; el estado está al día.",
+    "en": "The answer was sent again; its status is up to date.",
+    "pt": "O envio foi tentado; o estado está atualizado."
+  },
+  "accounts_payable.received.answer.sending": {
+    "es": "Enviando…",
+    "en": "Sending…",
+    "pt": "Enviando…"
+  },
+  "accounts_payable.received.answer.send_accept": {
+    "es": "Enviar aceptación",
+    "en": "Send acceptance",
+    "pt": "Enviar aceitação"
+  },
+  "accounts_payable.received.answer.send_reject": {
+    "es": "Enviar rechazo",
+    "en": "Send rejection",
+    "pt": "Enviar rejeição"
+  },
+  "accounts_payable.received.answer.supplier_status.delivered": {
+    "es": "{{supplier}}: la recibió",
+    "en": "{{supplier}}: received it",
+    "pt": "{{supplier}}: recebeu"
+  },
+  "accounts_payable.received.answer.supplier_status.failed": {
+    "es": "{{supplier}}: no se pudo entregar tras varios intentos",
+    "en": "{{supplier}}: could not be delivered after several attempts",
+    "pt": "{{supplier}}: não foi possível entregar após várias tentativas"
+  },
+  "accounts_payable.received.answer.supplier_status.not_electronic": {
+    "es": "{{supplier}}: no recibe documentos electrónicos; comunícasela por otro medio",
+    "en": "{{supplier}}: does not receive electronic documents; tell it by other means",
+    "pt": "{{supplier}}: não recebe documentos eletrônicos; comunique por outro meio"
+  },
+  "accounts_payable.received.answer.supplier_status.not_received": {
+    "es": "{{supplier}}: su servicio no la aceptó",
+    "en": "{{supplier}}: its service did not take it",
+    "pt": "{{supplier}}: o serviço dele não a aceitou"
+  },
+  "accounts_payable.received.answer.supplier_status.pending": {
+    "es": "{{supplier}}: pendiente de entregar",
+    "en": "{{supplier}}: waiting to be delivered",
+    "pt": "{{supplier}}: aguardando entrega"
+  },
+  "accounts_payable.received.answer.supplier_status.skipped": {
+    "es": "{{supplier}}: no publica dónde recibirla; comunícasela por otro medio",
+    "en": "{{supplier}}: does not publish where to receive it; tell it by other means",
+    "pt": "{{supplier}}: não publica onde recebê-la; comunique por outro meio"
+  },
+  "accounts_payable.received.answer.title": {
+    "es": "Respuesta al proveedor",
+    "en": "Answer to the supplier",
+    "pt": "Resposta ao fornecedor"
+  },
+  "accounts_payable.received.answer.title_accept": {
+    "es": "Aceptar el comprobante",
+    "en": "Accept the document",
+    "pt": "Aceitar o documento"
+  },
+  "accounts_payable.received.answer.title_reject": {
+    "es": "Rechazar el comprobante",
+    "en": "Reject the document",
+    "pt": "Rejeitar o documento"
+  },
   "accounts_payable.received.bill": {
     "es": "Factura",
     "en": "Bill",
@@ -2180,6 +2365,11 @@
     "es": "Recibido",
     "en": "Received",
     "pt": "Recebido"
+  },
+  "accounts_payable.received.refused_not_a_purchase": {
+    "es": "No es una compra tuya: el proveedor debe anularlo.",
+    "en": "Not a purchase of yours: the supplier must annul it.",
+    "pt": "Não é uma compra sua: o fornecedor deve anulá-lo."
   },
   "accounts_payable.received.subtitle": {
     "es": "Lo que tus proveedores te enviaron y tu receptor aceptó. Registra cada compra desde el documento firmado, sin digitarla.",
@@ -2365,6 +2555,11 @@
     "es": "Esta factura ya tiene registrado el comprobante {{document}}. Un comprobante declarado se corrige anulando la factura, no sobrescribiéndolo.",
     "en": "This bill already records document {{document}}. A declared document is corrected by voiding the bill, not by overwriting it.",
     "pt": "Esta fatura já registra o documento {{document}}. Um documento declarado é corrigido anulando a fatura, não sobrescrevendo-o."
+  },
+  "accounts_payable.supplier_document_refused_by_company": {
+    "es": "Tu empresa rechazó el comprobante {{document}}, y {{authority}} tiene copia de ese rechazo: no puede registrarse como compra. El proveedor debe anularlo con una nota de crédito y emitirte otro.",
+    "en": "Your company rejected document {{document}}, and {{authority}} holds a copy of that rejection: it cannot be entered as a purchase. The supplier must annul it with a credit note and issue you another.",
+    "pt": "Sua empresa rejeitou o documento {{document}}, e {{authority}} tem cópia dessa rejeição: não pode ser registrado como compra. O fornecedor deve anulá-lo com uma nota de crédito e emitir outro."
   },
   "accounts_payable.supplier_document_record_only_posted_bills": {
     "es": "El número del comprobante del proveedor se registra sobre una factura ya contabilizada; en borrador se edita la factura.",

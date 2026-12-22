@@ -4,7 +4,7 @@ import { InvoicesService } from '../../../core/services/invoices';
 import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
-import { CounterpartyDeliveryView, EinvoicingService } from '../../../core/services/einvoicing';
+import { CounterpartyDeliveryView, CustomerAnswerView, EinvoicingService } from '../../../core/services/einvoicing';
 import { TranslateService } from '@ngx-translate/core';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 
@@ -294,5 +294,34 @@ describe('InvoiceDetailPage', () => {
     expect(component.delivery()?.status).toBe('DELIVERED');
     expect(component.deliveryBusy()).toBe(false);
     expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('invoices.detail.delivery.retried');
+  });
+
+  // QA-16: a customer's formal refusal was kept and no screen showed it.
+  it('shows that the buyer refused the document, why, and what corrects it', () => {
+    const einvoicing = TestBed.inject(EinvoicingService);
+    const refused: CustomerAnswerView = { verdict: 'REJECTED', reason: 'Mercancía no recibida', customerTaxId: '131246753', verified: false, receivedAt: '2026-12-20T14:00:00Z' };
+    jest.spyOn(einvoicing, 'getCustomerAnswer').mockReturnValue(of(refused));
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+    component.submission.set({ id: 's1', status: 'ACCEPTED', messages: [], lastError: null, reviewRequiredAt: null, nextAttemptAt: null } as never);
+
+    component.loadCustomerAnswer();
+    fixture.detectChanges();
+
+    const panel = fixture.nativeElement.querySelector('.customer-answer') as HTMLElement;
+    expect(panel.className).toContain('alert-warning');
+    for (const key of ['rejected', 'reason', 'unverified', 'rejected_help']) expect(panel.textContent).toContain(`invoices.detail.customer_answer.${key}`);
+
+    component.customerAnswer.set({ ...refused, verdict: 'ACCEPTED', reason: null, verified: true });
+    fixture.detectChanges();
+    expect(panel.className).not.toContain('alert-warning');
+    expect(panel.textContent).toContain('invoices.detail.customer_answer.accepted');
+    expect(panel.textContent).not.toContain('rejected_help');
+
+    // The authority rejected it too: it has no validity, and a credit note is not what corrects it.
+    component.customerAnswer.set(refused);
+    component.rejection.set({ cause: 'REJECTED', numberReusable: true, history: [] } as never);
+    fixture.detectChanges();
+    expect(panel.textContent).toContain('invoices.detail.customer_answer.rejected');
+    expect(panel.textContent).not.toContain('rejected_help');
   });
 });

@@ -655,11 +655,32 @@
           </div>
         }
 
+        @if (customerAnswer(); as answer) {
+          <!-- Paso 5: lo que el comprador respondió. Se guardaba y ninguna pantalla lo mostraba (QA-16). -->
+          @let buyer = inv.customerName || delivery()?.counterpartyName || answer.customerTaxId || '—';
+          <div class="delivery-panel customer-answer" [class.alert]="answer.verdict === 'REJECTED'" [class.alert-warning]="answer.verdict === 'REJECTED'" role="status">
+            <span class="detail-label">{{ 'invoices.detail.customer_answer.title' | translate }}</span>
+            <strong>{{
+              (answer.verdict === 'ACCEPTED' ? 'invoices.detail.customer_answer.accepted' : 'invoices.detail.customer_answer.rejected')
+                | translate: { buyer: buyer, when: (answer.receivedAt | vxDate: 'dateTime') }
+            }}</strong>
+            @if (answer.reason) {
+              <p>{{ 'invoices.detail.customer_answer.reason' | translate: { reason: answer.reason } }}</p>
+            }
+            @if (!answer.verified) {
+              <p class="detail-hint">{{ 'invoices.detail.customer_answer.unverified' | translate }}</p>
+            }
+            @if (answer.verdict === 'REJECTED' && !rejection()) {
+              <p class="detail-hint">{{ 'invoices.detail.customer_answer.rejected_help' | translate }}</p>
+            }
+          </div>
+        }
+
         <div class="authority-actions">
-          <button type="button" (click)="downloadSubmissionXml()">{{ 'invoices.detail.download_signed_xml' | translate }}</button>
+          <button type="button" class="secondary-button" (click)="downloadSubmissionXml()">{{ 'invoices.detail.download_signed_xml' | translate }}</button>
           @if (s.status !== 'ACCEPTED' && s.status !== 'ACCEPTED_WITH_OBSERVATIONS' && s.status !== 'REJECTED' && s.status !== 'WITHDRAWN') {
             <!-- Un documento que sus reglas rechazan no se «reenvía»: se vuelve a comprobar (QA-05). -->
-            <button type="button" [disabled]="documentBusy()" (click)="retrySubmission()">
+            <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="retrySubmission()">
               {{
                 (documentBusy()
                   ? 'invoices.detail.resending'

@@ -118,6 +118,50 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
     expect(body).toContain('Content-Type: text/xml');
   });
 
+  // «Recepción de aprobación comercial»: { mensaje: [], estado, codigo } (*Descripción Técnica
+  // Servicios DGII*, pág. 33–34). None of its words is one of a document's reception, and a refusal
+  // was recorded as sent (QA-16).
+  it.each([
+    [{ mensaje: [], estado: 'Aprobación comercial aprobada', codigo: '1' }, 'Aceptado', []],
+    [
+      { mensaje: ['Factura no encontrada para esta Aprobación Comercial'], estado: 'Aprobación comercial rechazada', codigo: '2' },
+      'Rechazado',
+      ['Factura no encontrada para esta Aprobación Comercial'],
+    ],
+    [{ mensaje: ['Certificado y/o firma inválida.'], estado: '', codigo: 2 }, 'Rechazado', ['Certificado y/o firma inválida.']],
+  ])('reads the DGII’s own answer to an approval: %j', async (data, estado, mensajes) => {
+    mocked.post.mockResolvedValue({ data });
+    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001')).resolves.toMatchObject({ estado, mensajes });
+  });
+
+  it('retries an approval the DGII could not process and asks for again', async () => {
+    mocked.post.mockResolvedValue({
+      data: { mensaje: ['No fue posible procesar la Aprobación Comercial. Favor intentar nuevamente'], estado: 'Aprobación comercial rechazada', codigo: '2' },
+    });
+    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001')).rejects.toMatchObject({
+      messageKey: 'einvoicing.do.authority_asks_to_send_again',
+      delivery: 'NOT_DELIVERED',
+    });
+  });
+
+  // «Anulación de e-NCF»: { rnc, codigo, nombre, mensajes: [] }, with no state (pág. 36–37).
+  it.each([
+    [['Las secuencias fueron anuladas correctamente'], 'Aceptado'],
+    [['Las secuencias fueron anuladas correctamente con excepción de las secuencias del detalle'], 'Aceptado Condicional'],
+    [['No fue posible anular las secuencias'], 'Rechazado'],
+  ])('reads the DGII’s own answer to an annulment: %j', async (mensajes, estado) => {
+    mocked.post.mockResolvedValue({ data: { rnc: '101672919', codigo: '01', nombre: 'Anulación', mensajes } });
+    await expect(transport.voidSequenceRange('org', 'tok', '<ANECF/>')).resolves.toMatchObject({ estado, mensajes });
+  });
+
+  it.each(['sendCommercialApproval', 'voidSequenceRange'] as const)('reads a 4xx of %s as the DGII’s refusal, not as an outage to retry', async (service) => {
+    mocked.post.mockRejectedValue(httpError(400, { mensajes: ['El archivo XML no cumple con la especificación técnica'] }));
+    await expect(transport[service]('org', 'tok', '<X/>', '101672919', 'E310000000001')).resolves.toMatchObject({
+      estado: 'Rechazado',
+      mensajes: ['El archivo XML no cumple con la especificación técnica'],
+    });
+  });
+
   it('keeps the DGII’s message when it refuses an approval', async () => {
     mocked.post.mockRejectedValue(httpError(400, 'El RNC del certificado no está delegado para realizar transacciones para el RNC: 101672919'));
     await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001')).rejects.toMatchObject({

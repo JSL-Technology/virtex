@@ -5,7 +5,7 @@ import { BadRequestError } from '../../i18n/localized.exception';
 import { citedAuthorityMessages } from '../../markets';
 import { Invoice, PaymentMethod } from '../../invoices/entities/invoice.entity';
 import { LoadedCertificate } from '../services/certificate-vault.service';
-import type { FiscalDocumentEventsPort } from './fiscal-document-events.port';
+import type { NumberRangeVoidsPort, ReceivedAnswersPort } from './fiscal-document-events.port';
 
 /**
  * One country's electronic invoicing regime, from the document to the authority's verdict.
@@ -289,11 +289,12 @@ export interface FiscalRegimeAdapter {
   loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate>;
 
   /**
-   * What this regime does with a declaration ABOUT documents — a counterparty's verdict, a void of
-   * authorised numbers — where it has one. Absent in a regime whose authority receives none, and
-   * the door then says so instead of naming a country's service.
+   * Declaring authorised numbers that will never be used, and answering a document a counterparty
+   * issued, where the regime has them. Absent in a regime whose authority receives neither, and the
+   * door then says so instead of naming a country's service.
    */
-  readonly documentEvents?: FiscalDocumentEventsPort;
+  readonly rangeVoids?: NumberRangeVoidsPort;
+  readonly receivedAnswers?: ReceivedAnswersPort;
 
   /**
    * Whether a document a SUPPLIER issued to the company is valid before the authority. Optional: a

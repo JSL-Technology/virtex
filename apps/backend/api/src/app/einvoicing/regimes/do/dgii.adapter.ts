@@ -11,7 +11,8 @@ import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiConfigService, fiscalEnvironmentOf } from './dgii-config.service';
-import { DgiiDocumentEventsService } from './dgii-document-events.service';
+import { DgiiRangeVoidService } from './dgii-range-void.service';
+import { DgiiReceivedAnswersService } from './dgii-received-answers.service';
 import { DgiiCredentialsRefusedError, dgiiMessageCodes, isDuplicateSubmission } from './dgii-error-message';
 import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService, ECF_VALIDITY_NOT_OFFERED } from './dgii-transport.service';
 import { DgiiTransportError, deliveryOf } from './dgii-delivery';
@@ -100,11 +101,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     private readonly transport: DgiiTransportService,
     private readonly dgiiConfig: DgiiConfigService,
     /**
-     * What the DGII receives ABOUT documents: the buyer's verdict on a comprobante and the
-     * annulment of authorised numbers. The door reaches it through this adapter, so it names no
-     * Dominican service of its own.
+     * What the DGII receives ABOUT documents: the annulment of authorised numbers, and the
+     * company's verdict on a comprobante a supplier issued to it. The door reaches both through this
+     * adapter, so it names no Dominican service of its own.
      */
-    readonly documentEvents: DgiiDocumentEventsService,
+    readonly rangeVoids: DgiiRangeVoidService,
+    readonly receivedAnswers: DgiiReceivedAnswersService,
     private readonly schema: DgiiSchemaValidatorService,
     /** The DGII's status portal, where the deployment holds its API key (L-11). */
     @Optional() private readonly serviceStatus?: DgiiServiceStatusService,

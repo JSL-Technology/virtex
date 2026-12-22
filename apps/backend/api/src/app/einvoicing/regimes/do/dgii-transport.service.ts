@@ -9,6 +9,7 @@ import { DgiiTransportError, deliveryOf } from './dgii-delivery';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import { AuthorityServiceNotOfferedError } from '../fiscal-regime.types';
 import { DgiiEndpoints, DgiiEnvironment } from './dgii-endpoints';
+import { asksToSendAgain, commercialApprovalEstado, rangeVoidEstado } from './dgii-event-answers';
 
 /** «Consulta de estado e-CF» is not published in the company's environment (R-21). */
 export const ECF_VALIDITY_NOT_OFFERED = 'einvoicing.do.ecf_validity_not_offered_in_environment';
@@ -215,25 +216,32 @@ export class DgiiTransportService {
       });
       return { ...read(data), secuenciaUtilizada: sequenceConsumedOf(data), mensajes: this.extractMessages(data), raw: data };
     } catch (err) {
-      const ax = err as AxiosError;
-      const status = ax?.response?.status;
-      // 401 is about the token, not the document: it expired early or was revoked. Recording it as
-      // a rejection marked a valid comprobante as refused for good.
-      if (status && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429) {
-        const body = ax.response?.data;
-        const mensajes = this.extractMessages(body);
-        // A refusal of the credentials is not a verdict on this document: recorded as a rejection,
-        // a valid comprobante would have been taken for void.
-        if (isCredentialRefusal(mensajes)) throw new DgiiCredentialsRefusedError(mensajes);
-        // Only the DGII's own words are its verdict. A gateway's HTML page, or a 4xx with nothing in
-        // it, says the request did not reach the service that judges documents: retried, not
-        // recorded as the comprobante being refused.
-        if (mensajes.length > 0 && !isHtmlBody(body)) {
-          return { estado: 'Rechazado', secuenciaUtilizada: sequenceConsumedOf(body), mensajes, raw: body ?? { status } };
-        }
-      }
+      const refusal = this.refusalIn(err);
+      if (refusal) return { ...refusal, secuenciaUtilizada: sequenceConsumedOf(refusal.raw) };
       throw this.transportError(organizationId, action, err);
     }
+  }
+
+  /**
+   * The DGII's refusal in a failed exchange, or null when the failure says nothing about what was
+   * sent: a 4xx that carries its own words is a verdict, not an outage.
+   *
+   * 401 is about the token, not the document: it expired early or was revoked. Recording it as a
+   * rejection marked a valid comprobante as refused for good. 408 and 429 are the DGII's own load.
+   */
+  private refusalIn(err: unknown): DgiiReceptionResult | null {
+    const response = (err as AxiosError)?.response;
+    const status = response?.status;
+    if (!status || status < 400 || status >= 500 || status === 401 || status === 408 || status === 429) return null;
+    const mensajes = this.extractMessages(response.data);
+    // A refusal of the credentials is not a verdict on this document: recorded as a rejection, a
+    // valid comprobante would have been taken for void.
+    if (isCredentialRefusal(mensajes)) throw new DgiiCredentialsRefusedError(mensajes);
+    // Only the DGII's own words are its verdict. A gateway's HTML page, or a 4xx with nothing in
+    // it, says the request did not reach the service that judges documents: retried, not recorded
+    // as the comprobante being refused.
+    if (mensajes.length === 0 || isHtmlBody(response.data)) return null;
+    return { estado: 'Rechazado', mensajes, raw: response.data ?? { status } };
   }
 
   /** Poll the final verdict for a trackId. */
@@ -362,10 +370,9 @@ export class DgiiTransportService {
   }
 
   /**
-   * Send a commercial approval or rejection for a comprobante received from a supplier.
-   *
-   * Part of the e-CF cycle a receiver is required to complete: the endpoint was configured and
-   * never invoked, so a tenant could neither accept nor dispute what its suppliers issued to it.
+   * Send the DGII its copy of a commercial approval or rejection of a comprobante received from a
+   * supplier. A refusal comes back as `Rechazado`; an answer that asks for the message again is a
+   * service that could not process it, retried like an outage.
    */
   async sendCommercialApproval(
     organizationId: string,
@@ -374,29 +381,20 @@ export class DgiiTransportService {
     rncComprador: string,
     eNcf: string,
   ): Promise<DgiiReceptionResult> {
-    const form = new FormData();
+    const action = 'enviar la aprobación comercial';
+    let endpoint: string;
+    try {
+      endpoint = (await this.config.transmissionEndpointsFor(organizationId)).commercialApproval;
+    } catch (err) {
+      throw this.transportError(organizationId, action, err);
+    }
     // «Formato Aprobación Comercial: RNCComprador + e-NCF» (*Descripción Técnica Emisores
     // Electrónicos*, «Nombre de los Archivos XML»).
-    form.append('xml', Buffer.from(signedXml, 'utf8'), {
-      filename: `${rncComprador}${eNcf}.xml`,
-      contentType: 'text/xml',
-    });
-
-    try {
-      const { data } = await axios.post((await this.config.transmissionEndpointsFor(organizationId)).commercialApproval, form, {
-        timeout: this.config.httpTimeoutMs,
-        httpsAgent: DGII_HTTPS_AGENT,
-        headers: { ...form.getHeaders(), Authorization: `Bearer ${token}` },
-      });
-      return {
-        trackId: data?.trackId ?? data?.TrackId,
-        estado: data?.estado ?? data?.Estado,
-        mensajes: this.extractMessages(data),
-        raw: data,
-      };
-    } catch (err) {
-      throw this.transportError(organizationId, 'enviar la aprobación comercial', err);
+    const result = await this.declare(organizationId, endpoint, token, signedXml, `${rncComprador}${eNcf}.xml`, action, commercialApprovalEstado);
+    if (asksToSendAgain(result.mensajes)) {
+      throw new DgiiTransportError('einvoicing.do.authority_asks_to_send_again', FiscalDelivery.NOT_DELIVERED, null, result.mensajes.join(' · '));
     }
+    return result;
   }
 
   /**
@@ -406,27 +404,34 @@ export class DgiiTransportService {
    * gap in the taxpayer's sequence. There was no way to do this at all.
    */
   async voidSequenceRange(organizationId: string, token: string, signedXml: string): Promise<DgiiReceptionResult> {
-    const endpoint = await this.offeredEndpoint(organizationId, 'voidRange', 'anular el rango de e-NCF');
-    const form = new FormData();
-    form.append('xml', Buffer.from(signedXml, 'utf8'), {
-      filename: 'anulacion.xml',
-      contentType: 'text/xml',
-    });
+    const action = 'anular el rango de e-NCF';
+    const endpoint = await this.offeredEndpoint(organizationId, 'voidRange', action);
+    return this.declare(organizationId, endpoint, token, signedXml, 'anulacion.xml', action, rangeVoidEstado);
+  }
 
+  /** One multipart POST of a signed declaration about documents, answered at once. */
+  private async declare(
+    organizationId: string,
+    endpoint: string,
+    token: string,
+    signedXml: string,
+    filename: string,
+    action: string,
+    estadoOf: (answer: unknown) => string | undefined,
+  ): Promise<DgiiReceptionResult> {
+    const form = new FormData();
+    form.append('xml', Buffer.from(signedXml, 'utf8'), { filename, contentType: 'text/xml' });
     try {
       const { data } = await axios.post(endpoint, form, {
         timeout: this.config.httpTimeoutMs,
         httpsAgent: DGII_HTTPS_AGENT,
-        headers: { ...form.getHeaders(), Authorization: `Bearer ${token}` },
+        headers: { ...form.getHeaders(), Accept: 'application/json', Authorization: `Bearer ${token}` },
       });
-      return {
-        trackId: data?.trackId ?? data?.TrackId,
-        estado: data?.estado ?? data?.Estado,
-        mensajes: this.extractMessages(data),
-        raw: data,
-      };
+      return { trackId: data?.trackId ?? data?.TrackId, estado: estadoOf(data), mensajes: this.extractMessages(data), raw: data };
     } catch (err) {
-      throw this.transportError(organizationId, 'anular el rango de e-NCF', err);
+      const refusal = this.refusalIn(err);
+      if (refusal) return refusal;
+      throw this.transportError(organizationId, action, err);
     }
   }
 

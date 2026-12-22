@@ -435,7 +435,7 @@
     "pt": "Não foi possível entregar a {{buyer}} após várias tentativas"
   },
   "invoices.detail.delivery.status.not_electronic": {
-    "es": "{{buyer}} no es receptor electrónico: entréguele la representación impresa",
+    "es": "{{buyer}} no es receptor electrónico: entrégale la representación impresa",
     "en": "{{buyer}} is not an electronic receptor: give it the printed representation",
     "pt": "{{buyer}} não é receptor eletrônico: entregue-lhe a representação impressa"
   },
@@ -463,6 +463,36 @@
     "es": "El acuse de recibo no pudo verificarse como firmado por el comprador; se conserva tal como llegó.",
     "en": "The acknowledgement could not be verified as signed by the buyer; it is kept as received.",
     "pt": "O aviso de recebimento não pôde ser verificado como assinado pelo comprador; é mantido como chegou."
+  },
+  "invoices.detail.customer_answer.accepted": {
+    "es": "{{buyer}} aceptó el documento el {{when}}",
+    "en": "{{buyer}} accepted the document on {{when}}",
+    "pt": "{{buyer}} aceitou o documento em {{when}}"
+  },
+  "invoices.detail.customer_answer.reason": {
+    "es": "Motivo: {{reason}}",
+    "en": "Reason: {{reason}}",
+    "pt": "Motivo: {{reason}}"
+  },
+  "invoices.detail.customer_answer.rejected": {
+    "es": "{{buyer}} rechazó el documento el {{when}}",
+    "en": "{{buyer}} rejected the document on {{when}}",
+    "pt": "{{buyer}} rejeitou o documento em {{when}}"
+  },
+  "invoices.detail.customer_answer.rejected_help": {
+    "es": "El documento sigue vigente hasta que lo anules con una nota de crédito.",
+    "en": "The document stands until you annul it with a credit note.",
+    "pt": "O documento continua vigente até que você o anule com uma nota de crédito."
+  },
+  "invoices.detail.customer_answer.title": {
+    "es": "Respuesta del comprador",
+    "en": "The buyer's answer",
+    "pt": "Resposta do comprador"
+  },
+  "invoices.detail.customer_answer.unverified": {
+    "es": "La firmó una persona y no la empresa: confírmala con tu cliente antes de actuar.",
+    "en": "A person signed it rather than the company: confirm it with your customer before acting.",
+    "pt": "Foi assinada por uma pessoa e não pela empresa: confirme com seu cliente antes de agir."
   },
   "invoices.detail.description": {
     "es": "Descripción",

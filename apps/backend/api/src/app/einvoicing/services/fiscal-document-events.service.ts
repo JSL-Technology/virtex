@@ -7,7 +7,7 @@ import { FiscalDocumentEvent, FiscalDocumentEventKind } from '../entities/fiscal
  * What this tenant has declared ABOUT documents, whichever regime it files under.
  *
  * Reading the record is the same act in every market — the table is neutral and so is this — while
- * BUILDING and transmitting a declaration is its regime's (`FiscalDocumentEventsPort`). The door
+ * BUILDING and transmitting a declaration is its regime's (`fiscal-document-events.port.ts`). The door
  * used to read them through the Dominican service, so listing a tenant's declarations meant going
  * through one country's code.
  */

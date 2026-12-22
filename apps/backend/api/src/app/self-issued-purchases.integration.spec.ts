@@ -13,6 +13,7 @@ import { AccountBalancesService } from './chart-of-accounts/account-balances.ser
 import { createTestOrganization, describeWithDb, openTestDataSource, purgeFiscalRecords } from './common/database/testing/integration-db';
 import { IssuedFiscalNumbersRegistry } from './contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { PurchaseFiscalRecordsRegistry } from './contracts/fiscal-records/purchase-fiscal-records.registry';
+import { ReceivedDocumentAnswerRegistry } from './contracts/fiscal-records/received-document-answer.contract';
 import { SelfIssuedPurchaseRegistry } from './contracts/fiscal-records/self-issued-purchase.contract';
 import { testExchangeRateResolver } from './currencies/exchange-rate-resolver.testing';
 import { DgiiSchemaValidatorService } from './einvoicing/regimes/do/dgii-schema-validator.service';
@@ -91,6 +92,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       {} as never,
       { environmentFor: async () => 'TesteCF', httpTimeoutMs: 1_000, endpointsFor: async () => ({ timbre: 'https://timbre.test', timbreConsumo: 'https://timbre.test' }) } as never,
       {} as never,
+      {} as never,
       new DgiiSchemaValidatorService(),
     );
     jest.spyOn(adapter, 'loadCertificate').mockResolvedValue({} as never);
@@ -158,6 +160,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       narrative,
       { receiveGoods: async () => ({ journalEntryId: null, stocked: [], warehouseId: null }), returnGoods: async () => null } as never,
       bills,
+      new ReceivedDocumentAnswerRegistry(),
     );
     records = new PurchaseFiscalRecordsProvider(ds.getRepository(VendorBill), ds.getRepository(VendorDebitNote), new PurchaseFiscalRecordsRegistry(), bills);
   });

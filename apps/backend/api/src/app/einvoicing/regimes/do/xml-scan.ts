@@ -49,6 +49,24 @@ export function elementTexts(xml: string, local: string): string[] {
   }
 }
 
+/**
+ * The text of the first element with this local name that holds text alone, as its author wrote it:
+ * the entities XML predefines and its character references read back. Null when it is absent, empty
+ * or holds other elements.
+ */
+export function readText(xml: string, local: string): string | null {
+  const raw = elementTexts(xml, local)[0];
+  if (raw === undefined || raw.includes('<')) return null;
+  const text = raw.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(lt|gt|quot|apos|amp));/gi, (whole, decimal?: string, hex?: string, name?: string) => {
+    if (name) return ENTITIES[name.toLowerCase()];
+    const code = decimal ? Number(decimal) : parseInt(hex as string, 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+  return text.trim() || null;
+}
+
+const ENTITIES: Readonly<Record<string, string>> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
 /** The text with a leading byte-order mark and XML declaration removed, and leading space trimmed. */
 export function withoutProlog(xml: string): string {
   let text = xml.startsWith('\uFEFF') ? xml.slice(1) : xml;

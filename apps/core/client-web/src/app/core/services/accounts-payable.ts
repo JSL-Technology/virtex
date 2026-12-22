@@ -5,7 +5,7 @@ import { Observable, catchError, map, tap } from 'rxjs';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import { readBlobError } from '../http/read-blob-error';
-import type { FiscalNoticeView, FiscalSubmissionStatus } from './einvoicing';
+import type { CounterpartyDeliveryStatus, FiscalNoticeView, FiscalSubmissionStatus } from './einvoicing';
 import type { FiscalRefusal } from './invoices';
 import { environment } from '../../../environments/environment';
 
@@ -498,10 +498,34 @@ export interface VendorDebitNote {
 }
 
 /** A supplier's electronic document the company's receptor accepted, with the bill entered from it. */
+export type ReceivedAnswerVerdict = 'ACCEPTED' | 'REJECTED';
+
+/** The company's answer to a supplier's document, and where it stands with each addressee (QA-16). */
+export interface ReceivedDocumentAnswer {
+  receivedId: string;
+  verdict: ReceivedAnswerVerdict;
+  /** Why it was rejected; null on a conformity. */
+  reason: string | null;
+  answeredAt: string;
+  /** The copy the authority receives. */
+  authority: {
+    status: string;
+    messages: AuthorityMessageView[];
+    /** This application's own notice (no connection, no certificate), never the authority's words. */
+    notice: { messageKey: string; params: Record<string, unknown> } | null;
+  };
+  /** The answer itself, delivered to the supplier's service. */
+  supplier: { status: CounterpartyDeliveryStatus; error: string | null };
+  /** Whether one of the two has yet to receive it, so it can be sent again now. */
+  resendable: boolean;
+}
+
 export interface ReceivedPurchaseDocument {
   id: string;
   countryCode: string;
   issuerTaxId: string;
+  /** The issuer's name as its document states it; null where it stated none. */
+  issuerName: string | null;
   documentNumber: string;
   documentType: string | null;
   issueDate: string | null;
@@ -509,6 +533,10 @@ export interface ReceivedPurchaseDocument {
   receivedAt: string;
   supplier: { id: string; name: string } | null;
   billId: string | null;
+  /** Whether the market takes an answer to a document of its type. */
+  takesAnswer: boolean;
+  /** The answer the company gave; null when it gave none. */
+  answer: ReceivedDocumentAnswer | null;
 }
 
 export interface VendorDebitNoteRow {
@@ -638,6 +666,16 @@ export class AccountsPayableService {
   /** A received electronic document read into a suggested bill; its XML is kept for the bill. */
   suggestFromReceived(id: string): Observable<BillCaptureSuggestion> {
     return this.http.post<BillCaptureSuggestion>(`${this.apiUrl}/received-documents/${id}/suggestion`, {});
+  }
+
+  /** Accept a received document, or reject it with a reason: the supplier gets it and the authority a copy (QA-16). */
+  answerReceived(id: string, verdict: ReceivedAnswerVerdict, reason?: string): Observable<ReceivedDocumentAnswer> {
+    return this.http.post<ReceivedDocumentAnswer>(`${this.apiUrl}/received-documents/${id}/answer`, reason ? { verdict, reason } : { verdict });
+  }
+
+  /** Send the answer given again to whoever has yet to receive it. */
+  resendReceivedAnswer(id: string): Observable<ReceivedDocumentAnswer> {
+    return this.http.post<ReceivedDocumentAnswer>(`${this.apiUrl}/received-documents/${id}/answer/resend`, {});
   }
 
   /** Keep a supplier's document for the bill being entered, without reading it. */

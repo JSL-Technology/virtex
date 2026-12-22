@@ -12,9 +12,9 @@ import { generatedFileResponse } from '../common/http/file-response';
 import { SigningCertificateService } from './services/signing-certificate.service';
 import { FiscalSubmissionService, visibleSubmission } from './services/fiscal-submission.service';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
+import { CustomerAnswer, ReceivedDocumentAnswersService } from './services/received-document-answers.service';
 import { FiscalRegimeRegistry } from './regimes/fiscal-regime.registry';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
-import { CounterpartyVerdictDto } from './dto/counterparty-verdict.dto';
 import { VoidSequenceRangeDto } from './dto/void-sequence-range.dto';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from './entities/fiscal-document-event.entity';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
@@ -36,19 +36,20 @@ export class EinvoicingController {
     private readonly certificates: SigningCertificateService,
     private readonly submissions: FiscalSubmissionService,
     private readonly events: FiscalDocumentEventsService,
+    private readonly answers: ReceivedDocumentAnswersService,
     private readonly regimes: FiscalRegimeRegistry,
     private readonly organizations: TenantCountryResolver,
   ) {}
 
   /**
-   * What this tenant's regime does with declarations about documents.
+   * How this tenant's regime declares numbers that will never be used.
    *
    * Resolved through the registry: the door named the Dominican service, so a market whose
    * authority receives these would have had to be added here rather than in its own package.
    */
-  private async documentEvents(organizationId: string) {
+  private async rangeVoids(organizationId: string) {
     const country = await this.organizations.resolve(organizationId);
-    const port = this.regimes.forCountry(country)?.documentEvents;
+    const port = this.regimes.forCountry(country)?.rangeVoids;
     if (!port) {
       throw new BadRequestError('einvoicing.market_receives_no_document_events', { country });
     }
@@ -148,24 +149,18 @@ export class EinvoicingController {
     });
   }
 
-  // ── What a taxpayer tells the authority ABOUT documents ────────────────────
-
-  /**
-   * Answer a document a counterparty issued to this tenant.
-   *
-   * `INVOICES_VIEW` would be wrong: accepting a supplier's document commits the tenant to the
-   * purchase and to the tax credit it carries, and rejecting it is a formal dispute. It is an act
-   * on payables, so it takes the create permission.
-   */
-  @Post('received/approval')
-  @HasPermission(PERMISSIONS.INVOICES_CREATE)
-  async answerReceived(
-    @Body() dto: CounterpartyVerdictDto,
+  /** What the customer answered about this invoice's document; `null` while it answered nothing. */
+  @Get('invoices/:invoiceId/customer-answer')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  async customerAnswer(
+    @Param('invoiceId', UuidParamPipe) invoiceId: string,
     @CurrentUser() user: AuthenticatedUser,
-  ) {
-    const port = await this.documentEvents(user.organizationId);
-    return this.toEventView(await port.answerReceived(user.organizationId, dto));
+  ): Promise<CustomerAnswer | null> {
+    const submission = await this.submissions.findByInvoice(invoiceId, user.organizationId);
+    return submission?.fiscalNumber ? this.answers.customerAnswerTo(user.organizationId, submission.fiscalNumber) : null;
   }
+
+  // ── What a taxpayer tells the authority ABOUT documents ────────────────────
 
   /**
    * Declare a stretch of an authorised range as annulled.
@@ -179,8 +174,8 @@ export class EinvoicingController {
     @Body() dto: VoidSequenceRangeDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const port = await this.documentEvents(user.organizationId);
-    return this.toEventView(await port.voidRange(user.organizationId, dto));
+    const port = await this.rangeVoids(user.organizationId);
+    return this.toEventView(await port.voidRange(user.organizationId, { ...dto, declaredBy: user.id }));
   }
 
   /** Everything this tenant has declared about documents, newest first. */

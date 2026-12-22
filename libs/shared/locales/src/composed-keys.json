@@ -1980,6 +1980,23 @@
       "reissued",
       "annulled"
     ],
+    "accounts_payable.received.answer.authority_status": [
+      "PENDING",
+      "CONTINGENCY",
+      "SENT",
+      "ACCEPTED",
+      "ACCEPTED_WITH_OBSERVATIONS",
+      "REJECTED",
+      "ERROR"
+    ],
+    "accounts_payable.received.answer.supplier_status": [
+      "PENDING",
+      "DELIVERED",
+      "NOT_RECEIVED",
+      "NOT_ELECTRONIC",
+      "SKIPPED",
+      "FAILED"
+    ],
     "invoices.detail.delivery.status": [
       "pending",
       "delivered",

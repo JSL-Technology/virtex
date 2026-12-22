@@ -154,6 +154,21 @@
     "en": "Entry over budget",
     "pt": "Lançamento acima do orçamento"
   },
+  "notifications.customer_refused_document.body": {
+    "es": "{{customer}} rechazó el comprobante {{document}}. Sigue vigente hasta que lo anules con una nota de crédito.",
+    "en": "{{customer}} refused document {{document}}. It stands until you annul it with a credit note.",
+    "pt": "{{customer}} rejeitou o documento {{document}}. Ele continua vigente até que você o anule com uma nota de crédito."
+  },
+  "notifications.customer_refused_document.body_with_reason": {
+    "es": "{{customer}} rechazó el comprobante {{document}}: «{{reason}}». Sigue vigente hasta que lo anules con una nota de crédito.",
+    "en": "{{customer}} refused document {{document}}: «{{reason}}». It stands until you annul it with a credit note.",
+    "pt": "{{customer}} rejeitou o documento {{document}}: «{{reason}}». Ele continua vigente até que você o anule com uma nota de crédito."
+  },
+  "notifications.customer_refused_document.title": {
+    "es": "Un cliente rechazó tu comprobante",
+    "en": "A customer refused your document",
+    "pt": "Um cliente rejeitou seu documento"
+  },
   "notifications.document_type.audit_adjustment": {
     "es": "Ajuste de auditoría",
     "en": "Audit adjustment",

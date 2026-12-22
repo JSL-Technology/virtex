@@ -50,6 +50,7 @@ describe('a foreign buyer on the e-CF (QA-04)', () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
     new DgiiSchemaValidatorService(),
   );
 

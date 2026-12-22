@@ -281,26 +281,6 @@
     "en": "{{property}} is not an allowed field.",
     "pt": "{{property}} não é um campo permitido."
   },
-  "validation.counterparty_verdict.document_number_format": {
-    "es": "El número del documento no tiene un formato válido.",
-    "en": "The document number is not in a valid format.",
-    "pt": "O número do documento não está em um formato válido."
-  },
-  "validation.counterparty_verdict.issue_date_format": {
-    "es": "La fecha de emisión debe ser una fecha ISO (YYYY-MM-DD).",
-    "en": "The issue date must be an ISO date (YYYY-MM-DD).",
-    "pt": "A data de emissão deve ser uma data ISO (AAAA-MM-DD)."
-  },
-  "validation.counterparty_verdict.issuer_tax_id_format": {
-    "es": "El identificador fiscal del emisor no tiene un formato válido.",
-    "en": "The issuer's tax identifier is not in a valid format.",
-    "pt": "O identificador fiscal do emissor não está em um formato válido."
-  },
-  "validation.counterparty_verdict.verdict_not_known": {
-    "es": "La respuesta debe ser aceptado o rechazado.",
-    "en": "The answer must be accepted or rejected.",
-    "pt": "A resposta deve ser aceito ou rejeitado."
-  },
   "validation.create_employee.health_fund_code_format": {
     "es": "El código del seguro de salud admite hasta 32 letras, dígitos o guiones.",
     "en": "The health insurer code accepts up to 32 letters, digits or hyphens.",
@@ -1885,6 +1865,11 @@
     "es": "El ID del libro contable (ledgerId) es obligatorio.",
     "en": "The ledger ID (ledgerId) is required.",
     "pt": "O ID do livro contábil (ledgerId) é obrigatório."
+  },
+  "validation.received_answer.verdict_not_known": {
+    "es": "Indica si aceptas o rechazas el comprobante.",
+    "en": "State whether you accept or reject the document.",
+    "pt": "Indique se aceita ou rejeita o documento."
   },
   "validation.regional_format.date_order": {
     "es": "El orden de la fecha no es válido.",

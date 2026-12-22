@@ -1,14 +1,21 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
 import { UploadInspector } from '../common/uploads/upload-inspector';
-import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
-import { purchaseCaptureProfile, readReceivedDocument } from '../markets';
+import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
+import { fiscalAuthorityOf, purchaseCaptureProfile, readReceivedDocument } from '../markets';
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import { withTenant } from '../shared/tenancy/tenant-job';
 import {
   ReceivedAuthorityStatus,
   ReceivedDocumentVerifierRegistry,
 } from '../contracts/fiscal-records/received-document-verification.contract';
+import {
+  documentKey,
+  type IssuedDocumentRef,
+  type ReceivedDocumentAnswer,
+  ReceivedDocumentAnswerRegistry,
+  type RecordedPurchases,
+} from '../contracts/fiscal-records/received-document-answer.contract';
 import {
   BillCaptureService,
   type BillCaptureSuggestion,
@@ -19,6 +26,8 @@ export interface ReceivedPurchaseDocument {
   id: string;
   countryCode: string;
   issuerTaxId: string;
+  /** The issuer's name as its document states it; null where it did not state one. */
+  issuerName: string | null;
   documentNumber: string;
   documentType: string | null;
   issueDate: string | null;
@@ -31,6 +40,10 @@ export interface ReceivedPurchaseDocument {
   /** What the authority last said about the document; null until asked (H-04). */
   authorityStatus: ReceivedAuthorityStatus | null;
   authorityCheckedAt: Date | null;
+  /** Whether the market takes an answer — a conformity or a formal dispute — to a document of its type. */
+  takesAnswer: boolean;
+  /** The answer the company gave to its supplier, and where it stands; null when it gave none (QA-16). */
+  answer: ReceivedDocumentAnswer | null;
 }
 
 /**
@@ -44,13 +57,38 @@ export interface ReceivedPurchaseDocument {
  * and saves it, with the XML kept as its evidence.
  */
 @Injectable()
-export class ReceivedBillsService {
+export class ReceivedBillsService implements RecordedPurchases, OnModuleInit {
   constructor(
     private readonly dataSource: DataSource,
     private readonly capture: BillCaptureService,
     private readonly inspector: UploadInspector,
     private readonly verification: ReceivedDocumentVerifierRegistry,
+    private readonly answers: ReceivedDocumentAnswerRegistry,
   ) {}
+
+  /** Whoever answers a received document asks through the registry whether it is a purchase already. */
+  onModuleInit(): void {
+    this.answers.registerPurchases(this);
+  }
+
+  async purchaseOf(
+    manager: EntityManager,
+    organizationId: string,
+    document: IssuedDocumentRef,
+  ): Promise<{ id: string } | null> {
+    const [bill]: Array<{ id: string }> = await manager.query(
+      `SELECT "id" FROM "vendor_bills"
+        WHERE "organization_id" = $1 AND "issuer_tax_key" = $2 AND "supplier_fiscal_key" = $3
+          AND "status" NOT IN ('VOID', 'REJECTED')
+        LIMIT 1`,
+      [
+        organizationId,
+        documentKey(document.issuerTaxId),
+        documentKey(document.documentNumber),
+      ],
+    );
+    return bill ? { id: bill.id } : null;
+  }
 
   /** The suppliers' documents the receptor acknowledged as received, newest first, with their bill. */
   async list(organizationId: string): Promise<ReceivedPurchaseDocument[]> {
@@ -58,6 +96,7 @@ export class ReceivedBillsService {
       id: string;
       country_code: string;
       issuer_tax_id: string;
+      issuer_name: string | null;
       document_number: string;
       document_type: string | null;
       issue_date: string | null;
@@ -70,7 +109,7 @@ export class ReceivedBillsService {
       authority_checked_at: Date | null;
     }> = await withTenant(this.dataSource, organizationId, () =>
       this.dataSource.query(
-        `SELECT r."id", r."country_code", r."issuer_tax_id", r."document_number", r."document_type",
+        `SELECT r."id", r."country_code", r."issuer_tax_id", r."issuer_name", r."document_number", r."document_type",
                 to_char(r."issue_date", 'YYYY-MM-DD') AS issue_date, r."total", r."received_at",
                 r."authority_status", r."authority_checked_at",
                 s."id" AS supplier_id, s."name" AS supplier_name, b."id" AS bill_id
@@ -83,8 +122,8 @@ export class ReceivedBillsService {
            ) s ON TRUE
            LEFT JOIN LATERAL (
              SELECT "id" FROM "vendor_bills"
-              WHERE "organization_id" = r."organization_id" AND "vendor_id" = s."id"
-                AND upper(regexp_replace(coalesce("supplier_fiscal_number", ''), '[\\s-]', '', 'g')) = upper(r."document_number")
+              WHERE "organization_id" = r."organization_id" AND "issuer_tax_key" = upper(r."issuer_tax_id")
+                AND "supplier_fiscal_key" = upper(r."document_number")
                 AND "status" NOT IN ('VOID', 'REJECTED')
               LIMIT 1
            ) b ON TRUE
@@ -94,10 +133,17 @@ export class ReceivedBillsService {
         [organizationId],
       ),
     );
+    const answers = await withTenant(this.dataSource, organizationId, () =>
+      this.answers.answersOf(
+        organizationId,
+        rows.map((row) => row.id),
+      ),
+    );
     return rows.map((row) => ({
       id: row.id,
       countryCode: row.country_code,
       issuerTaxId: row.issuer_tax_id,
+      issuerName: row.issuer_name,
       documentNumber: row.document_number,
       documentType: row.document_type,
       issueDate: row.issue_date,
@@ -109,6 +155,8 @@ export class ReceivedBillsService {
       billId: row.bill_id,
       authorityStatus: row.authority_status ?? null,
       authorityCheckedAt: row.authority_checked_at ?? null,
+      takesAnswer: this.answers.takesAnswer(row.country_code, row.document_type),
+      answer: answers.get(row.id) ?? null,
     }));
   }
 
@@ -133,10 +181,11 @@ export class ReceivedBillsService {
         kind: string;
         status: string;
         country_code: string;
+        issuer_tax_id: string;
         document_number: string;
         payload: string;
       }> = await manager.query(
-        `SELECT "kind", "status", "country_code", "document_number", "payload"
+        `SELECT "kind", "status", "country_code", "issuer_tax_id", "document_number", "payload"
            FROM "received_fiscal_documents" WHERE "organization_id" = $1 AND "id" = $2`,
         [organizationId, receivedId],
       );
@@ -147,6 +196,20 @@ export class ReceivedBillsService {
       if (row.kind !== 'FISCAL_DOCUMENT' || row.status !== 'RECEIVED') {
         throw new BadRequestError(
           'accounts_payable.received_document_not_a_purchase',
+        );
+      }
+      // One the company refused is not its purchase: the supplier annuls it and issues another.
+      const refused = await this.answers.refused(manager, organizationId, {
+        issuerTaxId: row.issuer_tax_id,
+        documentNumber: row.document_number,
+      });
+      if (refused) {
+        throw new ConflictError(
+          'accounts_payable.supplier_document_refused_by_company',
+          {
+            document: row.document_number,
+            authority: fiscalAuthorityOf(row.country_code),
+          },
         );
       }
       const reading = readReceivedDocument(row.country_code, row.payload);

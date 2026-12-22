@@ -280,19 +280,19 @@
     "pt": "O aviso de recebimento não está assinado com um certificado do comprador."
   },
   "einvoicing.delivery.already_delivered": {
-    "es": "El comprador ya acusó recibo de este documento; no se vuelve a enviar.",
-    "en": "The buyer has already acknowledged this document; it is not sent again.",
-    "pt": "O comprador já acusou o recebimento deste documento; ele não é enviado novamente."
+    "es": "El destinatario ya tiene este documento; no se vuelve a enviar.",
+    "en": "The recipient already holds this document; it is not sent again.",
+    "pt": "O destinatário já tem este documento; ele não é reenviado."
   },
   "einvoicing.delivery.in_flight": {
-    "es": "Este documento se está enviando al comprador en este momento; espera el resultado antes de reintentar.",
-    "en": "This document is being sent to the buyer right now; wait for the result before retrying.",
-    "pt": "Este documento está sendo enviado ao comprador neste momento; aguarde o resultado antes de tentar novamente."
+    "es": "Este documento se está enviando en este momento; espera el resultado antes de reintentar.",
+    "en": "This document is being sent right now; wait for the result before trying again.",
+    "pt": "Este documento está sendo enviado neste momento; aguarde o resultado antes de tentar novamente."
   },
   "einvoicing.delivery.authentication_failed": {
-    "es": "No se pudo autenticar ante el servicio del comprador; se reintentará.",
-    "en": "Could not authenticate with the buyer's service; it will be retried.",
-    "pt": "Não foi possível autenticar no serviço do comprador; será tentado novamente."
+    "es": "No se pudo autenticar ante el servicio del destinatario; se reintentará.",
+    "en": "The recipient's service did not accept the authentication; it will be retried.",
+    "pt": "Não foi possível autenticar no serviço do destinatário; será tentado novamente."
   },
   "einvoicing.delivery.buyer_is_issuer": {
     "es": "El comprador es la propia empresa: no hay entrega.",
@@ -310,9 +310,9 @@
     "pt": "A autoridade não publica o diretório de receptores neste ambiente: a entrega não é feita aqui."
   },
   "einvoicing.delivery.endpoint_refused": {
-    "es": "La dirección registrada por el comprador no es un servicio HTTPS público admitido.",
-    "en": "The address the buyer registered is not an accepted public HTTPS service.",
-    "pt": "O endereço registrado pelo comprador não é um serviço HTTPS público aceito."
+    "es": "La dirección registrada por el destinatario no es un servicio HTTPS público admitido.",
+    "en": "The address registered by the recipient is not an allowed public HTTPS service.",
+    "pt": "O endereço registrado pelo destinatário não é um serviço HTTPS público permitido."
   },
   "einvoicing.delivery.no_acknowledgement": {
     "es": "El receptor aceptó el envío sin devolver un acuse de recibo firmado.",
@@ -323,6 +323,11 @@
     "es": "No se tiene un acuse de recibo del comprador para este documento.",
     "en": "No acknowledgement from the buyer is held for this document.",
     "pt": "Não há um aviso de recebimento do comprador para este documento."
+  },
+  "einvoicing.delivery.no_approval_service": {
+    "es": "El directorio de la autoridad no publica dónde recibe el proveedor las respuestas a sus documentos: comunícasela por otro medio.",
+    "en": "The authority's directory does not publish where the supplier receives answers to its documents: tell it by other means.",
+    "pt": "O diretório da autoridade não publica onde o fornecedor recebe as respostas aos seus documentos: comunique-a por outro meio."
   },
   "einvoicing.delivery.no_buyer_tax_id": {
     "es": "El documento no identifica al comprador: no hay receptor electrónico al que entregarlo.",
@@ -345,14 +350,14 @@
     "pt": "Não há um documento assinado para entregar."
   },
   "einvoicing.delivery.refused": {
-    "es": "El servicio del comprador rechazó el envío.",
-    "en": "The buyer's service refused the document.",
-    "pt": "O serviço do comprador recusou o envio."
+    "es": "El servicio del destinatario rechazó el envío.",
+    "en": "The recipient's service refused the delivery.",
+    "pt": "O serviço do destinatário recusou o envio."
   },
   "einvoicing.delivery.unreachable": {
-    "es": "El servicio de recepción del comprador no respondió; se reintentará.",
-    "en": "The buyer's reception service did not answer; it will be retried.",
-    "pt": "O serviço de recepção do comprador não respondeu; será tentado novamente."
+    "es": "El servicio de recepción del destinatario no respondió; se reintentará.",
+    "en": "The recipient's reception service did not answer; it will be retried.",
+    "pt": "O serviço de recepção do destinatário não respondeu; será tentado novamente."
   },
   "einvoicing.delivery.unreadable_answer": {
     "es": "El servicio del comprador respondió con un acuse que no corresponde a este documento.",
@@ -604,6 +609,11 @@
     "en": "the commercial approval refers to a document of another issuer",
     "pt": "a aprovação comercial refere-se a um documento de outro emissor"
   },
+  "einvoicing.do.commercial_approval_does_not_match": {
+    "es": "la aprobación comercial no coincide con el comprador, la fecha o el total del comprobante {{eNcf}}",
+    "en": "the commercial approval does not match the buyer, the date or the total of document {{eNcf}}",
+    "pt": "a aprovação comercial não coincide com o comprador, a data ou o total do documento {{eNcf}}"
+  },
   "einvoicing.do.commercial_approval_unknown_document": {
     "es": "esta empresa no emitió el comprobante {{eNcf}}",
     "en": "this company did not issue document {{eNcf}}",
@@ -613,6 +623,11 @@
     "es": "Un rechazo comercial debe indicar el motivo: la DGII lo exige y el emisor lo necesita para corregir.",
     "en": "A commercial rejection must state its reason: the DGII requires it, and the issuer needs it to correct the document.",
     "pt": "Uma rejeição comercial deve informar o motivo: a DGII o exige e o emissor precisa dele para corrigir."
+  },
+  "einvoicing.do.authority_asks_to_send_again": {
+    "es": "La DGII no pudo procesar el envío y pide intentarlo de nuevo.",
+    "en": "The DGII could not process the submission and asks for it to be sent again.",
+    "pt": "A DGII não pôde processar o envio e pede que seja tentado novamente."
   },
   "einvoicing.do.consumo_above_threshold_requires_buyer": {
     "es": "una factura de consumo por {{amount}} supera el umbral de {{threshold}} y requiere identificar al comprador",
@@ -648,11 +663,6 @@
     "es": "el comprobante debe tener al menos una línea",
     "en": "the document must have at least one line",
     "pt": "o documento deve ter ao menos uma linha"
-  },
-  "einvoicing.do.document_ncf_from_issuer_rnc_has": {
-    "es": "El comprobante {{ncf}} de {{issuerRnc}} ya fue respondido comercialmente.",
-    "en": "Document {{ncf}} from {{issuerRnc}} has already been answered commercially.",
-    "pt": "O documento {{ncf}} de {{issuerRnc}} já recebeu resposta comercial."
   },
   "einvoicing.do.document_total_must_greater_than_zero": {
     "es": "el total del comprobante debe ser mayor que cero",
@@ -743,11 +753,6 @@
     "es": "el RNC del emisor no es válido (9 u 11 dígitos con su dígito verificador); revísalo en los datos de la empresa",
     "en": "the issuer's RNC is not valid (9 or 11 digits with its check digit); check it in the company details",
     "pt": "o RNC do emissor não é válido (9 ou 11 dígitos com o dígito verificador); verifique-o nos dados da empresa"
-  },
-  "einvoicing.do.issuer_rnc_required_document": {
-    "es": "El RNC del emisor del comprobante es obligatorio.",
-    "en": "The issuer's RNC is required on the document.",
-    "pt": "O RNC do emissor do documento é obrigatório."
   },
   "einvoicing.do.item_must_declare_good_or_service": {
     "es": "línea {{line}}: debe declararse como bien (1) o servicio (2)",
@@ -1568,6 +1573,51 @@
     "es": "Falta para {{regime}}: {{missing}}. El documento queda sin enviar y se reintenta solo cada hora; lo que es de la empresa se completa en Ajustes › Facturación electrónica.",
     "en": "Missing for {{regime}}: {{missing}}. The document is left unsent and is retried every hour; what is the company's to supply goes in Settings › Electronic invoicing.",
     "pt": "Falta para {{regime}}: {{missing}}. O documento fica sem envio e é reenviado a cada hora; o que cabe à empresa completa-se em Ajustes › Faturação eletrónica."
+  },
+  "einvoicing.received.addressed_to_another": {
+    "es": "El comprobante {{document}} está emitido a otro comprador: tu empresa no puede responderlo.",
+    "en": "Document {{document}} was issued to another buyer: your company cannot answer it.",
+    "pt": "O documento {{document}} foi emitido a outro comprador: sua empresa não pode respondê-lo."
+  },
+  "einvoicing.received.answer_already_delivered": {
+    "es": "La respuesta al comprobante {{document}} ya llegó a sus destinatarios; no hay nada que reenviar.",
+    "en": "The answer to document {{document}} has reached its recipients; there is nothing to send again.",
+    "pt": "A resposta ao documento {{document}} já chegou aos destinatários; não há nada a reenviar."
+  },
+  "einvoicing.received.answer_already_given": {
+    "es": "Ya respondiste al comprobante {{document}} y esa respuesta salió de tu empresa: no se puede cambiar por otra.",
+    "en": "You already answered document {{document}} and that answer left your company: it cannot be replaced by another.",
+    "pt": "Você já respondeu ao documento {{document}} e essa resposta saiu da sua empresa: não pode ser trocada por outra."
+  },
+  "einvoicing.received.answer_in_flight": {
+    "es": "La respuesta al comprobante {{document}} se está enviando en este momento; espera el resultado.",
+    "en": "The answer to document {{document}} is being sent right now; wait for the result.",
+    "pt": "A resposta ao documento {{document}} está sendo enviada neste momento; aguarde o resultado."
+  },
+  "einvoicing.received.no_answer_given": {
+    "es": "Todavía no has respondido a este comprobante.",
+    "en": "You have not answered this document yet.",
+    "pt": "Você ainda não respondeu a este documento."
+  },
+  "einvoicing.received.no_answering_service": {
+    "es": "La facturación electrónica no está activa en esta instalación: no hay quien firme y envíe la respuesta.",
+    "en": "Electronic invoicing is not active in this installation: there is nothing to sign and send the answer with.",
+    "pt": "O faturamento eletrônico não está ativo nesta instalação: não há quem assine e envie a resposta."
+  },
+  "einvoicing.received.not_accepted_by_authority": {
+    "es": "La autoridad tributaria no tiene el comprobante {{document}} como válido, y solo se responde a uno que ella aceptó. No lo registres como compra: reclama uno válido al proveedor.",
+    "en": "The tax authority does not hold document {{document}} as valid, and only one it accepted is answered. Do not enter it as a purchase: ask the supplier for a valid one.",
+    "pt": "A autoridade tributária não tem o documento {{document}} como válido, e só se responde a um que ela aceitou. Não o registre como compra: peça um válido ao fornecedor."
+  },
+  "einvoicing.received.recorded_as_purchase": {
+    "es": "El comprobante {{document}} ya está registrado como compra. Anula esa factura antes de rechazarlo.",
+    "en": "Document {{document}} is already recorded as a purchase. Void that bill before rejecting it.",
+    "pt": "O documento {{document}} já está registrado como compra. Anule essa fatura antes de rejeitá-lo."
+  },
+  "einvoicing.received.type_takes_no_answer": {
+    "es": "La autoridad no recibe una respuesta comercial para un comprobante {{type}}.",
+    "en": "The authority takes no commercial answer to a {{type}} document.",
+    "pt": "A autoridade não recebe uma resposta comercial para um documento {{type}}."
   },
   "einvoicing.missing.cl.acteco": {
     "es": "el código de actividad económica (Acteco)",

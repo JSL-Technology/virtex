@@ -48,6 +48,7 @@ describe('the parties an e-CF names', () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
     new DgiiSchemaValidatorService(),
   );
 

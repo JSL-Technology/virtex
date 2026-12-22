@@ -1,3 +1,4 @@
+import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
@@ -80,6 +81,10 @@ describeWithDb('accounts payable', () => {
   let organizationId: string;
   let ledgerId: string;
   let vendorId: string;
+  /** Electronic invoicing's answers, as Purchasing reaches them: the documents the company refused. */
+  const refused = jest.fn().mockResolvedValue(false);
+  const refusals = new ReceivedDocumentAnswerRegistry();
+  refusals.registerAnswers({ refused } as never);
   /** A persona física supplier, used by the tests that are about withholding. */
   let individualVendorId: string;
   let inventory: { receiveGoods: jest.Mock; returnGoods: jest.Mock; absorbReceivedCostDifference: jest.Mock };
@@ -165,6 +170,7 @@ describeWithDb('accounts payable', () => {
       new LedgerNarrativeService(new I18nService()),
       inventory as never,
       selfIssuedBills(dataSource, afterCommit),
+      refusals,
     );
 
     debitNotes = new VendorDebitNotesService(
@@ -562,6 +568,17 @@ describeWithDb('accounts payable', () => {
       await expect(bill({ supplierFiscalNumber: 'INV 2026 0042', date: '2026-03-25' })).rejects.toMatchObject({
         messageKey: 'accounts_payable.supplier_document_already_recorded',
       });
+    });
+
+    it('does not record as a purchase a document the company told its supplier it refuses (QA-16)', async () => {
+      await dataSource.query(`UPDATE suppliers SET "taxId" = '130-86234-6' WHERE id = $1`, [vendorId]);
+      refused.mockResolvedValueOnce(true);
+      await expect(bill({ supplierFiscalNumber: 'E310000000555' })).rejects.toMatchObject({
+        messageKey: 'accounts_payable.supplier_document_refused_by_company',
+        params: { document: 'E310000000555', authority: 'DGII' },
+      });
+      expect(refused).toHaveBeenLastCalledWith(expect.anything(), organizationId, { issuerTaxId: '130862346', documentNumber: 'E310000000555' });
+      await expect(bill({ supplierFiscalNumber: 'E310000000555' })).resolves.toBeDefined();
     });
 
     it('refuses an edit that gives a bill a number another live bill already has', async () => {

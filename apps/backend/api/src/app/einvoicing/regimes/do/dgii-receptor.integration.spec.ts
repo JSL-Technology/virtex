@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
-import { createTestOrganization, describeWithDb, openTestDataSource } from '../../../common/database/testing/integration-db';
+import { createTestOrganization, describeWithDb, openTestDataSource, purgeFiscalRecords } from '../../../common/database/testing/integration-db';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import {
@@ -52,6 +52,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
   const cache = { claimOnce: async (key: string) => (claimed.has(key) ? false : (claimed.add(key), true)) };
   const authentication = new DgiiReceptorAuthService(config as never, signer, cache as never);
 
+  const announced = jest.fn();
   let dataSource: DataSource;
   let service: DgiiReceptorService;
   let organizationId: string;
@@ -71,6 +72,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       schema,
       dataSource,
       config as never,
+      { emit: announced } as never,
     );
   });
 
@@ -79,6 +81,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
   });
 
   beforeEach(async () => {
+    announced.mockReset();
     organizationId = await createTestOrganization(dataSource, 'QA-RECEPTOR');
     await dataSource.query(`UPDATE "organizations" SET "country" = 'DO', "tax_id" = $2, "timezone" = 'America/Santo_Domingo' WHERE "id" = $1`, [
       organizationId,
@@ -96,6 +99,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
   });
 
   afterEach(async () => {
+    await purgeFiscalRecords(dataSource, [['DELETE FROM fiscal_submissions WHERE organization_id = $1', [organizationId]]]);
     await dataSource.query(`DELETE FROM "organizations" WHERE "id" = $1`, [organizationId]);
   });
 
@@ -146,6 +150,14 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       payload: ecf,
       acknowledgement: ack,
     });
+  });
+
+  it('keeps the name the issuer gives itself, so a supplier not recorded yet is named (QA-16)', async () => {
+    await service.receiveEcf(
+      RECEPTOR,
+      supplierEcf(RECEPTOR, { emisor: { rnc: SUPPLIER, razonSocial: 'Ferretería Pérez & Hijos', direccion: 'Av. Churchill 1', provincia: '320000', municipio: '320100' } }),
+    );
+    expect((await rows())[0]).toMatchObject({ issuerTaxId: SUPPLIER, issuerName: 'Ferretería Pérez & Hijos' });
   });
 
   it('answers a second copy «envío duplicado» (motive 3) and keeps the first as received', async () => {
@@ -250,6 +262,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
         schema,
         dataSource,
         { ...config, get: (key: string) => (key === 'SIGNING_TRUSTED_CA_BUNDLE_DO' ? bundle : config.get(key)) } as never,
+        { emit: announced } as never,
       );
       const ack = await anchored.receiveEcf(RECEPTOR, supplierEcf());
       expect([tag(ack, 'Estado'), tag(ack, 'CodigoMotivoNoRecibido')]).toEqual(['1', '2']);
@@ -344,6 +357,62 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
         expect.objectContaining({ status: 'REJECTED', signerTaxId: '00112345673', signerVerified: false }),
         expect.objectContaining({ status: 'ACCEPTED', signerTaxId: SUPPLIER, signerVerified: true }),
       ]);
+    });
+
+    /** A till's e-CF, filed and accepted: a sale has no invoice, and its payload is what it stated. */
+    const soldAtTill = async (eNCF: string, { buyer = SUPPLIER, total = '1180.00' } = {}) => {
+      const payload =
+        `<ECF><Encabezado><IdDoc><TipoeCF>31</TipoeCF><eNCF>${eNCF}</eNCF></IdDoc><Emisor><RNCEmisor>${RECEPTOR}</RNCEmisor>` +
+        `<FechaEmision>09-11-2026</FechaEmision></Emisor><Comprador><RNCComprador>${buyer}</RNCComprador>` +
+        `<RazonSocialComprador>Colmado Pérez &amp; Hijos</RazonSocialComprador></Comprador>` +
+        `<Totales><MontoTotal>${total}</MontoTotal></Totales></Encabezado></ECF>`;
+      await dataSource.transaction(async (manager) => {
+        // The sale itself is the till's: only the filing of its document matters here.
+        await manager.query(`SET LOCAL session_replication_role = replica`);
+        await manager.query(
+          `INSERT INTO fiscal_submissions (organization_id, pos_sale_id, country_code, regime, fiscal_number, document_type, status, payload, payload_sha256, sealed_at, responded_at)
+           VALUES ($1, gen_random_uuid(), 'DO', 'DGII e-CF', $2, 'E31', 'ACCEPTED', $3, encode(sha256(convert_to($3, 'UTF8')), 'hex'), now(), now())`,
+          [organizationId, eNCF, payload],
+        );
+      });
+    };
+    const verdicts = async () => (await rows()).filter((row) => row.kind === ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL);
+
+    it('takes the verdict on an e-CF issued at a till, and tells who has to annul it (QA-16)', async () => {
+      await soldAtTill('E310000000077');
+
+      await service.receiveCommercialApproval(RECEPTOR, approval(RECEPTOR));
+      // Sent twice, it is kept once and announced once.
+      await service.receiveCommercialApproval(RECEPTOR, approval(RECEPTOR));
+
+      expect(await verdicts()).toEqual([
+        expect.objectContaining({ documentNumber: 'E310000000077', status: 'REJECTED', rejectionReason: 'Mercancía no recibida', signerVerified: true }),
+      ]);
+      expect(announced.mock.calls).toEqual([
+        [
+          'einvoicing.customer-refused-document',
+          {
+            organizationId,
+            documentNumber: 'E310000000077',
+            customerTaxId: SUPPLIER,
+            customerName: 'Colmado Pérez & Hijos',
+            reason: 'Mercancía no recibida',
+            invoiceId: null,
+          },
+        ],
+      ]);
+    });
+
+    it.each([
+      ['issued to another buyer', { buyer: '130456781' }],
+      ['of another total', { total: '2360.00' }],
+    ])('refuses a verdict on an e-CF %s: anybody with a certificate could answer for the buyer', async (_case, filed) => {
+      await soldAtTill('E310000000077', filed);
+      await expect(service.receiveCommercialApproval(RECEPTOR, approval(RECEPTOR))).rejects.toMatchObject({
+        messageKey: 'einvoicing.do.commercial_approval_does_not_match',
+      });
+      expect(await verdicts()).toEqual([]);
+      expect(announced).not.toHaveBeenCalled();
     });
 
     it('refuses a verdict whose signature does not hold', async () => {

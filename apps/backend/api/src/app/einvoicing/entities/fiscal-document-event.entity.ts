@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { FiscalSubmissionStatus, StoredFiscalNotice } from './fiscal-submission.entity';
+import { ReceivedFiscalDocument } from './received-fiscal-document.entity';
 
 /**
  * Something a taxpayer tells its authority ABOUT documents, rather than a document itself.
@@ -35,9 +36,12 @@ export enum FiscalDocumentEventKind {
   /**
    * The verdict of whoever RECEIVED a document on the document their counterparty issued.
    *
-   * In the Dominican Republic, Norma 01-2020 requires the receiver of an e-CF 31, 33, 34, 41, 44,
-   * 45 or 47 to answer within three business days; silence is treated as acceptance, but a dispute
-   * that is never registered cannot later be argued.
+   * In the Dominican Republic it is optional and has no term: the receiver must acknowledge the
+   * e-CF, and states its conformity either with this message or by reporting the purchase in its
+   * 606 (Norma General 01-2020, art. 8, párrafo I). It goes to the issuer, with a copy to the DGII
+   * (*Formato Aprobación Comercial* v1.0, §1), which takes it only for an e-CF it has accepted
+   * (*Informe Técnico e-CF*, §8). An e-CF rejected here is annulled by its issuer with a credit
+   * note (same document, §10).
    */
   COUNTERPARTY_VERDICT = 'COUNTERPARTY_VERDICT',
   /**
@@ -66,11 +70,12 @@ export enum CounterpartyVerdict {
   unique: true,
   where: `"kind" = 'COUNTERPARTY_VERDICT'`,
 })
-// The voids whose numbers are closed here and that the authority has yet to take: what the
-// reconciler declares again (R-18).
-@Index('IDX_fiscal_document_events_void_undeclared', ['organizationId'], {
-  where: `"kind" = 'NUMBER_RANGE_VOID' AND "stretch_closed_at" IS NOT NULL AND "status" IN ('PENDING', 'CONTINGENCY')`,
+// What the authority has yet to take after an outage — the voids whose numbers are closed here and
+// the answers to a received document: what the reconciler sends again (R-18, QA-16).
+@Index('IDX_fiscal_document_events_undeclared', ['organizationId'], {
+  where: `"status" IN ('PENDING', 'CONTINGENCY') AND ("stretch_closed_at" IS NOT NULL OR "received_document_id" IS NOT NULL)`,
 })
+@Index('IDX_fiscal_document_events_received_document', ['receivedDocumentId'], { where: `"received_document_id" IS NOT NULL` })
 export class FiscalDocumentEvent {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -93,7 +98,33 @@ export class FiscalDocumentEvent {
   @Column({ type: 'enum', enum: FiscalDocumentEventKind })
   kind: FiscalDocumentEventKind;
 
+  /** Who gave the verdict or closed the numbers; null where it was never recorded. */
+  @Column({
+    name: 'declared_by',
+    type: 'uuid',
+    nullable: true,
+    comment: 'Who gave the verdict or closed the numbers; null where it was never recorded.',
+  })
+  declaredBy?: string | null;
+
   // ── A counterparty's verdict ───────────────────────────────────────────────
+
+  /**
+   * The received document the verdict answers: where its issuer, number, date and total are read
+   * from. Null for a void, and for a verdict from before it was given on a received document.
+   */
+  @Column({
+    name: 'received_document_id',
+    type: 'uuid',
+    nullable: true,
+    comment:
+      'The received document a verdict answers; null for a void, and for a verdict from before it was given on a received document.',
+  })
+  receivedDocumentId?: string | null;
+
+  @ManyToOne(() => ReceivedFiscalDocument, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'received_document_id', foreignKeyConstraintName: 'FK_fiscal_document_events_received_document' })
+  receivedDocument?: ReceivedFiscalDocument | null;
 
   /** The identifier of the party that issued the document being answered, digits only. */
   @Column({ name: 'counterparty_tax_id', type: 'varchar', length: 32, nullable: true })
@@ -203,6 +234,10 @@ export class FiscalDocumentEvent {
   })
   inFlightUntil?: Date | null;
 
+  /**
+   * When it last left for the authority; null while no transmission can have reached it. With no
+   * answer recorded, the authority may hold it: a verdict is not changed then.
+   */
   @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
   sentAt?: Date | null;
 

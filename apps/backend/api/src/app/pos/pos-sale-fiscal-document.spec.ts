@@ -95,6 +95,7 @@ describe('a till sale as its e-CF', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       new DgiiSchemaValidatorService(),
     );
 
@@ -136,7 +137,7 @@ describe('a till sale as its e-CF', () => {
     } as unknown as EntityManager;
     const adapter = new DgiiRegimeAdapter(
       {} as never, {} as never, new EcfXmlBuilderService(), new EcfValidatorService(),
-      {} as never, {} as never, {} as never, {} as never, new DgiiSchemaValidatorService(),
+      {} as never, {} as never, {} as never, {} as never, {} as never, new DgiiSchemaValidatorService(),
     );
     const taxpayerSale = sale({
       fiscalNumber: 'E310000000003',
@@ -189,6 +190,7 @@ describe('a till sale as its e-CF', () => {
         {} as never,
         new EcfXmlBuilderService(),
         new EcfValidatorService(),
+        {} as never,
         {} as never,
         {} as never,
         {} as never,

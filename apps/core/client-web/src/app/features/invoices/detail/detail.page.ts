@@ -15,7 +15,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService, PaymentMethod } from '../../../core/services/invoices';
-import { CounterpartyDeliveryView, EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
+import { CounterpartyDeliveryView, CustomerAnswerView, EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthorityMessageView, authorityViewsOf, wordCitedParams } from '@virtex/shared/ui-i18n';
 import { InvoiceToolbarComponent } from '../components/invoice-toolbar/invoice-toolbar.component';
@@ -332,6 +332,7 @@ export class InvoiceDetailPage implements OnInit {
     this.submission.set(null);
     this.rejection.set(null);
     this.delivery.set(null);
+    this.customerAnswer.set(null);
     this.einvoicingService.getInvoiceStatus(this.id()).subscribe({
         // `null` means this document owes no authority anything — a market with no regime, or a
         // document that is not electronic — which the endpoint says plainly instead of with a 404.
@@ -339,6 +340,7 @@ export class InvoiceDetailPage implements OnInit {
           this.submission.set(submission);
           if (submission) this.loadRejection();
           if (submission) this.loadDelivery();
+          if (submission) this.loadCustomerAnswer();
         },
         error: () => this.submission.set(null),
     });
@@ -354,6 +356,16 @@ export class InvoiceDetailPage implements OnInit {
     this.einvoicingService.getDelivery(this.id()).subscribe({
       next: (delivery) => this.delivery.set(delivery),
       error: () => this.delivery.set(null),
+    });
+  }
+
+  /** What the buyer answered about the document (QA-16); null while it answered nothing. */
+  readonly customerAnswer = signal<CustomerAnswerView | null>(null);
+
+  loadCustomerAnswer(): void {
+    this.einvoicingService.getCustomerAnswer(this.id()).subscribe({
+      next: (answer) => this.customerAnswer.set(answer),
+      error: () => this.customerAnswer.set(null),
     });
   }
 

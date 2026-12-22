@@ -11,7 +11,8 @@ import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiReceptionResult, DgiiTransportService } from './dgii-transport.service';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
-import { DgiiDocumentEventsService } from './dgii-document-events.service';
+import { DgiiEventTransmission } from './dgii-event-transmission';
+import { DgiiRangeVoidService } from './dgii-range-void.service';
 import { EcfSignerService } from './ecf-signer.service';
 import { FiscalRangeService } from '../../services/fiscal-range.service';
 import { UnprocessableEntityError } from '../../../i18n/localized.exception';
@@ -39,7 +40,7 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
 
   let dataSource: DataSource;
   let ranges: FiscalRangeService;
-  let service: DgiiDocumentEventsService;
+  let service: DgiiRangeVoidService;
   let organizationId: string;
   const voidAtDgii = jest.fn<Promise<DgiiReceptionResult>, [string, string, string]>();
   // Where the company works: the DGII publishes the annulment of ranges everywhere but certification.
@@ -51,17 +52,22 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
     // No range here carries a secret, so the vault is never asked for anything.
     ranges = new FiscalRangeService({} as CertificateVaultService, issued);
-    service = new DgiiDocumentEventsService(
+    const transmission = new DgiiEventTransmission(
       dataSource.getRepository(FiscalDocumentEvent),
       // An active certificate of the DGII's regime: what it holds is the signer's business.
       { findOne: async () => ({ notAfter: new Date(Date.now() + 86_400_000) }) } as never,
       // By entity name: the class belongs to another module (verify:boundaries).
       dataSource.getRepository('Organization') as never,
       { load: () => ({ privateKeyPem: '', certificatePem: '' }) } as unknown as CertificateVaultService,
+      { getToken: async () => 'token' } as unknown as DgiiAuthService,
+      dataSource,
+    );
+    service = new DgiiRangeVoidService(
+      dataSource.getRepository(FiscalDocumentEvent),
+      transmission,
       // Signing is exercised where it belongs; here the message travels as built.
       { sign: (xml: string) => xml } as unknown as EcfSignerService,
       new DgiiEventXmlBuilder(),
-      { getToken: async () => 'token' } as unknown as DgiiAuthService,
       { voidSequenceRange: voidAtDgii, offers: offeredAtDgii } as unknown as DgiiTransportService,
       ranges,
       dataSource,

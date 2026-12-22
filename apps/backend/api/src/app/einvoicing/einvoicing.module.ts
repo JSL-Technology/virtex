@@ -20,12 +20,15 @@ import { DgiiTransportService } from './regimes/do/dgii-transport.service';
 import { SigningReadinessService } from './services/signing-readiness.service';
 import { SigningCertificateService } from './services/signing-certificate.service';
 import { DgiiEventXmlBuilder } from './regimes/do/dgii-event-xml.builder';
-import { DgiiDocumentEventsService } from './regimes/do/dgii-document-events.service';
+import { DgiiEventTransmission } from './regimes/do/dgii-event-transmission';
+import { DgiiRangeVoidService } from './regimes/do/dgii-range-void.service';
+import { DgiiReceivedAnswersService } from './regimes/do/dgii-received-answers.service';
 import { DgiiReceptorService } from './regimes/do/dgii-receptor.service';
 import { DgiiReceptorAuthService } from './regimes/do/dgii-receptor-auth.service';
 import { DgiiReceptorController, ReceivedFiscalDocumentsController } from './regimes/do/dgii-receptor.controller';
 import { ReceivedFiscalDocument } from './entities/received-fiscal-document.entity';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
+import { ReceivedDocumentAnswersService } from './services/received-document-answers.service';
 import { SharedModule } from '../shared/shared.module';
 import { EinvoicingController } from './einvoicing.controller';
 import { FiscalRangeService } from './services/fiscal-range.service';
@@ -63,7 +66,7 @@ import { DgiiDirectoryService } from './regimes/do/dgii-directory.service';
 import { DgiiCounterpartyClient } from './regimes/do/dgii-counterparty-client';
 import { DgiiCounterpartyDeliveryService } from './regimes/do/dgii-counterparty-delivery.service';
 import { DgiiCounterpartyDeliveryReconciler } from './regimes/do/dgii-counterparty-delivery.reconciler';
-import { DgiiRangeVoidReconciler } from './regimes/do/dgii-range-void.reconciler';
+import { DgiiDeclarationsReconciler } from './regimes/do/dgii-declarations.reconciler';
 import { DgiiServiceStatusService } from './regimes/do/dgii-service-status.service';
 import { SigningTrustStoreCheck } from './services/signing-trust-store.check';
 import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterparty-delivery.controller';
@@ -128,7 +131,10 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     SigningReadinessService,
     SigningCertificateService,
     DgiiEventXmlBuilder,
-    DgiiDocumentEventsService,
+    // What the company declares about documents: numbers never used, and its answer to a received one.
+    DgiiEventTransmission,
+    DgiiRangeVoidService,
+    DgiiReceivedAnswersService,
     DgiiReceptorService,
     DgiiReceptorAuthService,
     FiscalDocumentEventsService,
@@ -160,14 +166,15 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     SelfIssuedPurchaseDocumentsService,
     FiscalSubmissionReconciler,
     ReceivedDocumentVerificationService,
+    ReceivedDocumentAnswersService,
     FiscalContingencyService,
     // Step 3 of the emisor-receptor model: the filed e-CF goes to the buyer (audit 2026-12-12, N-01).
     DgiiDirectoryService,
     DgiiCounterpartyClient,
     DgiiCounterpartyDeliveryService,
     DgiiCounterpartyDeliveryReconciler,
-    // A void of unused numbers is closed first and declared after, until the DGII takes it (R-18).
-    DgiiRangeVoidReconciler,
+    // The declarations an outage kept from the DGII, sent again until it takes them (R-18, QA-16).
+    DgiiDeclarationsReconciler,
     // A production process does not start without the trust stores it signs against (N-05).
     SigningTrustStoreCheck,
     // The DGII's status portal, consulted before retrying where the deployment holds its key (L-11).
@@ -178,7 +185,6 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     SigningCertificateService,
     EcfXmlBuilderService,
     EcfValidatorService,
-    DgiiDocumentEventsService,
     FiscalRangeService,
     XmlSignatureService,
     RegimeTransportService,

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Not, Repository } from 'typeorm';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
@@ -10,6 +11,7 @@ import {
 } from '../../entities/received-fiscal-document.entity';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
+import { FiscalSubmission } from '../../entities/fiscal-submission.entity';
 import { certificatePolicyFor, certificateRegimeFor } from '../../contracts/certificate-policy';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { withTenant } from '../../../shared/tenancy/tenant-job';
@@ -23,7 +25,8 @@ import { ecfSchemaName, isEcfType } from './dgii-xsd';
 import { isDevLikeEnvironment } from '../../../config/environment';
 import { loadTrustAnchors } from '../../services/certificate-trust';
 import { assessSigner, certificatesOf, dominicanSigningTime, SignerVerdict } from '../../services/signer-identity';
-import { declaresDocumentType, elementTexts } from './xml-scan';
+import { CUSTOMER_REFUSED_DOCUMENT, CustomerRefusedDocumentEvent } from '../../../contracts/business-events/customer-answer.events';
+import { declaresDocumentType, elementTexts, readText } from './xml-scan';
 import type * as forge from 'node-forge';
 
 const COUNTRY = 'DO';
@@ -104,6 +107,7 @@ export class DgiiReceptorService {
     private readonly schema: DgiiSchemaValidatorService,
     private readonly dataSource: DataSource,
     private readonly config: ConfigService,
+    private readonly events: EventEmitter2,
   ) {}
 
   /** «Recepción»: keep the e-CF and answer with the signed ARECF. */
@@ -138,6 +142,7 @@ export class DgiiReceptorService {
             countryCode: COUNTRY,
             kind: ReceivedFiscalDocumentKind.FISCAL_DOCUMENT,
             issuerTaxId: issuer,
+            issuerName: readText(xml, 'RazonSocialEmisor')?.slice(0, 255) ?? null,
             buyerTaxId: RNC.test(buyer) ? buyer : null,
             documentNumber: eNcf,
             documentType: isEcfType(tipo) ? tipo : null,
@@ -197,14 +202,17 @@ export class DgiiReceptorService {
       this.logger.warn(`ACECF de ${eNcf} firmado por la persona ${signer.holderTaxId}, no por el RNC ${buyer}: se guarda sin verificar.`);
     }
 
-    await withTenant(this.dataSource, receptor.organizationId, async () => {
-      const issued = await this.invoices.findOne({
-        where: { organizationId: receptor.organizationId, fiscalNumber: eNcf },
-        select: { id: true },
-      });
+    const refused = await withTenant(this.dataSource, receptor.organizationId, async (): Promise<CustomerRefusedDocumentEvent | null> => {
+      const issued = await this.issuedDocument(receptor.organizationId, eNcf);
       if (!issued) throw new BadRequestError('einvoicing.do.commercial_approval_unknown_document', { eNcf });
+      // The buyer, the date and the total must be the ones of the e-CF filed (*Formato Aprobación
+      // Comercial* v1.0, fields 4 to 6). Without this, any taxpayer with a certificate of its own
+      // could answer for the buyer, and its verdict took the place of the buyer's (QA-16).
+      if (issued.payload && !answersDocument(xml, issued.payload)) {
+        throw new BadRequestError('einvoicing.do.commercial_approval_does_not_match', { eNcf });
+      }
       // A verdict is given once; the same message sent again is not an error.
-      if (verified && (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL, issuer, eNcf))) return;
+      if (verified && (await this.alreadyHeld(receptor.organizationId, ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL, issuer, eNcf))) return null;
       try {
         await this.received.save(
           this.received.create({
@@ -218,7 +226,7 @@ export class DgiiReceptorService {
             issueDate: isoDateOf(tagOf(xml, 'FechaEmision')),
             total: amountOf(tagOf(xml, 'MontoTotal')),
             status: estado === '1' ? ReceivedFiscalDocumentStatus.ACCEPTED : ReceivedFiscalDocumentStatus.REJECTED,
-            rejectionReason: estado === '2' ? tagOf(xml, 'DetalleMotivoRechazo') : null,
+            rejectionReason: estado === '2' ? readText(xml, 'DetalleMotivoRechazo') : null,
             payload: xml,
             signerTaxId: signer.holderTaxId,
             signerVerified: verified,
@@ -226,8 +234,36 @@ export class DgiiReceptorService {
         );
       } catch (error) {
         if ((error as { code?: string })?.code !== '23505') throw error;
+        return null;
       }
+      if (estado !== '2' || !verified) return null;
+      return {
+        organizationId: receptor.organizationId,
+        documentNumber: eNcf,
+        customerTaxId: buyer,
+        customerName: issued.payload ? readText(issued.payload, 'RazonSocialComprador') : null,
+        reason: readText(xml, 'DetalleMotivoRechazo'),
+        invoiceId: issued.invoiceId,
+      };
     });
+    // A refused e-CF stands until its issuer annuls it with a credit note: somebody has to know.
+    if (refused) this.events.emit(CUSTOMER_REFUSED_DOCUMENT, refused);
+  }
+
+  /**
+   * The e-CF this company issued under that number, as it was filed: an invoice's, or a till's, whose
+   * customers used to be answered that it did not exist. An invoice whose document was not filed from
+   * here has no payload to compare with.
+   */
+  private async issuedDocument(organizationId: string, eNcf: string): Promise<{ invoiceId: string | null; payload: string | null } | null> {
+    const filed = await this.dataSource.getRepository(FiscalSubmission).findOne({
+      where: { organizationId, fiscalNumber: eNcf },
+      select: { id: true, invoiceId: true, payload: true },
+      order: { createdAt: 'DESC' },
+    });
+    if (filed) return { invoiceId: filed.invoiceId ?? null, payload: filed.payload ?? null };
+    const invoice = await this.invoices.findOne({ where: { organizationId, fiscalNumber: eNcf }, select: { id: true } });
+    return invoice ? { invoiceId: invoice.id, payload: null } : null;
   }
 
   /**
@@ -423,6 +459,16 @@ export class DgiiReceptorService {
     if (motive) this.logger.log(`e-CF ${eNcf} de ${issuer}: no recibido (motivo ${motive}).`);
     return this.signer.sign(xml, await receptor.certificate(), 'ARECF');
   }
+}
+
+/** Whether a verdict states the buyer, the date and the total of the e-CF it answers, as it was filed. */
+function answersDocument(verdict: string, filed: string): boolean {
+  const total = (xml: string) => Number(tagOf(xml, 'MontoTotal') ?? NaN);
+  return (
+    digitsOf(tagOf(verdict, 'RNCComprador')) === digitsOf(tagOf(filed, 'RNCComprador')) &&
+    isoDateOf(tagOf(verdict, 'FechaEmision')) === isoDateOf(tagOf(filed, 'FechaEmision')) &&
+    Math.abs(total(verdict) - total(filed)) < 0.005
+  );
 }
 
 function tagOf(xml: string, name: string): string | null {
