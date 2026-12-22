@@ -1414,6 +1414,11 @@
     "en": "The authority has already given its verdict ({{status}}); it cannot be resent.",
     "pt": "A autoridade já deu o seu veredicto ({{status}}); não pode ser reenviado."
   },
+  "einvoicing.sealed_document_not_restorable": {
+    "es": "La facturación electrónica de {{country}} no puede enviar un comprobante firmado en la caja.",
+    "en": "Electronic invoicing for {{country}} cannot send a document signed at the till.",
+    "pt": "O faturamento eletrônico de {{country}} não pode enviar um comprovante assinado no caixa."
+  },
   "einvoicing.submission_not_found": {
     "es": "No se encontró el envío del documento electrónico.",
     "en": "The electronic document's submission was not found.",
@@ -1558,6 +1563,21 @@
     "es": "El envío a la DGII no terminó con una respuesta (tiempo agotado, conexión interrumpida o error del servidor) y pudo haberle llegado. No se reenvía a ciegas: primero se consultará qué tiene la DGII.",
     "en": "The send to the DGII did not end with an answer (timeout, dropped connection or server error) and may have reached it. It is not resent blind: the DGII will first be asked what it holds.",
     "pt": "O envio à DGII não terminou com uma resposta (tempo esgotado, conexão interrompida ou erro do servidor) e pode tê-la alcançado. Ele não é reenviado às cegas: primeiro será consultado o que a DGII tem."
+  },
+  "einvoicing.do.offline_document_certificate_differs": {
+    "es": "El comprobante {{document}} no está firmado con el certificado que se entregó a la caja. No se registró ni se envió: revísalo con quien administra los comprobantes fiscales.",
+    "en": "Document {{document}} is not signed with the certificate that was given to the till. It was neither recorded nor sent: review it with whoever manages your fiscal documents.",
+    "pt": "O comprovante {{document}} não está assinado com o certificado entregue ao caixa. Não foi registrado nem enviado: revise com quem administra os comprovantes fiscais."
+  },
+  "einvoicing.do.offline_document_differs": {
+    "es": "El comprobante {{document}} que firmó la caja no dice lo mismo que la venta. No se registró ni se envió: revísalo con quien administra los comprobantes fiscales.",
+    "en": "Document {{document}}, signed at the till, does not say the same as the sale. It was neither recorded nor sent: review it with whoever manages your fiscal documents.",
+    "pt": "O comprovante {{document}} assinado no caixa não diz o mesmo que a venda. Não foi registrado nem enviado: revise com quem administra os comprovantes fiscais."
+  },
+  "einvoicing.do.offline_document_signature_invalid": {
+    "es": "La firma del comprobante {{document}} no es válida. No se registró ni se envió: revísalo con quien administra los comprobantes fiscales.",
+    "en": "The signature of document {{document}} is not valid. It was neither recorded nor sent: review it with whoever manages your fiscal documents.",
+    "pt": "A assinatura do comprovante {{document}} não é válida. Não foi registrado nem enviado: revise com quem administra os comprovantes fiscais."
   },
   "einvoicing.do.tracking_id_not_found": {
     "es": "La DGII no reconoce el Track ID de este documento. No se toma como rechazo: revísalo y registra el Track ID correcto, o autoriza el reenvío.",

@@ -21,6 +21,7 @@ import { OpenShiftDto } from './dto/open-shift.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
 import { ProcessSaleDto, ReserveOfflineNumbersDto } from './dto/process-sale.dto';
 import { ReleaseOfflineNumbersDto } from './dto/offline-signing.dto';
+import { PosOfflineDocumentsService } from './pos-offline-documents.service';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import { VoidSaleDto } from './dto/void-sale.dto';
 import { ReturnSaleDto } from './dto/return-sale.dto';
@@ -42,6 +43,7 @@ export class PosController {
     private readonly pos: PosService,
     private readonly returns: PosReturnsService,
     private readonly offlineNumbers: PosOfflineNumbersService,
+    private readonly offlineDocuments: PosOfflineDocumentsService,
     private readonly rejections: PosRejectionService,
   ) {}
 
@@ -121,6 +123,16 @@ export class PosController {
   @HasPermission(PERMISSIONS.POS_OPERATE)
   releaseOfflineNumbers(@Body() dto: ReleaseOfflineNumbersDto, @CurrentUser() user: AuthenticatedUser) {
     return this.offlineNumbers.release(user.organizationId, dto.terminalId, dto.fiscalNumbers);
+  }
+
+  /**
+   * The purchases of this terminal recorded twice: rung offline after the online request had been
+   * carried out. The customer has the offline sale's comprobante; the other sale has to be credited.
+   */
+  @Get('offline-duplicates')
+  @HasPermission(PERMISSIONS.POS_OPERATE)
+  offlineDuplicates(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.offlineDocuments.duplicates(user.organizationId, terminalId ?? 'main');
   }
 
   /**

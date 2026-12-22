@@ -117,6 +117,7 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
       signing,
       contingencies,
       offline,
+      {} as never,
       rejections,
     );
     returns = new PosReturnsService(ds, stock, ledger, numbering, submissions, signing, contingencies);

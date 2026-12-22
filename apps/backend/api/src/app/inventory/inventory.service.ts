@@ -42,6 +42,8 @@ export interface StockMovementContext {
   reference: string;
   sourceType: string;
   sourceId: string | null;
+  /** See `StockMove.alreadyLeft`. */
+  alreadyLeft?: boolean;
 }
 
 /** At most this many attributes on a product, each key and value bounded. */
@@ -384,6 +386,7 @@ export class InventoryService implements GoodsReceiptPort {
       reference: movement.reference,
       sourceType: movement.sourceType,
       sourceId: movement.sourceId,
+      alreadyLeft: movement.alreadyLeft,
     });
     return { unitCost: Number(product.cost) };
   }

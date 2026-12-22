@@ -31,14 +31,18 @@ export interface SellableProduct {
 /**
  * The product, if the tenant sells it right now; `null` if it does not exist in the tenant's
  * catalogue or is inactive. Read through the caller's manager so it joins the sale's transaction.
+ *
+ * @param options.alreadySold a sale that happened before this was asked — a till without connection
+ *   rang it — takes a product withdrawn from the catalogue in the meantime.
  */
 export async function findSellableProduct(
   manager: EntityManager,
   organizationId: string,
   productId: string,
+  options: { alreadySold?: boolean } = {},
 ): Promise<SellableProduct | null> {
   const product = await manager.findOne(Product, { where: { id: productId, organizationId } });
-  if (!product || product.status !== ProductStatus.ACTIVE) return null;
+  if (!product || (product.status !== ProductStatus.ACTIVE && !options.alreadySold)) return null;
   return {
     id: product.id,
     name: product.name,

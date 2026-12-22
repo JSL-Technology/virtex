@@ -47,8 +47,9 @@ export interface AuthorityStatusView {
     /** Hours the market gives to send them once the connection is back; null where it states none. */
     termHours: number | null;
     /**
-     * The last moment to send them: the market's term from when the authority answered again. Null
-     * while it does not — the term has not started — and where nothing is owed.
+     * The last moment to send them: the market's term from when the connection was back — the
+     * authority's, or that of the till that issued the document cut off from here. Null while the
+     * authority does not answer — the term has not started — and where nothing is owed.
      */
     deadline: Date | null;
     overdue: boolean;
@@ -92,13 +93,12 @@ export class AuthorityStatusService {
       this.submissions.authorityAvailability(organizationId, country),
     ]);
     const termHours = knownMarket(country)?.documents.contingency?.offlineTransmissionHours ?? null;
-    const recovered = reachability.unreachableSince === null ? reachability.recoveredAt : null;
-    const deadline =
-      documents.owedFromOutage > 0 && termHours !== null && recovered ? new Date(recovered.getTime() + termHours * HOUR_MS) : null;
+    const { connectionRestoredAt, ...owed } = documents;
+    const deadline = termHours !== null && connectionRestoredAt ? new Date(connectionRestoredAt.getTime() + termHours * HOUR_MS) : null;
     return {
       authority: fiscalAuthorityOf(country),
       exchange: { ...reachability, announcedAvailable },
-      documents: { ...documents, termHours, deadline, overdue: deadline !== null && Date.now() > deadline.getTime(), oldest },
+      documents: { ...owed, termHours, deadline, overdue: deadline !== null && Date.now() > deadline.getTime(), oldest },
       declarations,
     };
   }
@@ -112,14 +112,29 @@ export class AuthorityStatusService {
     return { unreachableSince: dateOf(row?.since), unreachableAt: dateOf(row?.latest), recoveredAt: dateOf(row?.recovered) };
   }
 
+  /**
+   * The term of each document owed runs from when ITS connection came back: the authority's, for one
+   * issued while it did not answer; the till's, for one signed at a till cut off from here (R-05),
+   * which was issued before this server received it. The deadline shown is the first of them.
+   */
   private async documents(organizationId: string, country: string) {
-    const [row]: Array<{ waiting: number; owed: number; oldest: Date | null; awaiting: number; review: number }> = await this.dataSource.query(
+    const [row]: Array<{
+      waiting: number;
+      owed: number;
+      oldest: Date | null;
+      restored: Date | null;
+      awaiting: number;
+      review: number;
+    }> = await this.dataSource.query(
       `SELECT count(*) FILTER (WHERE ${WAITING})::int AS waiting,
               count(*) FILTER (WHERE ${owedFromOutageSql('s')})::int AS owed,
               min(s.contingency_since) FILTER (WHERE ${owedFromOutageSql('s')}) AS oldest,
+              min(GREATEST(r.recovered_at, CASE WHEN s.contingency_since < s.created_at THEN s.created_at END))
+                FILTER (WHERE ${owedFromOutageSql('s')} AND r.unreachable_since IS NULL) AS restored,
               count(*) FILTER (WHERE s.status IN ('SENT', 'UNKNOWN') AND s.review_required_at IS NULL)::int AS awaiting,
               count(*) FILTER (WHERE s.review_required_at IS NOT NULL)::int AS review
          FROM fiscal_submissions s
+         LEFT JOIN fiscal_authority_reachability r ON r.organization_id = s.organization_id AND r.country_code = s.country_code
         WHERE s.organization_id = $1 AND s.country_code = $2 AND ${OPEN}`,
       [organizationId, country],
     );
@@ -127,6 +142,7 @@ export class AuthorityStatusService {
       waiting: row.waiting,
       owedFromOutage: row.owed,
       oldestOwedSince: dateOf(row.oldest),
+      connectionRestoredAt: dateOf(row.restored),
       awaitingVerdict: row.awaiting,
       needsReview: row.review,
     };

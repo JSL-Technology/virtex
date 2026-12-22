@@ -14,7 +14,7 @@ import {
   FiscalCredentialsRefusedError,
   FiscalDocumentRefusedError,
 } from '../regimes/fiscal-regime.types';
-import { NotFoundError, ConflictError, BadRequestError, UnprocessableEntityError, isLocalizedError } from '../../i18n/localized.exception';
+import { NotFoundError, ConflictError, BadRequestError, InternalServerError, UnprocessableEntityError, isLocalizedError } from '../../i18n/localized.exception';
 import { HttpException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { FiscalAttemptKind, FiscalDelivery, FiscalSubmissionAttempt } from '../entities/fiscal-submission-attempt.entity';
@@ -302,6 +302,38 @@ export class FiscalSubmissionService {
        VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')
        ON CONFLICT (pos_sale_id) DO NOTHING`,
       [sale.organizationId, sale.id, adapter.countryCode, adapter.regime, sale.fiscalNumber ?? null, sale.fiscalDocumentType ?? null],
+    );
+  }
+
+  /**
+   * Record that a sale's document, signed by its till while it had no connection, is owed to the
+   * authority (R-05). It arrives sealed: the outbox restores that seal and sends the very document
+   * the customer has. Owed since it was issued, so it goes out in its place among what an outage left
+   * behind (R-09), and prints the contingency's legend until the authority has it.
+   */
+  async registerSealedPosSale(sale: PosSale, countryCode: string, sealed: SealedFiscalDocument, manager: EntityManager): Promise<void> {
+    const adapter = this.registry.forCountry(countryCode);
+    // Sealed again, it would no longer be the document handed over.
+    if (!adapter?.restoreSealed) throw new InternalServerError('einvoicing.sealed_document_not_restorable', { country: countryCode });
+    await manager.query(
+      `INSERT INTO fiscal_submissions
+         (organization_id, pos_sale_id, country_code, regime, fiscal_number, document_type, status,
+          contingency_since, payload, document_key, verification_url, signature_time, sealed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 'CONTINGENCY', $7, $8, $9, $10, $11, $7)
+       ON CONFLICT (pos_sale_id) DO NOTHING`,
+      [
+        sale.organizationId,
+        sale.id,
+        adapter.countryCode,
+        adapter.regime,
+        sale.fiscalNumber ?? null,
+        sale.fiscalDocumentType ?? null,
+        sale.createdAt,
+        sealed.payload,
+        sealed.documentKey,
+        sealed.verificationUrl ?? null,
+        sealed.signedAt ?? null,
+      ],
     );
   }
 

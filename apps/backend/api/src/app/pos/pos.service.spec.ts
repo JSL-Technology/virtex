@@ -63,11 +63,20 @@ describe('PosService', () => {
     };
     const salesRepo: any = { find: jest.fn(), findOne: jest.fn(async () => overrides.received ?? null), create: jest.fn(), save: jest.fn() };
     const inventory: any = overrides.inventory ?? { decreaseStock: jest.fn().mockResolvedValue({ unitCost: 4 }) };
+    let openedInTime = true;
     const lockedQuery: any = {
       where: jest.fn().mockReturnThis(),
-      andWhere: jest.fn().mockReturnThis(),
+      andWhere: jest.fn((_condition: string, parameters?: { latest?: Date }) => {
+        // The shift a terminal was on at a moment: none that opened after it.
+        if (parameters?.latest) openedInTime = new Date(shift?.openedAt ?? 0) <= parameters.latest;
+        return lockedQuery;
+      }),
+      orderBy: jest.fn().mockReturnThis(),
+      addOrderBy: jest.fn().mockReturnThis(),
+      setParameter: jest.fn().mockReturnThis(),
       setLock: jest.fn().mockReturnThis(),
-      getOne: jest.fn(async () => shift),
+      limit: jest.fn().mockReturnThis(),
+      getOne: jest.fn(async () => (openedInTime ? shift : null)),
     };
     const manager: any = {
       create: jest.fn((_e, v) => ({ id: 'sale-1', ...v })),
@@ -98,7 +107,7 @@ describe('PosService', () => {
       paperIssuing: jest.fn(async () => ({ declarationRequired: false, covered: true })),
       assertPaperAllowed: jest.fn(async () => undefined),
     };
-    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never);
+    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never, {} as never);
     return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting, submissions, signing, contingencies };
   };
 
@@ -219,7 +228,7 @@ describe('PosService', () => {
       expect(sale.offlineSyncedAt).toBeInstanceOf(Date);
       // The contingency that must cover the pre-printed receipt is the one in force when it was printed.
       expect(contingencies.assertPaperAllowed).toHaveBeenCalledWith('org-1', 'B02', null, RUNG_AT, expect.objectContaining({ query: expect.any(Function) }));
-      expect(held.claim).toHaveBeenCalledWith(expect.anything(), 'org-1', 'main', 'B0200000051', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+      expect(held.claim).toHaveBeenCalledWith(expect.anything(), 'org-1', 'main', 'B0200000051', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), null);
       expect(held.markSpent).toHaveBeenCalledWith(expect.anything(), reservedRow, sale.id);
       expect(posting.post.mock.calls[0][3]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     });
@@ -801,7 +810,7 @@ describe('PosService — reports and voids', () => {
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
     const submissions: any = { handles: jest.fn(() => true) };
-    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never);
+    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never, {} as never);
     return { service, inventory, manager, posting };
   };
 

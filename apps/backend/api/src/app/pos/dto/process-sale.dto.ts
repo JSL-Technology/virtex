@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDate,
   IsIn,
   IsNumber,
@@ -39,6 +40,18 @@ export class PosSaleItemDto {
   @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
   @Max(100_000, { message: 'validation.constraints.max|{"max":100000}' })
   quantity: number;
+
+  /** The rate the till taxed it at, as a fraction. Read only of a sale rung offline: it was charged. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  taxRate?: number;
+
+  /** Whether the till's document states it as a service. Read only of a sale whose document it signed. */
+  @IsOptional()
+  @IsBoolean()
+  isService?: boolean;
 }
 
 /** One tender: how part (or all) of the sale was paid. */
@@ -56,6 +69,22 @@ export class PosPaymentDto {
   reference?: string;
 }
 
+/** The electronic document a till signed for a sale, as the customer has it (R-05). */
+export class TillSignedDocumentDto {
+  /** The authorisation it was signed under: the kit's `leaseId`. */
+  @IsUUID('all', { message: 'validation.constraints.is_uuid' })
+  leaseId: string;
+
+  /** The sale's id, chosen by the till because the document carries a number made from it. */
+  @IsUUID('4', { message: 'validation.constraints.is_uuid' })
+  saleId: string;
+
+  /** The signed document, untouched. Five hundred lines take under half of this. */
+  @IsString()
+  @MaxLength(512_000, { message: 'validation.constraints.max_length|{"max":512000}' })
+  payload: string;
+}
+
 /**
  * A sale the till rang while it could not reach the server, as it hands it over once it can: the
  * comprobante it printed (one the server reserved for this terminal) and when it was rung.
@@ -68,6 +97,22 @@ export class OfflineSaleDto {
   @Type(() => Date)
   @IsDate()
   issuedAt: Date;
+
+  /** Present when the comprobante is electronic: the till signed it, and this is it. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TillSignedDocumentDto)
+  document?: TillSignedDocumentDto;
+
+  /**
+   * The key of the online request this sale stood in for, when the till had sent one before finding
+   * itself without connection. That request may have been carried out all the same, or still be on
+   * its way: this is what keeps the purchase from being recorded twice, or tells that it was.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
+  attemptKey?: string;
 }
 
 export class ProcessSaleDto {

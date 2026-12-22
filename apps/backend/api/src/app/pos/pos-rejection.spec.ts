@@ -103,7 +103,7 @@ function voidHarness(options: {
   const posting: any = { reverse: jest.fn().mockResolvedValue(undefined) };
   const submissions: any = { handles: jest.fn(() => true) };
   const rejections = options.rejections ?? rejectionsDouble({ cause: options.cause, submission: options.submission ?? {} });
-  const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never, rejections as never);
+  const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never, {} as never, rejections as never);
   return { service, inventory, posting, rejections, manager };
 }
 

@@ -35,6 +35,12 @@ export interface StockMove {
    * kardex and the journal entry show the same figure.
    */
   value?: number;
+  /**
+   * The goods left before this was recorded: a sale a till rang without connection. The shelf had
+   * them, whatever the books said, so the movement is written and the balance may end below zero —
+   * which is what says the books were wrong and a count is due — instead of the sale being refused.
+   */
+  alreadyLeft?: boolean;
 }
 
 /** Where a document's stock moves, as far as the document knows. */
@@ -58,7 +64,7 @@ export interface StockPlace {
  *   1. locks the product, then the product's row for that warehouse (always in that order, so two
  *      movements of the same product cannot deadlock);
  *   2. refuses to take out more than the warehouse holds — per warehouse, not per company: twelve
- *      units in Santiago do not let Santo Domingo sell one;
+ *      units in Santiago do not let Santo Domingo sell one — unless they already left (`alreadyLeft`);
  *   3. writes the warehouse balance, the company total on the product, and the ledger line.
  *
  * The three therefore agree by construction: the warehouse balances add up to `products.stock`,
@@ -82,7 +88,7 @@ export class StockLedgerService {
     const level = await this.lockLevel(manager, organizationId, product.id, move.warehouseId);
     const before = Number(level.quantityOnHand);
     const after = roundQuantity(before + quantity);
-    if (quantity < 0 && after < -QUANTITY_EPSILON) {
+    if (quantity < 0 && after < -QUANTITY_EPSILON && !move.alreadyLeft) {
       const warehouse = await manager.findOne(Warehouse, { where: { id: move.warehouseId, organizationId } });
       throw new BadRequestError('inventory.not_enough_stock_in_warehouse', {
         name: product.name,

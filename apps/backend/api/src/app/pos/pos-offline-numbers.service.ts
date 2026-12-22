@@ -255,6 +255,7 @@ export class PosOfflineNumbersService {
     terminalId: string,
     fiscalNumber: string,
     issuedOn: string,
+    deviceId: string | null = null,
   ): Promise<PosOfflineNumber> {
     const row = await manager
       .createQueryBuilder(PosOfflineNumber, 'number')
@@ -262,7 +263,9 @@ export class PosOfflineNumbersService {
       .andWhere('number.fiscalNumber = :fiscalNumber', { fiscalNumber })
       .setLock('pessimistic_write')
       .getOne();
-    if (!row || row.terminalId !== terminalId) {
+    // An electronic number is good only on a document of the device that holds it, and a pre-printed
+    // one on none that was signed.
+    if (!row || row.terminalId !== terminalId || (row.deviceId ?? null) !== deviceId) {
       throw new BadRequestError('pos.offline_number_not_reserved', { fiscalNumber });
     }
     if (row.posSaleId) throw new ConflictError('pos.offline_number_used', { fiscalNumber });

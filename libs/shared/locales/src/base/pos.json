@@ -554,6 +554,26 @@
     "en": "That device can still issue with the numbers it holds: revoke it and wait for its offline authorisation to end.",
     "pt": "Esse equipamento ainda pode emitir com os números que tem: revogue-o e espere que termine sua autorização sem conexão."
   },
+  "pos.offline_document.authorization_unknown": {
+    "es": "El comprobante de esta venta se firmó con una autorización que tu empresa no dio a esta caja. Revísala con quien administra los comprobantes fiscales.",
+    "en": "The document of this sale was signed under an authorisation your company did not give this till. Review it with whoever manages your fiscal documents.",
+    "pt": "O comprovante desta venda foi assinado com uma autorização que sua empresa não deu a este caixa. Revise com quem administra os comprovantes fiscais."
+  },
+  "pos.offline_document.outside_authorization": {
+    "es": "El comprobante de esta venta se firmó fuera del plazo de la autorización de la caja. Comprueba la fecha y la hora del equipo y revísalo con tu contador.",
+    "en": "The document of this sale was signed outside the period of the till's authorisation. Check the device's date and time and review it with your accountant.",
+    "pt": "O comprovante desta venda foi assinado fora do prazo da autorização do caixa. Verifique a data e a hora do equipamento e revise com seu contador."
+  },
+  "pos.offline_document.sale_already_recorded": {
+    "es": "Ya hay otra venta registrada con el identificador de esta. Revísala con quien da soporte a tu caja.",
+    "en": "Another sale is already recorded under this one's identifier. Review it with whoever supports your till.",
+    "pt": "Já existe outra venda registrada com o identificador desta. Revise com quem dá suporte ao seu caixa."
+  },
+  "pos.sale_rung_offline": {
+    "es": "Esta venta ya se cobró sin conexión, con el comprobante {{fiscalNumber}}. No se registró otra vez.",
+    "en": "This sale was already rung without a connection, on receipt {{fiscalNumber}}. It was not recorded again.",
+    "pt": "Esta venda já foi cobrada sem conexão, com o comprovante {{fiscalNumber}}. Não foi registrada de novo."
+  },
   "pos.offline_sale.contingency_not_declared": {
     "es": "Sin conexión y sin contingencia declarada no se puede cobrar: el comprobante en papel no tendría validez. Registra la referencia de la contingencia para seguir vendiendo.",
     "en": "Offline and with no declared contingency you cannot charge: the paper receipt would not be valid. Record the contingency reference to keep selling.",

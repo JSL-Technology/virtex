@@ -64,6 +64,7 @@ describeWithDb('a till authorised to sign without the server (R-05)', () => {
       { endpointsFor: async () => ({ timbre: 'https://timbre.test/ecf', timbreConsumo: 'https://timbre.test/fc' }) } as never,
       new EcfValidatorService(),
       new DgiiSchemaValidatorService(),
+      new EcfSignerService(),
     );
     const adapter = { offlineIssuing: issuing, loadCertificate: async () => certificate };
     const regimes = { forCountry: (country: string | null) => ((country ?? '').toUpperCase() === 'DO' ? adapter : null) };
@@ -283,10 +284,10 @@ describeWithDb('a till authorised to sign without the server (R-05)', () => {
     // The lost till turned up with a sale: its number is taken back, unless the DGII was told it is void.
     const [found, voided] = held.map(({ fiscalNumber }) => fiscalNumber);
     const today = new Date().toISOString().slice(0, 10);
-    const claimed = await ds.transaction((manager) => offline.claim(manager, organizationId, TILL, found, today));
+    const claimed = await ds.transaction((manager) => offline.claim(manager, organizationId, TILL, found, today, lost.id));
     expect(claimed.retiredAt).toBeNull();
     await ds.query(`UPDATE fiscal_reusable_numbers SET voided_at = now() WHERE organization_id = $1 AND fiscal_number = $2`, [organizationId, voided]);
-    await expect(ds.transaction((manager) => offline.claim(manager, organizationId, TILL, voided, today))).rejects.toMatchObject({ messageKey: 'pos.offline_number_voided' });
+    await expect(ds.transaction((manager) => offline.claim(manager, organizationId, TILL, voided, today, lost.id))).rejects.toMatchObject({ messageKey: 'pos.offline_number_voided' });
   });
 
   it('stops at once when the company turns it off or revokes the device', async () => {

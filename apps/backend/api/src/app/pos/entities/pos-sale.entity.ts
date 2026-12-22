@@ -11,6 +11,7 @@ import {
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
+import { PosSigningLease } from './pos-signing-lease.entity';
 
 export enum PosSaleStatus {
   PAID = 'PAID',
@@ -58,6 +59,8 @@ export interface PosPayment {
 @Index('IDX_pos_sales_org_created', ['organizationId', 'createdAt'])
 @Index('UQ_pos_sales_org_idempotency_key', ['organizationId', 'idempotencyKey'], { unique: true, where: '"idempotency_key" IS NOT NULL' })
 @Index('IDX_pos_sales_org_shift', ['organizationId', 'shiftId'])
+@Index('IDX_pos_sales_offline_lease', ['offlineLeaseId'], { where: '"offline_lease_id" IS NOT NULL' })
+@Index('IDX_pos_sales_offline_attempt', ['organizationId', 'offlineAttemptKey'], { where: '"offline_attempt_key" IS NOT NULL' })
 // A comprobante is issued once per company, whichever document carries it (PosSaleAccounting).
 // The receipts already drawn from a range, for registering a new range that must not overlap them.
 @Index('IDX_pos_sales_fiscal_sequence', ['organizationId', 'fiscalDocumentType', 'fiscalSeries', 'fiscalSequence'], {
@@ -224,6 +227,22 @@ export class PosSale {
    */
   @Column({ name: 'offline_synced_at', type: 'timestamptz', nullable: true })
   offlineSyncedAt?: Date | null;
+
+  /** The authorisation its till signed its electronic document under (R-05); null for every other sale. */
+  @Column({ name: 'offline_lease_id', type: 'uuid', nullable: true })
+  offlineLeaseId?: string | null;
+
+  /** RESTRICT: the lease is part of the evidence of a document the customer holds. */
+  @ManyToOne(() => PosSigningLease, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'offline_lease_id', foreignKeyConstraintName: 'FK_pos_sales_offline_lease' })
+  offlineLease?: PosSigningLease | null;
+
+  /**
+   * The key of the online request this offline sale stood in for, if the till had sent one. A sale
+   * recorded under it (`idempotencyKey`) is the same purchase twice; one that arrives later is refused.
+   */
+  @Column({ name: 'offline_attempt_key', type: 'varchar', length: 255, nullable: true })
+  offlineAttemptKey?: string | null;
 
   /**
    * The till's `Idempotency-Key` for the request that rang it, written in the sale's own

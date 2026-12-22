@@ -558,9 +558,10 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     const owe = async (fiscalNumber: string, status: string, contingencySince: Date | null, extra = '') => {
       const invoiceId = await paperInvoice(fiscalNumber, yesterday());
       await ds.query(
-        `INSERT INTO fiscal_submissions (organization_id, invoice_id, country_code, regime, fiscal_number, document_type, status, contingency_since${extra ? ', review_required_at' : ''})
-         VALUES ($1, $2, 'DO', 'DGII e-CF', $3, 'E31', $4, $5${extra ? ', now()' : ''})`,
-        [organizationId, invoiceId, fiscalNumber, status, contingencySince],
+        `INSERT INTO fiscal_submissions (organization_id, invoice_id, country_code, regime, fiscal_number, document_type, status, contingency_since, created_at${extra ? ', review_required_at' : ''})
+         VALUES ($1, $2, 'DO', 'DGII e-CF', $3, 'E31', $4, $5, $6${extra ? ', now()' : ''})`,
+        // Registered here, then found that the authority did not answer: never the other way round.
+        [organizationId, invoiceId, fiscalNumber, status, contingencySince, contingencySince ?? new Date()],
       );
     };
 

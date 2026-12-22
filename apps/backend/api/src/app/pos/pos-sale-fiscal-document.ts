@@ -1,4 +1,5 @@
-import { roundAmount, sumAmounts } from '../common/money';
+import { netTenders } from '@virtex/shared/money';
+import { internalNumberOf } from '@virtex/shared/offline-signing';
 import { Invoice, InvoiceStatus, InvoiceType, PaymentMethod } from '../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../invoices/entities/invoice-line-item.entity';
 import { fiscalDate } from '../shared/fiscal-clock';
@@ -29,13 +30,7 @@ export function tenderBreakdown(
           : 'other';
     return { [key]: Number(sale.total) };
   }
-  const out: Partial<Record<TenderMethod, number>> = {};
-  for (const payment of payments) {
-    out[payment.method] = sumAmounts([out[payment.method] ?? 0, Number(payment.amount)]);
-  }
-  // The change came out of the cash.
-  if (Number(sale.changeDue) > 0) out.cash = roundAmount((out.cash ?? 0) - Number(sale.changeDue));
-  return out;
+  return Object.fromEntries(netTenders(payments, Number(sale.changeDue)).map(({ method, amount }) => [method, amount]));
 }
 
 /** A tender as the invoice's payment methods name it, for the authority's payment-form codes. */
@@ -49,7 +44,6 @@ const PAYMENT_METHOD_OF: Readonly<Record<TenderMethod, PaymentMethod>> = {
 /** How a till sale was settled, by method, net of change: the e-CF's `TablaFormasPago`. */
 export function settlementOf(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 'total' | 'changeDue'>): Array<{ method: PaymentMethod; amount: number }> {
   return Object.entries(tenderBreakdown(sale))
-    .filter(([, amount]) => (amount ?? 0) > 0)
     .map(([method, amount]) => ({ method: PAYMENT_METHOD_OF[method as TenderMethod], amount: amount as number }));
 }
 
@@ -82,7 +76,7 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
     // A till sale is always paid for: the till has no delivery free of charge (F-07).
     consideration: 'ONEROUS',
     // The e-CF's NumeroFacturaInterna: alphanumeric, at most 20 characters.
-    invoiceNumber: sale.id.replace(/-/g, '').slice(0, 20).toUpperCase(),
+    invoiceNumber: internalNumberOf(sale.id),
     fiscalNumber: sale.fiscalNumber,
     fiscalDocumentType: sale.fiscalDocumentType,
     fiscalSequence: sale.fiscalSequence,
@@ -156,7 +150,7 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
     status: InvoiceStatus.CREDIT_NOTE,
     // The return of a till sale, which was paid for (F-07).
     consideration: 'ONEROUS',
-    invoiceNumber: saleReturn.id.replace(/-/g, '').slice(0, 20).toUpperCase(),
+    invoiceNumber: internalNumberOf(saleReturn.id),
     fiscalNumber: saleReturn.fiscalNumber,
     fiscalDocumentType: saleReturn.fiscalDocumentType,
     fiscalSequence: saleReturn.fiscalSequence,

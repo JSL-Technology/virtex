@@ -12,8 +12,8 @@ import { EntityManager } from 'typeorm';
 import { BadRequestError, UnprocessableEntityError } from '../../i18n/localized.exception';
 import { fiscalAuthorityOf } from '../../markets';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
-import { FiscalDocumentRefusedError, FiscalRegimeContext } from '../regimes/fiscal-regime.types';
-import type { OfflineIssuingDescription } from '../regimes/offline-issuing.port';
+import { FiscalDocumentRefusedError, FiscalRegimeContext, SealedFiscalDocument } from '../regimes/fiscal-regime.types';
+import type { OfflineIssuingDescription, TillSignedDocument } from '../regimes/offline-issuing.port';
 import { SigningReadinessService } from './signing-readiness.service';
 
 /** Who a kit is for. The public key is the one the company authorised, never one sent with the request. */
@@ -95,6 +95,16 @@ export class OfflineSigningKitService {
         fields: error.issues.map((issue) => issue.field),
       });
     }
+  }
+
+  /**
+   * A document a till signed with one of these kits, proved to be the one its sale makes; what the
+   * outbox then sends, untouched (`OfflineIssuingPort.accept`).
+   */
+  accept(countryCode: string, document: TillSignedDocument): { sealed: SealedFiscalDocument; fiscalAttributes: Record<string, string> } {
+    const port = this.regimes.forCountry(countryCode)?.offlineIssuing;
+    if (!port) throw new BadRequestError('pos.offline_signing.not_in_market', { authority: fiscalAuthorityOf(countryCode) });
+    return port.accept(document);
   }
 
   /** The kit, and what to keep of it: which certificate signs and what the documents state of the company. */

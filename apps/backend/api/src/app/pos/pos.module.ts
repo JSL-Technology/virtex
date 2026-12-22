@@ -24,6 +24,7 @@ import { PosSigningLease } from './entities/pos-signing-lease.entity';
 import { PosOfflinePolicyService } from './pos-offline-policy.service';
 import { PosSigningDevicesService } from './pos-signing-devices.service';
 import { PosOfflineSigningController } from './pos-offline-signing.controller';
+import { PosOfflineDocumentsService } from './pos-offline-documents.service';
 
 /**
  * Point of sale, consolidated from special-enigma's POS domain. Reuses InventoryModule for
@@ -36,7 +37,7 @@ import { PosOfflineSigningController } from './pos-offline-signing.controller';
   controllers: [PosController, PosOfflineSigningController],
   // The sales history's export (QA A-13).
   // The receipts already drawn, for the ranges registered after them.
-  providers: [PosService, PosReturnsService, TillStockService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers, PosOfflineNumbersService, PosOfflinePolicyService, PosSigningDevicesService, PosRejectionService],
+  providers: [PosService, PosReturnsService, TillStockService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers, PosOfflineNumbersService, PosOfflinePolicyService, PosSigningDevicesService, PosOfflineDocumentsService, PosRejectionService],
   exports: [PosService],
 })
 export class PosModule {}
