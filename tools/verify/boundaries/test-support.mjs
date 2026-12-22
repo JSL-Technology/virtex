@@ -1,30 +1,12 @@
-/**
- * Apoyo de las pruebas del verificador: árboles de ejemplo en un directorio temporal y un modelo
- * pequeño con el que razonar.
- */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+/** Apoyo de las pruebas del verificador: un modelo pequeño con el que razonar sobre árboles de ejemplo. */
+import { tree } from '../support/tree.mjs';
 import { extractFacts } from './extract.mjs';
 import { MODEL_FORMAT, compile } from './model.mjs';
 import { analyze } from './rules.mjs';
 import { listSourceFiles, readSources, topLevelFolders } from './source.mjs';
 import { PUBLIC_SURFACE, TESTING_SURFACE, TEST_FILES } from '../module-boundaries.config.mjs';
 
-/** Escribe `files` (ruta → texto) en un directorio temporal que se borra al terminar la prueba. */
-export function tree(t, files) {
-  const root = mkdtempSync(join(tmpdir(), 'boundaries-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  writeTree(root, files);
-  return root;
-}
-
-export function writeTree(root, files) {
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), text);
-  }
-}
+export { tree, writeTree } from '../support/tree.mjs';
 
 /** Lo que publica una carpeta: la superficie de la configuración real, para razonar con la misma. */
 export { PUBLIC_SURFACE as SURFACE, TESTING_SURFACE as TESTING, TEST_FILES } from '../module-boundaries.config.mjs';

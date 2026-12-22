@@ -996,8 +996,8 @@ La lista completa por carpeta está en la sección A del anexo.
 - Lógica de negocio en el dominio (agregados, objetos de valor, políticas), no en el servicio de aplicación.
 - El servicio de aplicación orquesta: carga, invoca el dominio, persiste y publica.
 - Límite: ningún archivo de producción supera 600 líneas sin una justificación escrita en su cabecera. CI lo
-  comprueba con una línea base por archivo que solo baja
-  ([ADR-0045 §4](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)).
+  comprueba con una línea base por archivo que solo baja (`npm run verify:file-size`,
+  [ADR-0045 §4](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)). Al terminar un frente, ninguno de los suyos queda en ella.
 - En el frontend: componentes de presentación, stores por página y servicios de datos por recurso; los
   formularios grandes se dividen por sección.
 
@@ -1060,6 +1060,8 @@ carpetas, capas de la plataforma, SQL sobre tablas ajenas y tamaño de archivo.
 - El problema 5. `foreign-table-sql` cuenta 391 accesos a la tabla de otra carpeta: en un texto SQL, por nombre o a
   través de una función que arma la consulta. Cambiar un import por el nombre de la tabla ya no baja la cuenta.
   `verify:table-owners` comprueba en CI que cada tabla tiene una sola dueña.
+- El tamaño de archivo (§4.14). `verify:file-size` no deja crecer a los 70 que pasan de 600 líneas, ni que otro
+  pase. La migración `InvoicingOverhaul` se exime con su motivo.
 - El apoyo de pruebas (`testing/` y `*.testing.ts`) dejó de contarse como código del producto
   ([ADR-0046](adr/0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md)).
 

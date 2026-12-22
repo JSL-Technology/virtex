@@ -74,6 +74,7 @@ guarda de producción de ningún tipo.
 | Un módulo no nombra la tabla de otro en una consulta, ni para leerla: es la misma dependencia que importar su entidad. | `verify:boundaries` (trinquete) |
 | La dependencia se invierte con un **registro**: el emisor registra, el receptor lee (`LedgerPostingRegistry`, `FiscalRegimeRegistry`, `TaxIdRegistryRegistry`, `DataTransferRegistry`…). | `verify:boundaries`, `verify:boot` |
 | El grafo de módulos resuelve: cada proveedor se inyecta de verdad, no solo compila. | `verify:boot` |
+| Un archivo de producción no pasa de 600 líneas: el que pasa suele tener más de una responsabilidad. Si no se puede dividir, su primer comentario dice por qué (`file-size-allow: <motivo>`). | `verify:file-size` (trinquete) |
 
 ## 6. Datos y persistencia
 

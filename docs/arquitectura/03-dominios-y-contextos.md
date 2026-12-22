@@ -198,6 +198,11 @@ contextos o de carpetas, pasa de la fase 1:
 | `foreign-table-sql` | 391 (11 escriben) | ≤ 100, y ninguna escribe | 0 |
 | **Total** | **2.374** | **≤ 400** | **0 en código de producción** |
 
+**El tamaño de archivo se mide aparte,** con `npm run verify:file-size`: no es una dependencia y abarca todas las
+aplicaciones y librerías ([ADR-0045 §4](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)). El 2026-12-22 pasan de 600
+líneas 70 archivos de producción, 46 del backend y 22 del cliente web. Ninguno puede crecer ni se admite otro. La
+meta es cero en cada frente al terminarlo, y cero en total al fin de la fase 3.
+
 Los pares con más deuda, por donde empezar. El detalle por contexto y carpeta, con archivo y línea, lo da
 `npm run verify:boundaries -- --report`:
 

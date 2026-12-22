@@ -435,6 +435,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:boundaries
 
+      # Un archivo de producción no pasa de 600 líneas, en ninguna aplicación ni librería (ADR-0045 §4).
+      # Los que ya pasaban no pueden crecer: `npm run verify:file-size -- --update` fija lo que bajan.
+      - name: npm run verify:file-size
+        if: ${{ !cancelled() }}
+        run: npm run verify:file-size
+
       # Every controller declares the platform module it belongs to (@InModule), the module of its
       # folder. ProductAccessGuard lets a company in only where a product it works under, in
       # service, runs; a controller that declares nothing would answer 403 to everyone, and one that

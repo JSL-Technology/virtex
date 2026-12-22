@@ -4,10 +4,11 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { citesAdr, compare, sum } from '../support/ratchet.mjs';
 import { EXTRACTOR, extractFacts } from './extract.mjs';
 import { compile, configProblems, modelFromConfig } from './model.mjs';
 import { ownershipProblems } from './owners.mjs';
-import { citesAdr, compare, countByKey, countByRule, planUpdate, sum } from './ratchet.mjs';
+import { countByKey, countByRule, planUpdate } from './ratchet.mjs';
 import { canonical, correspond } from './rekey.mjs';
 import { locate, reportLines } from './report.mjs';
 import { analyze, keyOf } from './rules.mjs';

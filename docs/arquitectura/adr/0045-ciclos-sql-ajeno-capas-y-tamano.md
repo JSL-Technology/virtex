@@ -191,7 +191,15 @@ actualizado:
   - **Límite: las relaciones declaradas por nombre** (`@ManyToOne('Organization')`). De las 72 que apuntan a
     otra carpeta, 66 no las ve ninguna regla. Declaran la clave foránea, y ninguna consulta de producción carga
     una sin importar también una entidad. Las listará el inventario de acoplamiento (guía 16 §11).
-- **Pendiente:** el paso 3 de §6.
+- **Paso 3, hecho.** `verify:file-size`:
+  - **Entran 70 archivos,** los de la primera medición. La migración `InvoicingOverhaul` se exime en su primera
+    línea.
+  - **El código de prueba** es el del [ADR-0046](0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md), más las formas que
+    solo usan otras aplicaciones: `*.test.js`, `tests/` y `test-setup.ts`.
+  - **Una exención que no vale no deja medir:** la que no dice el motivo, la que no está en el primer comentario y la
+    de un archivo que ya cabe. Si esta última se quedara, el archivo podría volver a crecer sin que nadie lo viera.
+  - **El gobierno de la línea base** (ADR-0039 §5) es una pieza común, `tools/verify/support/ratchet.mjs`: los dos
+    verificadores exigen lo mismo para subir.
 
 ## Cómo se verifica
 
