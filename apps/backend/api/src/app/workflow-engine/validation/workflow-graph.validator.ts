@@ -260,6 +260,8 @@ function configIssues(node: WorkflowGraphNode): WorkflowIssue[] {
   if (config.escalateToUserId !== undefined && config.escalateToUserId !== '' && !UUID.test(String(config.escalateToUserId)))
     add('assignee_user_invalid');
 
+  if (config.excludeStarter !== undefined && typeof config.excludeStarter !== 'boolean') add('config_malformed');
+
   if (config.outcomes !== undefined) {
     if (!Array.isArray(config.outcomes) || config.outcomes.length > WORKFLOW_LIMITS.maxOutcomes) add('outcomes_invalid');
     else {

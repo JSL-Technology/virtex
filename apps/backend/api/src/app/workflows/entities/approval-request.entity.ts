@@ -1,6 +1,7 @@
-import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { DocumentTypeForApproval } from './approval-policy.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
+import type { WorkflowInstance } from '../../workflow-engine/contracts/managed-process';
 
 export enum ApprovalStatus {
   PENDING = 'PENDING',
@@ -28,11 +29,26 @@ export class ApprovalRequest {
   @Column({ type: 'enum', enum: ApprovalStatus })
   status: ApprovalStatus;
 
-  @Column({ name: 'currentStep', type: 'int' })
-  currentStep: number;
-
   @Column({ name: 'policyId', type: 'uuid' })
   policyId: string;
+
+  /**
+   * The run of the policy on the workflow engine: its path, the step it waits on and every decision
+   * taken. This row keeps what the engine does not know —which document was submitted and how it
+   * ended— and nothing it does.
+   */
+  @Index('UQ_approval_requests_instance', { unique: true })
+  @Column({ name: 'instance_id', type: 'uuid' })
+  instanceId: string;
+
+  // NO ACTION, so that erasing a tenant may delete both rows in either order. One run per request is
+  // the unique index above: a one-to-one would add a second, with a name of TypeORM's making.
+  @ManyToOne('WorkflowInstance', { onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'instance_id', foreignKeyConstraintName: 'FK_approval_requests_instance' })
+  instance?: WorkflowInstance;
+
+  /** The step now open, or the last one decided. Read from the run; not a column. */
+  currentStep?: number | null;
 
   /**
    * Who asked for the approval.
@@ -40,7 +56,7 @@ export class ApprovalRequest {
    * Without it there is no segregation of duties, and the entity did not have it. A user holding
    * the step's role could compose an entry and approve their own entry — which is the single
    * control an approval chain exists to provide, and the product had a chain that could not provide
-   * it. `WorkflowsService.approve` refuses when this equals the approver.
+   * it. The run refuses this person at every step (`excludeStarter`).
    */
   @Column({ name: 'requested_by_user_id', type: 'uuid', nullable: true })
   requestedByUserId: string | null;
@@ -49,7 +65,7 @@ export class ApprovalRequest {
   @Column('decimal', { name: 'amount', precision: 18, scale: 2, default: 0 })
   amount: number;
 
-  /** Set on the FINAL approval only; the per-step record is `approval_step_actions`. */
+  /** Set on the FINAL approval only; the per-step record is the run's (`WorkflowsService.historyFor`). */
   @Column({ name: 'approvedByUserId', type: 'uuid', nullable: true })
   approvedByUserId?: string;
 

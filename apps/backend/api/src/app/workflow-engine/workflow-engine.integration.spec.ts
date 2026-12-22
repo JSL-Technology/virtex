@@ -169,6 +169,31 @@ describeWithDb('WorkflowEngineService (integration)', () => {
     expect(done.context['lastComment']).toBe('Precio fuera de política');
   });
 
+  it('keeps whoever started the process from deciding a step that excludes them, role or not', async () => {
+    const ROLE = '22222222-2222-4222-8222-222222222222';
+    const OTHER = '33333333-3333-4333-8333-333333333333';
+    const definition = await publish({
+      nodes: [
+        { id: 's', type: WorkflowNodeType.START },
+        { id: 't', type: WorkflowNodeType.APPROVAL, name: 'Aprobar', config: { assigneeRoleId: ROLE, excludeStarter: true } },
+        { id: 'e', type: WorkflowNodeType.END },
+      ],
+      edges: [
+        { id: '1', from: 's', to: 't' },
+        { id: '2', from: 't', to: 'e', default: true },
+      ],
+    });
+    const instance = await engine.start(definition, { startedByUserId: USER }, organizationId);
+    const [task] = await dataSource.getRepository(WorkflowTask).findBy({ instanceId: instance.id });
+    expect(task.excludedUserId).toBe(USER);
+
+    await expect(engine.completeTask(task.id, organizationId, { outcome: 'approve' }, { userId: USER, roleIds: [ROLE] })).rejects.toMatchObject({
+      messageKey: 'workflow_engine.own_request',
+    });
+    const done = await engine.completeTask(task.id, organizationId, { outcome: 'approve' }, { userId: OTHER, roleIds: [ROLE] });
+    expect(done.status).toBe(WorkflowInstanceStatus.COMPLETED);
+  });
+
   it('marks a run FAILED on an action error and resumes it from that step on retry', async () => {
     failNext = true;
     const definition = await publish({

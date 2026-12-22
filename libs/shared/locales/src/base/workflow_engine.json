@@ -849,6 +849,16 @@
     "en": "Gets a notice when the task goes past its due time.",
     "pt": "Recebe um aviso quando a tarefa ultrapassa o prazo."
   },
+  "workflow_engine.designer.exclude_starter": {
+    "es": "Quien inició el proceso no puede decidir este paso",
+    "en": "Whoever started the process cannot decide this step",
+    "pt": "Quem iniciou o processo não pode decidir esta etapa"
+  },
+  "workflow_engine.designer.exclude_starter_hint": {
+    "es": "Debe decidirlo otra persona con el rol. Si solo una persona lo tiene, sus propios procesos quedarán en espera.",
+    "en": "Someone else with the role has to decide it. If only one person holds it, their own processes will wait.",
+    "pt": "Outra pessoa com a função deve decidir. Se só uma pessoa a tiver, os próprios processos dela ficarão à espera."
+  },
   "workflow_engine.designer.export": {
     "es": "Exportar JSON",
     "en": "Export JSON",
@@ -3048,6 +3058,16 @@
     "es": "No tienes permiso para actuar sobre esta tarea.",
     "en": "You do not have permission to act on this task.",
     "pt": "Não tens permissão para agir sobre esta tarefa."
+  },
+  "workflow_engine.own_request": {
+    "es": "Iniciaste este proceso, así que otra persona debe decidir este paso.",
+    "en": "You started this process, so someone else has to decide this step.",
+    "pt": "Você iniciou este processo, então outra pessoa deve decidir esta etapa."
+  },
+  "workflow_engine.managed_run_failed": {
+    "es": "El proceso de aprobación no pudo avanzar ({{reason}}). No se guardó ningún cambio.",
+    "en": "The approval process could not move forward ({{reason}}). Nothing was saved.",
+    "pt": "O processo de aprovação não pôde avançar ({{reason}}). Nenhuma alteração foi salva."
   },
   "workflow_engine.notify.approval_title": {
     "es": "Tienes una aprobación pendiente",

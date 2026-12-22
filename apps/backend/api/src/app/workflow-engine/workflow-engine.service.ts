@@ -117,6 +117,23 @@ export class WorkflowEngineService {
   // ── Starting ───────────────────────────────────────────────────────────────
 
   async start(definition: WorkflowDefinition, options: StartOptions, organizationId: string): Promise<WorkflowInstance> {
+    return this.transaction((scope) => this.begin(scope, definition, options, organizationId), options.startedByUserId ?? null);
+  }
+
+  /**
+   * Start a run inside a transaction the caller owns: an approval request exists if and only if the
+   * document it is about does.
+   *
+   * Two differences from `start`, both because the transaction is not the engine's. It announces
+   * nothing: only the caller knows when it commits. And a run that fails throws instead of being
+   * saved as FAILED, so the caller's work rolls back with it.
+   */
+  async startWithin(tx: EntityManager, definition: WorkflowDefinition, options: StartOptions, organizationId: string): Promise<WorkflowInstance> {
+    const scope: RunScope = { tx, effects: [], actorUserId: options.startedByUserId ?? null, endsReached: [] };
+    return refuseFailed(await this.begin(scope, definition, options, organizationId));
+  }
+
+  private async begin(scope: RunScope, definition: WorkflowDefinition, options: StartOptions, organizationId: string): Promise<WorkflowInstance> {
     const startNode = definition.graph.nodes.find((node) => node.type === WorkflowNodeType.START);
     if (!startNode) throw new BadRequestError('workflow_engine.no_start_node');
 
@@ -136,34 +153,32 @@ export class WorkflowEngineService {
     const depth = Number(context['__workflowDepth'] ?? 0);
     if (depth > MAX_SUBPROCESS_DEPTH) throw new BadRequestError('workflow_engine.subprocess_too_deep');
 
-    return this.transaction(async (scope) => {
-      const instances = scope.tx.getRepository(WorkflowInstance);
-      const token: WorkflowToken = { id: uuidv4(), nodeId: startNode.id, state: 'active' };
-      const created = await instances.save(
-        instances.create({
-          organizationId,
-          definitionId: definition.id,
-          definitionVersion: definition.version,
-          status: WorkflowInstanceStatus.RUNNING,
-          context,
-          tokens: [token],
-          subject: sanitizeSubject(options.subject),
-          startedByUserId: options.startedByUserId ?? null,
-          parentInstanceId: options.parentInstanceId ?? null,
-          nextWakeAt: null,
-          error: null,
-          result: null,
-          cancelReason: null,
-          completedAt: null,
-        }),
-      );
-      await this.record(scope, created, 'started', {
-        toNodeId: startNode.id,
-        actorUserId: options.startedByUserId ?? null,
-        detail: { definitionVersion: definition.version, nodeName: startNode.name ?? null },
-      });
-      return this.run(scope, created, definition);
-    }, options.startedByUserId ?? null);
+    const instances = scope.tx.getRepository(WorkflowInstance);
+    const token: WorkflowToken = { id: uuidv4(), nodeId: startNode.id, state: 'active' };
+    const created = await instances.save(
+      instances.create({
+        organizationId,
+        definitionId: definition.id,
+        definitionVersion: definition.version,
+        status: WorkflowInstanceStatus.RUNNING,
+        context,
+        tokens: [token],
+        subject: sanitizeSubject(options.subject),
+        startedByUserId: options.startedByUserId ?? null,
+        parentInstanceId: options.parentInstanceId ?? null,
+        nextWakeAt: null,
+        error: null,
+        result: null,
+        cancelReason: null,
+        completedAt: null,
+      }),
+    );
+    await this.record(scope, created, 'started', {
+      toNodeId: startNode.id,
+      actorUserId: options.startedByUserId ?? null,
+      detail: { definitionVersion: definition.version, nodeName: startNode.name ?? null },
+    });
+    return this.run(scope, created, definition);
   }
 
   // ── Completing a human task ───────────────────────────────────────────────────
@@ -175,94 +190,123 @@ export class WorkflowEngineService {
    * exactly one wins and the other gets `task_already_completed` (409) — never a second advance.
    */
   async completeTask(taskId: string, organizationId: string, options: CompleteTaskOptions, actor: TaskActor): Promise<WorkflowInstance> {
-    return this.transaction(async (scope) => {
-      const tasks = scope.tx.getRepository(WorkflowTask);
-      const task = await tasks.findOne({
-        where: { id: taskId, organizationId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!task) throw new NotFoundError('workflow_engine.task_not_found');
-      if (task.status !== WorkflowTaskStatus.OPEN) {
-        throw new ConflictError('workflow_engine.task_already_completed', {}, 'workflow_engine.task_already_completed');
-      }
-      assertCanAct(task, actor);
+    return this.transaction((scope) => this.decide(scope, taskId, organizationId, options, actor, null), actor.userId);
+  }
 
-      if (task.outcomes.length > 0 && !task.outcomes.includes(options.outcome)) {
-        throw new BadRequestError('workflow_engine.invalid_outcome', { outcome: options.outcome });
-      }
-      const comment = options.comment?.trim() ? options.comment.trim().slice(0, 4000) : null;
-      if ((task.commentRequiredFor ?? []).includes(options.outcome) && !comment) {
-        throw new UnprocessableEntityError('workflow_engine.comment_required', { outcome: options.outcome });
-      }
-      let formData = sanitizeContext(options.formData ?? {});
-      if (task.form?.length) {
-        // A refusal-type outcome (one that asks for a comment: reject, return) does not complete the
-        // work the form describes, so it must not demand its required fields — «approved amount» has
-        // no meaning on a rejection. Values given are still type-checked.
-        const refusing = (task.commentRequiredFor ?? []).includes(options.outcome);
-        const fields = refusing ? task.form.map((field) => ({ ...field, required: false })) : task.form;
-        const checked = coerceFields(fields, formData);
-        if (checked.problems.length) {
-          throw new UnprocessableEntityError('workflow_engine.task_form_invalid', { field: checked.problems[0].field });
-        }
-        // Only declared fields cross into the context: a task form is not a way to overwrite
-        // arbitrary process variables.
-        const allowed = new Set(task.form.map((field) => field.name));
-        formData = Object.fromEntries(Object.entries(checked.values).filter(([key]) => allowed.has(key)));
-      } else {
-        formData = {};
-      }
+  /**
+   * Decide a task of a process `owner` manages, inside the owner's transaction. What the outcome
+   * does to the document happens there too: the decision and its effect commit together or not at
+   * all. See `startWithin` for how it differs from the public door.
+   */
+  async completeTaskWithin(
+    tx: EntityManager,
+    owner: string,
+    taskId: string,
+    organizationId: string,
+    options: CompleteTaskOptions,
+    actor: TaskActor,
+  ): Promise<WorkflowInstance> {
+    const scope: RunScope = { tx, effects: [], actorUserId: actor.userId, endsReached: [] };
+    return refuseFailed(await this.decide(scope, taskId, organizationId, options, actor, owner));
+  }
 
-      const instance = await this.lockInstance(scope.tx, task.instanceId, organizationId);
-      if (instance.status !== WorkflowInstanceStatus.RUNNING) {
-        throw new ConflictError('workflow_engine.instance_not_running');
+  private async decide(
+    scope: RunScope,
+    taskId: string,
+    organizationId: string,
+    options: CompleteTaskOptions,
+    actor: TaskActor,
+    owner: string | null,
+  ): Promise<WorkflowInstance> {
+    const tasks = scope.tx.getRepository(WorkflowTask);
+    const task = await tasks.findOne({
+      where: { id: taskId, organizationId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!task) throw new NotFoundError('workflow_engine.task_not_found');
+    const instance = await this.lockInstance(scope.tx, task.instanceId, organizationId);
+    const definition = await this.loadDefinition(scope.tx, instance);
+    // A managed process is decided through its owner, which holds the permission and applies the
+    // outcome. Anyone else is told what the inbox tells them: there is no such task here.
+    if ((definition.managedBy ?? null) !== owner) throw new NotFoundError('workflow_engine.task_not_found');
+    if (task.status !== WorkflowTaskStatus.OPEN) {
+      throw new ConflictError('workflow_engine.task_already_completed', {}, 'workflow_engine.task_already_completed');
+    }
+    assertCanAct(task, actor);
+
+    if (task.outcomes.length > 0 && !task.outcomes.includes(options.outcome)) {
+      throw new BadRequestError('workflow_engine.invalid_outcome', { outcome: options.outcome });
+    }
+    const comment = options.comment?.trim() ? options.comment.trim().slice(0, 4000) : null;
+    if ((task.commentRequiredFor ?? []).includes(options.outcome) && !comment) {
+      throw new UnprocessableEntityError('workflow_engine.comment_required', { outcome: options.outcome });
+    }
+    let formData = sanitizeContext(options.formData ?? {});
+    if (task.form?.length) {
+      // A refusal-type outcome (one that asks for a comment: reject, return) does not complete the
+      // work the form describes, so it must not demand its required fields — «approved amount» has
+      // no meaning on a rejection. Values given are still type-checked.
+      const refusing = (task.commentRequiredFor ?? []).includes(options.outcome);
+      const fields = refusing ? task.form.map((field) => ({ ...field, required: false })) : task.form;
+      const checked = coerceFields(fields, formData);
+      if (checked.problems.length) {
+        throw new UnprocessableEntityError('workflow_engine.task_form_invalid', { field: checked.problems[0].field });
       }
-      const definition = await this.loadDefinition(scope.tx, instance);
+      // Only declared fields cross into the context: a task form is not a way to overwrite
+      // arbitrary process variables.
+      const allowed = new Set(task.form.map((field) => field.name));
+      formData = Object.fromEntries(Object.entries(checked.values).filter(([key]) => allowed.has(key)));
+    } else {
+      formData = {};
+    }
 
-      task.status = WorkflowTaskStatus.COMPLETED;
-      task.outcome = options.outcome;
-      task.completedByUserId = actor.userId;
-      task.completedAt = new Date();
-      task.formData = Object.keys(formData).length ? formData : null;
-      task.comment = comment;
-      await tasks.save(task);
-      scope.effects.push(() => this.notifier.taskClosed(task));
+    if (instance.status !== WorkflowInstanceStatus.RUNNING) {
+      throw new ConflictError('workflow_engine.instance_not_running');
+    }
 
-      // The outcome and whatever the actor filled in become context the rest of the flow can read.
-      instance.context = {
-        ...instance.context,
-        ...formData,
-        [task.nodeId]: { outcome: options.outcome, comment, by: actor.userId, at: task.completedAt.toISOString() },
-        lastOutcome: options.outcome,
-        lastComment: comment,
-        lastActorUserId: actor.userId,
-      };
-      if (contextTooLarge(instance.context)) throw new BadRequestError('workflow_engine.context_too_large');
+    task.status = WorkflowTaskStatus.COMPLETED;
+    task.outcome = options.outcome;
+    task.completedByUserId = actor.userId;
+    task.completedAt = new Date();
+    task.formData = Object.keys(formData).length ? formData : null;
+    task.comment = comment;
+    await tasks.save(task);
+    scope.effects.push(() => this.notifier.taskClosed(task));
 
-      const token = instance.tokens.find((candidate) => candidate.id === task.tokenId);
-      const node = nodeOf(definition.graph, task.nodeId);
-      const edge = node ? pickEdge(definition.graph, node, { outcome: options.outcome }) : undefined;
-      await this.record(scope, instance, 'task_completed', {
-        fromNodeId: task.nodeId,
-        toNodeId: edge?.to ?? null,
-        actorUserId: actor.userId,
-        detail: {
-          taskId: task.id,
-          nodeName: task.name,
-          outcome: options.outcome,
-          outcomeLabel: task.outcomeLabels?.[options.outcome] ?? null,
-          comment,
-          nextNodeName: edge ? (nodeOf(definition.graph, edge.to)?.name ?? null) : null,
-        },
-      });
-      if (token) {
-        if (!edge) {
-          throw new UnprocessableEntityError('workflow_engine.runtime.no_exit', { node: task.name, outcome: options.outcome });
-        }
-        follow(token, edge);
+    // The outcome and whatever the actor filled in become context the rest of the flow can read.
+    instance.context = {
+      ...instance.context,
+      ...formData,
+      [task.nodeId]: { outcome: options.outcome, comment, by: actor.userId, at: task.completedAt.toISOString() },
+      lastOutcome: options.outcome,
+      lastComment: comment,
+      lastActorUserId: actor.userId,
+    };
+    if (contextTooLarge(instance.context)) throw new BadRequestError('workflow_engine.context_too_large');
+
+    const token = instance.tokens.find((candidate) => candidate.id === task.tokenId);
+    const node = nodeOf(definition.graph, task.nodeId);
+    const edge = node ? pickEdge(definition.graph, node, { outcome: options.outcome }) : undefined;
+    await this.record(scope, instance, 'task_completed', {
+      fromNodeId: task.nodeId,
+      toNodeId: edge?.to ?? null,
+      actorUserId: actor.userId,
+      detail: {
+        taskId: task.id,
+        nodeName: task.name,
+        outcome: options.outcome,
+        outcomeLabel: task.outcomeLabels?.[options.outcome] ?? null,
+        comment,
+        nextNodeName: edge ? (nodeOf(definition.graph, edge.to)?.name ?? null) : null,
+      },
+    });
+    if (token) {
+      if (!edge) {
+        throw new UnprocessableEntityError('workflow_engine.runtime.no_exit', { node: task.name, outcome: options.outcome });
       }
-      return this.run(scope, instance, definition);
-    }, actor.userId);
+      follow(token, edge);
+    }
+    return this.run(scope, instance, definition);
   }
 
   // ── Cancelling and retrying ─────────────────────────────────────────────────
@@ -272,6 +316,7 @@ export class WorkflowEngineService {
     if (!text) throw new BadRequestError('workflow_engine.cancel_reason_required');
     return this.transaction(async (scope) => {
       const instance = await this.lockInstance(scope.tx, instanceId, organizationId);
+      await this.loadUnmanaged(scope.tx, instance);
       if (instance.status !== WorkflowInstanceStatus.RUNNING && instance.status !== WorkflowInstanceStatus.FAILED) {
         throw new ConflictError('workflow_engine.instance_not_running');
       }
@@ -305,8 +350,8 @@ export class WorkflowEngineService {
   async retry(instanceId: string, organizationId: string, actorUserId: string): Promise<WorkflowInstance> {
     return this.transaction(async (scope) => {
       const instance = await this.lockInstance(scope.tx, instanceId, organizationId);
+      const definition = await this.loadUnmanaged(scope.tx, instance);
       if (instance.status !== WorkflowInstanceStatus.FAILED) throw new ConflictError('workflow_engine.instance_not_failed');
-      const definition = await this.loadDefinition(scope.tx, instance);
       const previous = instance.error;
       instance.status = WorkflowInstanceStatus.RUNNING;
       instance.error = null;
@@ -559,6 +604,8 @@ export class WorkflowEngineService {
         nodeType: node.type,
         assigneeRoleId: config.assigneeRoleId || null,
         assigneeUserId: config.assigneeUserId || null,
+        // A step for one named person has nobody else to pass to: excluding them would end the run there.
+        excludedUserId: config.excludeStarter && !config.assigneeUserId ? instance.startedByUserId : null,
         escalateToUserId: config.escalateToUserId || null,
         outcomes,
         outcomeLabels: config.outcomeLabels ?? null,
@@ -638,6 +685,13 @@ export class WorkflowEngineService {
     return definition;
   }
 
+  /** The definition of a run the generic screens may touch; a managed one is not theirs to stop. */
+  private async loadUnmanaged(tx: EntityManager, instance: WorkflowInstance): Promise<WorkflowDefinition> {
+    const definition = await this.loadDefinition(tx, instance);
+    if (definition.managedBy) throw new NotFoundError('workflow_engine.instance_not_found');
+    return definition;
+  }
+
   private async record(
     scope: RunScope,
     instance: WorkflowInstance,
@@ -658,11 +712,22 @@ export class WorkflowEngineService {
     );
   }
 
-  /** Tasks that are open for these instances, for callers that render them. */
-  async openTasksFor(instanceIds: string[], organizationId: string): Promise<WorkflowTask[]> {
+  /**
+   * Tasks that are open for these instances, for callers that render them. An owner that has just
+   * advanced a run inside its transaction passes it, to see the step that opened.
+   */
+  async openTasksFor(instanceIds: string[], organizationId: string, tx: EntityManager = this.dataSource.manager): Promise<WorkflowTask[]> {
     if (instanceIds.length === 0) return [];
-    return this.dataSource.getRepository(WorkflowTask).find({
+    return tx.getRepository(WorkflowTask).find({
       where: { organizationId, instanceId: In(instanceIds), status: WorkflowTaskStatus.OPEN },
+    });
+  }
+
+  /** The decisions taken in one run, oldest first. */
+  async decisionsOf(instanceId: string, organizationId: string): Promise<WorkflowTask[]> {
+    return this.dataSource.getRepository(WorkflowTask).find({
+      where: { organizationId, instanceId, status: WorkflowTaskStatus.COMPLETED },
+      order: { completedAt: 'ASC' },
     });
   }
 }
@@ -753,17 +818,36 @@ export function computeWake(node: WorkflowGraphNode, context: Record<string, unk
 }
 
 /**
+ * Why this person may not decide this task, or null when they may.
+ *
  * Whoever completes a task must be its assignee or hold its role. An unassigned task (only possible
  * for drafts published before assignment was required) is open to anyone the permission let in.
+ * Whoever started the process is out when the step says so, whatever role they hold.
+ *
+ * The one rule: the engine enforces it, and an inbox that shows or hides a button asks it.
  */
+export function whyCannotAct(
+  task: Pick<WorkflowTask, 'assigneeUserId' | 'assigneeRoleId' | 'excludedUserId'>,
+  actor: TaskActor,
+): 'own_request' | 'not_assigned' | null {
+  if (task.excludedUserId && task.excludedUserId === actor.userId) return 'own_request';
+  if (task.assigneeUserId) return task.assigneeUserId === actor.userId ? null : 'not_assigned';
+  if (task.assigneeRoleId && !actor.roleIds.includes(task.assigneeRoleId)) return 'not_assigned';
+  return null;
+}
+
 export function assertCanAct(task: WorkflowTask, actor: TaskActor): void {
-  if (task.assigneeUserId) {
-    if (task.assigneeUserId !== actor.userId) throw new ForbiddenError('workflow_engine.not_your_task');
-    return;
+  const why = whyCannotAct(task, actor);
+  if (why === 'own_request') throw new ForbiddenError('workflow_engine.own_request');
+  if (why) throw new ForbiddenError('workflow_engine.not_your_task');
+}
+
+/** A run inside somebody else's transaction either advances or takes that transaction down. */
+function refuseFailed(instance: WorkflowInstance): WorkflowInstance {
+  if (instance.status === WorkflowInstanceStatus.FAILED) {
+    throw new UnprocessableEntityError('workflow_engine.managed_run_failed', { reason: instance.error ?? '' });
   }
-  if (task.assigneeRoleId && !actor.roleIds.includes(task.assigneeRoleId)) {
-    throw new ForbiddenError('workflow_engine.not_your_task');
-  }
+  return instance;
 }
 
 function sanitizeSubject(subject: WorkflowSubject | null | undefined): WorkflowSubject | null {

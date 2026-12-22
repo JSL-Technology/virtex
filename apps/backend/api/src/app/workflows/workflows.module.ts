@@ -4,11 +4,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApprovalPolicy } from './entities/approval-policy.entity';
 import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
 import { ApprovalRequest } from './entities/approval-request.entity';
-import { ApprovalStepAction } from './entities/approval-step-action.entity';
 import { WorkflowsService } from './workflows.service';
 import { WorkflowsController } from './workflows.controller';
 import { ApprovalHandlerRegistry } from './approval-handler.registry';
 import { AuditModule } from '../audit/audit.module';
+import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
 
 @Module({
   imports: [
@@ -16,8 +16,9 @@ import { AuditModule } from '../audit/audit.module';
       ApprovalPolicy,
       ApprovalPolicyStep,
       ApprovalRequest,
-      ApprovalStepAction,
     ]),
+    // Every request is a run of the workflow engine: this module owns the policies, not the path.
+    WorkflowEngineModule,
     // Every decision writes an audit row in the deciding transaction: the chain of authority a
     // multi-step policy creates is only a record if it is written down.
     forwardRef(() => AuditModule),

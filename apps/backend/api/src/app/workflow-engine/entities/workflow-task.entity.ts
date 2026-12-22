@@ -65,6 +65,10 @@ export class WorkflowTask {
   @Column({ name: 'assignee_user_id', type: 'uuid', nullable: true })
   assigneeUserId: string | null;
 
+  /** Who may not decide it, even holding the role: the process's starter (`excludeStarter`). */
+  @Column({ name: 'excluded_user_id', type: 'uuid', nullable: true })
+  excludedUserId: string | null;
+
   /** The outcomes the actor may pick; each matches an outgoing edge. */
   @Column({ type: 'jsonb', default: [] })
   outcomes: string[];
