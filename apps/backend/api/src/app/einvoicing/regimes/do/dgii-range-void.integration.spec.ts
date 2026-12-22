@@ -15,6 +15,7 @@ import { DgiiEventTransmission } from './dgii-event-transmission';
 import { DgiiRangeVoidService } from './dgii-range-void.service';
 import { EcfSignerService } from './ecf-signer.service';
 import { FiscalRangeService } from '../../services/fiscal-range.service';
+import { UnusedNumbersService } from '../../services/unused-numbers.service';
 import { UnprocessableEntityError } from '../../../i18n/localized.exception';
 
 /**
@@ -318,6 +319,130 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
 
     expect(await dataSource.getRepository(FiscalDocumentRange).countBy({ organizationId, documentType: 'E31', isActive: true })).toBe(0);
     await expect(draw()).rejects.toMatchObject({ messageKey: 'einvoicing.no_active_authorized_range_document_type' });
+  });
+
+  // QA-15: unused numbers are left where no document will take them, and only the range in force
+  // could be declared; and nothing said which ones there were.
+  describe('the numbers no document carries, wherever they were left (QA-15)', () => {
+    let unused: UnusedNumbersService;
+    let country: string;
+
+    beforeEach(() => {
+      country = 'DO';
+      voidAtDgii.mockResolvedValue(ACCEPTED);
+      unused = new UnusedNumbersService(
+        { forCountry: (code: string) => (code === 'DO' ? { rangeVoids: service } : undefined) } as never,
+        { resolve: async () => country } as never,
+        ranges,
+        dataSource,
+      );
+    });
+
+    /** The document that carried it was withdrawn, or annulled after the DGII rejected it. */
+    const giveBack = (sequence: number) =>
+      dataSource.transaction((manager) =>
+        ranges.releaseUnspent(manager, {
+          organizationId, countryCode: 'DO', documentType: 'E31', series: null, sequence, validUntil: '2027-12-31', submissionId: null,
+          fiscalNumber: `E31${String(sequence).padStart(10, '0')}`,
+        }),
+      );
+    const supersede = () =>
+      dataSource.transaction((manager) =>
+        ranges.register(manager, { organizationId, countryCode: 'DO', documentType: 'E31', startsAt: 101, endsAt: 200, validUntil: '2027-12-31', today: TODAY }),
+      );
+
+    it('names each stretch, as the DGII writes its numbers', async () => {
+      for (let n = 0; n < 5; n += 1) await draw(); // 2 through 6
+      for (const number of [2, 3, 5]) await giveBack(number);
+      await supersede();
+
+      const voidable = await unused.voidable(organizationId);
+
+      expect(voidable?.limitation).toBeNull();
+      expect(voidable?.stretches.map(({ from, to, count, origin, inForce }) => ({ from, to, count, origin, inForce }))).toEqual([
+        { from: 2, to: 3, count: 2, origin: 'RELEASED', inForce: false },
+        { from: 5, to: 5, count: 1, origin: 'RELEASED', inForce: false },
+        { from: 7, to: 100, count: 94, origin: 'UNISSUED', inForce: false },
+        { from: 101, to: 200, count: 100, origin: 'UNISSUED', inForce: true },
+      ]);
+      expect(voidable?.stretches[2]).toMatchObject({ documentType: 'E31', firstNumber: 'E310000000007', lastNumber: 'E310000000100', validUntil: '2027-12-31' });
+    });
+
+    it('declares the ones a superseded range kept, without touching the range in force', async () => {
+      await supersede();
+
+      const message = await unused.declareVoid(organizationId, { type: 'E31', from: 2, to: 100 });
+
+      expect(message.status).toBe(FiscalSubmissionStatus.ACCEPTED);
+      expect(voidAtDgii.mock.calls[0][2]).toContain('<CantidadeNCFAnulados>99</CantidadeNCFAnulados>');
+      expect((await unused.voidable(organizationId))?.stretches).toMatchObject([{ from: 101, to: 200 }]);
+      expect((await draw()).number).toBe(101);
+    });
+
+    it('declares the ones a document gave back, and never hands them out', async () => {
+      await draw(); // 2
+      await draw(); // 3
+      await giveBack(2);
+      await giveBack(3);
+
+      await unused.declareVoid(organizationId, { type: 'E31', from: 2, to: 3 });
+
+      const xml = voidAtDgii.mock.calls[0][2];
+      expect(xml).toContain('<SecuenciaeNCFDesde>E310000000002</SecuenciaeNCFDesde>');
+      expect(xml).toContain('<SecuenciaeNCFHasta>E310000000003</SecuenciaeNCFHasta>');
+      expect((await unused.voidable(organizationId))?.stretches).toMatchObject([{ from: 4, to: 100 }]);
+      // They went first; now the next document takes the first one never issued.
+      expect((await draw()).number).toBe(4);
+    });
+
+    it('declares nothing while one number of the stretch is on a document', async () => {
+      await draw(); // 2
+      await draw(); // 3
+      await giveBack(2);
+      const refused = { messageKey: 'einvoicing.range_stretch_already_issued' };
+
+      // 3 is on a document; 1 too; and a stretch from the one given back into those never issued takes 3 with it.
+      await expect(unused.declareVoid(organizationId, { type: 'E31', from: 2, to: 3 })).rejects.toMatchObject(refused);
+      await expect(unused.declareVoid(organizationId, { type: 'E31', from: 1, to: 2 })).rejects.toMatchObject(refused);
+      await expect(unused.declareVoid(organizationId, { type: 'E31', from: 2, to: 50 })).rejects.toMatchObject(refused);
+      await expect(unused.declareVoid(organizationId, { type: 'E31', from: 201, to: 210 })).rejects.toMatchObject({
+        messageKey: 'einvoicing.range_stretch_outside_ranges',
+      });
+
+      expect(voidAtDgii).not.toHaveBeenCalled();
+      expect(await messages()).toHaveLength(0);
+      // The one given back is still free: nothing was closed.
+      expect((await draw()).number).toBe(2);
+    });
+
+    it('a number is reused or voided, never both', async () => {
+      await draw(); // 2
+      await giveBack(2);
+      expect((await draw()).number).toBe(2);
+      await expect(
+        dataSource.query(`UPDATE "fiscal_reusable_numbers" SET "voided_at" = now() WHERE "organization_id" = $1`, [organizationId]),
+      ).rejects.toThrow('CHK_fiscal_reusable_numbers_one_fate');
+    });
+
+    it('says why nothing can be declared in certification, and leaves out the traditional types', async () => {
+      offeredAtDgii.mockResolvedValue({ offered: false, environment: 'CerteCF' });
+      await dataSource.transaction((manager) =>
+        ranges.register(manager, { organizationId, countryCode: 'DO', documentType: 'B01', startsAt: 1, endsAt: 100, validUntil: '2027-12-31', today: TODAY }),
+      );
+
+      const voidable = await unused.voidable(organizationId);
+
+      expect(voidable?.limitation).toEqual({ messageKey: 'einvoicing.do.range_void_not_offered_in_environment', params: { environment: 'CerteCF' } });
+      expect(voidable?.stretches.map((stretch) => stretch.documentType)).toEqual(['E31']);
+    });
+
+    it('has nothing to say in a market whose authority takes no such declaration', async () => {
+      country = 'CL';
+      await expect(unused.voidable(organizationId)).resolves.toBeNull();
+      await expect(unused.declareVoid(organizationId, { type: '33', from: 1, to: 2 })).rejects.toMatchObject({
+        messageKey: 'einvoicing.market_takes_no_number_voids',
+      });
+    });
   });
 
   it('declares nothing for a traditional type: its range is simply retired', async () => {

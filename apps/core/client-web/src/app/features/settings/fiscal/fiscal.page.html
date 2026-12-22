@@ -5,12 +5,16 @@
 
   <!-- ── 2. Authorised ranges: the same card, and the same rules, in every market ─────── -->
   <vx-fiscal-ranges-card
+    #ranges
     [documentTypes]="documentTypes()"
     [emissionMode]="emissionMode()"
     [emissionModeApplies]="invoicing()?.emissionModeApplies === true"
     [readonly]="!canEdit()"
-    (changed)="refreshInvoicingState()"
+    (changed)="refreshInvoicingState(); unused.load()"
   />
+
+  <!-- ── 2a. The numbers no document carries, declared void (only where the authority takes it, QA-15) ── -->
+  <vx-unused-numbers-card #unused [documentTypes]="documentTypes()" (changed)="refreshInvoicingState(); ranges.load()" />
 
   <!-- ── 3. Signing certificate (electronic only) ───────────────────────────────── -->
   <vx-signing-certificate-card [context]="invoicing()" [readonly]="!canEdit()" (changed)="refreshInvoicingState()" />

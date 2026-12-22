@@ -26,4 +26,9 @@ export class FiscalDocumentEventsService {
       take: 200,
     });
   }
+
+  /** One declaration of this tenant, as it was recorded; null where there is none. */
+  find(organizationId: string, id: string): Promise<FiscalDocumentEvent | null> {
+    return this.events.findOne({ where: { organizationId, id } });
+  }
 }

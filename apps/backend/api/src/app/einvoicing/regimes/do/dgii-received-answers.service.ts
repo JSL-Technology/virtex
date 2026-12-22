@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
-import { CounterpartyVerdict, FiscalDocumentEvent, FiscalDocumentEventKind } from '../../entities/fiscal-document-event.entity';
+import { CounterpartyVerdict, FiscalDocumentEvent, FiscalDocumentEventKind, TAKEN_BY_THE_AUTHORITY } from '../../entities/fiscal-document-event.entity';
 import { CounterpartyDeliveryStatus } from '../../entities/fiscal-counterparty-delivery.entity';
 import { FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
 import {
@@ -22,7 +22,7 @@ import { dayFirstTimestamp, isoToDayFirstDate, organizationTimeZone } from '../.
 import { BadRequestError, ConflictError, NotFoundError } from '../../../i18n/localized.exception';
 import type { ReceivedAnswersPort } from '../fiscal-document-events.port';
 import { DgiiCounterpartyDeliveryService, DELIVERABLE_TYPES } from './dgii-counterparty-delivery.service';
-import { DGII_EVENT_ORIGIN, DgiiEventTransmission, type DgiiTaxpayer, digitsOf, OWED_TO_THE_AUTHORITY, TAKEN_BY_THE_AUTHORITY, TRANSMISSION_LEASE_MS } from './dgii-event-transmission';
+import { DGII_EVENT_ORIGIN, DgiiEventTransmission, type DgiiTaxpayer, digitsOf, OWED_TO_THE_AUTHORITY, TRANSMISSION_LEASE_MS } from './dgii-event-transmission';
 import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { DgiiTransportService } from './dgii-transport.service';

@@ -804,11 +804,6 @@
     "en": "is required: it is set when the document is signed, never assumed",
     "pt": "é obrigatória: é definida ao assinar o comprovante, nunca presumida"
   },
-  "einvoicing.do.no_active_type_sequence_organization": {
-    "es": "No hay una secuencia activa de {{type}} para esta organización.",
-    "en": "There is no active {{type}} sequence for this organization.",
-    "pt": "Não há sequência ativa de {{type}} para esta organização."
-  },
   "einvoicing.do.organization_not_found": {
     "es": "Organización no encontrada.",
     "en": "Organization not found.",
@@ -1064,6 +1059,11 @@
     "en": "The tax authority could not be reached: the declaration did not arrive.",
     "pt": "Não foi possível contatar a autoridade fiscal: a declaração não chegou."
   },
+  "einvoicing.events.no_signed_declaration": {
+    "es": "Esta declaración todavía no se ha firmado: no hay un XML que descargar.",
+    "en": "This declaration has not been signed yet: there is no XML to download.",
+    "pt": "Esta declaração ainda não foi assinada: não há um XML para baixar."
+  },
   "einvoicing.events.step_failed": {
     "es": "Falló un paso de esta aplicación al preparar o enviar la declaración ({{detail}}). Si se repite, avisa a soporte con este detalle.",
     "en": "A step of this application failed while preparing or sending the declaration ({{detail}}). If it keeps happening, tell support with this detail.",
@@ -1123,6 +1123,11 @@
     "es": "La autoridad de {{country}} no recibe declaraciones sobre documentos de terceros, así que no hay nada que enviarle.",
     "en": "The authority of {{country}} receives no declarations about other parties' documents, so there is nothing to send it.",
     "pt": "A autoridade de {{country}} não recebe declarações sobre documentos de terceiros, portanto não há o que enviar."
+  },
+  "einvoicing.market_takes_no_number_voids": {
+    "es": "En este mercado la autoridad no recibe declaraciones de números sin usar: no hay nada que enviarle.",
+    "en": "In this market the authority takes no declarations of unused numbers: there is nothing to send it.",
+    "pt": "Neste mercado a autoridade não recebe declarações de números não usados: não há o que enviar."
   },
   "einvoicing.modified_document_has_no_authority_key": {
     "es": "El documento que esta nota modifica no tiene identificador de su autoridad, y este régimen lo referencia por él: transmite primero el documento original y vuelve a emitir la nota.",
@@ -1298,6 +1303,11 @@
     "es": "La anulación debe comenzar en el siguiente número sin emitir ({{next}}); anular un tramo intermedio dejaría números sin declarar.",
     "en": "The void must start at the next unissued number ({{next}}); voiding a middle stretch would leave numbers undeclared.",
     "pt": "A anulação deve começar no próximo número não emitido ({{next}}); anular um trecho intermediário deixaria números sem declarar."
+  },
+  "einvoicing.range_stretch_outside_ranges": {
+    "es": "Ningún rango autorizado del tipo {{type}} contiene el número {{number}}: no hay nada que anular ahí.",
+    "en": "No authorized range of type {{type}} contains number {{number}}: there is nothing to void there.",
+    "pt": "Nenhuma faixa autorizada do tipo {{type}} contém o número {{number}}: não há nada a anular ali."
   },
   "einvoicing.range_type_not_in_market_catalogue": {
     "es": "El tipo de comprobante {{type}} no es uno de los que publica {{authority}}.",

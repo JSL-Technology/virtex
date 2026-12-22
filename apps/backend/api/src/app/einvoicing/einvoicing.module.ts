@@ -28,6 +28,7 @@ import { DgiiReceptorAuthService } from './regimes/do/dgii-receptor-auth.service
 import { DgiiReceptorController, ReceivedFiscalDocumentsController } from './regimes/do/dgii-receptor.controller';
 import { ReceivedFiscalDocument } from './entities/received-fiscal-document.entity';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
+import { UnusedNumbersService } from './services/unused-numbers.service';
 import { ReceivedDocumentAnswersService } from './services/received-document-answers.service';
 import { SharedModule } from '../shared/shared.module';
 import { EinvoicingController } from './einvoicing.controller';
@@ -138,6 +139,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     DgiiReceptorService,
     DgiiReceptorAuthService,
     FiscalDocumentEventsService,
+    UnusedNumbersService,
     // The regime backbone. `XmlSignatureService` and `RegimeTransportService` were written,
     // tested and left unregistered, which is why every market but the Dominican Republic still
     // resolved to the generic adapter: the code existed and the container had never heard of it.

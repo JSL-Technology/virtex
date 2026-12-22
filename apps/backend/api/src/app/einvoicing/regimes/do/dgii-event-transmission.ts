@@ -1,7 +1,7 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { FiscalDocumentEvent } from '../../entities/fiscal-document-event.entity';
+import { FiscalDocumentEvent, TAKEN_BY_THE_AUTHORITY } from '../../entities/fiscal-document-event.entity';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import { FiscalNotice, FiscalSubmissionStatus, noticeAfter } from '../../entities/fiscal-submission.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
@@ -29,13 +29,6 @@ export const DGII_EVENT_ORIGIN = { countryCode: 'DO', regime: 'DGII e-CF' } as c
  * authentication and the transport's own timeouts, with room to spare.
  */
 export const TRANSMISSION_LEASE_MS = 5 * 60 * 1000;
-
-/** The states of a declaration the authority has taken: transmitted and not refused. */
-export const TAKEN_BY_THE_AUTHORITY: readonly FiscalSubmissionStatus[] = [
-  FiscalSubmissionStatus.SENT,
-  FiscalSubmissionStatus.ACCEPTED,
-  FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
-];
 
 /** The states of a declaration an outage kept from the authority: what the reconciler sends again. */
 export const OWED_TO_THE_AUTHORITY: readonly FiscalSubmissionStatus[] = [

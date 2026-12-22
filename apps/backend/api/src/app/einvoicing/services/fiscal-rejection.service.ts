@@ -5,7 +5,7 @@ import { FiscalRejectionResolution, FiscalSubmissionRejection, UnreceivedCause }
 import { FiscalAttemptKind } from '../entities/fiscal-submission-attempt.entity';
 import { FiscalRangeService } from './fiscal-range.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
-import { AuthorityMessageView, authorityMessagesOf, knownMarket, validateTaxId } from '../../markets';
+import { AuthorityMessageView, authorityMessagesOf, fiscalNumberText, knownMarket, validateTaxId } from '../../markets';
 
 export { UnreceivedCause };
 
@@ -287,10 +287,8 @@ export class FiscalRejectionService {
       ...(series !== null ? { series } : {}),
       today,
     });
-    const numbering = knownMarket(countryCode)?.documents.numbering;
-    const sequence = { sequence: drawn.number, series: drawn.series, documentType: drawn.documentType };
     return {
-      fiscalNumber: numbering?.format ? numbering.format(sequence, { establishment: null, emissionPoint: null }) : String(drawn.number),
+      fiscalNumber: fiscalNumberText(countryCode, { sequence: drawn.number, series: drawn.series, documentType: drawn.documentType }),
       documentType: drawn.documentType,
       sequence: drawn.number,
       series: drawn.series,

@@ -85,6 +85,19 @@ export interface FiscalDocumentTypeView {
   requiresBuyerTaxId: boolean;
 }
 
+/**
+ * A document type as a person reads it: `E31 · Factura de Crédito Fiscal Electrónica`.
+ *
+ * Every market's catalogue label starts with the code already; the authority's own name, which
+ * stands in where there is none, does not. Screens that wrote the code before the label showed it
+ * twice, so none of them composes it: they translate what this returns.
+ */
+export function fiscalDocumentTypeLabel(types: readonly FiscalDocumentTypeView[], code: string): string {
+  const type = types.find((candidate) => candidate.code === code);
+  if (!type) return code;
+  return type.labelKey ?? `${type.code} · ${type.name}`;
+}
+
 export interface MarketCoverage {
   countryCode: string;
   capabilities: CapabilityCoverage[];
@@ -246,6 +259,51 @@ export interface FiscalRange {
   expired: boolean;
 }
 
+/** Consecutive authorised numbers no document carries, which may be declared void (QA-15). */
+export interface VoidableStretch {
+  rangeId: string;
+  documentType: string;
+  series: string;
+  from: number;
+  to: number;
+  count: number;
+  /** The ends as the authority writes them. */
+  firstNumber: string;
+  lastNumber: string;
+  /** Past the last number issued, or given back by a document that was withdrawn or annulled. */
+  origin: 'UNISSUED' | 'RELEASED';
+  /** Its range is in force: the next documents of its type take these numbers. */
+  inForce: boolean;
+  validUntil: string | null;
+}
+
+export interface VoidableNumbers {
+  /** Why nothing can be declared where the company works now; null where it can. */
+  limitation: { messageKey: string; params: Record<string, unknown> } | null;
+  stretches: VoidableStretch[];
+}
+
+/** A stretch declared void, and where that declaration stands with the authority. */
+export interface NumberVoid {
+  id: string;
+  documentType: string;
+  sequenceFrom: string;
+  sequenceTo: string;
+  firstNumber: string;
+  lastNumber: string;
+  count: number;
+  status: 'PENDING' | 'CONTINGENCY' | 'SENT' | 'ACCEPTED' | 'ACCEPTED_WITH_OBSERVATIONS' | 'REJECTED' | 'ERROR';
+  trackingId: string | null;
+  authorityMessages: AuthorityMessageView[];
+  /** This application's notice on the declaration, apart from the authority's words (QA-25). */
+  notice: FiscalNoticeView | null;
+  createdAt: string;
+  /** The signed declaration can be downloaded. */
+  hasDeclaration: boolean;
+  /** Closed here and not taken by the authority yet. */
+  resendable: boolean;
+}
+
 export interface RegisterFiscalRangeInput {
   documentType: string;
   series?: string;
@@ -396,5 +454,26 @@ export class FiscalSettingsService {
    */
   setRangeActive(id: string, isActive: boolean): Observable<FiscalRange> {
     return this.http.patch<FiscalRange>(`${this.einvoicing}/ranges/${id}`, { isActive });
+  }
+
+  // ── Numbers that will never be used (QA-15) ───────────────────────────────
+
+  /** The numbers that may be declared void; null in a market whose authority takes no such declaration. */
+  voidableNumbers(): Observable<VoidableNumbers | null> {
+    return this.http.get<VoidableNumbers | null>(`${environment.apiUrl}/einvoicing/sequences/voidable`);
+  }
+
+  numberVoids(): Observable<NumberVoid[]> {
+    return this.http.get<NumberVoid[]>(`${environment.apiUrl}/einvoicing/messages`, { params: { kind: 'NUMBER_RANGE_VOID' } });
+  }
+
+  /** Closes the numbers for good and declares them; for a stretch already closed, declares it again. */
+  voidNumbers(input: { type: string; from: number; to: number }): Observable<NumberVoid> {
+    return this.http.post<NumberVoid>(`${environment.apiUrl}/einvoicing/sequences/void`, input);
+  }
+
+  /** The signed declaration, as it was sent. */
+  downloadDeclaration(id: string): Observable<Blob> {
+    return this.http.get(`${environment.apiUrl}/einvoicing/messages/${id}/xml`, { responseType: 'blob' });
   }
 }

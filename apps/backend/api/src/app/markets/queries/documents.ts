@@ -2,6 +2,7 @@ import type {
   AdjustmentReason,
   CancellationRoute,
   CounterpartyVerdictValue,
+  DrawnSequence,
   FiscalDocumentTypeSpec,
   MarketGratuitousTransfer,
 } from '../contracts';
@@ -25,6 +26,15 @@ export const FISCAL_DOCUMENT_TYPES: readonly FiscalDocumentTypeSpec[] = Object.f
 export function fiscalDocumentTypesFor(countryCode: string): FiscalDocumentTypeSpec[] {
   const country = normalizeMarketCode(countryCode);
   return FISCAL_DOCUMENT_TYPES.filter((spec) => spec.countryCode === country).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/**
+ * A number drawn from a range, written as its market writes it (`E31` + ten digits, `F001-00000123`)
+ * — or bare, where the market gives it no form of its own.
+ */
+export function fiscalNumberText(countryCode: string | null | undefined, drawn: DrawnSequence): string {
+  const format = knownMarket(countryCode)?.documents.numbering.format;
+  return format ? format(drawn, { establishment: null, emissionPoint: null }) : String(drawn.sequence);
 }
 
 /** A document whose cancellation is asked about: whether it carries the authority's number, and its type. */

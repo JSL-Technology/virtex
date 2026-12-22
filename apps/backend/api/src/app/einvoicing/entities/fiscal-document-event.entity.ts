@@ -62,6 +62,13 @@ export enum CounterpartyVerdict {
   REJECTED = 'REJECTED',
 }
 
+/** The states of a declaration the authority has taken: transmitted and not refused. */
+export const TAKEN_BY_THE_AUTHORITY: readonly FiscalSubmissionStatus[] = [
+  FiscalSubmissionStatus.SENT,
+  FiscalSubmissionStatus.ACCEPTED,
+  FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
+];
+
 @Entity({ name: 'fiscal_document_events' })
 @Index('IDX_fiscal_document_events_org_kind', ['organizationId', 'kind'])
 // A tenant answers a given counterparty document once. Partial, because a void carries no document

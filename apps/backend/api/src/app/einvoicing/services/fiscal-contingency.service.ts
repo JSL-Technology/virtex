@@ -6,7 +6,7 @@ import { FiscalRangeService } from './fiscal-range.service';
 import { FiscalSubmissionService } from './fiscal-submission.service';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
-import { fiscalAuthorityOf, knownMarket } from '../../markets';
+import { fiscalAuthorityOf, fiscalNumberText, knownMarket } from '../../markets';
 import type { MarketContingencyPolicy } from '../../markets/contracts/documents';
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
 import { fiscalDate } from '../../shared/fiscal-clock';
@@ -396,7 +396,7 @@ export class FiscalContingencyService {
         documentType: electronicType,
         today: fiscalDate(await organizationTimeZoneOf(manager, organizationId)),
       });
-      const fiscalNumber = formatDrawn(country as string, drawn.documentType, drawn.number, drawn.series);
+      const fiscalNumber = fiscalNumberText(country, { sequence: drawn.number, series: drawn.series, documentType: drawn.documentType });
       const [row] = await manager.query(
         `INSERT INTO fiscal_submissions
            (organization_id, invoice_id, pos_sale_id, country_code, regime, fiscal_number, document_type, status,
@@ -602,10 +602,4 @@ export class FiscalContingencyService {
     );
     return rows[0] ? manager.findOne(FiscalContingency, { where: { id: rows[0].id, organizationId } }) : null;
   }
-}
-
-/** The number as the market writes it: the market's own mask (`E31` + ten digits). */
-function formatDrawn(country: string, documentType: string, number: number, series: string): string {
-  const format = knownMarket(country)?.documents.numbering.format;
-  return format ? format({ sequence: number, series, documentType }, { establishment: null, emissionPoint: null }) : String(number);
 }

@@ -1177,6 +1177,231 @@
     "en": "Turn off",
     "pt": "Desativar"
   },
+  "settings.fiscal.unused.answer": {
+    "es": "Respuesta de {{authority}}",
+    "en": "Answer from {{authority}}",
+    "pt": "Resposta de {{authority}}"
+  },
+  "settings.fiscal.unused.closed_on": {
+    "es": "Cerrados el",
+    "en": "Closed on",
+    "pt": "Fechados em"
+  },
+  "settings.fiscal.unused.confirm": {
+    "es": "Anular estos números",
+    "en": "Void these numbers",
+    "pt": "Anular estes números"
+  },
+  "settings.fiscal.unused.count": {
+    "es": "Cantidad",
+    "en": "Quantity",
+    "pt": "Quantidade"
+  },
+  "settings.fiscal.unused.declared": {
+    "es": "Números anulados y declarados a {{authority}}.",
+    "en": "Numbers voided and declared to {{authority}}.",
+    "pt": "Números anulados e declarados a {{authority}}."
+  },
+  "settings.fiscal.unused.declared_in_part": {
+    "es": "{{authority}} anuló solo una parte. Mira en su respuesta los números que dejó fuera.",
+    "en": "{{authority}} voided only part of them. See in its answer the numbers it left out.",
+    "pt": "{{authority}} anulou apenas uma parte. Veja na resposta os números que ficaram de fora."
+  },
+  "settings.fiscal.unused.declared_later": {
+    "es": "Los números ya están cerrados. {{authority}} no contestó: la declaración se enviará sola en cuanto responda.",
+    "en": "The numbers are closed already. {{authority}} did not answer: the declaration will be sent on its own as soon as it does.",
+    "pt": "Os números já estão fechados. {{authority}} não respondeu: a declaração será enviada sozinha assim que responder."
+  },
+  "settings.fiscal.unused.description": {
+    "es": "Decláralos a {{authority}} para que no queden huecos sin explicar en tu secuencia. Hazlo solo con los que estés seguro de no usar: no se pueden recuperar.",
+    "en": "Declare them to {{authority}} so your sequence has no unexplained gaps. Do it only with the ones you are sure not to use: they cannot be recovered.",
+    "pt": "Declare-os a {{authority}} para que sua sequência não fique com lacunas sem explicação. Faça isso apenas com os que tiver certeza de não usar: não podem ser recuperados."
+  },
+  "settings.fiscal.unused.dialog_from": {
+    "es": "{{type}}: se anula a partir del {{number}}.",
+    "en": "{{type}}: voided from {{number}} onwards.",
+    "pt": "{{type}}: anula-se a partir do {{number}}."
+  },
+  "settings.fiscal.unused.dialog_title": {
+    "es": "Anular números sin usar",
+    "en": "Void unused numbers",
+    "pt": "Anular números não usados"
+  },
+  "settings.fiscal.unused.download": {
+    "es": "Descargar XML",
+    "en": "Download XML",
+    "pt": "Baixar XML"
+  },
+  "settings.fiscal.unused.download_failed": {
+    "es": "No se pudo descargar la declaración. Inténtalo de nuevo.",
+    "en": "The declaration could not be downloaded. Try again.",
+    "pt": "Não foi possível baixar a declaração. Tente novamente."
+  },
+  "settings.fiscal.unused.download_label": {
+    "es": "Descargar el XML firmado de la declaración que empieza en {{number}}",
+    "en": "Download the signed XML of the declaration starting at {{number}}",
+    "pt": "Baixar o XML assinado da declaração que começa em {{number}}"
+  },
+  "settings.fiscal.unused.failed": {
+    "es": "No se pudieron anular los números. Inténtalo de nuevo.",
+    "en": "The numbers could not be voided. Try again.",
+    "pt": "Não foi possível anular os números. Tente novamente."
+  },
+  "settings.fiscal.unused.history": {
+    "es": "Declaraciones enviadas a {{authority}}",
+    "en": "Declarations sent to {{authority}}",
+    "pt": "Declarações enviadas a {{authority}}"
+  },
+  "settings.fiscal.unused.last": {
+    "es": "Último número que anulas",
+    "en": "Last number to void",
+    "pt": "Último número a anular"
+  },
+  "settings.fiscal.unused.last_help": {
+    "es": "Solo la parte final, sin ceros: entre {{from}} y {{to}}.",
+    "en": "Only the final part, without zeros: between {{from}} and {{to}}.",
+    "pt": "Apenas a parte final, sem zeros: entre {{from}} e {{to}}."
+  },
+  "settings.fiscal.unused.last_invalid": {
+    "es": "Escribe un número entre {{from}} y {{to}}.",
+    "en": "Enter a number between {{from}} and {{to}}.",
+    "pt": "Digite um número entre {{from}} e {{to}}."
+  },
+  "settings.fiscal.unused.leaves_none": {
+    "es": "Son todos los que te quedan. No podrás emitir «{{type}}» hasta que registres otro rango.",
+    "en": "These are all you have left. You will not be able to issue “{{type}}” until you register another range.",
+    "pt": "São todos os que restam. Você não poderá emitir “{{type}}” até registrar outra faixa."
+  },
+  "settings.fiscal.unused.load_failed": {
+    "es": "No se pudieron cargar las declaraciones de números anulados.",
+    "en": "The declarations of voided numbers could not be loaded.",
+    "pt": "Não foi possível carregar as declarações de números anulados."
+  },
+  "settings.fiscal.unused.none": {
+    "es": "No hay números electrónicos sin usar.",
+    "en": "There are no unused electronic numbers.",
+    "pt": "Não há números eletrônicos não usados."
+  },
+  "settings.fiscal.unused.not_declared": {
+    "es": "Los números quedaron cerrados, pero {{authority}} no aceptó la declaración. Corrige lo que indica su respuesta y envíala de nuevo.",
+    "en": "The numbers are closed, but {{authority}} did not accept the declaration. Correct what its answer says and send it again.",
+    "pt": "Os números ficaram fechados, mas {{authority}} não aceitou a declaração. Corrija o que a resposta indica e envie-a de novo."
+  },
+  "settings.fiscal.unused.numbers": {
+    "es": "Números",
+    "en": "Numbers",
+    "pt": "Números"
+  },
+  "settings.fiscal.unused.origin_in_force": {
+    "es": "Sin emitir: de aquí salen tus próximos comprobantes",
+    "en": "Not issued: your next documents take these",
+    "pt": "Não emitidos: daqui saem seus próximos documentos"
+  },
+  "settings.fiscal.unused.origin_released": {
+    "es": "Los dejó libres un comprobante retirado o rechazado",
+    "en": "Freed by a withdrawn or rejected document",
+    "pt": "Liberados por um documento retirado ou rejeitado"
+  },
+  "settings.fiscal.unused.origin_retired": {
+    "es": "Quedaron en un rango retirado o vencido",
+    "en": "Left over in a retired or expired range",
+    "pt": "Restaram em uma faixa retirada ou vencida"
+  },
+  "settings.fiscal.unused.resend": {
+    "es": "Enviar de nuevo",
+    "en": "Send again",
+    "pt": "Enviar de novo"
+  },
+  "settings.fiscal.unused.resend_label": {
+    "es": "Enviar de nuevo la declaración que empieza en {{number}}",
+    "en": "Send again the declaration starting at {{number}}",
+    "pt": "Enviar de novo a declaração que começa em {{number}}"
+  },
+  "settings.fiscal.unused.sending": {
+    "es": "Enviando…",
+    "en": "Sending…",
+    "pt": "Enviando…"
+  },
+  "settings.fiscal.unused.status.accepted": {
+    "es": "Aceptada",
+    "en": "Accepted",
+    "pt": "Aceita"
+  },
+  "settings.fiscal.unused.status.accepted_with_observations": {
+    "es": "Aceptada en parte",
+    "en": "Accepted in part",
+    "pt": "Aceita em parte"
+  },
+  "settings.fiscal.unused.status.contingency": {
+    "es": "Pendiente: sin respuesta",
+    "en": "Pending: no answer",
+    "pt": "Pendente: sem resposta"
+  },
+  "settings.fiscal.unused.status.error": {
+    "es": "No enviada",
+    "en": "Not sent",
+    "pt": "Não enviada"
+  },
+  "settings.fiscal.unused.status.pending": {
+    "es": "Pendiente de enviar",
+    "en": "Waiting to be sent",
+    "pt": "Pendente de envio"
+  },
+  "settings.fiscal.unused.status.rejected": {
+    "es": "Rechazada",
+    "en": "Rejected",
+    "pt": "Rejeitada"
+  },
+  "settings.fiscal.unused.status.sent": {
+    "es": "Enviada",
+    "en": "Sent",
+    "pt": "Enviada"
+  },
+  "settings.fiscal.unused.summary": {
+    "es": "Se anulan {{count}} números: del {{first}} al {{last}}.",
+    "en": "{{count}} numbers will be voided: from {{first}} to {{last}}.",
+    "pt": "Serão anulados {{count}} números: de {{first}} a {{last}}."
+  },
+  "settings.fiscal.unused.summary_one": {
+    "es": "Se anula un número: el {{number}}.",
+    "en": "One number will be voided: {{number}}.",
+    "pt": "Será anulado um número: {{number}}."
+  },
+  "settings.fiscal.unused.title": {
+    "es": "Números que no vas a usar",
+    "en": "Numbers you will not use",
+    "pt": "Números que você não vai usar"
+  },
+  "settings.fiscal.unused.tracking": {
+    "es": "Código de seguimiento: {{id}}",
+    "en": "Tracking code: {{id}}",
+    "pt": "Código de acompanhamento: {{id}}"
+  },
+  "settings.fiscal.unused.understood": {
+    "es": "Entiendo que estos números no se podrán emitir nunca, aunque {{authority}} rechace la declaración.",
+    "en": "I understand these numbers can never be issued, even if {{authority}} rejects the declaration.",
+    "pt": "Entendo que estes números nunca poderão ser emitidos, mesmo que {{authority}} rejeite a declaração."
+  },
+  "settings.fiscal.unused.understood_required": {
+    "es": "Marca la casilla para continuar.",
+    "en": "Tick the box to continue.",
+    "pt": "Marque a caixa para continuar."
+  },
+  "settings.fiscal.unused.void": {
+    "es": "Anular",
+    "en": "Void",
+    "pt": "Anular"
+  },
+  "settings.fiscal.unused.void_label": {
+    "es": "Anular los números sin usar a partir del {{number}}",
+    "en": "Void the unused numbers from {{number}} onwards",
+    "pt": "Anular os números não usados a partir do {{number}}"
+  },
+  "settings.fiscal.unused.why": {
+    "es": "Por qué están sin usar",
+    "en": "Why they are unused",
+    "pt": "Por que não foram usados"
+  },
   "settings.fiscal.upload_certificate": {
     "es": "Subir certificado",
     "en": "Upload certificate",

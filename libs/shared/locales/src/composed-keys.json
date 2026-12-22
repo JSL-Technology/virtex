@@ -1989,6 +1989,15 @@
       "REJECTED",
       "ERROR"
     ],
+    "settings.fiscal.unused.status": [
+      "PENDING",
+      "CONTINGENCY",
+      "SENT",
+      "ACCEPTED",
+      "ACCEPTED_WITH_OBSERVATIONS",
+      "REJECTED",
+      "ERROR"
+    ],
     "accounts_payable.received.answer.supplier_status": [
       "PENDING",
       "DELIVERED",

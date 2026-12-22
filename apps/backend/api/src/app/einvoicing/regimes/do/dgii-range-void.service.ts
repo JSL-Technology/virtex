@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
-import { FiscalDocumentEvent, FiscalDocumentEventKind } from '../../entities/fiscal-document-event.entity';
+import { FiscalDocumentEvent, FiscalDocumentEventKind, TAKEN_BY_THE_AUTHORITY } from '../../entities/fiscal-document-event.entity';
 import { FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
-import { isElectronicDocumentType, knownMarket } from '../../../markets';
+import { fiscalNumberText, isElectronicDocumentType } from '../../../markets';
 import { FiscalRangeService } from '../../services/fiscal-range.service';
 import { EcfSignerService } from './ecf-signer.service';
 import { DgiiEventXmlBuilder, VoidedSequenceRange } from './dgii-event-xml.builder';
@@ -15,7 +15,6 @@ import {
   type DgiiTaxpayer,
   digitsOf,
   OWED_TO_THE_AUTHORITY,
-  TAKEN_BY_THE_AUTHORITY,
   TRANSMISSION_LEASE_MS,
 } from './dgii-event-transmission';
 import { AuthorityServiceNotOfferedError } from '../fiscal-regime.types';
@@ -54,9 +53,8 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
    *
    * Voiding at the authority while the range keeps handing the numbers out would produce documents
    * the authority has been told do not exist — worse than not voiding at all. So the numbers are
-   * closed FIRST, in one short transaction that locks the range, checks the stretch starts at its
-   * next unissued number (a hole in the middle cannot be expressed by a single cursor) and records
-   * the declaration; and the authority is told AFTER, with no transaction open (R-18). The range's
+   * closed FIRST, in one short transaction that locks the range they belong to — in force, retired
+   * or lapsed (QA-15) — checks no document carries them and records the declaration; and the authority is told AFTER, with no transaction open (R-18). The range's
    * lock used to be held for the whole HTTP exchange: every invoice of the type, and a pooled
    * connection each, waited behind it for as long as the authority took to answer. Now an invoice
    * drawn meanwhile takes the first number past the stretch, at once.
@@ -68,7 +66,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
    *
    * The stretch used to be checked against the number LAST issued as if it were the next one: the
    * authority was told an issued number did not exist, and the cursor then skipped one number nobody
-   * declared. Both are what `FiscalRangeService.assertClosableStretch` and `closeThrough` now rule out.
+   * declared. Both are what `FiscalRangeService.closeUnused` and `closeThrough` now rule out.
    */
   async voidRange(
     organizationId: string,
@@ -83,13 +81,13 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
     }
     // The DGII publishes no «Anulación de rangos» in certification (R-21): nothing is closed for a
     // declaration that could never be sent.
-    const service = await this.transport.offers(organizationId, 'voidRange');
-    if (!service.offered) throw new UnprocessableEntityError(RANGE_VOID_NOT_OFFERED, { environment: service.environment });
+    const limitation = await this.limitation(organizationId);
+    if (limitation) throw new UnprocessableEntityError(limitation.messageKey, limitation.params);
 
     const prepared = await this.dataSource.transaction(async (manager) => {
       const events = manager.getRepository(FiscalDocumentEvent);
       // Locked first, so two requests for one stretch are answered one after the other.
-      const range = await this.ranges.lockActive(manager, { organizationId, countryCode, documentType: type, series: '' });
+      const range = await this.ranges.lockContaining(manager, { organizationId, countryCode, documentType: type, series: '', number: request.from });
       const sameStretch = {
         organizationId,
         kind: FiscalDocumentEventKind.NUMBER_RANGE_VOID,
@@ -112,10 +110,9 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
       if (undeclared) return { event: undeclared, declare: true };
 
       if (!range) {
-        throw new NotFoundError('einvoicing.do.no_active_type_sequence_organization', { type });
+        throw new NotFoundError('einvoicing.range_stretch_outside_ranges', { type, number: request.from });
       }
-      this.ranges.assertClosableStretch(range, request.from, request.to);
-      await this.ranges.closeThrough(manager, range, request.to);
+      await this.ranges.closeUnused(manager, range, request.from, request.to);
       const now = new Date();
       const event = await events.save(
         events.create({
@@ -136,6 +133,15 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
 
     if (!prepared.declare) return prepared.event;
     return this.declareVoid(org, prepared.event, 'claimed' in prepared && prepared.claimed === true);
+  }
+
+  /**
+   * Whether the DGII takes these declarations where the company works, and why not where it does
+   * not: it publishes no «Anulación de rangos» in certification (R-21).
+   */
+  async limitation(organizationId: string): Promise<{ messageKey: string; params: Record<string, unknown> } | null> {
+    const service = await this.transport.offers(organizationId, 'voidRange');
+    return service.offered ? null : { messageKey: RANGE_VOID_NOT_OFFERED, params: { environment: service.environment } };
   }
 
   /**
@@ -183,8 +189,8 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
     const type = message.documentType as string;
     const stretch: VoidedSequenceRange = {
       tipoECF: type.substring(1),
-      desde: this.fiscalNumberOf(countryCode, type, Number(message.sequenceFrom)),
-      hasta: this.fiscalNumberOf(countryCode, type, Number(message.sequenceTo)),
+      desde: fiscalNumberText(countryCode, { sequence: Number(message.sequenceFrom), series: '', documentType: type }),
+      hasta: fiscalNumberText(countryCode, { sequence: Number(message.sequenceTo), series: '', documentType: type }),
     };
     try {
       // A declaration closed in an environment the company has since left for certification, where
@@ -211,12 +217,5 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
       // The numbers stay closed: the declaration is what failed, and it is sent again.
       return this.transmission.recordFailure(message, error);
     }
-  }
-
-  /** The number as the market writes it (`E31` + ten digits), by the market's own mask. */
-  private fiscalNumberOf(countryCode: string, documentType: string, sequence: number): string {
-    const format = knownMarket(countryCode)?.documents.numbering.format;
-    const point = { establishment: null, emissionPoint: null };
-    return format ? format({ sequence, series: '', documentType }, point) : String(sequence);
   }
 }

@@ -24,6 +24,8 @@ export interface SequenceVoidRequest {
  * plainly instead of naming one country's service.
  */
 export interface NumberRangeVoidsPort {
+  /** Why the authority takes no such declaration where the company works, as a message; null where it does. */
+  limitation(organizationId: string): Promise<{ messageKey: string; params: Record<string, unknown> } | null>;
   /** Declare a stretch of an authorised range as annulled. */
   voidRange(organizationId: string, request: SequenceVoidRequest): Promise<FiscalDocumentEvent>;
 }

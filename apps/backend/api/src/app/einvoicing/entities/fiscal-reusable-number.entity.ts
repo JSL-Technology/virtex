@@ -1,4 +1,4 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
  * A fiscal number the authority rejected without consuming it (`secuenciaUtilizada = false`), given
@@ -7,13 +7,14 @@ import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } 
  * The DGII lets such a number be used again; leaving it unissued would open a gap in the range that
  * the taxpayer must then explain or annul. `FiscalRangeService.drawNext` hands out a free number
  * from here before it advances the range, under `FOR UPDATE SKIP LOCKED`, so two issuances never
- * take the same one.
+ * take the same one. One the company will not use is declared void instead (QA-15).
  */
 @Entity({ name: 'fiscal_reusable_numbers' })
 @Index('UQ_fiscal_reusable_numbers_number', ['organizationId', 'fiscalNumber'], { unique: true })
 @Index('IDX_fiscal_reusable_numbers_free', ['organizationId', 'countryCode', 'documentType', 'sequence'], {
-  where: '"reused_at" IS NULL',
+  where: '"reused_at" IS NULL AND "voided_at" IS NULL',
 })
+@Check('CHK_fiscal_reusable_numbers_one_fate', `"reused_at" IS NULL OR "voided_at" IS NULL`)
 export class FiscalReusableNumber {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -52,4 +53,13 @@ export class FiscalReusableNumber {
 
   @Column({ name: 'reused_at', type: 'timestamptz', nullable: true })
   reusedAt: Date | null;
+
+  /** When the company closed it to declare it void: it is never handed out from then on. */
+  @Column({
+    name: 'voided_at',
+    type: 'timestamptz',
+    nullable: true,
+    comment: 'When the company closed the number to declare it void to its authority; it is never handed out from then on.',
+  })
+  voidedAt: Date | null;
 }
