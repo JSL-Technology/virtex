@@ -23,28 +23,30 @@ export interface SystemJournalDefinition {
   readonly code: string;
   readonly nameKey: string;
   readonly type: SystemJournalType;
+  /** Whether a person may post in it by hand, or only the process it belongs to (C-10). */
+  readonly manual: boolean;
 }
 
 export const SYSTEM_JOURNALS = {
-  sales: { code: 'VENTAS', nameKey: 'ledger.provisioning.journals.sales', type: 'SALES' },
-  purchases: { code: 'COMPRAS', nameKey: 'ledger.provisioning.journals.purchases', type: 'PURCHASES' },
-  collections: { code: 'COBROS', nameKey: 'ledger.provisioning.journals.collections', type: 'BANK' },
-  payments: { code: 'PAGOS', nameKey: 'ledger.provisioning.journals.payments', type: 'BANK' },
+  sales: { code: 'VENTAS', nameKey: 'ledger.provisioning.journals.sales', type: 'SALES', manual: false },
+  purchases: { code: 'COMPRAS', nameKey: 'ledger.provisioning.journals.purchases', type: 'PURCHASES', manual: false },
+  collections: { code: 'COBROS', nameKey: 'ledger.provisioning.journals.collections', type: 'BANK', manual: false },
+  payments: { code: 'PAGOS', nameKey: 'ledger.provisioning.journals.payments', type: 'BANK', manual: false },
   /** Opening entries of bank accounts and transfers between them. */
-  banks: { code: 'BANCOS', nameKey: 'ledger.provisioning.journals.banks', type: 'BANK' },
-  cash: { code: 'CAJA', nameKey: 'ledger.provisioning.journals.cash', type: 'CASH' },
-  payroll: { code: 'NOMINA', nameKey: 'ledger.provisioning.journals.payroll', type: 'GENERAL' },
-  general: { code: 'GENERAL', nameKey: 'ledger.provisioning.journals.general', type: 'GENERAL' },
+  banks: { code: 'BANCOS', nameKey: 'ledger.provisioning.journals.banks', type: 'BANK', manual: true },
+  cash: { code: 'CAJA', nameKey: 'ledger.provisioning.journals.cash', type: 'CASH', manual: true },
+  payroll: { code: 'NOMINA', nameKey: 'ledger.provisioning.journals.payroll', type: 'GENERAL', manual: false },
+  general: { code: 'GENERAL', nameKey: 'ledger.provisioning.journals.general', type: 'GENERAL', manual: true },
   /** The monthly depreciation every period close runs. */
-  depreciation: { code: 'DEPREC', nameKey: 'ledger.provisioning.journals.depreciation', type: 'GENERAL' },
+  depreciation: { code: 'DEPREC', nameKey: 'ledger.provisioning.journals.depreciation', type: 'GENERAL', manual: false },
   /** The year-end result transfer and the closing adjustments. */
-  closing: { code: 'CIERRE', nameKey: 'ledger.provisioning.journals.closing', type: 'GENERAL' },
+  closing: { code: 'CIERRE', nameKey: 'ledger.provisioning.journals.closing', type: 'GENERAL', manual: false },
   /** Adjustments a reconciliation rule posts. */
-  reconciliation: { code: 'CONCIL', nameKey: 'ledger.provisioning.journals.reconciliation', type: 'BANK' },
+  reconciliation: { code: 'CONCIL', nameKey: 'ledger.provisioning.journals.reconciliation', type: 'BANK', manual: false },
   /** Disposals of fixed assets: cost and accumulated depreciation out, proceeds and result in. */
-  fixedAssets: { code: 'ACT-FIJOS', nameKey: 'ledger.provisioning.journals.fixed_assets', type: 'GENERAL' },
+  fixedAssets: { code: 'ACT-FIJOS', nameKey: 'ledger.provisioning.journals.fixed_assets', type: 'GENERAL', manual: false },
   /** Restatement of the accounts marked for inflation adjustment. */
-  inflationAdjustment: { code: 'AJU-INF', nameKey: 'ledger.provisioning.journals.inflation_adjustment', type: 'GENERAL' },
+  inflationAdjustment: { code: 'AJU-INF', nameKey: 'ledger.provisioning.journals.inflation_adjustment', type: 'GENERAL', manual: false },
 } as const satisfies Record<string, SystemJournalDefinition>;
 
 /** The code of a journal every company has. */

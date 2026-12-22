@@ -65,6 +65,7 @@ export class TenantBookkeepingProvisioner {
     code: string;
     nameKey: string;
     type: JournalType;
+    manual: boolean;
   }> = Object.freeze(Object.values(SYSTEM_JOURNALS));
 
   /**
@@ -353,6 +354,7 @@ export class TenantBookkeepingProvisioner {
           organizationId,
           code: j.code,
           type: j.type,
+          acceptsManualEntries: j.manual,
           name: this.i18n.translate(j.nameKey, language),
           // The name in the books language is the record; a reader in another language reads it in
           // theirs.

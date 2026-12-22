@@ -5,7 +5,7 @@ import { OrganizationSettings } from '../organizations/entities/organization-set
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
-import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
+import { AccountingPostingPort, DocumentPostingContext } from '../journal-entries/accounting-posting.port';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { JournalEntryType } from '../journal-entries/entities/journal-entry.entity';
 import { ModuleSlug } from '../journal-entries/accounting-posting.port';
@@ -103,9 +103,6 @@ export class InventoryPostingService {
         journalId: journal.id,
         currencyCode: settings.baseCurrency,
         exchangeRate: 1,
-        // An opening balance, not a transaction of the period — the closing process and every
-        // comparative report depend on being able to tell the two apart.
-        entryType: JournalEntryType.OPENING_BALANCE,
         lines: [
           {
             accountId: inventoryId,
@@ -124,6 +121,10 @@ export class InventoryPostingService {
       {
         actorUserId,
         systemReason: 'inventory-opening-stock',
+        source: { type: 'PRODUCT', id: product.id },
+        // An opening balance, not a transaction of the period — the closing process and every
+        // comparative report depend on being able to tell the two apart.
+        entryType: JournalEntryType.OPENING_BALANCE,
         idempotencyKey: `product:${product.id}:opening-stock`,
       },
     );
@@ -194,6 +195,7 @@ export class InventoryPostingService {
       {
         actorUserId,
         systemReason: 'inventory-adjustment',
+        source: { type: 'PRODUCT', id: product.id },
         // Deliberately no idempotency key: two identical corrections on the same product are two
         // real movements, unlike an opening balance, which exists exactly once per product.
       },
@@ -257,6 +259,7 @@ export class InventoryPostingService {
       {
         actorUserId,
         systemReason: 'goods-receipt',
+        source: { type: 'GOODS_RECEIPT', id: receipt.sourceId },
         idempotencyKey: `po-receipt:${receipt.sourceId}`,
       },
     );
@@ -342,6 +345,7 @@ export class InventoryPostingService {
       {
         actorUserId,
         systemReason: 'inventory-adjustment',
+        source: { type: 'INVENTORY_ADJUSTMENT', id: adjustment.id },
         idempotencyKey: `inventory-adjustment:${adjustment.id}`,
       },
     );
@@ -409,6 +413,7 @@ export class InventoryPostingService {
       {
         actorUserId,
         systemReason: 'production-report',
+        source: { type: 'PRODUCTION_REPORT', id: run.sourceId },
         idempotencyKey: `production-report:${run.sourceId}`,
       },
     );
@@ -472,6 +477,7 @@ export class InventoryPostingService {
       {
         actorUserId,
         systemReason: 'goods-receipt-void',
+        source: { type: 'GOODS_RECEIPT', id: receipt.sourceId },
         idempotencyKey: `po-receipt-void:${receipt.sourceId}`,
       },
     );
@@ -481,7 +487,7 @@ export class InventoryPostingService {
     manager: EntityManager,
     organizationId: string,
     dto: CreateJournalEntryDto,
-    context: { actorUserId: string | null; systemReason: string; idempotencyKey?: string },
+    context: Omit<DocumentPostingContext, 'module'>,
   ): Promise<string> {
     const entry = await this.posting.createWithManager(manager, dto, organizationId, {
       ...context,

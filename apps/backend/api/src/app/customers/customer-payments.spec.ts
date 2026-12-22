@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -18,14 +17,11 @@ import {
   AccountingPeriod,
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
-import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { CustomerPaymentsService } from './customer-payments.service';
 import { CustomerStatementService } from './customer-statement.service';
@@ -41,6 +37,7 @@ import {
 } from '../treasury/entities/bank-account.entity';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
+import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
 
 /**
  * Collections from customers.
@@ -98,19 +95,7 @@ describeWithDb('customer collections', () => {
     const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
     balances = new AccountBalancesService(dataSource);
     const numbering = new JournalEntryNumberingService();
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      numbering,
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { numbering, audit });
 
     receipts = new CustomerPaymentsService(
       dataSource.getRepository(CustomerPayment),
@@ -672,7 +657,7 @@ describeWithDb('customer collections', () => {
           ],
         } as unknown as CreateJournalEntryDto,
         organizationId,
-        { actorUserId: ACTOR, systemReason: 'test' },
+        testPosting(ACTOR),
       ),
     );
 

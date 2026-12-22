@@ -4,8 +4,7 @@ import {
   ModuleSlug,
   PeriodStatus,
 } from './entities/accounting-period.entity';
-import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
-import { ensureFiscalYearWithPeriods } from './provisioning/fiscal-calendar';
+import { followingFiscalYear, openFollowingFiscalYear } from './provisioning/fiscal-calendar';
 import { ConflictError, UnprocessableEntityError } from '../i18n/localized.exception';
 import { toIsoDate } from '../chart-of-accounts/account-balances.service';
 import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
@@ -44,30 +43,86 @@ export async function resolvePostingPeriod(
      * two requirements could not both be met, so the feature could not run at all.
      *
      * Never granted for a locked (archived) fiscal year, which is checked by the caller, and never
-     * for an ordinary posting. The entry that uses it is typed `AUDIT_ADJUSTMENT`, carries its own
-     * `system_reason`, and reaches this point only through an approved proposal — so the exception
-     * is visible in the ledger rather than being a hole in the period control.
+     * for an ordinary posting. The posting says so in its context (`PostingContext.allowClosedPeriod`)
+     * and carries its own `system_reason`, and reaches this point only through an approved proposal —
+     * so the exception is visible in the ledger rather than being a hole in the period control. It is
+     * never read off the entry's type: a reversal inherits the type, not the exception.
      */
     allowClosedPeriod?: boolean;
     /**
-     * Open the fiscal year the date belongs to, on demand, when no period covers it yet.
+     * Open the company's NEXT fiscal year when the date falls in it and nobody has opened it yet, so
+     * the first sale of the year does not have to wait for an accountant. Only the year that follows
+     * the last one, only within the posting horizon, and in the caller's transaction: a posting that
+     * is refused leaves no year behind.
      *
-     * The calendar of a year nobody has opened used to be a wall: provisioning creates the current
-     * year, the year-end close opens the next, and anything else — a transaction dated into the
-     * following year, a backlog imported from a prior one — hit "la fecha no pertenece a ningún
-     * período" with no way forward from the product. With this set, the year is materialised the
-     * first time a posting needs it, idempotently and in the same calendar-month shape provisioning
-     * uses. The posting paths pass it; the read-only reports that merely ask "is this date open?"
-     * do not. Never materialises a year that is closed or locked (a sealed book), and never one so
-     * far from the present that the date can only be a typo — see {@link materialisePeriodForDate}.
+     * Never the past (C-07). A single rejected entry dated 2016 used to leave the year 2016 open with
+     * its twelve periods, and January 2026 could not then be closed because ten years of «earlier
+     * periods» were open. An earlier year is opened on purpose, with its own permission, from Periods.
      */
-    createIfMissing?: boolean;
+    openNextYear?: boolean;
   } = {},
 ): Promise<AccountingPeriod> {
   const isoDate = toIsoDate(date);
+  const found = await findOpenablePeriod(manager, organizationId, isoDate);
+  let period = found === 'next-year' ? null : found;
+  if (!period && options.openNextYear) {
+    await openFollowingFiscalYear(manager, organizationId);
+    period = await findPeriodCovering(manager, organizationId, isoDate);
+  }
+  if (!period) throw noPeriodFor(isoDate);
 
-  // Before anything else, and before a fiscal year can be opened for it: a date past the company's
-  // horizon is refused, whatever periods exist (FIN-JE-02).
+  // Shared lock for the rest of the posting transaction, then the status read AFTER it: a close
+  // (which takes the row exclusively) either finishes first — and this sees CLOSED — or waits for
+  // this posting to commit. Postings do not block each other. (Audit 2026-10-31, GL-04.)
+  await manager.query(`SELECT "id" FROM "accounting_periods" WHERE "id" = $1 FOR SHARE`, [period.id]);
+  period = (await manager.findOneBy(AccountingPeriod, { id: period.id })) ?? period;
+
+  assertPeriodAdmits(period, module, options.allowClosedPeriod === true);
+  return period;
+}
+
+/**
+ * The same question asked without answering it for good: what `resolvePostingPeriod` would refuse, it
+ * refuses, and it writes and locks nothing. For what runs before the posting — a request guard, a form
+ * checking a draft — where opening a year would outlive the refusal of the request itself (C-07).
+ *
+ * @returns the period, or null when the posting itself will open it as part of the next year.
+ */
+export async function checkPostingPeriod(
+  manager: EntityManager,
+  organizationId: string,
+  date: Date | string,
+  module: ModuleSlug = ModuleSlug.GL,
+): Promise<AccountingPeriod | null> {
+  const period = await findOpenablePeriod(manager, organizationId, toIsoDate(date));
+  if (period === 'next-year') return null;
+  assertPeriodAdmits(period, module, false);
+  return period;
+}
+
+/**
+ * Whether an entry of that date would be admitted now, for what has another date to fall back on: a
+ * correction of a closed month goes on today's. Only a refusal of the date is a «no»; a database that
+ * does not answer is an error, and used to be read as «no» and post on the wrong day.
+ */
+export async function admitsPosting(manager: EntityManager, organizationId: string, date: Date | string): Promise<boolean> {
+  try {
+    await checkPostingPeriod(manager, organizationId, date);
+    return true;
+  } catch (error) {
+    if (error instanceof ConflictError || error instanceof UnprocessableEntityError) return false;
+    throw error;
+  }
+}
+
+/** The period covering the date, or `next-year` when the company's next year would; refused otherwise. */
+async function findOpenablePeriod(
+  manager: EntityManager,
+  organizationId: string,
+  isoDate: string,
+): Promise<AccountingPeriod | 'next-year'> {
+  // Before anything else: a date past the company's horizon is refused, whatever periods exist
+  // (FIN-JE-02).
   const horizon = await postingHorizon(manager, organizationId);
   if (isoDate > horizon.limit) {
     throw new UnprocessableEntityError('accounting.posting_date_beyond_horizon', {
@@ -76,27 +131,19 @@ export async function resolvePostingPeriod(
       days: horizon.days,
     });
   }
+  const period = await findPeriodCovering(manager, organizationId, isoDate);
+  if (period) return period;
+  const next = await followingFiscalYear(manager, organizationId);
+  if (next && isoDate >= next.startDate && isoDate <= next.endDate) return 'next-year';
+  throw noPeriodFor(isoDate);
+}
 
-  let period = await findPeriodCovering(manager, organizationId, isoDate);
+function noPeriodFor(isoDate: string): UnprocessableEntityError {
+  return new UnprocessableEntityError('accounting.transaction_date_p1_does_not_fall', { p1: isoDate });
+}
 
-  if (!period && options.createIfMissing) {
-    period = await materialisePeriodForDate(manager, organizationId, isoDate);
-  }
-
-  if (!period) {
-    throw new UnprocessableEntityError(
-      'accounting.transaction_date_p1_does_not_fall',
-      { p1: isoDate },
-    );
-  }
-
-  // Shared lock for the rest of the posting transaction, then the status read AFTER it: a close
-  // (which takes the row exclusively) either finishes first — and this sees CLOSED — or waits for
-  // this posting to commit. Postings do not block each other. (Audit 2026-10-31, GL-04.)
-  await manager.query(`SELECT "id" FROM "accounting_periods" WHERE "id" = $1 FOR SHARE`, [period.id]);
-  period = (await manager.findOneBy(AccountingPeriod, { id: period.id })) ?? period;
-
-  if (period.status === PeriodStatus.CLOSED && !options.allowClosedPeriod) {
+function assertPeriodAdmits(period: AccountingPeriod, module: ModuleSlug, allowClosedPeriod: boolean): void {
+  if (period.status === PeriodStatus.CLOSED && !allowClosedPeriod) {
     throw new ConflictError(
       'accounting.transaction_date_falls_accounting_period_name',
       { name: period.name },
@@ -111,15 +158,13 @@ export async function resolvePostingPeriod(
   // the ledger with it (the year-end close closes every module), so refusing an audit adjustment
   // because the *ledger* is closed refused it in the one situation it exists for — a closed year —
   // and every proposal failed with «the GL module is closed for Diciembre» (a 500, at that).
-  const waived = options.allowClosedPeriod === true && module === ModuleSlug.GL;
+  const waived = allowClosedPeriod && module === ModuleSlug.GL;
   if (!waived && moduleStatusOf(period, module) === PeriodStatus.CLOSED) {
     throw new ConflictError('accounting.module_module_closed_period_name', {
       name: period.name,
       module,
     });
   }
-
-  return period;
 }
 
 /** The horizon when a company's settings have none: the column's own default. */
@@ -217,8 +262,8 @@ export function moduleStatusOf(
  * The open/closed period whose window contains `isoDate`, or null.
  *
  * Exported for the documents that must check a date *before* posting — while it is still a draft
- * the person can correct — without the side effect `resolvePostingPeriod({ createIfMissing })`
- * has of opening a whole fiscal year for a mistyped date.
+ * the person can correct — without the side effect `resolvePostingPeriod({ openNextYear })`
+ * has of opening the next fiscal year.
  */
 export function findPeriodCovering(
   manager: EntityManager,
@@ -232,58 +277,4 @@ export function findPeriodCovering(
       endDate: MoreThanOrEqual(isoDate as unknown as Date),
     },
   });
-}
-
-/**
- * How far from the present a posting date may reach and still open its own fiscal year.
- *
- * Generous enough for a backlog imported from prior years and for planning a couple ahead; tight
- * enough that a mistyped year — `2206` for `2026` — is refused instead of conjuring a calendar two
- * centuries out and twelve periods nobody asked for. A date outside the window still posts if its
- * period was created deliberately; it simply will not create one by itself.
- */
-const AUTO_OPEN_YEARS_BACK = 15;
-/**
- * One year ahead: a next-year accrual or a January invoice keyed in December opens its year, but a
- * mistyped `2031` for `2026` no longer conjures five years of open periods (QA R3-A01). A date
- * further out posts only into a period someone created on purpose.
- */
-const AUTO_OPEN_YEARS_AHEAD = 1;
-
-/**
- * Open, on demand, the fiscal year the date belongs to, and return the period that now covers it.
- *
- * Returns null — so the caller raises the ordinary "no period" refusal — when the date is outside
- * the {@link AUTO_OPEN_YEARS_BACK}/{@link AUTO_OPEN_YEARS_AHEAD} window, or when a fiscal year that
- * already covers the date is closed or locked. A sealed book is never reopened by a stray posting;
- * the one entry that may land in a closed period, the audit adjustment, targets a period that
- * already exists and so never reaches here.
- */
-async function materialisePeriodForDate(
-  manager: EntityManager,
-  organizationId: string,
-  isoDate: string,
-): Promise<AccountingPeriod | null> {
-  const year = Number(isoDate.slice(0, 4));
-  const thisYear = new Date().getUTCFullYear();
-  if (year < thisYear - AUTO_OPEN_YEARS_BACK || year > thisYear + AUTO_OPEN_YEARS_AHEAD) {
-    return null;
-  }
-
-  const existingYear = await manager.findOne(FiscalYear, {
-    where: {
-      organizationId,
-      startDate: LessThanOrEqual(isoDate as unknown as Date),
-      endDate: MoreThanOrEqual(isoDate as unknown as Date),
-    },
-  });
-  if (existingYear && existingYear.status !== FiscalYearStatus.OPEN) {
-    return null;
-  }
-
-  // The same calendar-month shape provisioning creates, built idempotently: a concurrent posting
-  // on another date in the same year converges on the same fiscal year and twelve periods.
-  await ensureFiscalYearWithPeriods(manager, organizationId, `${year}-01-01`, 12);
-
-  return findPeriodCovering(manager, organizationId, isoDate);
 }

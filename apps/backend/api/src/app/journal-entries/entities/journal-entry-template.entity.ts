@@ -22,6 +22,10 @@ export class JournalEntryTemplateLine {
 
   /** Analytic tags carried into the entry: `{"Centro de Costo": "VENTAS"}`. */
   dimensions?: Record<string, string> | null;
+
+  /** Whom the line is with, on a receivable or a payable. */
+  customerId?: string;
+  supplierId?: string;
 }
 
 @Entity({ name: 'journal_entry_templates' })

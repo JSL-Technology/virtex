@@ -13,8 +13,7 @@ import type { InspectedFile } from '../../common/uploads/upload-inspector';
 import { BadRequestError, ForbiddenError, InternalServerError, NotFoundError, isLocalizedError } from '../../i18n/localized.exception';
 import { toIsoDate } from '../../common/dates';
 import { Page, resolvePaging, toPage } from '../../common/pagination';
-import { LedgerNarrativeService } from '../../journal-entries/ledger-narrative.service';
-import { I18nService } from '../../i18n/i18n.service';
+import { LedgerPostingRegistry } from '../../contracts/ledger-posting/ledger-posting.contract';
 import { described } from '../../contracts/ledger-posting/ledger-text';
 import { roundAmount, toCents } from '../../common/money';
 
@@ -27,10 +26,7 @@ export class AuditAdjustmentsService {
     private readonly workflowsService: WorkflowsService,
     private readonly storageService: StorageService,
     private readonly journalAdjustmentsService: AdjustmentsService,
-    /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */
-    private readonly narrative: LedgerNarrativeService = new LedgerNarrativeService(
-      new I18nService(),
-    ),
+    private readonly ledger: LedgerPostingRegistry,
   ) {}
 
   async proposeAdjustment(
@@ -43,6 +39,7 @@ export class AuditAdjustmentsService {
     const proposed = await this.dataSource.transaction(async (manager) => {
       this.logger.log(`Usuario ${proposer.id} propone ajuste de auditoría para el año fiscal ${dto.fiscalYearId}`);
 
+      await this.ledger.assertLines(manager, organizationId, dto.lines, toIsoDate(dto.date));
       const adjustment = manager.create(ProposedAdjustment, {
         ...dto,
         organizationId,
@@ -228,6 +225,9 @@ export class AuditAdjustmentsService {
       }
 
       try {
+        const words = await this.ledger.describeAll(manager, organizationId, {
+          adjustment: { key: 'ledger.adjustment.audit', params: { description: adjustment.description } },
+        });
         const journalEntry = await this.journalAdjustmentsService.createAuditAdjustment(
           {
             fiscalYearId: adjustment.fiscalYearId,
@@ -235,12 +235,7 @@ export class AuditAdjustmentsService {
             // `toISOString()` on it threw at runtime — the same defect this whole path already had
             // one instance of, in `createAuditAdjustment`.
             date: toIsoDate(adjustment.date),
-            ...described(await this.narrative.describe(
-              manager,
-              organizationId,
-              'ledger.adjustment.audit',
-              { description: adjustment.description },
-            )),
+            ...described(words.adjustment),
             journalId: adjustment.journalId,
             lines: adjustment.lines.map(line => ({
               accountId: line.accountId,
@@ -248,6 +243,8 @@ export class AuditAdjustmentsService {
               credit: line.credit,
               description: line.description,
               dimensions: line.dimensions,
+              customerId: line.customerId,
+              supplierId: line.supplierId,
             })),
           },
           organizationId,
@@ -256,6 +253,7 @@ export class AuditAdjustmentsService {
           // worse record than one attributed to nobody. Null only if that account has since been
           // deleted, and the entry is then unattributed rather than credited to the wrong person.
           adjustment.proposerId,
+          { type: 'AUDIT_ADJUSTMENT', id: adjustment.id },
           // The approving transaction. Opening a second one from inside it is what produced
           // `SAVEPOINT can only be used in transaction blocks` the first time this ran.
           manager,

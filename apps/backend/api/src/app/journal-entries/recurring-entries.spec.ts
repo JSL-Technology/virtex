@@ -1,8 +1,5 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Job } from 'bullmq';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -19,13 +16,10 @@ import {
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
 import { JournalEntry } from './entities/journal-entry.entity';
-import { JournalEntryAttachment } from './entities/journal-entry-attachment.entity';
 import {
   Frequency,
   RecurringJournalEntry,
 } from './entities/recurring-journal-entry.entity';
-import { JournalEntriesService } from './journal-entries.service';
-import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { RecurringEntriesProcessor } from './recurring-entries.processor';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
@@ -33,6 +27,8 @@ import { RecurringJournalEntriesService } from './recurring-journal-entries.serv
 import { JournalEntryTemplatesService } from './journal-entry-templates.service';
 import { JournalEntryTemplate } from './entities/journal-entry-template.entity';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
+import { ledgerServiceFor } from './journal-entries.testing';
+import { createTestParties } from '../common/database/testing/integration-db';
 
 /**
  * A recurring template posts its occurrence once, however many times the job is delivered.
@@ -47,6 +43,8 @@ import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service
 const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
 const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
+const ACTOR = '99999999-9999-4999-8999-999999999999';
+
 describeWithDb('recurring journal entries', () => {
   jest.setTimeout(120_000);
 
@@ -56,6 +54,7 @@ describeWithDb('recurring journal entries', () => {
   let templates: JournalEntryTemplatesService;
 
   let organizationId: string;
+  let supplierId: string;
   let journalId: string;
   const account: Record<string, string> = {};
 
@@ -73,19 +72,7 @@ describeWithDb('recurring journal entries', () => {
     });
     await dataSource.initialize();
 
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
-    );
+    const entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
     processor = new RecurringEntriesProcessor(dataSource, entries);
     recurring = new RecurringJournalEntriesService(
       new SchedulerLockService(dataSource),
@@ -108,6 +95,7 @@ describeWithDb('recurring journal entries', () => {
       }),
     );
     organizationId = org.id;
+    ({ supplierId } = await createTestParties(dataSource, organizationId));
 
     const ledger = await dataSource.getRepository(Ledger).save(
       dataSource.getRepository(Ledger).create({
@@ -179,7 +167,7 @@ describeWithDb('recurring journal entries', () => {
         isActive: true,
         lines: [
           { accountId: account['expense'], debit: 30_000, credit: 0 },
-          { accountId: account['payable'], debit: 0, credit: 30_000 },
+          { accountId: account['payable'], supplierId, debit: 0, credit: 30_000 },
         ] as never,
       }),
     );
@@ -282,24 +270,24 @@ describeWithDb('recurring journal entries', () => {
       startDate: '2026-03-15',
       lines: [
         { accountId: account['expense'], debit: 1_000, credit: 0 },
-        { accountId: account['payable'], debit: 0, credit: 1_000 },
+        { accountId: account['payable'], supplierId, debit: 0, credit: 1_000 },
       ],
     };
     await expect(
-      recurring.create({ ...base, lines: [base.lines[0], { ...base.lines[1], credit: 900 }] } as never, organizationId),
+      recurring.create({ ...base, lines: [base.lines[0], { ...base.lines[1], credit: 900 }] } as never, organizationId, ACTOR),
     ).rejects.toMatchObject({ messageKey: 'journal_entries.journal_entry_does_not_balance' });
     await expect(
-      recurring.create({ ...base, lines: [base.lines[0], { ...base.lines[1], accountId: '00000000-0000-4000-8000-0000000000ff' }] } as never, organizationId),
+      recurring.create({ ...base, lines: [base.lines[0], { ...base.lines[1], accountId: '00000000-0000-4000-8000-0000000000ff' }] } as never, organizationId, ACTOR),
     ).rejects.toMatchObject({ messageKey: 'journal_entries.stored_line_account_not_found' });
-    await expect(recurring.create({ ...base, endDate: '2026-01-01' } as never, organizationId)).rejects.toMatchObject({
+    await expect(recurring.create({ ...base, endDate: '2026-01-01' } as never, organizationId, ACTOR)).rejects.toMatchObject({
       messageKey: 'journal_entries.recurring_end_before_start',
     });
 
-    const saved = await recurring.create(base as never, organizationId);
+    const saved = await recurring.create(base as never, organizationId, ACTOR);
     expect(saved.amount).toBe(1_000);
     expect(saved.nextRunDate).toBe('2026-03-15');
 
-    const paused = await recurring.update(saved.id, { isActive: false } as never, organizationId);
+    const paused = await recurring.update(saved.id, { isActive: false } as never, organizationId, ACTOR);
     expect(paused.isActive).toBe(false);
     expect(paused.pendingOccurrences).toBe(0);
   });
@@ -312,7 +300,7 @@ describeWithDb('recurring journal entries', () => {
         lines: [
           { accountId: account['expense'], type: 'DEBIT', percentage: 60 },
           { accountId: account['expense'], type: 'DEBIT', percentage: 40 },
-          { accountId: account['payable'], type: 'CREDIT' },
+          { accountId: account['payable'], supplierId, type: 'CREDIT' },
         ],
       },
       organizationId,
@@ -341,7 +329,7 @@ describeWithDb('recurring journal entries', () => {
           lines: [
             { accountId: account['expense'], type: 'DEBIT', percentage: 60 },
             { accountId: account['expense'], type: 'DEBIT', percentage: 30 },
-            { accountId: account['payable'], type: 'CREDIT' },
+            { accountId: account['payable'], supplierId, type: 'CREDIT' },
           ],
         },
         organizationId,

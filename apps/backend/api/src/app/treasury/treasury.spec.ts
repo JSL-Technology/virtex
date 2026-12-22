@@ -1,7 +1,6 @@
 import { BanksService } from './banks.service';
 import { Bank } from './entities/bank.entity';
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -18,20 +17,17 @@ import {
   AccountingPeriod,
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
-import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { FiscalCalendarService } from '../accounting/fiscal-calendar.service';
 import { FiscalYear } from '../accounting/entities/fiscal-year.entity';
 import { TreasuryService } from './treasury.service';
 import { BankAccount, BankAccountType } from './entities/bank-account.entity';
 import { CreateBankTransferDto } from './dto/create-bank-transfer.dto';
+import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
 
 /**
  * Treasury: bank accounts, cash position, transfers.
@@ -91,19 +87,7 @@ describeWithDb('treasury', () => {
 
     const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
     balances = new AccountBalancesService(dataSource);
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { audit });
 
     banks = new BanksService(dataSource.getRepository(Bank), dataSource.getRepository(BankAccount));
     treasury = new TreasuryService(
@@ -405,7 +389,7 @@ describeWithDb('treasury', () => {
               ],
             } as never,
             organizationId,
-            { actorUserId: ACTOR, systemReason: 'test' },
+            testPosting(ACTOR),
           ),
         );
       };
@@ -511,7 +495,7 @@ describeWithDb('treasury', () => {
               ],
             } as never,
             organizationId,
-            { actorUserId: ACTOR, systemReason: 'test' },
+            testPosting(ACTOR),
           ),
       );
 
@@ -565,7 +549,7 @@ describeWithDb('treasury', () => {
               ],
             } as never,
             organizationId,
-            { actorUserId: ACTOR, systemReason: 'test' },
+            testPosting(ACTOR),
           ),
       );
 
@@ -683,7 +667,7 @@ describeWithDb('treasury', () => {
               ],
             } as never,
             organizationId,
-            { actorUserId: ACTOR, systemReason: 'test' },
+            testPosting(ACTOR),
           ),
       );
 

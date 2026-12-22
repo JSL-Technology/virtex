@@ -1,7 +1,6 @@
 
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { AdjustmentsService } from './adjustments.service';
 import { CreateReclassificationEntryDto } from './dto/reclassification-entry.dto';
 import { CreatePeriodEndAdjustmentDto } from './dto/period-end-adjustment.dto';
@@ -39,6 +38,7 @@ export class AdjustmentsController {
     return this.adjustmentsService.createPeriodEndAdjustment(
       dto,
       user.organizationId,
+      user.id,
     );
   }
 }

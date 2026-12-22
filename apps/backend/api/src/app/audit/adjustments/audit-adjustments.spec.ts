@@ -1,7 +1,4 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../../currencies/exchange-rate-resolver.testing';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
 import { Ledger } from '../../accounting/entities/ledger.entity';
@@ -19,9 +16,6 @@ import {
   JournalEntry,
   JournalEntryType,
 } from '../../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../../journal-entries/journal-entry-numbering.service';
 import { AdjustmentsService } from '../../journal-entries/adjustments.service';
 import { AuditTrailService } from '../audit.service';
 import { AuditLog } from '../entities/audit-log.entity';
@@ -33,6 +27,8 @@ import { AuditAdjustmentApprovalHandler } from './audit-adjustment-approval.hand
 import { ApprovalHandlerRegistry } from '../../workflows/approval-handler.registry';
 import { DocumentTypeForApproval } from '../../workflows/entities/approval-policy.entity';
 import { toIsoDate } from '../../common/dates';
+import { ledgerRegistryFor, ledgerServiceFor } from '../../journal-entries/journal-entries.testing';
+import { createTestParties } from '../../common/database/testing/integration-db';
 
 /**
  * The proposal an external auditor makes, from raising it to the entry it becomes.
@@ -59,6 +55,7 @@ describeWithDb('proposing an audit adjustment', () => {
   let proposals: AuditAdjustmentsService;
 
   let organizationId: string;
+  let supplierId: string;
   let generalJournalId: string;
   let fiscalYearId: string;
   let proposer: User;
@@ -81,25 +78,14 @@ describeWithDb('proposing an audit adjustment', () => {
     });
     await dataSource.initialize();
 
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
-    );
+    const entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
 
     proposals = new AuditAdjustmentsService(
       dataSource,
       workflows as never,
       { upload: jest.fn() } as never,
       new AdjustmentsService(entries, dataSource),
+      ledgerRegistryFor(dataSource, entries),
     );
   });
 
@@ -117,6 +103,7 @@ describeWithDb('proposing an audit adjustment', () => {
       }),
     );
     organizationId = org.id;
+    ({ supplierId } = await createTestParties(dataSource, organizationId));
 
     proposer = await dataSource.getRepository(User).save(
       dataSource.getRepository(User).create({
@@ -212,7 +199,7 @@ describeWithDb('proposing an audit adjustment', () => {
         journalId: generalJournalId,
         lines: [
           { accountId: account['expense'], debit: 25_000, credit: 0, description: 'Gasto' },
-          { accountId: account['payable'], debit: 0, credit: 25_000, description: 'Pasivo' },
+          { accountId: account['payable'], supplierId, debit: 0, credit: 25_000, description: 'Pasivo' },
         ],
       } as CreateProposedAdjustmentDto,
       organizationId,
@@ -246,7 +233,7 @@ describeWithDb('proposing an audit adjustment', () => {
     expect(entry.lines).toHaveLength(2);
   });
 
-  const proposeLines = (lines: Array<{ accountId: string; debit: number; credit: number }>) =>
+  const proposeLines = (lines: Array<{ accountId: string; supplierId?: string; debit: number; credit: number }>) =>
     proposals.proposeAdjustment(
       {
         fiscalYearId,
@@ -263,19 +250,19 @@ describeWithDb('proposing an audit adjustment', () => {
     await expect(
       proposeLines([
         { accountId: account['expense'], debit: 10, credit: 5 },
-        { accountId: account['payable'], debit: 0, credit: 5 },
+        { accountId: account['payable'], supplierId, debit: 0, credit: 5 },
       ]),
     ).rejects.toMatchObject({ messageKey: 'audit.adjustment_line_one_side', params: { line: 1 } });
     await expect(
       proposeLines([
         { accountId: account['expense'], debit: 10, credit: 0 },
-        { accountId: account['payable'], debit: 0, credit: 0 },
+        { accountId: account['payable'], supplierId, debit: 0, credit: 0 },
       ]),
     ).rejects.toMatchObject({ messageKey: 'audit.adjustment_line_one_side', params: { line: 2 } });
     await expect(
       proposeLines([
         { accountId: account['expense'], debit: 10, credit: 0 },
-        { accountId: account['payable'], debit: 0, credit: 9.99 },
+        { accountId: account['payable'], supplierId, debit: 0, credit: 9.99 },
       ]),
     ).rejects.toMatchObject({ messageKey: 'audit.adjustment_unbalanced' });
     expect(await dataSource.getRepository(ProposedAdjustment).countBy({ organizationId })).toBe(0);

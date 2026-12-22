@@ -1,7 +1,7 @@
 import { EntityManager } from 'typeorm';
 import { AccountingPeriod, PeriodStatus } from '../entities/accounting-period.entity';
 import { FiscalYear, FiscalYearStatus } from '../entities/fiscal-year.entity';
-import { addMonthsIso, previousDay, toIsoDate } from '../../common/dates';
+import { addMonthsIso, monthsBetween, nextDay, previousDay, toIsoDate } from '../../common/dates';
 
 /**
  * Period names as they read in the books. Stored data, not interface text: a period keeps the
@@ -28,6 +28,10 @@ export async function ensureFiscalYearWithPeriods(
 ): Promise<{ fiscalYear: FiscalYear; periodsCreated: number }> {
   const startIso = toIsoDate(start);
   const endIso = previousDay(addMonthsIso(startIso, months));
+
+  // One at a time per company: two sales on 1 January both find the year missing, and the second must
+  // find what the first opened instead of colliding with it. Held to the end of the transaction.
+  await manager.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`fiscal-calendar:${organizationId}`]);
 
   let fiscalYear = await manager.findOneBy(FiscalYear, { organizationId, startDate: startIso as unknown as Date });
   if (!fiscalYear) {
@@ -72,4 +76,22 @@ export async function ensureFiscalYearWithPeriods(
   }
   if (periods.length > 0) await manager.save(periods);
   return { fiscalYear, periodsCreated: periods.length };
+}
+
+/** The year that would follow the company's last one, on the same length; null when it has none. */
+export async function followingFiscalYear(
+  manager: EntityManager,
+  organizationId: string,
+): Promise<{ startDate: string; endDate: string; months: number } | null> {
+  const last = await manager.findOne(FiscalYear, { where: { organizationId }, order: { startDate: 'DESC' } });
+  if (!last) return null;
+  const startDate = nextDay(last.endDate);
+  const months = monthsBetween(last.startDate, last.endDate) + 1;
+  return { startDate, endDate: previousDay(addMonthsIso(startDate, months)), months };
+}
+
+/** Opens it, with its periods. What already exists is left as it is. */
+export async function openFollowingFiscalYear(manager: EntityManager, organizationId: string): Promise<void> {
+  const next = await followingFiscalYear(manager, organizationId);
+  if (next) await ensureFiscalYearWithPeriods(manager, organizationId, next.startDate, next.months);
 }

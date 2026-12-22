@@ -151,7 +151,7 @@ export class PosPostingService {
           exchangeRate: 1,
           lines,
         },
-        { actorUserId, module: 'accounts-receivable', systemReason: 'pos-sale', idempotencyKey: `pos-sale:${sale.id}:revenue` },
+        { actorUserId, module: 'accounts-receivable', systemReason: 'pos-sale', source: { type: 'POS_SALE', id: sale.id }, idempotencyKey: `pos-sale:${sale.id}:revenue` },
       );
       sale.journalEntryId = entry.id;
     }
@@ -172,7 +172,7 @@ export class PosPostingService {
             { accountId: settings.inventoryId, debit: 0, credit: cost, ...described(words.stock) },
           ],
         },
-        { actorUserId, module: 'inventory', systemReason: 'pos-sale-cost', idempotencyKey: `pos-sale:${sale.id}:cost` },
+        { actorUserId, module: 'inventory', systemReason: 'pos-sale-cost', source: { type: 'POS_SALE', id: sale.id }, idempotencyKey: `pos-sale:${sale.id}:cost` },
       );
       sale.costJournalEntryId = entry.id;
     }
@@ -267,7 +267,7 @@ export class PosPostingService {
           exchangeRate: 1,
           lines,
         },
-        { actorUserId, module: 'accounts-receivable', systemReason: 'pos-sale-return', idempotencyKey: `pos-return:${saleReturn.id}:revenue` },
+        { actorUserId, module: 'accounts-receivable', systemReason: 'pos-sale-return', source: { type: 'POS_RETURN', id: saleReturn.id }, idempotencyKey: `pos-return:${saleReturn.id}:revenue` },
       );
       saleReturn.journalEntryId = entry.id;
     }
@@ -288,7 +288,7 @@ export class PosPostingService {
             { accountId: settings.costOfGoodsSoldId, debit: 0, credit: cost, ...described(words.cost) },
           ],
         },
-        { actorUserId, module: 'inventory', systemReason: 'pos-sale-return-cost', idempotencyKey: `pos-return:${saleReturn.id}:cost` },
+        { actorUserId, module: 'inventory', systemReason: 'pos-sale-return-cost', source: { type: 'POS_RETURN', id: saleReturn.id }, idempotencyKey: `pos-return:${saleReturn.id}:cost` },
       );
       saleReturn.costJournalEntryId = entry.id;
     }
@@ -347,7 +347,7 @@ export class PosPostingService {
         exchangeRate: 1,
         lines,
       },
-      { actorUserId, module: 'accounts-receivable', systemReason: 'pos-cash-variance', idempotencyKey: `pos-shift:${shift.id}:variance` },
+      { actorUserId, module: 'accounts-receivable', systemReason: 'pos-cash-variance', source: { type: 'POS_SHIFT', id: shift.id }, idempotencyKey: `pos-shift:${shift.id}:variance` },
     );
     shift.varianceJournalEntryId = entry.id;
   }

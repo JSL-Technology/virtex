@@ -1,11 +1,12 @@
 import { DataSource } from 'typeorm';
 import { ChartOfAccountsService } from './chart-of-accounts.service';
-import { TemporalValidityGuard } from '../financial-reporting/guards/temporal-validity.guard';
+import { assertPostable } from '../journal-entries/posting/account-rules';
+import { Account } from './entities/account.entity';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
 
 /**
  * A company that opens its books in November can post what it has already done this year
- * (FIN-COA-01), and the guard that enforces the window reads only its own accounts.
+ * (FIN-COA-01), and the ledger enforces the window whatever door the entry comes through (C-04).
  *
  * The opening chart is written the moment the company signs up and `accounts.effective_from`
  * defaulted to `CURRENT_DATE`, so every account was valid only from that day: a journal entry dated
@@ -18,11 +19,6 @@ describeWithDb('an account is valid from the start of the open fiscal year', () 
   let organizationId: string;
   let otherOrganizationId: string;
   const year = new Date().getUTCFullYear();
-
-  const context = (body: unknown, orgId: string) =>
-    ({
-      switchToHttp: () => ({ getRequest: () => ({ body, user: { organizationId: orgId } }) }),
-    }) as never;
 
   beforeAll(async () => {
     ds = await openTestDataSource();
@@ -71,9 +67,8 @@ describeWithDb('an account is valid from the start of the open fiscal year', () 
     }
   });
 
-  describe('the guard that enforces the window', () => {
-    const guard = () => new TemporalValidityGuard(ds);
-    let accountId: string;
+  describe('the rule that enforces the window', () => {
+    let account: Account;
 
     beforeAll(async () => {
       const [row] = await ds.query(
@@ -81,33 +76,21 @@ describeWithDb('an account is valid from the start of the open fiscal year', () 
          VALUES ($1, '1110', '{"es":"Caja"}'::jsonb, 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, 1, $2) RETURNING id`,
         [organizationId, `${year}-01-01`],
       );
-      accountId = row.id;
+      account = await ds.manager.findOneByOrFail(Account, { id: row.id, organizationId });
     });
 
-    it('admits an entry dated earlier in the open year', async () => {
-      const body = { date: `${year}-01-15`, lines: [{ accountId }] };
-      await expect(guard().canActivate(context(body, organizationId))).resolves.toBe(true);
+    it('admits an entry dated earlier in the open year', () => {
+      expect(() => assertPostable(account, `${year}-01-15`)).not.toThrow();
     });
 
-    it('admits an entry dated the very first day it is valid, whatever offset the date carries', async () => {
-      // `2026-01-01T00:00:00-04:00` is the 1st in Santo Domingo and the 1st in the books; comparing
-      // instants made it 04:00 UTC, later than the account's midnight, and refused the entry.
-      const body = { date: `${year}-01-01T00:00:00-04:00`, lines: [{ accountId }] };
-      await expect(guard().canActivate(context(body, organizationId))).resolves.toBe(true);
+    it('admits an entry dated the very first day it is valid', () => {
+      expect(() => assertPostable(account, `${year}-01-01`)).not.toThrow();
     });
 
-    it('refuses an entry dated before the account exists', async () => {
-      const body = { date: `${year - 1}-12-31`, lines: [{ accountId }] };
-      await expect(guard().canActivate(context(body, organizationId))).rejects.toMatchObject({
-        messageKey: 'financial_reporting.account_code_not_valid_until_effective',
-      });
-    });
-
-    it("refuses an account that is not this company's instead of waving it through", async () => {
-      const body = { date: `${year}-06-01`, lines: [{ accountId }] };
-      await expect(guard().canActivate(context(body, otherOrganizationId))).rejects.toMatchObject({
-        messageKey: 'financial_reporting.account_not_in_this_company',
-      });
+    it('refuses an entry dated before the account exists', () => {
+      expect(() => assertPostable(account, `${year - 1}-12-31`)).toThrow(
+        expect.objectContaining({ messageKey: 'financial_reporting.account_code_not_valid_until_effective' }),
+      );
     });
   });
 });

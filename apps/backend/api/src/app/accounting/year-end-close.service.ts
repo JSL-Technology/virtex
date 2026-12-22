@@ -4,9 +4,7 @@ import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import {
   JournalEntry,
   JournalEntryStatus,
-  JournalEntryType,
 } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { ResultTransferService } from './result-transfer.service';
 import { ensureFiscalYearWithPeriods } from './provisioning/fiscal-calendar';
 import { YearEndCloseDto } from './dto/year-end-close.dto';
@@ -57,7 +55,6 @@ export class YearEndCloseService {
     private readonly dataSource: DataSource,
     private readonly auditTrailService: AuditTrailService,
     private readonly resultTransfer: ResultTransferService,
-    private readonly journalEntriesService: JournalEntriesService,
   ) {}
 
   /**
@@ -204,6 +201,7 @@ export class YearEndCloseService {
             },
           },
           actorUserId,
+          { type: 'FISCAL_YEAR', id: fiscalYear.id },
         );
         fiscalYear.closingJournalEntryId = entry?.id ?? null;
       });
@@ -287,36 +285,22 @@ export class YearEndCloseService {
         order: { startDate: 'ASC' },
       });
 
-      const closingEntries = await manager.find(JournalEntry, {
-        where: {
-          organizationId,
-          entryType: JournalEntryType.CLOSING_ENTRY,
-          status: JournalEntryStatus.POSTED,
-          isReversed: false,
-          date: Between(fiscalYear.startDate, fiscalYear.endDate),
-        },
-      });
-
-      if (closingEntries.length > 0 && periodsInYear.length > 0) {
+      let reversed: JournalEntry[] = [];
+      if (periodsInYear.length > 0) {
         const lastPeriod = periodsInYear[periodsInYear.length - 1];
         // The reversal of the transfer is dated where the transfer was: the year's last day.
         await allowPostingsThrough(manager, fiscalYear.endDate);
         await this.withPeriodTemporarilyOpen(manager, lastPeriod, async () => {
-          for (const closingEntry of closingEntries) {
-            const reversal = await this.journalEntriesService.createSystemReversal(
-              closingEntry.id,
-              organizationId,
-              {
-                reversalDate: toIsoDate(fiscalYear.endDate),
-                reason: `Reapertura de año fiscal: ${dto.reason}`,
-              },
-              manager,
-              { actorUserId, systemReason: 'fiscal-year-reopen' },
-            );
-            this.logger.log(
-              `Asiento de cierre anual ${closingEntry.entryNumber} revertido por ${reversal.entryNumber}.`,
-            );
-          }
+          reversed = await this.resultTransfer.undo(
+            manager,
+            organizationId,
+            { type: 'FISCAL_YEAR', id: fiscalYear.id },
+            {
+              reversalDate: toIsoDate(fiscalYear.endDate),
+              reason: { key: 'ledger.reversal.year_reopened', params: { reason: dto.reason } },
+            },
+            { actorUserId, systemReason: 'fiscal-year-reopen' },
+          );
         });
       }
 
@@ -334,7 +318,7 @@ export class YearEndCloseService {
           status: FiscalYearStatus.OPEN,
           event: 'fiscal-year-reopened',
           reason: dto.reason,
-          reversedEntries: closingEntries.length,
+          reversedEntries: reversed.length,
         },
         previousValue: { status: FiscalYearStatus.CLOSED },
       });

@@ -1,5 +1,4 @@
 import { DataSource, EntityManager } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
@@ -17,9 +16,6 @@ import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.serv
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
@@ -29,6 +25,8 @@ import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { byLine, inLineOrder } from './testing/line-order';
+import { JournalEntriesService } from '../journal-entries/journal-entries.service';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * What an asset — and a cost added to one — was bought in (audit 2026-11-07, FINB-16), on a real
@@ -47,6 +45,7 @@ describeWithDb('fixed-asset transaction currency', () => {
 
   let dataSource: DataSource;
   let posting: AssetPostingService;
+  let ledger: JournalEntriesService;
   let assets: FixedAssetsService;
   let categories: FixedAssetCategoriesService;
   let events: FixedAssetEventsService;
@@ -83,20 +82,8 @@ describeWithDb('fixed-asset transaction currency', () => {
     dataSource = await openTestDataSource();
     organizationId = await createTestOrganization(dataSource, 'asset-currency');
     await dataSource.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
-      testExchangeRateResolver(dataSource),
-    );
-    posting = new AssetPostingService(entries);
+    ledger = ledgerServiceFor(dataSource);
+    posting = new AssetPostingService(ledger);
     const lookup = new JournalLookupService(dataSource.getRepository(Journal));
     const i18n = new I18nService();
     const narrative = new LedgerNarrativeService(i18n);
@@ -205,7 +192,7 @@ describeWithDb('fixed-asset transaction currency', () => {
   /** A manual entry, in a currency of its own when named. */
   const post = (date: string, lines: Array<[key: string, debit: number, credit: number]>, currency?: { code: string; rate: number }): Promise<JournalEntry> =>
     dataSource.transaction((manager) =>
-      posting.createWithManager(
+      ledger.record(
         manager,
         {
           date,

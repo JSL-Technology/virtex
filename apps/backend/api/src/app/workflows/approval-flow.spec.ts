@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { WorkflowsService, ApprovalActor } from './workflows.service';
 import { ApprovalHandlerRegistry } from './approval-handler.registry';
 import { ApprovalPolicy, DocumentTypeForApproval } from './entities/approval-policy.entity';
@@ -7,15 +6,11 @@ import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
 import { ApprovalStepAction } from './entities/approval-step-action.entity';
 import { JournalEntry, JournalEntryStatus } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryApprovalHandler } from '../journal-entries/journal-entry-approval.handler';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
-import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * The approval chain, end to end, against a real database.
@@ -168,19 +163,7 @@ describeWithDb('approval flow', () => {
       audit,
       dataSource,
     );
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      workflows,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { workflows, audit });
     // The real handler, registered exactly as the module does it.
     new JournalEntryApprovalHandler(entries, registry).onModuleInit();
   });
@@ -234,7 +217,10 @@ describeWithDb('approval flow', () => {
       });
       expect(after.status).toBe(JournalEntryStatus.REJECTED);
       expect(after.entryNumber).toBeNull();
-      expect(after.modificationReason).toBe('Sin soporte documental');
+      // The reason is the decision's: `modificationReason` is why a correction was proposed.
+      expect(after.modificationReason).toBeNull();
+      const decision = await dataSource.manager.findOneOrFail(ApprovalRequest, { where: { id: request.id } });
+      expect(decision.status).toBe(ApprovalStatus.REJECTED);
     });
 
     /**

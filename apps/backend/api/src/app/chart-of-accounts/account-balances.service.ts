@@ -3,8 +3,6 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import {
-  JournalEntry,
-  JournalEntryStatus,
   JournalEntryType,
 } from '../journal-entries/entities/journal-entry.entity';
 import { Account, AccountType } from './entities/account.entity';
@@ -113,13 +111,24 @@ export interface BalanceScope {
    * accounts over a range containing it therefore reads **zero** — which is what the income
    * statement of a closed year did.
    *
-   * Set by the income statement, by `netIncome`, and by the result transfer itself (so re-closing
-   * after a reopen closes what is left rather than the original result again). Deliberately not set
-   * by the balance sheet — where the closing entry is exactly what keeps a closed year out of
+   * Set by the income statement and by `netIncome`. Deliberately not set by the result transfer
+   * itself, which closes what the accounts actually hold (C-42), nor by the balance sheet — where the closing entry is exactly what keeps a closed year out of
    * `unclosedResult` — nor by the trial balance or the general ledger, which are books of record
    * and must show every posting.
    */
   excludeClosingEntries?: boolean;
+}
+
+/** An open balance in a currency other than the books', on one account — and with one party, when asked by party. */
+export interface ForeignPosition {
+  accountId: string;
+  currencyCode: string;
+  customerId: string | null;
+  supplierId: string | null;
+  /** In its own currency. */
+  documentBalance: number;
+  /** What the ledger carries it at. */
+  carryingAmount: number;
 }
 
 export interface TrialBalanceRow {
@@ -473,12 +482,16 @@ export class AccountBalancesService {
    *
    * By (account, currency) rather than by account: a receivable holds peso and dollar invoices at
    * once, and adding their document amounts together is a number in no currency at all.
+   *
+   * `byParty` splits each position by the customer or supplier of its lines, for whoever writes back
+   * to it: a difference posted on the receivable as one lump belongs to nobody, and the customers'
+   * ledger stops adding up to the account (C-08).
    */
   async foreignPositionsAsOf(
-    scope: BalanceScope & { asOf: Date | string },
+    scope: BalanceScope & { asOf: Date | string; byParty?: boolean },
     manager?: EntityManager,
-  ): Promise<Array<{ accountId: string; currencyCode: string; documentBalance: number; carryingAmount: number }>> {
-    const rows = await this.baseQuery(this.manager(manager), scope)
+  ): Promise<ForeignPosition[]> {
+    const query = this.baseQuery(this.manager(manager), scope)
       .andWhere('entry.date <= :asOf', { asOf: toIsoDate(scope.asOf) })
       .andWhere('line.currencyCode IS NOT NULL')
       .select('line.accountId', 'accountId')
@@ -486,11 +499,32 @@ export class AccountBalancesService {
       .addSelect('COALESCE(SUM(COALESCE(line.foreignCurrencyDebit, 0) - COALESCE(line.foreignCurrencyCredit, 0)), 0)', 'documentBalance')
       .addSelect('COALESCE(SUM(valuation.debit - valuation.credit), 0)', 'carryingAmount')
       .groupBy('line.accountId')
-      .addGroupBy('UPPER(line.currencyCode)')
-      .getRawMany<{ accountId: string; currencyCode: string; documentBalance: string; carryingAmount: string }>();
+      .addGroupBy('UPPER(line.currencyCode)');
+    if (scope.byParty) {
+      query
+        .addSelect('line.customerId', 'customerId')
+        .addSelect('line.supplierId', 'supplierId')
+        .addGroupBy('line.customerId')
+        .addGroupBy('line.supplierId')
+        // The same positions give the same entry, line by line, every time.
+        .orderBy('line.accountId')
+        .addOrderBy('UPPER(line.currencyCode)')
+        .addOrderBy('line.customerId', 'ASC', 'NULLS FIRST')
+        .addOrderBy('line.supplierId', 'ASC', 'NULLS FIRST');
+    }
+    const rows = await query.getRawMany<{
+      accountId: string;
+      currencyCode: string;
+      customerId?: string | null;
+      supplierId?: string | null;
+      documentBalance: string;
+      carryingAmount: string;
+    }>();
     return rows.map((row) => ({
       accountId: row.accountId,
       currencyCode: row.currencyCode,
+      customerId: row.customerId ?? null,
+      supplierId: row.supplierId ?? null,
       documentBalance: Number(row.documentBalance),
       carryingAmount: Number(row.carryingAmount),
     }));

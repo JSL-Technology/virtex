@@ -1,9 +1,6 @@
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
@@ -19,9 +16,7 @@ import {
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import {
@@ -30,6 +25,8 @@ import {
 } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from './financial-reporting.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
+import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
+import { createTestParties } from '../common/database/testing/integration-db';
 
 /**
  * The statement of cash flows, against the presentation rules it has to satisfy.
@@ -55,7 +52,7 @@ describeWithDb('the statement of cash flows', () => {
   let reporting: FinancialReportingService;
 
   let organizationId: string;
-  let ledgerId: string;
+  let customerId: string;
   let generalJournalId: string;
   const account: Record<string, string> = {};
 
@@ -86,19 +83,7 @@ describeWithDb('the statement of cash flows', () => {
       new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
     );
 
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
   });
 
   afterAll(async () => {
@@ -113,6 +98,7 @@ describeWithDb('the statement of cash flows', () => {
       }),
     );
     organizationId = org.id;
+    ({ customerId } = await createTestParties(dataSource, organizationId));
 
     const ledger = await dataSource.getRepository(Ledger).save(
       dataSource.getRepository(Ledger).create({
@@ -123,7 +109,6 @@ describeWithDb('the statement of cash flows', () => {
         isActive: true,
       }),
     );
-    ledgerId = ledger.id;
 
     const journals = await dataSource.getRepository(Journal).save([
       { organizationId, code: 'GENERAL', name: 'Diario general', type: 'GENERAL' as const },
@@ -186,7 +171,7 @@ describeWithDb('the statement of cash flows', () => {
   const post = (
     date: string,
     description: string,
-    lines: { accountId: string; debit?: number; credit?: number }[],
+    lines: { accountId: string; customerId?: string; supplierId?: string; debit?: number; credit?: number }[],
     systemReason?: string,
   ): Promise<JournalEntry> =>
     entries.create(
@@ -195,13 +180,13 @@ describeWithDb('the statement of cash flows', () => {
         description,
         journalId: generalJournalId,
         lines: lines.map((line) => ({
-          accountId: line.accountId,
+          ...line,
           debit: line.debit ?? 0,
           credit: line.credit ?? 0,
         })),
       } as CreateJournalEntryDto,
       organizationId,
-      { actorUserId: ACTOR, systemReason },
+      systemReason ? testPosting(ACTOR, systemReason) : { actorUserId: ACTOR },
     );
 
   const january = () =>
@@ -362,7 +347,7 @@ describeWithDb('the statement of cash flows', () => {
     it('leaves the revaluation of a receivable out of working capital entirely', async () => {
       await seedCapital();
       await post('2026-01-05', 'Venta a crédito en divisa', [
-        { accountId: account['receivable'], debit: 60_000 },
+        { accountId: account['receivable'], customerId, debit: 60_000 },
         { accountId: account['revenue'], credit: 60_000 },
       ]);
       // One revaluation entry covering both the bank account and the receivable, which is what the
@@ -372,7 +357,7 @@ describeWithDb('the statement of cash flows', () => {
         'Revaluación de moneda extranjera',
         [
           { accountId: account['cash'], debit: 1_000 },
-          { accountId: account['receivable'], debit: 3_000 },
+          { accountId: account['receivable'], customerId, debit: 3_000 },
           { accountId: account['gain'], credit: 4_000 },
         ],
         FX_REVALUATION_REASON,

@@ -1,3 +1,4 @@
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
@@ -1016,7 +1017,8 @@ export class ReconciliationService {
                JOIN "journal_entries" e ON e."id" = l."journal_entry_id"
               WHERE l."id" = ANY($1::uuid[])
                 AND e."organization_id" = $2
-                AND e."system_reason" LIKE 'bank-reconciliation:%'
+                AND e."source_type" = 'BANK_STATEMENT'
+                AND e."reverses_entry_id" IS NULL
                 AND e."status" = 'Posted'
                 AND NOT e."is_reversed"`,
             [lineIds, organizationId],
@@ -1027,8 +1029,9 @@ export class ReconciliationService {
           entry.id,
           organizationId,
           {
-            reversalDate: toIsoDate(new Date()),
-            reason: 'Conciliación deshecha: se revierte el asiento que generó',
+            // The company's own day: at ten at night in Santo Domingo it is already tomorrow in UTC.
+            reversalDate: await organizationToday(manager, organizationId),
+            reason: { key: 'ledger.reversal.reconciliation_undone' },
           },
           manager,
           { actorUserId, module: ModuleSlug.GL, systemReason: 'bank-reconciliation-undo' },
@@ -1798,7 +1801,8 @@ export class ReconciliationService {
       organizationId,
       {
         actorUserId,
-        systemReason: `bank-reconciliation:${statement.id}`,
+        systemReason: 'bank-reconciliation',
+        source: { type: 'BANK_STATEMENT', id: statement.id },
         // One entry per statement line, however many times it is asked for (see the caller's key).
         idempotencyKey: target.idempotencyKey,
       },

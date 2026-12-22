@@ -39,4 +39,12 @@ export class Journal {
 
   @Column({ type: 'varchar' })
   type: JournalType;
+
+  /**
+   * Whether a person may post here by hand (C-10). The journals of a process — sales, payroll,
+   * depreciation, the close — take that process's entries and nothing else, so what is in them can
+   * be tied to its documents. For the company's own journals, the company decides.
+   */
+  @Column({ name: 'accepts_manual_entries', type: 'boolean', default: true })
+  acceptsManualEntries: boolean;
 }

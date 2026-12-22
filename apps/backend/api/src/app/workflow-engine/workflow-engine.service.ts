@@ -24,6 +24,7 @@ import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowInstance, WorkflowInstanceStatus } from './entities/workflow-instance.entity';
 import { WorkflowTask, WorkflowTaskStatus } from './entities/workflow-task.entity';
 import { WorkflowTransition, WorkflowTransitionKind } from './entities/workflow-transition.entity';
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
 import { WorkflowActionRegistry } from './workflow-action.registry';
 import { WorkflowNotifier } from './workflow-notifier.service';
 import { effectiveOutcomes } from './validation/workflow-graph.validator';
@@ -112,6 +113,7 @@ export class WorkflowEngineService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly actions: WorkflowActionRegistry,
     private readonly notifier: WorkflowNotifier,
+    private readonly afterCommit: AfterCommit,
   ) {}
 
   // ── Starting ───────────────────────────────────────────────────────────────
@@ -591,16 +593,14 @@ export class WorkflowEngineService {
 
   /** One transaction, with the effects it queued run only after it commits. */
   private async transaction<T>(work: (scope: RunScope) => Promise<T>, actorUserId: string | null): Promise<T> {
-    const effects: Effect[] = [];
-    const result = await this.dataSource.transaction((tx) => work({ tx, effects, actorUserId, endsReached: [] }));
-    for (const effect of effects) {
-      await Promise.resolve()
-        .then(effect)
-        .catch((error: unknown) =>
-        this.logger.warn(`Efecto posterior no aplicado: ${(error as Error)?.message ?? error}`),
-      );
-    }
-    return result;
+    return this.dataSource.transaction(async (tx) => {
+      const effects: Effect[] = [];
+      const result = await work({ tx, effects, actorUserId, endsReached: [] });
+      // After the outermost commit: started by an event of the outbox, this runs inside the delivery's
+      // transaction, which can still be undone.
+      for (const effect of effects) await this.afterCommit.runAfterCommit(tx, 'workflow step', effect);
+      return result;
+    });
   }
 
   private async lockInstance(tx: EntityManager, id: string, organizationId: string): Promise<WorkflowInstance> {

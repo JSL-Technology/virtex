@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
@@ -12,11 +11,8 @@ import {
   AccountType,
 } from '../chart-of-accounts/enums/account-enums';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
-import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
@@ -27,6 +23,7 @@ import { BudgetsService } from './budgets.service';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { BUDGET_EXCEEDED, type BudgetExceededEvent } from '../contracts/business-events/budget.events';
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * Budget control.
@@ -92,25 +89,16 @@ describeWithDb('budget control', () => {
       dataSource.getRepository(Ledger),
     );
 
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      {
+    entries = ledgerServiceFor(dataSource, {
+      workflows: {
         startApprovalProcess: jest.fn(async () =>
           approvalRequired ? { id: 'approval-request' } : null,
         ),
         announcePending: jest.fn(),
       } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
-      registry,
-    );
+      audit: new AuditTrailService(dataSource.getRepository(AuditLog)),
+      budgetControl: registry,
+    });
   });
 
   afterAll(async () => {

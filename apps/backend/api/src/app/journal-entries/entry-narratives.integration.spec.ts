@@ -1,21 +1,18 @@
 import { DataSource } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { localizedNameIn, renderNarrative, type NarrativeRef } from '@virtex/shared/types';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from './entities/journal.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { AccountCategory, AccountNature, AccountType } from '../chart-of-accounts/enums/account-enums';
-import { JournalEntry } from './entities/journal-entry.entity';
-import { JournalEntryAttachment } from './entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from './journal-entries.service';
-import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { LedgerNarrativeService } from './ledger-narrative.service';
 import { JournalQueryService } from './services/journal-query.service';
 import { I18nService } from '../i18n/i18n.service';
 import { described } from '../contracts/ledger-posting/ledger-text';
 import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import { ensureFiscalYearWithPeriods } from '../accounting/provisioning/fiscal-calendar';
+import { ledgerServiceFor, testPosting } from './journal-entries.testing';
 
 /**
  * The narratives the system writes, as the books record them and as another reader reads them
@@ -58,6 +55,7 @@ describeWithDb('system narratives: the record in the books language, the message
   beforeAll(async () => {
     ds = await openTestDataSource();
     organizationId = await createTestOrganization(ds, 'narratives');
+    await ensureFiscalYearWithPeriods(ds.manager, organizationId, '2026-01-01', 12);
     await ds.query(`UPDATE organizations SET books_language = 'es' WHERE id = $1`, [organizationId]);
     ledgerId = (
       await ds.getRepository(Ledger).save(
@@ -75,22 +73,7 @@ describeWithDb('system narratives: the record in the books language, the message
     charges = await account('6105', CHARGES_NAME, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT);
     await ds.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
 
-    entries = new JournalEntriesService(
-      ds.getRepository(JournalEntry),
-      ds.getRepository(JournalEntryAttachment),
-      ds,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      // The audit trail is configuration's: what it records is not what this suite is about.
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
-      testExchangeRateResolver(ds),
-      undefined,
-      narrative,
-    );
+    entries = ledgerServiceFor(ds, { narrative });
   });
 
   afterAll(async () => {
@@ -120,7 +103,7 @@ describeWithDb('system narratives: the record in the books language, the message
           ],
         } as CreateJournalEntryDto,
         organizationId,
-        { actorUserId: ACTOR, systemReason: 'bank-category' } as never,
+        testPosting(ACTOR, 'bank-category'),
       ),
     );
   };

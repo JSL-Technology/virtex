@@ -407,12 +407,14 @@ export class CustomerPaymentsService {
         credit: number,
         description: LedgerText | string,
         document?: { debit: number; credit: number; rate: number },
+        customerId?: string,
       ) => {
         if (toCents(debit) === 0 && toCents(credit) === 0) return;
         entryLines.push({
           accountId,
           debit,
           credit,
+          customerId,
           ...described(description),
           valuations: [{ ledgerId: ledger.id, debit, credit }],
           ...(foreign && document
@@ -457,7 +459,7 @@ export class CustomerPaymentsService {
         credit: relievedInDocumentCurrency,
         // The invoices were booked at their own rates: the receivable is relieved at those.
         rate: effectiveRate(receivableCreditBase, relievedInDocumentCurrency),
-      });
+      }, dto.customerId);
 
       if (toCents(withheldTaxBase) !== 0 || toCents(withheldIncomeBase) !== 0) {
         const withholdingReceivableId = await this.resolveAccount(
@@ -509,6 +511,7 @@ export class CustomerPaymentsService {
             credit: unapplied,
             rate: effectiveRate(roundAmount(advanceDrawBase + unappliedBase), roundAmount(advanceDraw + unapplied)),
           },
+          dto.customerId,
         );
       }
 
@@ -544,7 +547,7 @@ export class CustomerPaymentsService {
           lines: entryLines,
         } as CreateJournalEntryDto,
         organizationId,
-        { actorUserId, module: ModuleSlug.AR, systemReason: 'customer-collection' },
+        { actorUserId, module: ModuleSlug.AR, systemReason: 'customer-collection', source: { type: 'CUSTOMER_PAYMENT', id: payment.id } },
       );
 
       payment.journalEntryId = entry.id;
@@ -648,7 +651,7 @@ export class CustomerPaymentsService {
           organizationId,
           {
             reversalDate: toIsoDate(dto.reversalDate ?? new Date()),
-            reason: `Anulación de cobro: ${dto.reason}`,
+            reason: { key: 'ledger.reversal.customer_payment_voided', params: { reason: dto.reason } },
           },
           manager,
           { actorUserId, module: ModuleSlug.AR, systemReason: 'customer-collection-void' },

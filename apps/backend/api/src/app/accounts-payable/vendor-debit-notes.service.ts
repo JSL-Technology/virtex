@@ -7,7 +7,7 @@ import { CreateVendorDebitNoteDto } from './dto/create-vendor-debit-note.dto';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
 import { UpdateVendorDebitNoteDto } from './dto/update-vendor-debit-note.dto';
-import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
+import { CreateJournalEntryDto, CreateJournalEntryLineDto } from '../journal-entries/dto/create-journal-entry.dto';
 import {
   BadRequestError,
   ConflictError,
@@ -206,7 +206,9 @@ export class VendorDebitNotesService {
         ...described(description),
         valuations: [{ ledgerId: defaultLedger.id, debit, credit }],
       });
-      const lines = [line(settings.defaultAccountsPayableId, amount, 0, words.payable)];
+      const lines: CreateJournalEntryLineDto[] = [
+        { ...line(settings.defaultAccountsPayableId, amount, 0, words.payable), supplierId: vendorBill.vendorId },
+      ];
       if (taxAccountId && toCents(taxAmount) > 0) lines.push(line(taxAccountId, 0, taxAmount, words.tax));
       lines.push(line(dto.expenseAccountId, 0, roundAmount(amount - taxAmount), words.counterpart));
 
@@ -221,7 +223,7 @@ export class VendorDebitNotesService {
           exchangeRate: vendorBill.exchangeRate,
         } as CreateJournalEntryDto,
         organizationId,
-        { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-debit-note' },
+        { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-debit-note', source: { type: 'VENDOR_DEBIT_NOTE', id: savedDebitNote.id } },
       );
       // Recorded so the note can be voided by reversing exactly what it posted.
       savedDebitNote.journalEntryId = entry.id;
@@ -374,7 +376,7 @@ export class VendorDebitNotesService {
         organizationId,
         {
           reversalDate: (dto.reversalDate ?? new Date().toISOString()).slice(0, 10),
-          reason: `Anulación de nota de débito: ${reason}`,
+          reason: { key: 'ledger.reversal.vendor_debit_note_voided', params: { reason } },
         },
         manager,
         { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-debit-note-void' },

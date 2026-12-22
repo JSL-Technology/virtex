@@ -29,8 +29,7 @@ import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.serv
 import { I18nService } from '../i18n/i18n.service';
 import { chargesDue, disposalMonthCharge, ScheduledCharge, type DepreciableAsset } from './depreciation-schedule';
 import { DEFAULT_DEPRECIATION_CONVENTION, type DepreciationConvention } from '@virtex/shared/types';
-import { closingThrough, resolvePostingPeriod } from '../accounting/period-status';
-import { ModuleSlug } from '../accounting/entities/accounting-period.entity';
+import { admitsPosting, closingThrough } from '../accounting/period-status';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { narrated } from '../contracts/ledger-posting/ledger-text';
 import { PlannedBookCharges, TaxBookService } from './tax-book.service';
@@ -490,7 +489,7 @@ export class DepreciationService extends DepreciationPort {
         if (!postingDates.has(charge.periodEnd)) {
           postingDates.set(
             charge.periodEnd,
-            charge.periodEnd === periodEnd || (await this.isPostable(em, organizationId, charge.periodEnd))
+            charge.periodEnd === periodEnd || (await admitsPosting(em, organizationId, charge.periodEnd))
               ? charge.periodEnd
               : periodEnd,
           );
@@ -534,7 +533,7 @@ export class DepreciationService extends DepreciationPort {
         organizationId,
         // Each entry names its run and the date it is posted on — one per month — so it leads back
         // to the run, and a run cannot post the same month's entry twice.
-        { actorUserId: origin.ranByUserId, systemReason, idempotencyKey: `depreciation-run:${run.id}:${postOn}` },
+        { actorUserId: origin.ranByUserId, systemReason, source: { type: 'DEPRECIATION_RUN', id: run.id }, idempotencyKey: `depreciation-run:${run.id}:${postOn}` },
       );
       runEntryId = entry.id;
       await em.insert(
@@ -786,15 +785,6 @@ export class DepreciationService extends DepreciationPort {
     return result;
   }
 
-  /** Whether a past month can still take its own entry: its period exists and is open. */
-  private async isPostable(em: EntityManager, organizationId: string, date: IsoDate): Promise<boolean> {
-    try {
-      await resolvePostingPeriod(em, organizationId, date, ModuleSlug.GL);
-      return true;
-    } catch {
-      return false;
-    }
-  }
 
   /** The runs that charged something, newest first — by what set them going, or for one asset. */
   async listRuns(organizationId: string, query: DepreciationRunsQueryDto = {}): Promise<Page<DepreciationRunSummary>> {

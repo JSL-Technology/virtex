@@ -1,5 +1,4 @@
 import { DataSource, EntityManager } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
 import { FixedAssetCategoriesService } from './fixed-asset-categories.service';
@@ -16,10 +15,6 @@ import { I18nService } from '../i18n/i18n.service';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
-import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
@@ -30,6 +25,8 @@ import { resolvePaging } from '../common/pagination';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { byLine, inLineOrder } from './testing/line-order';
+import { JournalEntriesService } from '../journal-entries/journal-entries.service';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * The revaluation model (IAS 16.31-42; audit 2026-11-07, FINB-16), on a real database and the real
@@ -47,6 +44,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
 
   let dataSource: DataSource;
   let posting: AssetPostingService;
+  let ledger: JournalEntriesService;
   let assets: FixedAssetsService;
   let categories: FixedAssetCategoriesService;
   let events: FixedAssetEventsService;
@@ -76,20 +74,8 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     dataSource = await openTestDataSource();
     organizationId = await createTestOrganization(dataSource, 'asset-revaluation');
     await dataSource.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
-      testExchangeRateResolver(dataSource),
-    );
-    posting = new AssetPostingService(entries);
+    ledger = ledgerServiceFor(dataSource);
+    posting = new AssetPostingService(ledger);
     const lookup = new JournalLookupService(dataSource.getRepository(Journal));
     const i18n = new I18nService();
     const narrative = new LedgerNarrativeService(i18n);
@@ -588,7 +574,7 @@ describeWithDb('fixed-asset revaluation (IAS 16.31-42)', () => {
     // A posting by hand on the surplus account is no asset's: listed, the difference explained.
     const general = (await dataSource.getRepository(Journal).findOneByOrFail({ organizationId, code: SYSTEM_JOURNALS.general.code })).id;
     await dataSource.transaction((manager) =>
-      posting.createWithManager(
+      ledger.record(
         manager,
         { date: '2026-10-31', description: 'QA a mano', journalId: general, lines: [{ accountId: account['bank'], debit: 100, credit: 0 }, { accountId: account['surplus'], debit: 0, credit: 100 }] } as never,
         organizationId,

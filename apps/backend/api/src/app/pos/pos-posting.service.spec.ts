@@ -212,7 +212,7 @@ describe('LedgerPostingRegistry', () => {
   it('will not let a sale through unposted when accounting is not loaded', async () => {
     const registry = new LedgerPostingRegistry();
     expect(registry.available()).toBe(false);
-    expect(() => registry.post({} as EntityManager, 'org-1', { journalCode: 'VENTAS', date: '2026-11-01', description: '', lines: [] }, { systemReason: 'x' })).toThrow(
+    expect(() => registry.post({} as EntityManager, 'org-1', { journalCode: 'VENTAS', date: '2026-11-01', description: '', lines: [] }, { systemReason: 'x', source: { type: 'POS_SALE', id: 'sale-1' } })).toThrow(
       /No ledger posting gateway/,
     );
   });

@@ -8,7 +8,7 @@ import { JournalEntry } from './entities/journal-entry.entity';
 import { JournalEntriesService } from './journal-entries.service';
 import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
 import { Ledger } from '../accounting/entities/ledger.entity';
-import { BadRequestError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
+import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { toIsoDate } from '../common/dates';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { LedgerNarrativeService } from './ledger-narrative.service';
@@ -130,25 +130,19 @@ export class RecurringEntriesProcessor extends WorkerHost {
                 })),
             };
 
-
-            if (!manager.queryRunner) {
-              throw new InternalServerError('journal_entries.transaction_query_runner_could_not_obtained');
-            }
-
-
-            await this.journalEntriesService.createWithQueryRunner(
-                manager.queryRunner,
-                dto,
-                entry.organizationId,
-                {
-                    actorUserId: null,
-                    systemReason: 'recurring-entry',
-                    // The structural guard. The unique index on (organization, idempotency_key)
-                    // makes a second posting of the same occurrence impossible rather than merely
-                    // unlikely, which is what the re-read above can only be.
-                    idempotencyKey,
-                },
-            );
+            // An entry a person wrote, repeated: the budget and the approval policy look at each
+            // occurrence, with the template's author as whoever proposes it (C-02). Approving the
+            // template once would let anyone change it afterwards.
+            await this.journalEntriesService.record(manager, dto, entry.organizationId, {
+                actorUserId: null,
+                authorUserId: entry.createdByUserId,
+                systemReason: 'recurring-entry',
+                source: { type: 'RECURRING_ENTRY', id: entry.id },
+                // The structural guard. The unique index on (organization, idempotency_key)
+                // makes a second posting of the same occurrence impossible rather than merely
+                // unlikely, which is what the re-read above can only be.
+                idempotencyKey,
+            });
 
             // The latest occurrence posted, whatever order the catch-up ran in.
             if (!entry.lastRunDate || toIsoDate(entry.lastRunDate) < postingDate) {

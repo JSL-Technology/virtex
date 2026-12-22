@@ -1554,6 +1554,11 @@
     "en": "Decision",
     "pt": "Decisão"
   },
+  "workflow_engine.event_field.description": {
+    "es": "Descripción",
+    "en": "Description",
+    "pt": "Descrição"
+  },
   "workflow_engine.event_field.document_id": {
     "es": "ID del documento",
     "en": "Document ID",
@@ -1574,10 +1579,25 @@
     "en": "Email",
     "pt": "E-mail"
   },
+  "workflow_engine.event_field.entry_date": {
+    "es": "Fecha del asiento",
+    "en": "Entry date",
+    "pt": "Data do lançamento"
+  },
   "workflow_engine.event_field.entry_id": {
     "es": "ID de asiento",
     "en": "Journal entry ID",
     "pt": "ID do lançamento"
+  },
+  "workflow_engine.event_field.entry_number": {
+    "es": "Número del asiento",
+    "en": "Entry number",
+    "pt": "Número do lançamento"
+  },
+  "workflow_engine.event_field.entry_type": {
+    "es": "Tipo de asiento",
+    "en": "Entry type",
+    "pt": "Tipo de lançamento"
   },
   "workflow_engine.event_field.invoice_id": {
     "es": "ID de factura",
@@ -1588,6 +1608,11 @@
     "es": "Número de factura",
     "en": "Invoice number",
     "pt": "Número da fatura"
+  },
+  "workflow_engine.event_field.journal_code": {
+    "es": "Diario",
+    "en": "Journal",
+    "pt": "Diário"
   },
   "workflow_engine.event_field.journal_entry_id": {
     "es": "ID de asiento",

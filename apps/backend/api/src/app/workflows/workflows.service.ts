@@ -442,6 +442,34 @@ export class WorkflowsService {
     return rejectedRequest;
   }
 
+  /**
+   * Withdraw the open request of a document its author takes back, in the caller's transaction. There
+   * may be none: the policy that raised it can have been removed since.
+   */
+  async cancelPending(
+    manager: EntityManager,
+    organizationId: string,
+    documentType: DocumentTypeForApproval,
+    documentId: string,
+    actorUserId: string,
+  ): Promise<void> {
+    const request = await manager.findOne(ApprovalRequest, {
+      where: { organizationId, documentType, documentId, status: ApprovalStatus.PENDING },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!request) return;
+    request.status = ApprovalStatus.CANCELLED;
+    await manager.save(request);
+    await this.auditTrail.recordWithManager(manager, {
+      userId: actorUserId,
+      organizationId,
+      entity: 'approval_requests',
+      entityId: request.id,
+      actionType: ActionType.UPDATE,
+      newValue: { event: 'approval-withdrawn', documentType, documentId },
+    });
+  }
+
   /** Requests this tenant has open, for the approval inbox. */
   async pendingFor(organizationId: string): Promise<ApprovalRequest[]> {
     return this.requestRepository.find({

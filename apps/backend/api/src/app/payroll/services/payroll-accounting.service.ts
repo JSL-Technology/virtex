@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { AccountingPostingPort, PostingContext } from '../../journal-entries/accounting-posting.port';
 import { CreateJournalEntryLineDto } from '../../journal-entries/dto/create-journal-entry.dto';
-import { JournalEntryType } from '../../journal-entries/entities/journal-entry.entity';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { sumAmounts } from '../../common/money';
 import { PayrollRun } from '../entities/payroll-run.entity';
@@ -155,11 +154,10 @@ export class PayrollAccountingService {
         date: run.periodEnd,
         ...described(words.entry),
         journalId: journal.id,
-        entryType: JournalEntryType.SYSTEM_GENERATED,
         lines,
       },
       run.organizationId,
-      { ...context, idempotencyKey: `payroll:${run.id}`, systemReason: 'payroll-run' },
+      { ...context, idempotencyKey: `payroll:${run.id}`, systemReason: 'payroll-run', source: { type: 'PAYROLL_RUN', id: run.id } },
     );
 
     this.logger.log(`Nómina ${run.id} contabilizada en asiento ${entry.id}.`);
@@ -220,11 +218,10 @@ export class PayrollAccountingService {
         date: paymentDate ?? run.payDate,
         ...described(paid.entry),
         journalId: journal.id,
-        entryType: JournalEntryType.SYSTEM_GENERATED,
         lines,
       },
       run.organizationId,
-      { ...context, idempotencyKey: `payroll-payment:${run.id}`, systemReason: 'payroll-payment' },
+      { ...context, idempotencyKey: `payroll-payment:${run.id}`, systemReason: 'payroll-payment', source: { type: 'PAYROLL_RUN', id: run.id } },
     );
     this.logger.log(`Pago de nómina ${run.id} contabilizado en asiento ${entry.id}.`);
     return entry.id;

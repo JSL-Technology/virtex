@@ -1,8 +1,6 @@
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { DataSource } from 'typeorm';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
@@ -18,10 +16,8 @@ import {
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
@@ -34,6 +30,7 @@ import { ReconciliationMatch } from './entities/reconciliation-match.entity';
 import { ReconciliationRule, RuleAction, RuleConditionField, RuleConditionOperator, RuleDirection } from './entities/reconciliation-rule.entity';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
 import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
+import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
 
 /**
  * Bank reconciliation.
@@ -78,19 +75,7 @@ describeWithDb('bank reconciliation', () => {
 
     const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
     const balances = new AccountBalancesService(dataSource);
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { audit });
 
     reconciliation = new ReconciliationService(
       dataSource.getRepository(BankStatement),
@@ -230,7 +215,7 @@ describeWithDb('bank reconciliation', () => {
           ],
         } as never,
         organizationId,
-        { actorUserId: ACTOR, systemReason: 'test' },
+        testPosting(ACTOR),
       ),
     );
     const line = entry.lines.find((candidate) => candidate.accountId === account['bank']);
@@ -424,6 +409,12 @@ describeWithDb('bank reconciliation', () => {
         } as never,
         organizationId,
       );
+      // The undo is booked today, in the month this suite runs in.
+      const today = await organizationToday(dataSource.manager, organizationId);
+      if (today.slice(0, 7) !== '2026-03') {
+        const last = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).toISOString().slice(0, 10);
+        await dataSource.getRepository(AccountingPeriod).save({ organizationId, name: 'Mes en curso', startDate: `${today.slice(0, 8)}01` as unknown as Date, endDate: last as unknown as Date, status: PeriodStatus.OPEN });
+      }
       const statement = await importCsv(
         ['Fecha,Concepto,Entrada,Salida', '31/03/2026,Comision por mantenimiento,,350.00'].join('\n'),
         { endingBalance: -350 },
@@ -660,7 +651,7 @@ describeWithDb('bank reconciliation', () => {
             ],
           } as never,
           other.id,
-          { actorUserId: ACTOR, systemReason: 'test' },
+          testPosting(ACTOR),
         ),
       );
       const foreignLineId = foreignEntry.lines.find(
@@ -926,6 +917,7 @@ describeWithDb('bank reconciliation', () => {
               ],
             } as never,
             organizationId,
+            testPosting(ACTOR),
           ),
         );
 
@@ -1031,6 +1023,7 @@ describeWithDb('bank reconciliation', () => {
               ],
             } as never,
             organizationId,
+            testPosting(ACTOR),
           ),
         );
 

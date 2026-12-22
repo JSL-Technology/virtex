@@ -117,6 +117,16 @@ class ColumnMappingDto {
     @IsString()
     @IsOptional()
     lineDescription?: string;
+
+    /** The tax id of the customer the line is with: a line on receivables needs one. */
+    @IsString()
+    @IsOptional()
+    customerTaxId?: string;
+
+    /** The tax id of the supplier the line is with: a line on payables needs one. */
+    @IsString()
+    @IsOptional()
+    supplierTaxId?: string;
 }
 
 export class PreviewImportRequestDto {

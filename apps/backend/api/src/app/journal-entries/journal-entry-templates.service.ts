@@ -92,6 +92,8 @@ export class JournalEntryTemplatesService {
         credit,
         description: line.description || undefined,
         ...(line.dimensions ? { dimensions: line.dimensions } : {}),
+        ...(line.customerId ? { customerId: line.customerId } : {}),
+        ...(line.supplierId ? { supplierId: line.supplierId } : {}),
         valuations: [{ ledgerId: defaultLedger.id, debit, credit }],
       };
     });
@@ -139,6 +141,8 @@ export class JournalEntryTemplatesService {
         description: line.description?.trim() || undefined,
         type: line.type,
         ...(line.percentage !== undefined && line.percentage !== null ? { percentage: Number(line.percentage) } : {}),
+        ...(line.customerId ? { customerId: line.customerId } : {}),
+        ...(line.supplierId ? { supplierId: line.supplierId } : {}),
         dimensions: line.dimensions ?? null,
       })),
     );

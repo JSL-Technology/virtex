@@ -6,10 +6,12 @@ import {
   LedgerPostingModule,
   LedgerPostingRegistry,
   LedgerPostingRequest,
+  LedgerReversalContext,
   LedgerWords,
 } from '../contracts/ledger-posting/ledger-posting.contract';
-import { AccountingPostingPort, ModuleSlug, PostingContext } from './accounting-posting.port';
+import { AccountingPostingPort, ModuleSlug } from './accounting-posting.port';
 import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
+import { assertLinesPostable } from './posting/account-rules';
 import { LedgerNarrativeService } from './ledger-narrative.service';
 import { JournalLookupService } from './services/journal-lookup.service';
 import { BadRequestError } from '../i18n/localized.exception';
@@ -55,16 +57,24 @@ export class LedgerPostingGatewayImpl implements LedgerPostingGateway, OnModuleI
       exchangeRate: request.exchangeRate ?? 1,
       lines: request.lines.map((line) => ({ ...line })),
     } as CreateJournalEntryDto;
-    const entry = await this.posting.createWithManager(manager, dto, organizationId, this.context(context));
+    const entry = await this.posting.createWithManager(manager, dto, organizationId, {
+      ...this.context(context),
+      source: context.source,
+      copiesLedger: context.copiesLedger,
+    });
     return { id: entry.id };
+  }
+
+  assertLines(...[manager, organizationId, lines, date]: Parameters<LedgerPostingGateway['assertLines']>): Promise<void> {
+    return assertLinesPostable(manager, organizationId, lines, date);
   }
 
   async reverse(
     manager: EntityManager,
     organizationId: string,
     entryId: string,
-    reversal: { date: string; reason: string },
-    context: LedgerPostingContext,
+    reversal: Parameters<LedgerPostingGateway['reverse']>[3],
+    context: LedgerReversalContext,
   ): Promise<void> {
     await this.posting.createSystemReversal(
       entryId,
@@ -79,13 +89,12 @@ export class LedgerPostingGatewayImpl implements LedgerPostingGateway, OnModuleI
     return this.narrative.describeAll(manager, organizationId, words);
   }
 
-  private context(context: LedgerPostingContext): PostingContext {
+  private context(context: LedgerReversalContext) {
     return {
       actorUserId: context.actorUserId ?? null,
       systemReason: context.systemReason,
       idempotencyKey: context.idempotencyKey,
       module: context.module ? MODULES[context.module] : undefined,
-      tagsFromLedger: context.tagsFromLedger,
     };
   }
 }

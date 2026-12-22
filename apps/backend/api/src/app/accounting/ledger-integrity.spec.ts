@@ -1,9 +1,6 @@
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from './entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
@@ -23,18 +20,19 @@ import {
   JournalEntry,
   JournalEntryStatus,
 } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
+import { ResultTransferService } from './result-transfer.service';
 import { PeriodClosingService } from './period-closing.service';
 import { AccountPeriodLock } from './entities/account-period-lock.entity';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { toCents } from '../common/money';
 import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
+import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
+import { createTestParties } from '../common/database/testing/integration-db';
 
 /**
  * The accounting core, against a real PostgreSQL.
@@ -62,6 +60,7 @@ describeWithDb('the accounting core', () => {
   let closing: PeriodClosingService;
 
   let organizationId: string;
+  let customerId: string;
   let ledgerId: string;
   let generalJournalId: string;
   let closingJournalId: string;
@@ -103,24 +102,12 @@ describeWithDb('the accounting core', () => {
     const workflows = { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() };
     const saas = { enforceLimit: jest.fn().mockResolvedValue(undefined) };
 
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      workflows as never,
-      new EventEmitter2(),
-      saas as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { workflows: workflows as never, saas: saas as never, audit });
 
     closing = new PeriodClosingService(
       dataSource.getRepository(AccountingPeriod),
       dataSource.getRepository(AccountPeriodLock),
-      entries,
+      new ResultTransferService(entries, balances),
       balances,
       dataSource,
       audit,
@@ -149,6 +136,7 @@ describeWithDb('the accounting core', () => {
       }),
     );
     organizationId = org.id;
+    ({ customerId } = await createTestParties(dataSource, organizationId));
 
     const ledger = await dataSource.getRepository(Ledger).save(
       dataSource.getRepository(Ledger).create({
@@ -231,7 +219,7 @@ describeWithDb('the accounting core', () => {
   const post = (
     date: string,
     description: string,
-    lines: { accountId: string; debit?: number; credit?: number }[],
+    lines: { accountId: string; customerId?: string; debit?: number; credit?: number }[],
     journalId = generalJournalId,
   ): Promise<JournalEntry> =>
     entries.create(
@@ -240,7 +228,7 @@ describeWithDb('the accounting core', () => {
         description,
         journalId,
         lines: lines.map((line) => ({
-          accountId: line.accountId,
+          ...line,
           debit: line.debit ?? 0,
           credit: line.credit ?? 0,
         })),
@@ -483,7 +471,7 @@ describeWithDb('the accounting core', () => {
             ],
           } as CreateJournalEntryDto,
           organizationId,
-          ctx,
+          testPosting(ctx.actorUserId),
         );
 
         const inside = await balances.balancesAsOf(
@@ -500,12 +488,12 @@ describeWithDb('the accounting core', () => {
     beforeEach(async () => {
       // Revenue 5,000; a sales return of 200 (a debit balance inside revenue); expenses 3,000.
       await post('2026-01-05', 'Venta', [
-        { accountId: account['receivable'], debit: 5000 },
+        { accountId: account['receivable'], customerId, debit: 5000 },
         { accountId: account['revenue'], credit: 5000 },
       ]);
       await post('2026-01-06', 'Devolución', [
         { accountId: account['returns'], debit: 200 },
-        { accountId: account['receivable'], credit: 200 },
+        { accountId: account['receivable'], customerId, credit: 200 },
       ]);
       await post('2026-01-20', 'Gastos del mes', [
         { accountId: account['expense'], debit: 3000 },
@@ -619,12 +607,12 @@ describeWithDb('the accounting core', () => {
         { accountId: account['cash'], credit: 30_000 },
       ]);
       await post('2026-01-10', 'Venta a crédito', [
-        { accountId: account['receivable'], debit: 20_000 },
+        { accountId: account['receivable'], customerId, debit: 20_000 },
         { accountId: account['revenue'], credit: 20_000 },
       ]);
       await post('2026-01-15', 'Cobro parcial', [
         { accountId: account['cash'], debit: 12_000 },
-        { accountId: account['receivable'], credit: 12_000 },
+        { accountId: account['receivable'], customerId, credit: 12_000 },
       ]);
       await post('2026-01-25', 'Gastos pagados', [
         { accountId: account['expense'], debit: 7_000 },

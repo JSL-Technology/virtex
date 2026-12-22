@@ -21,13 +21,9 @@ import {
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
-import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { AccountsPayableService } from './accounts-payable.service';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
@@ -45,6 +41,7 @@ import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-
 import { VendorPaymentsService } from './vendor-payments.service';
 import { SupplierStatementService } from './supplier-statement.service';
 import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * Supplier invoices, from recording to settlement.
@@ -123,19 +120,7 @@ describeWithDb('accounts payable', () => {
     const afterCommit = new AfterCommitService(dataSource);
     afterCommit.onModuleInit();
     balances = new AccountBalancesService(dataSource);
-    const entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      audit,
-      testExchangeRateResolver(dataSource),
-    );
+    const entries = ledgerServiceFor(dataSource, { audit });
 
     payables = new AccountsPayableService(
       dataSource.getRepository(VendorBill),

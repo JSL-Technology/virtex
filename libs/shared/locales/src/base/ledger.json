@@ -1053,5 +1053,55 @@
     "es": "Bienes entregados gratuitamente",
     "en": "Goods given away free of charge",
     "pt": "Bens entregues gratuitamente"
+  },
+  "ledger.reversal.period_reopened": {
+    "es": "Reapertura de período: {{reason}}",
+    "en": "Period reopened: {{reason}}",
+    "pt": "Reabertura de período: {{reason}}"
+  },
+  "ledger.reversal.year_reopened": {
+    "es": "Reapertura de año fiscal: {{reason}}",
+    "en": "Fiscal year reopened: {{reason}}",
+    "pt": "Reabertura do exercício: {{reason}}"
+  },
+  "ledger.reversal.scheduled_reason": {
+    "es": "Reversión automática del devengo",
+    "en": "Automatic reversal of the accrual",
+    "pt": "Estorno automático da provisão"
+  },
+  "ledger.reversal.modification_reason": {
+    "es": "Corrección: {{reason}}",
+    "en": "Correction: {{reason}}",
+    "pt": "Correção: {{reason}}"
+  },
+  "ledger.reversal.vendor_bill_voided": {
+    "es": "Factura de proveedor anulada: {{reason}}",
+    "en": "Supplier invoice voided: {{reason}}",
+    "pt": "Fatura de fornecedor anulada: {{reason}}"
+  },
+  "ledger.reversal.vendor_payment_voided": {
+    "es": "Pago {{number}} anulado: {{reason}}",
+    "en": "Payment {{number}} voided: {{reason}}",
+    "pt": "Pagamento {{number}} anulado: {{reason}}"
+  },
+  "ledger.reversal.vendor_debit_note_voided": {
+    "es": "Nota de débito anulada: {{reason}}",
+    "en": "Debit note voided: {{reason}}",
+    "pt": "Nota de débito anulada: {{reason}}"
+  },
+  "ledger.reversal.customer_payment_voided": {
+    "es": "Cobro anulado: {{reason}}",
+    "en": "Receipt voided: {{reason}}",
+    "pt": "Recebimento anulado: {{reason}}"
+  },
+  "ledger.reversal.reconciliation_undone": {
+    "es": "Se deshizo la conciliación que generó el asiento",
+    "en": "The reconciliation that generated the entry was undone",
+    "pt": "A conciliação que gerou o lançamento foi desfeita"
+  },
+  "ledger.reversal.inflation_run_replaced": {
+    "es": "El mes se reexpresó de nuevo",
+    "en": "The month was restated again",
+    "pt": "O mês foi reexpresso novamente"
   }
 }

@@ -50,6 +50,15 @@ export class JournalEntryTemplateLineDto {
   @IsObject()
   @IsOptional()
   dimensions?: Record<string, string>;
+
+  /** Whom the line is with, on a receivable or a payable. */
+  @IsUUID()
+  @IsOptional()
+  customerId?: string;
+
+  @IsUUID()
+  @IsOptional()
+  supplierId?: string;
 }
 
 export class CreateJournalEntryTemplateDto {

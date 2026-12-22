@@ -4,7 +4,6 @@ import { PeriodGateSourceService } from '../accounting/period-gate.source';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -21,14 +20,10 @@ import {
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
-import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { Product, ProductKind } from './entities/product.entity';
 import { InventoryService } from './inventory.service';
 import { StockLedgerService } from './stock-ledger.service';
@@ -39,6 +34,7 @@ import { ProductCategoriesService } from './product-categories.service';
 import { ProductCategory } from './entities/product-category.entity';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * Stock is an asset, and this is what makes the books say so.
@@ -97,19 +93,7 @@ describeWithDb('inventory posting', () => {
     await dataSource.initialize();
 
     balances = new AccountBalancesService(dataSource);
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      new AuditTrailService(dataSource.getRepository(AuditLog)),
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
 
     inventory = new InventoryService(
       dataSource.getRepository(Product),
@@ -547,19 +531,7 @@ describeWithDb('inventory posting', () => {
     const product = await inventory.create(newProduct() as never, organizationId, ACTOR);
     await dataSource.transaction((manager) =>
       new InventoryPostingService(
-        new JournalEntriesService(
-          dataSource.getRepository(JournalEntry),
-          dataSource.getRepository(JournalEntryAttachment),
-          dataSource,
-          {} as never,
-          {} as never,
-          { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-          new EventEmitter2(),
-          { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-          new JournalEntryNumberingService(),
-          new AuditTrailService(dataSource.getRepository(AuditLog)),
-          testExchangeRateResolver(dataSource),
-        ),
+        ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) }),
         narrative,
         new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
         new JournalLookupService(dataSource.getRepository(Journal)),

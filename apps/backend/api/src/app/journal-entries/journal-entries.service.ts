@@ -1,202 +1,435 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import {
-  Between,
-  DataSource,
-  EntityManager,
-  FindOptionsOrder,
-  FindOptionsWhere,
-  ILike,
-  In,
-  LessThanOrEqual,
-  MoreThanOrEqual,
-  QueryRunner,
-  Repository,
-} from 'typeorm';
-import {
-  JournalEntry,
-  JournalEntryStatus,
-} from './entities/journal-entry.entity';
-import { JournalEntryLine } from './entities/journal-entry-line.entity';
-import { JournalEntryType } from './entities/journal-entry.entity';
-import {
-  CreateJournalEntryDto,
-  CreateJournalEntryLineDto,
-} from './dto/create-journal-entry.dto';
-import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
-import {
-  UpdateJournalEntryDto,
-  ReverseJournalEntryDto,
-} from './dto/journal-entry-actions.dto';
-import { StorageService } from '../storage/storage.service';
-import { StorageReclaimer } from '../storage/storage-reclaimer.service';
-import { JournalEntryAttachment } from './entities/journal-entry-attachment.entity';
-import { ModuleSlug } from './accounting-posting.port';
-import { resolvePostingPeriod } from '../accounting/period-status';
-import { toIsoDate } from '../common/dates';
-import { Page, resolvePaging, toPage } from '../common/pagination';
-import { AccountPeriodLock } from '../accounting/entities/account-period-lock.entity';
-import { Journal } from './entities/journal.entity';
-import { Ledger } from '../accounting/entities/ledger.entity';
-import { WorkflowsService } from '../workflows/workflows.service';
-import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Readable } from 'stream';
-import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
-import { normaliseDimensionTags } from '../dimensions/dimension-tags';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { JournalEntryLineValuation } from './entities/journal-entry-line-valuation.entity';
-import { LedgerMappingRule } from '../accounting/entities/ledger-mapping-rule.entity';
-import { SaasService } from '../saas/saas.service';
-import { SaasResource } from '../saas/enums/saas-resource.enum';
-import type { InspectedFile } from '../common/uploads/upload-inspector';
-import { BadRequestError, ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
-import {
-  MoneyError,
-  convert,
-  requireFiniteAmount,
-  roundAmount,
-  toCents,
-} from '../common/money';
-import { JournalEntryNumberingService } from './journal-entry-numbering.service';
+import { Injectable, Logger } from '@nestjs/common';
+import { DataSource, EntityManager, QueryRunner } from 'typeorm';
+import { admitsPosting, resolvePostingPeriod } from '../accounting/period-status';
 import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
-import { ExchangeRates, type ResolvedRate } from '../contracts/exchange-rates/exchange-rates.contract';
-import { LedgerNarrativeService } from './ledger-narrative.service';
-import { I18nService } from '../i18n/i18n.service';
-
-import { PostingContext } from './accounting-posting.port';
-import { JOURNAL_ENTRY_LIST_SORT, JournalEntryListSort } from './dto/journal-entry-list-query.dto';
+import { toIsoDate } from '../common/dates';
+import { roundAmount } from '../common/money';
+import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
+import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
+import { BusinessEvents } from '../contracts/business-events/business-events.publisher';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
+import { narrated, NarrativeRef, ReversalReason, type NarrativeSpec } from '../contracts/ledger-posting/ledger-text';
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../i18n/localized.exception';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { SaasResource } from '../saas/enums/saas-resource.enum';
+import { SaasService } from '../saas/saas.service';
+import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
+import { WorkflowsService } from '../workflows/workflows.service';
+import {
+  DocumentPostingContext,
+  ModuleSlug,
+  PostingContext,
+  ReversalPostingContext,
+} from './accounting-posting.port';
+import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
+import { ReverseJournalEntryDto, UpdateJournalEntryDto } from './dto/journal-entry-actions.dto';
+import { JournalEntryLine } from './entities/journal-entry-line.entity';
+import { JournalEntry, JournalEntryStatus } from './entities/journal-entry.entity';
+import { Journal } from './entities/journal.entity';
 import { describeEntryOrigin } from './entry-origin';
-import { BudgetControlRegistry, budgetLimitsPosting } from '../contracts/budget-control/budget-control.contract';
-import { LedgerText, narrated, NarrativeRef } from '../contracts/ledger-posting/ledger-text';
+import { JournalEntryNumberingService } from './journal-entry-numbering.service';
+import { LedgerNarrativeService } from './ledger-narrative.service';
+import { ComposedEntry, EntryComposer } from './posting/entry-composer';
 export { PostingContext } from './accounting-posting.port';
 
-const SYSTEM: PostingContext = { actorUserId: null, systemReason: 'system' };
-
+/**
+ * Writes the general ledger: proposes an entry, sends it for approval, posts it, undoes it.
+ *
+ * ## Two doors, and which is which
+ *
+ * - **{@link record}** — whatever a PERSON writes, by hand, in a file, in a template or as an
+ *   adjustment. It meets the plan's quota, the rules on what a person may post by hand, the budget
+ *   and the approval policy. Correcting and reversing go through the same settlement.
+ * - **{@link createWithManager}** — the accounting of a DOCUMENT its own module already approved. It
+ *   says which document (`DocumentPostingContext`), and it is what the posting port exposes.
+ *
+ * There used to be seven ways for a person's entry to reach the ledger and two of them asked whether
+ * it needed approval: 300,000 went in by correcting, importing or adjusting (audit 2026-12-21,
+ * C-02). A new way in calls `record`, and there is nothing in it to forget.
+ *
+ * Validation is `posting/entry-composer.ts`; the origin rule, `entry-origin.ts`.
+ */
 @Injectable()
 export class JournalEntriesService {
   private readonly logger = new Logger(JournalEntriesService.name);
+  private readonly composer: EntryComposer;
 
   constructor(
-    @InjectRepository(JournalEntry)
-    private readonly journalEntryRepository: Repository<JournalEntry>,
-    @InjectRepository(JournalEntryAttachment)
-    private readonly attachmentRepository: Repository<JournalEntryAttachment>,
     private readonly dataSource: DataSource,
-    private readonly storageService: StorageService,
-    private readonly reclaimer: StorageReclaimer,
     private readonly workflowsService: WorkflowsService,
-    private readonly eventEmitter: EventEmitter2,
     private readonly saasService: SaasService,
     private readonly numbering: JournalEntryNumberingService,
     private readonly auditTrail: AuditTrailService,
-    private readonly rates: ExchangeRates,
-    /**
-     * Optional so the cycle stays broken and so a caller constructing this service directly — the
-     * integration suites do — is not forced to supply a control it is not exercising. When it is
-     * absent the budget is simply not consulted, which is the behaviour every path had before.
-     */
-    @Optional()
-    private readonly budgetControl?: BudgetControlRegistry,
-    /**
-     * The narrative on a system-generated entry, in the tenant's books language.
-     *
-     * Defaulted rather than optional: the integration suites construct this service directly, and
-     * a narrative that silently fell back to Spanish literals would defeat the point. The default
-     * is the real service — it depends on nothing but the catalogue — so a direct construction
-     * behaves exactly as the injected one does.
-     */
-    private readonly narrative: LedgerNarrativeService = new LedgerNarrativeService(
-      new I18nService(),
-    ),
-  ) {}
+    rates: ExchangeRates,
+    /** The narrative on a system-generated entry, in the tenant's books language. */
+    private readonly narrative: LedgerNarrativeService,
+    private readonly afterCommit: AfterCommit,
+    private readonly events: BusinessEvents,
+    budgetControl: BudgetControlRegistry,
+  ) {
+    this.composer = new EntryComposer(rates, narrative, budgetControl);
+  }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // Creating and posting
+  // What a person writes
   // ───────────────────────────────────────────────────────────────────────────
+
+  /** {@link record}, in a transaction of its own. */
+  async create(createDto: CreateJournalEntryDto, organizationId: string, context: PostingContext): Promise<JournalEntry> {
+    return this.dataSource.transaction((manager) => this.record(manager, createDto, organizationId, context));
+  }
 
   /**
-   * Record an entry, then either post it or send it for approval.
+   * Record an entry a person wrote: validated completely before it exists, then posted, or left
+   * waiting when the company's policy asks somebody else to approve it.
    *
-   * ## What changed
-   *
-   * This used to write a draft, ask the workflow engine whether approval was needed, and — when it
-   * was not — build a *second, different* entry, post that, and delete the draft. The posted entry
-   * therefore had a different id from the one the approval request, and anything else that had
-   * seen the draft, referred to. Worse, the draft was written before any validation ran, so an
-   * unbalanced entry, an entry against a closed period, or one touching a blocked account was
-   * happily persisted and only rejected later, at approval time, by which point the approver had
-   * already signed off on it.
-   *
-   * One row now. It is validated before it is written, and it changes status in place.
+   * One row, from proposal to posting: the approval request, its attachments and whoever saw it
+   * pending all name the entry that is finally posted.
    */
-  async create(
+  async record(
+    manager: EntityManager,
     createDto: CreateJournalEntryDto,
     organizationId: string,
     context: PostingContext,
   ): Promise<JournalEntry> {
-    // Announced once the entry has committed: its approvers are told about a request that exists.
-    let raisedRequestId: string | null = null;
-    const created = await this.dataSource.transaction(async (manager) => {
-      const replayed = await this.findByIdempotencyKey(manager, organizationId, context);
-      if (replayed) return replayed;
+    const replayed = await this.findByIdempotencyKey(manager, organizationId, context);
+    if (replayed) return replayed;
 
-      // Metered inside the transaction that writes the entry, so a rolled-back post does not
-      // consume quota and concurrent posts cannot all read the same pre-increment total.
-      await this.saasService.enforceLimit(
-        manager,
-        organizationId,
-        SaasResource.JOURNAL_ENTRIES,
-      );
+    // Metered inside the transaction that writes the entry, so a rolled-back post does not
+    // consume quota and concurrent posts cannot all read the same pre-increment total. What the
+    // scheduler posts from a template is not the company's activity, and a full quota does not stop
+    // the rent from being booked.
+    if (context.actorUserId) await this.saasService.enforceLimit(manager, organizationId, SaasResource.JOURNAL_ENTRIES);
 
-      const prepared = await this.prepare(manager, createDto, organizationId, context);
-
-      const approvalRequest = await this.workflowsService.startApprovalProcess(
-        organizationId,
-        prepared.entry.id,
-        DocumentTypeForApproval.JOURNAL_ENTRY,
-        prepared.totalDebit,
-        // Who raised it, so the approver cannot be the same person. Without this there is no
-        // segregation of duties at all: the request recorded no submitter, so nothing could compare.
-        context.actorUserId,
-        manager,
-      );
-
-      if (!approvalRequest) {
-        return this.markPosted(manager, prepared.entry, organizationId, context);
-      }
-
-      raisedRequestId = approvalRequest.id;
-      prepared.entry.status = JournalEntryStatus.PENDING_APPROVAL;
-      await manager.save(prepared.entry);
-      await this.recordAudit(
-        manager,
-        prepared.entry,
-        organizationId,
-        context,
-        ActionType.CREATE,
-        'submitted-for-approval',
-      );
-      this.logger.log(`Asiento ${prepared.entry.id} enviado para aprobación.`);
-      return prepared.entry;
-    });
-    if (raisedRequestId) await this.workflowsService.announcePending(raisedRequestId);
-    return created;
+    const composed = await this.composer.compose(manager, createDto, organizationId, context, { authored: true });
+    return this.settle(manager, composed, organizationId, context, composed.totalDebit);
   }
 
-  /** Post on a caller-supplied manager, inside the caller's transaction. */
-  public async createWithManager(
+  /**
+   * Correct a posted entry: a replacement that, once in force, reverses it.
+   *
+   * A posted entry is never edited in place — the reversal and the replacement are both permanent
+   * rows, and the original is marked MODIFIED and linked forward, so the correction is legible in
+   * the book rather than hidden. While the replacement waits for approval the original stands
+   * untouched: the reversal is posted with it, in the approving transaction.
+   */
+  async update(
+    id: string,
+    organizationId: string,
+    updateDto: UpdateJournalEntryDto,
+    context: PostingContext,
+  ): Promise<JournalEntry> {
+    return this.dataSource.transaction(async (manager) => {
+      const { modificationReason, ...replacement } = updateDto;
+      const original = await this.correctable(manager, organizationId, id);
+      const composed = await this.composer.compose(
+        manager,
+        replacement,
+        organizationId,
+        {
+          ...context,
+          // What the original was, its correction is: an opening balance stays one.
+          systemReason: original.systemReason ?? undefined,
+          source: original.sourceType && original.sourceId ? { type: original.sourceType, id: original.sourceId } : undefined,
+          entryType: original.entryType,
+          affectsOpeningBalance: original.affectsOpeningBalance,
+          reversesNextPeriod: original.reversesNextPeriod,
+        },
+        { authored: true },
+      );
+      composed.entry.modifiedFromEntryId = original.id;
+      composed.entry.modificationReason = modificationReason;
+      // By the larger of the two: turning 300,000 into 100 moves 300,000 out of the books, and asking
+      // only about the 100 would let anyone empty an approved entry.
+      const amount = Math.max(composed.totalDebit, totalOf(original));
+      return this.settle(manager, composed, organizationId, context, amount);
+    });
+  }
+
+  /** Undo a posted entry with its mirror image, approved like any other entry of its size. */
+  async reverse(
+    id: string,
+    organizationId: string,
+    reverseDto: ReverseJournalEntryDto,
+    context: PostingContext,
+  ): Promise<JournalEntry> {
+    return this.dataSource.transaction(async (manager) => {
+      const original = await this.reversible(manager, organizationId, id);
+      this.assertPersonsOwn(original, 'journal_entries.document_entry_reverse_through_document');
+      await assertNotCapitalizationSource(manager, organizationId, id);
+      const reversalContext = { ...context, systemReason: context.systemReason ?? 'reversal' };
+      const composed = await this.composeReversal(manager, original, organizationId, reverseDto, reversalContext);
+      return this.settle(manager, composed, organizationId, reversalContext, composed.totalDebit);
+    });
+  }
+
+  /**
+   * Reverse an accrual on the first day of the month after it, which is what `reversesNextPeriod`
+   * says will happen (C-34).
+   *
+   * It asks for no approval of its own: whoever approved the accrual approved an entry that says it is
+   * reversed the following month. Keyed by the accrual, so the scheduled run and a person doing it by
+   * hand cannot both reverse it.
+   */
+  async createReversalEntry(id: string, organizationId: string, context: PostingContext): Promise<JournalEntry> {
+    return this.dataSource.transaction(async (manager) => {
+      const reversalContext: ReversalPostingContext = {
+        ...context,
+        systemReason: 'scheduled-accrual-reversal',
+        idempotencyKey: `accrual-reversal:${id}`,
+      };
+      const replayed = await this.findByIdempotencyKey(manager, organizationId, reversalContext);
+      if (replayed) return replayed;
+      const original = await this.reversible(manager, organizationId, id);
+      if (!original.reversesNextPeriod) throw new BadRequestError('journal_entries.entry_not_marked_automatic_reversal');
+      const due = accrualReversalDate(original.date);
+      const today = await organizationToday(manager, organizationId);
+      // Before its month has begun there is nothing to reverse yet: both would be in the same accounts
+      // with the later one dated in the future.
+      if (due > today) throw new BadRequestError('journal_entries.accrual_not_due_yet', { date: due });
+      // In a month already closed, on today's date: an adjustment in the open book, as a correction is.
+      const reversalDate = await this.dateInOpenPeriod(manager, organizationId, due, today);
+      return this.reverseWithin(manager, original, organizationId, { reversalDate, reason: { key: 'ledger.reversal.scheduled_reason' } }, reversalContext);
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // What a document posts
+  // ───────────────────────────────────────────────────────────────────────────
+
+  /** Post the accounting of a document its module has approved, inside the caller's transaction. */
+  async createWithManager(
     manager: EntityManager,
     createDto: CreateJournalEntryDto,
     organizationId: string,
-    context: PostingContext = SYSTEM,
+    context: DocumentPostingContext,
   ): Promise<JournalEntry> {
     const replayed = await this.findByIdempotencyKey(manager, organizationId, context);
     if (replayed) return replayed;
 
-    const prepared = await this.prepare(manager, createDto, organizationId, context);
-    return this.markPosted(manager, prepared.entry, organizationId, context);
+    const composed = await this.composer.compose(manager, createDto, organizationId, context, { authored: false });
+    return this.markPosted(manager, composed.entry, organizationId, context);
+  }
+
+  /**
+   * Post on a caller-supplied `QueryRunner`.
+   *
+   * Kept because several subledgers hold a runner rather than a manager. It is the same path;
+   * `createWithManager` is the one to prefer in new code.
+   */
+  async createWithQueryRunner(
+    queryRunner: QueryRunner,
+    createDto: CreateJournalEntryDto,
+    organizationId: string,
+    context: DocumentPostingContext,
+  ): Promise<JournalEntry> {
+    return this.createWithManager(queryRunner.manager, createDto, organizationId, context);
+  }
+
+  /** Reverse on the caller's transaction — used by the close and by subledger voids. */
+  async createSystemReversal(
+    journalEntryId: string,
+    organizationId: string,
+    options: { reversalDate: string; reason: ReversalReason },
+    manager: EntityManager,
+    context: ReversalPostingContext,
+  ): Promise<JournalEntry> {
+    const original = await this.reversible(manager, organizationId, journalEntryId);
+    return this.reverseWithin(manager, original, organizationId, options, context);
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Approval
+  // ───────────────────────────────────────────────────────────────────────────
+
+  /** The one place that asks whether an entry a person proposed needs somebody else's approval. */
+  private async settle(
+    manager: EntityManager,
+    composed: ComposedEntry,
+    organizationId: string,
+    context: PostingContext,
+    amount: number,
+  ): Promise<JournalEntry> {
+    const { entry } = composed;
+    const request = await this.workflowsService.startApprovalProcess(
+      organizationId,
+      entry.id,
+      DocumentTypeForApproval.JOURNAL_ENTRY,
+      amount,
+      // Who raised it, so the approver cannot be the same person. Without this there is no
+      // segregation of duties at all: the request recorded no submitter, so nothing could compare.
+      context.authorUserId ?? context.actorUserId ?? null,
+      manager,
+    );
+    if (!request) return this.putInForce(manager, entry, organizationId, context);
+
+    entry.status = JournalEntryStatus.PENDING_APPROVAL;
+    await manager.save(entry);
+    await this.recordAudit(manager, entry, organizationId, context, ActionType.CREATE, 'submitted-for-approval');
+    // Announced once the entry has committed: its approvers are told about a request that exists.
+    await this.afterCommit.runAfterCommit(manager, `approval ${request.id}`, () => this.workflowsService.announcePending(request.id));
+    this.logger.log(`Asiento ${entry.id} enviado para aprobación.`);
+    return entry;
+  }
+
+  /**
+   * Post an entry whose approval has just been granted, in the approving transaction.
+   *
+   * ## Why this is a method and not an event listener
+   *
+   * It used to be `@OnEvent('approval.request.approved')`, bound to an event nothing emitted — so
+   * an approved entry was never posted at all. Restoring the emit would have made it work and left
+   * it fragile: an in-process listener runs after the approval commits, so a process that dies in
+   * between leaves the request approved and the entry unposted, which is the same failure by a
+   * different route, and a listener that throws reports to nobody.
+   *
+   * `WorkflowsService.approve` calls this inside its own transaction through
+   * `JournalEntryApprovalHandler`. The approval and the posting commit together or roll back
+   * together, and a posting that cannot happen — closed period, blocked account, exhausted budget —
+   * fails the approval visibly instead of silently.
+   */
+  async postApproved(
+    manager: EntityManager,
+    entry: JournalEntry,
+    organizationId: string,
+    approvedByUserId: string,
+  ): Promise<JournalEntry> {
+    // The request already refuses whoever submitted it; whoever wrote it may be somebody else.
+    if (entry.createdByUserId && entry.createdByUserId === approvedByUserId) {
+      throw new ForbiddenError('journal_entries.author_cannot_approve');
+    }
+    // Days pass between proposing and approving: what was checked then is checked again now.
+    if (!entry.reversesEntryId) await this.composer.recheck(manager, entry, organizationId);
+    return this.putInForce(manager, entry, organizationId, { actorUserId: approvedByUserId, systemReason: 'approval-granted' });
+  }
+
+  /** Take back an entry still waiting for approval: whoever proposed it, before anybody decides. */
+  async withdraw(id: string, organizationId: string, actorUserId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(`SELECT 1 FROM "journal_entries" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [id, organizationId]);
+      const entry = await manager.findOneBy(JournalEntry, { id, organizationId });
+      if (!entry) throw new NotFoundError('journal_entries.entry_not_found');
+      if (entry.status !== JournalEntryStatus.PENDING_APPROVAL) throw new ConflictError('journal_entries.only_pending_can_be_withdrawn');
+      if (entry.createdByUserId !== actorUserId) throw new ForbiddenError('journal_entries.only_author_withdraws');
+      await this.workflowsService.cancelPending(manager, organizationId, DocumentTypeForApproval.JOURNAL_ENTRY, id, actorUserId);
+      await manager.update(JournalEntry, { id, organizationId }, { status: JournalEntryStatus.WITHDRAWN });
+      await this.recordAudit(manager, { ...entry, status: JournalEntryStatus.WITHDRAWN } as JournalEntry, organizationId, { actorUserId }, ActionType.UPDATE, 'withdrawn');
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Putting an entry in force
+  // ───────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Post an entry a person proposed, together with what it does to another: a correction reverses the
+   * original and replaces it, a reversal marks it reversed. The original is looked at again here, and
+   * locked: it may have been reversed or corrected while this one waited.
+   */
+  private async putInForce(
+    manager: EntityManager,
+    entry: JournalEntry,
+    organizationId: string,
+    context: PostingContext,
+  ): Promise<JournalEntry> {
+    if (entry.modifiedFromEntryId) {
+      const original = await this.correctable(manager, organizationId, entry.modifiedFromEntryId);
+      await this.reverseWithin(
+        manager,
+        original,
+        organizationId,
+        {
+          reversalDate: await this.dateInOpenPeriod(manager, organizationId, toIsoDate(original.date), toIsoDate(entry.date)),
+          reason: { key: 'ledger.reversal.modification_reason', params: { reason: entry.modificationReason ?? '' } },
+        },
+        { actorUserId: context.actorUserId, systemReason: 'modification-reversal' },
+      );
+      const replacement = await this.markPosted(manager, entry, organizationId, context);
+      await manager.update(
+        JournalEntry,
+        { id: original.id, organizationId },
+        {
+          status: JournalEntryStatus.MODIFIED,
+          modifiedToEntryId: replacement.id,
+          modificationReason: entry.modificationReason,
+        },
+      );
+      this.logger.log(`Asiento ${original.entryNumber} modificado; reemplazado por ${replacement.entryNumber}.`);
+      return replacement;
+    }
+    if (entry.reversesEntryId) {
+      const original = await this.reversible(manager, organizationId, entry.reversesEntryId);
+      return this.completeReversal(manager, original, entry, organizationId, context);
+    }
+    return this.markPosted(manager, entry, organizationId, context);
+  }
+
+  /**
+   * Move an entry to POSTED: give it its place in the journal's series, stamp who and when, write
+   * the audit row and announce it — all inside the caller's transaction.
+   *
+   * The only place an entry becomes part of the ledger, so it is where the event is published: once
+   * per entry, whichever way it came (C-41). It used to be published only for approved ones.
+   */
+  private async markPosted(
+    manager: EntityManager,
+    entry: JournalEntry,
+    organizationId: string,
+    context: PostingContext,
+  ): Promise<JournalEntry> {
+    // The period is checked again HERE, not only when the entry was composed.
+    //
+    // An entry sent for approval is validated when it is composed and posted when somebody
+    // approves it, and those are different moments — days apart in a tenant with a real approval
+    // chain. If the period closed in between, the first check is stale and the entry would land
+    // in a month the taxpayer has already declared. This is the only place every posting passes
+    // through, so it is where the check has to be for it to be unskippable.
+    await resolvePostingPeriod(manager, organizationId, entry.date, context.module ?? ModuleSlug.GL, {
+      allowClosedPeriod: context.allowClosedPeriod === true,
+      openNextYear: context.allowClosedPeriod !== true,
+    });
+
+    const journal = await manager.findOneByOrFail(Journal, { id: entry.journalId });
+
+    entry.entryNumber = await this.numbering.allocate(
+      manager,
+      organizationId,
+      journal,
+      entry.date instanceof Date ? entry.date : new Date(`${entry.date}T00:00:00Z`),
+    );
+    entry.status = JournalEntryStatus.POSTED;
+    entry.postedByUserId = context.actorUserId ?? null;
+    entry.postedAt = new Date();
+    const posted = await manager.save(entry);
+
+    await this.recordAudit(manager, posted, organizationId, context, ActionType.CREATE, 'posted');
+
+    await this.events.publish(manager, BUSINESS_EVENTS.JOURNAL_ENTRY_POSTED, { type: 'JOURNAL_ENTRY', id: posted.id }, {
+      organizationId,
+      actorUserId: context.actorUserId ?? null,
+      entryId: posted.id,
+      entryNumber: posted.entryNumber,
+      date: toIsoDate(posted.date),
+      journalCode: journal.code,
+      description: posted.description,
+      amount: totalOf(posted),
+      currencyCode: posted.currencyCode ?? null,
+      entryType: posted.entryType,
+      sourceType: posted.sourceType,
+      sourceId: posted.sourceId,
+    });
+
+    this.logger.log(
+      `Asiento ${posted.entryNumber} contabilizado por ${context.actorUserId ?? 'el sistema'}.`,
+    );
+    return posted;
   }
 
   /**
@@ -224,535 +457,6 @@ export class JournalEntriesService {
       );
     }
     return existing;
-  }
-
-  /**
-   * Post on a caller-supplied `QueryRunner`.
-   *
-   * Kept because several subledgers hold a runner rather than a manager. It is the same path;
-   * `createWithManager` is the one to prefer in new code.
-   */
-  public async createWithQueryRunner(
-    queryRunner: QueryRunner,
-    createDto: CreateJournalEntryDto,
-    organizationId: string,
-    context: PostingContext = SYSTEM,
-  ): Promise<JournalEntry> {
-    return this.createWithManager(
-      queryRunner.manager,
-      createDto,
-      organizationId,
-      context,
-    );
-  }
-
-  /**
-   * Validate a proposed entry completely and write it as a draft.
-   *
-   * Everything that can reject the entry happens here, before a row exists: the amounts are real
-   * numbers, the entry balances exactly, the period is open for the posting module, every account
-   * exists in this tenant and accepts postings, required dimensions are present, and a foreign
-   * currency entry carries a usable rate.
-   */
-  private async prepare(
-    manager: EntityManager,
-    createDto: CreateJournalEntryDto,
-    organizationId: string,
-    context: PostingContext,
-  ): Promise<{ entry: JournalEntry; totalDebit: number }> {
-    const { lines, date, journalId, currencyCode, exchangeRate, ledgerId: requestedLedgerId, narrative, ...entryData } =
-      createDto;
-    const entryDate = new Date(`${String(date).slice(0, 10)}T00:00:00.000Z`);
-    if (Number.isNaN(entryDate.getTime())) {
-      throw new BadRequestError(
-        'validation.create_journal_entry.date_must_valid_iso_8601_format',
-      );
-    }
-
-    if (!lines || lines.length < 2) {
-      throw new BadRequestError(
-        'journal_entries.journal_entry_must_have_least_two',
-      );
-    }
-
-    const defaultLedger = await manager.findOneBy(Ledger, {
-      organizationId,
-      isDefault: true,
-    });
-    if (!defaultLedger) {
-      throw new BadRequestError(
-        'journal_entries.no_default_ledger_has_configured_organization',
-      );
-    }
-
-    // The book this entry is posted to. The default ledger unless the caller named another one of
-    // THIS tenant's ledgers. A secondary ledger is only accepted in the tenant's base currency:
-    // every amount below is converted to that currency, and a book kept in another one needs the
-    // conversion the mapping rules perform, which a manual entry does not go through.
-    let postingLedger = defaultLedger;
-    if (requestedLedgerId && requestedLedgerId !== defaultLedger.id) {
-      const requested = await manager.findOneBy(Ledger, { id: requestedLedgerId, organizationId });
-      if (!requested) {
-        throw new BadRequestError('journal_entries.specified_ledger_does_not_exist_organization');
-      }
-      const baseForLedger =
-        (await manager.findOneBy(OrganizationSettings, { organizationId }))?.baseCurrency ??
-        defaultLedger.currency;
-      if (requested.currency && baseForLedger && requested.currency !== baseForLedger) {
-        throw new BadRequestError('journal_entries.secondary_ledger_currency_differs', {
-          ledger: requested.name,
-          currency: requested.currency,
-          base: baseForLedger,
-        });
-      }
-      postingLedger = requested;
-    }
-
-    const journal = await manager.findOneBy(Journal, { id: journalId, organizationId });
-    if (!journal) {
-      throw new BadRequestError('journal_entries.specified_journal_does_not_exist_organization');
-    }
-
-    // ── Amounts ───────────────────────────────────────────────────────────────
-    //
-    // Read every figure through `requireFiniteAmount` first. The old code summed the raw DTO
-    // values and compared with a 0.01 tolerance, so a total of NaN — which a `numeric` column read
-    // as a string and concatenated produces — compared false against the threshold and sailed
-    // through as balanced.
-    let totalDebitCents = 0;
-    let totalCreditCents = 0;
-    const normalizedLines = lines.map((line, index) => {
-      const debit = this.amount(line.debit, `lines[${index}].debit`);
-      const credit = this.amount(line.credit, `lines[${index}].credit`);
-
-      if (debit < 0 || credit < 0) {
-        throw new BadRequestError(
-          'validation.create_journal_entry.debit_cannot_negative',
-        );
-      }
-      if (debit > 0 && credit > 0) {
-        throw new BadRequestError('journal_entries.line_line_carries_both_debit_credit', {
-          line: index + 1,
-        });
-      }
-      if (debit === 0 && credit === 0) {
-        throw new BadRequestError('journal_entries.line_line_has_no_amount', {
-          line: index + 1,
-        });
-      }
-
-      // The date the amount ORIGINATED, when it is not the entry's own (FIN-AC-04): the restatement
-      // for inflation restates each amount from then — a depreciation charge from the asset's
-      // acquisition, an opening balance from when it was incurred. Never after the entry: an amount
-      // cannot originate after it is booked.
-      const originDate = line.originDate ? String(line.originDate).slice(0, 10) : undefined;
-      if (originDate && (originDate > toIsoDate(entryDate) || originDate < '1900-01-01')) {
-        throw new UnprocessableEntityError('journal_entries.origin_date_after_entry', {
-          line: index + 1,
-          origin: originDate,
-          date: toIsoDate(entryDate),
-        });
-      }
-
-      totalDebitCents += toCents(debit);
-      totalCreditCents += toCents(credit);
-      return { ...line, debit, credit, originDate };
-    });
-
-    // Exact. Not "within a cent": a ledger that tolerates a cent per entry is a ledger that does
-    // not balance, and nothing downstream was ever going to find the difference again.
-    if (totalDebitCents !== totalCreditCents) {
-      throw new BadRequestError(
-        'journal_entries.journal_entry_does_not_balance',
-      );
-    }
-
-    // ── Period ────────────────────────────────────────────────────────────────
-    //
-    // An audit adjustment is the one entry that may land in a closed period: correcting a year
-    // that has already been closed is what an external audit does. See `resolvePostingPeriod`.
-    const period = await resolvePostingPeriod(
-      manager,
-      organizationId,
-      entryDate,
-      context.module ?? ModuleSlug.GL,
-      {
-        allowClosedPeriod:
-          entryData.entryType === JournalEntryType.AUDIT_ADJUSTMENT ||
-          context.allowClosedPeriod === true,
-        // A posting into a year nobody has opened yet (next year's first entry, a backlog from a
-        // prior one) opens that year instead of dead-ending. An audit adjustment is exempt: it
-        // targets a closed year whose periods already exist, so there is nothing to create.
-        createIfMissing: entryData.entryType !== JournalEntryType.AUDIT_ADJUSTMENT,
-      },
-    );
-
-    // ── Accounts ──────────────────────────────────────────────────────────────
-    //
-    // No pessimistic lock. It used to take `SELECT … FOR UPDATE` on every account in the entry,
-    // which serialised every posting that touched the cash account against every other, and
-    // protected nothing: the balance it was guarding was written asynchronously by a worker long
-    // after the lock was released. Balances are now derived from these rows, so the row insert is
-    // the only thing that needs to be atomic, and it already is.
-    const accountIds = [...new Set(normalizedLines.map((line) => line.accountId))];
-    const accounts = await manager.find(Account, {
-      where: { id: In(accountIds), organizationId },
-    });
-    if (accounts.length !== accountIds.length) {
-      throw new BadRequestError(
-        'journal_entries.one_more_accounts_not_found_inactive',
-      );
-    }
-    const accountMap = new Map(accounts.map((account) => [account.id, account]));
-
-    for (const account of accounts) {
-      if (!account.isPostable) {
-        throw new BadRequestError(
-          'journal_entries.account_code_p2_does_not_accept',
-          { code: account.code, p2: this.accountLabel(account) },
-        );
-      }
-      if (account.isBlockedForPosting) {
-        throw new ConflictError(
-          'journal_entries.account_code_p2_locked_new_transactions',
-          { code: account.code, p2: this.accountLabel(account) },
-        );
-      }
-    }
-
-    // ── Account locks for this period ────────────────────────────────────────
-    //
-    // Inside the transaction, on the accounts the entry actually resolved to.
-    //
-    // This was enforced only by `PeriodLockGuard`, which reads `body.lines[].accountId`. Two
-    // consequences: every internal posting path — an invoice, a supplier bill, a collection,
-    // depreciation, revaluation, the close, an intercompany transfer — bypassed it entirely,
-    // because none of them arrives through an HTTP body with lines; and a document whose accounts
-    // are derived server-side has no `lines[].accountId` in its body at all, so the guard found
-    // nothing to check and returned true. An accountant who locked the cash account for March to
-    // stop it moving during a reconciliation could still have it moved by every automatic posting
-    // in the product.
-    const locked = await manager
-      .createQueryBuilder(AccountPeriodLock, 'lock')
-      .innerJoinAndSelect('lock.account', 'account')
-      .where('lock.organizationId = :organizationId', { organizationId })
-      .andWhere('lock.periodId = :periodId', { periodId: period.id })
-      .andWhere('lock.accountId IN (:...accountIds)', { accountIds })
-      .andWhere('lock.isLocked = true')
-      .getOne();
-
-    if (locked) {
-      throw new ConflictError('accounting.account_code_locked_transactions_period_name', {
-        code: locked.account?.code ?? locked.accountId,
-        name: period.name,
-      });
-    }
-
-    // Dimension tags name an active dimension and one of its active values. Tags copied from the
-    // ledger are carried as they are (`PostingContext.tagsFromLedger`, where the rule is written).
-    if (!context.tagsFromLedger) {
-      const tags = await normaliseDimensionTags(manager, organizationId, normalizedLines);
-      normalizedLines.forEach((line, index) => {
-        line.dimensions = tags[index];
-      });
-      await this.validateDimensionRules(manager, normalizedLines, accountMap);
-    }
-
-    await this.enforceBudget(manager, organizationId, toIsoDate(entryDate), normalizedLines, accountMap, {
-      ...context,
-      entryType: entryData.entryType,
-    });
-
-    // ── Currency ──────────────────────────────────────────────────────────────
-    //
-    // The rate is resolved by the server from `exchange_rates`, not taken from the request. It
-    // used to be read straight off the DTO with `rate > 0` as the only check, so anyone who could
-    // post an entry could also choose the rate it was booked at and manufacture an exchange gain
-    // or loss at will — and in every jurisdiction that publishes an obligatory rate (DGII, DOF,
-    // TRM, BNA) that is also a filing defect. A caller-supplied rate is now only accepted inside a
-    // tolerance band around the resolved one, and what it was resolved from is recorded.
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    if (!settings) throw new BadRequestError('shared.organization_settings_not_found');
-    const baseCurrency = settings.baseCurrency;
-    const isForeignCurrency = Boolean(currencyCode && currencyCode !== baseCurrency);
-    let rate = 1;
-    let resolvedRate: ResolvedRate | null = null;
-    if (isForeignCurrency) {
-      resolvedRate = await this.rates.resolveForPosting(
-        manager,
-        organizationId,
-        currencyCode as string,
-        baseCurrency,
-        toIsoDate(entryDate),
-        exchangeRate === undefined || exchangeRate === null ? null : this.rate(exchangeRate),
-      );
-      rate = resolvedRate.rate;
-    }
-
-    const entry = manager.create(JournalEntry, {
-      ...entryData,
-      // The message the system wrote the narrative from, beside the narrative the books record.
-      descriptionKey: narrative?.key ?? null,
-      descriptionParams: narrative?.params ?? null,
-      date: entryDate,
-      organizationId,
-      journalId,
-      // Always stated. A base-currency entry used to be stored with `currency_code` NULL — every
-      // receipt, payment and payroll posting — and the list then rendered it in USD, the client's
-      // formatting default, in a DOP company (QA A-12). The entry's currency is a fact of the
-      // entry; it should never have to be inferred at display time.
-      currencyCode: (currencyCode ?? baseCurrency).toUpperCase(),
-      exchangeRate: isForeignCurrency ? rate : undefined,
-      exchangeRateType: resolvedRate?.rateType ?? null,
-      exchangeRateSource: resolvedRate?.source ?? null,
-      exchangeRateMethod: resolvedRate?.method ?? null,
-      exchangeRateQuotedOn: resolvedRate?.quotedOn ?? null,
-      idempotencyKey: context.idempotencyKey ?? null,
-      // Recorded on the entry, not only on the audit row: a report that has to classify by what
-      // produced a posting — the cash flow statement's exchange-rate line, above all — can only
-      // read the ledger.
-      systemReason: context.systemReason ?? null,
-      // An entry the system posted for a subledger is SYSTEM_GENERATED unless its caller names a
-      // type. They all arrived as MANUAL — a till sale, a receipt, depreciation — so the ledger
-      // could not tell what a person wrote from what a document produced (found re-verifying the
-      // POS posting, QA R3-C02).
-      entryType: entryData.entryType ?? (context.systemReason ? JournalEntryType.SYSTEM_GENERATED : JournalEntryType.MANUAL),
-      ledgerId: postingLedger.id,
-      status: JournalEntryStatus.DRAFT,
-      entryNumber: null,
-      postedByUserId: null,
-      postedAt: null,
-      lines: [],
-    });
-    const savedEntry = await manager.save(entry);
-
-    const mappingRules = await this.mappingRulesBySource(manager, organizationId);
-
-    const finalLines: JournalEntryLine[] = [];
-    const lineRateChecks = new Map<string, Promise<ResolvedRate>>();
-    let convertedDebitCents = 0;
-    let convertedCreditCents = 0;
-
-    for (const lineDto of normalizedLines) {
-      const line = manager.create(JournalEntryLine, {
-        accountId: lineDto.accountId,
-        description: lineDto.description,
-        descriptionKey: lineDto.narrative?.key ?? null,
-        descriptionParams: lineDto.narrative?.params ?? null,
-        dimensions: lineDto.dimensions,
-        journalEntry: savedEntry,
-        debit: lineDto.debit,
-        credit: lineDto.credit,
-        originDate: lineDto.originDate ?? null,
-        valuations: [],
-      });
-      if (context.reconciledAccountIds?.includes(lineDto.accountId)) {
-        line.isReconciled = true;
-        line.reconciledAt = new Date();
-      }
-
-      if (isForeignCurrency) {
-        // The document amount is kept as entered; the ledger amount is the conversion, rounded to
-        // the minor unit here rather than left as an unrounded product for the column to truncate.
-        line.foreignCurrencyDebit = lineDto.debit;
-        line.foreignCurrencyCredit = lineDto.credit;
-        line.debit = convert(lineDto.debit, rate);
-        line.credit = convert(lineDto.credit, rate);
-        line.exchangeRate = rate;
-        line.currencyCode = currencyCode;
-      } else if (lineDto.currencyCode) {
-        // A line that states its own currency. `debit`/`credit` are already the ledger amounts —
-        // the caller converted them, because only it knows at which of several rates — and these
-        // record what the document said.
-        //
-        // An entry-level currency converts every line at ONE rate, which cannot describe a
-        // transfer out of a dollar account into a peso one: its two sides are in different
-        // currencies by construction. Those entries used to store no document amount at all, so
-        // `foreignCurrencyBalancesAsOf` — what the period-end revaluation restates — never saw a
-        // single bank transfer.
-        //
-        // Those document amounts and the rate are checked, never stored as sent (audit 2026-11-07,
-        // FIN-JE-01; pattern SP-04): `{debit: 100, foreignCurrencyDebit: 1, exchangeRate: 999}` was
-        // accepted, and the revaluation then restated a dollar balance that never existed.
-        const checked = await this.checkLineCurrency(manager, organizationId, baseCurrency, toIsoDate(entryDate), lineDto, {
-          system: Boolean(context.systemReason),
-          rateCache: lineRateChecks,
-        });
-        line.currencyCode = checked.currencyCode;
-        line.foreignCurrencyDebit = checked.foreignDebit;
-        line.foreignCurrencyCredit = checked.foreignCredit;
-        line.exchangeRate = checked.rate ?? undefined;
-      }
-
-      // An account with a currency takes lines in that currency only (FIN-AC-03): a peso bank
-      // account's ledger account does not take a dollar entry, nor a dollar one a peso entry. The
-      // audit posted dollars onto a peso account and nothing objected.
-      const account = accountMap.get(lineDto.accountId);
-      const lineCurrency = (line.currencyCode ?? baseCurrency).toUpperCase();
-      if (account?.currency && account.currency.toUpperCase() !== lineCurrency) {
-        throw new BadRequestError('journal_entries.line_currency_differs_from_account', {
-          code: account.code,
-          account: this.accountLabel(account),
-          accountCurrency: account.currency.toUpperCase(),
-          lineCurrency,
-        });
-      }
-
-      convertedDebitCents += toCents(line.debit);
-      convertedCreditCents += toCents(line.credit);
-
-      line.valuations = this.buildValuations(
-        manager,
-        lineDto,
-        line,
-        postingLedger.id,
-        mappingRules,
-      );
-      finalLines.push(line);
-    }
-
-    // Rounding each line independently can leave the converted entry a cent out even though the
-    // document currency balanced exactly. That difference is real and has to be booked, not
-    // ignored: absorbing it silently is how a multicurrency ledger drifts.
-    if (convertedDebitCents !== convertedCreditCents) {
-      const roundingAccountId = settings.defaultForexGainLossAccountId;
-      if (!roundingAccountId) {
-        throw new BadRequestError(
-          'journal_entries.currency_conversion_left_rounding_difference_no',
-        );
-      }
-      const differenceCents = convertedDebitCents - convertedCreditCents;
-      const amount = roundAmount(Math.abs(differenceCents) / 100);
-      const roundingLine = manager.create(JournalEntryLine, {
-        accountId: roundingAccountId,
-        ...narratedLine(await this.narrative.describe(
-          manager,
-          organizationId,
-          'ledger.rounding_difference',
-        )),
-        journalEntry: savedEntry,
-        debit: differenceCents < 0 ? amount : 0,
-        credit: differenceCents > 0 ? amount : 0,
-        valuations: [],
-      });
-      roundingLine.valuations = [
-        manager.create(JournalEntryLineValuation, {
-          ledgerId: postingLedger.id,
-          debit: roundingLine.debit,
-          credit: roundingLine.credit,
-        }),
-      ];
-      finalLines.push(roundingLine);
-    }
-
-    // ── The invariant, on the rows the balances are actually read from ────────
-    //
-    // Both checks above sum `line.debit`/`line.credit`. Every balance in the product is a SUM over
-    // `journal_entry_line_valuations` — so those two checks were validating a column nothing reads
-    // and leaving the one everything reads unvalidated. An entry whose lines balanced and whose
-    // valuations did not was storable, and the general ledger went permanently out of balance with
-    // only `BalanceSheetReport.isBalanced` to say so, and nothing to say where.
-    //
-    // Checked per ledger, because a multi-GAAP entry has to balance in every book it touches, not
-    // just in aggregate.
-    this.assertValuationsBalance(finalLines, postingLedger.id);
-
-    savedEntry.lines = await manager.save(finalLines);
-    return { entry: savedEntry, totalDebit: roundAmount(totalDebitCents / 100) };
-  }
-
-  /**
-   * Every ledger touched by the entry balances to the cent, or nothing is written.
-   *
-   * The default ledger is checked even when no line names it, because an entry that reaches the
-   * journal without a primary valuation contributes to no balance at all — it is invisible to
-   * every report while still being a posted row in the book.
-   */
-  private assertValuationsBalance(
-    lines: readonly JournalEntryLine[],
-    defaultLedgerId: string,
-  ): void {
-    const byLedger = new Map<string, { debit: number; credit: number }>();
-    byLedger.set(defaultLedgerId, { debit: 0, credit: 0 });
-
-    for (const line of lines) {
-      for (const valuation of line.valuations ?? []) {
-        const bucket = byLedger.get(valuation.ledgerId) ?? { debit: 0, credit: 0 };
-        bucket.debit += toCents(valuation.debit);
-        bucket.credit += toCents(valuation.credit);
-        byLedger.set(valuation.ledgerId, bucket);
-      }
-    }
-
-    for (const [ledgerId, totals] of byLedger) {
-      if (totals.debit === totals.credit) continue;
-      // A secondary ledger out of balance is almost always an incomplete set of mapping rules:
-      // rules are keyed by (ledger, account), so a rule on some of the entry's accounts and not
-      // the rest derives a partial entry into the target book. Naming the ledger and the gap is
-      // what makes that diagnosable instead of mysterious.
-      throw new BadRequestError('journal_entries.entry_does_not_balance_ledger_ledger', {
-        ledgerId,
-        difference: roundAmount((totals.debit - totals.credit) / 100),
-      });
-    }
-  }
-
-  /**
-   * Move a prepared entry to POSTED: give it its place in the journal's series, stamp who and
-   * when, and write the audit row — all inside the caller's transaction.
-   */
-  private async markPosted(
-    manager: EntityManager,
-    entry: JournalEntry,
-    organizationId: string,
-    context: PostingContext,
-  ): Promise<JournalEntry> {
-    // The period is checked again HERE, not only in `prepare`.
-    //
-    // An entry sent for approval is validated when it is composed and posted when somebody
-    // approves it, and those are different moments — days apart in a tenant with a real approval
-    // chain. If the period closed in between, `prepare`'s check is stale and the entry would land
-    // in a month the taxpayer has already declared. This is the only place every posting passes
-    // through, so it is where the check has to be for it to be unskippable.
-    await resolvePostingPeriod(
-      manager,
-      organizationId,
-      entry.date,
-      context.module ?? ModuleSlug.GL,
-      {
-        allowClosedPeriod:
-          entry.entryType === JournalEntryType.AUDIT_ADJUSTMENT ||
-          context.allowClosedPeriod === true,
-        createIfMissing: entry.entryType !== JournalEntryType.AUDIT_ADJUSTMENT,
-      },
-    );
-
-    const journal = await manager.findOneByOrFail(Journal, { id: entry.journalId });
-
-    entry.entryNumber = await this.numbering.allocate(
-      manager,
-      organizationId,
-      journal,
-      entry.date instanceof Date ? entry.date : new Date(`${entry.date}T00:00:00Z`),
-    );
-    entry.status = JournalEntryStatus.POSTED;
-    entry.postedByUserId = context.actorUserId ?? null;
-    entry.postedAt = new Date();
-    const posted = await manager.save(entry);
-
-    await this.recordAudit(
-      manager,
-      posted,
-      organizationId,
-      context,
-      ActionType.CREATE,
-      'posted',
-    );
-
-    this.logger.log(
-      `Asiento ${posted.entryNumber} contabilizado por ${context.actorUserId ?? 'el sistema'}.`,
-    );
-    return posted;
   }
 
   /**
@@ -785,486 +489,120 @@ export class JournalEntriesService {
         journalId: entry.journalId,
         description: entry.description,
         systemReason: context.systemReason ?? null,
+        ...(entry.sourceType ? { source: `${entry.sourceType}:${entry.sourceId}` } : {}),
       },
     });
   }
 
-  /**
-   * A stated exchange rate, at the six decimals the `exchange_rate` columns keep. It used to go
-   * through `amount()`, which rounds to cents: 58.4567 became 58.46, the tolerance check then
-   * compared the wrong number, and a rate below 0.005 (JPY→USD, COP→USD) rounded to 0 and was
-   * refused as non-positive (audit 2026-11-07, XF-09).
-   */
-  /**
-   * A line that states its own currency (FIN-JE-01). `debit`/`credit` are the ledger amounts and
-   * stay the caller's — only it knows at which of several rates a cross-currency transfer settled —
-   * but what the line says about the document is held to them:
-   *
-   *  - the document amount is on the same side as the ledger amount, and not negative;
-   *  - ledger = document × rate, to the cent; with no rate stated, the rate IS ledger ÷ document;
-   *  - a rate a person typed is within the tenant's tolerance of the published quote for the day,
-   *    exactly as the entry-level rate is. A system posting brings a rate the resolver already gave it;
-   *  - a line in the books' own currency carries the same amount at rate 1;
-   *  - a ledger amount with no document amount is a translation adjustment, which only the
-   *    revaluation writes: a person cannot post one.
-   */
-  private async checkLineCurrency(
-    manager: EntityManager,
-    organizationId: string,
-    baseCurrency: string,
-    date: string,
-    lineDto: CreateJournalEntryLineDto,
-    options: { system: boolean; rateCache: Map<string, Promise<ResolvedRate>> },
-  ): Promise<{ currencyCode: string; foreignDebit: number; foreignCredit: number; rate: number | null }> {
-    const currencyCode = (lineDto.currencyCode as string).toUpperCase();
-    const debitCents = toCents(lineDto.debit ?? 0);
-    const creditCents = toCents(lineDto.credit ?? 0);
-    const foreignDebit = lineDto.foreignCurrencyDebit ?? 0;
-    const foreignCredit = lineDto.foreignCurrencyCredit ?? 0;
-    const foreignCents = toCents(foreignDebit) + toCents(foreignCredit);
-    const ledgerCents = debitCents + creditCents;
-
-    if ((toCents(foreignDebit) > 0 && debitCents === 0) || (toCents(foreignCredit) > 0 && creditCents === 0)) {
-      throw new BadRequestError('journal_entries.line_currency_side_mismatch', { currency: currencyCode });
-    }
-
-    if (currencyCode === baseCurrency.toUpperCase()) {
-      if (toCents(foreignDebit) !== debitCents || toCents(foreignCredit) !== creditCents) {
-        throw new BadRequestError('journal_entries.line_currency_base_amount_mismatch', { currency: currencyCode });
-      }
-      return { currencyCode, foreignDebit, foreignCredit, rate: 1 };
-    }
-
-    if (foreignCents === 0) {
-      if (ledgerCents > 0 && !options.system) {
-        throw new BadRequestError('journal_entries.line_currency_amount_required', { currency: currencyCode });
-      }
-      const rate = lineDto.exchangeRate;
-      if (rate !== undefined && rate !== null && !(rate > 0)) {
-        throw new BadRequestError('journal_entries.positive_exchange_rate_required_foreign_currency');
-      }
-      return { currencyCode, foreignDebit: 0, foreignCredit: 0, rate: rate ?? null };
-    }
-
-    const stated = lineDto.exchangeRate;
-    const rate = stated !== undefined && stated !== null ? Number(stated) : ledgerCents / foreignCents;
-    if (!(rate > 0) || !Number.isFinite(rate)) {
-      throw new BadRequestError('journal_entries.positive_exchange_rate_required_foreign_currency');
-    }
-    // One cent of slack per side: the caller rounded the conversion to the minor unit.
-    const expectedDebit = toCents(convert(foreignDebit, rate));
-    const expectedCredit = toCents(convert(foreignCredit, rate));
-    if (Math.abs(expectedDebit - debitCents) > 1 || Math.abs(expectedCredit - creditCents) > 1) {
-      throw new BadRequestError('journal_entries.line_currency_amount_inconsistent', {
-        currency: currencyCode,
-        foreign: roundAmount(foreignCents / 100),
-        rate: roundAmount(rate, 6),
-        expected: roundAmount((expectedDebit + expectedCredit) / 100),
-        ledger: roundAmount(ledgerCents / 100),
-      });
-    }
-
-    if (!options.system) {
-      // Each distinct rate is checked once per entry, against the quote for the entry's date.
-      const key = `${currencyCode}:${roundAmount(rate, 6)}`;
-      let check = options.rateCache.get(key);
-      if (!check) {
-        check = this.rates.resolveForPosting(manager, organizationId, currencyCode, baseCurrency, date, roundAmount(rate, 6));
-        options.rateCache.set(key, check);
-      }
-      await check;
-    }
-    return { currencyCode, foreignDebit, foreignCredit, rate: roundAmount(rate, 6) };
-  }
-
-  private rate(value: unknown): number {
-    try {
-      return roundAmount(requireFiniteAmount(value, 'exchangeRate'), 6);
-    } catch (error) {
-      if (error instanceof MoneyError) {
-        throw new BadRequestError('journal_entries.amount_field_not_valid_number', { field: 'exchangeRate', detail: error.message });
-      }
-      throw error;
-    }
-  }
-
-  private amount(value: unknown, field: string): number {
-    try {
-      return roundAmount(requireFiniteAmount(value, field));
-    } catch (error) {
-      if (error instanceof MoneyError) {
-        throw new BadRequestError('journal_entries.amount_field_not_valid_number', {
-          field,
-          detail: error.message,
-        });
-      }
-      throw error;
-    }
-  }
-
-  private accountLabel(account: Account): string {
-    const name = account.name as Record<string, string> | string | undefined;
-    if (typeof name === 'string') return name;
-    if (!name) return account.code;
-    return name['es'] ?? Object.values(name)[0] ?? account.code;
-  }
-
-  private async mappingRulesBySource(
-    manager: EntityManager,
-    organizationId: string,
-  ): Promise<Map<string, LedgerMappingRule[]>> {
-    const rules = await manager.find(LedgerMappingRule, { where: { organizationId } });
-    const bySource = new Map<string, LedgerMappingRule[]>();
-    for (const rule of rules) {
-      const key = `${rule.sourceLedgerId}-${rule.sourceAccountId}`;
-      const bucket = bySource.get(key);
-      if (bucket) bucket.push(rule);
-      else bySource.set(key, [rule]);
-    }
-    return bySource;
-  }
-
-  /**
-   * The per-ledger amounts for one line.
-   *
-   * ## The contract, stated once
-   *
-   * **A valuation is always expressed in the currency of the ledger it belongs to.** It is what
-   * that book records for this line; there is no other sensible reading of the field.
-   *
-   * From which follows the rule this method enforces: the **default ledger's valuation is derived,
-   * never supplied**. `line.debit`/`line.credit` are already the amount in the default ledger's
-   * currency — `prepare` converted them — so a caller has nothing to add and no way to be right
-   * that the line is not already right about. Any valuation a caller sends for the default ledger
-   * is discarded.
-   *
-   * That is what closes the defect this method used to have. The old code applied the entry's
-   * exchange rate to whatever valuations the caller sent, which made the contract "valuations in
-   * document currency" — and the two biggest callers disagreed about it. Accounts payable sent
-   * document amounts (correct under that reading); `InvoicePostingService` sent amounts it had
-   * already multiplied by the rate. The engine multiplied those a second time, so every
-   * foreign-currency sales invoice contributed `amount × rate²` to the general ledger. Line and
-   * valuation both balanced, so nothing caught it; only the currency of the ledger was wrong, by a
-   * factor of the exchange rate. With the default ledger derived, both callers are now correct and
-   * neither can express the mistake.
-   *
-   * Explicit valuations are for **other** ledgers — the multi-GAAP mechanism — where the amount
-   * genuinely differs from the primary book (a different depreciation basis, a different
-   * revaluation model) and only the caller knows it. Those are taken verbatim, in that ledger's own
-   * currency, and never converted here.
-   *
-   * Mapping rules then derive further ledgers from the ones present; a target that already carries
-   * an explicit valuation is left alone rather than overwritten.
-   */
-  private buildValuations(
-    manager: EntityManager,
-    lineDto: CreateJournalEntryLineDto,
-    line: JournalEntryLine,
-    defaultLedgerId: string,
-    mappingRules: Map<string, LedgerMappingRule[]>,
-  ): JournalEntryLineValuation[] {
-    const source: { ledgerId: string; debit: number; credit: number }[] = [
-      { ledgerId: defaultLedgerId, debit: line.debit, credit: line.credit },
-    ];
-
-    for (const valuation of lineDto.valuations ?? []) {
-      // Silently, and deliberately: every subledger in the product sends one of these for the
-      // default ledger, and all of them are redundant rather than wrong. Rejecting would break
-      // every posting path to make a point the derivation already makes.
-      if (valuation.ledgerId === defaultLedgerId) continue;
-      source.push({
-        ledgerId: valuation.ledgerId,
-        debit: this.amount(valuation.debit, 'valuation.debit'),
-        credit: this.amount(valuation.credit, 'valuation.credit'),
-      });
-    }
-
-    const byLedger = new Map<string, JournalEntryLineValuation>();
-    for (const valuation of source) {
-      byLedger.set(
-        valuation.ledgerId,
-        manager.create(JournalEntryLineValuation, {
-          ledgerId: valuation.ledgerId,
-          debit: valuation.debit,
-          credit: valuation.credit,
-        }),
-      );
-
-      for (const rule of mappingRules.get(`${valuation.ledgerId}-${line.accountId}`) ?? []) {
-        if (byLedger.has(rule.targetLedgerId)) continue;
-        byLedger.set(
-          rule.targetLedgerId,
-          manager.create(JournalEntryLineValuation, {
-            ledgerId: rule.targetLedgerId,
-            debit: roundAmount(valuation.debit * Number(rule.multiplier)),
-            credit: roundAmount(valuation.credit * Number(rule.multiplier)),
-          }),
-        );
-      }
-    }
-
-    return [...byLedger.values()];
-  }
-
-
-  /**
-   * Refuse a manual entry that would push a budgeted account past its line.
-   *
-   * ## Why the journal needs this and not only accounts payable
-   *
-   * `BudgetControlService.checkBudget` had exactly one caller: submitting a supplier bill for
-   * approval. So the control stopped an expense that arrived as a supplier invoice and waved
-   * through the identical expense typed straight into the journal — which is one screen away, and
-   * is precisely what someone does when the first route refuses them. A control that any user can
-   * step around is not a control; it is a speed bump for the honest.
-   *
-   * ## What it deliberately does not stop
-   *
-   * Only entries a person composed. A reversal *releases* budget rather than consuming it; a
-   * closing entry, an opening balance and every system posting — depreciation, revaluation, the
-   * result transfer, an intercompany leg — are consequences of transactions already approved, and
-   * blocking one leaves the books half-written with no way forward. The budget is a control on
-   * commitment, not on bookkeeping.
-   */
-  private async enforceBudget(
-    manager: EntityManager,
-    organizationId: string,
-    entryDate: string,
-    lines: { accountId: string; debit: number; credit: number; dimensions?: Record<string, string> }[],
-    accountMap: Map<string, Account>,
-    context: PostingContext & { entryType?: JournalEntryType },
-  ): Promise<void> {
-    if (!this.budgetControl) return;
-    if (context.systemReason) return;
-    if (context.entryType && context.entryType !== JournalEntryType.MANUAL) return;
-
-    for (const line of lines) {
-      const account = accountMap.get(line.accountId);
-      if (!account) continue;
-      // A budget on revenue, a liability or equity is a target, not a limit (FINB-20): it used to
-      // consume «in the account's natural sense», so selling more than budgeted refused the sale.
-      if (!budgetLimitsPosting(account.type)) continue;
-
-      // Spending is a debit to an expense or an asset; a credit to one gives budget back, and only
-      // the consuming direction is checked.
-      const consumed = line.debit - line.credit;
-      if (consumed <= 0) continue;
-
-      // Refused, let through with a warning, or only measured — the company's budget control
-      // decides, the same way for the journal and for a supplier bill.
-      await this.budgetControl.enforce(
-        manager,
-        organizationId,
-        { accountId: line.accountId, amount: consumed, date: entryDate, dimensions: line.dimensions },
-        { refusalKey: 'journal_entries.entry_exceeds_budget_detail', source: 'journal', actorUserId: context.actorUserId ?? null },
-      );
-    }
-  }
-
-  private async validateDimensionRules(
-    manager: EntityManager,
-    lines: CreateJournalEntryLineDto[],
-    accountMap: Map<string, Account>,
-  ): Promise<void> {
-    const accountIds = [...new Set(lines.map((line) => line.accountId))];
-    if (accountIds.length === 0) return;
-
-    const rules = await manager.find(DimensionRule, {
-      where: { accountId: In(accountIds), isRequired: true },
-      relations: ['dimension'],
-    });
-    if (rules.length === 0) return;
-
-    const byAccount = new Map<string, DimensionRule[]>();
-    for (const rule of rules) {
-      const bucket = byAccount.get(rule.accountId);
-      if (bucket) bucket.push(rule);
-      else byAccount.set(rule.accountId, [rule]);
-    }
-
-    for (const line of lines) {
-      for (const rule of byAccount.get(line.accountId) ?? []) {
-        const dimensionKey = rule.dimension.name;
-        if (!line.dimensions?.[dimensionKey]) {
-          const account = accountMap.get(line.accountId);
-          throw new BadRequestError(
-            'journal_entries.account_code_p2_requires_mandatory_dimension',
-            {
-              code: account?.code,
-              p2: account ? this.accountLabel(account) : undefined,
-              dimensionKey,
-            },
-          );
-        }
-      }
-    }
-  }
-
   // ───────────────────────────────────────────────────────────────────────────
-  // Approval
+  // Undoing
   // ───────────────────────────────────────────────────────────────────────────
 
-  async submitForApproval(
-    journalEntryId: string,
-    organizationId: string,
-    context: PostingContext,
-  ): Promise<JournalEntry> {
-    let raisedRequestId: string | null = null;
-    const submitted = await this.dataSource.transaction(async (manager) => {
-      const entry = await manager.findOne(JournalEntry, {
-        where: { id: journalEntryId, organizationId },
-        relations: ['lines'],
-      });
-      if (!entry) throw new NotFoundError('journal_entries.entry_not_found');
-      if (entry.status !== JournalEntryStatus.DRAFT) {
-        throw new BadRequestError(
-          'journal_entries.only_draft_entries_can_submitted_approval',
-        );
-      }
-
-      const totalDebit = roundAmount(
-        entry.lines.reduce((total, line) => total + Number(line.debit), 0),
-      );
-      const approvalRequest = await this.workflowsService.startApprovalProcess(
-        organizationId,
-        entry.id,
-        DocumentTypeForApproval.JOURNAL_ENTRY,
-        totalDebit,
-        context.actorUserId,
-        manager,
-      );
-
-      if (!approvalRequest) {
-        return this.markPosted(manager, entry, organizationId, context);
-      }
-
-      raisedRequestId = approvalRequest.id;
-      entry.status = JournalEntryStatus.PENDING_APPROVAL;
-      return manager.save(entry);
-    });
-    if (raisedRequestId) await this.workflowsService.announcePending(raisedRequestId);
-    return submitted;
-  }
-
   /**
-   * Post an entry whose approval has just been granted, in the approving transaction.
+   * The entry, locked, if it can still be reversed.
    *
-   * ## Why this is a method and not an event listener
-   *
-   * It used to be `@OnEvent('approval.request.approved')`, bound to an event nothing emitted — so
-   * an approved entry was never posted at all. Restoring the emit would have made it work and left
-   * it fragile: an in-process listener runs after the approval commits, so a process that dies in
-   * between leaves the request approved and the entry unposted, which is the same failure by a
-   * different route, and a listener that throws reports to nobody.
-   *
-   * `WorkflowsService.approve` calls this inside its own transaction through
-   * `JournalEntryApprovalHandler`. The approval and the posting commit together or roll back
-   * together, and a posting that cannot happen — closed period, blocked account, exhausted budget —
-   * fails the approval visibly instead of silently.
+   * Locked because two people can press «reverse» at once: the second waits here and then finds it
+   * already reversed, with a message that says so, instead of failing on an index at the commit.
    */
-  async postApproved(
-    manager: EntityManager,
-    entry: JournalEntry,
-    organizationId: string,
-    approvedByUserId: string,
-  ): Promise<JournalEntry> {
-    const posted = await this.markPosted(manager, entry, organizationId, {
-      actorUserId: approvedByUserId,
-      systemReason: 'approval-granted',
-    });
-
-    this.eventEmitter.emit('journal-entry.posted', {
-      entryId: posted.id,
-      organizationId,
-    });
-    return posted;
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // Reversal and modification
-  // ───────────────────────────────────────────────────────────────────────────
-
-  async reverse(
-    id: string,
-    organizationId: string,
-    reverseDto: ReverseJournalEntryDto,
-    context: PostingContext,
-  ): Promise<JournalEntry> {
-    return this.dataSource.transaction(async (manager) => {
-      // A person reverses entries a person wrote. An entry a document posted — an invoice, a till
-      // sale, a receipt — is reversed by voiding that document, which reverses it and puts the
-      // document's own state right; reversed here, the ledger would say «void» while the invoice
-      // still said «pending» (found when the reversal was offered from the entry's menu, QA R3-B08).
-      const original = await manager.findOne(JournalEntry, {
-        where: { id, organizationId },
-        select: { id: true, systemReason: true, entryNumber: true },
-      });
-      if (original?.systemReason) {
-        throw new BadRequestError('journal_entries.document_entry_reverse_through_document', {
-          number: original.entryNumber ?? '',
-        });
-      }
-      await assertNotCapitalizationSource(manager, organizationId, id);
-      return this.reverseWithin(id, organizationId, reverseDto, manager, context);
-    });
-  }
-
-  /** Reverse on the caller's transaction — used by the close and by subledger voids. */
-  async createSystemReversal(
-    journalEntryId: string,
-    organizationId: string,
-    options: { reversalDate: string; reason: string },
-    manager: EntityManager,
-    context: PostingContext = SYSTEM,
-  ): Promise<JournalEntry> {
-    return this.reverseWithin(
-      journalEntryId,
-      organizationId,
-      { reversalDate: options.reversalDate, reason: options.reason },
-      manager,
-      context,
-    );
-  }
-
-  /**
-   * The mirror image of an entry, posted as its own entry and linked back to the original.
-   *
-   * The reversal is built from the stored lines and their per-ledger valuations, so a multi-GAAP
-   * entry reverses in every ledger it touched, not just the default one.
-   */
-  private async reverseWithin(
-    id: string,
-    organizationId: string,
-    reverseDto: ReverseJournalEntryDto,
-    manager: EntityManager,
-    context: PostingContext,
-  ): Promise<JournalEntry> {
+  private async reversible(manager: EntityManager, organizationId: string, id: string): Promise<JournalEntry> {
+    await manager.query(`SELECT 1 FROM "journal_entries" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [id, organizationId]);
     const original = await manager.findOne(JournalEntry, {
       where: { id, organizationId },
       relations: ['lines', 'lines.valuations'],
     });
-    if (!original) {
-      throw new NotFoundError('journal_entries.entry_reverse_not_found');
-    }
+    if (!original) throw new NotFoundError('journal_entries.entry_reverse_not_found');
     if (original.status !== JournalEntryStatus.POSTED) {
       throw new BadRequestError('journal_entries.only_posted_entries_can_reversed');
     }
-    if (original.isReversed) {
-      throw new BadRequestError('journal_entries.entry_has_already_reversed');
-    }
+    if (original.isReversed) throw new BadRequestError('journal_entries.entry_has_already_reversed');
     if (original.lines.some((line) => line.isReconciled)) {
-      throw new ConflictError(
-        'journal_entries.entry_containing_reconciled_lines_cannot_reversed',
-      );
+      throw new ConflictError('journal_entries.entry_containing_reconciled_lines_cannot_reversed');
     }
+    return original;
+  }
 
+  /** The entry, locked, if a person may still correct it. */
+  private async correctable(manager: EntityManager, organizationId: string, id: string): Promise<JournalEntry> {
+    await manager.query(`SELECT 1 FROM "journal_entries" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [id, organizationId]);
+    const original = await manager.findOne(JournalEntry, {
+      where: { id, organizationId },
+      relations: ['lines', 'lines.valuations'],
+    });
+    if (!original) throw new NotFoundError('journal_entries.original_entry_not_found');
+    if (original.status !== JournalEntryStatus.POSTED) {
+      throw new BadRequestError('journal_entries.only_posted_entries_can_modified');
+    }
+    if (original.isReversed) throw new BadRequestError('journal_entries.entry_has_already_reversed');
+    this.assertPersonsOwn(original, 'journal_entries.generated_entry_correct_from_source');
+    if (original.lines.some((line) => line.isReconciled)) {
+      throw new ConflictError('journal_entries.entry_containing_reconciled_lines_cannot_modified');
+    }
+    await assertNotCapitalizationSource(manager, organizationId, id);
+    return original;
+  }
+
+  /** The accounting of a document is corrected and undone from the document (see `entry-origin.ts`). */
+  private assertPersonsOwn(entry: JournalEntry, refusalKey: string): void {
+    const origin = describeEntryOrigin(entry);
+    if (origin.locked) throw new ConflictError(refusalKey, { number: entry.entryNumber ?? '', reason: origin.reason });
+  }
+
+  /** Compose the mirror image of an entry and post it. */
+  private async reverseWithin(
+    manager: EntityManager,
+    original: JournalEntry,
+    organizationId: string,
+    options: { reversalDate: string; reason: ReversalReason },
+    context: ReversalPostingContext,
+  ): Promise<JournalEntry> {
+    const composed = await this.composeReversal(manager, original, organizationId, options, context);
+    return this.completeReversal(manager, original, composed.entry, organizationId, context);
+  }
+
+  /** Post a composed reversal and mark the original as reversed by it. */
+  private async completeReversal(
+    manager: EntityManager,
+    original: JournalEntry,
+    reversalEntry: JournalEntry,
+    organizationId: string,
+    context: PostingContext,
+  ): Promise<JournalEntry> {
+    const reversal = await this.markPosted(manager, reversalEntry, organizationId, context);
+
+    // Targeted UPDATE rather than `save` on a stale in-memory copy. Saving the entity that was
+    // loaded before the reversal ran writes back every column it holds, which is how `isReversed`
+    // used to be reset to false by a later save in the same transaction.
+    await manager.update(JournalEntry, { id: original.id, organizationId }, { isReversed: true });
+
+    await this.recordAudit(manager, original, organizationId, context, ActionType.UPDATE, `reversed-by:${reversal.entryNumber}`);
+    return reversal;
+  }
+
+  /**
+   * The mirror image of an entry, as its own entry linked back to the original. Its document and its
+   * type are the original's: whatever a report leaves out of one it leaves out of the other, so the
+   * two cancel everywhere (C-42).
+   *
+   * Built from the stored lines and their per-ledger valuations, so a multi-GAAP entry reverses in
+   * every ledger it touched, not just the default one.
+   */
+  private async composeReversal(
+    manager: EntityManager,
+    original: JournalEntry,
+    organizationId: string,
+    options: { reversalDate: string; reason: ReversalReason },
+    context: ReversalPostingContext | (PostingContext & { systemReason: string }),
+  ): Promise<ComposedEntry> {
     //  El relato en el idioma en que se llevan los libros del inquilino.
+    const reason = isNarrativeSpec(options.reason)
+      ? await this.narrative.describe(manager, organizationId, options.reason.key, options.reason.params)
+      : options.reason;
     const reversalWords = await this.narrative.describeAll(manager, organizationId, {
       entry: {
         key: 'ledger.reversal.entry',
         params: {
           number: original.entryNumber ?? original.id.slice(0, 8),
-          reason: reverseDto.reason,
+          reason,
         },
       },
       linePrefix: { key: 'ledger.reversal.line_prefix' },
@@ -1277,7 +615,7 @@ export class JournalEntriesService {
     });
 
     const reversalDto: CreateJournalEntryDto = {
-      date: reverseDto.reversalDate,
+      date: options.reversalDate,
       ...narrated(reversalWords.entry),
       journalId: original.journalId,
       // The reversal is posted to the book the original was posted to.
@@ -1289,8 +627,10 @@ export class JournalEntriesService {
       // and the foreign balances it carries cancel exactly, whatever the rate on the reversal's day.
       currencyCode: undefined,
       exchangeRate: undefined,
-      lines: original.lines.map((line) => ({
+      lines: inOrder(original.lines).map((line) => ({
         accountId: line.accountId,
+        ...(line.customerId ? { customerId: line.customerId } : {}),
+        ...(line.supplierId ? { supplierId: line.supplierId } : {}),
         debit: Number(line.credit),
         credit: Number(line.debit),
         ...(line.currencyCode
@@ -1317,355 +657,63 @@ export class JournalEntriesService {
       })),
     };
 
-    const prepared = await this.prepare(
+    const composed = await this.composer.compose(
       manager,
       reversalDto,
       organizationId,
-      // A reversal carries the original's tags as they were.
-      { ...context, systemReason: context.systemReason ?? 'reversal', tagsFromLedger: true },
-    );
-    prepared.entry.reversesEntryId = original.id;
-    const reversal = await this.markPosted(
-      manager,
-      prepared.entry,
-      organizationId,
-      context,
-    );
-
-    // Targeted UPDATE rather than `save` on a stale in-memory copy. Saving the entity that was
-    // loaded before the reversal ran writes back every column it holds, which is how `isReversed`
-    // used to be reset to false by a later save in the same transaction.
-    await manager.update(
-      JournalEntry,
-      { id: original.id, organizationId },
-      { isReversed: true },
-    );
-
-    await this.recordAudit(
-      manager,
-      original,
-      organizationId,
-      context,
-      ActionType.UPDATE,
-      `reversed-by:${reversal.entryNumber}`,
-    );
-    return reversal;
-  }
-
-  /**
-   * Reverse an accrual into the following period.
-   *
-   * Only entries explicitly flagged `reversesNextPeriod` qualify; the reversal is dated the first
-   * day of the month after the entry, which is what "reverses next period" means on an accrual.
-   */
-  async createReversalEntry(
-    id: string,
-    organizationId: string,
-    context: PostingContext = SYSTEM,
-  ): Promise<JournalEntry> {
-    const original = await this.journalEntryRepository.findOne({
-      where: { id, organizationId },
-    });
-    if (!original) throw new NotFoundError('journal_entries.entry_not_found');
-    if (!original.reversesNextPeriod) {
-      throw new BadRequestError(
-        'journal_entries.entry_not_marked_automatic_reversal',
-      );
-    }
-
-    const originalDate = new Date(
-      `${String(original.date).slice(0, 10)}T00:00:00.000Z`,
-    );
-    const reversalDate = new Date(
-      Date.UTC(originalDate.getUTCFullYear(), originalDate.getUTCMonth() + 1, 1),
-    );
-
-    return this.reverse(
-      id,
-      organizationId,
       {
-        reversalDate: reversalDate.toISOString().slice(0, 10),
-        reason: 'Reversión automática de ajuste de fin de período.',
+        ...context,
+        source: original.sourceType && original.sourceId
+          ? { type: original.sourceType, id: original.sourceId }
+          : { type: 'JOURNAL_ENTRY', id: original.id },
+        entryType: original.entryType,
+        affectsOpeningBalance: original.affectsOpeningBalance,
+        copiesLedger: true,
       },
-      { ...context, systemReason: 'scheduled-accrual-reversal' },
+      { authored: false },
     );
+    composed.entry.reversesEntryId = original.id;
+    await manager.save(composed.entry);
+    return composed;
   }
 
   /**
-   * Correct a posted entry by reversing it and posting a replacement.
+   * The date it should bear while its period is open; otherwise the other one.
    *
-   * A posted entry is never edited in place — the reversal and the replacement are both permanent
-   * rows, and the original is marked MODIFIED and linked forward, so the correction is legible in
-   * the book rather than hidden.
+   * A correction undoes the original where the original lives: on its own date, in its own period. It
+   * used to take the corrected date, so moving an entry from 2031 to 2026 left the original in 2031
+   * and put its reversal beside the replacement in 2026, where the two cancelled out — the correction
+   * corrected nothing (QA R3-A02). Only when that period is already closed does the reversal fall on
+   * the later date, as an adjustment in the open book rather than a change to a sealed one.
    */
-  /** The original's own date while its period is open; otherwise the correction's date. */
-  private async modificationReversalDate(
+  private async dateInOpenPeriod(
     manager: EntityManager,
     organizationId: string,
-    original: JournalEntry,
-    correctedDate: string,
+    wanted: string,
+    otherwise: string,
   ): Promise<string> {
-    const originalDate =
-      typeof original.date === 'string' ? (original.date as string).slice(0, 10) : new Date(original.date).toISOString().slice(0, 10);
-    try {
-      await resolvePostingPeriod(manager, organizationId, originalDate);
-      return originalDate;
-    } catch {
-      return correctedDate;
-    }
-  }
-
-  async update(
-    id: string,
-    organizationId: string,
-    updateDto: UpdateJournalEntryDto,
-    context: PostingContext,
-  ): Promise<JournalEntry> {
-    return this.dataSource.transaction(async (manager) => {
-      const original = await manager.findOne(JournalEntry, {
-        where: { id, organizationId },
-        relations: ['lines'],
-      });
-      if (!original) {
-        throw new NotFoundError('journal_entries.original_entry_not_found');
-      }
-      if (original.status !== JournalEntryStatus.POSTED) {
-        throw new BadRequestError(
-          'journal_entries.only_posted_entries_can_modified',
-        );
-      }
-      // The accounting of a document is corrected from the document (see `entry-origin.ts`).
-      const origin = describeEntryOrigin(original);
-      if (origin.locked) {
-        throw new ConflictError('journal_entries.generated_entry_correct_from_source', {
-          reason: origin.reason,
-        });
-      }
-      if (original.lines.some((line) => line.isReconciled)) {
-        throw new ConflictError(
-          'journal_entries.entry_containing_reconciled_lines_cannot_modified',
-        );
-      }
-      await assertNotCapitalizationSource(manager, organizationId, id);
-
-      // The reversal undoes the original where the original lives: on its own date, in its own
-      // period. It used to take the corrected date, so moving an entry from 2031 to 2026 left the
-      // original in 2031 and put its reversal beside the replacement in 2026, where the two
-      // cancelled out — the correction corrected nothing (QA R3-A02). Only when the original's
-      // period is already closed does the reversal fall on the correction's date, as an
-      // adjustment in the open book rather than a change to a sealed one.
-      const reversalDate = await this.modificationReversalDate(manager, organizationId, original, updateDto.date);
-      await this.reverseWithin(
-        id,
-        organizationId,
-        {
-          reversalDate,
-          reason: `Modificación: ${updateDto.modificationReason}`,
-        },
-        manager,
-        { ...context, systemReason: 'modification-reversal' },
-      );
-
-      const prepared = await this.prepare(manager, updateDto, organizationId, context);
-      prepared.entry.modifiedFromEntryId = original.id;
-      prepared.entry.modificationReason = updateDto.modificationReason;
-      const replacement = await this.markPosted(
-        manager,
-        prepared.entry,
-        organizationId,
-        context,
-      );
-
-      await manager.update(
-        JournalEntry,
-        { id: original.id, organizationId },
-        {
-          status: JournalEntryStatus.MODIFIED,
-          modifiedToEntryId: replacement.id,
-          modificationReason: updateDto.modificationReason,
-        },
-      );
-
-      this.logger.log(
-        `Asiento ${original.entryNumber} modificado; reemplazado por ${replacement.entryNumber}.`,
-      );
-      return replacement;
-    });
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // Reads
-  // ───────────────────────────────────────────────────────────────────────────
-
-  /**
-   * A page of entries, newest first.
-   *
-   * It returned every entry the tenant had ever posted — with `lines`, `journal` and `ledger` all
-   * eagerly attached, so an established tenant's whole general ledger arrived in one response on an
-   * ordinary screen load. The lines still come with each entry, because the list shows each
-   * entry's debit and credit totals; what changed is that the number of entries is bounded.
-   */
-  async findAll(
-    organizationId: string,
-    query: {
-      page?: number;
-      pageSize?: number;
-      sort?: JournalEntryListSort;
-      direction?: 'asc' | 'desc';
-      from?: string;
-      to?: string;
-      status?: JournalEntryStatus;
-      search?: string;
-    } = {},
-  ): Promise<Page<JournalEntry>> {
-    const paging = resolvePaging(query.page, query.pageSize);
-    // The chosen column first; the default order breaks ties, so a page boundary never splits
-    // equal values differently on the next request.
-    const direction = query.direction === 'desc' ? 'DESC' : 'ASC';
-    const fallback: Record<string, 'ASC' | 'DESC'> = { date: 'DESC', entryNumber: 'DESC', createdAt: 'DESC', id: 'ASC' };
-    const sort = query.sort && JOURNAL_ENTRY_LIST_SORT.includes(query.sort) ? query.sort : null;
-    const order = (
-      sort
-        ? {
-            [sort]: { direction, nulls: 'LAST' },
-            ...Object.fromEntries(Object.entries(fallback).filter(([column]) => column !== sort)),
-          }
-        : fallback
-    ) as FindOptionsOrder<JournalEntry>;
-    const base: FindOptionsWhere<JournalEntry> = { organizationId };
-    if (query.from && query.to) base.date = Between(query.from, query.to) as never;
-    else if (query.from) base.date = MoreThanOrEqual(query.from) as never;
-    else if (query.to) base.date = LessThanOrEqual(query.to) as never;
-    if (query.status) base.status = query.status;
-    const term = query.search?.trim();
-    // An OR across two columns is two `where` objects sharing the same filters.
-    const where = term
-      ? [
-          { ...base, entryNumber: ILike(`%${escapeLike(term)}%`) },
-          { ...base, description: ILike(`%${escapeLike(term)}%`) },
-        ]
-      : base;
-    const [rows, total] = await this.journalEntryRepository.findAndCount({
-      where,
-      order,
-      skip: paging.skip,
-      take: paging.take,
-    });
-    return toPage(rows, total, paging);
-  }
-
-  async findOne(id: string, organizationId: string): Promise<JournalEntry> {
-    const entry = await this.journalEntryRepository.findOne({
-      where: { id, organizationId },
-      relations: [
-        'lines',
-        'lines.account',
-        'reversesEntry',
-        'reversedByEntry',
-        'modifiedToEntry',
-        'modifiedFromEntry',
-        'attachments',
-        'journal',
-        'ledger',
-      ],
-    });
-    if (!entry) {
-      throw new NotFoundError('journal_entries.journal_entry_id_not_found', {
-        id,
-      });
-    }
-    // Where it came from travels with it, so the screen can open it read-only and link to the
-    // document instead of offering an edit the server will refuse.
-    return Object.assign(entry, { origin: describeEntryOrigin(entry) });
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // Attachments
-  // ───────────────────────────────────────────────────────────────────────────
-
-  async addAttachment(
-    journalEntryId: string,
-    file: InspectedFile<'journalAttachment'>,
-    organizationId: string,
-    uploadedByUserId: string,
-  ): Promise<JournalEntryAttachment> {
-    await this.findOne(journalEntryId, organizationId);
-
-    const storedFile = await this.storageService.upload(file, organizationId);
-
-    // The type recorded is what the bytes are, not what the browser declared: it is the type the
-    // attachment is served back with.
-    const attachment = this.attachmentRepository.create({
-      journalEntryId,
-      organizationId,
-      fileName: file.fileName,
-      fileType: storedFile.mimeType,
-      fileSize: storedFile.fileSize,
-      storageKey: storedFile.storageKey,
-      uploadedByUserId,
-    });
-
-    return this.attachmentRepository.save(attachment);
-  }
-
-  async getAttachment(
-    attachmentId: string,
-    organizationId: string,
-  ): Promise<{
-    metadata: JournalEntryAttachment;
-    streamable: { stream: Readable; mimeType: string; fileSize: number };
-  }> {
-    const attachment = await this.attachmentRepository.findOneBy({
-      id: attachmentId,
-      organizationId,
-    });
-    if (!attachment) throw new NotFoundError('journal_entries.attachment_not_found');
-
-    const { stream, fileSize, mimeType } = await this.storageService.getStream(
-      attachment.storageKey,
-    );
-    return { metadata: attachment, streamable: { stream, mimeType, fileSize } };
-  }
-
-  async deleteAttachment(
-    attachmentId: string,
-    organizationId: string,
-  ): Promise<void> {
-    const attachment = await this.attachmentRepository.findOneBy({
-      id: attachmentId,
-      organizationId,
-    });
-    if (!attachment) throw new NotFoundError('journal_entries.attachment_not_found');
-
-    // Supporting evidence is append-only once the entry has reached the books. It could be deleted
-    // from a posted — or voided — entry, which is exactly what an auditor must be able to rule out:
-    // the tax code keeps supporting records for ten years, and "the invoice was attached, then
-    // removed" is indistinguishable from "there never was one". While the entry is still a draft,
-    // pending or rejected, a wrong file is simply replaced.
-    const [entry] = await this.dataSource.query(
-      `SELECT status FROM journal_entries WHERE id = $1 AND organization_id = $2`,
-      [attachment.journalEntryId, organizationId],
-    );
-    const editable = [JournalEntryStatus.DRAFT, JournalEntryStatus.PENDING_APPROVAL, JournalEntryStatus.REJECTED];
-    if (entry && !editable.includes(entry.status)) {
-      throw new ConflictError('journal_entries.attachment_of_posted_entry_is_evidence');
-    }
-
-    // The row first, then the bytes. The other order left a row pointing at a file that was already
-    // gone whenever the delete of the row failed; this one, at worst, leaves an orphaned object.
-    await this.attachmentRepository.remove(attachment);
-    await this.reclaimer.release([attachment.storageKey], 'journal_entries.attachment_removed');
+    return (await admitsPosting(manager, organizationId, wanted)) ? wanted : otherwise;
   }
 }
 
-/** Escapes LIKE wildcards so a search for «50%» matches the text, not everything. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+function isNarrativeSpec(reason: ReversalReason): reason is NarrativeSpec {
+  return typeof reason === 'object' && 'key' in reason;
 }
 
-/** A line entity's description and the narrative it was written from. */
-function narratedLine(text: LedgerText): { description: string; descriptionKey: string; descriptionParams: NarrativeRef['params'] } {
-  return { description: text.text, descriptionKey: text.ref.key, descriptionParams: text.ref.params };
+/** What an entry moves: the sum of its debits, in the books' currency. */
+function totalOf(entry: JournalEntry): number {
+  return roundAmount(entry.lines.reduce((total, line) => total + Number(line.debit), 0));
+}
+
+/** The lines as they were written. */
+function inOrder(lines: readonly JournalEntryLine[]): JournalEntryLine[] {
+  return [...lines].sort((a, b) => a.lineNumber - b.lineNumber);
+}
+
+/** The first day of the month after the accrual: what «reverses next period» means. */
+export function accrualReversalDate(date: Date | string): string {
+  const [year, month] = toIsoDate(date).split('-').map(Number);
+  return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
 }
 
 /**

@@ -1,5 +1,4 @@
 import { DataSource, EntityManager } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetCapitalizationService } from './capitalization.service';
 import { FixedAssetEventsService } from './fixed-asset-events.service';
@@ -17,9 +16,7 @@ import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.serv
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
-import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
@@ -31,6 +28,7 @@ import { resolvePaging } from '../common/pagination';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { byLine, inLineOrder } from './testing/line-order';
+import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
 
 /**
  * What happens to an asset's value after it is registered (audit 2026-11-07, FINB-16), on a real
@@ -75,19 +73,7 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
     dataSource = await openTestDataSource();
     organizationId = await createTestOrganization(dataSource, 'asset-events');
     await dataSource.query(`UPDATE organizations SET country = 'DO', books_language = 'es' WHERE id = $1`, [organizationId]);
-    entries = new JournalEntriesService(
-      dataSource.getRepository(JournalEntry),
-      dataSource.getRepository(JournalEntryAttachment),
-      dataSource,
-      {} as never,
-      {} as never,
-      { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() } as never,
-      new EventEmitter2(),
-      { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
-      new JournalEntryNumberingService(),
-      { recordWithManager: jest.fn().mockResolvedValue(undefined) } as never,
-      testExchangeRateResolver(dataSource),
-    );
+    entries = ledgerServiceFor(dataSource);
     posting = new AssetPostingService(entries);
     const lookup = new JournalLookupService(dataSource.getRepository(Journal));
     const i18n = new I18nService();
@@ -186,7 +172,7 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
   };
   const manual = (date: string, lines: Array<[key: string, debit: number, credit: number]>) =>
     dataSource.transaction((manager) =>
-      posting.createWithManager(
+      entries.record(
         manager,
         {
           date,

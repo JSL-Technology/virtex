@@ -1,3 +1,4 @@
+import type { PostingContext } from './accounting-posting.port';
 import { DataSource } from 'typeorm';
 import {
   createTestOrganization,
@@ -28,7 +29,7 @@ describeWithDb('opening balances import', () => {
   let context: DataTransferContext;
   let ledgerId: string;
   let journalId: string;
-  const posted: Array<{ dto: CreateJournalEntryDto; context: { actorUserId?: string | null; idempotencyKey?: string } }> = [];
+  const posted: Array<{ dto: CreateJournalEntryDto; context: PostingContext }> = [];
 
   const actor = '22222222-2222-4222-8222-222222222222';
   /** `fecha,cuenta,debito,credito,detalle`, as the import reads a row. */
@@ -86,7 +87,7 @@ describeWithDb('opening balances import', () => {
 
     // The posting service is the ledger's, with its own suite; here it records what it was asked.
     const journalEntries = {
-      createWithManager: async (_manager: unknown, dto: CreateJournalEntryDto, _org: string, context: never) => {
+      record: async (_manager: unknown, dto: CreateJournalEntryDto, _org: string, context: never) => {
         posted.push({ dto, context });
         return {};
       },
@@ -118,8 +119,9 @@ describeWithDb('opening balances import', () => {
       date: '2026-01-01',
       journalId,
       currencyCode: 'DOP',
-      entryType: JournalEntryType.OPENING_BALANCE,
     });
+    expect(posting.entryType).toBe(JournalEntryType.OPENING_BALANCE);
+    expect(posting.source?.type).toBe('OPENING_BALANCES');
     expect(dto.lines.map((line) => [line.debit, line.credit, line.description])).toEqual([
       [150000.5, 0, 'Caja'],
       [0, 150000.5, 'Saldo inicial'],

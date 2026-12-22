@@ -91,3 +91,12 @@ export async function stateTestBooksCurrency(dataSource: DataSource, organizatio
     [organizationId, currency],
   );
 }
+
+/** A customer and a supplier: whose balance a line on a control account moves (C-08). */
+export async function createTestParties(dataSource: DataSource, organizationId: string): Promise<{ customerId: string; supplierId: string }> {
+  const customerId = await newId(dataSource);
+  const supplierId = await newId(dataSource);
+  await dataSource.query(`INSERT INTO "customers" ("id", "organization_id") VALUES ($1, $2)`, [customerId, organizationId]);
+  await dataSource.query(`INSERT INTO "suppliers" ("id", "organization_id", "name") VALUES ($1, $2, 'Proveedor')`, [supplierId, organizationId]);
+  return { customerId, supplierId };
+}

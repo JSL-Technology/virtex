@@ -1,28 +1,26 @@
-import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource, LessThan } from 'typeorm';
-import { JournalEntry, JournalEntryStatus } from './entities/journal-entry.entity';
-import { JournalEntriesService } from './journal-entries.service';
-import {
-  AccountingPeriod,
-  PeriodStatus,
-} from '../accounting/entities/accounting-period.entity';
-import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
+import { DataSource } from 'typeorm';
+import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
+import { isLocalizedError } from '../i18n/localized.exception';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
-import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
-import { toIsoDate } from '../chart-of-accounts/account-balances.service';
+import { JournalEntriesService } from './journal-entries.service';
+
+const FAILED = 'accrual-reversal-failed';
 
 /**
- * Reverses accruals flagged `reversesNextPeriod` on the first of the following month.
+ * Reverses the accruals that are due: every entry marked `reversesNextPeriod` whose following month
+ * has begun and that is still standing (C-34).
  *
- * ## Why the in-process flag is gone
+ * It was written to run once a month and registered nowhere, so no accrual was ever reversed. Run once
+ * a month it would still have lost the month in which the server was down on the 1st; run only over the
+ * periods still open, as it was, an accrual whose month had been closed early would never have been
+ * reversed. It runs every day and takes everything that is due, whatever day it fell on.
  *
- * It was `private isJobRunning = false`. That is correct for exactly one process and silently wrong
- * for two: with a second replica, every accrual was reversed twice, and the duplicate looks like an
- * ordinary posting. The claim now lives in the database, keyed by tenant and period, so it holds
- * across replicas and across restarts.
+ * One that cannot be reversed — a reconciled line, a locked account — stays due: it is tried again the
+ * next day, it is on the closing checklist, and why it failed is on its history.
  */
 @Injectable()
 export class AutoReversalService {
@@ -31,104 +29,72 @@ export class AutoReversalService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly journalEntriesService: JournalEntriesService,
-    private readonly schedulerLock: SchedulerLockService,
-    /** Where a failed reversal is recorded, so it is queryable rather than only logged. */
-    private readonly auditTrail: AuditTrailService,
+    private readonly audit: ChangeAuditPort,
   ) {}
 
-  @Cron('0 4 1 * *', { name: 'auto-reversals' })
+  @Cron('20 4 * * *', { name: 'auto-reversals' })
   @ExclusiveJob()
   async handleCron(): Promise<void> {
-    const today = new Date();
-    const firstOfThisMonth = new Date(
-      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1),
-    );
-    const lastOfPreviousMonth = new Date(firstOfThisMonth);
-    lastOfPreviousMonth.setUTCDate(0);
-    const periodLabel = `${lastOfPreviousMonth.getUTCFullYear()}-${String(
-      lastOfPreviousMonth.getUTCMonth() + 1,
-    ).padStart(2, '0')}`;
-
-    // Tenant by tenant, each in its own context: the periods live behind the row-level policies,
-    // and a query with no tenant set returns none of them, so this job used to find nothing.
-    await forEachTenant(this.dataSource, async (organizationId) => {
-      const periods = await this.dataSource.getRepository(AccountingPeriod).find({
-        where: {
-          organizationId,
-          endDate: toIsoDate(lastOfPreviousMonth) as unknown as Date,
-          status: PeriodStatus.OPEN,
-        },
-      });
-
-      for (const period of periods) {
-        await this.schedulerLock
-          .runOnce('auto-reversals', `${period.organizationId}:${periodLabel}`, () =>
-            this.reverseAccrualsFor(period.organizationId, firstOfThisMonth),
-          )
-          .catch((error) => {
-            this.logger.error(
-              `Automatic reversals failed for ${period.organizationId}: ${(error as Error).message}`,
-            );
-          });
-      }
-    });
+    await forEachTenant(this.dataSource, (organizationId) => this.reverseDue(organizationId).then(() => undefined));
   }
 
-  private async reverseAccrualsFor(
-    organizationId: string,
-    firstOfThisMonth: Date,
-  ): Promise<void> {
-    const entriesToReverse = await this.dataSource.getRepository(JournalEntry).find({
-      where: {
-        organizationId,
-        reversesNextPeriod: true,
-        isReversed: false,
-        status: JournalEntryStatus.POSTED,
-        date: LessThan(toIsoDate(firstOfThisMonth) as unknown as Date),
-      },
-    });
-
-    if (entriesToReverse.length === 0) return;
-
-    for (const entry of entriesToReverse) {
+  /** Reverse what is due for one company, in its own context. Returns how many were reversed. */
+  async reverseDue(organizationId: string): Promise<number> {
+    const today = await organizationToday(this.dataSource.manager, organizationId);
+    const due = await dueAccruals(this.dataSource, organizationId, today);
+    let reversed = 0;
+    for (const accrual of due) {
       try {
-        await this.journalEntriesService.createReversalEntry(entry.id, organizationId, {
-          actorUserId: null,
-          systemReason: 'scheduled-accrual-reversal',
-        });
-        this.logger.log(`Asiento ${entry.entryNumber} revertido automáticamente.`);
+        await this.journalEntriesService.createReversalEntry(accrual.id, organizationId, { actorUserId: null });
+        reversed += 1;
       } catch (error) {
-        // One accrual that cannot be reversed — a closed period, a reconciled line — must not stop
-        // the rest. It is recorded per entry and the claim still completes, because retrying the
-        // whole month would re-reverse the ones that succeeded.
-        //
-        // Recorded, not merely logged. An accrual left standing overstates the next period's
-        // result by its own amount, and the log is read by nobody: the failure goes to the audit
-        // trail, where it is queryable, and the entry keeps `reversesNextPeriod` set, which is
-        // what puts it on the closing checklist of the period it is distorting.
-        this.logger.error(
-          `No se pudo revertir ${entry.entryNumber ?? entry.id}: ${(error as Error).message}`,
-        );
-        await this.auditTrail
-          .record(
-            // No user: the scheduler acted. `system_reason` on the payload says which process.
-            null as unknown as string,
-            'journal_entries',
-            entry.id,
-            ActionType.UPDATE,
-            {
-              event: 'accrual-reversal-failed',
-              systemReason: 'scheduled-accrual-reversal',
-              entryNumber: entry.entryNumber,
-              date: toIsoDate(entry.date),
-              reason: (error as Error).message,
-            },
-            undefined,
-            undefined,
-            organizationId,
-          )
-          .catch(() => undefined);
+        // One that cannot be reversed must not stop the others.
+        this.logger.warn(`Accrual ${accrual.entryNumber ?? accrual.id} not reversed: ${(error as Error).message}`);
+        await this.recordFailure(organizationId, accrual.id, error);
       }
     }
+    if (reversed > 0) this.logger.log(`${reversed} accrual(s) reversed (company ${organizationId}).`);
+    return reversed;
   }
+
+  /** On the entry's history, once per reason: the same failure every night is one fact. */
+  private async recordFailure(organizationId: string, entryId: string, error: unknown): Promise<void> {
+    const reason = isLocalizedError(error)
+      ? { messageKey: error.messageKey, params: error.params ?? {} }
+      : { messageKey: 'errors.unexpected', params: {} };
+    const [last] = await this.dataSource.query(
+      `SELECT "new_value"->'reason'->>'messageKey' AS key FROM "audit_logs"
+        WHERE "organization_id" = $1 AND "entity" = 'journal_entries' AND "entity_id" = $2 AND "new_value"->>'event' = $3
+        ORDER BY "created_at" DESC LIMIT 1`,
+      [organizationId, entryId, FAILED],
+    );
+    if (last?.key === reason.messageKey) return;
+    await this.audit.recordChangesWithin(this.dataSource.manager, [
+      {
+        userId: null,
+        organizationId,
+        entity: 'journal_entries',
+        entityId: entryId,
+        action: 'UPDATE',
+        before: null,
+        after: { event: FAILED, reason },
+      },
+    ]);
+  }
+}
+
+/** The accruals whose reversal date has arrived by `today` and that nobody has reversed. */
+export async function dueAccruals(
+  source: { query(sql: string, parameters: unknown[]): Promise<unknown> },
+  organizationId: string,
+  today: string,
+): Promise<Array<{ id: string; entryNumber: string | null }>> {
+  return (await source.query(
+    `SELECT "id", "entry_number" AS "entryNumber" FROM "journal_entries"
+      WHERE "organization_id" = $1 AND "reverses_next_period" AND NOT "is_reversed" AND "status" = 'Posted'
+        AND "reverses_entry_id" IS NULL
+        AND (date_trunc('month', "date") + interval '1 month')::date <= $2::date
+      ORDER BY "date", "entry_number"`,
+    [organizationId, today],
+  )) as Array<{ id: string; entryNumber: string | null }>;
 }

@@ -1,3 +1,4 @@
+import { resolvePostingPeriod } from '../period-status';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
@@ -107,6 +108,7 @@ export class CurrencyRevaluationService {
    *    cash, receivables and payables, loans, accruals by default — while inventory, property, a
    *    prepayment or a customer advance (IFRIC 22) bought or received in dollars stays at its
    *    historical rate.
+   *  - By customer and by supplier, so what each owes at the closing rate adds up to the account.
    *  - Each adjustment line carries the currency and no foreign amount: it moves the carrying
    *    amount only, so the next revaluation restates just what changed since.
    *  - A position that needs restating without a closing rate, or with no forex account
@@ -125,7 +127,7 @@ export class CurrencyRevaluationService {
 
     const positions = (
       await this.balances.foreignPositionsAsOf(
-        { organizationId, ledgerId: ledger.id, accountIds: monetaryAccountIds, asOf: periodEndDate },
+        { organizationId, ledgerId: ledger.id, accountIds: monetaryAccountIds, asOf: periodEndDate, byParty: true },
         manager,
       )
     ).filter((position) => position.currencyCode !== ledgerCurrency && (position.documentBalance !== 0 || position.carryingAmount !== 0));
@@ -163,6 +165,8 @@ export class CurrencyRevaluationService {
       const credit = differenceCents > 0 ? 0 : amount;
       revaluationLines.push({
         accountId: position.accountId,
+        ...(position.customerId ? { customerId: position.customerId } : {}),
+        ...(position.supplierId ? { supplierId: position.supplierId } : {}),
         debit,
         credit,
         ...described(await this.narrative.describe(manager, organizationId, 'ledger.revaluation.line', {
@@ -205,6 +209,8 @@ export class CurrencyRevaluationService {
       valuations: [{ ledgerId: ledger.id, debit: gain ? 0 : netAmount, credit: gain ? netAmount : 0 }],
     });
 
+    // Its document is the month it closes. Refused here, and not half way through, when it is closed.
+    const period = await resolvePostingPeriod(manager, organizationId, periodEndIso);
     const generalJournal = await this.journalLookup.requireByCode(organizationId, 'GENERAL', manager);
     await this.posting.createWithManager(
       manager,
@@ -215,7 +221,7 @@ export class CurrencyRevaluationService {
         lines: revaluationLines,
       } as CreateJournalEntryDto,
       organizationId,
-      { actorUserId: null, systemReason: 'fx-revaluation' },
+      { actorUserId: null, systemReason: 'fx-revaluation', source: { type: 'ACCOUNTING_PERIOD', id: period.id } },
     );
     this.logger.log(
       `Revaluación registrada en ${ledger.name}: ${revaluationLines.length - 1} posiciones, neto ${roundAmount(netAdjustmentCents / 100)} ${ledgerCurrency}.`,

@@ -4,7 +4,7 @@ import { DataSource, Repository } from 'typeorm';
 import { AccountingPeriod, ModuleSlug } from '../entities/accounting-period.entity';
 import { AccountPeriodLock } from '../entities/account-period-lock.entity';
 import { ConflictError } from '../../i18n/localized.exception';
-import { resolvePostingPeriod } from '../period-status';
+import { checkPostingPeriod } from '../period-status';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 
 /**
@@ -69,29 +69,22 @@ export class PeriodLockGuard implements CanActivate {
     //
     // Every posting reaches the general ledger, so checking GL here is a real early rejection and
     // not a weaker one — it simply is not the whole check, and was never meant to be.
-    // `createIfMissing` so the guard and the service agree: the service opens the fiscal year a
-    // posting needs, and a guard that rejected the very date the service would accept would be a
-    // false wall. This guard only fronts state-changing posting routes, so opening the calendar
-    // here is the same idempotent write the service would do a moment later, just earlier.
+    // It only asks (`checkPostingPeriod`). It used to open the fiscal year the date belonged to, on
+    // its own connection — so the year stayed open after the request it was opened for was refused
+    // (C-07). A guard decides whether a request goes through; what the request does is the service's.
+    //
     // Under its own tenant connection, because a guard has none.
     //
     // `TenantConnectionInterceptor` is an `APP_INTERCEPTOR`, and in Nest every interceptor runs
     // AFTER every guard — so `app.current_organization` is not set on any pooled connection yet
     // when this runs. Left to the default manager, the period read returned nothing (the row-level
-    // policies hide every row without a tenant), the guard then took `createIfMissing` to be true
-    // and tried to open a fiscal year the tenant already had, and the INSERT was refused with «new
-    // row violates row-level security policy for table "fiscal_years"» — a 500 on the first invoice
-    // of a perfectly provisioned company. The same shape a background job faces, solved the same
+    // policies hide every row without a tenant). The same shape a background job faces, solved the same
     // way (see `extension-scope.guard.ts`): establish the tenant on a dedicated connection for the
     // span of this check.
     return runAsTenantJob(this.dataSource, organizationId, async () => {
-      const period = await resolvePostingPeriod(
-        this.periodRepo.manager,
-        organizationId,
-        transactionDate,
-        ModuleSlug.GL,
-        { createIfMissing: true },
-      );
+      const period = await checkPostingPeriod(this.periodRepo.manager, organizationId, transactionDate, ModuleSlug.GL);
+      // The next fiscal year, which the posting itself opens: it has no periods yet, nor locks on them.
+      if (!period) return true;
 
       const accountIds = ((body?.lines ?? []) as Array<{ accountId?: string }>)
         .map((line) => line.accountId)

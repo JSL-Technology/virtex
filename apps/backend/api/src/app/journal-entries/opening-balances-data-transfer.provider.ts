@@ -22,6 +22,12 @@ import { organizationBaseCurrency } from '../organizations/contracts/base-curren
 /** Recorded on the entry, so the books say where an opening balance came from. */
 const SYSTEM_REASON = 'opening-balances-import';
 
+/** The file has no row of its own to point at: the same content is the same document, with the same id. */
+function uuidOf(key: string): string {
+  const hex = createHash('sha256').update(key).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 /** Where the balance of an account a subledger owns comes from instead, in the person's words. */
 const SUBLEDGER_REFUSAL = {
   receivables: 'data_transfer.opening_balances.subledger_receivables',
@@ -238,7 +244,8 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
         line: { key: 'ledger.opening_balances.line' },
       });
 
-      await this.journalEntries.createWithManager(
+      const idempotencyKey = this.keyOf(dtos);
+      await this.journalEntries.record(
         manager,
         {
           date: dtos[0].date,
@@ -246,7 +253,6 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
           journalId: journal.id,
           currencyCode: baseCurrency,
           exchangeRate: 1,
-          entryType: JournalEntryType.OPENING_BALANCE,
           lines: dtos.map((dto) => ({
             accountId: (accounts.get(dto.accountCode) as AccountRow).id,
             debit: dto.debit ?? 0,
@@ -256,7 +262,13 @@ export class OpeningBalancesDataTransferProvider implements DataTransferDataset<
           })),
         },
         context.organizationId,
-        { actorUserId: context.userId, systemReason: SYSTEM_REASON, idempotencyKey: this.keyOf(dtos) },
+        {
+          actorUserId: context.userId,
+          systemReason: SYSTEM_REASON,
+          source: { type: 'OPENING_BALANCES', id: uuidOf(idempotencyKey) },
+          entryType: JournalEntryType.OPENING_BALANCE,
+          idempotencyKey,
+        },
       );
     });
   }

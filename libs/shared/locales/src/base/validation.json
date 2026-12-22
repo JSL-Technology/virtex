@@ -351,6 +351,11 @@
     "en": "The currency code must be exactly 3 characters.",
     "pt": "O código da moeda deve ter exatamente 3 caracteres."
   },
+  "validation.create_journal_entry.customer_id_must_valid": {
+    "es": "El cliente de la línea no es válido.",
+    "en": "The customer on the line is not valid.",
+    "pt": "O cliente da linha não é válido."
+  },
   "validation.create_journal_entry.date_must_valid_iso_8601_format": {
     "es": "La fecha debe tener un formato de fecha ISO 8601 válido.",
     "en": "The date must be in valid ISO 8601 format.",
@@ -401,11 +406,6 @@
     "en": "The entry lines must be an array.",
     "pt": "As linhas do lançamento devem ser um array."
   },
-  "validation.create_journal_entry.entry_type_entry_type_not_valid": {
-    "es": "El tipo de asiento (entryType) no es válido.",
-    "en": "The entry type (entryType) is not valid.",
-    "pt": "O tipo de lançamento (entryType) não é válido."
-  },
   "validation.create_journal_entry.exchange_rate_cannot_negative": {
     "es": "La tasa de cambio no puede ser negativa.",
     "en": "The exchange rate cannot be negative.",
@@ -445,6 +445,11 @@
     "es": "La fecha de origen debe ser una fecha (AAAA-MM-DD).",
     "en": "The origin date must be a date (YYYY-MM-DD).",
     "pt": "A data de origem deve ser uma data (AAAA-MM-DD)."
+  },
+  "validation.create_journal_entry.supplier_id_must_valid": {
+    "es": "El proveedor de la línea no es válido.",
+    "en": "The supplier on the line is not valid.",
+    "pt": "O fornecedor da linha não é válido."
   },
   "validation.create_journal_entry.valuations_must_array": {
     "es": "Las valoraciones deben ser un arreglo.",

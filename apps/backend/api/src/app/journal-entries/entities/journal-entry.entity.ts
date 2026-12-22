@@ -19,7 +19,7 @@ import { JournalEntryAttachment } from './journal-entry-attachment.entity';
 import { Journal } from './journal.entity';
 import { Ledger } from '../../accounting/entities/ledger.entity';
 import { numericTransformer } from '../../common/database/numeric.transformer';
-import type { NarrativeRef } from '@virtex/shared/types';
+import type { DocumentType, NarrativeRef } from '@virtex/shared/types';
 
 export enum JournalEntryStatus {
   DRAFT = 'Draft',
@@ -28,6 +28,8 @@ export enum JournalEntryStatus {
   MODIFIED = 'Modified',
   VOID = 'Void',
   REJECTED = 'Rejected',
+  /** A proposal its author took back before anybody decided. */
+  WITHDRAWN = 'Withdrawn',
 }
 
 /**
@@ -71,6 +73,23 @@ export enum JournalEntryType {
 @Index('IDX_journal_entries_org_system_reason', ['organizationId', 'systemReason'], {
   where: '"system_reason" IS NOT NULL',
 })
+// «Show me this document's entries», from the document and from the entry list.
+@Index('IDX_journal_entries_org_source', ['organizationId', 'sourceType', 'sourceId'], {
+  where: '"source_type" IS NOT NULL',
+})
+// One correction and one reversal at a time: a refused or withdrawn proposal does not bar the next.
+@Index('UQ_journal_entries_modified_from_standing', ['modifiedFromEntryId'], {
+  unique: true,
+  where: `"modified_from_entry_id" IS NOT NULL AND "status" IN ('Draft', 'Pending Approval', 'Posted', 'Modified')`,
+})
+@Index('UQ_journal_entries_reverses_standing', ['reversesEntryId'], {
+  unique: true,
+  where: `"reverses_entry_id" IS NOT NULL AND "status" IN ('Draft', 'Pending Approval', 'Posted', 'Modified')`,
+})
+@Check(
+  'CHK_journal_entries_source',
+  `("source_type" IS NULL AND "source_id" IS NULL) OR ("source_type" IS NOT NULL AND "source_id" IS NOT NULL AND "source_type" ~ '^[A-Z][A-Z_]*$')`,
+)
 // A rate of zero or less is not a rate. Declared here as well as in the migration so the
 // schema-drift check knows the constraint exists rather than proposing to drop it.
 @Check(
@@ -205,6 +224,20 @@ export class JournalEntry {
   @Column({ name: 'system_reason', type: 'varchar', length: 64, nullable: true })
   systemReason: string | null;
 
+  /**
+   * The document this entry accounts for: a `DocumentType` and its id (C-14). Null for an entry a
+   * person wrote by hand. A reversal carries its original's, so a document's whole accounting — and
+   * its undoing — is one query.
+   */
+  @Column({ name: 'source_type', type: 'varchar', length: 40, nullable: true })
+  sourceType: DocumentType | null;
+
+  @Column({ name: 'source_id', type: 'uuid', nullable: true })
+  sourceId: string | null;
+
+  /** Who wrote it — not who posted it, which on an approved entry is the approver. */
+  @Column({ name: 'created_by_user_id', type: 'uuid', nullable: true })
+  createdByUserId: string | null;
 
   @Column({
     type: 'enum',
@@ -233,12 +266,10 @@ export class JournalEntry {
   @Column({ name: 'reverses_entry_id', type: 'uuid', nullable: true })
   reversesEntryId: string | null;
 
-  @OneToOne(() => JournalEntry, { onDelete: 'SET NULL' })
+  /** At most one entry in force (or on its way) reverses another; refused ones keep the link. */
+  @ManyToOne(() => JournalEntry, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'reverses_entry_id' })
   reversesEntry?: JournalEntry;
-
-  @OneToOne(() => JournalEntry, (entry) => entry.reversesEntry)
-  reversedByEntry?: JournalEntry;
 
   @Column({ name: 'modified_to_entry_id', type: 'uuid', nullable: true })
   modifiedToEntryId: string | null;
@@ -250,7 +281,7 @@ export class JournalEntry {
   @Column({ name: 'modified_from_entry_id', type: 'uuid', nullable: true })
   modifiedFromEntryId: string | null;
 
-  @OneToOne(() => JournalEntry, { nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => JournalEntry, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'modified_from_entry_id' })
   modifiedFromEntry?: JournalEntry;
 

@@ -1,9 +1,9 @@
-import { EntityManager, In } from 'typeorm';
-import { Account } from '../chart-of-accounts/entities/account.entity';
+import { EntityManager } from 'typeorm';
 import { Journal } from './entities/journal.entity';
 import { BadRequestError } from '../i18n/localized.exception';
 import { normaliseDimensionTags } from '../dimensions/dimension-tags';
 import { toCents } from '../common/money';
+import { assertAcceptsManualEntries, assertLinesPostable } from './posting/account-rules';
 
 /** A line kept to be posted later: by a recurring entry, or from a template. */
 export interface StoredLine {
@@ -12,6 +12,8 @@ export interface StoredLine {
   debit?: number;
   credit?: number;
   dimensions?: Record<string, string> | null;
+  customerId?: string;
+  supplierId?: string;
 }
 
 /**
@@ -28,21 +30,7 @@ export async function assertStoredLines<T extends StoredLine>(
   organizationId: string,
   lines: readonly T[],
 ): Promise<T[]> {
-  const ids = [...new Set(lines.map((line) => line.accountId))];
-  const accounts = ids.length
-    ? await manager.find(Account, { where: { id: In(ids), organizationId } })
-    : [];
-  const byId = new Map(accounts.map((account) => [account.id, account]));
-  lines.forEach((line, index) => {
-    const account = byId.get(line.accountId);
-    if (!account) throw new BadRequestError('journal_entries.stored_line_account_not_found', { line: index + 1 });
-    if (!account.isActive || !account.isPostable || account.isBlockedForPosting) {
-      throw new BadRequestError('journal_entries.stored_line_account_not_postable', {
-        line: index + 1,
-        code: account.code,
-      });
-    }
-  });
+  await assertLinesPostable(manager, organizationId, lines, null);
   const tags = await normaliseDimensionTags(manager, organizationId, lines);
   return lines.map((line, index) => ({ ...line, dimensions: tags[index] ?? null }));
 }
@@ -64,8 +52,9 @@ export function assertBalancedLines(lines: readonly StoredLine[]): void {
   if (debits !== credits) throw new BadRequestError('journal_entries.journal_entry_does_not_balance');
 }
 
-/** The journal exists in this company. */
+/** The journal exists in this company and takes entries a person writes. */
 export async function assertJournal(manager: EntityManager, organizationId: string, journalId: string): Promise<void> {
   const journal = await manager.findOne(Journal, { where: { id: journalId, organizationId } });
   if (!journal) throw new BadRequestError('journal_entries.specified_journal_does_not_exist_organization');
+  assertAcceptsManualEntries(journal);
 }

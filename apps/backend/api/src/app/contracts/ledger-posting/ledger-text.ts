@@ -20,6 +20,15 @@ export type { NarrativeRef } from '@virtex/shared/types';
  */
 export type NarrativeInput = NarrativeValue | LedgerText | undefined;
 
+/** A narrative still to be written: its catalogue key and values. */
+export interface NarrativeSpec {
+  key: string;
+  params?: Record<string, NarrativeInput>;
+}
+
+/** Why an entry is reversed: what a person typed, or a message of the catalogue around it. */
+export type ReversalReason = string | LedgerText | NarrativeSpec;
+
 /**
  * What `LedgerNarrativeService` hands back: the text, with the message it came from.
  *

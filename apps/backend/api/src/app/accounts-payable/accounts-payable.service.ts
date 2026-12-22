@@ -949,12 +949,13 @@ export class AccountsPayableService {
         valuations: [{ ledgerId: ledger.id, debit: amount, credit: 0 }],
       });
     };
-    const credit = (accountId: string, amount: number, description: LedgerText | string) => {
+    const credit = (accountId: string, amount: number, description: LedgerText | string, supplierId?: string) => {
       if (toCents(amount) === 0) return;
       lines.push({
         accountId,
         debit: 0,
         credit: amount,
+        supplierId,
         ...described(description),
         valuations: [{ ledgerId: ledger.id, debit: 0, credit: amount }],
       });
@@ -1113,7 +1114,7 @@ export class AccountsPayableService {
 
     // What the supplier is actually owed: the document total less anything withheld from them.
     const payable = roundAmount(bill.total - totalWithheld);
-    credit(settings.defaultAccountsPayableId, payable, words.payable);
+    credit(settings.defaultAccountsPayableId, payable, words.payable, bill.vendorId);
 
     const entry = await this.journalEntriesService.createWithManager(
       manager,
@@ -1126,7 +1127,7 @@ export class AccountsPayableService {
         exchangeRate: bill.currencyCode === undefined ? undefined : bill.exchangeRate,
       } as CreateJournalEntryDto,
       organizationId,
-      { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-bill-approved' },
+      { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-bill-approved', source: { type: 'VENDOR_BILL', id: bill.id } },
     );
 
     // Goods received, in THIS transaction (AP-05). The ledger debited the inventory account above;
@@ -1686,7 +1687,8 @@ export class AccountsPayableService {
 
       const entryLines: CreateJournalEntryLineDto[] = [];
       let cashOutBase = 0;
-      let payableDebitBase = 0;
+      /** What each supplier's payable is relieved by: one line each, so the ledger says whom was paid. */
+      const relievedBySupplier = new Map<string, number>();
       let withheldBase = 0;
       let discountBase = 0;
       let exchangeDifferenceBase = 0;
@@ -1757,7 +1759,7 @@ export class AccountsPayableService {
         );
 
         cashOutBase = roundAmount(cashOutBase + cashBase);
-        payableDebitBase = roundAmount(payableDebitBase + relievedAtBookedRate);
+        relievedBySupplier.set(bill.vendorId, roundAmount((relievedBySupplier.get(bill.vendorId) ?? 0) + relievedAtBookedRate));
         withheldBase = roundAmount(withheldBase + withheldAtPaymentRate);
         discountBase = roundAmount(discountBase + discountAtPaymentRate);
         exchangeDifferenceBase = roundAmount(exchangeDifferenceBase + difference);
@@ -1790,12 +1792,13 @@ export class AccountsPayableService {
         );
       }
 
-      const push = (accountId: string, debitAmount: number, creditAmount: number, description: LedgerText | string) => {
+      const push = (accountId: string, debitAmount: number, creditAmount: number, description: LedgerText | string, supplierId?: string) => {
         if (toCents(debitAmount) === 0 && toCents(creditAmount) === 0) return;
         entryLines.push({
           accountId,
           debit: debitAmount,
           credit: creditAmount,
+          supplierId,
           ...described(description),
           valuations: [
             { ledgerId: ledger.id, debit: debitAmount, credit: creditAmount },
@@ -1815,7 +1818,9 @@ export class AccountsPayableService {
         },
       });
 
-      push(settings.defaultAccountsPayableId, payableDebitBase, 0, paid.payable);
+      for (const [supplierId, amount] of relievedBySupplier) {
+        push(settings.defaultAccountsPayableId, amount, 0, paid.payable, supplierId);
+      }
       push(bankAccount.glAccountId, 0, cashOutBase, paid.bankOut);
 
       if (toCents(withheldBase) !== 0) {
@@ -1871,7 +1876,7 @@ export class AccountsPayableService {
           lines: entryLines,
         } as CreateJournalEntryDto,
         organizationId,
-        { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-payment' },
+        { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-payment', source: { type: 'VENDOR_PAYMENT', id: batch.id } },
       );
 
       batch.status = PaymentBatchStatus.PAID;
@@ -2212,7 +2217,7 @@ export class AccountsPayableService {
           organizationId,
           {
             reversalDate: toIsoDate(dto.reversalDate ?? new Date()),
-            reason: `Anulación de factura: ${reason}`,
+            reason: { key: 'ledger.reversal.vendor_bill_voided', params: { reason } },
           },
           manager,
           { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-bill-void' },

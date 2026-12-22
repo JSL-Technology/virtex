@@ -9,7 +9,6 @@ import { JournalEntryLine } from './entities/journal-entry-line.entity';
 import { RecurringJournalEntry } from './entities/recurring-journal-entry.entity';
 import { JournalEntryTemplate } from './entities/journal-entry-template.entity';
 import { JournalEntryAttachment } from './entities/journal-entry-attachment.entity';
-import { Account } from '../chart-of-accounts/entities/account.entity';
 import { Journal } from './entities/journal.entity';
 import { JournalEntriesService } from './journal-entries.service';
 import { AccountingPostingPort } from './accounting-posting.port';
@@ -27,7 +26,6 @@ import { JournalsController } from './journals.controller';
 import { ChartOfAccountsModule } from '../chart-of-accounts/chart-of-accounts.module';
 import { StorageModule } from '../storage/storage.module';
 import { WebsocketsModule } from '../websockets/websockets.module';
-import { Ledger } from '../accounting/entities/ledger.entity';
 import { AdjustmentsService } from './adjustments.service';
 import { AdjustmentsController } from './adjustments.controller';
 import { PeriodLockModule } from '../accounting/period-lock.module';
@@ -43,6 +41,9 @@ import { CurrenciesModule } from '../currencies/currencies.module';
 import { JournalEntryApprovalHandler } from './journal-entry-approval.handler';
 import { JournalLookupService } from './services/journal-lookup.service';
 import { JournalQueryService } from './services/journal-query.service';
+import { AutoReversalService } from './auto-reversal.service';
+import { JournalEntryAttachmentsService } from './journal-entry-attachments.service';
+import { JournalEntryQueriesService } from './journal-entry-queries.service';
 
 @Module({
   imports: [
@@ -80,6 +81,10 @@ import { JournalQueryService } from './services/journal-query.service';
   ],
   providers: [
     JournalEntriesService,
+    JournalEntryQueriesService,
+    JournalEntryAttachmentsService,
+    // Reverses the accruals that are due, every day. Written, and registered nowhere, until C-34.
+    AutoReversalService,
     // The narrow posting contract that subledgers (inventory, payroll, AP) inject. Binding it
     // here — in the module that controls the implementation — means subledgers never depend on the
     // full service, only on the port.

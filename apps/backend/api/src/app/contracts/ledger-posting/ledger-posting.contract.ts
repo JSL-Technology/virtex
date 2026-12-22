@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import type { DocumentRef } from '@virtex/shared/types';
 import type { SystemJournalCode } from './system-journals';
-import type { LedgerText, NarrativeInput, NarrativeRef } from './ledger-text';
+import type { LedgerText, NarrativeInput, ReversalReason, NarrativeRef } from './ledger-text';
 
 /**
  * Posting to the general ledger, for modules that must not depend on accounting's insides.
@@ -24,7 +25,10 @@ export interface LedgerPostingLine {
   description?: string;
   /** The message `description` was written from, when the system wrote it (see `LedgerText`). */
   narrative?: NarrativeRef;
-  /** Analytical tags, by dimension name. Validated like any entry's unless `tagsFromLedger`. */
+  /** Whom the line concerns: named on every receivable and payable line. At most one. */
+  customerId?: string;
+  supplierId?: string;
+  /** Analytical tags, by dimension name. Validated like any entry's unless `copiesLedger`. */
   dimensions?: Record<string, string>;
   /**
    * When the amount originated, if not on the entry's date (`YYYY-MM-DD`): what the restatement for
@@ -50,17 +54,20 @@ export interface LedgerPostingContext {
   actorUserId?: string | null;
   /** Why the system posted it — recorded on the entry. */
   systemReason: string;
+  /** The document it accounts for: what the entry links back to, and what it is corrected from. */
+  source: DocumentRef;
   /** The same key posts once, however many times the caller retries. */
   idempotencyKey?: string;
   module?: LedgerPostingModule;
   /**
-   * The lines' dimension tags were copied from entries already in the ledger — an account merge
-   * reclassifying a balance carries the tags that balance was posted under. They are then carried
-   * as they are: not re-validated against today's catalogue, and not checked against mandatory
-   * rules, which a tag that came out of the ledger satisfies by construction.
+   * The lines were copied from entries already in the ledger — an account merge reclassifying a
+   * balance. Their dimension tags are carried as they are, and their accounts are not judged again.
    */
-  tagsFromLedger?: boolean;
+  copiesLedger?: boolean;
 }
+
+/** Reversing says why; the document and the kind are those of the entry it reverses. */
+export type LedgerReversalContext = Omit<LedgerPostingContext, 'source' | 'copiesLedger'>;
 
 /** Words in the books' language, from catalogue keys. */
 export type LedgerWords<K extends string> = Record<K, { key: string; params?: Record<string, NarrativeInput> }>;
@@ -73,13 +80,23 @@ export interface LedgerPostingGateway {
     request: LedgerPostingRequest,
     context: LedgerPostingContext,
   ): Promise<{ id: string }>;
+  /**
+   * Refuse the lines of an entry to be posted later when the ledger would refuse them on `date`: an
+   * account that takes no entries, a control account with no customer or supplier.
+   */
+  assertLines(
+    manager: EntityManager,
+    organizationId: string,
+    lines: ReadonlyArray<Pick<LedgerPostingLine, 'accountId' | 'customerId' | 'supplierId'>>,
+    date: string,
+  ): Promise<void>;
   /** Reverse an entry on the caller's transaction, dated `date`. */
   reverse(
     manager: EntityManager,
     organizationId: string,
     entryId: string,
-    reversal: { date: string; reason: string },
-    context: LedgerPostingContext,
+    reversal: { date: string; reason: ReversalReason },
+    context: LedgerReversalContext,
   ): Promise<void>;
   /** Render catalogue keys in the company's books language, each with the message it came from. */
   describeAll<K extends string>(manager: EntityManager, organizationId: string, words: LedgerWords<K>): Promise<Record<K, LedgerText>>;
@@ -99,6 +116,10 @@ export class LedgerPostingRegistry implements LedgerPostingGateway {
 
   post(...args: Parameters<LedgerPostingGateway['post']>): ReturnType<LedgerPostingGateway['post']> {
     return this.require().post(...args);
+  }
+
+  assertLines(...args: Parameters<LedgerPostingGateway['assertLines']>): ReturnType<LedgerPostingGateway['assertLines']> {
+    return this.require().assertLines(...args);
   }
 
   reverse(...args: Parameters<LedgerPostingGateway['reverse']>): ReturnType<LedgerPostingGateway['reverse']> {

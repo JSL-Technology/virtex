@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { perStockUnit, toStockQuantity } from '../inventory/contracts/unit-conversion.contract';
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
@@ -101,6 +102,7 @@ export class LandedCostsService {
         throw new BadRequestError('procurement.landed_cost.cost_of_sales_account_not_configured');
       }
 
+      const id = randomUUID();
       const date = dto.date?.slice(0, 10) ?? (await organizationToday(manager, organizationId));
       const label = `${catalogue.name}${dto.reference ? ` · ${dto.reference}` : ''}`;
       const row = (accountId: string, debit: number, credit: number) => ({ accountId, debit, credit, description: label });
@@ -117,11 +119,12 @@ export class LandedCostsService {
             row(catalogue.account, 0, roundAmount(dto.amount)),
           ],
         },
-        { actorUserId, systemReason: 'landed-cost', module: 'inventory' },
+        { actorUserId, systemReason: 'landed-cost', source: { type: 'LANDED_COST', id }, module: 'inventory' },
       );
 
       return manager.save(
         manager.create(LandedCostAllocation, {
+          id,
           organizationId,
           landedCostId: catalogue.id,
           date,
@@ -186,7 +189,7 @@ export class LandedCostsService {
             description: reason,
             lines: notReturned > 0 ? [row(settings.inventory, amount, 0), row(settings.cogs, 0, amount)] : [row(settings.cogs, amount, 0), row(settings.inventory, 0, amount)],
           },
-          { actorUserId, systemReason: 'landed-cost-void', module: 'inventory' },
+          { actorUserId, systemReason: 'landed-cost-void', source: { type: 'LANDED_COST', id: doc.id }, module: 'inventory' },
         );
       }
       doc.status = LandedCostAllocationStatus.VOID;

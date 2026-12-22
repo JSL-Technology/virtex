@@ -191,7 +191,7 @@ async function main(): Promise<void> {
         ],
       } as never,
       orgId,
-      { actorUserId: actor, systemReason: 'verify-sale-cost' } as never,
+      { actorUserId: actor, systemReason: 'verify-sale-cost', source: { type: 'PRODUCT', id: product.id } } as never,
     );
   });
   await tiesOut('tras vender 4');

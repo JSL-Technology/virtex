@@ -25,7 +25,7 @@ describeWithDb('merging an account leaves posted history alone', () => {
   let postedLineId: string;
   let draftLineId: string;
   let postedEntryId: string;
-  let posted: Array<{ request: LedgerPostingRequest; idempotencyKey?: string; tagsFromLedger?: boolean }>;
+  let posted: Array<{ request: LedgerPostingRequest; idempotencyKey?: string; copiesLedger?: boolean }>;
   let processor: AccountJobsProcessor;
 
   const job = (over: Record<string, unknown> = {}) =>
@@ -98,9 +98,9 @@ describeWithDb('merging an account leaves posted history alone', () => {
         _m: unknown,
         _o: string,
         request: LedgerPostingRequest,
-        context: { idempotencyKey?: string; tagsFromLedger?: boolean },
+        context: { idempotencyKey?: string; copiesLedger?: boolean },
       ) => {
-        posted.push({ request, idempotencyKey: context.idempotencyKey, tagsFromLedger: context.tagsFromLedger });
+        posted.push({ request, idempotencyKey: context.idempotencyKey, copiesLedger: context.copiesLedger });
         return { id: 'reclass-1' };
       },
     };
@@ -129,7 +129,7 @@ describeWithDb('merging an account leaves posted history alone', () => {
 
   it('the posted balance is reclassified instead, centre by centre, carrying each balance\'s own tags', () => {
     expect(posted).toHaveLength(1);
-    const { request, idempotencyKey, tagsFromLedger } = posted[0];
+    const { request, idempotencyKey, copiesLedger } = posted[0];
     expect(request.journalCode).toBe('GENERAL');
 
     // One pair of lines per dimension combination, each with the tags of the balance it moves:
@@ -145,7 +145,7 @@ describeWithDb('merging an account leaves posted history alone', () => {
     ]);
     // The tags came out of the ledger: they travel as they are, so a value retired since, or a
     // mandatory rule on either account, cannot refuse the reclassification.
-    expect(tagsFromLedger).toBe(true);
+    expect(copiesLedger).toBe(true);
     // Three queue attempts, one entry.
     expect(idempotencyKey).toBe('account-merge:job-merge-1');
   });
