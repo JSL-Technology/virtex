@@ -138,7 +138,7 @@ son borradores: traen las cifras casilla por casilla para completarlos en la Ofi
 | Venta en caja, devoluciones y contabilización | Hecho | `pos/pos.service.ts`, `pos/pos-posting.service.ts` | `pos/pos.service.spec.ts`, `pos/pos-posting.service.spec.ts`, `pos/pos-returns.service.spec.ts` | — |
 | Asientos de partida doble y cierre de períodos | Hecho | `journal-entries/journal-entries.service.ts` | `accounting/ledger-invariants.spec.ts`, `accounting/period-close.spec.ts` | — |
 | Estado de flujos de efectivo | Hecho | `financial-reporting/financial-reporting.service.ts` | `financial-reporting/cash-flow-statement.spec.ts` | — |
-| Balance general y estado de resultados | Parcial | `financial-reporting/financial-reporting.service.ts` | `markets/do/returns/income-tax-ir2.spec.ts` | Sin prueba propia con un conjunto contable calculado a mano (R-12) |
+| Balance general y estado de resultados | Hecho | `financial-reporting/financial-reporting.service.ts` | `financial-reporting/financial-statements.integration.spec.ts` | Con el resultado antes de impuesto y el ISR en su propia línea. Sin columna comparativa del período anterior |
 | Nómina: AFP, SFS, SRL, INFOTEP e ISR | Hecho | `payroll/services/payroll-calculation.service.ts` | `payroll/services/payroll-calculation.service.spec.ts`, `markets/do/payroll/engine.spec.ts`, `payroll/services/dominican-statutory-data.spec.ts` | — |
 | Aislamiento entre empresas en la base de datos | Hecho | `shared/tenancy/tenant-table-classification.ts` | `tools/verify/rls-isolation.ts`, `tools/verify/rls-runtime.ts` | — |
 | Cobro con tarjeta en caja por Azul o CardNet | Falta | — | — | Stripe solo cobra la suscripción al producto |

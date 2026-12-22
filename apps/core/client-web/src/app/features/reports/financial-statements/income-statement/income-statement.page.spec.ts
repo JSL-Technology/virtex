@@ -39,7 +39,9 @@ describe('IncomeStatementPage', () => {
     grossProfit: 300_000,
     operatingExpenses: { accounts: [], total: 120_000 },
     operatingIncome: 180_000,
-    nonOperating: { accounts: [], total: 0 },
+    nonOperating: { income: { accounts: [], total: 0 }, expenses: { accounts: [], total: 0 }, total: 0 },
+    incomeBeforeTax: 180_000,
+    incomeTax: { accounts: [], total: 0 },
     netIncome: 180_000,
   };
 
@@ -77,6 +79,50 @@ describe('IncomeStatementPage', () => {
     expect(request.request.params.get('startDate')).toBe(component.startDate());
     expect(component.report()?.netIncome).toBe(180_000);
     expect(fixture.nativeElement.textContent).toContain('4101');
+  });
+
+  /**
+   * After the operation: other income and other expenses under their own titles, the result before
+   * tax and the tax. The page used to list both under one title with the expenses already negative.
+   */
+  it('shows what comes after the operation, each block in its own sense', () => {
+    const line = (code: string, category: string, amount: number) => ({ accountId: code, code, name: { es: code }, type: 'EXPENSE', category, amount });
+    fixture.detectChanges();
+    flush({
+      ...report,
+      nonOperating: {
+        income: { accounts: [line('4900', 'NON_OPERATING_REVENUE', 12_000)], total: 12_000 },
+        expenses: { accounts: [line('5700', 'NON_OPERATING_EXPENSE', 7_000)], total: 7_000 },
+        total: 5_000,
+      },
+      incomeBeforeTax: 185_000,
+      incomeTax: { accounts: [line('5950', 'INCOME_TAX_EXPENSE', 49_950)], total: 49_950 },
+      netIncome: 135_050,
+    });
+
+    const text: string = fixture.nativeElement.textContent;
+    const order = [
+      'reports.income_statement.operating_income',
+      'accounting.categories.non_operating_revenue',
+      '4900',
+      'accounting.categories.non_operating_expense',
+      '5700',
+      'reports.income_statement.income_before_tax',
+      '5950',
+      'accounting.categories.income_tax_expense',
+      'reports.income_statement.net_income',
+    ].map((token) => text.indexOf(token));
+    expect(order.every((position) => position >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).not.toMatch(/[-−(]\s*7[.,]?000/);
+  });
+
+  it('leaves out the blocks that have no accounts, and the result before a tax there is not', () => {
+    fixture.detectChanges();
+    flush();
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).not.toContain('accounting.categories.non_operating_revenue');
+    expect(text).not.toContain('reports.income_statement.income_before_tax');
   });
 
   it('derives gross margin from the two figures the server sent', () => {

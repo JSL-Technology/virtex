@@ -273,6 +273,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:money-rounding
 
+      # A query condition with an OR carries its own parentheses. TypeORM joins conditions with AND as
+      # they are written, so a bare OR ends every filter above it — the date, the status and the
+      # company: the dollar position of a bank account included what was posted after the date asked.
+      - name: npm run verify:where-precedence
+        if: ${{ !cancelled() }}
+        run: npm run verify:where-precedence
+
       # A partial update carries what it changes: `PartialType` copies the create DTO's property
       # initializers into every instance, so a default declared there made every PATCH that left
       # the field out reset it — renaming an account turned it into a summary account.

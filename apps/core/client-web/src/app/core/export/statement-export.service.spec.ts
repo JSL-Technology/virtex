@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import type { LocaleContextContract } from '@virtex/shared/types';
-import type { TrialBalanceReport } from '../../features/reports/data/financial-reporting.service';
+import type { IncomeStatementReport, TrialBalanceReport } from '../../features/reports/data/financial-reporting.service';
 import type { GeneralLedger } from '../models/general-ledger.model';
 // The catalogues the application ships.
 import en from '../../../assets/i18n/en.json';
@@ -122,6 +122,45 @@ describe('StatementExportService — the language of an export', () => {
     expect(lastCsv()).not.toContain('Reversal:');
     await exporter.exportGeneralLedger(ledger, '2026-01-01', '2026-01-31', 'bilingual');
     expect(lastCsv()).toContain('Reversión: QA depósito / Reversal: QA depósito');
+  });
+
+  it('exports the income statement to its last line: other income, other expenses, the result before tax and the tax', async () => {
+    const line = (code: string, category: string, amount: number) => ({ accountId: code, code, name: { es: `Cuenta ${code}` }, type: 'EXPENSE', category, amount });
+    const statement: IncomeStatementReport = {
+      period: { startDate: '2026-01-01', endDate: '2026-03-31' },
+      ledger: trialBalance.ledger,
+      revenue: { sections: [], total: 0 },
+      costOfSales: { accounts: [], total: 0 },
+      grossProfit: 0,
+      operatingExpenses: { accounts: [], total: 0 },
+      operatingIncome: 100,
+      nonOperating: {
+        income: { accounts: [line('4900', 'NON_OPERATING_REVENUE', 12)], total: 12 },
+        expenses: { accounts: [line('5700', 'NON_OPERATING_EXPENSE', 7)], total: 7 },
+        total: 5,
+      },
+      incomeBeforeTax: 105,
+      incomeTax: { accounts: [line('5950', 'INCOME_TAX_EXPENSE', 28.35)], total: 28.35 },
+      netIncome: 76.65,
+    };
+    await exporter.exportIncomeStatement(statement, 'books');
+
+    const rows = lastCsv().split(/\r?\n/).filter((row) => row.trim() !== '');
+    const start = rows.findIndex((row) => row.includes('Otros ingresos'));
+    expect(rows.slice(start).map((row) => row.replace(/"/g, ''))).toEqual([
+      'Otros ingresos',
+      '4900;Cuenta 4900;Otros ingresos;12',
+      ';Subtotal;;12',
+      'Otros gastos',
+      '5700;Cuenta 5700;Otros gastos;7',
+      ';Subtotal;;7',
+      ';Total no operativo;;5',
+      ';Resultado antes de impuesto;;105',
+      'Impuesto sobre la renta',
+      '5950;Cuenta 5950;Impuesto sobre la renta;28.35',
+      ';Subtotal;;28.35',
+      ';Resultado neto;;76.65',
+    ]);
   });
 
   it('names an account category in words, never by its code', async () => {

@@ -36,6 +36,7 @@
     "verify:cron-exclusive": "node tools/verify/cron-exclusive.mjs",
     "verify:crypto": "node tools/verify/crypto-single-derivation.mjs",
     "verify:money-rounding": "node tools/verify/money-rounding.mjs",
+    "verify:where-precedence": "node --test tools/verify/where-precedence.test.mjs && node tools/verify/where-precedence.mjs",
     "verify:date-columns": "node tools/verify/date-columns.mjs",
     "verify:server-calendar": "node tools/verify/server-calendar.mjs",
     "verify:dependency-advisories": "node --use-env-proxy tools/supply-chain/advisory-gate.mjs",

@@ -81,6 +81,7 @@ guarda de producción de ningún tipo.
 | Una migración es historia: no se edita. Lo que cambió se corrige en otra. | revisión |
 | Una fecha de calendario cruza una frontera como `IsoDate`, no como `Date`. | `verify:date-columns` |
 | «Hoy» es un día del calendario de la empresa o de su país, nunca el de UTC: `organizationToday()` o `countryToday()` en el servidor, `tenantToday()` en el navegador. `new Date().toISOString().slice(0, 10)` solo vale donde un día UTC es el punto (la clave diaria de un proceso que corre para todas las empresas, un límite global de la plataforma), y se marca con `server-calendar-allow` y el motivo. | `verify:server-calendar` |
+| Un `OR` en una condición de consulta va entre paréntesis: `(a OR b)`. TypeORM une las condiciones con `AND` tal como se escriben, y un `OR` suelto anula los filtros anteriores: la fecha, el estado y la empresa. | `verify:where-precedence` |
 | Una columna `numeric` se declara con su transformador: nunca llega como `string` a una suma. | `verify:numeric-transformers` |
 | Toda tabla con dueño lleva política de aislamiento por empresa, y el aislamiento se comprueba **a través de la aplicación**, no solo en la base. | `verify:rls`, `verify:rls-runtime`, `verify:tenant-scope` |
 | Historia contabilizada no se reescribe: lo que ya está en el mayor se corrige con un asiento, no con un `UPDATE`. | triggers de inmutabilidad + `account-merge.integration.spec.ts` |

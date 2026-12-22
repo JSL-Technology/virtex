@@ -158,6 +158,40 @@ describe('DGII IR-2 — borrador de la declaración anual de sociedades', () => 
     expect(result.file).toContain('superan la renta de la casilla 7.0');
   });
 
+  /**
+   * The year's tax is posted before the return is filed: Dr income tax 108,000, Cr payable 108,000.
+   * It is no deductible expense (CT art. 288 literal d), so the return must liquidate the same tax it
+   * liquidated without that entry — not 27 % of a result the tax itself had already lowered.
+   */
+  describe('with the income tax of the year already posted', () => {
+    const TAXED_YEAR = (category: ReturnAccountRecord['category'], name: string): ReturnAccountRecord[] => [
+      ...CLOSED_YEAR.filter((row) => row.code !== '3201'),
+      account('3201', 'EQUITY', 'RETAINED_EARNINGS', -292_000),
+      account('2150', 'LIABILITY', 'CURRENT_LIABILITY', -108_000),
+      account('5950', 'EXPENSE', category, 0, 108_000, { name }),
+    ];
+
+    it('starts from the result before it', async () => {
+      const result = await incomeTaxIr2.build(dataset(TAXED_YEAR('INCOME_TAX_EXPENSE', 'Impuesto sobre la Renta')), {});
+      if (!('file' in result)) throw new Error('refused');
+      const file = result.file as string;
+
+      expect(boxes(file).get('1.0')).toBe('400000.00');
+      expect(boxes(file).get('12.0')).toBe('108000.00');
+      expect(file).toContain('B — Impuesto sobre la renta del ejercicio (no resta en la casilla 1.0)|108000.00');
+      expect(file).not.toContain('Por su nombre');
+      expect(file).not.toContain('El balance no cuadra');
+    });
+
+    it('names the account that holds it under another category, and says what to change', async () => {
+      const result = await incomeTaxIr2.build(dataset(TAXED_YEAR('NON_OPERATING_EXPENSE', 'Gasto de ISR')), {});
+      if (!('file' in result)) throw new Error('refused');
+
+      expect(boxes(result.file as string).get('1.0')).toBe('292000.00');
+      expect(result.file).toContain('5950 Gasto de ISR. Cámbiales la categoría a «Impuesto sobre la renta»');
+    });
+  });
+
   it('warns when the balance sheet does not balance, and refuses what it cannot draft', async () => {
     const unbalanced = await incomeTaxIr2.build(
       dataset([...CLOSED_YEAR, account('1102', 'ASSET', 'CURRENT_ASSET', 1_000)]),

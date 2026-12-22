@@ -127,6 +127,15 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
     expect(box.get('16')).toBe('112994.40');
   });
 
+  it('does not take the year’s own income tax for a cost: same boxes with it posted as without', async () => {
+    const taxed = [...FEES_ONLY, account('5950', 'EXPENSE', 'INCOME_TAX_EXPENSE', 0, 112_994.4)];
+    const box = boxes(await fileOf(dataset(taxed)));
+    expect(box.get('1')).toBe('1000000.00');
+    // The exención is lost by reporting costs, and the tax on the income is not one.
+    expect(box.get('6')).toBe('416220.00');
+    expect(box.get('11')).toBe('112994.40');
+  });
+
   it('denies it to one who reports costs, and liquidates with the withholdings of Anexo A', async () => {
     const file = await fileOf(dataset(SHOP, [withholding('GOVERNMENT', 5_000), withholding('COMPANY', 8_783.55)]));
     const box = boxes(file);

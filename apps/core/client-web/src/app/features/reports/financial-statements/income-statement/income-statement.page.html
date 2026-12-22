@@ -114,18 +114,38 @@
           </div>
         </div>
 
-        @if (data.nonOperating.accounts.length > 0) {
+        @for (block of afterOperations(data); track block.titleKey) {
           <div class="report-section">
-            <div class="section-title"><span>{{ 'reports.income_statement.other_income_expenses' | translate }}</span></div>
-            @for (line of data.nonOperating.accounts; track line.accountId) {
+            <div class="section-title"><span>{{ block.titleKey | translate }}</span></div>
+            @for (line of block.accounts; track line.accountId) {
               <div class="report-line">
                 <span><span class="account-code">{{ line.code }}</span> {{ line.name | vxName }}</span>
                 <vx-amount class="amount" [value]="line.amount" />
               </div>
             }
             <div class="report-line subtotal-line">
-              <span>{{ 'reports.income_statement.other_income_expenses' | translate }}</span>
-              <vx-amount class="amount" [value]="data.nonOperating.total" />
+              <span>{{ block.titleKey | translate }}</span>
+              <vx-amount class="amount" [value]="block.total" />
+            </div>
+          </div>
+        }
+
+        <!-- Two results only when there is a tax between them. -->
+        @if (data.incomeTax.accounts.length > 0) {
+          <div class="report-section">
+            <div class="report-line total-line">
+              <span>{{ 'reports.income_statement.income_before_tax' | translate }}</span>
+              <vx-amount class="amount" [value]="data.incomeBeforeTax" />
+            </div>
+            @for (line of data.incomeTax.accounts; track line.accountId) {
+              <div class="report-line">
+                <span><span class="account-code">{{ line.code }}</span> {{ line.name | vxName }}</span>
+                <vx-amount class="amount" [value]="line.amount" />
+              </div>
+            }
+            <div class="report-line subtotal-line">
+              <span>{{ 'accounting.categories.income_tax_expense' | translate }}</span>
+              <vx-amount class="amount" [value]="data.incomeTax.total" />
             </div>
           </div>
         }

@@ -304,7 +304,8 @@ export type ReturnAccountCategory =
   | 'NON_OPERATING_REVENUE'
   | 'OPERATING_EXPENSE'
   | 'NON_OPERATING_EXPENSE'
-  | 'COST_OF_GOODS_SOLD';
+  | 'COST_OF_GOODS_SOLD'
+  | 'INCOME_TAX_EXPENSE';
 
 /** One posted journal entry of the period, with its lines. */
 export interface ReturnJournalRecord {

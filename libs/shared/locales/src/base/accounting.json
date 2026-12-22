@@ -607,6 +607,11 @@
     "en": "Current liabilities",
     "pt": "Passivo circulante"
   },
+  "accounting.categories.income_tax_expense": {
+    "es": "Impuesto sobre la renta",
+    "en": "Income tax",
+    "pt": "IRPJ e CSLL"
+  },
   "accounting.categories.non_current_asset": {
     "es": "Activos no corrientes",
     "en": "Non-current assets",

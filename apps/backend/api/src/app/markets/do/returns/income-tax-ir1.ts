@@ -2,7 +2,7 @@ import { parseReturnAmount } from '../../kit/returns';
 import type { MarketReturnFiling, MarketReturnOption, MarketReturnResult, ReturnDataset } from '../../contracts';
 import { isValidDominicanTaxId } from '../identity';
 import { digitsOnly, LINE_BREAK, money, round2 } from './formats';
-import { booksOf } from './income-tax-ir2';
+import { booksOf, misfiledIncomeTaxWarning } from './income-tax-ir2';
 import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
@@ -122,11 +122,13 @@ export const incomeTaxIr1: MarketReturnFiling = {
     }
 
     const warnings: string[] = [];
-    const expenses = round2(books.revenue - books.result);
+    // Costs and expenses, the year's own income tax aside: a filer whose only «expense» is the tax has
+    // reported no cost, and keeps the exención of box 6.
+    const expenses = round2(books.revenue - books.resultBeforeTax);
     const reportsCosts = expenses > 0;
 
     const boxA = books.revenue;
-    const box1 = books.result;
+    const box1 = books.resultBeforeTax;
     const box5 = round2(box1 + stated['gastosNoAdmitidos'] - stated['ingresosExentos'] - stated['dividendos']);
     const box6 = reportsCosts ? 0 : IR1_EXEMPTION_2017_2026;
     const educationCap = round2(Math.min(Math.max(box5 - box6, 0) * 0.1, IR1_EXEMPTION_2017_2026 * 0.25));
@@ -175,11 +177,7 @@ export const incomeTaxIr1: MarketReturnFiling = {
     if (books.unclassified.length > 0) {
       warnings.push(`Cuentas con movimiento sin tipo contable, fuera del borrador: ${books.unclassified.join(', ')}.`);
     }
-    if (books.incomeTaxExpense.length > 0) {
-      warnings.push(
-        `La casilla 1 es el beneficio ANTES del impuesto: si estas cuentas registran el ISR del ejercicio, súmalo en «gastos no admitidos»: ${books.incomeTaxExpense.join(', ')}.`,
-      );
-    }
+    if (books.misfiledIncomeTax.length > 0) warnings.push(misfiledIncomeTaxWarning('1', books.misfiledIncomeTax));
 
     const lines = [
       `BORRADOR IR-1 ${fiscalYear} — Cédula ${id} — ejercicio ${dataset.period.from} al ${dataset.period.to}`,
