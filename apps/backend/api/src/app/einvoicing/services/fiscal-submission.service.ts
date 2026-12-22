@@ -1,7 +1,7 @@
 import { fiscalQrDataUri } from '../fiscal-qr';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { FiscalNotice, FiscalSubmission, FiscalSubmissionStatus, noticeAfter, receivedByAuthority } from '../entities/fiscal-submission.entity';
+import { attemptsOfDocument, FiscalNotice, FiscalSubmission, FiscalSubmissionStatus, noticeAfter, receivedByAuthority } from '../entities/fiscal-submission.entity';
 import { Invoice, InvoiceType } from '../../invoices/entities/invoice.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import {
@@ -596,19 +596,20 @@ export class FiscalSubmissionService {
    */
   private async priorDelivery(claimed: FiscalSubmission): Promise<'NONE' | 'NOT_DELIVERED' | 'POSSIBLY_DELIVERED'> {
     const rows: Array<{ delivery: string | null; finished: boolean }> = await this.dataSource.query(
+      // This document's only: what became of the rejected one it replaced is settled.
       `SELECT "delivery", "finished_at" IS NOT NULL AS finished FROM "fiscal_submission_attempts"
-        WHERE "submission_id" = $1 AND "organization_id" = $2 AND "kind" = 'TRANSMIT' AND "attempt" < $3`,
-      [claimed.id, claimed.organizationId, claimed.attempts],
+        WHERE "submission_id" = $1 AND "organization_id" = $2 AND "kind" = 'TRANSMIT' AND "attempt" > $4 AND "attempt" < $3`,
+      [claimed.id, claimed.organizationId, claimed.attempts, claimed.attemptsBefore ?? 0],
     );
     if (rows.some((row) => !row.finished || row.delivery === FiscalDelivery.UNKNOWN || row.delivery === FiscalDelivery.DELIVERED)) {
       return 'POSSIBLY_DELIVERED';
     }
     if (rows.length > 0) return 'NOT_DELIVERED';
-    if (claimed.attempts > 1 || claimed.status === FiscalSubmissionStatus.UNKNOWN) {
+    if (attemptsOfDocument(claimed) > 1 || claimed.status === FiscalSubmissionStatus.UNKNOWN) {
       const legacy: unknown[] = await this.dataSource.query(
         `SELECT 1 FROM "fiscal_submission_transitions"
-          WHERE "submission_id" = $1 AND "organization_id" = $2 AND "reason" = 'migration.history_starts_here' AND "attempt" > 0 LIMIT 1`,
-        [claimed.id, claimed.organizationId],
+          WHERE "submission_id" = $1 AND "organization_id" = $2 AND "reason" = 'migration.history_starts_here' AND "attempt" > $3 LIMIT 1`,
+        [claimed.id, claimed.organizationId, claimed.attemptsBefore ?? 0],
       );
       if (legacy.length > 0 || claimed.status === FiscalSubmissionStatus.UNKNOWN) return 'POSSIBLY_DELIVERED';
     }
@@ -863,7 +864,7 @@ export class FiscalSubmissionService {
   private waitForEarlier(claimed: FiscalSubmission, earlier: number): Promise<FiscalSubmission> {
     return this.finish(
       claimed,
-      { attempts: Math.max(0, claimed.attempts - 1), nextAttemptAt: null },
+      { attempts: Math.max(claimed.attemptsBefore ?? 0, claimed.attempts - 1), nextAttemptAt: null },
       { messageKey: WAITS_FOR_EARLIER, params: { count: earlier } },
     );
   }
@@ -1331,14 +1332,14 @@ export class FiscalSubmissionService {
 
   private async documentContextFor(submission: FiscalSubmission): Promise<FiscalRegimeContext> {
     const manager = this.dataSource.manager;
-    // `claim` has already counted this run, so `attempts` IS the number of this attempt.
+    // `claim` has already counted this run, so the document's attempts ARE the number of this one.
     const rejected: Array<{ tracking_id: string }> = await manager.query(
       `SELECT "tracking_id" FROM "fiscal_submission_rejections"
         WHERE "submission_id" = $1 AND "organization_id" = $2 AND "tracking_id" IS NOT NULL`,
       [submission.id, submission.organizationId],
     );
     return this.documentContext(manager, submission, {
-      attempt: submission.attempts,
+      attempt: attemptsOfDocument(submission),
       rejectedTrackingIds: rejected.map((row) => row.tracking_id),
     });
   }
@@ -1499,7 +1500,7 @@ export class FiscalSubmissionService {
             Date.now() - since.getTime() >= CONTINGENCY_SURFACED_AFTER_MS
               ? FiscalSubmissionStatus.ERROR
               : FiscalSubmissionStatus.CONTINGENCY,
-          nextAttemptAt: minutesFromNow(contingencyRetryMinutes(submission.attempts)),
+          nextAttemptAt: minutesFromNow(contingencyRetryMinutes(attemptsOfDocument(submission))),
         }, said.notice ?? { messageKey: AUTHORITY_UNREACHABLE });
       }
       case 'UNKNOWN':
@@ -1555,7 +1556,7 @@ export class FiscalSubmissionService {
           status: handle ? FiscalSubmissionStatus.SENT : FiscalSubmissionStatus.ERROR,
           trackingId: result.trackingId ?? submission.trackingId ?? null,
           sentAt,
-          nextAttemptAt: minutesFromNow(handle ? statusPollMinutes(submission.statusPolls ?? 0) : backoffMinutes(submission.attempts)),
+          nextAttemptAt: minutesFromNow(handle ? statusPollMinutes(submission.statusPolls ?? 0) : backoffMinutes(attemptsOfDocument(submission))),
           // Received, with a handle to ask by: no longer of unknown fate.
           ...(handle ? { outcomeUnknownSince: null } : {}),
         }, said.notice);
@@ -1589,7 +1590,7 @@ export class FiscalSubmissionService {
       lastError: reason,
       outcomeUnknownSince: since,
       contingencySince: submission.contingencySince ?? since,
-      ...(review ? { reviewRequiredAt: new Date(), nextAttemptAt: null } : { nextAttemptAt: minutesFromNow(reconcileMinutes(submission.attempts)) }),
+      ...(review ? { reviewRequiredAt: new Date(), nextAttemptAt: null } : { nextAttemptAt: minutesFromNow(reconcileMinutes(attemptsOfDocument(submission))) }),
     }, notice);
   }
 
@@ -1642,7 +1643,7 @@ export class FiscalSubmissionService {
     const exhausted =
       keep === FiscalSubmissionStatus.SENT
         ? statusPollingExhausted(submission.statusPolls ?? 0, submission.sentAt)
-        : !submission.contingencySince && submission.attempts >= MAX_ERROR_ATTEMPTS;
+        : !submission.contingencySince && attemptsOfDocument(submission) >= MAX_ERROR_ATTEMPTS;
     return this.finish(submission, {
       // A failure on our side after the fate became unknown leaves it unknown (H-02).
       status: keep ?? (submission.status === FiscalSubmissionStatus.UNKNOWN ? FiscalSubmissionStatus.UNKNOWN : FiscalSubmissionStatus.ERROR),
@@ -1651,7 +1652,7 @@ export class FiscalSubmissionService {
         ? { reviewRequiredAt: new Date(), nextAttemptAt: null }
         : {
             nextAttemptAt: minutesFromNow(
-              keep === FiscalSubmissionStatus.SENT ? statusPollMinutes(submission.statusPolls ?? 0) : backoffMinutes(submission.attempts),
+              keep === FiscalSubmissionStatus.SENT ? statusPollMinutes(submission.statusPolls ?? 0) : backoffMinutes(attemptsOfDocument(submission)),
             ),
           }),
     }, notice);
@@ -1782,8 +1783,11 @@ export function visibleSubmission(submission: FiscalSubmission): VisibleSubmissi
   const visible: Partial<FiscalSubmission> = { ...submission };
   delete visible.payload;
   delete visible.response;
+  delete visible.attemptsBefore;
   return {
-    ...(visible as Omit<FiscalSubmission, 'payload' | 'response'>),
+    ...(visible as Omit<FiscalSubmission, 'payload' | 'response' | 'attemptsBefore'>),
+    // The document's own, as a reader counts them: not its rejected predecessor's.
+    attempts: attemptsOfDocument(submission),
     authorityMessages: authorityMessagesOf(submission.countryCode, submission.messages, submission.messageCodes),
   };
 }
@@ -1793,7 +1797,7 @@ export function visibleSubmission(submission: FiscalSubmission): VisibleSubmissi
  * words as a screen shows them — each kept as it was written, with its code, and the key that says
  * it in the reader's language where the market's catalogue recognises it.
  */
-export type VisibleSubmission = Omit<FiscalSubmission, 'payload' | 'response'> & { authorityMessages: AuthorityMessageView[] };
+export type VisibleSubmission = Omit<FiscalSubmission, 'payload' | 'response' | 'attemptsBefore'> & { authorityMessages: AuthorityMessageView[] };
 
 /** An exchange as a screen sees it, with the authority's words as `VisibleSubmission` has them. */
 export type VisibleAttempt = FiscalSubmissionAttempt & { authorityMessages: AuthorityMessageView[] };

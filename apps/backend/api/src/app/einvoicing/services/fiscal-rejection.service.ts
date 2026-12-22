@@ -197,7 +197,9 @@ export class FiscalRejectionService {
         messageCodes: {},
         refusal: null,
         notice: null,
-        attempts: 0,
+        // A new document, with a budget of retries of its own; the count itself goes on, because it
+        // numbers the claims, and a number used twice loses the attempt (`FiscalSubmission.attempts`).
+        attemptsBefore: () => '"attempts"',
         nextAttemptAt: null,
         lastError: null,
         sequenceConsumed: null,

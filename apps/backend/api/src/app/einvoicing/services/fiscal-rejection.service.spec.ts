@@ -127,9 +127,13 @@ describe('FiscalRejectionService (audit 2026-12-12, N-02)', () => {
       resolution: FiscalRejectionResolution.REISSUED, resolvedFiscalNumber: 'E310000000002', resolvedBy: 'u-1', resolutionReason: 'RNC corregido',
     }));
     expect(manager.update).toHaveBeenCalledWith(FiscalSubmission, { id: 'sub-1', organizationId: 'org-1' }, expect.objectContaining({
-      status: FiscalSubmissionStatus.PENDING, attempts: 0, payload: null, trackingId: null, documentKey: null,
+      status: FiscalSubmissionStatus.PENDING, payload: null, trackingId: null, documentKey: null,
       signatureTime: null, sequenceConsumed: null, messages: [], sentAt: null, respondedAt: null, refusal: null,
+      // Its retries start over from where the count stands; the count itself, which numbers the
+      // claims, does not go back: set to zero, the corrected document's first sends were lost.
+      attemptsBefore: expect.any(Function),
     }));
+    expect(manager.update.mock.calls[1][2]).not.toHaveProperty('attempts');
   });
 
   it('an annulment gives an unspent number back to its range, and nothing otherwise', async () => {

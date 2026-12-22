@@ -132,6 +132,7 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
   where: `"contingency_since" IS NOT NULL AND "review_required_at" IS NULL AND ("status" = 'CONTINGENCY' OR ("status" = 'ERROR' AND "last_error" IS NULL))`,
 })
 @Check('CHK_fiscal_submissions_attempts', `"attempts" >= 0`)
+@Check('CHK_fiscal_submissions_attempts_before', `"attempts_before" >= 0 AND "attempts_before" <= "attempts"`)
 @Check('CHK_fiscal_submissions_status_polls', `"status_polls" >= 0`)
 @Check(
   'CHK_fiscal_submissions_environment',
@@ -345,8 +346,19 @@ export class FiscalSubmission {
   @Column({ name: 'sequence_consumed', type: 'boolean', nullable: true })
   sequenceConsumed?: boolean | null;
 
+  /**
+   * How many times this submission has been claimed, over its whole life: the number each claim is
+   * fenced by and its exchanges are recorded under (`fiscal_submission_attempts.attempt`). It never
+   * goes back, not even when a corrected document replaces a rejected one: a number used twice is
+   * taken for a stolen claim, and the attempt is thrown away. The retries of the document it carries
+   * now are measured with {@link attemptsOfDocument}.
+   */
   @Column({ type: 'int', default: 0 })
   attempts: number;
+
+  /** What `attempts` stood at when the document was last replaced by a corrected one; zero if never. */
+  @Column({ name: 'attempts_before', type: 'int', default: 0 })
+  attemptsBefore: number;
 
   @Column({ name: 'next_attempt_at', type: 'timestamptz', nullable: true })
   nextAttemptAt?: Date | null;
@@ -434,4 +446,12 @@ export class FiscalSubmission {
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
+}
+
+/**
+ * The attempts made for the document a submission carries now: a corrected document that replaced a
+ * rejected one is a new document, with its own retries and nothing yet delivered.
+ */
+export function attemptsOfDocument(submission: Pick<FiscalSubmission, 'attempts' | 'attemptsBefore'>): number {
+  return Math.max(0, (submission.attempts ?? 0) - (submission.attemptsBefore ?? 0));
 }
