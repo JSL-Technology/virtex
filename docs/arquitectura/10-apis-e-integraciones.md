@@ -11,7 +11,9 @@ gobernado. Ninguna extensión accede libremente a la base de datos.
 | API REST | `/api/v1` (`API_PREFIX`), DTO validados, respuestas de error con clave localizable (`{ statusCode, code, messageKey, params }`) |
 | OpenAPI | Generado con `@nestjs/swagger` y publicado en `/api/docs` **solo** en entornos de desarrollo, tras autenticación básica |
 | Idempotencia | `Idempotency-Key` en las escrituras (`idempotency_records`) |
-| Integradores | No hay clientes OAuth ni claves de API para terceros. El servidor OAuth existente (con PKCE y descubrimiento RFC 8414/9728) sirve solo a agentes MCP (`ai/mcp`) |
+| API pública | `/api/v1/public`: clientes, productos y facturas, en controladores aparte (`*.public.controller.ts`). Contrato OpenAPI 3.1 en [`docs/api/public-api-v1.openapi.json`](../api/public-api-v1.openapi.json), publicado por la propia API en `/api/v1/public/openapi.json`; errores Problem Details; listas por cursor. `verify:public-api-compat` rechaza un cambio que rompa integraciones y `verify:public-api` recorre el caso completo contra el contrato |
+| Claves de API | `integrations/api-keys`: de una empresa, con permisos elegidos, caducidad obligatoria, rotación con solape y revocación inmediata. Se muestran una vez y se guardan con hash. Solo abren la API pública, y nunca pueden más que quien las emitió |
+| Clientes OAuth | No los hay para terceros. El servidor OAuth existente (con PKCE y descubrimiento RFC 8414/9728) sirve solo a agentes MCP (`ai/mcp`) |
 | Webhooks salientes | No existen (la tabla del esquema base se retiró sin uso) |
 | Extensiones | Marketplace con admisión (SBOM, OPA, SAST, SCA), firma, sandbox `isolated-vm`, consentimiento por empresa y medición (`docs/extensions.md`) |
 

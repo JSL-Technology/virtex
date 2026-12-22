@@ -394,6 +394,11 @@
     "en": "This operation needs a signed-in session.",
     "pt": "Esta operação precisa de uma sessão iniciada."
   },
+  "common.invalid_cursor": {
+    "es": "Ese cursor no es válido. Usa el «nextCursor» de la página anterior tal como lo recibiste.",
+    "en": "That cursor is not valid. Use the “nextCursor” of the previous page exactly as you received it.",
+    "pt": "Esse cursor não é válido. Use o «nextCursor» da página anterior exatamente como o recebeu."
+  },
   "common.load_failed": {
     "es": "No se pudieron cargar los datos. Inténtalo de nuevo.",
     "en": "The data could not be loaded. Try again.",

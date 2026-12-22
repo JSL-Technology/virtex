@@ -51,6 +51,17 @@ Los «Estándares de Comportamiento Esperado en la Integración» de la DGII (§
 
 Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`.
 
+## Conexiones a PostgreSQL
+
+Cada petición de una empresa ocupa una conexión mientras se atiende, así que el tamaño del grupo es la concurrencia de cada réplica.
+
+| Variable | Por defecto | Qué decide |
+|---|---|---|
+| `DB_POOL_SIZE` | 20 | Conexiones de cada réplica. Las peticiones ocupan como mucho tres cuartas partes (15 de 20); el resto queda para la segunda conexión que algunas necesitan un momento y para las tareas en segundo plano |
+| `DB_POOL_WAIT_MS` | 30000 | Cuánto espera una petición su turno. Pasado ese tiempo se responde 503 con `Retry-After`, y el registro lo anota como `database_busy` |
+
+La suma de `DB_POOL_SIZE` de todas las réplicas debe quedar por debajo de `max_connections` del servidor, con margen para las migraciones y el mantenimiento. Un `database_busy` sostenido pide más réplicas o un grupo mayor; uno aislado es una ráfaga.
+
 ## Fuera del código (responsabilidad de infraestructura)
 
 - PostgreSQL gestionado con PITR, réplicas, y copias en almacenamiento WORM o con *object lock* durante 10 años (ver `conservacion-fiscal.md`).

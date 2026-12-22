@@ -3,6 +3,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { QueryFailedError } from 'typeorm';
 import { I18nExceptionFilter } from './i18n-exception.filter';
 import { I18nService } from './i18n.service';
+import { BadRequestError } from './localized.exception';
 
 /** What a database refusal tells the reader (QA A-17). */
 describe('I18nExceptionFilter: duplicates', () => {
@@ -72,5 +73,63 @@ describe('I18nExceptionFilter: impossible dates', () => {
     expect(body['code']).toBe('INVALID_DATE');
     expect(body['messageKey']).toBe('errors.invalid_date');
     expect(JSON.stringify(body)).not.toContain('2026-02-30"');
+  });
+});
+
+/**
+ * The public API answers a failure as RFC 9457 states it (ADR-0017): a program decides on `code`,
+ * and the sentence it shows is already written, in the language it asked for.
+ */
+describe('I18nExceptionFilter: the public API', () => {
+  function reply(url: string, exception: unknown) {
+    const sent: Array<{ body: Record<string, unknown>; status: number }> = [];
+    const headers: Record<string, string> = {};
+    const adapter = {
+      reply: (_res: unknown, body: Record<string, unknown>, status: number) => sent.push({ body, status }),
+      setHeader: (_res: unknown, name: string, value: string) => (headers[name] = value),
+      getRequestUrl: () => url,
+    };
+    const filter = new I18nExceptionFilter({ httpAdapter: adapter } as unknown as HttpAdapterHost, new I18nService());
+    const host = { switchToHttp: () => ({ getRequest: () => ({ method: 'GET', id: 'req-1' }), getResponse: () => ({}) }) } as unknown as ArgumentsHost;
+    filter.catch(exception, host);
+    return { ...sent[0], headers };
+  }
+
+  it('answers a problem, worded, with the request it belongs to', () => {
+    const { body, status, headers } = reply('/api/v1/public/customers?cursor=abc', new BadRequestError('common.invalid_cursor'));
+    expect(status).toBe(400);
+    expect(headers['content-type']).toBe('application/problem+json');
+    expect(body).toEqual({
+      type: 'urn:virtex:problem:common.invalid-cursor',
+      title: 'Bad Request',
+      status: 400,
+      detail: expect.stringContaining('nextCursor'),
+      code: 'common.invalid_cursor',
+      instance: '/api/v1/public/customers',
+      requestId: 'req-1',
+    });
+  });
+
+  it('writes every code one way, whichever way it is kept inside', () => {
+    const { body } = reply('/api/v1/public/invoices', new QueryFailedError('INSERT …', [], Object.assign(new Error('out of range'), { code: '22008' })));
+    expect(body).toMatchObject({ code: 'invalid_date', type: 'urn:virtex:problem:invalid-date' });
+  });
+
+  it('answers a pool that ran out as busy, not as broken', () => {
+    const { body, status } = reply('/api/v1/public/customers', new Error('timeout exceeded when trying to connect'));
+    expect(status).toBe(503);
+    expect(body).toMatchObject({ code: 'server_busy', detail: expect.not.stringContaining('timeout') });
+  });
+
+  it('says of what it did not expect only that it failed', () => {
+    const { body, status } = reply('/api/v1/public/customers', new Error('connect ECONNREFUSED 10.0.0.5:5432'));
+    expect(status).toBe(500);
+    expect(JSON.stringify(body)).not.toContain('10.0.0.5');
+  });
+
+  it.each(['/api/v1/customers', '/api/v1/publications', '/api/v1/customers?next=/v1/public/'])('leaves the screens their own shape: %s', (url) => {
+    const { body, headers } = reply(url, new BadRequestError('common.invalid_cursor'));
+    expect(headers).toEqual({});
+    expect(body).toMatchObject({ statusCode: 400, messageKey: 'common.invalid_cursor' });
   });
 });

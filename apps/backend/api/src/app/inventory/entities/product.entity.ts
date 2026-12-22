@@ -50,6 +50,7 @@ export enum ProductKind {
   where: '"barcode" IS NOT NULL',
 })
 // Filing the register by category is the first thing anybody does with one.
+@Index('IDX_products_org_created', ['organizationId', 'createdAt', 'id'])
 @Index('IDX_products_category_id', ['categoryId'])
 @Index('IDX_products_excise_tax', ['exciseTaxId'], { where: '"excise_tax_id" IS NOT NULL' })
 export class Product {

@@ -362,6 +362,7 @@ export class InvoicesService {
       // Where it was issued: the branch asked for if the person may use it, else theirs, else the
       // headquarters; none for a company without branches. See `resolveDocumentBranch`.
       invoice.branchId = await resolveDocumentBranch(manager, organizationId, actorUserId, dto.branchId);
+      invoice.externalReference = dto.externalReference ?? null;
       const saved = await manager.save(invoice);
       if (!issue) {
         this.logger.log(`Borrador ${saved.invoiceNumber} creado.`);

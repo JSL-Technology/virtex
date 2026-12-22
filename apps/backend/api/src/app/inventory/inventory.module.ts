@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { InventoryService } from './inventory.service';
 import { ProductsDataTransferProvider } from './products-data-transfer.provider';
 import { InventoryController } from './inventory.controller';
+import { ProductsPublicController } from './public-api/products.public.controller';
 import { StockController } from './stock.controller';
 import { StockQueriesService } from './stock-queries.service';
 import { InventoryAdjustmentsService } from './inventory-adjustments.service';
@@ -52,7 +53,7 @@ import { ProductsSearchSource } from './products-search.source';
     JournalEntriesModule,
   ],
   // The stock controller first: its literal paths must win over the catalogue's `inventory/:id`.
-  controllers: [StockController, InventoryController, ProductCategoriesController],
+  controllers: [StockController, InventoryController, ProductsPublicController, ProductCategoriesController],
   providers: [
     // Makes this module searchable without the search knowing it (contracts/search).
     ProductsSearchSource,ProductsDuplicatesSource, InventoryCopilotTools, 

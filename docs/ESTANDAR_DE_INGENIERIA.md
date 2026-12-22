@@ -106,6 +106,8 @@ empresas de clientes distintos, y su webhook las actualizaba a todas (PLAT-04): 
 | Un parámetro de ruta que es un id se valida como tal. | `verify:body-dto` |
 | Una acción sensible exige step-up, y la sesión revocada deja de servir de inmediato. | `verify:step-up-coverage`, `verify:session-revocation`, `verify:auth-contract` |
 | Un proceso programado no corre dos veces a la vez. | `verify:cron-exclusive` |
+| Una petición no espera sin límite una conexión que nadie va a soltar. Trabaja sobre la que ya tiene; una segunda solo mientras su propia transacción está abierta, y para eso queda siempre libre una cuarta parte del grupo (`shared/tenancy/connection-turns.ts`). Lo que no encuentra sitio a tiempo es un 503. | `tenant-job-pool.integration.spec.ts`, `verify:public-api` |
+| Un controlador de la API pública se llama `*.public.controller.ts`, lleva `@PublicApi` y vive bajo `/public`. Su contrato (`docs/api/public-api-v1.openapi.json`) sale del código con `npm run docs:public-api`, y dentro de una versión solo cambia de forma compatible. | `public-api-document.spec.ts`, `verify:public-api-compat` |
 | Cada controlador declara el módulo de plataforma al que pertenece (`@InModule`), y el servidor solo deja pasar a la empresa con un producto en servicio que corre sobre él (`ProductAccessGuard`). Una empresa que el plano de control no deja servir —suspendida, cerrada, en mudanza o en otra celda— recibe su motivo (`CompanyPlacementGuard`); solo las rutas de la persona lo eximen, con `@AllowUnavailableCompany(motivo)`. | `verify:product-scope`, `verify:control-plane-access` |
 
 ## 8. Interfaz
@@ -135,6 +137,7 @@ verdad contra PostgreSQL y recorren un caso completo:
 | `verify:rls-runtime` | El aislamiento rige a través de la aplicación. |
 | `verify:tenancy` | La pertenencia cruzada entre empresas funciona de extremo a extremo. |
 | `verify:auth-contract` | La superficie de autenticación se comporta como se especifica. |
+| `verify:public-api` | Un programa externo, con una clave de API y nada más, crea clientes y emite facturas, y cada respuesta cumple el contrato publicado. |
 | `verify:upgrade-path` | Una base existente llega al esquema de hoy. |
 | `verify:cited-paths` | Todo archivo que cita un documento vivo existe. Las auditorías y planes fechados son registro y no se tocan. |
 | `docs:product-status` | El estado del producto dominicano sale del código, y cada capacidad «Hecho» cita su código y su prueba. |

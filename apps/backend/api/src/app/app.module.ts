@@ -195,6 +195,9 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
         // it is cut off in a minute instead of holding the whole service hostage.
         extra: {
           max: Number(config.get<number>('DB_POOL_SIZE', 20)),
+          // Nobody waits for a connection for ever: past this the request is refused with a 503 and
+          // gives back what it holds, so that a pool that ran out recovers by itself.
+          connectionTimeoutMillis: Number(config.get<number>('DB_POOL_WAIT_MS', 30_000)),
           idle_in_transaction_session_timeout: Number(
             config.get<number>('DB_IDLE_IN_TRANSACTION_TIMEOUT_MS', 60_000),
           ),

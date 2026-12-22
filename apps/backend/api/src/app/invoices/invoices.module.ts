@@ -6,6 +6,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { InvoicesService } from './invoices.service';
 import { InvoicesController } from './invoices.controller';
+import { InvoicesPublicController } from './public-api/invoices.public.controller';
 import { InvoicePostingService } from './services/invoice-posting.service';
 import { InvoiceRejectionService } from './services/invoice-rejection.service';
 import { TenantWithholdingRegime } from '../localization/fiscal/entities/tenant-withholding-regime.entity';
@@ -63,7 +64,7 @@ import { InvoicesSearchSource } from './invoices-search.source';
     FiscalNumberingModule,
     SharedModule,
   ],
-  controllers: [InvoicesController],
+  controllers: [InvoicesController, InvoicesPublicController],
   providers: [
     // Makes this module searchable without the search knowing it (contracts/search).
     InvoicesSearchSource,InvoicesCopilotTools,

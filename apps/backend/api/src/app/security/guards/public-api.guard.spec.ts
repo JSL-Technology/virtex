@@ -1,5 +1,6 @@
 import { Controller, ExecutionContext, Get } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Public } from '../decorators/public.decorator';
 import { PublicApiRoute } from '../decorators/public-api.decorator';
 import { ApiKeyAuthenticator } from '../ports/api-key-authenticator.port';
 import { AuthenticatedUser } from '../principal';
@@ -20,6 +21,12 @@ class Routes {
   internal() {
     return null;
   }
+
+  @Get()
+  @Public()
+  anyone() {
+    return null;
+  }
 }
 
 const KEY = 'vtxk_whatever';
@@ -30,7 +37,7 @@ describe('PublicApiGuard', () => {
   const authenticate = jest.fn();
   const guard = new PublicApiGuard(new Reflector(), { authenticate } as ApiKeyAuthenticator);
 
-  const contextOf = (handler: 'open' | 'internal', request: Record<string, unknown>): ExecutionContext =>
+  const contextOf = (handler: 'open' | 'internal' | 'anyone', request: Record<string, unknown>): ExecutionContext =>
     ({
       getType: () => 'http',
       getHandler: () => Routes.prototype[handler],
@@ -68,6 +75,11 @@ describe('PublicApiGuard', () => {
   it('refuses a key on every other route, working or not, without looking it up', async () => {
     authenticate.mockResolvedValue(keyed);
     await expect(guard.canActivate(contextOf('internal', { headers: { authorization: `Bearer ${KEY}` } }))).rejects.toMatchObject({ status: 403 });
+    expect(authenticate).not.toHaveBeenCalled();
+  });
+
+  it('minds no key where anyone may enter: the contract is read with the same client that uses it', async () => {
+    await expect(guard.canActivate(contextOf('anyone', { headers: { authorization: `Bearer ${KEY}` } }))).resolves.toBe(true);
     expect(authenticate).not.toHaveBeenCalled();
   });
 

@@ -130,6 +130,8 @@ export enum PaymentMethod {
 @Index('IDX_invoices_org_issue_date', ['organizationId', 'issueDate'])
 // What was issued on paper during a contingency is found by its moment, not its calendar date (R-03).
 @Index('IDX_invoices_org_issued_at', ['organizationId', 'issuedAt'])
+@Index('IDX_invoices_org_created', ['organizationId', 'createdAt', 'id'])
+@Index('IDX_invoices_org_external_reference', ['organizationId', 'externalReference'], { where: '"external_reference" IS NOT NULL' })
 @Index('IDX_invoices_org_status', ['organizationId', 'status'])
 @Index('IDX_invoices_org_customer', ['organizationId', 'customerId'])
 // One fiscal number per tenant, enforced by the database rather than by hope. Re-provisioning a
@@ -549,6 +551,10 @@ export class Invoice {
 
   @Column({ type: 'text', nullable: true })
   notes?: string;
+
+  /** What another system calls this invoice — its order number — when one created it (audit R-16). */
+  @Column({ name: 'external_reference', type: 'varchar', length: 64, nullable: true })
+  externalReference?: string | null;
 
   /** Set on a credit/debit note: the invoice it modifies. */
   @Column({ name: 'original_invoice_id', type: 'uuid', nullable: true })

@@ -34,11 +34,14 @@ export interface TenantStore {
   actor?: TenantActor;
   /**
    * A background job (`runAsTenantJob`): ALL of its data access runs on its one pinned connection,
-   * `dataSource.query` and `dataSource.manager` included. A job that held one connection and asked
-   * the pool for a second deadlocked as soon as as many jobs ran as the pool has connections: each
-   * held a slot and waited for another that none would give back (audit 2026-12-14, P-03).
+   * `dataSource.query` and `dataSource.manager` included, inside its transactions too. A job that
+   * held one connection and asked the pool for a second deadlocked as soon as as many jobs ran as
+   * the pool has connections: each held a slot and waited for another that none would give back
+   * (audit 2026-12-14, P-03).
    */
   job?: true;
+  /** The request is over and its connection is on its way back to the pool: nothing new may use it. */
+  ended?: true;
 }
 
 /** The person and address the current request acts for, when there is a request. */

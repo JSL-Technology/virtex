@@ -52,6 +52,7 @@ export enum CustomerStatus {
   where: '"is_final_consumer"',
 })
 @Entity({ name: 'customers' })
+@Index('IDX_customers_org_created', ['organizationId', 'createdAt', 'id'])
 @Index('UQ_customers_org_email', ['organizationId', 'email'], { unique: true })
 @Index('UQ_customers_org_tax_id', ['organizationId', 'taxId'], {
   unique: true,

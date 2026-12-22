@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ForbiddenError, UnauthorizedError } from '../../i18n/localized.exception';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { isPublicApiRoute } from '../decorators/public-api.decorator';
 import { API_KEY_PREFIX, ApiKeyAuthenticator } from '../ports/api-key-authenticator.port';
 import type { AuthenticatedUser } from '../principal';
@@ -32,7 +33,9 @@ export class PublicApiGuard implements CanActivate {
 
     if (!isPublicApiRoute(this.reflector, context)) {
       // Said plainly rather than answered 401: the key may be good, and rotating it would not help.
-      if (token) throw new ForbiddenError('integrations.route_not_public');
+      // A route anyone may call (the contract itself, a health check) minds no credential.
+      const open = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]);
+      if (token && !open) throw new ForbiddenError('integrations.route_not_public');
       return true;
     }
 

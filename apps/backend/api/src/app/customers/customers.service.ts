@@ -14,6 +14,7 @@ import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
+import { CursorQueryDto, cursorPage } from '../common/public-api/cursor-page';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
 
@@ -216,6 +217,14 @@ export class CustomersService {
     }
 
     return query.getMany();
+  }
+
+  /** The same customers a page at a time, for a program that walks them all (`GET /public/customers`). */
+  page(organizationId: string, query: CursorQueryDto & { search?: string }) {
+    const found = this.customerRepository.createQueryBuilder('customer').where('customer.organizationId = :organizationId', { organizationId });
+    const term = likeTerm(query.search);
+    if (term) found.andWhere('(customer.companyName ILIKE :term OR customer.taxId ILIKE :term OR customer.email ILIKE :term)', { term });
+    return cursorPage(found, query);
   }
 
   /**

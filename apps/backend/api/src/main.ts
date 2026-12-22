@@ -23,6 +23,7 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
+import { PublicApiContract } from './app/integrations/public-api/openapi.controller';
 import { caseInsensitiveRoutePaths } from './app/shared/http/case-insensitive-paths';
 
 /**
@@ -251,6 +252,9 @@ async function bootstrap() {
   const apiPrefix = configService.get<string>('API_PREFIX', 'api/v1');
   // OAuth discovery (RFC 8414, RFC 9728) lives at the origin's root, where MCP agents look for it.
   app.setGlobalPrefix(apiPrefix, { exclude: [{ path: '.well-known/{*rest}', method: RequestMethod.GET }] });
+
+  // The public API's contract, for integrators, in every environment (ADR-0017).
+  app.get(PublicApiContract).serve(app);
 
   // Same allow-list as everything else that is "development only". `NODE_ENV !== 'production'`
   // published the whole API surface — every route, DTO and example — to any value that was not

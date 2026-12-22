@@ -6,6 +6,8 @@ import { ApiKey } from './api-keys/api-key.entity';
 import { ApiKeyExpiryNotifier } from './api-keys/api-key-expiry.notifier';
 import { ApiKeysController } from './api-keys/api-keys.controller';
 import { ApiKeysService } from './api-keys/api-keys.service';
+import { MePublicController } from './public-api/me.public.controller';
+import { OpenApiController, PublicApiContract } from './public-api/openapi.controller';
 
 /**
  * How programs outside the product work with a company's data (ADR-0017): the keys they come in
@@ -21,8 +23,8 @@ import { ApiKeysService } from './api-keys/api-keys.service';
     // Who a key acts as, resolved the way a session is.
     AuthModule,
   ],
-  controllers: [ApiKeysController],
-  providers: [ApiKeysService, { provide: ApiKeyAuthenticator, useExisting: ApiKeysService }, ApiKeyExpiryNotifier],
+  controllers: [ApiKeysController, MePublicController, OpenApiController],
+  providers: [ApiKeysService, { provide: ApiKeyAuthenticator, useExisting: ApiKeysService }, ApiKeyExpiryNotifier, PublicApiContract],
   exports: [ApiKeyAuthenticator],
 })
 export class IntegrationsModule {}

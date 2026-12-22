@@ -6,7 +6,8 @@ import { DataSource, QueryRunner } from 'typeorm';
 import { Observable, defer, from, switchMap } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { AuthenticatedRequest } from '@virtex/shared/util-auth';
-import { runInTenantContext } from './tenant-context';
+import { BUSY_RETRY_AFTER_SECONDS, ConnectionTurns, turnsFor } from './connection-turns';
+import { TenantStore, runInTenantContext } from './tenant-context';
 import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
 
 /**
@@ -23,7 +24,8 @@ import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
  * including time spent on work that is not database work. For an ERP, where nearly every request is
  * database-bound anyway, that is a fair trade for an isolation guarantee the application cannot
  * forget to apply. The pool size becomes the concurrency limit, which is a knob rather than a
- * surprise.
+ * surprise: requests take turns for three quarters of it (`ConnectionTurns`), and the rest is there
+ * for the second connection some of them need, without which the pool would lock up.
  *
  * ## Why RESET matters as much as SET
  *
@@ -43,6 +45,13 @@ import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
  */
 const keyOf = (user: unknown): string | null => (user as { apiKey?: { id: string } } | undefined)?.apiKey?.id ?? null;
 
+/** The connection a request holds, and what gives up its turn to hold one. */
+interface Pinned {
+  runner: QueryRunner;
+  turnOver: () => void;
+  store?: TenantStore;
+}
+
 /** How long a transaction left open by late work may run before it is rolled back. */
 const TRANSACTION_GRACE_MS = 5_000;
 
@@ -50,10 +59,15 @@ const TRANSACTION_GRACE_MS = 5_000;
 export class TenantConnectionInterceptor implements NestInterceptor {
   private readonly logger = new Logger(TenantConnectionInterceptor.name);
 
+  private readonly turns: ConnectionTurns;
+
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly reflector: Reflector,
-  ) {}
+  ) {
+    const pool = (dataSource.options as { extra?: { max?: number; connectionTimeoutMillis?: number } } | undefined)?.extra;
+    this.turns = new ConnectionTurns(turnsFor(pool?.max ?? 10), pool?.connectionTimeoutMillis || 30_000);
+  }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (context.getType() !== 'http') return next.handle();
@@ -77,22 +91,25 @@ export class TenantConnectionInterceptor implements NestInterceptor {
     }
 
     return defer(() => {
-      const queryRunner = this.dataSource.createQueryRunner();
+      let pinned: Pinned | undefined;
+      let over = false;
+      const giveBack = (held: Pinned) => {
+        if (held.store) held.store.ended = true;
+        void this.returnToPool(held.runner, organizationId).finally(held.turnOver);
+      };
 
       return from(
-        queryRunner.connect().then(async () => {
-          // `set_config` rather than `SET`, because SET takes no parameters and building the
-          // statement by hand would put a caller-influenced value into SQL text.
-          await queryRunner.query(`SELECT set_config('app.current_organization', $1, false)`, [
-            organizationId,
-          ]);
-          return queryRunner;
+        this.pin(organizationId, context).then((held) => {
+          // Whoever asked left while it was being prepared: nobody else would give it back.
+          if (over) giveBack(held);
+          else pinned = held;
+          return held;
         }),
       ).pipe(
-        switchMap((runner) => {
-          const store = {
+        switchMap((held) => {
+          const store: TenantStore = {
             organizationId,
-            manager: this.dataSource.createEntityManager(runner),
+            manager: this.dataSource.createEntityManager(held.runner),
             // Read by the financial audit subscriber: the trail of every document written during
             // this request names its author and address (audit 2026-10-31, AUD-01 — 71 of 71
             // invoice audit rows had no author).
@@ -102,6 +119,7 @@ export class TenantConnectionInterceptor implements NestInterceptor {
               apiKeyId: keyOf(request.user),
             },
           };
+          held.store = store;
 
           // El contexto se abre alrededor de la SUSCRIPCIÓN, no de la construcción.
           //
@@ -121,14 +139,35 @@ export class TenantConnectionInterceptor implements NestInterceptor {
           // cierre anual y una transferencia de tesorería.
           return new Observable<unknown>((subscriber) =>
             runInTenantContext(store, () => next.handle().subscribe(subscriber)),
-          ).pipe(
-            finalize(() => {
-              void this.returnToPool(runner, organizationId);
-            }),
           );
+        }),
+        finalize(() => {
+          over = true;
+          if (pinned) giveBack(pinned);
         }),
       );
     });
+  }
+
+  /** A connection of this request's own, in its turn, with the tenant stamped on it. */
+  private async pin(organizationId: string, context: ExecutionContext): Promise<Pinned> {
+    const turnOver = await this.turns.take().catch((error: unknown) => {
+      this.logger.warn({ event: 'database_busy', organizationId }, 'No connection came free in time; the request is refused.');
+      context.switchToHttp().getResponse<{ header?: (name: string, value: string) => void }>()?.header?.('Retry-After', String(BUSY_RETRY_AFTER_SECONDS));
+      throw error;
+    });
+    const runner = this.dataSource.createQueryRunner();
+    try {
+      await runner.connect();
+      // `set_config` rather than `SET`, because SET takes no parameters and building the
+      // statement by hand would put a caller-influenced value into SQL text.
+      await runner.query(`SELECT set_config('app.current_organization', $1, false)`, [organizationId]);
+      return { runner, turnOver };
+    } catch (error) {
+      await runner.release().catch(() => undefined);
+      turnOver();
+      throw error;
+    }
   }
 
   /**

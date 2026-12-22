@@ -244,6 +244,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:cron-exclusive
 
+      # What integrators build on is not changed under them: the committed contract of the public API
+      # is compared with the one on `main`, and an operation or field taken away, a new requirement or
+      # a stricter limit fails here. The API suite holds that contract to the code.
+      - name: the public API breaks no integration
+        if: ${{ !cancelled() }}
+        run: npm run verify:public-api-compat
+
       # The signing trust store is built from the authority's signed Trusted List: an unsigned,
       # altered, stale or wrongly-signed list is refused (tools/trust/build-ca-bundle.mjs, N-05).
       - name: npm run verify:trust-store
@@ -594,6 +601,21 @@ jobs:
       - name: npm run verify:invoicing
         if: ${{ !cancelled() }}
         run: npm run verify:invoicing
+
+      # The public API as an integrator meets it: over HTTP, with an API key and nothing else, every
+      # answer held to the published contract — refusals included. Creates customers and issues
+      # invoices, walks the lists, and sends more requests at once than the pool has connections,
+      # which once stopped the API for every company. Again as `virtex_app`: every write meets
+      # row-level security.
+      - name: npm run verify:public-api
+        if: ${{ !cancelled() }}
+        run: npm run verify:public-api
+      - name: npm run verify:public-api (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:public-api
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
 
       # Proves a new company can keep, reorganise and close its books: the chart is valid from the
       # start of the open fiscal year (not from the signup date), merging an account moves its

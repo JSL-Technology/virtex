@@ -14,6 +14,7 @@ import { ProductImagesService } from './product-images.service';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
 import { ProductCategoriesService } from './product-categories.service';
 import { likeTerm } from '../common/database/search-term';
+import { CursorQueryDto, cursorPage } from '../common/public-api/cursor-page';
 import { marketExcise } from '../markets';
 
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
@@ -225,6 +226,14 @@ export class InventoryService implements GoodsReceiptPort {
     }
 
     return query.getMany();
+  }
+
+  /** The catalogue a page at a time, for a program that walks it whole (`GET /public/products`). */
+  page(organizationId: string, query: CursorQueryDto & { search?: string }) {
+    const found = this.productRepository.createQueryBuilder('product').where('product.organizationId = :organizationId', { organizationId });
+    const term = likeTerm(query.search);
+    if (term) found.andWhere('(product.name ILIKE :term OR product.sku ILIKE :term OR product.barcode ILIKE :term)', { term });
+    return cursorPage(found, query);
   }
 
   async findOne(id: string, organizationId: string): Promise<Product> {
