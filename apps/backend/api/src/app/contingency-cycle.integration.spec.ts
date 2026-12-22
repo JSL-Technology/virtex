@@ -23,6 +23,8 @@ import { PosSale } from './pos/entities/pos-sale.entity';
 import { PosShift } from './pos/entities/pos-shift.entity';
 import { PosIssuedFiscalNumbers } from './pos/issued-fiscal-numbers.source';
 import { PosOfflineNumbersService } from './pos/pos-offline-numbers.service';
+import { PosOfflinePolicyService } from './pos/pos-offline-policy.service';
+import { OfflineSigningKitService } from './einvoicing/services/offline-signing-kit.service';
 import { PosReturnsService } from './pos/pos-returns.service';
 import { PosService } from './pos/pos.service';
 
@@ -100,7 +102,8 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
     const ledger = { post: async () => undefined, postReturn: async () => undefined, reverse: async () => undefined } as never;
     // The catalogue holds a service: no shelf to take it from.
     const stock = {} as never;
-    offline = new PosOfflineNumbersService(ds, numbering, contingencies);
+    const kits = new OfflineSigningKitService(regimes as never, signing);
+    offline = new PosOfflineNumbersService(ds, numbering, contingencies, new PosOfflinePolicyService(ds, numbering, kits, {} as never), kits, ranges);
     till = new PosService(
       ds.getRepository(PosShift),
       ds.getRepository(PosSale),
@@ -195,7 +198,7 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
 
   it('declares it, sells on paper, hands over what was rung offline and replaces it all within thirty days', async () => {
     // Online, the till keeps the comprobantes it will need offline.
-    const { numbers } = await offline.reserve(organizationId, cashier.id, TILL, 3);
+    const { numbers } = await offline.reserve(organizationId, cashier.id, { terminalId: TILL, count: 3 });
     expect(numbers.map((number) => number.fiscalNumber)).toEqual(['B0200000001', 'B0200000002', 'B0200000003']);
 
     // A customer buys while everything works.

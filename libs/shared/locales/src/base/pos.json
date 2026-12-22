@@ -489,10 +489,70 @@
     "es": "El comprobante {{fiscalNumber}} ya lo usó otra venta.",
     "pt": "O comprovante {{fiscalNumber}} já foi usado por outra venda."
   },
+  "pos.offline_number_voided": {
+    "es": "El comprobante {{fiscalNumber}} ya se declaró anulado porque la caja que lo tenía se dio por perdida: revisa esa venta con tu contador.",
+    "en": "Receipt {{fiscalNumber}} was already declared void because the till that held it was given up for lost: review that sale with your accountant.",
+    "pt": "O comprovante {{fiscalNumber}} já foi declarado anulado porque o caixa que o tinha foi dado como perdido: revise essa venda com seu contador."
+  },
   "pos.offline_numbers_unavailable": {
     "en": "There are no pre-printed receipts in force to reserve for this till. Register a range of consumer receipts (series B) to sell offline.",
     "es": "No hay comprobantes preimpresos vigentes para reservar a esta caja. Registra un rango de comprobantes de consumo (serie B) para poder vender sin conexión.",
     "pt": "Não há comprovantes pré-impressos vigentes para reservar a este caixa. Registre uma faixa de comprovantes de consumo (série B) para vender sem conexão."
+  },
+  "pos.offline_signing.not_enabled": {
+    "es": "Tu empresa no permite que las cajas emitan comprobantes electrónicos sin conexión. Se activa en Ajustes › Comprobantes fiscales.",
+    "en": "Your company does not let tills issue electronic documents without a connection. It is turned on in Settings › Fiscal documents.",
+    "pt": "Sua empresa não permite que os caixas emitam documentos eletrônicos sem conexão. Isso é ativado em Ajustes › Comprovantes fiscais."
+  },
+  "pos.offline_signing.not_in_market": {
+    "es": "La autoridad fiscal de tu país ({{authority}}) no tiene comprobantes que una caja pueda firmar sin conexión.",
+    "en": "Your country's tax authority ({{authority}}) has no documents a till can sign without a connection.",
+    "pt": "A autoridade fiscal do seu país ({{authority}}) não tem documentos que um caixa possa assinar sem conexão."
+  },
+  "pos.offline_signing.company_data_refused": {
+    "es": "Con los datos actuales de tu empresa, las cajas emitirían comprobantes que {{authority}} rechazaría: {{issues}}. Corrige lo indicado e inténtalo otra vez.",
+    "en": "With your company's current details, tills would issue documents {{authority}} would reject: {{issues}}. Correct what is listed and try again.",
+    "pt": "Com os dados atuais da sua empresa, os caixas emitiriam documentos que {{authority}} rejeitaria: {{issues}}. Corrija o indicado e tente de novo."
+  },
+  "pos.offline_signing.certificate_not_usable": {
+    "es": "El certificado de firma de tu empresa no sirve para firmar en la caja: la clave no es RSA o no corresponde al certificado. Carga otro en Ajustes › Comprobantes fiscales.",
+    "en": "Your company's signing certificate cannot be used to sign at the till: its key is not RSA or does not belong to the certificate. Upload another in Settings › Fiscal documents.",
+    "pt": "O certificado de assinatura da sua empresa não serve para assinar no caixa: a chave não é RSA ou não corresponde ao certificado. Carregue outro em Ajustes › Comprovantes fiscais."
+  },
+  "pos.offline_signing.device_key_invalid": {
+    "es": "La clave de este equipo no es válida para recibir la firma de la empresa. Actualiza la página y solicita la autorización otra vez.",
+    "en": "This device's key is not valid for receiving the company's signature. Refresh the page and ask for authorisation again.",
+    "pt": "A chave deste equipamento não é válida para receber a assinatura da empresa. Atualize a página e solicite a autorização de novo."
+  },
+  "pos.offline_signing.device_not_found": {
+    "es": "Ese equipo ya no está en la lista. Actualiza la página.",
+    "en": "That device is no longer on the list. Refresh the page.",
+    "pt": "Esse equipamento não está mais na lista. Atualize a página."
+  },
+  "pos.offline_signing.device_changed": {
+    "es": "El equipo que pidió la autorización cambió desde que abriste esta página. Actualízala y compara el código otra vez.",
+    "en": "The device asking for authorisation changed since you opened this page. Refresh it and compare the code again.",
+    "pt": "O equipamento que pediu a autorização mudou desde que você abriu esta página. Atualize-a e compare o código de novo."
+  },
+  "pos.offline_signing.device_revoked": {
+    "es": "Este equipo perdió su autorización para emitir sin conexión. Solicita una nueva desde los ajustes de la caja.",
+    "en": "This device lost its authorisation to issue without a connection. Ask for a new one from the till's settings.",
+    "pt": "Este equipamento perdeu a autorização para emitir sem conexão. Solicite uma nova nas configurações do caixa."
+  },
+  "pos.offline_signing.device_of_another_terminal": {
+    "es": "Este equipo ya está registrado para la caja {{terminal}}. Usa ese nombre de caja o solicita una autorización nueva para este.",
+    "en": "This device is already registered for till {{terminal}}. Use that till name, or ask for a new authorisation for this one.",
+    "pt": "Este equipamento já está registrado para o caixa {{terminal}}. Use esse nome de caixa ou solicite uma nova autorização para este."
+  },
+  "pos.offline_signing.device_not_authorized": {
+    "es": "Este equipo no está autorizado a emitir comprobantes electrónicos sin conexión.",
+    "en": "This device is not authorised to issue electronic documents without a connection.",
+    "pt": "Este equipamento não está autorizado a emitir documentos eletrônicos sem conexão."
+  },
+  "pos.offline_signing.device_may_still_sign": {
+    "es": "Ese equipo todavía puede emitir con los comprobantes que tiene: revócalo y espera a que termine su autorización sin conexión.",
+    "en": "That device can still issue with the numbers it holds: revoke it and wait for its offline authorisation to end.",
+    "pt": "Esse equipamento ainda pode emitir com os números que tem: revogue-o e espere que termine sua autorização sem conexão."
   },
   "pos.offline_sale.contingency_not_declared": {
     "es": "Sin conexión y sin contingencia declarada no se puede cobrar: el comprobante en papel no tendría validez. Registra la referencia de la contingencia para seguir vendiendo.",

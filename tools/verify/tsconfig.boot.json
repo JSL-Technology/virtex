@@ -6,7 +6,8 @@
       "@virtex/shared/util-auth": ["libs/shared/util-auth/src/index.ts"],
       "@virtex/shared/types": ["libs/shared/types/src/index.ts"],
       "@virtex/shared/money": ["libs/shared/money/src/index.ts"],
-      "@virtex/shared/ecf": ["libs/shared/ecf/src/index.ts"]
+      "@virtex/shared/ecf": ["libs/shared/ecf/src/index.ts"],
+      "@virtex/shared/offline-signing": ["libs/shared/offline-signing/src/index.ts"]
     }
   }
 }

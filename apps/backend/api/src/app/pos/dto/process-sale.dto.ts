@@ -142,9 +142,18 @@ export class ReserveOfflineNumbersDto {
   @MaxLength(120, { message: 'validation.constraints.max_length|{"max":120}' })
   terminalId: string;
 
-  /** How many it should hold, those it holds already included. */
+  /**
+   * How many pre-printed ones it should hold, those it holds already included: what a till from
+   * before the company's policy existed sends. Absent, the policy says how many of each type.
+   */
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 0 })
   @Min(1, { message: 'validation.constraints.min|{"min":1}' })
   @Max(200, { message: 'validation.constraints.max|{"max":200}' })
-  count: number;
+  count?: number;
+
+  /** The terminal's device, when the company authorised it to sign: its electronic numbers too. */
+  @IsOptional()
+  @IsUUID('all', { message: 'validation.constraints.is_uuid' })
+  deviceId?: string;
 }

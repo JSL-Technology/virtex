@@ -368,6 +368,18 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
       expect(voidable?.stretches[2]).toMatchObject({ documentType: 'E31', firstNumber: 'E310000000007', lastNumber: 'E310000000100', validUntil: '2027-12-31' });
     });
 
+    // A number given back, used and given back again kept its «used» mark from the first time: no
+    // document took it, and it was missing from the list of those that could be declared void.
+    it('counts a number given back again after it was reused', async () => {
+      const { number: taken } = await draw();
+      await giveBack(taken);
+      expect((await draw()).number).toBe(taken);
+      await giveBack(taken);
+
+      expect((await unused.voidable(organizationId))?.stretches[0]).toMatchObject({ from: taken, origin: 'RELEASED' });
+      expect((await draw()).number).toBe(taken);
+    });
+
     it('declares the ones a superseded range kept, without touching the range in force', async () => {
       await supersede();
 

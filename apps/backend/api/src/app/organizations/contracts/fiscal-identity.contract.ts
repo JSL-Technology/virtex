@@ -47,6 +47,32 @@ export async function organizationFiscalIdentity(
   };
 }
 
+/** What the company's own fiscal documents state of it: the issuer's block, in any market. */
+export interface OrganizationIssuerParticulars {
+  taxId?: string | null;
+  legalName: string;
+  commercialName?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+  fiscalProfile?: Readonly<Record<string, string>> | null;
+  timezone?: string | null;
+}
+
+/** The company as its documents present it, read inside the caller's transaction. */
+export async function organizationIssuerParticulars(
+  manager: EntityManager,
+  organizationId: string,
+): Promise<OrganizationIssuerParticulars | null> {
+  return manager.findOne(Organization, {
+    where: { id: organizationId },
+    select: ['id', 'taxId', 'legalName', 'commercialName', 'address', 'city', 'state', 'phone', 'email', 'website', 'fiscalProfile', 'timezone'],
+  });
+}
+
 /**
  * What an issued document declares to its authority (`fiscal_attributes`), frozen on it: what was
  * stated for it, else what the document it modifies declared, else the company's own answer

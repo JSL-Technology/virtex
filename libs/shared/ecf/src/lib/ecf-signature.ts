@@ -27,12 +27,16 @@ function base64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/** The text's bytes in a buffer of their own, which is what WebCrypto takes. */
+function utf8(text: string): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(new TextEncoder().encode(text));
+}
+
 /**
  * Signs a document {@link serializeXml} wrote, appending `<Signature>` as the last child of its root.
  */
 export async function signEcfXml(xml: string, key: EcfSigningKey): Promise<string> {
-  const encoder = new TextEncoder();
-  const digest = base64(await key.digest(encoder.encode(canonicalXml(xml))));
+  const digest = base64(await key.digest(utf8(canonicalXml(xml))));
   const signedInfo = (open: string) =>
     `${open}<CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/>` +
     '<SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/>' +
@@ -42,7 +46,7 @@ export async function signEcfXml(xml: string, key: EcfSigningKey): Promise<strin
   // Canonicalised alone, SignedInfo states the namespace it inherits from Signature, and its empty
   // elements are written as pairs of tags.
   const canonical = signedInfo(`<SignedInfo xmlns="${DSIG}">`).replace(/<(\w+)( [^<>]*)\/>/g, '<$1$2></$1>');
-  const value = base64(await key.sign(encoder.encode(canonical)));
+  const value = base64(await key.sign(utf8(canonical)));
   const signature =
     `<Signature xmlns="${DSIG}">${signedInfo('<SignedInfo>')}<SignatureValue>${value}</SignatureValue>` +
     `<KeyInfo><X509Data><X509Certificate>${key.certificate}</X509Certificate></X509Data></KeyInfo></Signature>`;

@@ -127,7 +127,7 @@ export class FiscalRangeService {
     manager: EntityManager,
     criteria: FiscalRangeCriteria & { today: string; withSecret?: boolean },
   ): Promise<DrawnFiscalNumber> {
-    const { organizationId, countryCode, documentType, today } = criteria;
+    const { countryCode, documentType, today } = criteria;
     const range = await this.lockActive(manager, criteria);
 
     if (!range) {
@@ -141,18 +141,8 @@ export class FiscalRangeService {
 
     // A number the authority rejected without spending it, given back when its document was
     // annulled, goes first: the range then has no gap to explain (audit 2026-12-12, N-02).
-    const reusable = await this.takeReusable(manager, range, current, today);
-    if (reusable !== null) {
-      return {
-        number: reusable,
-        series: range.series,
-        documentType: range.documentType,
-        validUntil: range.validUntil ?? null,
-        authorizationCode: range.authorizationCode ?? null,
-        secret: criteria.withSecret ? await this.secretOf(range) : null,
-        secretKind: range.secretKind ?? null,
-      };
-    }
+    const [reusable] = await this.takeReusable(manager, range, current, today, 1);
+    if (reusable !== undefined) return this.drawnFrom(range, reusable, criteria.withSecret ? await this.secretOf(range) : null);
 
     if (current >= end) {
       throw new BadRequestError('einvoicing.authorized_range_type_type_exhausted_range', {
@@ -170,34 +160,69 @@ export class FiscalRangeService {
     }
 
     const next = current + 1;
-    range.currentSequence = next;
-    await manager.save(range);
+    await this.advanceTo(manager, range, next);
+    return this.drawnFrom(range, next, criteria.withSecret ? await this.secretOf(range) : null);
+  }
 
+  /**
+   * Up to `count` numbers of a type at once, for something that keeps them to use later (a till's
+   * reserve). Fewer, or none, when the range has fewer left, is absent or has lapsed: whoever asks
+   * for a reserve is told what there is, where one document asking for one number is refused.
+   *
+   * The range is locked once and advanced once: a hundred draws of one held its lock, and every
+   * document of the company with it, for a hundred round trips.
+   */
+  async drawUpTo(
+    manager: EntityManager,
+    criteria: FiscalRangeCriteria & { today: string },
+    count: number,
+  ): Promise<DrawnFiscalNumber[]> {
+    if (!Number.isSafeInteger(count) || count <= 0) return [];
+    const range = await this.lockActive(manager, criteria);
+    if (!range || (range.validUntil && range.validUntil < criteria.today)) return [];
+    const { current, end } = this.cursorOf(range);
+    const numbers = await this.takeReusable(manager, range, current, criteria.today, count);
+    const fresh = Math.min(count - numbers.length, end - current);
+    if (fresh > 0) {
+      await this.advanceTo(manager, range, current + fresh);
+      for (let offset = 1; offset <= fresh; offset++) numbers.push(current + offset);
+    }
+    return numbers.map((number) => this.drawnFrom(range, number, null));
+  }
+
+  /** Move the locked range's cursor to the last number it handed out. */
+  private async advanceTo(manager: EntityManager, range: FiscalDocumentRange, last: number): Promise<void> {
+    range.currentSequence = last;
+    await manager.save(range);
+    const left = this.cursorOf(range).end - last;
     // Loud on purpose, and only near the end: a range that runs out mid-morning stops the tenant
     // invoicing until an authority grants another, which in several of these markets takes days.
-    if (end - next <= LOW_WATERMARK_ABSOLUTE) {
+    if (left <= LOW_WATERMARK_ABSOLUTE) {
       this.logger.warn(
-        `Rango fiscal ${countryCode}/${documentType} de la organización ${organizationId}: ` +
-          `quedan ${end - next} números.`,
+        `Rango fiscal ${range.countryCode}/${range.documentType} de la organización ${range.organizationId}: quedan ${left} números.`,
       );
     }
+  }
 
+  private drawnFrom(range: FiscalDocumentRange, number: number, secret: string | null): DrawnFiscalNumber {
     return {
-      number: next,
+      number,
       series: range.series,
       documentType: range.documentType,
       validUntil: range.validUntil ?? null,
       authorizationCode: range.authorizationCode ?? null,
-      secret: criteria.withSecret ? await this.secretOf(range) : null,
+      secret,
       secretKind: range.secretKind ?? null,
     };
   }
 
   /**
-   * Give back a number the authority rejected without consuming it (`secuenciaUtilizada = false`),
-   * for `drawNext` to hand out again before advancing its range. Only a number the range already
-   * issued, of its type and series, and not past its expiry; a number already free is left alone.
-   * Call inside the transaction that annuls the document that carried it.
+   * Give back a number no document carries: the authority rejected it without consuming it
+   * (`secuenciaUtilizada = false`), or a till gave it up. `drawNext` hands it out again before
+   * advancing its range, unless it is `voidOnly`: then it may only be declared void. Only a number
+   * the range already issued, of its type and series; one already free is left alone, and one given
+   * back before and issued again since is free once more. Call inside the transaction that annuls
+   * the document that carried it.
    */
   async releaseUnspent(
     manager: EntityManager,
@@ -210,45 +235,76 @@ export class FiscalRangeService {
       fiscalNumber: string;
       validUntil: string | null;
       submissionId: string | null;
+      voidOnly?: boolean;
     },
   ): Promise<void> {
     const sequence = Number(released.sequence);
     if (!Number.isSafeInteger(sequence) || sequence <= 0) {
       throw new InternalServerError('einvoicing.reusable_number_invalid', { fiscalNumber: released.fiscalNumber });
     }
-    await manager
-      .createQueryBuilder()
-      .insert()
-      .into(FiscalReusableNumber)
-      .values({
-        organizationId: released.organizationId,
-        countryCode: released.countryCode.toUpperCase(),
-        documentType: released.documentType,
-        series: released.series ?? '',
-        sequence: String(sequence),
-        fiscalNumber: released.fiscalNumber,
-        validUntil: released.validUntil,
-        releasedFromSubmissionId: released.submissionId,
-      })
-      .orIgnore()
-      .execute();
+    // A number that was reused keeps its row, with when: given back a second time it was ignored as
+    // already there, and stayed in nobody's hands — a gap in the sequence nothing could explain.
+    await manager.query(
+      `INSERT INTO "fiscal_reusable_numbers" AS n
+         ("organization_id", "country_code", "document_type", "series", "sequence", "fiscal_number",
+          "valid_until", "released_from_submission_id", "void_only")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT ("organization_id", "fiscal_number") DO UPDATE
+          SET "reused_at" = NULL, "released_at" = now(), "valid_until" = EXCLUDED."valid_until",
+              "released_from_submission_id" = EXCLUDED."released_from_submission_id", "void_only" = EXCLUDED."void_only"
+        WHERE n."reused_at" IS NOT NULL`,
+      [
+        released.organizationId,
+        released.countryCode.toUpperCase(),
+        released.documentType,
+        released.series ?? '',
+        String(sequence),
+        released.fiscalNumber,
+        released.validUntil,
+        released.submissionId,
+        released.voidOnly ?? false,
+      ],
+    );
   }
 
-  /** The lowest free reusable number of the locked range, marked taken; null when there is none. */
-  private async takeReusable(manager: EntityManager, range: FiscalDocumentRange, current: number, today: string): Promise<number | null> {
+  /**
+   * Take back a number given up as {@link releaseUnspent} did, because the document that carries it
+   * appeared after all. False when it is no longer free: another document took it, or it was
+   * declared void.
+   */
+  async reclaim(manager: EntityManager, organizationId: string, fiscalNumber: string): Promise<boolean> {
+    const taken = await manager
+      .createQueryBuilder()
+      .delete()
+      .from(FiscalReusableNumber)
+      .where('"organization_id" = :organizationId AND "fiscal_number" = :fiscalNumber', { organizationId, fiscalNumber })
+      .andWhere('"reused_at" IS NULL AND "voided_at" IS NULL')
+      .execute();
+    return (taken.affected ?? 0) > 0;
+  }
+
+  /** The lowest free reusable numbers of the locked range, up to `limit`, marked taken. */
+  private async takeReusable(
+    manager: EntityManager,
+    range: FiscalDocumentRange,
+    current: number,
+    today: string,
+    limit: number,
+  ): Promise<number[]> {
     const rows: Array<{ id: string; sequence: string }> = await manager.query(
       `SELECT "id", "sequence" FROM "fiscal_reusable_numbers"
         WHERE "organization_id" = $1 AND "country_code" = $2 AND "document_type" = $3 AND "series" = $4
-          AND "reused_at" IS NULL AND "voided_at" IS NULL AND "sequence" BETWEEN $5 AND $6
+          AND "reused_at" IS NULL AND "voided_at" IS NULL AND NOT "void_only" AND "sequence" BETWEEN $5 AND $6
           AND ("valid_until" IS NULL OR "valid_until" >= $7)
         ORDER BY "sequence" ASC
-        LIMIT 1
+        LIMIT $8
         FOR UPDATE SKIP LOCKED`,
-      [range.organizationId, range.countryCode, range.documentType, range.series ?? '', String(range.startsAt), String(current), today],
+      [range.organizationId, range.countryCode, range.documentType, range.series ?? '', String(range.startsAt), String(current), today, limit],
     );
-    if (!rows[0]) return null;
-    await manager.query(`UPDATE "fiscal_reusable_numbers" SET "reused_at" = now() WHERE "id" = $1`, [rows[0].id]);
-    return Number(rows[0].sequence);
+    if (rows.length > 0) {
+      await manager.query(`UPDATE "fiscal_reusable_numbers" SET "reused_at" = now() WHERE "id" = ANY($1::uuid[])`, [rows.map((row) => row.id)]);
+    }
+    return rows.map((row) => Number(row.sequence));
   }
 
   /**

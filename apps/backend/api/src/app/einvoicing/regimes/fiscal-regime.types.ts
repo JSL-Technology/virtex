@@ -6,6 +6,7 @@ import { citedAuthorityMessages } from '../../markets';
 import { Invoice, PaymentMethod } from '../../invoices/entities/invoice.entity';
 import { LoadedCertificate } from '../services/certificate-vault.service';
 import type { NumberRangeVoidsPort, ReceivedAnswersPort } from './fiscal-document-events.port';
+import type { OfflineIssuingPort } from './offline-issuing.port';
 
 /**
  * One country's electronic invoicing regime, from the document to the authority's verdict.
@@ -295,6 +296,12 @@ export interface FiscalRegimeAdapter {
    */
   readonly rangeVoids?: NumberRangeVoidsPort;
   readonly receivedAnswers?: ReceivedAnswersPort;
+
+  /**
+   * Issuing documents at a till that cannot reach the server, where the authority allows it and the
+   * seal needs nobody else (R-05). Absent, a till without the server hands pre-printed documents.
+   */
+  readonly offlineIssuing?: OfflineIssuingPort;
 
   /**
    * Whether a document a SUPPLIER issued to the company is valid before the authority. Optional: a

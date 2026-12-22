@@ -7,7 +7,8 @@ import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedCo
  * The DGII lets such a number be used again; leaving it unissued would open a gap in the range that
  * the taxpayer must then explain or annul. `FiscalRangeService.drawNext` hands out a free number
  * from here before it advances the range, under `FOR UPDATE SKIP LOCKED`, so two issuances never
- * take the same one. One the company will not use is declared void instead (QA-15).
+ * take the same one. One the company will not use is declared void instead (QA-15), as is one a lost
+ * till may have used (`voidOnly`).
  */
 @Entity({ name: 'fiscal_reusable_numbers' })
 @Index('UQ_fiscal_reusable_numbers_number', ['organizationId', 'fiscalNumber'], { unique: true })
@@ -62,4 +63,16 @@ export class FiscalReusableNumber {
     comment: 'When the company closed the number to declare it void to its authority; it is never handed out from then on.',
   })
   voidedAt: Date | null;
+
+  /**
+   * It may be on a document nobody has received (a till given up for lost, R-05): the company may
+   * declare it void, and no document ever takes it.
+   */
+  @Column({
+    name: 'void_only',
+    type: 'boolean',
+    default: false,
+    comment: 'The number may be on a document nobody has received (a lost till): it may be declared void, never issued.',
+  })
+  voidOnly: boolean;
 }

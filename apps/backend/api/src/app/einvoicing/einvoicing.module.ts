@@ -18,6 +18,8 @@ import { DgiiConfigService } from './regimes/do/dgii-config.service';
 import { DgiiAuthService } from './regimes/do/dgii-auth.service';
 import { DgiiTransportService } from './regimes/do/dgii-transport.service';
 import { SigningReadinessService } from './services/signing-readiness.service';
+import { OfflineSigningKitService } from './services/offline-signing-kit.service';
+import { DgiiOfflineIssuingService } from './regimes/do/dgii-offline-issuing.service';
 import { SigningCertificateService } from './services/signing-certificate.service';
 import { DgiiEventXmlBuilder } from './regimes/do/dgii-event-xml.builder';
 import { DgiiEventTransmission } from './regimes/do/dgii-event-transmission';
@@ -132,6 +134,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     DgiiAuthService,
     DgiiTransportService,
     SigningReadinessService,
+    OfflineSigningKitService,
     SigningCertificateService,
     DgiiEventXmlBuilder,
     // What the company declares about documents: numbers never used, and its answer to a received one.
@@ -153,6 +156,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     // them: the builders were tested standalone and nothing could reach them at issuance, which is
     // exactly what H18 describes.
     PacProvider,
+    DgiiOfflineIssuingService,
     DgiiRegimeAdapter,
     CfdiRegimeAdapter,
     DianRegimeAdapter,
@@ -189,6 +193,8 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
   ],
   exports: [
     SigningReadinessService,
+    // What a till authorised to sign without the server is handed (R-05).
+    OfflineSigningKitService,
     SigningCertificateService,
     EcfXmlBuilderService,
     EcfValidatorService,

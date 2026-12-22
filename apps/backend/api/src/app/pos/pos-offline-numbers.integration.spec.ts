@@ -13,7 +13,16 @@ import { PosIssuedFiscalNumbers } from './issued-fiscal-numbers.source';
 describeWithDb('POS offline comprobantes, against the real schema', () => {
   let ds: DataSource;
   let organizationId: string;
-  const service = () => new PosOfflineNumbersService(ds, {} as never, {} as never);
+  /** A company with no policy of its own, in a market with a pre-printed receipt; nothing here draws a number. */
+  const service = (contingencies: unknown = {}) =>
+    new PosOfflineNumbersService(
+      ds,
+      { forCountry: () => ({ tillReceiptType: () => 'B02' }) } as never,
+      contingencies as never,
+      { policyOf: async () => ({ signingEnabled: false, paperReserve: 20 }), countryOf: async () => 'DO' } as never,
+      { supports: () => false } as never,
+      {} as never,
+    );
 
   const hold = (fiscalNumber: string, sequence: number, terminalId = 'QA-OFF', expiresOn: string | null = '2027-12-31') =>
     ds.manager.insert(PosOfflineNumber, {
@@ -90,17 +99,18 @@ describeWithDb('POS offline comprobantes, against the real schema', () => {
     await expect(
       ds.transaction((manager) => service().claim(manager, organizationId, 'QA-OFF', 'B0200000501', '2026-12-11')),
     ).rejects.toMatchObject({ messageKey: 'pos.offline_number_used' });
-    const view = await new PosOfflineNumbersService(ds, {} as never, {
+    const view = await service({
       paperIssuing: async () => ({ declarationRequired: true, covered: false, coveredUntil: null, termDays: 15 }),
-    } as never).held(organizationId, 'QA-OFF');
+    }).held(organizationId, 'QA-OFF');
     expect(view.numbers.map((number) => number.fiscalNumber)).toEqual(['B0200000502', 'B0200000504']);
     expect(view.contingencyRequired).toBe(true);
     expect(view.contingencyCoveredUntil).toBeNull();
     // What the cashier's own record of a contingency is held to while the till is cut off.
     expect(view.contingencyTermDays).toBe(15);
-    const covered = await new PosOfflineNumbersService(ds, {} as never, {
+    expect(view.targets).toEqual([{ documentType: 'B02', count: 20 }]);
+    const covered = await service({
       paperIssuing: async () => ({ declarationRequired: true, covered: true, coveredUntil: new Date('2026-12-26T12:00:00Z'), termDays: 15 }),
-    } as never).held(organizationId, 'QA-OFF');
+    }).held(organizationId, 'QA-OFF');
     expect(covered.contingencyCoveredUntil).toBe('2026-12-26T12:00:00.000Z');
   });
 

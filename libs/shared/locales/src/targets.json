@@ -291,6 +291,7 @@
     "$refusals": "Server code a sale, a return or a shift of the till runs through. A refusal raised there is what the cashier must act on, so its wording ships to the till although its namespace does not.",
     "refusals": [
       "apps/backend/api/src/app/pos",
+      "apps/backend/api/src/app/einvoicing/regimes/do/dgii-offline-issuing.service.ts",
       "apps/backend/api/src/app/einvoicing/regimes/do/dgii-schema-validator.service.ts",
       "apps/backend/api/src/app/einvoicing/regimes/do/dgii.adapter.ts",
       "apps/backend/api/src/app/einvoicing/regimes/do/ecf-signer.service.ts",
@@ -302,6 +303,7 @@
       "apps/backend/api/src/app/einvoicing/services/fiscal-contingency.service.ts",
       "apps/backend/api/src/app/einvoicing/services/fiscal-rejection.service.ts",
       "apps/backend/api/src/app/einvoicing/services/fiscal-submission.service.ts",
+      "apps/backend/api/src/app/einvoicing/services/offline-signing-kit.service.ts",
       "apps/backend/api/src/app/einvoicing/services/signing-readiness.service.ts",
       "apps/backend/api/src/app/inventory/stock-ledger.service.ts",
       "apps/backend/api/src/app/invoices/adapters",

@@ -1,7 +1,7 @@
 import { EntityManager } from 'typeorm';
 import { roundToCurrency } from '../../common/money';
 import { FiscalRegimeSettings } from '../../einvoicing/entities/fiscal-regime-settings.entity';
-import { FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
+import { DrawnFiscalNumber, FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
 import { BadRequestError, InternalServerError } from '../../i18n/localized.exception';
 import {
   TaxpayerType,
@@ -22,11 +22,13 @@ import { DEFAULT_FISCAL_TIME_ZONE, fiscalDate } from '../../shared/fiscal-clock'
 import { Invoice } from '../entities/invoice.entity';
 import type { Customer } from '../../customers/entities/customer.entity';
 import {
+  EmissionKind,
   FiscalAdapter,
   FiscalAssignmentContext,
   FiscalDocumentTypeOption,
   FiscalNumberAssignment,
   LiveTypesContext,
+  TillReceiptRole,
 } from '../interfaces/fiscal-adapter.interface';
 
 type NumberedPurpose = Exclude<DocumentPurpose, 'PURCHASE_RECORD'>;
@@ -328,12 +330,37 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       today: context.today,
     });
     if (!live.has(type)) return null;
-    const drawn = await this.ranges.drawNext(context.manager, {
-      organizationId: context.organizationId,
-      countryCode: this.market.code,
-      documentType: type,
-      today: context.today,
-    });
+    return this.tillAssignmentOf(
+      await this.ranges.drawNext(context.manager, {
+        organizationId: context.organizationId,
+        countryCode: this.market.code,
+        documentType: type,
+        today: context.today,
+      }),
+    );
+  }
+
+  tillReceiptType(role: TillReceiptRole, kind: EmissionKind): string | null {
+    const { tillReceiptType, electronicTillReceiptType, taxpayerTillReceiptType, electronicTaxpayerTillReceiptType } =
+      this.market.documents.numbering;
+    if (role === 'CONSUMER') return (kind === 'ELECTRONIC' ? electronicTillReceiptType : tillReceiptType) ?? null;
+    return (kind === 'ELECTRONIC' ? electronicTaxpayerTillReceiptType : taxpayerTillReceiptType) ?? null;
+  }
+
+  async reserveTillReceiptNumbers(context: {
+    organizationId: string;
+    documentType: string;
+    count: number;
+    today: string;
+    manager: EntityManager;
+  }): Promise<FiscalNumberAssignment[]> {
+    const { organizationId, documentType, today } = context;
+    const drawn = await this.ranges.drawUpTo(context.manager, { organizationId, countryCode: this.market.code, documentType, today }, context.count);
+    return drawn.map((number) => this.tillAssignmentOf(number));
+  }
+
+  /** A drawn number as a till receipt carries it: no till is an establishment's emission point. */
+  private tillAssignmentOf(drawn: DrawnFiscalNumber): FiscalNumberAssignment {
     const numbering = this.market.documents.numbering;
     const point: IssuingPoint = { establishment: null, emissionPoint: null };
     const sequence = { sequence: drawn.number, series: drawn.series, documentType: drawn.documentType };

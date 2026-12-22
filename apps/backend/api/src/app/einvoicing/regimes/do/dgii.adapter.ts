@@ -31,13 +31,9 @@ import {
 } from './ecf-xml-builder.service';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { ecfSchemaName, isEcfType } from './dgii-xsd';
-import {
-  declaredIncomeType,
-  municipalityCode,
-  paymentFormCode,
-  provinceCode,
-  unitOfMeasureCode,
-} from './dgii-catalogues';
+import { declaredIncomeType, paymentFormCode, unitOfMeasureCode } from './dgii-catalogues';
+import { ecfIssuerOf } from './dgii-issuer';
+import { DgiiOfflineIssuingService } from './dgii-offline-issuing.service';
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { certificateExpiredError } from '../../services/certificate-inspector';
@@ -111,6 +107,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     private readonly schema: DgiiSchemaValidatorService,
     /** The DGII's status portal, where the deployment holds its API key (L-11). */
     @Optional() private readonly serviceStatus?: DgiiServiceStatusService,
+    /** e-CF a till signs while it has no connection (R-05). */
+    @Optional() readonly offlineIssuing?: DgiiOfflineIssuingService,
   ) {}
 
   /** It asks the DGII what it holds before resending what may be there (audit 2026-12-13, H-02). */
@@ -831,21 +829,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       // hours behind UTC, so a sale made after 20:00 was signed with tomorrow's date — a signing
       // timestamp later than the comprobante's own `FechaEmision`, which the DGII rejects.
       fechaHoraFirma: dayFirstTimestamp(organizationTimeZone(org)),
-      emisor: {
-        rnc: (org.taxId || '').replace(/\D/g, ''),
-        razonSocial: org.legalName,
-        nombreComercial: org.commercialName || undefined,
-        direccion: org.address || undefined,
-        municipio: municipalityCode(org.state, org.city) ?? undefined,
-        provincia: provinceCode(org.state) ?? undefined,
-        telefono: org.phone || undefined,
-        correo: org.email || undefined,
-        webSite: org.website || undefined,
-        // The activity registered in the RNC, from the fiscal profile (I-05); never `industry`,
-        // which is the product's own category of the business.
-        actividadEconomica: org.fiscalProfile?.actividadEconomica?.trim() || undefined,
-        numeroFacturaInterna: invoice.invoiceNumber,
-      },
+      emisor: { ...ecfIssuerOf(org), numeroFacturaInterna: invoice.invoiceNumber },
       comprador: {
         // `RNCComprador` for a Dominican RNC or cédula, `IdentificadorExtranjero` for anything else,
         // by the kind of document the invoice froze with the number (QA-04).
@@ -955,18 +939,6 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
  * An excise recorded without its code (a rate or fixed amount of the tenant's own) has no valid
  * place in any e-CF, and is refused here with a reason instead of being transmitted wrong.
  */
-export /**
- * The `TipoIngresos` the document was issued with (audit 2026-12-13, F-06). A document without one
- * is refused before it is signed: putting «01» in its place was a declaration nobody made.
- */
-function incomeTypeOf(invoice: Invoice): string {
-  const declared = declaredIncomeType(invoice.fiscalAttributes);
-  if (declared) return declared;
-  throw new EcfValidationError([
-    { field: 'TipoIngresos', messageKey: 'einvoicing.do.document_has_no_income_type', params: { document: invoice.fiscalNumber ?? invoice.invoiceNumber } },
-  ]);
-}
-
 export function exciseOf(
   line: InvoiceLineItem,
   index: number,
@@ -1002,6 +974,18 @@ export function exciseOf(
           }
         : undefined,
   };
+}
+
+/**
+ * The `TipoIngresos` the document was issued with (audit 2026-12-13, F-06). A document without one
+ * is refused before it is signed: putting «01» in its place was a declaration nobody made.
+ */
+export function incomeTypeOf(invoice: Invoice): string {
+  const declared = declaredIncomeType(invoice.fiscalAttributes);
+  if (declared) return declared;
+  throw new EcfValidationError([
+    { field: 'TipoIngresos', messageKey: 'einvoicing.do.document_has_no_income_type', params: { document: invoice.fiscalNumber ?? invoice.invoiceNumber } },
+  ]);
 }
 
 /**
