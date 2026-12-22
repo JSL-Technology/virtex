@@ -1,7 +1,7 @@
 import { DataSource } from 'typeorm';
 import { ExchangeRateResolver } from './exchange-rate-resolver.service';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { orgSettingsFor } from '../organizations/contracts/org-settings.testing';
 
 /**
  * Build an {@link ExchangeRateResolver} for an integration spec from a raw DataSource.
@@ -15,6 +15,6 @@ import { OrganizationSettings } from '../organizations/entities/organization-set
 export function testExchangeRateResolver(dataSource: DataSource): ExchangeRateResolver {
   return new ExchangeRateResolver(
     dataSource,
-    new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+    orgSettingsFor(dataSource),
   );
 }

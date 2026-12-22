@@ -14,8 +14,6 @@ import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accountin
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { Budget } from './entities/budget.entity';
 import { BudgetLine } from './entities/budget-line.entity';
 import { BudgetControlService } from './budget-control.service';
@@ -24,6 +22,7 @@ import { AfterCommitService } from '../shared/after-commit/after-commit.service'
 import { BUDGET_EXCEEDED, type BudgetExceededEvent } from '../contracts/business-events/budget.events';
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * Budget control.
@@ -96,7 +95,7 @@ describeWithDb('budget control', () => {
         ),
         announcePending: jest.fn(),
       } as never,
-      audit: new AuditTrailService(dataSource.getRepository(AuditLog)),
+      audit: auditTrailFor(dataSource),
       budgetControl: registry,
     });
   });

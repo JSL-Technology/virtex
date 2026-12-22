@@ -28,6 +28,7 @@ import { LocalizationProvisioningModule } from '../localization/localization-pro
 
 import { CustomerStatementsController } from './customer-statement.controller';
 import { CustomerStatementService } from './customer-statement.service';
+import { ReceivablesClosingBlockersProvider } from './receivables-closing-blockers.provider';
 import { CustomersSearchSource } from './customers-search.source';
 
 @Module({
@@ -62,6 +63,7 @@ import { CustomersSearchSource } from './customers-search.source';
     // Makes this module searchable without the search knowing it (contracts/search).
     CustomersSearchSource,CustomersDuplicatesSource, CustomersCopilotTools, 
     CustomerStatementService,
+    ReceivablesClosingBlockersProvider,
     CustomersService,
     CustomersDataTransferProvider,
     CustomerPaymentsService,

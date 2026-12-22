@@ -444,6 +444,11 @@
     "en": "Landed costs",
     "pt": "Custos de importação"
   },
+  "page_titles.ledger_diagnostics": {
+    "es": "Diagnóstico del mayor",
+    "en": "Ledger diagnostics",
+    "pt": "Diagnóstico do razão"
+  },
   "page_titles.ledger_edit": {
     "es": "Editar libro contable",
     "en": "Edit ledger",

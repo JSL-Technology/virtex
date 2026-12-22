@@ -15,8 +15,6 @@ import {
   PeriodStatus,
 } from '../../accounting/entities/accounting-period.entity';
 import { JournalEntriesService } from '../../journal-entries/journal-entries.service';
-import { AuditTrailService } from '../../audit/audit.service';
-import { AuditLog } from '../../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../../chart-of-accounts/account-balances.service';
 import { CreateJournalEntryDto } from '../../journal-entries/dto/create-journal-entry.dto';
 import { PurchaseFiscalRecordsRegistry } from '../../contracts/fiscal-records/purchase-fiscal-records.registry';
@@ -25,6 +23,7 @@ import { ReturnDatasetFactory } from './return-dataset';
 import { ReturnsService } from './returns.service';
 import { ledgerServiceFor } from '../../journal-entries/journal-entries.testing';
 import { createTestParties } from '../../common/database/testing/integration-db';
+import { auditTrailFor } from '../../audit/contracts/audit-trail.testing';
 
 /**
  * Mexico's electronic accounting: the three files of Anexo 24.
@@ -84,7 +83,7 @@ describeWithDb('Mexican electronic accounting', () => {
       dataSource.getRepository('Organization'),
       new ReturnDatasetFactory(dataSource, balances, purchases, payrollRecords),
     );
-    entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
+    entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
   });
 
   afterAll(async () => {

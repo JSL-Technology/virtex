@@ -340,7 +340,7 @@ export class JournalEntriesService {
     context: PostingContext,
   ): Promise<JournalEntry> {
     if (entry.modifiedFromEntryId) {
-      const original = await this.correctable(manager, organizationId, entry.modifiedFromEntryId);
+      const original = await this.correctable(manager, organizationId, entry.modifiedFromEntryId, entry.id);
       await this.reverseWithin(
         manager,
         original,
@@ -365,7 +365,7 @@ export class JournalEntriesService {
       return replacement;
     }
     if (entry.reversesEntryId) {
-      const original = await this.reversible(manager, organizationId, entry.reversesEntryId);
+      const original = await this.reversible(manager, organizationId, entry.reversesEntryId, entry.id);
       return this.completeReversal(manager, original, entry, organizationId, context);
     }
     return this.markPosted(manager, entry, organizationId, context);
@@ -504,7 +504,7 @@ export class JournalEntriesService {
    * Locked because two people can press «reverse» at once: the second waits here and then finds it
    * already reversed, with a message that says so, instead of failing on an index at the commit.
    */
-  private async reversible(manager: EntityManager, organizationId: string, id: string): Promise<JournalEntry> {
+  private async reversible(manager: EntityManager, organizationId: string, id: string, proposalId?: string): Promise<JournalEntry> {
     await manager.query(`SELECT 1 FROM "journal_entries" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [id, organizationId]);
     const original = await manager.findOne(JournalEntry, {
       where: { id, organizationId },
@@ -518,11 +518,12 @@ export class JournalEntriesService {
     if (original.lines.some((line) => line.isReconciled)) {
       throw new ConflictError('journal_entries.entry_containing_reconciled_lines_cannot_reversed');
     }
+    await this.assertNoOtherProposal(manager, original, proposalId);
     return original;
   }
 
   /** The entry, locked, if a person may still correct it. */
-  private async correctable(manager: EntityManager, organizationId: string, id: string): Promise<JournalEntry> {
+  private async correctable(manager: EntityManager, organizationId: string, id: string, proposalId?: string): Promise<JournalEntry> {
     await manager.query(`SELECT 1 FROM "journal_entries" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [id, organizationId]);
     const original = await manager.findOne(JournalEntry, {
       where: { id, organizationId },
@@ -538,7 +539,27 @@ export class JournalEntriesService {
       throw new ConflictError('journal_entries.entry_containing_reconciled_lines_cannot_modified');
     }
     await assertNotCapitalizationSource(manager, organizationId, id);
+    await this.assertNoOtherProposal(manager, original, proposalId);
     return original;
+  }
+
+  /**
+   * One change to an entry at a time: with a correction waiting for approval, neither another
+   * correction nor a reversal of it can be proposed. Whichever was approved second would have been
+   * decided over an entry that is no longer what its approver read.
+   */
+  private async assertNoOtherProposal(manager: EntityManager, original: JournalEntry, proposalId?: string): Promise<void> {
+    const [waiting] = await manager.query<Array<{ correction: boolean }>>(
+      `SELECT "modified_from_entry_id" IS NOT NULL AS correction FROM "journal_entries"
+        WHERE "organization_id" = $1 AND ("modified_from_entry_id" = $2 OR "reverses_entry_id" = $2)
+          AND "status" IN ('Draft', 'Pending Approval') AND "id" IS DISTINCT FROM $3::uuid LIMIT 1`,
+      [original.organizationId, original.id, proposalId ?? null],
+    );
+    if (!waiting) return;
+    throw new ConflictError(
+      waiting.correction ? 'journal_entries.entry_has_correction_waiting' : 'journal_entries.entry_has_reversal_waiting',
+      { number: original.entryNumber ?? '' },
+    );
   }
 
   /** The accounting of a document is corrected and undone from the document (see `entry-origin.ts`). */

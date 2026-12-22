@@ -80,6 +80,9 @@ export function controlledBy(account: Pick<Account, 'id' | 'systemRole'>, contro
  * the invoices 13,600, with nobody able to say whose the difference was. Stock is quantity as well as
  * value: only the inventory module moves both.
  *
+ * The accounting of a document names its party too, whichever module writes it; the one thing it may do
+ * and a person may not is move stock (`byHand`).
+ *
  * Banks and cash are not here on purpose: a bank charge is a manual entry, and the reconciliation is
  * what ties the account to the bank.
  */
@@ -89,10 +92,11 @@ export async function assertControlAccounts(
   lines: ReadonlyArray<{ accountId: string; customerId?: string; supplierId?: string }>,
   accounts: ReadonlyMap<string, Account>,
   control: OrganizationControlAccounts,
+  options: { byHand: boolean } = { byHand: true },
 ): Promise<void> {
   lines.forEach((line, index) => {
     const account = accounts.get(line.accountId);
-    if (account) assertControlLine(line, index + 1, account, control);
+    if (account) assertControlLine(line, index + 1, account, control, options);
   });
   await assertPartiesOf(manager, organizationId, 'customers', lines.map((line) => line.customerId));
   await assertPartiesOf(manager, organizationId, 'suppliers', lines.map((line) => line.supplierId));
@@ -127,10 +131,11 @@ export function assertControlLine(
   lineNumber: number,
   account: Pick<Account, 'id' | 'code' | 'name' | 'systemRole'>,
   controlAccounts: OrganizationControlAccounts,
+  options: { byHand: boolean } = { byHand: true },
 ): void {
   const params = { line: lineNumber, code: account.code, account: accountLabel(account) };
   const control = controlledBy(account, controlAccounts);
-  if (control === 'stock') throw new UnprocessableEntityError('journal_entries.inventory_moves_through_its_module', params);
+  if (control === 'stock' && options.byHand) throw new UnprocessableEntityError('journal_entries.inventory_moves_through_its_module', params);
   if (control === 'customer' && !line.customerId) throw new UnprocessableEntityError('journal_entries.line_needs_customer', params);
   if (control === 'supplier' && !line.supplierId) throw new UnprocessableEntityError('journal_entries.line_needs_supplier', params);
   if (line.customerId && line.supplierId) throw new BadRequestError('journal_entries.line_names_one_party', params);

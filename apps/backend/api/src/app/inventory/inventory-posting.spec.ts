@@ -2,7 +2,6 @@ import { UnitConversionService } from './unit-conversion.service';
 import { PeriodGateRegistry } from '../contracts/closing/period-gate.contract';
 import { PeriodGateSourceService } from '../accounting/period-gate.source';
 import { DataSource } from 'typeorm';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
@@ -21,8 +20,6 @@ import {
 } from '../accounting/entities/accounting-period.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { Product, ProductKind } from './entities/product.entity';
 import { InventoryService } from './inventory.service';
@@ -35,6 +32,8 @@ import { ProductCategory } from './entities/product-category.entity';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
+import { orgSettingsFor } from '../organizations/contracts/org-settings.testing';
 
 /**
  * Stock is an asset, and this is what makes the books say so.
@@ -93,7 +92,7 @@ describeWithDb('inventory posting', () => {
     await dataSource.initialize();
 
     balances = new AccountBalancesService(dataSource);
-    entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
+    entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
 
     inventory = new InventoryService(
       dataSource.getRepository(Product),
@@ -101,7 +100,7 @@ describeWithDb('inventory posting', () => {
       new InventoryPostingService(
         entries,
         narrative,
-        new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+        orgSettingsFor(dataSource),
         new JournalLookupService(dataSource.getRepository(Journal)),
       ),
       // The real category service: a product's category must belong to this tenant and still be
@@ -122,7 +121,7 @@ describeWithDb('inventory posting', () => {
       new InventoryPostingService(
         entries,
         narrative,
-        new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+        orgSettingsFor(dataSource),
         new JournalLookupService(dataSource.getRepository(Journal)),
       ),
       periodGate(),
@@ -266,7 +265,7 @@ describeWithDb('inventory posting', () => {
         new InventoryPostingService(
           entries,
           new LedgerNarrativeService(new I18nService()),
-          new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+          orgSettingsFor(dataSource),
           new JournalLookupService(dataSource.getRepository(Journal)),
         ),
         new ProductCategoriesService(
@@ -531,9 +530,9 @@ describeWithDb('inventory posting', () => {
     const product = await inventory.create(newProduct() as never, organizationId, ACTOR);
     await dataSource.transaction((manager) =>
       new InventoryPostingService(
-        ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) }),
+        ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) }),
         narrative,
-        new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+        orgSettingsFor(dataSource),
         new JournalLookupService(dataSource.getRepository(Journal)),
       ).postOpeningStock(manager, product, ACTOR),
     );
@@ -669,7 +668,7 @@ describeWithDb('inventory posting', () => {
         new InventoryPostingService(
           entries,
           narrative,
-          new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+          orgSettingsFor(dataSource),
           new JournalLookupService(dataSource.getRepository(Journal)),
         ),
         new UnitConversionService(dataSource),
@@ -792,7 +791,7 @@ describeWithDb('inventory posting', () => {
       const posting = new InventoryPostingService(
         entries,
         narrative,
-        new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+        orgSettingsFor(dataSource),
         new JournalLookupService(dataSource.getRepository(Journal)),
       );
       const book = () =>

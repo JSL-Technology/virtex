@@ -160,6 +160,9 @@ export interface LandedCostApplication {
   amount: string;
   allocationMethod: LandedCostMethod;
   receiptIds: string[];
+  /** Whom it is owed to; null when the type's account is not a supplier's. */
+  supplierId: string | null;
+  supplierName: string | null;
   reference: string | null;
   status: 'POSTED' | 'VOID';
   lines: Array<{ description: string; quantity: number; share: number; absorbed: number; toCostOfSales: number }>;
@@ -484,7 +487,7 @@ export class PurchasingService {
     return this.http.get<LandedCostApplication[]>(`${environment.apiUrl}/procurement/landed-costs`);
   }
 
-  applyLandedCost(body: { landedCostId: string; receiptIds: string[]; amount: number; reference?: string; date?: string }): Observable<LandedCostApplication> {
+  applyLandedCost(body: { landedCostId: string; supplierId?: string; receiptIds: string[]; amount: number; reference?: string; date?: string }): Observable<LandedCostApplication> {
     return this.http.post<LandedCostApplication>(`${environment.apiUrl}/procurement/landed-costs`, body);
   }
 

@@ -493,22 +493,6 @@ export class JournalQueryService {
     });
   }
 
-  /** Accruals flagged to reverse but not yet reversed — for the closing checklist. */
-  async countPendingAccrualReversals(
-    organizationId: string,
-    beforeDate: IsoDate,
-  ): Promise<number> {
-    return this.dataSource.manager.getRepository(JournalEntry).count({
-      where: {
-        organizationId,
-        reversesNextPeriod: true,
-        isReversed: false,
-        status: JournalEntryStatus.POSTED,
-        date: LessThan(beforeDate as unknown as Date),
-      },
-    });
-  }
-
   // ── Reconciliation ────────────────────────────────────────────────────────────────────────────
 
   /**

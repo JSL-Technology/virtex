@@ -14,12 +14,11 @@ import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accountin
 import { AccountPeriodLock } from './entities/account-period-lock.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { LedgersService } from './ledgers.service';
 import { JournalReportDto } from '../journal-entries/dto/journal-report.dto';
 import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * The libro mayor and the libro diario.
@@ -65,7 +64,7 @@ describeWithDb('general ledger and daybook', () => {
     });
     await dataSource.initialize();
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     const balances = new AccountBalancesService(dataSource);
 
     entries = ledgerServiceFor(dataSource, {

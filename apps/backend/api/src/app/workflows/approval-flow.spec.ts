@@ -8,9 +8,8 @@ import { ApprovalStepAction } from './entities/approval-step-action.entity';
 import { JournalEntry, JournalEntryStatus } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryApprovalHandler } from '../journal-entries/journal-entry-approval.handler';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * The approval chain, end to end, against a real database.
@@ -154,7 +153,7 @@ describeWithDb('approval flow', () => {
       }),
     );
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     registry = new ApprovalHandlerRegistry();
     workflows = new WorkflowsService(
       dataSource.getRepository(ApprovalPolicy),

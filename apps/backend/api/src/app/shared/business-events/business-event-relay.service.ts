@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { BusinessEventConsumerRegistry, type DeliveredBusinessEvent } from '../../contracts/business-events/business-event-consumer.registry';
 import { ExclusiveJob } from '../scheduling/exclusive-job';
-import { forEachTenant, runAsTenantJob } from '../tenancy/tenant-job';
+import { forEachTenant, runAsTenantJob, withTenant } from '../tenancy/tenant-job';
 import { BusinessEventMessage } from './entities/business-event-message.entity';
 
 /** Minutes to wait after each failed attempt. After the last, the event is set aside with its error. */
@@ -76,12 +76,19 @@ export class BusinessEventRelayService {
   }
 
   /**
-   * Deliver every event of the company that is due. Runs inside its context.
+   * Deliver every event of the company that is due; returns how many arrived.
+   *
+   * In the company's context, opened here when the caller has none: a delivery and the reactions to it
+   * share one connection. On two, the reaction would wait for the row its own delivery is holding.
    *
    * One transaction per event, holding the event's row: another replica skips it rather than waiting,
    * and an event being delivered is never delivered twice at once.
    */
-  async deliverPending(organizationId: string): Promise<number> {
+  deliverPending(organizationId: string): Promise<number> {
+    return withTenant(this.dataSource, organizationId, () => this.deliverDue(organizationId));
+  }
+
+  private async deliverDue(organizationId: string): Promise<number> {
     let delivered = 0;
     for (;;) {
       const outcome = await this.dataSource.transaction(async (manager) => {

@@ -585,6 +585,17 @@ export const CONTABILIDAD_MODULE: ModuleManifest = {
       menu: { group: 'documents', labelKey: 'sidebar.finance.gl_sub.period_close' },
       load: () => import('../../../features/accounting/closing/checklist/checklist.page').then((m) => m.ChecklistPage),
     },
+    // What is already wrong in the books and no rule will refuse again (audit 2026-12-21, C-01, C-08, C-34, C-42).
+    {
+      path: 'ledger-diagnostics',
+      kind: WindowKind.OVERVIEW,
+      permission: 'accounting:view',
+      titleKey: 'page_titles.ledger_diagnostics',
+      icon: 'Stethoscope',
+      entityKeyFn: () => 'contabilidad:ledger-diagnostics',
+      menu: { group: 'documents', labelKey: 'page_titles.ledger_diagnostics' },
+      load: () => import('../../../features/accounting/ledger-diagnostics/ledger-diagnostics.page').then((m) => m.LedgerDiagnosticsPage),
+    },
   ],
 };
 

@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
@@ -17,8 +16,6 @@ import {
 } from '../accounting/entities/accounting-period.entity';
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import {
   AccountBalancesService,
   FX_REVALUATION_REASON,
@@ -27,6 +24,8 @@ import { FinancialReportingService } from './financial-reporting.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
 import { createTestParties } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
+import { orgSettingsFor } from '../organizations/contracts/org-settings.testing';
 
 /**
  * The statement of cash flows, against the presentation rules it has to satisfy.
@@ -80,10 +79,10 @@ describeWithDb('the statement of cash flows', () => {
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
       // Este tercer argumento llegó con la separación modular de septiembre y el spec se quedó
       // llamando con dos, así que dejó de compilar y no se ha ejecutado desde entonces.
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
     );
 
-    entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
+    entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
   });
 
   afterAll(async () => {

@@ -218,11 +218,9 @@ export class EntryComposer {
     // voided, and a year with a balance on a blocked account can still be closed.
     if (!context.copiesLedger) {
       for (const account of accounts) assertPostable(account, toIsoDate(entryDate));
+      await assertControlAccounts(manager, organizationId, normalizedLines, accountMap, settings.control, { byHand: options.authored });
     }
-    if (options.authored) {
-      assertAcceptsManualEntries(journal);
-      await assertControlAccounts(manager, organizationId, normalizedLines, accountMap, settings.control);
-    }
+    if (options.authored) assertAcceptsManualEntries(journal);
 
     await this.assertNoAccountLocks(manager, organizationId, period, accountIds);
 

@@ -35,14 +35,18 @@ export class LandedCostsService {
     private readonly ledger: LedgerPostingRegistry,
   ) {}
 
-
-
-  list(organizationId: string): Promise<LandedCostAllocation[]> {
-    return this.dataSource.getRepository(LandedCostAllocation).find({
+  async list(organizationId: string): Promise<Array<LandedCostAllocation & { supplierName: string | null }>> {
+    const rows = await this.dataSource.getRepository(LandedCostAllocation).find({
       where: { organizationId },
       order: { createdAt: 'DESC' },
       take: 200,
     });
+    const suppliers = await this.dataSource.query<Array<{ id: string; name: string }>>(
+      `SELECT "id", "name" FROM "suppliers" WHERE "organization_id" = $1 AND "id" = ANY($2::uuid[])`,
+      [organizationId, rows.flatMap((row) => (row.supplierId ? [row.supplierId] : []))],
+    );
+    const names = new Map(suppliers.map((supplier) => [supplier.id, supplier.name]));
+    return rows.map((row) => Object.assign(row, { supplierName: row.supplierId ? (names.get(row.supplierId) ?? null) : null }));
   }
 
   async apply(dto: ApplyLandedCostDto, organizationId: string, actorUserId: string | null): Promise<LandedCostAllocation> {
@@ -116,7 +120,7 @@ export class LandedCostsService {
           lines: [
             ...(toInventory !== 0 ? [row(settings.inventory, toInventory, 0)] : []),
             ...(toCostOfSales !== 0 ? [row(settings.cogs, toCostOfSales, 0)] : []),
-            row(catalogue.account, 0, roundAmount(dto.amount)),
+            { ...row(catalogue.account, 0, roundAmount(dto.amount)), supplierId: dto.supplierId },
           ],
         },
         { actorUserId, systemReason: 'landed-cost', source: { type: 'LANDED_COST', id }, module: 'inventory' },
@@ -127,6 +131,7 @@ export class LandedCostsService {
           id,
           organizationId,
           landedCostId: catalogue.id,
+          supplierId: dto.supplierId ?? null,
           date,
           amount: roundAmount(dto.amount).toFixed(2),
           allocationMethod: method,

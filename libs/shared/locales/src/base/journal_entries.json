@@ -109,6 +109,16 @@
     "en": "This entry has already been reversed.",
     "pt": "Este lançamento já foi estornado."
   },
+  "journal_entries.entry_has_correction_waiting": {
+    "es": "El asiento {{number}} ya tiene una corrección esperando aprobación. Apruébala, recházala o retírala antes de proponer otro cambio.",
+    "en": "Entry {{number}} already has a correction waiting for approval. Approve, reject or withdraw it before proposing another change.",
+    "pt": "O lançamento {{number}} já tem uma correção aguardando aprovação. Aprove, rejeite ou retire-a antes de propor outra alteração."
+  },
+  "journal_entries.entry_has_reversal_waiting": {
+    "es": "El asiento {{number}} ya tiene una reversión esperando aprobación. Apruébala, recházala o retírala antes de proponer otro cambio.",
+    "en": "Entry {{number}} already has a reversal waiting for approval. Approve, reject or withdraw it before proposing another change.",
+    "pt": "O lançamento {{number}} já tem um estorno aguardando aprovação. Aprove, rejeite ou retire-o antes de propor outra alteração."
+  },
   "journal_entries.entry_not_found": {
     "es": "Asiento no encontrado.",
     "en": "Entry not found.",

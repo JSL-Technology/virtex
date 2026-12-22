@@ -58,13 +58,15 @@ export interface PostingContext {
   reconciledAccountIds?: readonly string[];
   /**
    * These lines were COPIED from entries already in the ledger: a reversal mirrors the original, the
-   * year-end close carries the balances it closes, an account merge the balance it reclassifies.
+   * year-end close carries the balances it closes, an account merge the balance it reclassifies, a
+   * revaluation restates the balances it finds.
    *
    * What the ledger copies from itself is not judged again. The dimension tags travel as they are —
    * a value retired since must not stop a void, a close or a merge, and a tag that came out of the
    * ledger is a stronger guarantee than the rule that let it in. And the accounts may have been
    * deactivated, blocked or have expired since: refusing them would leave a document that cannot be
-   * voided and a year that cannot be closed (C-04).
+   * voided and a year that cannot be closed (C-04). Nor is a receivable asked for its customer again:
+   * a balance older than that rule has none, and it still has to be restated and undone.
    *
    * In the context, not a separate argument: the cross-module posting contract
    * (`contracts/ledger-posting`) transports a context and nothing else, and a flag that only one

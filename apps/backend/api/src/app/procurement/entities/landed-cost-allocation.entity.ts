@@ -34,6 +34,7 @@ export enum LandedCostAllocationStatus {
  */
 @Entity({ name: 'landed_cost_allocations' })
 @Index('IDX_landed_cost_allocations_org', ['organizationId', 'date'])
+@Index('IDX_landed_cost_allocations_supplier', ['supplierId'], { where: '"supplier_id" IS NOT NULL' })
 @Check('CHK_landed_cost_allocations_amount', `"amount" > 0`)
 export class LandedCostAllocation {
   @PrimaryGeneratedColumn('uuid')
@@ -54,6 +55,15 @@ export class LandedCostAllocation {
   @ManyToOne('LandedCost', { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'landed_cost_id', foreignKeyConstraintName: 'FK_landed_cost_allocations_landed_cost' })
   landedCost?: unknown;
+
+  /** Whom it is owed to; null when the type's account is not a supplier's (audit 2026-12-21, C-08). */
+  @Column({ name: 'supplier_id', type: 'uuid', nullable: true })
+  supplierId: string | null;
+
+  // By name: suppliers are their own module.
+  @ManyToOne('Supplier', { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'supplier_id', foreignKeyConstraintName: 'FK_landed_cost_allocations_supplier' })
+  supplier?: unknown;
 
   @Column({ type: 'date' })
   date: string;

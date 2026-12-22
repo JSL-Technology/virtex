@@ -1,0 +1,60 @@
+<vx-list-shell
+  titleKey="page_titles.ledger_diagnostics"
+  subtitleKey="accounting.diagnostics.subtitle"
+  [count]="count()"
+  [loading]="loading()"
+  [error]="error()"
+  [empty]="empty()"
+  (reload)="load()"
+>
+  <div listEmpty class="empty-copy">
+    <p class="ls__state-title">{{ 'accounting.diagnostics.nothing' | translate }}</p>
+    <p class="ls__state-help">{{ 'accounting.diagnostics.nothing_help' | translate }}</p>
+  </div>
+
+  @if (result(); as r) {
+    @for (finding of r.findings; track finding.kind) {
+      <section class="card ld-finding" [attr.aria-labelledby]="'ld-' + finding.kind">
+        <h2 [id]="'ld-' + finding.kind">{{ texts[finding.kind].title | translate }} ({{ finding.count }})</h2>
+        <p>{{ texts[finding.kind].remedy | translate }}</p>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ 'accounting.diagnostics.what' | translate }}</th>
+                <th>{{ 'accounting.diagnostics.date' | translate }}</th>
+                <th>{{ 'accounting.diagnostics.detail' | translate }}</th>
+                <th class="numeric">{{ 'accounting.diagnostics.amount' | translate }} ({{ r.currencyCode }})</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of finding.items; track item.subject.id) {
+                <tr>
+                  <td>
+                    @if (linkOf(item); as link) {
+                      <a [routerLink]="link | appLink">{{ item.subject.label }}</a>
+                    } @else {
+                      {{ item.subject.label }}
+                    }
+                  </td>
+                  <td>{{ item.date | vxDate: 'date' : true }}</td>
+                  <td>
+                    @if (item.reason; as reason) {
+                      {{ reason.messageKey | translate: reason.params }}
+                    } @else if (item.count !== null) {
+                      {{ 'accounting.diagnostics.lines' | translate: { count: item.count } }}
+                    }
+                  </td>
+                  <td class="numeric">{{ item.amount | vxNumber: '1.2-2' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (finding.count > finding.items.length) {
+          <p>{{ 'accounting.diagnostics.first_shown' | translate: { shown: finding.items.length, count: finding.count } }}</p>
+        }
+      </section>
+    }
+  }
+</vx-list-shell>

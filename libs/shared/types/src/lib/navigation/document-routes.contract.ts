@@ -56,7 +56,7 @@ export const DOCUMENT_ROUTES = {
   RECURRING_ENTRY: (id) => `/accounting/recurring-entries/${id}`,
   AUDIT_ADJUSTMENT: (id) => `/accounting/audit-adjustments/${id}`,
   OPENING_BALANCES: null,
-  ACCOUNTING_PERIOD: (id) => `/accounting/closing/checklist?periodId=${id}`,
+  ACCOUNTING_PERIOD: (id) => `/accounting/closing/checklist?period=${id}`,
   FISCAL_YEAR: () => '/accounting/closing/annual-close',
   INFLATION_ADJUSTMENT: () => '/accounting/inflation-adjustment',
   FIXED_ASSET: (id) => `/accounting/fixed-assets/${id}`,

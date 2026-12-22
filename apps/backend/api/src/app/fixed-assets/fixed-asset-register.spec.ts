@@ -12,7 +12,6 @@ import { DepreciationRunTrigger, FixedAssetDepreciationRun } from './entities/fi
 import { describeEntryOrigin } from '../journal-entries/entry-origin';
 import { allowPostingsThrough } from '../accounting/period-status';
 import { CreateFixedAssetDto } from './dto/fixed-asset.dto';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
@@ -22,8 +21,6 @@ import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accountin
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { AccountCategory, AccountNature, AccountType } from '../chart-of-accounts/enums/account-enums';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import {
@@ -35,6 +32,8 @@ import {
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { atInstant } from '../common/testing/clock';
 import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
+import { orgSettingsFor } from '../organizations/contracts/org-settings.testing';
 
 /**
  * The fixed-asset register against a real database and the real ledger: registering, the monthly
@@ -57,7 +56,7 @@ describeWithDb('fixed-asset register', () => {
     dataSource = await openTestDataSource();
     organizationId = await createTestOrganization(dataSource, 'fixed-asset register');
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     balances = new AccountBalancesService(dataSource);
     const entries = ledgerServiceFor(dataSource, { audit });
     const posting = new AssetPostingService(entries);
@@ -68,7 +67,7 @@ describeWithDb('fixed-asset register', () => {
       posting,
       new SchedulerLockService(dataSource),
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
       lookup,
       taxBooks,
     );

@@ -9,11 +9,10 @@ import { AccountCategory, AccountNature, AccountType } from '../chart-of-account
 import { JournalEntry } from './entities/journal-entry.entity';
 import { JournalEntryLine } from './entities/journal-entry-line.entity';
 import { JournalEntriesService } from './journal-entries.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { CreateJournalEntryDto, CreateJournalEntryLineDto } from './dto/create-journal-entry.dto';
 import { ensureFiscalYearWithPeriods } from '../accounting/provisioning/fiscal-calendar';
 import { ledgerServiceFor, testPosting } from './journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * A line that states its own currency (audit 2026-11-07, FIN-JE-01; pattern SP-04).
@@ -56,7 +55,7 @@ describeWithDb('journal entry lines in their own currency', () => {
       entities: [`${__dirname}/../**/*.entity.{js,ts}`],
     });
     await dataSource.initialize();
-    entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
+    entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
     for (const code of [FOREIGN, LOCKED]) {
       await dataSource.getRepository(ExchangeRate).save({
         fromCurrency: code,

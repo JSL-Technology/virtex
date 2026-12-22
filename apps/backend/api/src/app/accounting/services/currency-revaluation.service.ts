@@ -186,6 +186,8 @@ export class CurrencyRevaluationService {
       return { ledgerId: ledger.id, positions: positions.length, adjusted: 0 };
     }
 
+    const adjusted = revaluationLines.length;
+
     // Configuration, only read: through the owner's own connection, not this transaction. The
     // unrealised differences go to their own account when the company has one (IAS 21 keeps them
     // apart from the realised ones, and so do SAP, Dynamics 365 and NetSuite); a company provisioned
@@ -197,17 +199,20 @@ export class CurrencyRevaluationService {
     }
     const netAmount = roundAmount(Math.abs(netAdjustmentCents) / 100);
     const gain = netAdjustmentCents > 0;
-    revaluationLines.push({
-      accountId: forexAccountId,
-      debit: gain ? 0 : netAmount,
-      credit: gain ? netAmount : 0,
-      ...described(await this.narrative.describe(
-        manager,
-        organizationId,
-        gain ? 'ledger.revaluation.unrealised_gain' : 'ledger.revaluation.unrealised_loss',
-      )),
-      valuations: [{ ledgerId: ledger.id, debit: gain ? 0 : netAmount, credit: gain ? netAmount : 0 }],
-    });
+    // One customer's gain may be another's loss, to the cent: then there is no difference to book.
+    if (netAmount > 0) {
+      revaluationLines.push({
+        accountId: forexAccountId,
+        debit: gain ? 0 : netAmount,
+        credit: gain ? netAmount : 0,
+        ...described(await this.narrative.describe(
+          manager,
+          organizationId,
+          gain ? 'ledger.revaluation.unrealised_gain' : 'ledger.revaluation.unrealised_loss',
+        )),
+        valuations: [{ ledgerId: ledger.id, debit: gain ? 0 : netAmount, credit: gain ? netAmount : 0 }],
+      });
+    }
 
     // Its document is the month it closes. Refused here, and not half way through, when it is closed.
     const period = await resolvePostingPeriod(manager, organizationId, periodEndIso);
@@ -221,12 +226,12 @@ export class CurrencyRevaluationService {
         lines: revaluationLines,
       } as CreateJournalEntryDto,
       organizationId,
-      { actorUserId: null, systemReason: 'fx-revaluation', source: { type: 'ACCOUNTING_PERIOD', id: period.id } },
+      { actorUserId: null, systemReason: 'fx-revaluation', source: { type: 'ACCOUNTING_PERIOD', id: period.id }, copiesLedger: true },
     );
     this.logger.log(
-      `Revaluación registrada en ${ledger.name}: ${revaluationLines.length - 1} posiciones, neto ${roundAmount(netAdjustmentCents / 100)} ${ledgerCurrency}.`,
+      `Revaluación registrada en ${ledger.name}: ${adjusted} posiciones, neto ${roundAmount(netAdjustmentCents / 100)} ${ledgerCurrency}.`,
     );
-    return { ledgerId: ledger.id, positions: positions.length, adjusted: revaluationLines.length - 1 };
+    return { ledgerId: ledger.id, positions: positions.length, adjusted };
   }
 
   /**

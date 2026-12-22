@@ -8,7 +8,8 @@ import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { JournalEntriesService } from './journal-entries.service';
 
-const FAILED = 'accrual-reversal-failed';
+/** The event an accrual's history records when its reversal was refused, with the reason. */
+export const ACCRUAL_REVERSAL_FAILED = 'accrual-reversal-failed';
 
 /**
  * Reverses the accruals that are due: every entry marked `reversesNextPeriod` whose following month
@@ -66,7 +67,7 @@ export class AutoReversalService {
       `SELECT "new_value"->'reason'->>'messageKey' AS key FROM "audit_logs"
         WHERE "organization_id" = $1 AND "entity" = 'journal_entries' AND "entity_id" = $2 AND "new_value"->>'event' = $3
         ORDER BY "created_at" DESC LIMIT 1`,
-      [organizationId, entryId, FAILED],
+      [organizationId, entryId, ACCRUAL_REVERSAL_FAILED],
     );
     if (last?.key === reason.messageKey) return;
     await this.audit.recordChangesWithin(this.dataSource.manager, [
@@ -77,7 +78,7 @@ export class AutoReversalService {
         entityId: entryId,
         action: 'UPDATE',
         before: null,
-        after: { event: FAILED, reason },
+        after: { event: ACCRUAL_REVERSAL_FAILED, reason },
       },
     ]);
   }

@@ -41,7 +41,8 @@ import {
   AccountBalancesService,
   toIsoDate,
 } from '../chart-of-accounts/account-balances.service';
-import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import { openPartyEntries } from '../contracts/accounting/party-ledger.contract';
+import { addEntriesToAging, addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
@@ -739,13 +740,17 @@ export class CustomerPaymentsService {
       relations: ['customer'],
     });
 
+    // An entry of the ledger belongs to no branch: it is in the whole company's ageing, and only there.
+    const wholeCompany = Object.keys(branchFilter).length === 0;
+    const entries = wholeCompany ? await openPartyEntries(this.dataSource.manager, organizationId, 'customer', asOfDate) : [];
+
     // At the rate AS OF the reporting date. The receivable control account is restated to the
     // closing rate by the period-end revaluation, so ageing at each document's booked rate drifted
     // from it after every close, with nothing to report the gap — and tying a subledger to its
     // control account is the substantiation an auditor asks for first.
     const currencies = [
       ...new Set(
-        invoices
+        [...invoices, ...entries]
           .map((invoice) => (invoice.currencyCode ?? baseCurrency).toUpperCase())
           .filter((code) => code !== baseCurrency),
       ),
@@ -784,6 +789,11 @@ export class CustomerPaymentsService {
       byCustomer.set(invoice.customerId, row);
     }
 
+    addEntriesToAging(byCustomer, entries, asOfDate, (amount, currency) => {
+      const rate = currency === baseCurrency ? 1 : closingRates.get(currency);
+      return rate === undefined ? null : convert(amount, rate);
+    });
+
     const { rows, totals } = agingRowsAndTotals(byCustomer.values());
     const controlAccountBalance = await this.receivablesControlBalance(
       organizationId,
@@ -797,7 +807,7 @@ export class CustomerPaymentsService {
       controlAccountBalance,
       // Signed: positive means the subledger claims more is collectible than the ledger records.
       controlAccountDifference: roundAmount(totals.total - controlAccountBalance),
-      coversWholeCompany: Object.keys(branchFilter).length === 0,
+      coversWholeCompany: wholeCompany,
       unconvertedDocuments,
       rows,
       totals,

@@ -63,7 +63,8 @@ import {
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { supplierInvoiceKey } from './supplier-invoice-key';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
-import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import { openPartyEntries } from '../contracts/accounting/party-ledger.contract';
+import { addEntriesToAging, addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
@@ -1975,6 +1976,10 @@ export class AccountsPayableService {
       relations: ['vendor'],
     });
 
+    // An entry of the ledger belongs to no branch: it is in the whole company's ageing, and only there.
+    const wholeCompany = Object.keys(branchFilter).length === 0;
+    const entries = wholeCompany ? await openPartyEntries(this.dataSource.manager, organizationId, 'supplier', asOfDate) : [];
+
     // The rate AS OF the reporting date, not the one each document was booked at.
     //
     // The control account in the general ledger is restated to the closing rate by the period-end
@@ -1983,7 +1988,7 @@ export class AccountsPayableService {
     // tying it to its control account, silently stopped working.
     const currencies = [
       ...new Set(
-        bills
+        [...bills, ...entries]
           .map((bill) => (bill.currencyCode ?? baseCurrency).toUpperCase())
           .filter((code) => code !== baseCurrency),
       ),
@@ -2022,6 +2027,11 @@ export class AccountsPayableService {
       byVendor.set(bill.vendorId, row);
     }
 
+    addEntriesToAging(byVendor, entries, asOfDate, (amount, currency) => {
+      const rate = currency === baseCurrency ? 1 : closingRates.get(currency);
+      return rate === undefined ? null : convert(amount, rate);
+    });
+
     const { rows, totals } = agingRowsAndTotals(byVendor.values());
 
     // The general ledger's own figure for the same thing, so the two can be compared on the page.
@@ -2037,7 +2047,7 @@ export class AccountsPayableService {
       controlAccountBalance,
       // Signed: positive means the subledger claims more is owed than the ledger records.
       controlAccountDifference: roundAmount(totals.total - controlAccountBalance),
-      coversWholeCompany: Object.keys(branchFilter).length === 0,
+      coversWholeCompany: wholeCompany,
       unconvertedDocuments,
       rows,
       totals,

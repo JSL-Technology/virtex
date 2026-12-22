@@ -29,6 +29,8 @@ import { LedgerMappingService } from './ledger-mapping.service';
 import { LedgerMappingController } from './ledger-mapping.controller';
 import { LedgerMappingRuleCondition } from './entities/ledger-mapping-rule-condition.entity';
 import { ClosingChecklistService } from './closing-checklist.service';
+import { LedgerDiagnosticsController } from './ledger-diagnostics.controller';
+import { LedgerDiagnosticsService } from './ledger-diagnostics.service';
 import { CloseReadinessSourceService } from './close-readiness.source';
 import { PeriodGateSourceService } from './period-gate.source';
 import { BookkeepingReprovisioningService } from './provisioning/bookkeeping-reprovisioning.service';
@@ -81,6 +83,7 @@ import { AccountingInboxProvider } from './inbox/accounting-inbox.provider';
     ClosingAutomationService,
     ResultTransferService,
     ClosingChecklistService,
+    LedgerDiagnosticsService,
     // The checklist, for the close assistant (AI) through contracts/closing.
     CloseReadinessSourceService, PeriodGateSourceService,
     LedgerMappingService,
@@ -97,6 +100,7 @@ import { AccountingInboxProvider } from './inbox/accounting-inbox.provider';
     LedgersController,
     YearEndCloseController,
     LedgerMappingController,
+    LedgerDiagnosticsController,
   ],
   exports: [
     // Re-export so callers that import AccountingModule get PeriodLockGuard without changes.

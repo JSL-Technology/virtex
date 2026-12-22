@@ -18,8 +18,6 @@ import {
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { FiscalCalendarService } from '../accounting/fiscal-calendar.service';
@@ -28,6 +26,7 @@ import { TreasuryService } from './treasury.service';
 import { BankAccount, BankAccountType } from './entities/bank-account.entity';
 import { CreateBankTransferDto } from './dto/create-bank-transfer.dto';
 import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * Treasury: bank accounts, cash position, transfers.
@@ -85,7 +84,7 @@ describeWithDb('treasury', () => {
     });
     await dataSource.initialize();
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     balances = new AccountBalancesService(dataSource);
     entries = ledgerServiceFor(dataSource, { audit });
 

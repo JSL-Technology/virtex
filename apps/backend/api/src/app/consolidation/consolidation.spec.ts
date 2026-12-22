@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSubsidiary } from '../organizations/entities/organization-subsidiary.entity';
@@ -14,8 +13,6 @@ import {
 import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accounting-period.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
 import { ExchangeRate, ExchangeRateType } from '../currencies/entities/exchange-rate.entity';
@@ -30,6 +27,8 @@ import { UnauthorizedException } from '@nestjs/common';
 import { GroupScope } from '../shared/tenancy/group-scope';
 import type { AuthenticatedUser } from '../security/principal';
 import { ledgerServiceFor } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
+import { orgSettingsFor } from '../organizations/contracts/org-settings.testing';
 
 /**
  * Consolidated statements: NIIF 10 and NIC 21.
@@ -78,7 +77,7 @@ describeWithDb('group consolidation', () => {
     });
     await dataSource.initialize();
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     const balances = new AccountBalancesService(dataSource);
     const reporting = new FinancialReportingService(
       dataSource,
@@ -87,7 +86,7 @@ describeWithDb('group consolidation', () => {
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
       // Este tercer argumento llegó con la separación modular de septiembre y el spec se quedó
       // llamando con dos, así que dejó de compilar y no se ha ejecutado desde entonces.
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
     );
     const resolver = testExchangeRateResolver(dataSource);
 

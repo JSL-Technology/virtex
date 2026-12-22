@@ -18,8 +18,6 @@ import {
 import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { BankAccount, BankAccountType } from '../treasury/entities/bank-account.entity';
 import { ReconciliationService } from './reconciliation.service';
@@ -31,6 +29,7 @@ import { ReconciliationRule, RuleAction, RuleConditionField, RuleConditionOperat
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
 import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * Bank reconciliation.
@@ -73,7 +72,7 @@ describeWithDb('bank reconciliation', () => {
     });
     await dataSource.initialize();
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     const balances = new AccountBalancesService(dataSource);
     entries = ledgerServiceFor(dataSource, { audit });
 

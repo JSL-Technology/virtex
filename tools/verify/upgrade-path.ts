@@ -32,6 +32,7 @@ import { Client } from 'pg';
 import { DataSource, MigrationInterface } from 'typeorm';
 
 import { AppDataSource } from '../../apps/backend/api/src/app/database/data-source';
+import { insertBooks, verifyBooks } from './upgrade-path.books';
 
 const PROBE_DB = process.env['UPGRADE_PROBE_DB'] ?? 'virtex_upgrade_probe';
 const ORG_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
@@ -120,7 +121,26 @@ async function insertTenant(ds: DataSource): Promise<void> {
  * Inserted with the columns the tables have had since the baseline, as soon as they all exist, so
  * every later migration runs over them.
  */
-const DOMAIN_ROWS: ReadonlyArray<{ name: string; tables: readonly string[]; insert: (ds: DataSource) => Promise<void> }> = [
+interface DomainRows {
+  name: string;
+  tables: readonly string[];
+  /** Inserted right before this migration rather than as soon as the tables exist: what it carries. */
+  before?: number;
+  insert: (ds: DataSource) => Promise<void>;
+  /** What must be true of the rows once every migration has run over them. Returns what is not. */
+  verify?: (ds: DataSource) => Promise<string[]>;
+}
+
+const DOMAIN_ROWS: readonly DomainRows[] = [
+  {
+    // The books of a company that has been posting for a year when its entries learn where they came
+    // from (`JournalEntryProvenance1790210000000`).
+    name: 'contabilidad',
+    tables: ['journal_entries', 'journal_entry_lines'],
+    before: 1790210000000,
+    insert: (ds) => insertBooks(ds, ORG_ID),
+    verify: (ds) => verifyBooks(ds, ORG_ID),
+  },
   {
     name: 'fabricación',
     tables: ['products', 'bill_of_materials', 'bill_of_material_items', 'production_orders'],
@@ -214,7 +234,8 @@ async function main() {
   // actualización: probaría otra cosa.
   const stampOf = (m: MigrationInterface): number => {
     const name = m.name ?? m.constructor.name;
-    const digits = /(\d{13,})$/.exec(name);
+    // The last thirteen, as TypeORM reads them: a name may itself end in a number (`…Ifrs10`, `…2027`).
+    const digits = /(\d{13})$/.exec(name);
     if (!digits) throw new Error(`la migración "${name}" no termina en su marca de tiempo`);
     return Number(digits[1]);
   };
@@ -223,6 +244,11 @@ async function main() {
   try {
     for (const migration of ordered) {
       const name = migration.name ?? migration.constructor.name;
+      for (const rows of DOMAIN_ROWS.filter((candidate) => candidate.before === stampOf(migration))) {
+        await rows.insert(ds);
+        seeded.add(rows.name);
+        console.log(`  · filas de ${rows.name} insertadas antes de ${name}`);
+      }
       const runner = ds.createQueryRunner();
       await runner.connect();
       await runner.startTransaction();
@@ -256,7 +282,7 @@ async function main() {
       }
       if (tenantInserted) {
         for (const rows of DOMAIN_ROWS) {
-          if (seeded.has(rows.name)) continue;
+          if (rows.before || seeded.has(rows.name)) continue;
           const [{ n }] = await ds.query(
             `SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ANY($1)`,
             [rows.tables],
@@ -265,6 +291,15 @@ async function main() {
           await rows.insert(ds);
           seeded.add(rows.name);
           console.log(`  · filas de ${rows.name} insertadas tras ${name}`);
+        }
+      }
+    }
+    if (failures.length === 0) {
+      for (const rows of DOMAIN_ROWS) {
+        if (!seeded.has(rows.name)) failures.push(`${rows.name}: no se insertó; ninguna migración es la ${rows.before}`);
+        for (const wrong of (await rows.verify?.(ds)) ?? []) {
+          failures.push(`${rows.name}: ${wrong}`);
+          console.error(`✗ ${rows.name}: ${wrong}`);
         }
       }
     }
@@ -291,7 +326,7 @@ async function main() {
   console.log(
     failures.length === 0
       ? `\n✓ Las ${applied} migraciones se aplican sobre una base que ya tiene un inquilino.\n`
-      : `\n✗ La actualización se detiene en:\n  - ${failures.join('\n  - ')}\n`,
+      : `\n✗ La actualización falla en:\n  - ${failures.join('\n  - ')}\n`,
   );
   process.exit(failures.length === 0 ? 0 : 1);
 }

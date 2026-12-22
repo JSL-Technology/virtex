@@ -108,6 +108,17 @@ export class JournalEntryProvenance1790210000000 implements MigrationInterface {
          SET "source_type" = 'PRODUCT', "source_id" = split_part("idempotency_key", ':', 2)::uuid
        WHERE "source_type" IS NULL AND "idempotency_key" ~ '^product:[0-9a-f-]{36}'
     `);
+    // An opening balances file has no row of its own: the document is the content, under the id the
+    // import derives from it (`opening-balances-data-transfer.provider.ts`).
+    await q.query(`
+      UPDATE "journal_entries" e
+         SET "source_type" = 'OPENING_BALANCES',
+             "source_id" = (substr(k.hex, 1, 8) || '-' || substr(k.hex, 9, 4) || '-8' || substr(k.hex, 14, 3)
+                            || '-a' || substr(k.hex, 18, 3) || '-' || substr(k.hex, 21, 12))::uuid
+        FROM (SELECT "id", encode(sha256(convert_to("idempotency_key", 'UTF8')), 'hex') AS hex
+                FROM "journal_entries" WHERE "system_reason" = 'opening-balances-import' AND "idempotency_key" IS NOT NULL) k
+       WHERE k."id" = e."id" AND e."source_type" IS NULL
+    `);
     // The transfer of a year's result, and of an audit adjustment's effect on it, belong to the year
     // they close. Any other transfer closed a month, when months were closed that way: one dated on
     // the year's last day closed its last month.
@@ -188,6 +199,9 @@ export class JournalEntryProvenance1790210000000 implements MigrationInterface {
          AND (a."system_role" = 'ACCOUNTS_PAYABLE' OR a."id" = s."default_accounts_payable_id")
     `);
 
+    // A row this transaction updates twice queues its deferred keys, and no table can be altered with
+    // checks pending. None can fail: no key, amount or account has changed.
+    await q.query(`SET CONSTRAINTS ALL IMMEDIATE`);
     await q.query(`
       ALTER TABLE "journal_entries" ADD CONSTRAINT "CHK_journal_entries_source" CHECK (
         ("source_type" IS NULL AND "source_id" IS NULL)

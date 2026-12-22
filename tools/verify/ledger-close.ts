@@ -421,11 +421,14 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   );
   const cash = await one(`SELECT id FROM accounts WHERE organization_id = $1 AND system_role = 'CASH'`, [orgId]);
   const move = (date: string, debit: Record<string, unknown>, credit: Record<string, unknown>) =>
-    entries.create(
-      { date, description: 'QA movimiento en dólares', journalId, lines: [debit, credit] } as unknown as CreateJournalEntryDto,
-      orgId,
-      // Posted as treasury posts a foreign receipt: a system posting whose rate the module resolved.
-      { actorUserId: actor, systemReason: 'QA cobro en divisa', source: { type: 'BANK_ACCOUNT', id: ledgerAccount.id } },
+    ds.transaction((manager) =>
+      entries.createWithManager(
+        manager,
+        { date, description: 'QA movimiento en dólares', journalId, lines: [debit, credit] } as unknown as CreateJournalEntryDto,
+        orgId,
+        // Posted as treasury posts a foreign receipt: the accounting of a document, whose rate the module resolved.
+        { actorUserId: actor, systemReason: 'QA cobro en divisa', source: { type: 'BANK_ACCOUNT', id: ledgerAccount.id } },
+      ),
     );
   const deposit = `${january.start.slice(0, 8)}10`;
   check(

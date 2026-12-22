@@ -45,6 +45,7 @@ export class CorrectionsUnderApproval1790210200000 implements MigrationInterface
       UPDATE "journal_entries" SET "modified_from_entry_id" = NULL, "reverses_entry_id" = NULL
        WHERE "status"::text IN ('Rejected', 'Withdrawn')
     `);
+    await q.query(`SET CONSTRAINTS ALL IMMEDIATE`);
     await q.query(`DROP INDEX IF EXISTS "UQ_journal_entries_reverses_standing"`);
     await q.query(`DROP INDEX IF EXISTS "UQ_journal_entries_modified_from_standing"`);
     await q.query(`

@@ -16,12 +16,11 @@ import {
   JournalEntryImportBatch,
 } from './entities/journal-entry-import-batch.entity';
 import { FileParserService } from './parsers/file-parser.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { PreviewImportRequestDto } from './dto/journal-entry-import.dto';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
 import { ledgerServiceFor } from './journal-entries.testing';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * Importing a journal from a file.
@@ -156,7 +155,7 @@ describeWithDb('journal entry import', () => {
       },
     ]);
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     const entries = ledgerServiceFor(dataSource, { audit });
 
     const fileParser = {

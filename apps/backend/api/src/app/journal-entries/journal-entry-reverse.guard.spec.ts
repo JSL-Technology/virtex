@@ -14,7 +14,7 @@ describe('JournalEntriesService.reverse — entries posted by a document', () =>
     const internals = service as unknown as Record<string, unknown>;
     // `query` answers which fixed assets were capitalized from the entry (FINB-15).
     const entry = found && { ...found, status: JournalEntryStatus.POSTED, isReversed: false, lines: [] };
-    const manager = { findOne: jest.fn(async () => entry), query: jest.fn(async () => capitalized) };
+    const manager = { findOne: jest.fn(async () => entry), query: jest.fn(async (sql: string) => (sql.includes('fixed_asset') ? capitalized : [])) };
     internals['dataSource'] = { transaction: (work: (m: unknown) => unknown) => work(manager) };
     // What follows the guard: the reversal composed, and settled (posted, or sent for approval).
     internals['composeReversal'] = jest.fn(async () => ({ entry: {}, totalDebit: 100 }));

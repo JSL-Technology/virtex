@@ -1,5 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
+const TYPE_GUARDS = ['trg_journal_entries_immutable', 'trg_journal_entries_provenance'] as const;
+
 /**
  * The reversal of a closing entry is a closing entry (audit 2026-12-21, C-42).
  *
@@ -9,8 +11,10 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * 40,000 to retained earnings — with the balance sheet balanced all along.
  *
  * From now on a reversal takes the type of what it reverses. This gives the ones already posted
- * theirs. Only the type changes: no amount, account, date, number or author. The immutability trigger
- * is suspended for this one statement, inside this transaction, and restored before it ends.
+ * theirs. Only the type changes: no amount, account, date, number or author. The two triggers that
+ * hold the type still are suspended for this one statement, inside this transaction, and restored
+ * before it ends: one because the entry is posted, the other because a reversal older than
+ * `system_reason` does not say which process wrote it, and this is not the place to invent it.
  *
  * A year that was closed again after being reopened carries a transfer that is twice its result. That
  * is a figure in the books, and a migration does not rewrite it: `accounting/ledger-diagnostics` lists
@@ -28,12 +32,14 @@ export class ClosingReversalsKeepTheirType1790210100000 implements MigrationInte
   }
 
   private async setType(q: QueryRunner, type: string, where: string): Promise<void> {
-    await q.query(`ALTER TABLE "journal_entries" DISABLE TRIGGER "trg_journal_entries_immutable"`);
+    for (const trigger of TYPE_GUARDS) await q.query(`ALTER TABLE "journal_entries" DISABLE TRIGGER "${trigger}"`);
     await q.query(`
       UPDATE "journal_entries" r SET "entryType" = ${type}
         FROM "journal_entries" o
        WHERE r."reverses_entry_id" = o."id" AND o."entryType" = 'CLOSING_ENTRY' AND ${where}
     `);
-    await q.query(`ALTER TABLE "journal_entries" ENABLE TRIGGER "trg_journal_entries_immutable"`);
+    // With deferred checks pending, the table could not be altered back.
+    await q.query(`SET CONSTRAINTS ALL IMMEDIATE`);
+    for (const trigger of TYPE_GUARDS) await q.query(`ALTER TABLE "journal_entries" ENABLE TRIGGER "${trigger}"`);
   }
 }

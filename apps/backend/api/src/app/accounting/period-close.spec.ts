@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { JournalLookupService } from '../journal-entries/services/journal-lookup.service';
 import { AssetPostingService } from '../fixed-assets/asset-posting.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
@@ -23,8 +22,6 @@ import {
   JournalEntryType,
 } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
 import { PeriodClosingService } from './period-closing.service';
@@ -41,6 +38,7 @@ import { I18nService } from '../i18n/i18n.service';
 import { DepreciationService } from '../fixed-assets/depreciation.service';
 import { DepreciationRunTrigger } from '../fixed-assets/entities/fixed-asset-depreciation-run.entity';
 import { CurrencyRevaluationService } from './services/currency-revaluation.service';
+import { LedgerDiagnosticsService } from './ledger-diagnostics.service';
 import { ClosingChecklistService } from './closing-checklist.service';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { ClosingBlockerRegistry } from '../contracts/closing-blockers/closing-blocker.registry';
@@ -51,6 +49,8 @@ import { DepreciationMethod, FixedAsset, FixedAssetStatus } from '../fixed-asset
 import { atInstant } from '../common/testing/clock';
 import { ledgerServiceFor, testPosting } from '../journal-entries/journal-entries.testing';
 import { createTestParties } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
+import { orgSettingsFor } from '../organizations/contracts/org-settings.testing';
 
 /**
  * The period close, end to end, with the real pre-closing services.
@@ -127,7 +127,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
     });
     await dataSource.initialize();
 
-    const audit = new AuditTrailService(dataSource.getRepository(AuditLog));
+    const audit = auditTrailFor(dataSource);
     balances = new AccountBalancesService(dataSource);
     reporting = new FinancialReportingService(
       dataSource,
@@ -136,7 +136,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       // y un doble devolvería la que la prueba quisiera en vez de la que el inquilino tiene.
       // Este tercer argumento llegó con la separación modular de septiembre y el spec se quedó
       // llamando con dos, así que dejó de compilar y no se ha ejecutado desde entonces.
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
     );
 
     const workflows = { startApprovalProcess: jest.fn().mockResolvedValue(null), announcePending: jest.fn() };
@@ -153,7 +153,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       new AssetPostingService(entries),
       schedulerLock,
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
       new JournalLookupService(dataSource.getRepository(Journal)),
       new TaxBookService(dataSource, new I18nService()),
     );
@@ -169,7 +169,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       balances,
       rateResolver,
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
       new JournalLookupService(dataSource.getRepository(Journal)),
     );
 
@@ -187,6 +187,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       new ClosingBlockerRegistry(),
       revaluation,
       inflation,
+      new LedgerDiagnosticsService(dataSource),
     );
 
     closing = new PeriodClosingService(
@@ -400,7 +401,7 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
       new AssetPostingService(entries),
       new SchedulerLockService(dataSource),
       dataSource,
-      new OrgSettingsService(dataSource.getRepository(OrganizationSettings)),
+      orgSettingsFor(dataSource),
       new JournalLookupService(dataSource.getRepository(Journal)),
       new TaxBookService(dataSource, new I18nService()),
     );

@@ -9,3 +9,11 @@
 }
 .pl-opening td { color: var(--content-secondary); font-style: italic; }
 .pl-hint { color: var(--content-secondary); margin: var(--space-4) 0; }
+.pl-tie {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  h2 { font-size: var(--text-lg); margin: 0; }
+  p { color: var(--content-secondary); margin: 0; }
+  &--open h2 { color: var(--warning-text); }
+}

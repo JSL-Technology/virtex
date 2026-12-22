@@ -21,14 +21,13 @@ import {
   RecurringJournalEntry,
 } from './entities/recurring-journal-entry.entity';
 import { RecurringEntriesProcessor } from './recurring-entries.processor';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { RecurringJournalEntriesService } from './recurring-journal-entries.service';
 import { JournalEntryTemplatesService } from './journal-entry-templates.service';
 import { JournalEntryTemplate } from './entities/journal-entry-template.entity';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { ledgerServiceFor } from './journal-entries.testing';
 import { createTestParties } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * A recurring template posts its occurrence once, however many times the job is delivered.
@@ -72,7 +71,7 @@ describeWithDb('recurring journal entries', () => {
     });
     await dataSource.initialize();
 
-    const entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
+    const entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
     processor = new RecurringEntriesProcessor(dataSource, entries);
     recurring = new RecurringJournalEntriesService(
       new SchedulerLockService(dataSource),

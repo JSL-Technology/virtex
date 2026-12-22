@@ -104,6 +104,11 @@
     "en": "Invoice",
     "pt": "Fatura"
   },
+  "partner_ledger.kinds.journal_entry": {
+    "es": "Asiento",
+    "en": "Journal entry",
+    "pt": "Lançamento"
+  },
   "partner_ledger.kinds.payment": {
     "es": "Pago",
     "en": "Payment",
@@ -178,6 +183,51 @@
     "es": "Proveedores",
     "en": "Suppliers",
     "pt": "Fornecedores"
+  },
+  "partner_ledger.tie_out.difference": {
+    "es": "Diferencia",
+    "en": "Difference",
+    "pt": "Diferença"
+  },
+  "partner_ledger.tie_out.documents": {
+    "es": "Documentos",
+    "en": "Documents",
+    "pt": "Documentos"
+  },
+  "partner_ledger.tie_out.explained": {
+    "es": "Compara lo que dicen los documentos con las cuentas de control, en la moneda de cada documento.",
+    "en": "It compares what the documents say with the control accounts, in each document's currency.",
+    "pt": "Compara o que os documentos dizem com as contas de controle, na moeda de cada documento."
+  },
+  "partner_ledger.tie_out.ledger": {
+    "es": "Mayor",
+    "en": "Ledger",
+    "pt": "Razão"
+  },
+  "partner_ledger.tie_out.load_failed": {
+    "es": "No se pudo comprobar el cuadre con el mayor.",
+    "en": "The tie-out with the ledger could not be checked.",
+    "pt": "Não foi possível verificar a conferência com o razão."
+  },
+  "partner_ledger.tie_out.nobody": {
+    "es": "Líneas sin titular",
+    "en": "Lines that name nobody",
+    "pt": "Linhas sem titular"
+  },
+  "partner_ledger.tie_out.not_tied": {
+    "es": "Los documentos no cuadran con el mayor al {{date}}",
+    "en": "The documents do not agree with the ledger on {{date}}",
+    "pt": "Os documentos não conferem com o razão em {{date}}"
+  },
+  "partner_ledger.tie_out.tied": {
+    "es": "Los documentos cuadran con el mayor al {{date}}",
+    "en": "The documents agree with the ledger on {{date}}",
+    "pt": "Os documentos conferem com o razão em {{date}}"
+  },
+  "partner_ledger.tie_out.total": {
+    "es": "Total",
+    "en": "Total",
+    "pt": "Total"
   },
   "partner_ledger.title": {
     "es": "Mayor de terceros",

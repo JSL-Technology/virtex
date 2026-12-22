@@ -252,7 +252,15 @@ async function main(): Promise<void> {
   );
   const [receipt] = await ds.query(`SELECT id FROM purchase_order_receipts WHERE order_id = $1 LIMIT 1`, [order.id]);
   const cogsBeforeFreight = await balance(settings.cogs);
-  const applied = await landedCosts.apply({ landedCostId: freight.id, receiptIds: [receipt.id], amount: 100, reference: `SONDA-${stamp}-flete` }, orgId, actor);
+  // The type credits the payables account, so the debt has to be somebody's (audit 2026-12-21, C-08).
+  let nobodys = '';
+  try {
+    await landedCosts.apply({ landedCostId: freight.id, receiptIds: [receipt.id], amount: 100 }, orgId, actor);
+  } catch (error) {
+    nobodys = (error as { messageKey?: string }).messageKey ?? '';
+  }
+  check('un flete a cuentas por pagar dice a quién se le debe', nobodys === 'journal_entries.line_needs_supplier', nobodys || 'se aplicó');
+  const applied = await landedCosts.apply({ landedCostId: freight.id, supplierId: supplier.id, receiptIds: [receipt.id], amount: 100, reference: `SONDA-${stamp}-flete` }, orgId, actor);
   check('el flete revaloriza lo que queda en almacén', near((await kardex()).cost, 100), String((await kardex()).cost));
   check('la parte de lo vendido va al costo de ventas', near((await balance(settings.cogs)) - cogsBeforeFreight, 40), String((await balance(settings.cogs)) - cogsBeforeFreight));
   await tiesOut('tras aplicar el flete');

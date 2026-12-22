@@ -17,13 +17,12 @@ import {
 import { FiscalYear, FiscalYearStatus } from '../accounting/entities/fiscal-year.entity';
 import { JournalEntry, JournalEntryType } from './entities/journal-entry.entity';
 import { AdjustmentsService } from './adjustments.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { CreateAuditAdjustmentDto } from './dto/audit-adjustment.dto';
 import { toIsoDate } from '../common/dates';
 import { ledgerServiceFor } from './journal-entries.testing';
 import { createTestParties } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/contracts/audit-trail.testing';
 
 /**
  * The correction an external audit makes to a year that has already been closed.
@@ -71,7 +70,7 @@ describeWithDb('audit adjustments to a closed year', () => {
     await dataSource.initialize();
 
     balances = new AccountBalancesService(dataSource);
-    const entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
+    const entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
     adjustments = new AdjustmentsService(entries, dataSource);
   });
 
@@ -278,7 +277,7 @@ describeWithDb('audit adjustments to a closed year', () => {
 
   it('still refuses an ordinary entry into the same closed period', async () => {
     // The exception is for this entry type and no other. A closed period is closed.
-    const entries = ledgerServiceFor(dataSource, { audit: new AuditTrailService(dataSource.getRepository(AuditLog)) });
+    const entries = ledgerServiceFor(dataSource, { audit: auditTrailFor(dataSource) });
 
     await expect(
       entries.create(
