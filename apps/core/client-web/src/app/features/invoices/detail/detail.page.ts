@@ -30,7 +30,8 @@ import { DocumentShellComponent } from '../../../shared/components/gestures';
 import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
 import { TransitionPreview } from '../../../shared/components/transition-preview/transition-preview.model';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
+import { VxBadgeComponent } from '../../../shared/components/badge';
+import { submissionTone } from '../../../shared/fiscal/submission-status';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxAuthorityMessageComponent } from '../../../shared/components/authority-message';
 import { VxTabsComponent, VxTab } from '../../../shared/components/tabs';
@@ -654,26 +655,7 @@ export class InvoiceDetailPage implements OnInit {
    * same default grey, including REJECTED: the one state on this screen that needs somebody to do
    * something showed the same as the one that needs nobody.
    */
-  submissionTone(status: FiscalSubmissionView['status']): VxTone {
-    switch (status) {
-      case 'ACCEPTED':
-        return 'ok';
-      case 'ACCEPTED_WITH_OBSERVATIONS':
-      case 'CONTINGENCY':
-      case 'NOT_CONFIGURED':
-      case 'UNKNOWN':
-        return 'warning';
-      case 'REJECTED':
-      case 'ERROR':
-        return 'danger';
-      case 'WITHDRAWN':
-        return 'draft';
-      case 'SENT':
-        return 'info';
-      default:
-        return 'draft';
-    }
-  }
+  protected readonly submissionTone = submissionTone;
 
   /**
    * Previous / next across the tenant's documents.

@@ -2,7 +2,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, distinctUntilChanged, of, switchMap } from 'rxjs';
-import type { CountryPackFiscalField, TenantCountryPackResponse } from '@virtex/shared/types';
+import type { CountryPackFiscalField, CountryPackSelfIssuedDocument, TenantCountryPackResponse } from '@virtex/shared/types';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../environments/environment';
 
@@ -61,6 +61,14 @@ export class CountryPackService {
    */
   readonly purchaseFiscalFields = computed<readonly CountryPackFiscalField[]>(
     () => this.pack()?.purchases.fiscalAttributes ?? [],
+  );
+
+  /**
+   * The documents the company issues itself to back a purchase, where the supplier issues none: the
+   * Dominican E41, E43 and E47. Empty while the pack loads and where the authority has none.
+   */
+  readonly selfIssuedPurchaseDocuments = computed<readonly CountryPackSelfIssuedDocument[]>(
+    () => this.pack()?.purchases.selfIssuedDocuments ?? [],
   );
 
   /**

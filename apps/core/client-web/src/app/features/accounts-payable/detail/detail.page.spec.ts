@@ -1,0 +1,111 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { environment } from '../../../../environments/environment';
+import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
+import type { VendorBill } from '../../../core/services/accounts-payable';
+import { DialogService } from '../../../core/services/dialog.service';
+import { NotificationService } from '../../../core/services/notification';
+import { VendorBillDetailPage } from './detail.page';
+
+describe('VendorBillDetailPage', () => {
+  let fixture: ComponentFixture<VendorBillDetailPage>;
+  let httpMock: HttpTestingController;
+  const dialog = { prompt: jest.fn(), confirm: jest.fn() };
+  const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), showError: jest.fn() };
+  const AP = `${environment.apiUrl}/accounts-payable`;
+
+  const show = (over: Partial<VendorBill> = {}) => {
+    const bill = {
+      id: 'b1',
+      vendor: { id: 's1', name: 'Plomero' },
+      date: '2026-12-01',
+      dueDate: '2026-12-31',
+      status: 'OPEN',
+      currencyCode: 'DOP',
+      subtotal: 100,
+      taxAmount: 18,
+      total: 118,
+      balance: 118,
+      supplierFiscalNumber: null,
+      selfIssuedDocumentType: null,
+      lines: [{ id: 'l1', product: 'Cable', quantity: 1.234567, unitPrice: 0.001234, total: 0, taxRate: 0.18 }],
+      ...over,
+    };
+    httpMock.expectOne(`${AP}/b1`).flush(bill);
+    httpMock.match(() => true).forEach((request) => {
+      if (!request.cancelled) request.flush(request.request.url.endsWith('/fiscal-document') ? { document: null } : request.request.url.includes('debit-notes') ? { items: [] } : []);
+    });
+    fixture.detectChanges();
+  };
+  const settle = async () => {
+    for (let turn = 0; turn < 4; turn++) await Promise.resolve();
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    await TestBed.configureTestingModule({
+      imports: [VendorBillDetailPage],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideTestCountryPack(),
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: 'b1' })), snapshot: { paramMap: convertToParamMap({ id: 'b1' }) } } },
+        { provide: DialogService, useValue: dialog },
+        { provide: NotificationService, useValue: notifications },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(VendorBillDetailPage);
+    httpMock = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+  });
+
+  it('waits for a supplier\'s number only on a bill the supplier documents', () => {
+    show();
+    expect(fixture.componentInstance.canRecordSupplierDocument()).toBe(true);
+    expect(fixture.nativeElement.querySelector('app-self-issued-document')).toBeNull();
+    fixture.componentInstance.bill.update((bill) => ({ ...(bill as VendorBill), selfIssuedDocumentType: 'E41' }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.canRecordSupplierDocument()).toBe(false);
+    expect(fixture.nativeElement.querySelector('app-self-issued-document')).not.toBeNull();
+  });
+
+  it('shows each line\'s rate, and its quantity and price with the decimals they were recorded with', () => {
+    show();
+    const cells = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr:first-child td')].map((cell) => cell.textContent?.trim() ?? '');
+    expect(cells.some((cell) => /1[.,]234567/.test(cell))).toBe(true);
+    expect(cells.some((cell) => /0[.,]001234/.test(cell))).toBe(true);
+    expect(cells.some((cell) => /^18\s?%$/.test(cell))).toBe(true);
+  });
+
+  // QA-01: an E41 typed as the supplier's was taken without question, with nothing behind it.
+  it('asks where a number of the company\'s own document came from, and records it only once confirmed', async () => {
+    show();
+    dialog.prompt.mockResolvedValue(' E410000000007 ');
+    dialog.confirm.mockResolvedValue(true);
+    void fixture.componentInstance.recordSupplierDocument();
+    await settle();
+    const first = httpMock.expectOne(`${AP}/b1/supplier-fiscal-number`);
+    expect(first.request.body).toEqual({ supplierFiscalNumber: 'E410000000007' });
+    first.flush({ messageKey: 'accounts_payable.self_issued_document_typed' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+    expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ messageParams: { document: 'E410000000007' } }));
+    const second = httpMock.expectOne(`${AP}/b1/supplier-fiscal-number`);
+    expect(second.request.body).toEqual({ supplierFiscalNumber: 'E410000000007', issuedElsewhere: true });
+    expect(notifications.showHttpError).not.toHaveBeenCalled();
+  });
+
+  it('says why any other number was refused, and asks nothing else', async () => {
+    show();
+    dialog.prompt.mockResolvedValue('X');
+    void fixture.componentInstance.recordSupplierDocument();
+    await settle();
+    httpMock.expectOne(`${AP}/b1/supplier-fiscal-number`).flush({ messageKey: 'accounts_payable.other' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+    expect(dialog.confirm).not.toHaveBeenCalled();
+    expect(notifications.showHttpError).toHaveBeenCalledTimes(1);
+  });
+});

@@ -30,6 +30,7 @@ import { refreshWhenStale } from '../../../core/data/data-version.service';
 import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-badge.component';
 import { CapitalizationSource, FixedAssetsService } from '../../accounting/data/fixed-assets.service';
 import { VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
+import { SelfIssuedDocumentComponent } from './self-issued-document.component';
 
 /**
  * A supplier bill, in full.
@@ -48,7 +49,7 @@ import { VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 @Component({
   selector: 'app-vendor-bill-detail-page',
   standalone: true,
-  imports: [AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
+  imports: [SelfIssuedDocumentComponent, AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
   templateUrl: './detail.page.html',
   styleUrls: ['./detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -116,8 +117,11 @@ export class VendorBillDetailPage implements OnInit {
    */
   readonly canRecordSupplierDocument = computed(() => {
     const bill = this.bill();
-    return !!bill && !bill.supplierFiscalNumber && !['DRAFT', 'VOID', 'REJECTED'].includes(bill.status);
+    // One the company issues itself is numbered when it is posted: there is no supplier's to wait for.
+    return !!bill && !bill.selfIssuedDocumentType && !bill.supplierFiscalNumber && !['DRAFT', 'VOID', 'REJECTED'].includes(bill.status);
   });
+  /** The bill's tax was said line by line, not as one figure. */
+  readonly hasLineRates = computed(() => (this.bill()?.lines ?? []).some((line) => line.taxRate !== null && line.taxRate !== undefined));
 
   /**
    * What the market's authority asks about this purchase, answer by answer: the label it declares
@@ -170,6 +174,7 @@ export class VendorBillDetailPage implements OnInit {
     if (!bill) return false;
     return (
       bill.taxAmount > 0 ||
+      !!bill.withholdingOverrideReason ||
       bill.taxWithheld > 0 ||
       bill.incomeTaxWithheld > 0 ||
       bill.taxToCost > 0 ||
@@ -210,6 +215,10 @@ export class VendorBillDetailPage implements OnInit {
       date: source.date,
       ...(product ? { name: product } : {}),
     };
+  }
+
+  reload(): void {
+    this.load();
   }
 
   private load(): void {
@@ -268,9 +277,8 @@ export class VendorBillDetailPage implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.notifications.showError(
-          serverMessage(error) ?? 'accounts_payable.detail.bill_could_not_submitted_approval',
-        );
+        // With its parameters: «falta la cédula de {{supplier}}» names the supplier.
+        this.notifications.showHttpError(error, 'accounts_payable.detail.bill_could_not_submitted_approval');
         this.isLoading.set(false);
       },
     });
@@ -294,7 +302,7 @@ export class VendorBillDetailPage implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.notifications.showError(serverMessage(error) ?? 'accounts_payable.detail.hold_not_released');
+        this.notifications.showHttpError(error, 'accounts_payable.detail.hold_not_released');
         this.isLoading.set(false);
       },
     });
@@ -315,15 +323,35 @@ export class VendorBillDetailPage implements OnInit {
       tooShort: 'accounts_payable.detail.record_document_too_short',
     });
     if (!document) return;
-    this.accountsPayable.recordSupplierFiscalNumber(id, document.trim()).subscribe({
+    this.sendSupplierDocument(id, document.trim(), false);
+  }
+
+  private sendSupplierDocument(id: string, document: string, issuedElsewhere: boolean): void {
+    this.accountsPayable.recordSupplierFiscalNumber(id, document, issuedElsewhere).subscribe({
       next: () => {
         this.notifications.showSuccess('accounts_payable.detail.document_recorded');
         this.load();
       },
       error: (error: unknown) => {
-        this.notifications.showError(serverMessage(error) ?? 'accounts_payable.detail.document_not_recorded');
+        // The number is of a document the company issues, not the supplier: ask where it came from.
+        if (!issuedElsewhere && serverKey(error) === 'accounts_payable.self_issued_document_typed') {
+          void this.confirmIssuedElsewhere(id, document);
+          return;
+        }
+        this.notifications.showHttpError(error, 'accounts_payable.detail.document_not_recorded');
       },
     });
+  }
+
+  private async confirmIssuedElsewhere(id: string, document: string): Promise<void> {
+    const confirmed = await this.dialog.confirm({
+      title: 'accounts_payable.detail.issued_elsewhere_title',
+      message: 'accounts_payable.detail.issued_elsewhere_message',
+      messageParams: { document },
+      confirmText: 'accounts_payable.detail.issued_elsewhere_confirm',
+      variant: 'warning',
+    });
+    if (confirmed) this.sendSupplierDocument(id, document, true);
   }
 
   /**
@@ -342,7 +370,7 @@ export class VendorBillDetailPage implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.notifications.showError(serverMessage(error) ?? 'accounts_payable.detail.fiscal_attributes_not_recorded');
+        this.notifications.showHttpError(error, 'accounts_payable.detail.fiscal_attributes_not_recorded');
       },
     });
   }
@@ -368,9 +396,7 @@ export class VendorBillDetailPage implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.notifications.showError(
-          serverMessage(error) ?? 'accounts_payable.detail.bill_could_not_annulled',
-        );
+        this.notifications.showHttpError(error, 'accounts_payable.detail.bill_could_not_annulled');
         this.isLoading.set(false);
       },
     });
@@ -408,7 +434,11 @@ export class VendorBillDetailPage implements OnInit {
 
   /** Nombre del documento, ya compuesto: el armazón lo pone junto al estado. */
   documentTitle(bill: VendorBill): string {
-    const document = bill.supplierFiscalNumber || this.translate.instant('accounts_payable.list.no_fiscal_number');
+    const document =
+      bill.supplierFiscalNumber ||
+      (bill.selfIssuedDocumentType
+        ? this.translate.instant('accounts_payable.list.self_issued_unnumbered', { type: bill.selfIssuedDocumentType })
+        : this.translate.instant('accounts_payable.list.no_fiscal_number'));
     return `${this.translate.instant('accounts_payable.detail.supplier_bill')} ${document}`;
   }
 
@@ -430,10 +460,6 @@ function round2(value: number): number {
   return Math.round((Number(value) || 0) * 100) / 100;
 }
 
-function serverMessage(error: unknown): string | null {
-  const body = (error as { error?: { messageKey?: string; message?: string | string[] } })?.error;
-  if (!body) return null;
-  if (body.messageKey) return body.messageKey;
-  if (Array.isArray(body.message)) return body.message.join(' · ');
-  return body.message ?? null;
+function serverKey(error: unknown): string {
+  return String((error as { error?: { messageKey?: unknown } })?.error?.messageKey ?? '');
 }

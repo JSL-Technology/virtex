@@ -158,4 +158,11 @@ export interface MarketPurchases {
    * supplier's record does. Its withholdings are the ones for an unregistered person.
    */
   unregisteredSupplierDocuments?: readonly string[];
+  /**
+   * What the withholding regimes applied already say of the purchase, by the keys of
+   * {@link fiscalAttributes}: the authority asks for the KIND of income withheld from, and the rule
+   * that withheld it is about one kind. It fills what nobody answered, never what somebody did; a
+   * regime that does not settle the answer leaves it to be asked.
+   */
+  answersFromWithholding?: (regimeCodes: readonly string[], answers: Readonly<Record<string, string>>) => Record<string, string>;
 }

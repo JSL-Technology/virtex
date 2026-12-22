@@ -265,7 +265,6 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
   },
 ];
 
-/** Dominican Republic: what a supplier's document carries, and how a purchase is recorded. */
 /**
  * The e-CF the buyer issues for a purchase, as the DGII's «Formato Comprobante Fiscal Electrónico»
  * v1.0 defines them: the 41 to someone who issues no comprobante, the 43 for minor expenses, the 47
@@ -284,6 +283,25 @@ const SELF_ISSUED_DOCUMENTS: MarketPurchases['selfIssuedDocuments'] = [
   { code: 'E47', labelKey: 'fiscal.do.E47', counterparty: 'FOREIGN', carriesConsumptionTax: false },
 ];
 
+/** Income-tax regimes that are about one «Tipo de retención en ISR» of the 606 (column 17) and one box of the IR-17. */
+const FEES_REGIMES = new Set(['DO-ISR-10-SERV-PF', 'DO-ISR-15-SERV-PF']);
+const STATE_SUPPLIER_REGIME = 'DO-ISR-5-ESTADO';
+
+/**
+ * The kind of income withheld from, where the regime settles it. The same 15 % covers a natural
+ * person's fees (art. 309, párrafo, lit. b) and the rent paid to one (lit. a), which the 606 and the
+ * IR-17 report apart: the purchase is rent when it was classified as such. What the State withholds
+ * from an unregistered person can be fees or any other income (lits. b and f), so it is asked.
+ */
+const answersFromWithholding: MarketPurchases['answersFromWithholding'] = (regimeCodes, answers): Record<string, string> => {
+  if (regimeCodes.some((code) => FEES_REGIMES.has(code))) {
+    const rent = answers['purchaseCategory'] === '03' || answers['withholdingServiceCategory'] === 'MOVABLE_RENTAL';
+    return { isrRetentionType: rent ? '01' : '02' };
+  }
+  return regimeCodes.includes(STATE_SUPPLIER_REGIME) ? { isrRetentionType: '07' } : {};
+};
+
+/** Dominican Republic: what a supplier's document carries, and how a purchase is recorded. */
 export const purchases: MarketPurchases = {
   supplierFiscalNumber: true,
   purchaseClassification: true,
@@ -292,4 +310,5 @@ export const purchases: MarketPurchases = {
   selfIssuedDocuments: SELF_ISSUED_DOCUMENTS,
   // «Comprobantes de compras»: goods or services from someone not registered (NG 05-19, art. 7).
   unregisteredSupplierDocuments: ['B11', 'E41'],
+  answersFromWithholding,
 };

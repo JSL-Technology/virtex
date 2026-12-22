@@ -5,7 +5,7 @@ import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contra
 import { BadRequestError } from '../i18n/localized.exception';
 import { WithholdingResolverService, type ResolvedWithholding } from '../invoices/services/withholding-resolver.service';
 import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
-import { checkReceivedDocument, isForUnregisteredSupplier, marketFor, selfIssuedDocumentFor, taxSchemeFor, type MarketWithholdingRegime } from '../markets';
+import { checkReceivedDocument, isForUnregisteredSupplier, marketFor, selfIssuedDocumentFor, taxSchemeFor, withAnswersFromWithholding, type MarketWithholdingRegime } from '../markets';
 import type { Supplier } from '../suppliers/entities/supplier.entity';
 import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
 
@@ -72,6 +72,8 @@ export interface BillFigures<Line extends BillFigureLine = BillFigureLine> {
   /** The regimes the bill's withholding follows; none when it was stated as an exception. */
   regimeCodes: string[];
   withholdingOverrideReason: string | null;
+  /** What the bill states for its authority, with what its withholding settles filled in where nobody said it. */
+  fiscalAttributes: Record<string, string>;
   openQuestion: OpenWithholdingQuestion | null;
   /** The rates a line may state on the date; empty where nothing constrains them. */
   allowedTaxRates: number[];
@@ -131,6 +133,7 @@ export class VendorBillFiguresService {
 
     const base = { tax: tax.amount, services: servicesAmount, goods: goodsAmount, subtotal };
     const withholding = await this.withholdingOf(manager, organizationId, facts, base, problems);
+    const applied = withholding.resolved.regimes.filter((regime) => (regime.kind === 'VAT' ? withholding.taxWithheld : withholding.incomeTaxWithheld) > 0);
 
     return {
       lines,
@@ -143,6 +146,7 @@ export class VendorBillFiguresService {
       otherTaxes: facts.otherTaxes,
       serviceCharge: facts.serviceCharge,
       ...withholding,
+      fiscalAttributes: withAnswersFromWithholding(facts.country, facts.fiscalAttributes, applied.map((regime) => regime.code)),
       allowedTaxRates,
       usualTaxRate: this.usualTaxRate(facts, exempt, allowedTaxRates),
       total: roundAmount(subtotal + tax.amount + facts.exciseAmount + facts.otherTaxes + facts.serviceCharge),

@@ -47,9 +47,16 @@
   //  apilados sin rejilla (QA M-11). El nombre es ahora el de la plantilla.
   .line-grid {
     display: grid;
-    grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) minmax(6rem, auto) auto;
+    //  Ninguna columna `auto`: cada fila es su propia rejilla, y la cabecera —sin botón que
+    //  quitar— repartía el ancho distinto y sus rótulos no caían sobre sus campos.
+    grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) 8rem 2.5rem;
     gap: var(--space-2) var(--space-3);
     align-items: center;
+
+    //  Con la tasa de impuesto de cada línea, donde el mercado las tiene (QA-11).
+    &--rated {
+      grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) 8rem 2.5rem;
+    }
 
     input,
     select { @include ds.input-base; width: 100%; min-width: 0; }
@@ -70,6 +77,12 @@
       grid-template-columns: 1fr 1fr;
       &--head { display: none; }
     }
+  }
+
+  .tax-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
   }
 
   .source-order {

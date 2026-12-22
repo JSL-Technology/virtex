@@ -97,6 +97,16 @@ export function purchaseAttributesOf(
   return kept;
 }
 
+/** The purchase's answers, with the ones its withholding settles filled in where nobody gave them. */
+export function withAnswersFromWithholding(
+  countryCode: string | null | undefined,
+  answers: Readonly<Record<string, string>>,
+  regimeCodes: readonly string[],
+): Record<string, string> {
+  const settled = regimeCodes.length > 0 ? marketFor(countryCode).purchases.answersFromWithholding?.(regimeCodes, answers) : undefined;
+  return { ...settled, ...answers };
+}
+
 /**
  * What a supplier's document looks like in one market — everything reading one needs to know, and
  * nothing borrowed from another market. A company whose country the product is not sold in gets

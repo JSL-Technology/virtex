@@ -279,7 +279,6 @@ export class AccountsPayableService {
         selfIssuedDocumentType,
         issuedElsewhere: issuedElsewhere === true,
         supplierFiscalNumber: supplierFiscalNumber ?? dto.supplierFiscalNumber ?? null,
-        fiscalAttributes,
         supplierInvoiceNumber: dto.supplierInvoiceNumber?.trim() || null,
         supplierInvoiceKey: invoiceKey,
         organizationId,
@@ -769,6 +768,7 @@ export class AccountsPayableService {
       suggested: { taxWithheld: figures.resolved.taxWithheld, incomeTaxWithheld: figures.resolved.incomeTaxWithheld },
       regimes: figures.resolved.regimes.map(({ code, kind, rate, legalBasis }) => ({ code, kind, rate, legalBasis })),
       openQuestion: figures.openQuestion,
+      fiscalAttributes: figures.fiscalAttributes,
       total: figures.total,
       payable: roundAmount(figures.total - figures.taxWithheld - figures.incomeTaxWithheld),
       problems: figures.problems.map(({ field, error }) => ({ field, messageKey: error.messageKey, params: error.params ?? {} })),
@@ -2185,5 +2185,6 @@ function recordedFigures<Line extends BillFigureLine>(figures: BillFigures<Line>
     incomeTaxWithheld: figures.incomeTaxWithheld,
     withholdingRegimeCodes: figures.regimeCodes,
     withholdingOverrideReason: figures.withholdingOverrideReason,
+    fiscalAttributes: figures.fiscalAttributes,
   };
 }

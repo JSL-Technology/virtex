@@ -90,12 +90,13 @@ export function provideMutableTestCountryPack(): {
 function providePackState(state: WritableSignal<TenantCountryPackResponse | null>): Provider {
   const stub: Pick<
     CountryPackService,
-    'pack' | 'withholding' | 'fiscalNumbering' | 'purchaseFiscalFields' | 'productFiscalFields' | 'einvoicingRegime'
+    'pack' | 'withholding' | 'fiscalNumbering' | 'purchaseFiscalFields' | 'selfIssuedPurchaseDocuments' | 'productFiscalFields' | 'einvoicingRegime'
   > = {
     pack: state.asReadonly(),
     withholding: computed(() => state()?.withholding.applies ?? false),
     fiscalNumbering: computed(() => state()?.documents.fiscalNumbering ?? false),
     purchaseFiscalFields: computed(() => state()?.purchases.fiscalAttributes ?? []),
+    selfIssuedPurchaseDocuments: computed(() => state()?.purchases.selfIssuedDocuments ?? []),
     productFiscalFields: computed(() => state()?.products?.fiscalAttributes ?? []),
     einvoicingRegime: computed(() => state()?.einvoicing ?? null),
   };

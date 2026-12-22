@@ -779,6 +779,61 @@
     "en": "Record the supplier's document",
     "pt": "Registrar o documento do fornecedor"
   },
+  "accounts_payable.detail.issued_elsewhere_title": {
+    "es": "¿Ya lo emitiste con otro sistema?",
+    "en": "Did you already issue it with another system?",
+    "pt": "Você já o emitiu com outro sistema?"
+  },
+  "accounts_payable.detail.issued_elsewhere_message": {
+    "es": "{{document}} es un comprobante que emite tu empresa, no el proveedor. Regístralo solo si ya lo emitiste con otro sistema. Si aún no existe, anula esta factura y regístrala de nuevo eligiendo «Lo emite mi empresa».",
+    "en": "Your company issues document {{document}}, not the supplier. Record it only if you already issued it with another system. If it does not exist yet, void this bill and record it again choosing “My company issues it”.",
+    "pt": "{{document}} é um comprovante que a sua empresa emite, não o fornecedor. Registre-o somente se já o emitiu com outro sistema. Se ainda não existe, anule esta fatura e registre-a de novo escolhendo «Minha empresa emite»."
+  },
+  "accounts_payable.detail.issued_elsewhere_confirm": {
+    "es": "Sí, ya está emitido",
+    "en": "Yes, it is already issued",
+    "pt": "Sim, já está emitido"
+  },
+  "accounts_payable.detail.self_issued_title": {
+    "es": "Comprobante emitido por tu empresa",
+    "en": "Document issued by your company",
+    "pt": "Comprovante emitido pela sua empresa"
+  },
+  "accounts_payable.detail.self_issued_not_yet": {
+    "es": "Todavía no tiene número: se numera, se firma y se envía a {{authority}} al contabilizar la factura.",
+    "en": "It has no number yet: it is numbered, signed and sent to {{authority}} when the bill is posted.",
+    "pt": "Ainda não tem número: é numerado, assinado e enviado a {{authority}} ao contabilizar a fatura."
+  },
+  "accounts_payable.detail.self_issued_security_code": {
+    "es": "Código de seguridad",
+    "en": "Security code",
+    "pt": "Código de segurança"
+  },
+  "accounts_payable.detail.self_issued_rejected_hint": {
+    "es": "No es válido y la compra no queda respaldada. Reemítelo corregido desde el aviso de abajo o anula la factura.",
+    "en": "It is not valid and does not back the purchase. Reissue it corrected from the notice below, or void the bill.",
+    "pt": "Não é válido e a compra não fica respaldada. Reemita-o corrigido no aviso abaixo ou anule a fatura."
+  },
+  "accounts_payable.detail.self_issued_review_hint": {
+    "es": "Ya no se reintenta solo: una persona tiene que revisarlo. El motivo está en el aviso de abajo; cuando lo resuelvas, vuelve a enviarlo desde Ajustes › Comprobantes fiscales.",
+    "en": "It is no longer retried on its own: someone has to review it. The reason is in the notice below; once solved, send it again from Settings › Fiscal documents.",
+    "pt": "Já não é tentado sozinho: uma pessoa precisa revisá-lo. O motivo está no aviso abaixo; quando o resolver, envie-o de novo em Ajustes › Comprovantes fiscais."
+  },
+  "accounts_payable.detail.self_issued_reissue_message": {
+    "es": "La factura y su asiento no cambian. El comprobante se construye de nuevo con los datos actuales de tu empresa y del proveedor, así que corrige antes la ficha que esté mal. Si lo que está mal son los importes, anula la factura.",
+    "en": "The bill and its entry do not change. The document is built again from the current data of your company and the supplier, so correct first whichever record is wrong. If the amounts are what is wrong, void the bill.",
+    "pt": "A fatura e o seu lançamento não mudam. O comprovante é construído de novo com os dados atuais da sua empresa e do fornecedor; corrija antes o cadastro que estiver errado. Se o que está errado são os valores, anule a fatura."
+  },
+  "accounts_payable.detail.self_issued_reissue_too_short": {
+    "es": "Explica en unas palabras qué se corrigió.",
+    "en": "Say in a few words what was corrected.",
+    "pt": "Explique em poucas palavras o que foi corrigido."
+  },
+  "accounts_payable.detail.self_issued_load_failed": {
+    "es": "No se pudo consultar el estado del comprobante.",
+    "en": "The document’s status could not be read.",
+    "pt": "Não foi possível consultar o estado do comprovante."
+  },
   "accounts_payable.detail.record_document_too_short": {
     "en": "Type the number in full, exactly as printed on the supplier’s document.",
     "es": "Escribe el número completo tal como está impreso en el documento del proveedor.",
@@ -1112,11 +1167,6 @@
     "en": "Goods or services",
     "pt": "Bem ou serviço"
   },
-  "accounts_payable.form.lines_recorded_bill_cannot_changed_raise": {
-    "es": "Las líneas de una factura registrada no se modifican. Emita una nota de débito o de crédito.",
-    "en": "The lines of a recorded bill cannot be changed. Raise a debit or credit note instead.",
-    "pt": "As linhas de uma fatura registada não se alteram. Emita uma nota de débito ou de crédito."
-  },
   "accounts_payable.form.nature_goods": {
     "es": "Bien",
     "en": "Goods",
@@ -1253,6 +1303,166 @@
     "en": "Withholdings",
     "pt": "Retenções"
   },
+  "accounts_payable.form.document_issuer": {
+    "es": "Quién emite el comprobante",
+    "en": "Who issues the document",
+    "pt": "Quem emite o comprovante"
+  },
+  "accounts_payable.form.issuer_supplier": {
+    "es": "El proveedor",
+    "en": "The supplier",
+    "pt": "O fornecedor"
+  },
+  "accounts_payable.form.issuer_company": {
+    "es": "Lo emite mi empresa",
+    "en": "My company issues it",
+    "pt": "Minha empresa emite"
+  },
+  "accounts_payable.form.self_issued_type": {
+    "es": "Comprobante que emite tu empresa",
+    "en": "Document your company issues",
+    "pt": "Comprovante que a sua empresa emite"
+  },
+  "accounts_payable.form.self_issued_type_choose": {
+    "es": "Elige el comprobante",
+    "en": "Choose the document",
+    "pt": "Escolha o comprovante"
+  },
+  "accounts_payable.form.self_issued_hint": {
+    "es": "Se numera, se firma y se envía a {{authority}} al contabilizar la factura.",
+    "en": "It is numbered, signed and sent to {{authority}} when the bill is posted.",
+    "pt": "É numerado, assinado e enviado a {{authority}} ao contabilizar a fatura."
+  },
+  "accounts_payable.form.self_issued_counterparty.unregistered": {
+    "es": "Para comprar a quien no está registrado como contribuyente.",
+    "en": "For purchases from someone not registered as a taxpayer.",
+    "pt": "Para comprar de quem não está registrado como contribuinte."
+  },
+  "accounts_payable.form.self_issued_counterparty.none": {
+    "es": "Para gastos menores que nadie respalda con un comprobante.",
+    "en": "For minor expenses nobody backs with a document.",
+    "pt": "Para despesas menores que ninguém respalda com um comprovante."
+  },
+  "accounts_payable.form.self_issued_counterparty.foreign": {
+    "es": "Para pagos a proveedores del extranjero.",
+    "en": "For payments to suppliers abroad.",
+    "pt": "Para pagamentos a fornecedores no exterior."
+  },
+  "accounts_payable.form.self_issued_exempt": {
+    "es": "No lleva impuesto: todas las líneas son exentas.",
+    "en": "It carries no tax: every line is exempt.",
+    "pt": "Não leva imposto: todas as linhas são isentas."
+  },
+  "accounts_payable.form.issued_elsewhere": {
+    "es": "Ya emitido en otro sistema",
+    "en": "Already issued in another system",
+    "pt": "Já emitido em outro sistema"
+  },
+  "accounts_payable.form.issued_elsewhere_hint": {
+    "es": "Ese comprobante lo emite tu empresa. Marca la casilla solo si ya lo emitiste con otro sistema; si no, elige «Lo emite mi empresa».",
+    "en": "Your company issues that document. Tick the box only if you already issued it with another system; otherwise choose “My company issues it”.",
+    "pt": "Esse comprovante é emitido pela sua empresa. Marque a caixa somente se já o emitiu com outro sistema; caso contrário, escolha «Minha empresa emite»."
+  },
+  "accounts_payable.form.line_tax_rate": {
+    "es": "Tasa de impuesto",
+    "en": "Tax rate",
+    "pt": "Taxa de imposto"
+  },
+  "accounts_payable.form.line_tax_rate_not_stated": {
+    "es": "Sin indicar",
+    "en": "Not stated",
+    "pt": "Não indicada"
+  },
+  "accounts_payable.form.tax_from_lines": {
+    "es": "Sale de la tasa de cada línea.",
+    "en": "It follows from each line’s rate.",
+    "pt": "Resulta da taxa de cada linha."
+  },
+  "accounts_payable.form.tax_adjust": {
+    "es": "El comprobante dice otro importe",
+    "en": "The document shows another amount",
+    "pt": "O comprovante mostra outro valor"
+  },
+  "accounts_payable.form.tax_use_lines": {
+    "es": "Usar el que dan las líneas ({{amount}})",
+    "en": "Use what the lines produce ({{amount}})",
+    "pt": "Usar o que as linhas produzem ({{amount}})"
+  },
+  "accounts_payable.form.tax_override_reason": {
+    "es": "Motivo de la diferencia",
+    "en": "Reason for the difference",
+    "pt": "Motivo da diferença"
+  },
+  "accounts_payable.form.withholding_choose_supplier": {
+    "es": "Elige el proveedor para saber cuánto hay que retenerle.",
+    "en": "Choose the supplier to know how much must be withheld.",
+    "pt": "Escolha o fornecedor para saber quanto é preciso reter."
+  },
+  "accounts_payable.form.withholding_none": {
+    "es": "Según la ficha del proveedor y el tipo de compra, no hay que retenerle nada.",
+    "en": "Given the supplier’s record and the kind of purchase, nothing has to be withheld.",
+    "pt": "Segundo o cadastro do fornecedor e o tipo de compra, não é preciso reter nada."
+  },
+  "accounts_payable.form.withholding_of_tax": {
+    "es": "{{rate}} del impuesto · {{basis}}",
+    "en": "{{rate}} of the tax · {{basis}}",
+    "pt": "{{rate}} do imposto · {{basis}}"
+  },
+  "accounts_payable.form.withholding_of_income": {
+    "es": "{{rate}} de la base · {{basis}}",
+    "en": "{{rate}} of the base · {{basis}}",
+    "pt": "{{rate}} da base · {{basis}}"
+  },
+  "accounts_payable.form.withholding_adjust": {
+    "es": "Retener otro importe",
+    "en": "Withhold another amount",
+    "pt": "Reter outro valor"
+  },
+  "accounts_payable.form.withholding_use_regimes": {
+    "es": "Retener lo que corresponde",
+    "en": "Withhold what applies",
+    "pt": "Reter o que se aplica"
+  },
+  "accounts_payable.form.withholding_expected": {
+    "es": "Corresponde retener {{taxWithheld}} del impuesto y {{incomeTaxWithheld}} de renta.",
+    "en": "{{taxWithheld}} of the tax and {{incomeTaxWithheld}} of income tax should be withheld.",
+    "pt": "Corresponde reter {{taxWithheld}} do imposto e {{incomeTaxWithheld}} de renda."
+  },
+  "accounts_payable.form.withholding_override_reason": {
+    "es": "Motivo de la excepción",
+    "en": "Reason for the exception",
+    "pt": "Motivo da exceção"
+  },
+  "accounts_payable.form.withholding_supplier_not_classified": {
+    "es": "La ficha del proveedor no dice si es una persona o una empresa, y de eso depende lo que hay que retenerle. Mientras falte, no se retiene nada.",
+    "en": "The supplier’s record does not say whether they are a person or a company, and what must be withheld depends on it. While it is missing, nothing is withheld.",
+    "pt": "O cadastro do fornecedor não diz se é uma pessoa ou uma empresa, e disso depende o que é preciso reter. Enquanto faltar, nada é retido."
+  },
+  "accounts_payable.form.withholding_complete_supplier": {
+    "es": "Completar la ficha del proveedor",
+    "en": "Complete the supplier’s record",
+    "pt": "Completar o cadastro do fornecedor"
+  },
+  "accounts_payable.form.withholding_foreign_concept": {
+    "es": "Indica arriba por qué concepto se paga al extranjero: de eso depende la retención. Mientras falte, no se retiene nada.",
+    "en": "State above what the payment abroad is for: the withholding depends on it. While it is missing, nothing is withheld.",
+    "pt": "Indique acima a que se refere o pagamento ao exterior: disso depende a retenção. Enquanto faltar, nada é retido."
+  },
+  "accounts_payable.form.other_amounts": {
+    "es": "Otros importes",
+    "en": "Other amounts",
+    "pt": "Outros valores"
+  },
+  "accounts_payable.form.calculating": {
+    "es": "Calculando…",
+    "en": "Calculating…",
+    "pt": "Calculando…"
+  },
+  "accounts_payable.form.quote_unavailable": {
+    "es": "No se pudieron calcular el impuesto y las retenciones. Puedes guardar: se calculan al registrar la factura.",
+    "en": "The tax and the withholdings could not be calculated. You can save: they are calculated when the bill is recorded.",
+    "pt": "Não foi possível calcular o imposto e as retenções. Você pode salvar: são calculados ao registrar a fatura."
+  },
   "accounts_payable.grni_account_not_configured": {
     "es": "Configura la cuenta de mercancía recibida no facturada antes de aprobar facturas de órdenes de compra recibidas.",
     "en": "Set up the goods-received-not-invoiced account before approving bills for received purchase orders.",
@@ -1362,6 +1572,11 @@
     "en": "No fiscal document",
     "es": "Sin comprobante fiscal",
     "pt": "Sem documento fiscal"
+  },
+  "accounts_payable.list.self_issued_unnumbered": {
+    "es": "{{type}} sin numerar",
+    "en": "{{type}} not numbered yet",
+    "pt": "{{type}} sem numerar"
   },
   "accounts_payable.list.no_vendor_bills": {
     "es": "No hay facturas de proveedor",

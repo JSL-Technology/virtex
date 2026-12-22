@@ -61,11 +61,12 @@ export class AccountsPayableController {
 
   /**
    * What a bill would be recorded with as it stands — its tax, what is withheld and why, its total —
-   * while it is still being typed. A read: it writes nothing.
+   * while it is still being typed. A read, so it asks for the permission to read: it writes nothing,
+   * and whoever corrects a draft needs it as much as whoever enters one.
    */
   @Post('quote')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_CREATE)
+  @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_VIEW)
   @ApiOperation({ summary: 'Calcula el impuesto, las retenciones y el total de una factura sin registrarla.' })
   quote(@Body() dto: QuoteVendorBillDto, @CurrentUser() user: AuthenticatedUser) {
     return this.accountsPayableService.quote(dto, user.organizationId);

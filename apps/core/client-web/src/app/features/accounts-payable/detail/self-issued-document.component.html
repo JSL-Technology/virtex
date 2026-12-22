@@ -1,0 +1,100 @@
+<section class="card" [attr.aria-label]="'accounts_payable.detail.self_issued_title' | translate">
+  <div class="card-header">
+    <h2>{{ 'accounts_payable.detail.self_issued_title' | translate }}</h2>
+  </div>
+  <div class="card-body">
+    <p class="self-issued__type">{{ documentKey() ? (documentKey()! | translate) : bill().selfIssuedDocumentType }}</p>
+
+    @if (document(); as d) {
+      <div class="self-issued__facts">
+        <div>
+          <span class="detail-label">{{ 'invoices.detail.fiscal_number' | translate }}</span>
+          <strong>{{ d.fiscalNumber ?? '—' }}</strong>
+        </div>
+        <div>
+          <span class="detail-label">{{ 'invoices.detail.authority_status' | translate: { authority: authority() } }}</span>
+          <vx-badge [tone]="tone(d.status)">{{ statusKey(d) | translate }}</vx-badge>
+          @let next = hint(d);
+          <p class="self-issued__hint">{{ next.key | translate: next.params }}</p>
+        </div>
+        @if (d.trackingId) {
+          <div>
+            <span class="detail-label">{{ 'invoices.detail.regime.tracking' | translate }}</span>
+            <span>{{ d.trackingId }}</span>
+          </div>
+        }
+        @if (d.securityCode) {
+          <div>
+            <span class="detail-label">{{ 'accounts_payable.detail.self_issued_security_code' | translate }}</span>
+            <span>{{ d.securityCode }}</span>
+          </div>
+        }
+      </div>
+
+      @if (notice(d); as text) {
+        <div class="self-issued__notice" role="status">
+          <span class="detail-label">{{ 'invoices.detail.regime.notice_from_product' | translate }}</span>
+          <p>{{ text }}</p>
+        </div>
+      }
+
+      @let messages = said(d);
+      @if (messages.length) {
+        <div>
+          <span class="detail-label">{{ 'invoices.detail.messages_from_authority' | translate: { authority: authority() } }}</span>
+          <ul>
+            @for (message of messages; track $index) {
+              <li><vx-authority-message [message]="message" [authority]="authority()" /></li>
+            }
+          </ul>
+        </div>
+      }
+
+      @if (d.cause) {
+        <div class="banner-error self-issued__cause" role="alert">
+          <strong>{{ (d.cause === 'REJECTED' ? 'invoices.detail.rejection.title' : 'invoices.detail.unreceived.title') | translate: { authority: authority() } }}</strong>
+          @if (refusals().length) {
+            <span>{{ 'invoices.detail.unreceived.refusal' | translate: { authority: authority() } }}</span>
+            <ul>
+              @for (refusal of refusals(); track $index) {
+                <li><code>{{ refusal.field }}</code> {{ refusal.messageKey | translate: (refusal.params ?? {} | vxParams) }}</li>
+              }
+            </ul>
+          }
+          <button *appHasPermission="'accounts_payable:approve'" type="button" class="primary-button" [disabled]="busy()" (click)="reissue(d)">
+            {{ (d.cause === 'REJECTED' ? 'invoices.detail.rejection.reissue' : 'invoices.detail.unreceived.reissue') | translate }}
+          </button>
+        </div>
+      }
+
+      @if (d.verificationUrl) {
+        <a [href]="d.verificationUrl" target="_blank" rel="noopener">{{ 'invoices.detail.open_stamp_lookup' | translate }}</a>
+      }
+
+      @if (past().length) {
+        <details>
+          <summary>{{ 'invoices.detail.rejection.history' | translate: { count: past().length } }}</summary>
+          <ul>
+            @for (attempt of past(); track $index) {
+              <li>
+                <strong>{{ attempt.fiscalNumber ?? '—' }}</strong> · {{ attempt.rejectedAt | vxDate: 'dateTime' }}
+                · {{ (attempt.cause === 'REJECTED' ? 'invoices.detail.rejection.cause.rejected' : 'invoices.detail.rejection.cause.never_delivered') | translate }}
+                · {{ (attempt.resolution === 'REISSUED' ? 'invoices.detail.rejection.resolution.reissued' : 'invoices.detail.rejection.resolution.annulled') | translate: { number: attempt.resolvedFiscalNumber ?? '—' } }}
+                @for (message of said(attempt); track $index) {
+                  <div><vx-authority-message [message]="message" [authority]="authority()" /></div>
+                }
+              </li>
+            }
+          </ul>
+        </details>
+      }
+    } @else if (loadFailed()) {
+      <p role="alert">
+        {{ 'accounts_payable.detail.self_issued_load_failed' | translate }}
+        <button type="button" class="link-button" (click)="refresh()">{{ 'common.retry' | translate }}</button>
+      </p>
+    } @else if (!bill().supplierFiscalNumber) {
+      <p class="self-issued__hint">{{ 'accounts_payable.detail.self_issued_not_yet' | translate: { authority: authority() } }}</p>
+    }
+  </div>
+</section>

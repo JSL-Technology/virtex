@@ -1,12 +1,13 @@
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { FormGroup } from '@angular/forms';
-import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
+import { DOMINICAN_TEST_PACK, provideMutableTestCountryPack, testCountryPack } from '../../../core/api/country-pack.service.testing';
+import type { VendorBillQuote } from '../../../core/services/accounts-payable';
 import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
 import { provideTestBranches } from '../../../core/tenancy/branches.service.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VendorBillFormPage } from './form.page';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -28,6 +29,9 @@ describe('VendorBillFormPage', () => {
   let fixture: ComponentFixture<VendorBillFormPage>;
   let component: VendorBillFormPage;
   let httpMock: HttpTestingController;
+  let pack: ReturnType<typeof provideMutableTestCountryPack>;
+  /** The bill the page is opened on; none is a new one. */
+  let route: BehaviorSubject<ParamMap>;
 
   const API = environment.apiUrl;
 
@@ -126,25 +130,65 @@ describe('VendorBillFormPage', () => {
     ]);
   };
 
+  const purchaseField = (key: string, codes: string[]) => ({
+    ...DOMINICAN_TEST_PACK.purchases.fiscalAttributes[0],
+    key,
+    required: false,
+    options: codes.map((code) => ({ code, label: code, labelKey: `accounts_payable.option.${code}` })),
+  });
+
+  /** What the server answers while the bill is typed; each test states what it is about. */
+  const quoteOf = (over: Partial<VendorBillQuote> = {}): VendorBillQuote => ({
+    taxRates: [0.18, 0.16, 0],
+    usualTaxRate: 0.18,
+    subtotal: 10_000,
+    taxAmount: 1_800,
+    computedTaxAmount: 1_800,
+    taxWithheld: 0,
+    incomeTaxWithheld: 0,
+    suggested: { taxWithheld: 0, incomeTaxWithheld: 0 },
+    regimes: [],
+    openQuestion: null,
+    fiscalAttributes: {},
+    total: 11_800,
+    payable: 11_800,
+    problems: [],
+    ...over,
+  });
+
+  /** Let the pause in the typing pass and answer the question the form then asks. */
+  const answerQuote = (answer: VendorBillQuote = quoteOf()) => {
+    jest.advanceTimersByTime(300);
+    const request = httpMock.expectOne(`${API}/accounts-payable/quote`);
+    request.flush(answer);
+    fixture.detectChanges();
+    return request.request.body;
+  };
+
   /**
    * Los dos selectores piden el nombre del registro cuyo id acaba de entrar en el control, que es
    * lo que muestran mientras el usuario no busque. Un test que rellena el formulario a mano
    * dispara lo mismo que la pantalla, así que aquí se responde igual.
    */
   const flushResolvedPickers = () => {
-    httpMock.match((r) => r.url === `${API}/suppliers/s1`).forEach((r) => r.flush(suppliers[0]));
-    httpMock
-      .match((r) => r.url === `${API}/chart-of-accounts/a1`)
-      .forEach((r) => r.flush(accounts[0]));
+    // A row that was replaced took its question with it.
+    const answer = (url: string, body: object) => httpMock.match(url).forEach((r) => !r.cancelled && r.flush(body));
+    answer(`${API}/suppliers/s1`, suppliers[0]);
+    answer(`${API}/chart-of-accounts/a1`, accounts[0]);
   };
 
   beforeEach(async () => {
+    // Only the clock the form waits on: a promise still settles by itself.
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+    pack = provideMutableTestCountryPack();
+    route = new BehaviorSubject(convertToParamMap({}));
     await TestBed.configureTestingModule({
       imports: [VendorBillFormPage],
       providers: [
-        provideTestCountryPack(),
+        pack.provider,
         { provide: PaymentMethodsService, useValue: { active: () => of([]), list: () => of([]) } },
-        provideTestBranches(),provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+        provideTestBranches(),provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: ActivatedRoute, useValue: { paramMap: route, snapshot: { paramMap: convertToParamMap({}), queryParamMap: convertToParamMap({}) } } }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(VendorBillFormPage);
@@ -156,6 +200,7 @@ describe('VendorBillFormPage', () => {
   afterEach(() => {
     flushResolvedPickers();
     httpMock.verify();
+    jest.useRealTimers();
   });
 
   /**
@@ -250,30 +295,27 @@ describe('VendorBillFormPage', () => {
     request.flush({ id: 'bill-1' });
   });
 
-  it('sends the document total the server will compute for itself', () => {
+  /**
+   * The total sent is the one the server gave for these very figures, so the bill recorded is the
+   * one read on the screen. The form used to work it out itself and be refused over a cent.
+   */
+  it('holds the server to the total it showed, and to none while its answer is on the way', () => {
     flushPickers();
-
-    component.form.patchValue({
-      vendorId: 's1',
-      date: '2026-03-15',
-      dueDate: '2026-04-15',
-      taxAmount: 1800,
-      serviceCharge: 1000,
-    });
-    component.lines.at(0).patchValue({
-      product: 'Comida',
-      quantity: 1,
-      unitPrice: 10_000,
-      expenseAccountId: 'a1',
-    });
+    component.form.patchValue({ vendorId: 's1', date: '2026-03-15', dueDate: '2026-04-15', serviceCharge: 1000 });
+    component.lines.at(0).patchValue({ product: 'Comida', quantity: 1, unitPrice: 10_000, taxRate: 0.18, expenseAccountId: 'a1' });
+    expect(answerQuote(quoteOf({ total: 12_800, payable: 12_800 }))).toMatchObject({ serviceCharge: 1000 });
+    expect(component.totals().total).toBe(12_800);
 
     component.save();
+    const answered = httpMock.expectOne(`${API}/accounts-payable`);
+    expect(answered.request.body.total).toBe(12_800);
+    answered.flush({ message: 'x' }, { status: 500, statusText: 'Error' });
 
-    const request = httpMock.expectOne(`${API}/accounts-payable`);
-    // subtotal 10 000 + tax 1 800 + service charge 1 000. The server recomputes this and rejects
-    // the request if the two disagree, so a client that guesses differently fails loudly.
-    expect(request.request.body.total).toBe(12_800);
-    request.flush({ id: 'bill-1' });
+    component.lines.at(0).patchValue({ quantity: 2 });
+    component.save();
+    const typing = httpMock.expectOne(`${API}/accounts-payable`);
+    expect(typing.request.body.total).toBeUndefined();
+    typing.flush({ id: 'bill-1' });
   });
 
   it('carries the fiscal breakdown the ledger entry is posted from', () => {
@@ -284,8 +326,10 @@ describe('VendorBillFormPage', () => {
       date: '2026-03-15',
       dueDate: '2026-04-15',
       taxAmount: 1800,
+      withholdingStated: true,
       taxWithheld: 540,
       incomeTaxWithheld: 1000,
+      withholdingOverrideReason: ' Designado agente por resolución ',
       taxToCost: 200,
       paymentMethodCode: 'TRANSFER',
     });
@@ -306,6 +350,7 @@ describe('VendorBillFormPage', () => {
     expect(body.taxAmount).toBe(1800);
     expect(body.taxWithheld).toBe(540);
     expect(body.incomeTaxWithheld).toBe(1000);
+    expect(body.withholdingOverrideReason).toBe('Designado agente por resolución');
     expect(body.taxToCost).toBe(200);
     expect(body.fiscalAttributes).toEqual({ purchaseCategory: '09' });
     expect(body.paymentMethodCode).toBe('TRANSFER');
@@ -342,26 +387,239 @@ describe('VendorBillFormPage', () => {
     request.flush({ id: 'bill-1' });
   });
 
-  it('shows what the supplier is owed after withholding', () => {
+  /** QA-10: the form asked for the withholding by hand and sent zeros, which the server refused. */
+  it('shows what must be withheld with its norm, and states none of it when saving', () => {
     flushPickers();
+    component.form.patchValue({ vendorId: 's1', date: '2026-12-01', dueDate: '2026-12-31' });
+    component.lines.at(0).patchValue({ product: 'Honorarios', quantity: 1, unitPrice: 10_000, taxRate: 0.18, expenseAccountId: 'a1' });
+    answerQuote(
+      quoteOf({
+        taxWithheld: 1_800,
+        incomeTaxWithheld: 1_500,
+        suggested: { taxWithheld: 1_800, incomeTaxWithheld: 1_500 },
+        regimes: [
+          { code: 'R1', kind: 'VAT', rate: 1, legalBasis: 'Decreto 293-11' },
+          { code: 'R2', kind: 'INCOME', rate: 0.15, legalBasis: 'Ley 30-26' },
+        ],
+        payable: 8_500,
+      }),
+    );
+    expect(component.totals()).toMatchObject({ total: 11_800, withheld: 3_300, payable: 8_500 });
+    const section = fixture.nativeElement.querySelector('app-bill-tax-section') as HTMLElement;
+    expect([...section.querySelectorAll('output')].map((output) => output.textContent?.replace(/\D/g, ''))).toEqual(['180000', '180000', '150000']);
+    expect(section.querySelector('#taxWithheld')).toBeNull();
 
-    component.form.patchValue({
+    component.save();
+    const request = httpMock.expectOne(`${API}/accounts-payable`);
+    for (const figure of ['taxAmount', 'taxWithheld', 'incomeTaxWithheld', 'withholdingOverrideReason']) {
+      expect(request.request.body[figure]).toBeUndefined();
+    }
+    expect(request.request.body.lines[0].taxRate).toBe(0.18);
+    request.flush({ id: 'bill-1' });
+  });
+
+  it('withholding another amount starts from what applies, and going back states nothing again', () => {
+    flushPickers();
+    component.form.patchValue({ vendorId: 's1' });
+    answerQuote(quoteOf({ suggested: { taxWithheld: 1_800, incomeTaxWithheld: 1_500 }, taxWithheld: 1_800, incomeTaxWithheld: 1_500 }));
+    const section = () => fixture.nativeElement.querySelector('app-bill-tax-section') as HTMLElement;
+    const press = (label: string) => {
+      const button = [...section().querySelectorAll('button')].find((item) => item.textContent?.includes(label));
+      button?.click();
+      fixture.detectChanges();
+    };
+
+    press('withholding_adjust');
+    expect(component.form.value).toMatchObject({ withholdingStated: true, taxWithheld: 1_800, incomeTaxWithheld: 1_500 });
+    component.form.patchValue({ taxWithheld: 0 });
+    answerQuote(quoteOf({ problems: [{ field: 'withholding', messageKey: 'accounts_payable.withholding_differs_from_regime', params: {} }] }));
+    expect(section().querySelector('[role=alert]')?.textContent).toContain('withholding_differs_from_regime');
+
+    press('withholding_use_regimes');
+    expect(component.form.value).toMatchObject({ withholdingStated: false, taxWithheld: null, withholdingOverrideReason: '' });
+    expect(answerQuote()).not.toHaveProperty('taxWithheld');
+  });
+
+  it('sends the person to the supplier\'s record when what to withhold depends on it', () => {
+    flushPickers();
+    component.form.patchValue({ vendorId: 's1' });
+    answerQuote(quoteOf({ openQuestion: 'SUPPLIER_NOT_CLASSIFIED' }));
+    const link = fixture.nativeElement.querySelector('app-bill-tax-section a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/contacts/suppliers/s1/edit');
+  });
+
+  // The 606 asks which kind of income was withheld from, and stayed blank until month end.
+  it('shows the kind of income the rule settles, lets it follow the purchase, and keeps a person\'s choice', () => {
+    pack.set(
+      testCountryPack({
+        purchases: { ...DOMINICAN_TEST_PACK.purchases, fiscalAttributes: [purchaseField('purchaseCategory', ['02', '03']), purchaseField('isrRetentionType', ['01', '02', '03'])] },
+      }),
+    );
+    fixture.detectChanges();
+    flushPickers();
+    const kind = () => component.form.get('fiscalAttributes.isrRetentionType');
+    expect(answerQuote(quoteOf({ fiscalAttributes: { isrRetentionType: '02' } })).fiscalAttributes).toBeUndefined();
+    expect(kind()?.value).toBe('02');
+
+    component.form.get('fiscalAttributes.purchaseCategory')?.setValue('03');
+    // What the rule settled is not repeated back as if somebody had said it.
+    expect(answerQuote(quoteOf({ fiscalAttributes: { purchaseCategory: '03', isrRetentionType: '01' } })).fiscalAttributes).toEqual({ purchaseCategory: '03' });
+    expect(kind()?.value).toBe('01');
+
+    kind()?.setValue('03');
+    expect(answerQuote(quoteOf({ fiscalAttributes: { purchaseCategory: '03', isrRetentionType: '03' } })).fiscalAttributes).toEqual({
+      purchaseCategory: '03',
+      isrRetentionType: '03',
+    });
+    expect(kind()?.value).toBe('03');
+  });
+
+  describe('the rate of each line (QA-11)', () => {
+    it('starts a line at the usual rate, follows it while nobody chooses, and keeps what a person chose', () => {
+      flushPickers();
+      component.addLine();
+      answerQuote();
+      expect(component.lines.value.map((line: { taxRate: number }) => line.taxRate)).toEqual([0.18, 0.18]);
+
+      component.lines.at(1).get('taxRate')?.setValue(0.16);
+      component.lines.at(1).get('taxRate')?.markAsDirty();
+      // A supplier abroad does not charge the market's tax: the usual rate is none.
+      component.form.patchValue({ vendorId: 's1' });
+      answerQuote(quoteOf({ usualTaxRate: 0 }));
+      expect(component.lines.value.map((line: { taxRate: number }) => line.taxRate)).toEqual([0, 0.16]);
+      answerQuote(quoteOf({ usualTaxRate: 0 }));
+    });
+
+    it('asks for the tax as one figure where the market has no rates to offer', () => {
+      flushPickers();
+      answerQuote(quoteOf({ taxRates: [], usualTaxRate: null, computedTaxAmount: null }));
+      expect(fixture.nativeElement.querySelector('select[formcontrolname=taxRate]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#taxAmount')).not.toBeNull();
+    });
+  });
+
+  describe('who issues the document (QA-01)', () => {
+    const issueMyself = () => {
+      flushPickers();
+      component.form.patchValue({ vendorId: 's1', date: '2026-12-01', dueDate: '2026-12-31', issuer: 'COMPANY' });
+      component.lines.at(0).patchValue({ product: 'Plomería', quantity: 1, unitPrice: 10_000, taxRate: 0.18, expenseAccountId: 'a1' });
+      fixture.detectChanges();
+    };
+
+    it('asks which one, and does not save until it is said', () => {
+      issueMyself();
+      const offered = [...fixture.nativeElement.querySelectorAll('#selfIssuedDocumentType option')].map((option) => (option as HTMLOptionElement).value);
+      expect(offered).toEqual(['', 'E41', 'E43', 'E47']);
+      expect(fixture.nativeElement.querySelector('#supplierFiscalNumber')).toBeNull();
+      component.save();
+      httpMock.expectNone(`${API}/accounts-payable`);
+      expect(component.problems().map((problem) => problem.fieldId)).toEqual(['selfIssuedDocumentType']);
+    });
+
+    it('sends the document to issue and no number, not even one typed before', () => {
+      issueMyself();
+      component.form.patchValue({ supplierFiscalNumber: 'B0100000001', selfIssuedDocumentType: 'E41', serviceCharge: 50 });
+      expect(answerQuote()).toMatchObject({ selfIssuedDocumentType: 'E41', serviceCharge: 0 });
+      component.save();
+      const body = httpMock.expectOne(`${API}/accounts-payable`);
+      expect(body.request.body).toMatchObject({ selfIssuedDocumentType: 'E41', serviceCharge: 0 });
+      expect(body.request.body.supplierFiscalNumber).toBeUndefined();
+      body.flush({ id: 'bill-1' });
+    });
+
+    it('asks where a typed number of such a document came from', () => {
+      flushPickers();
+      component.form.patchValue({ vendorId: 's1', supplierFiscalNumber: 'B0100000001' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#issuedElsewhere')).toBeNull();
+      component.form.patchValue({ supplierFiscalNumber: 'e410000000007', issuedElsewhere: true });
+      component.lines.at(0).patchValue({ product: 'Plomería', quantity: 1, unitPrice: 100, expenseAccountId: 'a1' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#issuedElsewhere')).not.toBeNull();
+      component.save();
+      const request = httpMock.expectOne(`${API}/accounts-payable`);
+      expect(request.request.body).toMatchObject({ supplierFiscalNumber: 'e410000000007', issuedElsewhere: true });
+      request.flush({ id: 'bill-1' });
+    });
+
+    it('is not asked in a market whose authority has no such document', () => {
+      pack.set(testCountryPack({ purchases: { fiscalAttributes: [], selfIssuedDocuments: [] } }));
+      fixture.detectChanges();
+      flushPickers();
+      expect(fixture.nativeElement.querySelector('#issuer')).toBeNull();
+    });
+  });
+
+  describe('correcting a draft', () => {
+    const draft = {
+      id: 'b1',
       vendorId: 's1',
-      taxAmount: 1800,
-      taxWithheld: 540,
-      incomeTaxWithheld: 1000,
-    });
-    component.lines.at(0).patchValue({
-      product: 'Honorarios',
-      quantity: 1,
-      unitPrice: 10_000,
-      expenseAccountId: 'a1',
+      status: 'DRAFT',
+      date: '2026-12-01',
+      dueDate: '2026-12-31',
+      currencyCode: 'DOP',
+      selfIssuedDocumentType: 'E41',
+      supplierFiscalNumber: null,
+      taxAmount: 900,
+      taxWithheld: 900,
+      incomeTaxWithheld: 750,
+      total: 5_900,
+      fiscalAttributes: { purchaseCategory: '09' },
+      lines: [
+        { id: 'l1', product: 'Pintura', quantity: 1, unitPrice: 5_000, total: 5_000, taxRate: 0.18, expenseAccountId: 'a1', nature: 'SERVICES' },
+        { id: 'l2', product: 'Brochas', quantity: 2, unitPrice: 10, total: 20, taxRate: 0.16, expenseAccountId: 'a1', nature: 'SERVICES' },
+      ],
+    };
+    const cells = (name: string) =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(`[formcontrolname=${name}]`)].map((input) => input.value);
+    const open = (bill: object = draft) => {
+      flushPickers();
+      route.next(convertToParamMap({ id: 'b1' }));
+      httpMock.expectOne(`${API}/accounts-payable/b1`).flush(bill);
+      httpMock.match(`${API}/accounts-payable/b1/attachments`).forEach((request) => request.flush([]));
+      fixture.detectChanges();
+    };
+
+    /** The row stayed on the empty line the page starts with: what was typed in it went nowhere. */
+    it('shows the lines it has, takes what is typed in them, and keeps row and line together when one goes', () => {
+      open();
+      expect(cells('product')).toEqual(['Pintura', 'Brochas']);
+
+      const price = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[formcontrolname=unitPrice]');
+      if (price) price.value = '6000';
+      price?.dispatchEvent(new Event('input'));
+      price?.dispatchEvent(new Event('change'));
+      expect(component.lines.at(0).value.unitPrice).toBe(6_000);
+
+      component.removeLine(0);
+      fixture.detectChanges();
+      expect(cells('product')).toEqual(['Brochas']);
+      expect(component.lines.at(0).value.product).toBe('Brochas');
+      answerQuote();
     });
 
-    const totals = component.totals();
-    expect(totals.total).toBe(11_800);
-    expect(totals.withheld).toBe(1540);
-    expect(totals.payable).toBe(10_260);
+    it('sends the lines, what is no longer said as said to be nothing, and no figure nobody took over', () => {
+      open();
+      answerQuote(quoteOf({ total: 5_920 }));
+      component.form.patchValue({ issuer: 'SUPPLIER' });
+      component.save();
+      const request = httpMock.expectOne(`${API}/accounts-payable/b1`);
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toMatchObject({
+        selfIssuedDocumentType: null,
+        supplierFiscalNumber: '',
+        taxOverrideReason: null,
+        withholdingOverrideReason: null,
+      });
+      expect(request.request.body.lines).toHaveLength(2);
+      for (const figure of ['taxAmount', 'taxWithheld', 'incomeTaxWithheld']) expect(request.request.body[figure]).toBeUndefined();
+      request.flush({ id: 'b1' });
+    });
+
+    it('keeps the exceptions it was recorded with, reasons included', () => {
+      open({ ...draft, selfIssuedDocumentType: null, supplierFiscalNumber: 'B0100000001', taxAmount: 905, taxOverrideReason: 'Redondeo', withholdingOverrideReason: 'Exento', taxWithheld: 0, incomeTaxWithheld: 0 });
+      expect(answerQuote()).toMatchObject({ taxAmount: 905, taxOverrideReason: 'Redondeo', taxWithheld: 0, incomeTaxWithheld: 0, withholdingOverrideReason: 'Exento' });
+    });
   });
 
   it('will not save a document with nothing on it', () => {
@@ -420,6 +678,11 @@ describe('VendorBillFormPage', () => {
     expect(component.confidenceOf('vendorId')).toBe(0.9);
     expect(component.confidenceOf('date')).toBeNull();
     expect(component.totals().total).toBe(1180);
+
+    // 180 on 1,000 is one rate on every line: once the rates in force are known, the lines say it.
+    answerQuote(quoteOf({ subtotal: 1000, taxAmount: 180, computedTaxAmount: null, total: 1180 }));
+    expect(component.form.value).toMatchObject({ taxStated: false, taxAmount: null });
+    expect(component.lines.at(0).value.taxRate).toBe(0.18);
 
     component.save();
     const request = httpMock.expectOne(`${API}/accounts-payable`);

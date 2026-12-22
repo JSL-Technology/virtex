@@ -1,4 +1,5 @@
-import { checkReceivedNcf } from './purchases';
+import { checkReceivedNcf, purchases } from './purchases';
+import { taxes } from './taxes';
 
 describe('checkReceivedNcf', () => {
   it('accepts the two shapes the DGII issues, however they were typed', () => {
@@ -23,5 +24,33 @@ describe('checkReceivedNcf', () => {
     }
     expect(checkReceivedNcf('B1100000001')).toMatchObject({ ok: true, ncf: { requiresSupplierTaxId: true, selfIssued: true } });
     expect(checkReceivedNcf('B0100000001')).toMatchObject({ ok: true, ncf: { requiresSupplierTaxId: true, selfIssued: false } });
+  });
+});
+
+describe('the kind of income a withholding settles (606, column 17; IR-17)', () => {
+  const settled = (code: string, answers: Record<string, string> = {}) => purchases.answersFromWithholding?.([code], answers);
+
+  it('is fees, or rent where the purchase was classified as rent', () => {
+    expect(settled('DO-ISR-15-SERV-PF')).toEqual({ isrRetentionType: '02' });
+    expect(settled('DO-ISR-15-SERV-PF', { purchaseCategory: '03' })).toEqual({ isrRetentionType: '01' });
+    expect(settled('DO-ISR-10-SERV-PF', { withholdingServiceCategory: 'MOVABLE_RENTAL' })).toEqual({ isrRetentionType: '01' });
+  });
+
+  it('is the State\'s own kind for its 5 %, and is left to be asked where the rule does not say', () => {
+    expect(settled('DO-ISR-5-ESTADO')).toEqual({ isrRetentionType: '07' });
+    expect(settled('DO-ISR-15-ESTADO-PF-NO-REG')).toEqual({});
+    expect(settled('DO-ITBIS-100-PF')).toEqual({});
+  });
+
+  it('only answers with codes the authority lists, for regimes that exist', () => {
+    const field = purchases.fiscalAttributes.find((entry) => entry.key === 'isrRetentionType');
+    const codes = field?.options?.map((option) => option.code);
+    for (const regime of taxes.withholding.regimes) {
+      const answer = settled(regime.code)?.['isrRetentionType'];
+      if (answer !== undefined) {
+        expect(regime.kind).toBe('INCOME');
+        expect(codes).toContain(answer);
+      }
+    }
   });
 });

@@ -870,6 +870,23 @@ describeWithDb('accounts payable', () => {
       expect(await dataSource.getRepository(VendorBill).countBy({ organizationId, vendorId: personId })).toBe(1);
     });
 
+    // The 606 (column 17) and the IR-17 ask which kind of income was withheld from: left blank, the
+    // return was refused at month end for something the rule applied already said.
+    it('answers what the withholding settles for the authority, and never over what somebody said', async () => {
+      const asked = { purchaseCategory: '02' };
+      expect((await quote({ fiscalAttributes: asked })).fiscalAttributes).toEqual({ purchaseCategory: '02', isrRetentionType: '02' });
+      expect((await record({ fiscalAttributes: asked })).fiscalAttributes).toEqual({ purchaseCategory: '02', isrRetentionType: '02' });
+      // The same 15 % on rent is another line of the return (art. 309, párrafo, lit. a).
+      expect((await quote({ fiscalAttributes: { purchaseCategory: '03' } })).fiscalAttributes['isrRetentionType']).toBe('01');
+      expect((await quote({ fiscalAttributes: { isrRetentionType: '03' } })).fiscalAttributes['isrRetentionType']).toBe('03');
+      // Goods withhold no income tax: there is no kind to state.
+      const goods = [{ product: 'Mesa', quantity: 1, unitPrice: 50_000, taxRate: 0.18, nature: 'GOODS', expenseAccountId: account['expense'] }];
+      expect((await quote({ lines: goods })).fiscalAttributes).toEqual({});
+      // Nor when what was withheld is, with its reason, nothing.
+      const none = { taxWithheld: 0, incomeTaxWithheld: 0, withholdingOverrideReason: 'Constancia de exención' };
+      expect((await quote(none)).fiscalAttributes).toEqual({});
+    });
+
     it('offers the rates of the date before there is a supplier or a line, and none of tax on a purchase abroad', async () => {
       expect(await payables.quote({ date: '2026-12-01' } as never, organizationId)).toMatchObject({ taxRates: [0.18, 0.16, 0], usualTaxRate: 0.18, total: 0, problems: [] });
       const abroad = await dataSource.getRepository(Supplier).save(

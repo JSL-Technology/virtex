@@ -321,7 +321,7 @@ const WITHHOLDING: MarketWithholding = {
       payees: ['INDIVIDUAL'],
       scope: 'SERVICES',
       label: 'ISR retenido 15 % — honorarios y servicios de persona física',
-      legalBasis: 'Ley 11-92, art. 309, modificado por la Ley 30-26, art. 17 (confirmar con Gaceta Oficial)',
+      legalBasis: 'Ley 11-92 (Código Tributario), art. 309, párrafo, lit. b, modificado por la Ley 30-26, art. 17',
       effectiveFrom: '2026-07-01',
       effectiveTo: null,
     },

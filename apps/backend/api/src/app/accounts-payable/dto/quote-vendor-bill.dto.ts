@@ -123,6 +123,8 @@ export interface VendorBillQuote {
   suggested: { taxWithheld: number; incomeTaxWithheld: number };
   regimes: Array<{ code: string; kind: WithholdingKind; rate: number; legalBasis: string }>;
   openQuestion: OpenWithholdingQuestion | null;
+  /** What the bill states for its authority, with what its withholding settles filled in where nobody said it. */
+  fiscalAttributes: Record<string, string>;
   total: number;
   payable: number;
   problems: Array<{ field: BillFigureProblem['field']; messageKey: string; params: Record<string, unknown> }>;
