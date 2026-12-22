@@ -5,6 +5,7 @@ import { RegisterCheckoutDto } from '../dto/register-checkout.dto';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { RegistrationService } from './registration.service';
+import { RegistrationCompensationService } from './registration-compensation.service';
 import { DataSource, QueryRunner, Repository } from 'typeorm';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { MailService } from '../../mail/mail.service';
@@ -109,6 +110,8 @@ describe('RegistrationService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RegistrationService,
+        // The real one, over the same doubles: compensating the charge is part of what these tests pin.
+        RegistrationCompensationService,
         { provide: DataSource, useValue: mockDataSource },
         { provide: OrganizationsService, useValue: mockOrganizationsService },
         { provide: MailService, useValue: mockMailService },

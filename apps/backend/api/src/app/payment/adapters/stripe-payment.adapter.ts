@@ -16,6 +16,7 @@ import {
   WebhookResult,
 } from '../payment-gateway.port';
 import { STRIPE_CLIENT } from '../stripe/stripe.provider';
+import { idOf, periodEndOf, subscriptionIdOf } from '../stripe/stripe-objects';
 import { isDevLikeEnvironment } from '../../config/environment';
 import { Organization } from '../../organizations/entities/organization.entity';
 import type { Plan } from '../../saas/entities/plan.entity';
@@ -36,10 +37,6 @@ interface AfterCommit {
   /** Notifications about a change that was actually recorded. */
   events: Array<{ name: string; payload: object }>;
 }
-
-/** The id of a Stripe reference, whether it arrived expanded or as a bare id. */
-const idOf = (reference: string | { id: string } | null | undefined): string | null =>
-  typeof reference === 'string' ? reference : reference?.id ?? null;
 
 @Injectable()
 export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
@@ -411,7 +408,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       customerId: typeof session.customer === 'string' ? session.customer : session.customer?.id ?? null,
       subscriptionId: subscription?.id ?? (typeof session.subscription === 'string' ? session.subscription : null),
       subscriptionStatus: subscription?.status ?? null,
-      currentPeriodEnd: subscription ? this.periodEndOf(subscription) : null,
+      currentPeriodEnd: subscription ? periodEndOf(subscription) : null,
       pendingRegistrationId: session.metadata?.pendingRegistrationId ?? null,
       planSlug: session.metadata?.planSlug ?? null,
     };
@@ -597,7 +594,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         const sub = await this.stripe.subscriptions.retrieve(organization.externalSubscriptionId, {
           expand: ['default_payment_method'],
         });
-        const periodEnd = this.periodEndOf(sub);
+        const periodEnd = periodEndOf(sub);
         overview.subscription = {
           status: sub.status,
           currentPeriodEnd: periodEnd ? periodEnd.toISOString() : null,
@@ -775,7 +772,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         return this.retrieveSubscription((event.data.object as Stripe.Subscription).id);
       case 'invoice.payment_failed':
       case 'invoice.paid':
-        return this.retrieveSubscription(this.subscriptionIdOf(event.data.object as Stripe.Invoice));
+        return this.retrieveSubscription(subscriptionIdOf(event.data.object as Stripe.Invoice));
       default:
         return null;
     }
@@ -808,7 +805,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
           customerId,
           subscriptionId: subscription.id,
           status: subscription.status,
-          currentPeriodEnd: this.periodEndOf(subscription),
+          currentPeriodEnd: periodEndOf(subscription),
         }),
       );
       return;
@@ -960,7 +957,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       subscriptionId: subscription.id,
       customerId: idOf(subscription.customer),
       status: subscription.status,
-      periodEnd: this.periodEndOf(subscription),
+      periodEnd: periodEndOf(subscription),
       plan: await this.planOf(subscription),
     };
   }
@@ -990,40 +987,5 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       if (await this.saasService.planForPrice(item.price?.id)) return item;
     }
     return null;
-  }
-
-  /**
-   * Current period end of a subscription, in either shape Stripe has used.
-   *
-   * `current_period_end` lived on the subscription root through the 2025-01 API and moved onto
-   * each subscription item afterwards. Reading only the root returns `undefined` against a newer
-   * API version, and `new Date(undefined * 1000)` is an Invalid Date that TypeORM happily writes
-   * — so the renewal date silently became null and every downstream period calculation drifted.
-   */
-  private periodEndOf(subscription: Stripe.Subscription): Date | null {
-    const root = (subscription as unknown as { current_period_end?: number }).current_period_end;
-    if (typeof root === 'number') return new Date(root * 1000);
-
-    const itemEnd = subscription.items?.data
-      ?.map((item) => (item as unknown as { current_period_end?: number }).current_period_end)
-      .filter((value): value is number => typeof value === 'number')
-      .sort((a, b) => b - a)[0];
-
-    return typeof itemEnd === 'number' ? new Date(itemEnd * 1000) : null;
-  }
-
-  /** Stripe moved `subscription` off the invoice root in newer API versions; read both shapes. */
-  private subscriptionIdOf(invoice: Stripe.Invoice): string | null {
-    const direct = (invoice as unknown as { subscription?: string | { id: string } }).subscription;
-    if (typeof direct === 'string') return direct;
-    if (direct?.id) return direct.id;
-
-    const parentSubscription = (
-      invoice as unknown as {
-        parent?: { subscription_details?: { subscription?: string | { id: string } } };
-      }
-    ).parent?.subscription_details?.subscription;
-    if (typeof parentSubscription === 'string') return parentSubscription;
-    return parentSubscription?.id ?? null;
   }
 }

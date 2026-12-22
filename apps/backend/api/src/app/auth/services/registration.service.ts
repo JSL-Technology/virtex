@@ -17,13 +17,13 @@ import { LocalizationService } from '../../localization/services/localization.se
 import { replaceRolesInOrganization } from '../../users/persistence/identity-writes';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { MailService } from '../../mail/mail.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { UserRegisteredEvent } from '../events/user-registered.event';
 import { createDefaultTenantRoles } from '../../roles/tenant-roles.provisioning';
 import { AuthConfig } from '../auth.config';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { PasswordService } from './password.service';
+import { RegistrationCompensationService } from './registration-compensation.service';
 import { PendingRegistration, PendingRegistrationStatus } from '../entities/pending-registration.entity';
 import { LegalAcceptance } from '../entities/legal-acceptance.entity';
 import type { RegisterCheckoutDto } from '../dto/register-checkout.dto';
@@ -31,7 +31,6 @@ import { Plan } from '../../saas/entities/plan.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
 import { UserCacheService } from '../modules/user-cache.service';
 import { canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
-import { RegistrationPaymentPort } from '../ports/registration-payment.port';
 import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } from '../../i18n/localized.exception';
 import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
@@ -102,7 +101,6 @@ export class RegistrationService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly organizationsService: OrganizationsService,
-    private readonly mailService: MailService,
     private readonly eventEmitter: EventEmitter2,
     private readonly recaptchaValidator: GoogleRecaptchaValidator,
     private readonly registrationStrategyFactory: RegistrationStrategyFactory,
@@ -116,10 +114,7 @@ export class RegistrationService {
     private readonly passwordService: PasswordService,
     private readonly membershipService: MembershipService,
     private readonly configService: ConfigService,
-    // RegistrationPaymentPort is provided by PaymentModule and bound to PaymentService there.
-    // The port breaks the Auth ↔ Payment cycle: Auth defines the contract it needs, Payment
-    // fulfills it. No forwardRef needed because PaymentModule is not imported by AuthModule anymore.
-    private readonly paymentService: RegistrationPaymentPort,
+    private readonly compensation: RegistrationCompensationService,
     private readonly userCacheService: UserCacheService,
     private readonly controlPlane: ControlPlaneService,
     private readonly subscriptions: SubscriptionsService,
@@ -840,66 +835,8 @@ export class RegistrationService {
       // Recording the failure and undoing the charge is the compensating action. It is done
       // outside the transaction that just rolled back, and its own failure is contained, because
       // a compensation that can throw turns one bad outcome into two.
-      await this.recordMaterializationFailure(pendingId, subscription, error as Error);
+      await this.compensation.compensate(pendingId, subscription.subscriptionId, error as Error);
       throw error;
-    }
-  }
-
-  /**
-   * Mark a paid signup as unrecoverable and undo its charge.
-   *
-   * Leaves the row in `FAILED` with the reason and the subscription id on it, so the charge is a
-   * work item somebody can resolve rather than an invisible loss. The row is deliberately NOT
-   * deleted: it is the only record that this person paid.
-   */
-  private async recordMaterializationFailure(
-    pendingId: string,
-    subscription: CompletedSubscriptionInfo,
-    error: Error,
-  ): Promise<void> {
-    this.logger.error(
-      {
-        event: 'registration_materialization_failed',
-        pendingId,
-        subscriptionId: subscription.subscriptionId,
-        reason: error.message,
-      },
-      '[BILLING] A paid registration could not be materialised. The customer has been charged.',
-    );
-
-    try {
-      await this.pendingRegistrationRepository.update(
-        { id: pendingId, status: PendingRegistrationStatus.PENDING },
-        {
-          status: PendingRegistrationStatus.FAILED,
-          failureReason: error.message.slice(0, 500),
-          orphanedSubscriptionId: subscription.subscriptionId,
-        },
-      );
-    } catch (updateError) {
-      this.logger.error(
-        { event: 'registration_failure_not_recorded', pendingId },
-        `Could not record the failure: ${(updateError as Error).message}`,
-      );
-    }
-
-    if (subscription.subscriptionId) {
-      await this.paymentService.voidOrphanedSubscription(
-        subscription.subscriptionId,
-        `registration ${pendingId} could not be materialised: ${error.message}`,
-      );
-    }
-
-    const pending = await this.pendingRegistrationRepository.findOne({ where: { id: pendingId } });
-    if (pending) {
-      try {
-        await this.mailService.sendRegistrationFailedEmail(pending.email, pending.firstName, pendingId);
-      } catch (mailError) {
-        this.logger.error(
-          { event: 'registration_failure_email_not_sent', pendingId },
-          `Could not tell the customer: ${(mailError as Error).message}`,
-        );
-      }
     }
   }
 
