@@ -11,6 +11,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VendorBillFormPage } from './form.page';
 import { DialogService } from '../../../core/services/dialog.service';
 import { environment } from '../../../../environments/environment';
+import { removeRow, shownInRows, typeInRow } from '../../../shared/forms/form-rows.testing';
 
 /**
  * The request body is the contract, and it was wrong in every field.
@@ -362,6 +363,47 @@ describe('VendorBillFormPage', () => {
     expect(totals.total).toBe(11_800);
     expect(totals.withheld).toBe(1540);
     expect(totals.payable).toBe(10_260);
+  });
+
+  // H-09: la fila visible seguía atada a la línea en blanco con la que se abre el formulario.
+  it('shows what the purchase order brought, and sends what is corrected in the row', () => {
+    flushPickers();
+    (component as any).prefillFromPurchaseOrder('po-1');
+    httpMock.expectOne(`${API}/procurement/orders/po-1`).flush({
+      id: 'po-1',
+      number: 'PO-2026-000001',
+      supplierId: 's1',
+      currencyCode: 'DOP',
+      lines: [
+        { id: 'l1', productId: 'p1', description: 'Café molido', quantity: 4, receivedQuantity: 4, billedQuantity: 0, unitPrice: 200, taxRate: 0 },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(shownInRows(fixture, 'product')).toEqual(['Café molido']);
+    expect(shownInRows(fixture, 'quantity')).toEqual(['4']);
+    expect(shownInRows(fixture, 'unitPrice')).toEqual(['200']);
+
+    typeInRow(fixture, 'quantity', 0, '3');
+    typeInRow(fixture, 'unitPrice', 0, '150');
+    component.save();
+
+    const request = httpMock.expectOne((r) => r.method === 'POST' && r.url === `${API}/accounts-payable`);
+    expect(request.request.body.lines[0]).toMatchObject({ product: 'Café molido', quantity: 3, unitPrice: 150 });
+    request.flush({ id: 'b1' });
+  });
+
+  it('takes away the line it was asked to, on screen as well as in the document', () => {
+    flushPickers();
+    component.addLine();
+    component.addLine();
+    fixture.detectChanges();
+    ['A', 'B', 'C'].forEach((name, row) => typeInRow(fixture, 'product', row, name));
+
+    removeRow(fixture, 'product', 1);
+
+    expect(component.lines.value.map((line: { product: string }) => line.product)).toEqual(['A', 'C']);
+    expect(shownInRows(fixture, 'product')).toEqual(['A', 'C']);
   });
 
   it('will not save a document with nothing on it', () => {

@@ -188,7 +188,7 @@
           <span></span>
         </div>
 
-        @for (line of lines.controls; track $index; let i = $index) {
+        @for (line of lines.controls; track line; let i = $index) {
           <div class="line-grid" [formGroupName]="i">
             <input
               type="text"

@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { CustomerReceiptFormPage } from './form.page';
 import { environment } from '../../../../environments/environment';
+import { shownInRows, typeInRow } from '../../../shared/forms/form-rows.testing';
 
 /**
  * The page it replaces had four fields and a save method whose body was a `console.log` saying the
@@ -176,6 +177,21 @@ describe('CustomerReceiptFormPage', () => {
 
     component.save();
     httpMock.expectNone((c) => c.url === `${API}/customer-payments`);
+    httpMock.verify();
+  });
+
+  // H-09: la fila mostraba el primer dígito tecleado y lo que se corregía en ella no se enviaba.
+  it('shows what it applies as the amount received is typed, and sends what is corrected in the row', () => {
+    pickCustomer();
+    for (const typed of ['3', '30', '300']) {
+      component.form.patchValue({ amountReceived: Number(typed) });
+      fixture.detectChanges();
+    }
+    expect(component.lines.value.map((line: { amount: number }) => line.amount)).toEqual([300]);
+    expect(shownInRows(fixture, 'amount')).toEqual(['300']);
+
+    typeInRow(fixture, 'amount', 0, '250');
+    expect(component.lines.at(0).value.amount).toBe(250);
     httpMock.verify();
   });
 

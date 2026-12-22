@@ -21,6 +21,7 @@ import { InventoryService } from '../../../core/api/inventory.service';
 import { CurrenciesService } from '../../../core/api/currencies.service';
 import { NotificationService } from '../../../core/services/notification';
 import { provideTranslateService } from '@ngx-translate/core';
+import { removeRow, shownInRows, typeInRow } from '../../../shared/forms/form-rows.testing';
 
 /**
  * The form takes its defaults from the tenant's market, not from a constant.
@@ -525,6 +526,20 @@ describe('NewInvoicePage', () => {
       component.lineItems.at(0).patchValue({ quantity: 1, unitPrice: 100 });
       component.saveDraft();
       expect(invoicesService.createInvoice.mock.calls[0][0].consideration).toBeUndefined();
+    });
+  });
+
+  // H-09: se quitaba una línea de la factura y desaparecía otra de la pantalla.
+  describe('las líneas', () => {
+    it('quita la que se pidió, en la pantalla y en la factura', () => {
+      while (component.lineItems.length < 3) component.addLineItem();
+      fixture.detectChanges();
+      ['A', 'B', 'C'].forEach((name, row) => typeInRow(fixture, 'description', row, name));
+
+      removeRow(fixture, 'description', 1);
+
+      expect(component.lineItems.value.map((line: { description: string }) => line.description)).toEqual(['A', 'C']);
+      expect(shownInRows(fixture, 'description')).toEqual(['A', 'C']);
     });
   });
 });
