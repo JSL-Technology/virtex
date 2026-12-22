@@ -1,5 +1,11 @@
 import { DataSource } from 'typeorm';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import {
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  dropTestOrganization,
+  openTestDataSource,
+} from '../common/database/testing/integration-db';
 import { PosSale } from './entities/pos-sale.entity';
 import { PosService } from './pos.service';
 
@@ -33,7 +39,7 @@ describeWithDb('Finding a till sale by its comprobante, against the real schema'
 
   afterAll(async () => {
     // The other tenant first: dropping the last one closes the data source.
-    await ds?.query(`DELETE FROM organizations WHERE id = $1`, [otherOrganizationId]);
+    await deleteTestOrganizations(ds, otherOrganizationId);
     await dropTestOrganization(ds, organizationId);
   });
 

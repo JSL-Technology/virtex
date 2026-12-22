@@ -55,7 +55,7 @@
     "pt": "O cliente não pode ser excluído porque possui documentos associados ({{summary}}). Os documentos fiscais são mantidos: altere o status para “Inativo” para retirá-lo das listas."
   },
   "customers.drawn_drawn_from_advance_but_unapplied": {
-    "es": "Se tomaron {{drawn}} de anticipo pero quedan {{unapplied}} sin aplicar. Aplique el anticipo a facturas o redúzcalo.",
+    "es": "Se tomaron {{drawn}} de anticipo pero quedan {{unapplied}} sin aplicar. Aplica el anticipo a facturas o redúcelo.",
     "en": "{{drawn}} was drawn from the advance but {{unapplied}} remains unapplied. Apply the advance to invoices or reduce it.",
     "pt": "Foram usados {{drawn}} do adiantamento, mas restam {{unapplied}} sem aplicar. Aplique o adiantamento a faturas ou reduza-o."
   },

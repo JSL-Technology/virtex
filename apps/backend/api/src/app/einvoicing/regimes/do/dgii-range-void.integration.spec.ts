@@ -1,6 +1,6 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { createTestOrganization, describeWithDb, openTestDataSource } from '../../../common/database/testing/integration-db';
+import { createTestOrganization, deleteTestOrganizations, describeWithDb, openTestDataSource } from '../../../common/database/testing/integration-db';
 import { IssuedFiscalNumbersRegistry } from '../../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../../../invoices/issued-fiscal-numbers.source';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from '../../entities/fiscal-document-event.entity';
@@ -98,7 +98,7 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
 
   afterEach(async () => {
     jest.restoreAllMocks();
-    await dataSource.query(`DELETE FROM "organizations" WHERE "id" = $1`, [organizationId]);
+    await deleteTestOrganizations(dataSource, organizationId);
   });
 
   const draw = (documentType = 'E31') =>

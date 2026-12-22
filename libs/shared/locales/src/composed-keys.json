@@ -2007,6 +2007,53 @@
       "ATTENTION",
       "REPLACED"
     ],
+    "fiscal_archive.folder": [
+      "ISSUED",
+      "RECEIVED",
+      "DECLARED"
+    ],
+    "fiscal_archive.source": [
+      "ISSUED",
+      "RECEIVED",
+      "DECLARED"
+    ],
+    "fiscal_archive.suffix": [
+      "receipt",
+      "rejected",
+      "record"
+    ],
+    "fiscal_archive.column": [
+      "source",
+      "type",
+      "number",
+      "day",
+      "counterparty_tax_id",
+      "counterparty_name",
+      "currency",
+      "total",
+      "status",
+      "tracking_id",
+      "sent_at",
+      "answered_at",
+      "file",
+      "digest"
+    ],
+    "fiscal_archive.status": [
+      "PENDING",
+      "NOT_CONFIGURED",
+      "SENT",
+      "CONTINGENCY",
+      "ACCEPTED",
+      "ACCEPTED_WITH_OBSERVATIONS",
+      "CONDITIONAL",
+      "REJECTED",
+      "ERROR",
+      "UNKNOWN",
+      "WITHDRAWN",
+      "RECEIVED",
+      "NOT_RECEIVED",
+      "NOT_FOUND"
+    ],
     "settings.fiscal.unused.status": [
       "PENDING",
       "CONTINGENCY",

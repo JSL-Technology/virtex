@@ -135,7 +135,7 @@
     "pt": "Rascunho"
   },
   "purchasing.agreements.subtitle": {
-    "es": "Precios pactados con un proveedor por un periodo, con topes por línea y en total. Cada entrega es una orden de compra a esos precios.",
+    "es": "Precios pactados con un proveedor por un período, con topes por línea y en total. Cada entrega es una orden de compra a esos precios.",
     "en": "Prices agreed with a supplier for a period, with ceilings per line and overall. Each release is a purchase order at those prices.",
     "pt": "Preços acordados com um fornecedor por um período, com tetos por linha e no total. Cada entrega é uma ordem de compra a esses preços."
   },

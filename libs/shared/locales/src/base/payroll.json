@@ -1225,7 +1225,7 @@
     "pt": "Ocorrências invulgares nesta folha"
   },
   "payroll.system_concept_cannot_deleted_deactivate_instead": {
-    "es": "Un concepto del sistema no se elimina; desactívelo.",
+    "es": "Un concepto del sistema no se elimina; desactívalo.",
     "en": "A system concept cannot be deleted; deactivate it instead.",
     "pt": "Um conceito do sistema não pode ser excluído; desative-o."
   },

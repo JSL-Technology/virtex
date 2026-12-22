@@ -6,3 +6,4 @@ export { AuthorityConductCardComponent } from './authority-conduct-card.componen
 export { ContingencyCardComponent } from './contingency-card.component';
 export { UnusedNumbersCardComponent } from './unused-numbers-card.component';
 export { OfflineTillsCardComponent } from './offline-tills-card.component';
+export { FiscalArchiveCardComponent } from './fiscal-archive-card.component';

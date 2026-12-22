@@ -38,6 +38,15 @@ export function fiscalNumberText(countryCode: string | null | undefined, drawn: 
 }
 
 /**
+ * The type a number belongs to, by the mask it is written in (`E310000000101` → `E31`). For a number
+ * someone else gave, whose document names its type as the authority's file does (`31`). Null where no
+ * type of the market is written that way.
+ */
+export function typeOfFiscalNumber(countryCode: string | null | undefined, fiscalNumber: string | null | undefined): string | null {
+  return fiscalDocumentTypesFor(countryCode ?? '').find(({ code }) => sequenceOfFiscalNumber(countryCode, code, fiscalNumber) !== null)?.code ?? null;
+}
+
+/**
  * The consecutive of a number written by its type's mask (`E410000000012` → `12`): the inverse of
  * {@link fiscalNumberText}, for a number held only as it was printed. Null where the market gives the
  * type no mask, or the number is not written by it.

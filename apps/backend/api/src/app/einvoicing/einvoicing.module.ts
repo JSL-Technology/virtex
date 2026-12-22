@@ -65,6 +65,8 @@ import { ContingencyReplacementsService } from './services/contingency-replaceme
 import { AuthorityStatusService } from './services/authority-status.service';
 import { ReceivedDocumentVerificationService } from './services/received-document-verification.service';
 import { FiscalContingencyController } from './fiscal-contingency.controller';
+import { FiscalArchiveController } from './fiscal-archive.controller';
+import { FiscalArchiveService } from './services/fiscal-archive.service';
 import { FiscalCounterpartyDelivery } from './entities/fiscal-counterparty-delivery.entity';
 import { FiscalAuthorityReachability } from './entities/fiscal-authority-reachability.entity';
 import { DgiiDirectoryService } from './regimes/do/dgii-directory.service';
@@ -120,6 +122,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     DgiiReceptorController,
     ReceivedFiscalDocumentsController,
     FiscalContingencyController,
+    FiscalArchiveController,
     DgiiCounterpartyDeliveryController,
   ],
   providers: [
@@ -177,6 +180,8 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     ReceivedDocumentAnswersService,
     FiscalContingencyService,
     ContingencyReplacementsService,
+    // The company's own copy of all of it (R-06).
+    FiscalArchiveService,
     // The state of the exchange with the authority, in one reading (QA-18).
     AuthorityStatusService,
     // Step 3 of the emisor-receptor model: the filed e-CF goes to the buyer (audit 2026-12-12, N-01).

@@ -380,7 +380,7 @@
     "pt": "Recebemos uma solicitação para redefinir a senha da sua conta em {{appName}}. Para continuar, use o botão seguro abaixo."
   },
   "mail.payment_reminder.already_paid": {
-    "es": "Si ya realizó el pago, por favor ignore este mensaje o respóndanos con el comprobante.",
+    "es": "Si ya pagaste, ignora este mensaje o respóndenos con el comprobante.",
     "en": "If you have already paid, please disregard this message or reply with the receipt.",
     "pt": "Se já efetuou o pagamento, desconsidere esta mensagem ou responda com o comprovante."
   },

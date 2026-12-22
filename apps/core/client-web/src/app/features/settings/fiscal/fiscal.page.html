@@ -31,6 +31,9 @@
   <!-- ── 3b. The company as an electronic receptor (only where its market has one) ── -->
   <vx-receptor-services-card [readonly]="!canEdit()" />
 
+  <!-- ── 3c. Its own copy of every electronic document, to keep for the years the law asks (R-06) ── -->
+  <vx-fiscal-archive-card />
+
   <!-- ── 4. What the product covers in this market ─────────────────────────────── -->
   @if (coverage(); as market) {
     <section class="card" aria-labelledby="coverage-title">

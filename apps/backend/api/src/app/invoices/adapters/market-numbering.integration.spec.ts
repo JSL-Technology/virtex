@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import { Customer } from '../../customers/entities/customer.entity';
-import { createTestOrganization, describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
+import { createTestOrganization, deleteTestOrganizations, describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
 import { Invoice, InvoiceType } from '../entities/invoice.entity';
 import { CertificateVaultService } from '../../einvoicing/services/certificate-vault.service';
 import { FiscalRangeRegistration, FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
@@ -82,7 +82,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
   });
 
   afterEach(async () => {
-    await dataSource.query(`DELETE FROM "organizations" WHERE "id" = $1`, [organizationId]);
+    await deleteTestOrganizations(dataSource, organizationId);
   });
 
   const register = (input: Omit<FiscalRangeRegistration, 'organizationId' | 'today'> & { today?: string }) =>

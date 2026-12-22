@@ -25,9 +25,9 @@
     "pt": "O período {{name}} está fechado. Use uma data de um período aberto."
   },
   "inventory.adjustment_date_without_period": {
-    "es": "La fecha {{date}} no pertenece a ningún período contable abierto. Revisa el año o abre el ejercicio en Contabilidad › Períodos.",
-    "en": "The date {{date}} is not in any open accounting period. Check the year, or open the fiscal year in Accounting › Periods.",
-    "pt": "A data {{date}} não pertence a nenhum período contábil aberto. Verifique o ano ou abra o exercício em Contabilidade › Períodos."
+    "es": "La fecha {{date}} no pertenece a ningún período contable abierto. Revisa el año o abre el ejercicio en Contabilidad › Períodos contables.",
+    "en": "The date {{date}} is not in any open accounting period. Check the year, or open the fiscal year in Accounting › Accounting periods.",
+    "pt": "A data {{date}} não pertence a nenhum período contábil aberto. Verifique o ano ou abra o exercício em Contabilidade › Períodos contábeis."
   },
   "inventory.adjustment_line_count_or_change": {
     "es": "Cada línea indica la cantidad contada o el cambio, no ambos.",
@@ -85,9 +85,9 @@
     "pt": "Faltam as contas de estoque ou de ajustes de estoque: o ajuste pode ser salvo, mas não contabilizado até configurá-las."
   },
   "inventory.adjustments.accounts_missing_link": {
-    "es": "Configurar en Contabilidad › Cuentas predeterminadas",
-    "en": "Set them in Accounting › Default accounts",
-    "pt": "Configurar em Contabilidade › Contas padrão"
+    "es": "Defínelas en Configuración › Cuentas predeterminadas",
+    "en": "Set them in Settings › Default accounts",
+    "pt": "Defina em Configurações › Contas predefinidas"
   },
   "inventory.adjustments.average_cost": {
     "es": "Vacío: costo promedio",
@@ -1070,8 +1070,8 @@
     "pt": "Serviço (não estocado)"
   },
   "inventory.product_form.no_categories_yet_create_them_under": {
-    "es": "Todavía no hay categorías. Créalas en Inventario → Categorías.",
-    "en": "No categories yet. Create them under Inventory → Categories.",
+    "es": "Todavía no hay categorías. Créalas en Inventario › Categorías.",
+    "en": "No categories yet. Create them under Inventory › Categories.",
     "pt": "Ainda não há categorias. Crie-as em Inventário → Categorias."
   },
   "inventory.product_form.no_category": {
@@ -1475,9 +1475,9 @@
     "pt": "Valor total"
   },
   "inventory.stock_changes_through_adjustments": {
-    "es": "Las existencias no se editan en el artículo: registra un ajuste de inventario (Inventario › Ajustes).",
-    "en": "Stock is not edited on the product: record an inventory adjustment (Inventory › Adjustments).",
-    "pt": "O estoque não é editado no produto: registre um ajuste de estoque (Estoque › Ajustes)."
+    "es": "Las existencias no se editan en el artículo: registra un ajuste de inventario (Inventario › Ajustes de inventario).",
+    "en": "Stock is not edited on the product: record an inventory adjustment (Inventory › Inventory adjustments).",
+    "pt": "O estoque não é editado no produto: registre um ajuste de estoque (Estoque › Ajustes de inventário)."
   },
   "inventory.transfer_not_draft": {
     "es": "La transferencia {{number}} ya no es un borrador.",

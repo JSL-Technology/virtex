@@ -275,9 +275,9 @@
     "pt": "Fica registrado no histórico da conta junto com o valor anterior e o novo."
   },
   "accounting.account_form.required_dimensions_elsewhere": {
-    "es": "Las dimensiones obligatorias de la cuenta se definen en Contabilidad › Dimensiones.",
-    "en": "The account's required dimensions are set in Accounting › Dimensions.",
-    "pt": "As dimensões obrigatórias da conta são definidas em Contabilidade › Dimensões."
+    "es": "Las dimensiones obligatorias de la cuenta se definen en Contabilidad › Dimensiones analíticas.",
+    "en": "The account's required dimensions are set in Accounting › Analytic dimensions.",
+    "pt": "As dimensões obrigatórias da conta são definidas em Contabilidade › Dimensões analíticas."
   },
   "accounting.account_form.save_account": {
     "es": "Guardar cuenta",
@@ -1001,7 +1001,7 @@
     "pt": "O exercício não pode ser encerrado. Estes períodos ainda estão abertos: {{p1}}"
   },
   "accounting.fiscal_year_cannot_reopened_because_year": {
-    "es": "No se puede reabrir este año fiscal porque el año que comienza el {{from}} ya está cerrado. Reábralo primero.",
+    "es": "No se puede reabrir este año fiscal porque el año que comienza el {{from}} ya está cerrado. Reábrelo primero.",
     "en": "This fiscal year cannot be reopened because the year starting {{from}} is already closed. Reopen that one first.",
     "pt": "Este exercício fiscal não pode ser reaberto porque o exercício que começa em {{from}} já está encerrado. Reabra-o primeiro."
   },
@@ -1016,7 +1016,7 @@
     "pt": "O exercício fiscal encerrado em {{to}} foi reaberto e o seu lançamento de encerramento revertido."
   },
   "accounting.fiscal_year_from_closed_reopen_before": {
-    "es": "El año fiscal {{from}} – {{to}} está cerrado. Reábralo antes de modificar sus períodos.",
+    "es": "El año fiscal {{from}} – {{to}} está cerrado. Reábrelo antes de modificar sus períodos.",
     "en": "The fiscal year {{from}} – {{to}} is closed. Reopen it before changing its periods.",
     "pt": "O exercício fiscal {{from}} – {{to}} está encerrado. Reabra-o antes de alterar os seus períodos."
   },

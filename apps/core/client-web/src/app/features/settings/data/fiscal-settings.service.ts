@@ -1,7 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, catchError, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { DownloadedFile, fileFromResponse } from '../../../core/files/browser-files';
+import { readBlobError } from '../../../core/http/read-blob-error';
 import type { FiscalNoticeView } from '../../../core/services/einvoicing';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
@@ -365,6 +367,20 @@ export interface RegisterFiscalRangeInput {
  * regimes their authority designated them for. Until they existed the rate came off the request
  * with nothing checking it; until these screens existed they were reachable only by API.
  */
+/** How many electronic documents a period has, of each kind. */
+export interface ArchiveCounts {
+  issued: number;
+  received: number;
+  declared: number;
+}
+
+/** What the company has to keep: for how long, by which rule, and the months with something, newest first. */
+export interface FiscalArchiveOverview {
+  retentionYears: number;
+  legalBasis: string | null;
+  months: Array<ArchiveCounts & { month: string }>;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FiscalSettingsService {
   private readonly http = inject(HttpClient);
@@ -522,5 +538,21 @@ export class FiscalSettingsService {
   /** The signed declaration, as it was sent. */
   downloadDeclaration(id: string): Observable<Blob> {
     return this.http.get(`${environment.apiUrl}/einvoicing/messages/${id}/xml`, { responseType: 'blob' });
+  }
+
+  // ── The company's own copy of its electronic documents (R-06) ─────────────
+
+  fiscalArchive(): Observable<FiscalArchiveOverview> {
+    return this.http.get<FiscalArchiveOverview>(`${environment.apiUrl}/einvoicing/archive`);
+  }
+
+  /** A month (`2026-12`) or a year (`2026`) of them, in a ZIP named by the server. */
+  downloadFiscalArchive(period: string): Observable<DownloadedFile> {
+    return this.http
+      .get(`${environment.apiUrl}/einvoicing/archive/download`, { params: { period }, responseType: 'blob', observe: 'response' })
+      .pipe(
+        map((response) => fileFromResponse(response, `${period}.zip`)),
+        catchError(readBlobError),
+      );
   }
 }

@@ -65,7 +65,7 @@
     "pt": "Risco de ficar sem caixa"
   },
   "notifications.ai.close_plan.body": {
-    "es": "El asistente terminó el plan para cerrar el periodo.",
+    "es": "El asistente terminó el plan para cerrar el período.",
     "en": "The assistant finished the plan to close the period.",
     "pt": "O assistente terminou o plano para fechar o período."
   },

@@ -1717,7 +1717,7 @@
     "pt": "É necessário informar o motivo da fusão."
   },
   "validation.payment.billing_period_not_valid": {
-    "es": "El periodo de facturación no es válido.",
+    "es": "El período de facturación no es válido.",
     "en": "The billing period is not valid.",
     "pt": "O período de cobrança não é válido."
   },
@@ -1897,7 +1897,7 @@
     "pt": "O formato de hora não é válido."
   },
   "validation.register_checkout.billing_period_not_valid": {
-    "es": "El periodo de facturación no es válido.",
+    "es": "El período de facturación no es válido.",
     "en": "The billing period is not valid.",
     "pt": "O período de cobrança não é válido."
   },

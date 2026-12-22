@@ -757,6 +757,81 @@
     "en": "Alias",
     "pt": "Apelido"
   },
+  "settings.fiscal.archive.title": {
+    "es": "Archivo fiscal electrónico",
+    "en": "Electronic fiscal archive",
+    "pt": "Arquivo fiscal eletrônico"
+  },
+  "settings.fiscal.archive.description": {
+    "es": "Descarga los comprobantes electrónicos que emitiste, recibiste o declaraste. Van con su firma y con las respuestas que obtuvieron.",
+    "en": "Download the electronic documents you issued, received or declared. They carry their signature and the answers they got.",
+    "pt": "Baixe os documentos eletrônicos que você emitiu, recebeu ou declarou. Eles levam a assinatura e as respostas que obtiveram."
+  },
+  "settings.fiscal.archive.keep": {
+    "es": "Debes conservarlos {{years}} años. Guarda también una copia fuera de Virtex.",
+    "en": "You must keep them for {{years}} years. Keep a copy outside Virtex too.",
+    "pt": "Você deve conservá-los por {{years}} anos. Guarde também uma cópia fora do Virtex."
+  },
+  "settings.fiscal.archive.basis": {
+    "es": "Base legal: {{basis}}",
+    "en": "Legal basis: {{basis}}",
+    "pt": "Base legal: {{basis}}"
+  },
+  "settings.fiscal.archive.none": {
+    "es": "Todavía no hay comprobantes electrónicos que archivar.",
+    "en": "There are no electronic documents to archive yet.",
+    "pt": "Ainda não há documentos eletrônicos para arquivar."
+  },
+  "settings.fiscal.archive.period": {
+    "es": "Período",
+    "en": "Period",
+    "pt": "Período"
+  },
+  "settings.fiscal.archive.issued": {
+    "es": "Emitidos",
+    "en": "Issued",
+    "pt": "Emitidos"
+  },
+  "settings.fiscal.archive.received": {
+    "es": "Recibidos",
+    "en": "Received",
+    "pt": "Recebidos"
+  },
+  "settings.fiscal.archive.declared": {
+    "es": "Declaraciones",
+    "en": "Declarations",
+    "pt": "Declarações"
+  },
+  "settings.fiscal.archive.download": {
+    "es": "Descargar",
+    "en": "Download",
+    "pt": "Baixar"
+  },
+  "settings.fiscal.archive.download_label": {
+    "es": "Descargar el archivo fiscal de {{period}}",
+    "en": "Download the fiscal archive for {{period}}",
+    "pt": "Baixar o arquivo fiscal de {{period}}"
+  },
+  "settings.fiscal.archive.downloading": {
+    "es": "Descargando…",
+    "en": "Downloading…",
+    "pt": "Baixando…"
+  },
+  "settings.fiscal.archive.download_failed": {
+    "es": "No se pudo descargar el archivo fiscal.",
+    "en": "The fiscal archive could not be downloaded.",
+    "pt": "Não foi possível baixar o arquivo fiscal."
+  },
+  "settings.fiscal.archive.show_months": {
+    "es": "Ver los meses de {{year}}",
+    "en": "Show the months of {{year}}",
+    "pt": "Ver os meses de {{year}}"
+  },
+  "settings.fiscal.archive.hide_months": {
+    "es": "Ocultar los meses de {{year}}",
+    "en": "Hide the months of {{year}}",
+    "pt": "Ocultar os meses de {{year}}"
+  },
   "settings.fiscal.capability.accounting": {
     "es": "Contabilidad",
     "en": "Bookkeeping",
@@ -1098,7 +1173,7 @@
     "pt": "Exigir autenticação de quem envia documentos"
   },
   "settings.fiscal.receptor.require_authentication_hint": {
-    "es": "Actívela solo si declaró el servicio de autenticación ante la administración tributaria: sin token, los documentos enviados serán rechazados.",
+    "es": "Actívala solo si declaraste el servicio de autenticación ante la administración tributaria: sin token, los documentos enviados serán rechazados.",
     "en": "Turn it on only if you declared the authentication service to the tax administration: without a token, documents sent to you will be refused.",
     "pt": "Ative somente se declarou o serviço de autenticação perante a administração tributária: sem token, os documentos enviados serão recusados."
   },
@@ -1128,9 +1203,9 @@
     "pt": "Precisa de"
   },
   "settings.fiscal.returns_moved": {
-    "es": "Las declaraciones fiscales de tu país se generan en Contabilidad › Reportes › Declaraciones fiscales, donde cada mes muestra si se generó y si se presentó. Aquí se configura lo que necesitan: el certificado y los rangos de numeración.",
-    "en": "Your country's fiscal returns are generated in Accounting › Reports › Fiscal returns, where each month shows whether it was generated and filed. This page configures what they need: the certificate and the numbering ranges.",
-    "pt": "As declarações fiscais do seu país são geradas em Contabilidade › Relatórios › Declarações fiscais, onde cada mês mostra se foi gerada e entregue. Aqui se configura o que elas precisam: o certificado e as faixas de numeração."
+    "es": "Las declaraciones fiscales de tu país se generan en Contabilidad › Declaraciones fiscales, donde cada mes muestra si se generó y si se presentó. Aquí se configura lo que necesitan: el certificado y los rangos de numeración.",
+    "en": "Your country's fiscal returns are generated in Accounting › Fiscal returns, where each month shows whether it was generated and filed. This page configures what they need: the certificate and the numbering ranges.",
+    "pt": "As declarações fiscais do seu país são geradas em Contabilidade › Declarações fiscais, onde cada mês mostra se foi gerada e entregue. Aqui se configura o que elas precisam: o certificado e as faixas de numeração."
   },
   "settings.fiscal.select_certificate_file_p12_pfx": {
     "es": "Selecciona el archivo del certificado (.p12 / .pfx).",

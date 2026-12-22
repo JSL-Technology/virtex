@@ -14,7 +14,6 @@ import {
   Post,
   Put,
   Query,
-  UseInterceptors,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -24,9 +23,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
 import { RequiresPlatformPermission } from '../security/decorators/platform-permission.decorator';
 import { PLATFORM_PERMISSIONS } from '../security/platform-permissions';
-import { AuditAccess } from '../audit/audit-access.decorator';
-import { AuditAccessInterceptor } from '../audit/audit-access.interceptor';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { AuditAccess } from '../contracts/audit/audit-access';
 import { PayrollRunService } from './services/payroll-run.service';
 import { PayrollConceptService } from './services/payroll-concept.service';
 import { PayrollInputService } from './services/payroll-input.service';
@@ -58,7 +55,6 @@ import { InModule } from '../shared/product-scope/product-scope';
  */
 @InModule('rrhh')
 @Controller('payroll')
-@UseInterceptors(AuditAccessInterceptor)
 export class PayrollController {
   constructor(
     private readonly runs: PayrollRunService,
@@ -171,7 +167,7 @@ export class PayrollController {
   @Get('runs/:id/payslips')
   @RequireStepUp(StepUpScope.VIEW_PAYROLL_DATA)
   @HasPermission(PERMISSIONS.PAYROLL_VIEW)
-  @AuditAccess({ entity: 'payroll', action: ActionType.READ, identifiers: ['id'] })
+  @AuditAccess({ entity: 'payroll', action: 'READ', identifiers: ['id'] })
   payslips(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.runs.payslipsOf(id, user.organizationId);
   }
@@ -221,7 +217,7 @@ export class PayrollController {
 
   @Post('employees/:employeeId/severance/preview')
   @HasPermission(PERMISSIONS.PAYROLL_PROCESS)
-  @AuditAccess({ entity: 'payroll_severance', action: ActionType.READ, identifiers: ['employeeId'] })
+  @AuditAccess({ entity: 'payroll_severance', action: 'READ', identifiers: ['employeeId'] })
   previewSeverance(
     @Param('employeeId', UuidParamPipe) employeeId: string,
     @Body() dto: PreviewSeveranceDto,

@@ -250,7 +250,7 @@
     "pt": "A requisição não tem linhas: não há nada para encomendar."
   },
   "procurement.requisition_not_editable": {
-    "es": "Una requisición en estado {{status}} no se puede editar. Devuélvala a borrador primero.",
+    "es": "Una requisición en estado {{status}} no se puede editar. Devuélvela a borrador primero.",
     "en": "A requisition in {{status}} cannot be edited. Send it back to draft first.",
     "pt": "Uma requisição em {{status}} não pode ser editada. Devolva-a a rascunho primeiro."
   },

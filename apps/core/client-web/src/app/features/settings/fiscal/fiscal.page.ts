@@ -12,6 +12,7 @@ import {
   AuthorityConductCardComponent,
   ContingencyCardComponent,
   EmissionModeCardComponent,
+  FiscalArchiveCardComponent,
   FiscalRangesCardComponent,
   OfflineTillsCardComponent,
   ReceptorServicesCardComponent,
@@ -34,7 +35,7 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
 @Component({
   selector: 'app-fiscal-settings-page',
   standalone: true,
-  imports: [CommonModule, TranslateModule, VxBadgeComponent, EmissionModeCardComponent, FiscalRangesCardComponent, UnusedNumbersCardComponent, SigningCertificateCardComponent, ReceptorServicesCardComponent, AuthorityConductCardComponent, ContingencyCardComponent, OfflineTillsCardComponent],
+  imports: [CommonModule, TranslateModule, VxBadgeComponent, EmissionModeCardComponent, FiscalRangesCardComponent, UnusedNumbersCardComponent, SigningCertificateCardComponent, ReceptorServicesCardComponent, AuthorityConductCardComponent, ContingencyCardComponent, OfflineTillsCardComponent, FiscalArchiveCardComponent],
   templateUrl: './fiscal.page.html',
   styleUrls: ['./fiscal.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

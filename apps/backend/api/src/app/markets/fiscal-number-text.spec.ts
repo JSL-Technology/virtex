@@ -1,4 +1,4 @@
-import { fiscalNumberText, sequenceOfFiscalNumber } from './queries/documents';
+import { fiscalNumberText, sequenceOfFiscalNumber, typeOfFiscalNumber } from './queries/documents';
 
 /** A number drawn from a range, as its market writes it, and back. */
 describe('a fiscal number and its consecutive', () => {
@@ -20,5 +20,18 @@ describe('a fiscal number and its consecutive', () => {
     ['that is not there', 'DO', 'E41', null],
   ])('answers nothing for a number %s', (_label, country, type, text) => {
     expect(sequenceOfFiscalNumber(country, type, text)).toBeNull();
+  });
+});
+
+describe('typeOfFiscalNumber', () => {
+  it.each([
+    ['DO', 'E310000000101', 'E31'],
+    ['DO', 'b0100000001', 'B01'],
+    ['DO', 'E31000000010', null],
+    ['DO', null, null],
+    ['US', 'E310000000101', null],
+    [null, 'E310000000101', null],
+  ])('%s %s → %s', (country, number, type) => {
+    expect(typeOfFiscalNumber(country, number)).toBe(type);
   });
 });

@@ -1,0 +1,87 @@
+@if (archive(); as kept) {
+  <section class="card" aria-labelledby="fiscal-archive-title">
+    <div class="card__head">
+      <h2 id="fiscal-archive-title" class="card__title">{{ 'settings.fiscal.archive.title' | translate }}</h2>
+      <p class="card__subtitle">{{ 'settings.fiscal.archive.description' | translate }}</p>
+    </div>
+    <div class="card__body">
+      <div class="archive__rule">
+        <p>{{ 'settings.fiscal.archive.keep' | translate: { years: kept.retentionYears } }}</p>
+        @if (kept.legalBasis) {
+          <p class="archive__basis">{{ 'settings.fiscal.archive.basis' | translate: { basis: kept.legalBasis } }}</p>
+        }
+      </div>
+
+      @if (years().length === 0) {
+        <p class="empty">{{ 'settings.fiscal.archive.none' | translate }}</p>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <caption class="sr-only">{{ 'settings.fiscal.archive.title' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'settings.fiscal.archive.period' | translate }}</th>
+                <th scope="col" class="num">{{ 'settings.fiscal.archive.issued' | translate }}</th>
+                <th scope="col" class="num">{{ 'settings.fiscal.archive.received' | translate }}</th>
+                <th scope="col" class="num">{{ 'settings.fiscal.archive.declared' | translate }}</th>
+                <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+              </tr>
+            </thead>
+            @for (year of years(); track year.year) {
+              <tbody>
+                <tr class="archive__year">
+                  <th scope="row">
+                    <button
+                      type="button"
+                      class="archive__toggle"
+                      [attr.aria-expanded]="open().has(year.year)"
+                      [attr.aria-label]="(open().has(year.year) ? 'settings.fiscal.archive.hide_months' : 'settings.fiscal.archive.show_months') | translate: { year: year.year }"
+                      (click)="toggle(year.year)"
+                    >
+                      <span class="archive__mark" aria-hidden="true"></span>{{ year.year }}
+                    </button>
+                  </th>
+                  <td class="num">{{ year.issued | vxNumber: '1.0-0' }}</td>
+                  <td class="num">{{ year.received | vxNumber: '1.0-0' }}</td>
+                  <td class="num">{{ year.declared | vxNumber: '1.0-0' }}</td>
+                  <td class="actions">
+                    <button
+                      type="button"
+                      class="link-button"
+                      [disabled]="downloading() !== null"
+                      [attr.aria-label]="'settings.fiscal.archive.download_label' | translate: { period: year.year }"
+                      (click)="download(year.year)"
+                    >
+                      {{ (downloading() === year.year ? 'settings.fiscal.archive.downloading' : 'settings.fiscal.archive.download') | translate }}
+                    </button>
+                  </td>
+                </tr>
+                @if (open().has(year.year)) {
+                  @for (month of year.months; track month.month) {
+                    <tr>
+                      <th scope="row" class="archive__month">{{ monthName(month.month) }}</th>
+                      <td class="num">{{ month.issued | vxNumber: '1.0-0' }}</td>
+                      <td class="num">{{ month.received | vxNumber: '1.0-0' }}</td>
+                      <td class="num">{{ month.declared | vxNumber: '1.0-0' }}</td>
+                      <td class="actions">
+                        <button
+                          type="button"
+                          class="link-button"
+                          [disabled]="downloading() !== null"
+                          [attr.aria-label]="'settings.fiscal.archive.download_label' | translate: { period: monthName(month.month) }"
+                          (click)="download(month.month)"
+                        >
+                          {{ (downloading() === month.month ? 'settings.fiscal.archive.downloading' : 'settings.fiscal.archive.download') | translate }}
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            }
+          </table>
+        </div>
+      }
+    </div>
+  </section>
+}

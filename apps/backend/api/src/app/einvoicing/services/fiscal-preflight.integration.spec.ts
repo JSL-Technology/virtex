@@ -1,6 +1,12 @@
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
-import { createTestOrganization, describeWithDb, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
+import {
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openTestDataSource,
+  purgeFiscalRecords,
+} from '../../common/database/testing/integration-db';
 import { CertificateVaultService } from './certificate-vault.service';
 import { FiscalRangeService } from './fiscal-range.service';
 import { DOCUMENT_REFUSED, DOCUMENT_REFUSED_BEFORE_ISSUE, FiscalSubmissionService } from './fiscal-submission.service';
@@ -174,7 +180,7 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
       [`DELETE FROM fiscal_submissions WHERE organization_id = $1`, [organizationId]],
       [`DELETE FROM invoices WHERE organization_id = $1`, [organizationId]],
     ]);
-    await ds.query(`DELETE FROM organizations WHERE id = $1`, [organizationId]);
+    await deleteTestOrganizations(ds, organizationId);
   });
 
   afterAll(async () => {

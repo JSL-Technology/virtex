@@ -1,5 +1,5 @@
 
-import { Controller, Get, Post, Body, Patch, Param, UseInterceptors, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Query } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity/user.entity';
@@ -11,16 +11,13 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { GeneralLedgerQueryDto } from './dto/general-ledger-query.dto';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AuditAccessInterceptor } from '../audit/audit-access.interceptor';
-import { AuditAccess } from '../audit/audit-access.decorator';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { AuditAccess } from '../contracts/audit/audit-access';
 import { InModule } from '../shared/product-scope/product-scope';
 
 @ApiTags('Accounting — Ledgers')
 @ApiBearerAuth()
 @InModule('contabilidad')
 @Controller('accounting/ledgers')
-@UseInterceptors(AuditAccessInterceptor)
 export class LedgersController {
   constructor(private readonly ledgersService: LedgersService) {}
 
@@ -37,7 +34,7 @@ export class LedgersController {
   // ledger, and for when, is exactly the question an access log exists to answer.
   @AuditAccess({
     entity: 'general_ledger',
-    action: ActionType.READ,
+    action: 'READ',
     identifiers: ['accountId', 'startDate', 'endDate', 'ledgerId'],
   })
   @ApiOperation({ summary: 'Libro mayor de una cuenta, con saldo inicial, movimientos y saldo.' })

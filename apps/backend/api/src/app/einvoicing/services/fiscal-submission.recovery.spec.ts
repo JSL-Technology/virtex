@@ -5,7 +5,15 @@ import { FiscalSubmissionReconciler } from './fiscal-submission.reconciler';
 import { RECOVERY_PROBES } from './contingency-recovery';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalTransmissionResult } from '../regimes/fiscal-regime.types';
-import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
+import {
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  dropTestOrganization,
+  newId,
+  openTestDataSource,
+  purgeFiscalRecords,
+} from '../../common/database/testing/integration-db';
 import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
@@ -107,7 +115,7 @@ describeWithDb('Recovery after an outage, against PostgreSQL (R-09)', () => {
       [`DELETE FROM invoices WHERE organization_id = $1`, [organizationId]],
     ]);
     await ds.query(`DELETE FROM customers WHERE organization_id = $1`, [organizationId]);
-    await ds.query(`DELETE FROM organizations WHERE id = $1`, [organizationId]);
+    await deleteTestOrganizations(ds, organizationId);
   });
 
   afterAll(() => dropTestOrganization(ds, undefined));

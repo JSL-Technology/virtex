@@ -13,7 +13,6 @@ import {
   Post,
   Query,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { HcmService } from './hcm.service';
@@ -21,9 +20,7 @@ import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
-import { AuditAccess } from '../audit/audit-access.decorator';
-import { AuditAccessInterceptor } from '../audit/audit-access.interceptor';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { AuditAccess } from '../contracts/audit/audit-access';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { CreateDepartmentDto } from './dto/create-department.dto';
@@ -50,7 +47,6 @@ function touchesPay(request: { body?: unknown }): boolean {
 
 @InModule('rrhh')
 @Controller('hcm')
-@UseInterceptors(AuditAccessInterceptor)
 export class HcmController {
   constructor(private readonly hcmService: HcmService) {}
 
@@ -132,7 +128,7 @@ export class HcmController {
   @Get('employees/:id/sensitive')
   @RequireStepUp(StepUpScope.VIEW_PAYROLL_DATA)
   @HasPermission(PERMISSIONS.HCM_VIEW_SENSITIVE)
-  @AuditAccess({ entity: 'employee_pii', action: ActionType.READ, identifiers: ['id'] })
+  @AuditAccess({ entity: 'employee_pii', action: 'READ', identifiers: ['id'] })
   async sensitive(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     const e = await this.hcmService.findOneEmployee(id, user.organizationId);
     return {
@@ -186,7 +182,7 @@ export class HcmController {
   @Get('employees/:id/compensation')
   @RequireStepUp(StepUpScope.VIEW_PAYROLL_DATA)
   @HasPermission(PERMISSIONS.PAYROLL_VIEW_COMPENSATION)
-  @AuditAccess({ entity: 'employee_compensation', action: ActionType.READ, identifiers: ['id'] })
+  @AuditAccess({ entity: 'employee_compensation', action: 'READ', identifiers: ['id'] })
   listCompensation(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,

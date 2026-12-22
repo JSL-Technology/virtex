@@ -153,6 +153,10 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
   { table: 'fiscal_region_tax_templates', why: 'Plantillas de impuesto por región fiscal.' },
   { table: 'fiscal_regions', why: 'Regiones fiscales soportadas.' },
   {
+    table: 'fiscal_retention_closures',
+    why: 'Bajas de empresas con registros fiscales en conservación. La empresa ya no existe cuando se escribe, así que no puede ser su inquilino. La escribe el disparador de borrado; el rol de la aplicación no tiene ningún permiso sobre ella.',
+  },
+  {
     table: 'fiscal_retention_policies',
     why: 'Años de conservación obligatoria de los registros fiscales por país (DO: 10 años, Ley 11-92 y Norma 01-2020); los lee el guard de borrado.',
   },

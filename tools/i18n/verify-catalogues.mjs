@@ -217,6 +217,7 @@ const FORMAL_IMPERATIVES = [
   // The same imperatives with their pronoun: «Regístrelas ante la administración tributaria» passed
   // the check on the bare form.
   '(?:regístre|corríja|anúle|cópie|cárgue|revíse|guárde|configúre|compléte|elimíne|verifíque|envíe|fíje|defína|reemíta|cámbie|úse|ábra)(?:lo|la|los|las|le|les|se)',
+  '(?:actíve|desactíve|aplíque|redúzca|divída|emíta|devuélva|reábra|respónda|indíque|márque|elíja|escríba|vuélva|inténte|quíte|págue|retíre|reenvíe|decláre|pída|descárgue|agrégue|contácte)(?:lo|la|los|las|le|les|se|nos|me)',
 ];
 const FORMAL = B(FORMAL_IMPERATIVES.join('|'));
 
@@ -308,6 +309,43 @@ for (const language of LANGUAGES) {
       const rest = text.slice(match.index + match[0].length);
       if (!places.some((place) => rest.startsWith(place))) {
         fail('settings path', `${key}: ${language} names "${rest.slice(0, 40)}", which is no section or group of "${root}"`);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4e. A path to a page is one the reader can follow.
+// ---------------------------------------------------------------------------
+/**
+ * The same for the modules: «Contabilidad › Reportes › Declaraciones fiscales» named a level the menu
+ * does not have, and «Contabilidad › Cuentas predeterminadas» a page that lives in Settings. After a
+ * module's name comes a page of that module, by its menu label or its title.
+ */
+const MANIFESTS = `${ROOT}/apps/core/client-web/src/app/core/modules/manifests`;
+const pagesOf = new Map();
+for (const file of fs.readdirSync(MANIFESTS).filter((name) => name.endsWith('.manifest.ts'))) {
+  let module = null;
+  for (const [, field, key] of fs.readFileSync(`${MANIFESTS}/${file}`, 'utf8').matchAll(/(titleKey|labelKey): '([^']+)'/g)) {
+    if (field === 'titleKey' && key.startsWith('modules.')) module = key;
+    else if (module) pagesOf.set(module, (pagesOf.get(module) ?? new Set()).add(key));
+  }
+}
+if (!pagesOf.size) fail('page path', `no module was read from ${path.relative(ROOT, MANIFESTS)}`);
+
+for (const language of LANGUAGES) {
+  for (const [module, keys] of pagesOf) {
+    const name = source[module]?.[language] ?? source[module]?.literal;
+    if (!name) continue;
+    const pages = [...keys].map((key) => source[key]?.[language] ?? source[key]?.literal).filter(Boolean);
+    for (const [key, entry] of Object.entries(source)) {
+      const text = String(entry[language] ?? '');
+      for (const match of text.matchAll(new RegExp(`(?<!\\p{L})${name} (?:›|>|→) `, 'gu'))) {
+        const rest = text.slice(match.index + match[0].length);
+        // The whole label, not its first word: «Ajustes» is not «Ajustes de inventario».
+        if (!pages.some((page) => rest.startsWith(page) && !/^\p{L}/u.test(rest.slice(page.length)))) {
+          fail('page path', `${key}: ${language} names "${rest.slice(0, 40)}", which is no page of "${name}"`);
+        }
       }
     }
   }

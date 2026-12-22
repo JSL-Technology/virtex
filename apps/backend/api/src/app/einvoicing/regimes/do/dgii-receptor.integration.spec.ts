@@ -1,7 +1,13 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
-import { createTestOrganization, describeWithDb, openTestDataSource, purgeFiscalRecords } from '../../../common/database/testing/integration-db';
+import {
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openTestDataSource,
+  purgeFiscalRecords,
+} from '../../../common/database/testing/integration-db';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import {
@@ -100,7 +106,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
 
   afterEach(async () => {
     await purgeFiscalRecords(dataSource, [['DELETE FROM fiscal_submissions WHERE organization_id = $1', [organizationId]]]);
-    await dataSource.query(`DELETE FROM "organizations" WHERE "id" = $1`, [organizationId]);
+    await deleteTestOrganizations(dataSource, organizationId);
   });
 
   /** An E31 the supplier issued to `buyer`, signed with the supplier's certificate. */

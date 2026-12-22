@@ -19,6 +19,11 @@
     "en": "The point of sale AFIP assigned to this establishment is missing.",
     "pt": "Falta o ponto de venda que a AFIP atribuiu ao estabelecimento."
   },
+  "einvoicing.archive_empty_period": {
+    "es": "No hay comprobantes electrónicos de {{period}} que descargar.",
+    "en": "There are no electronic documents for {{period}} to download.",
+    "pt": "Não há documentos eletrônicos de {{period}} para baixar."
+  },
   "einvoicing.authorization_type_type_range_expired_date": {
     "es": "La autorización del rango para el tipo {{type}} venció el {{date}}. Registra el nuevo rango autorizado antes de emitir.",
     "en": "The authorization for the type {{type}} range expired on {{date}}. Register the new authorized range before issuing.",

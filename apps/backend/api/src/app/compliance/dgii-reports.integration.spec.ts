@@ -1,7 +1,14 @@
 import { DataSource } from 'typeorm';
 import { ReturnsService } from './returns/returns.service';
 import { ReturnDatasetFactory } from './returns/return-dataset';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource, purgeFiscalRecords } from '../common/database/testing/integration-db';
+import {
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  dropTestOrganization,
+  openTestDataSource,
+  purgeFiscalRecords,
+} from '../common/database/testing/integration-db';
 
 /**
  * The DGII sales returns, generated from the migrated schema (audit 2026-11-07, FAC-CMP-02).
@@ -131,7 +138,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
         ),
       ).rejects.toMatchObject({ constraint: 'CHK_invoices_cancellation_reason_code' });
     } finally {
-      await ds.query(`DELETE FROM organizations WHERE id = $1`, [elsewhere]);
+      await deleteTestOrganizations(ds, elsewhere);
     }
   });
 
@@ -451,7 +458,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
         });
       }
     } finally {
-      await ds.query(`DELETE FROM organizations WHERE id = $1`, [ecuador]);
+      await deleteTestOrganizations(ds, ecuador);
     }
   });
 });

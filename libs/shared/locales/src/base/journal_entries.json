@@ -170,7 +170,7 @@
     "pt": "O lançamento não tem descrição."
   },
   "journal_entries.import.file_has_rows_rows_maximum_per": {
-    "es": "El archivo tiene {{rows}} filas y el máximo por importación es {{max}}. Divídalo en varios archivos.",
+    "es": "El archivo tiene {{rows}} filas y el máximo por importación es {{max}}. Divídelo en varios archivos.",
     "en": "The file has {{rows}} rows and the maximum per import is {{max}}. Split it into several files.",
     "pt": "O arquivo tem {{rows}} linhas e o máximo por importação é {{max}}. Divida-o em vários arquivos."
   },

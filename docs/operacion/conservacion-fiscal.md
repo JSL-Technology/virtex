@@ -19,7 +19,8 @@ Los PDF están en `docs/fiscal/do-republica-dominicana/07-marco-legal/` y se ver
 
 ### 2.1 No se pueden borrar registros fiscales dentro del plazo
 
-La migración `FiscalRecordRetention1790080000000` instala un disparador `BEFORE DELETE` en:
+Las migraciones `FiscalRecordRetention1790080000000` y `TenantFiscalRetentionByDefault1790133500000`
+instalan un disparador `BEFORE DELETE` en:
 
 | Tabla | Desde | Solo si |
 |---|---|---|
@@ -30,11 +31,14 @@ La migración `FiscalRecordRetention1790080000000` instala un disparador `BEFORE
 | `received_fiscal_documents` | `received_at` | siempre |
 | `fiscal_document_events` | `created_at` | siempre |
 | `fiscal_contingencies` | `created_at` | siempre |
-| `vendor_bills` | `date` | tiene `supplier_fiscal_number` (evidencia del 606) |
+| `fiscal_submission_attempts`, `fiscal_submission_rejections`, `fiscal_submission_transitions`, `fiscal_counterparty_deliveries` | `created_at` | siempre (el historial de cada envío) |
+| `fiscal_report_filings` | `created_at` | siempre (lo que se declaró y cuándo) |
+| `vendor_bills`, `vendor_debit_note` | `date` | tiene `supplier_fiscal_number` (evidencia del 606) |
 
 - El plazo se toma de `fiscal_retention_policies` según el país de la empresa: RD = 10 años.
   Un mercado que no aparece en esa tabla usa 10 años.
 - El bloqueo actúa sea cual sea la vía del `DELETE`: la API, un script o una consola SQL.
+- `TRUNCATE` se rechaza en todas ellas: no dispara los `BEFORE DELETE` y vaciaba la tabla entera.
 - Un borrador sin número fiscal se puede descartar.
 - Lo emitido se corrige como manda la norma: con una nota de crédito, una anulación o la
   comunicación de rangos no utilizados.
@@ -55,26 +59,57 @@ COMMIT;
 
 La sentencia `SET LOCAL` queda en el registro de sentencias y deja claro quién la autorizó.
 
-**Baja del inquilino.** Al borrar la organización, la cascada elimina sus registros, porque es
-una decisión de operador y no una vía de la aplicación. Para que la base de datos rechace
-también la baja de un inquilino con comprobantes dentro del plazo, active esto en producción:
+**Baja de una empresa.** La base de datos rechaza por defecto el borrado de una empresa que tenga
+registros dentro del plazo. Mira todas las tablas de §2.1, no solo las facturas, y el mensaje dice
+cuántos registros hay y hasta qué fecha se conservan. Para seguir adelante hacen falta las dos
+declaraciones, dentro de la transacción:
 
 ```sql
-ALTER DATABASE virtex SET virtex.fiscal_retention_tenant = 'on';
+BEGIN;
+SET LOCAL virtex.fiscal_retention_override = 'on';
+SET LOCAL virtex.fiscal_retention_reason = 'Ticket 1234: archivo fiscal entregado el 2026-12-22';
+DELETE FROM organizations WHERE id = '…';
+COMMIT;
 ```
 
-Con ese ajuste, la baja exige la excepción de arriba.
+La baja deja una fila en `fiscal_retention_closures`: qué empresa, su identificación fiscal, cuántos
+registros había de cada tabla, hasta cuándo debían conservarse, el motivo y el usuario de la base de
+datos. Esa tabla solo admite altas.
 
-### 2.3 Procedimiento de baja de un cliente
+El rol de la aplicación (`virtex_app`) no puede borrar empresas, cambiar los plazos de
+`fiscal_retention_policies` ni tocar `fiscal_retention_closures`. La baja es siempre un acto de quien
+opera la base de datos.
 
-1. Entregar al cliente su exportación completa: los XML firmados de cada e-CF y sus acuses
-   (`fiscal_submissions`, `received_fiscal_documents`), los PDF y los libros. Dejar constancia
-   escrita de la entrega.
-2. Conservar un respaldo cifrado del inquilino durante el plazo contractual acordado. La
-   obligación legal de conservar es del contribuyente; el contrato debe decir si el proveedor
-   también conserva.
-3. Ejecutar la baja con `SET LOCAL virtex.fiscal_retention_override = 'on'` y registrar el
-   ticket en la bitácora.
+> Hasta `TenantFiscalRetentionByDefault1790133500000` este bloqueo estaba apagado, había que
+> encenderlo con `virtex.fiscal_retention_tenant` y solo miraba facturas y ventas de caja (hallazgo
+> R-06). Ese ajuste ya no existe: si quedó en una base de datos, se quita con
+> `ALTER DATABASE virtex RESET virtex.fiscal_retention_tenant`.
+
+### 2.3 El archivo fiscal electrónico
+
+En **Configuración › Comprobantes fiscales › Archivo fiscal electrónico**, la empresa descarga un ZIP
+por año o por mes (`GET /einvoicing/archive/download?period=2026` o `2026-12`). Hace falta poder ver
+facturas y cuentas por pagar, y cada descarga queda en la pista de auditoría.
+
+| Contenido | Qué es |
+|---|---|
+| `emitidos/`, `recibidos/`, `declaraciones/` por mes | Cada XML firmado, tal como se envió o llegó; su acuse (`.acuse.xml`) y las versiones que la autoridad rechazó (`.rechazado.xml`) |
+| `.registro.json` junto a cada uno | Estado, código de seguimiento, fechas y respuesta de la autoridad |
+| `indice.csv` | Una línea por documento, con su huella SHA-256 |
+| `SHA256SUMS.txt` | La huella de cada archivo. Se comprueba con `sha256sum -c SHA256SUMS.txt` |
+| `LEEME.txt` | Qué contiene, cuánto hay que conservarlo y cómo se comprueba |
+
+Solo lleva documentos **electrónicos**. Los comprobantes en papel, los PDF, los libros contables y los
+archivos de las declaraciones (606, 607, 608…) se exportan desde sus propias pantallas.
+
+### 2.4 Procedimiento de baja de un cliente
+
+1. El cliente descarga, o recibe, el archivo fiscal de cada año de §2.3, y comprueba las huellas.
+2. Exporta lo que ese archivo no lleva: libros, comprobantes en papel y declaraciones presentadas.
+3. Se deja constancia escrita de la entrega.
+4. Se conserva un respaldo cifrado de la empresa durante el plazo contractual acordado. La obligación
+   legal de conservar es del contribuyente; el contrato debe decir si el proveedor también conserva.
+5. Se ejecuta la baja de §2.2, con el número del ticket y la fecha de entrega en el motivo.
 
 ## 3. Respaldos
 
