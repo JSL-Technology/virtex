@@ -472,6 +472,8 @@ jobs:
       # one quietly: a link that leads nowhere, an ADR left out of the register, or a country matrix
       # that claims more than the market packages declare — a promise without evidence, which the
       # baseline forbids. The matrix is generated from `coverageFor(<market>)`, never typed.
+      # The same holds for the status of the Dominican product, and for every file a living document
+      # cites (audit 2026-12-18, R-07).
       - name: npm run verify:architecture-docs
         if: ${{ !cancelled() }}
         run: npm run verify:architecture-docs

@@ -93,8 +93,8 @@ no aparece en ningún archivo y no hay ni clave ni token.
 | Envío, Track ID y resultado | Adaptador y outbox (H-02) | ✔ | Bloqueado por la autenticación | Pendiente | — |
 | Idempotencia y conciliación | `consultatrackids`, estado UNKNOWN y conciliación manual (H-02) | ✔ 15 escenarios contra PostgreSQL | El servicio respondió en TesteCF el 2026-12-13 | **No existe en CerteCF**: conciliación manual | Ninguna en código; es una limitación de la DGII |
 | RFCE (E32 por debajo de RD$250.000) | `buildRfce`, `consultarfce` | ✔ | El host de consumo dio 500 intermitentes (T-04) | Pendiente | — |
-| Aprobación comercial | `dgii-document-events.service.ts`, receptor | ✔ `dgii-receptor*.spec.ts`, `dgii-event-xml.spec.ts` | — | Pendiente (MANUAL) | — |
-| Anulación de rangos | `voidRange` | ✔ `dgii-document-events.void-range.integration.spec.ts` | — | Pendiente | — |
+| Aprobación comercial | `dgii-received-answers.service.ts`, receptor | ✔ `dgii-receptor*.spec.ts`, `dgii-event-xml.spec.ts` | — | Pendiente (MANUAL) | — |
+| Anulación de rangos | `dgii-range-void.service.ts` | ✔ `dgii-range-void.integration.spec.ts` | — | Pendiente | — |
 | QR / timbre | `verificationUrl` | ✔ `fiscal-submission.printed-stamp.spec.ts` | — | Pendiente | — |
 | Contingencia | CONTINGENCY y UNKNOWN; reconciliador | ✔ `fiscal-contingency.integration.spec.ts` y H-02 | — | Pendiente | — |
 

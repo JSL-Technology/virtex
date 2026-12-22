@@ -84,7 +84,7 @@ npm run trust:build-ca-bundle -- \
   - al menos una vez al mes;
   - siempre antes del `NextUpdate` de la lista;
   - cuando INDOTEL anuncie un alta, una baja o una revocación.
-- **Revisar el cambio:** compara el `manifest.json` nuevo con el anterior y revisa cualquier alta o baja.
+- **Revisar el cambio:** compara el `do-ca-bundle.manifest.json` nuevo con el anterior y revisa cualquier alta o baja.
 - **Alertas** (`deploy/monitoring/fiscal-alerts.yml`):
   - `SigningTrustStoreExpiring` avisa cuando faltan menos de 60 días para que venza la primera CA del almacén (métrica `signing_trust_store_nearest_expiry_seconds`).
   - `CounterpartyDeliveryFailed` avisa de e-CF aceptados sin acuse del comprador (N-01). Suele ser la primera señal de que un acuse llega firmado por una CA que el almacén no tiene.

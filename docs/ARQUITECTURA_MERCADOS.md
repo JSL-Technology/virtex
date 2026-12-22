@@ -371,11 +371,12 @@ envío, y con el país y el régimen en cada fila. El veredicto se guarda como e
 (`MarketDocuments.counterpartyVerdictCodes`); la columna guardaba el `1` y el `2` de la DGII para
 todos los mercados.
 
-El servicio que construye y transmite esos eventos sigue siendo **uno**, el de la DGII
-(`regimes/do/dgii-document-events.service.ts`), porque es el único régimen que los escribe hoy. No
-se le inventó un contrato: un contrato con una sola implementación no se puede validar, y el de los
-adaptadores de régimen se ganó su lugar cuando hubo siete. Cuando un segundo mercado escriba eventos,
-el contrato saldrá de las dos implementaciones, como salió el de los envíos.
+Las dos declaraciones que casi toda autoridad tiene —anular numeración y responder un documento
+recibido— se le piden al régimen por un puerto (`regimes/fiscal-document-events.port.ts`). Son
+miembros **opcionales** del adaptador: hoy solo los implementa la DGII
+(`regimes/do/dgii-range-void.service.ts`, `regimes/do/dgii-received-answers.service.ts`), y un mercado
+que no las tiene lo dice no teniéndolas. Cuando un segundo mercado las escriba, el puerto se revisa
+con las dos implementaciones delante.
 
 **Una nota nombra el documento que corrige.** Una nota de crédito o de débito sólo se entiende al
 lado del documento que corrige, y cada autoridad lo pide con sus propias palabras. Siete regímenes la

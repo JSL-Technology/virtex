@@ -135,6 +135,8 @@ verdad contra PostgreSQL y recorren un caso completo:
 | `verify:tenancy` | La pertenencia cruzada entre empresas funciona de extremo a extremo. |
 | `verify:auth-contract` | La superficie de autenticación se comporta como se especifica. |
 | `verify:upgrade-path` | Una base existente llega al esquema de hoy. |
+| `verify:cited-paths` | Todo archivo que cita un documento vivo existe. Las auditorías y planes fechados son registro y no se tocan. |
+| `docs:product-status` | El estado del producto dominicano sale del código, y cada capacidad «Hecho» cita su código y su prueba. |
 
 ## 10. Pruebas
 
