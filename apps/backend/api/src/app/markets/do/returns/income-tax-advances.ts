@@ -6,6 +6,7 @@ import type {
   ReturnPeriod,
 } from '../../contracts';
 import { dgiiPeriod, digitsOnly, LINE_BREAK, money, round2 } from './formats';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * Anticipos del Impuesto sobre la Renta: a DRAFT of what a company pays on account of its income tax
@@ -39,6 +40,7 @@ export const incomeTaxAdvances: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: false,
+  dispensation: (facts) => simplifiedRegimeDispensation('ANTICIPO-ISR', facts),
   options: [
     {
       name: 'ingresosBrutosAnterior',

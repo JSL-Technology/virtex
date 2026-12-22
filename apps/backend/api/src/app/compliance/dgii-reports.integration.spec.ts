@@ -220,6 +220,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       taxWithheld: 0,
       taxProportional: 0,
       taxToCost: 0,
+      withholdingRegimeCodes: [],
       incomeTaxWithheld: 15,
       exciseAmount: 0,
       otherTaxes: 0,

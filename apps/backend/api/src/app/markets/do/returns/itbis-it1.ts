@@ -10,7 +10,9 @@ import { checkReceivedNcf } from '../purchases';
 import { dgiiPeriod, digitsOnly, LINE_BREAK, money, round2 } from './formats';
 import { declaredSales } from './declared-sales';
 import { paidWithin } from './purchases-606';
+import { RST_ITBIS_REGIME } from '../taxes';
 import { incomeTypeDigit, typeOf } from './sales-607';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * IT-1 — Declaración jurada y/o pago del ITBIS, with its Anexo A: a DRAFT of the figures.
@@ -45,6 +47,12 @@ import { incomeTypeDigit, typeOf } from './sales-607';
  *   sujeto a proporcionalidad» is box 53; the rest of the ITBIS facturado is deductible. A
  *   supplier's credit note subtracts. The columns are the 606's: goods are «compras locales» and
  *   services «servicios», pro rata of each comprobante's amounts.
+ * * A bill of an earlier month is in the 606 a second time in the month it was paid, to report what
+ *   was withheld then. Its ITBIS was deducted in its own month and is not deducted again: only its
+ *   withholding is this period's.
+ * * A purchase from a taxpayer under the RST is the exception to both: the whole ITBIS is withheld,
+ *   and is deductible only in the period that withholding is paid (Decreto 265-19, art. 9, párrafo
+ *   II). It is deducted in the month of the payment, and in no month before it.
  * * Withholdings: those the company made, from the 606 lines that carry them in this period (the
  *   606's own rule), classified by who was withheld from; those made to the company, from the
  *   receipts of the period's sales.
@@ -100,6 +108,7 @@ const IT1_TAXPAYER_AMOUNTS = [
   { name: 'compensacionesAutorizadas', labelKey: 'returns.do.option.it1_authorized_offsets', unstated: 'IT-1 casilla 32: compensaciones y reembolsos autorizados' },
   { name: 'retencionesTarjeta', labelKey: 'returns.do.option.it1_card_withholdings', unstated: 'Anexo A casilla 27: retenciones por ventas con tarjeta (consulta «Norma 08-04» en la Oficina Virtual)' },
   { name: 'itbisImportaciones', labelKey: 'returns.do.option.it1_import_itbis', unstated: 'Anexo A, columna «Importaciones»: el ITBIS pagado en la DGA' },
+  { name: 'itbisPercibido', labelKey: 'returns.do.option.it1_perceived_itbis', unstated: 'Anexo A casilla 32: el ITBIS que la DGA te percibió como importador antes de inscribirte en el ITBIS (Código Tributario, art. 354-1)' },
 ] as const;
 
 export const itbisIt1: MarketReturnFiling = {
@@ -111,6 +120,7 @@ export const itbisIt1: MarketReturnFiling = {
   // Typed into the OFV, not uploaded, and due on day 20 where the market's calendar tracks day 15:
   // the calendar follows the 606 and 607 it is built from.
   tracked: false,
+  dispensation: (facts) => simplifiedRegimeDispensation('IT-1', facts),
   // What only the taxpayer holds — the last IT-1 as filed, the DGII's own records of what card
   // processors and customs collected — stated when the draft is generated, so the liquidation is
   // whole (audit 2026-12-18, R-10). Unstated, each is zero and the draft says it is to be typed.
@@ -176,11 +186,18 @@ export const itbisIt1: MarketReturnFiling = {
           .join(', ')}${unbacked.length > 10 ? '…' : ''}. Reemite el comprobante o anula la compra antes de declarar.`,
       );
     }
-    const paid = itbisPaid(backed, operations, warnings, stated.itbisImportaciones);
+    const paid = itbisPaid(backed, dataset, operations, warnings, stated.itbisImportaciones);
     // Anexo A, box 27: what card processors withheld (Norma 08-04), which the OFV's own consultation
-    // states; box 33 then totals every computable payment.
+    // states. Box 32: what customs collected in advance from an importer not yet registered, which it
+    // may credit once it is (CT art. 354-1, párrafo IV). Box 33 then totals every computable payment.
     const box27 = stated.retencionesTarjeta;
-    const box33 = round2(annex.box33 + box27);
+    const box32 = stated.itbisPercibido;
+    const box33 = round2(annex.box33 + box27 + box32);
+    if (box32 > 0) {
+      warnings.push(
+        `- El ITBIS percibido por la DGA (${money(box32)}) está en la casilla 32 del Anexo A y suma en la 33. La ley permite acreditarlo si es de períodos no prescritos (Código Tributario, art. 354-1, párrafo IV), pero el instructivo dice que la casilla no está habilitada mientras no haya normas de percepción: si la Oficina Virtual no te deja digitarla, la casilla 33 es ${money(round2(box33 - box32))}; pregunta a la DGII cómo acreditarlo.`,
+      );
+    }
     const withheld = itbisWithheld(purchases, dataset, warnings);
 
     // III. Liquidación.
@@ -240,7 +257,7 @@ export const itbisIt1: MarketReturnFiling = {
       `29|Otras retenciones (Norma 02-05)|${money(annex.box29)}`,
       `30|Retenciones por paquetes de alojamiento|${money(0)}`,
       `31|Retenciones de entidades del Estado|${money(annex.box31)}`,
-      `32|ITBIS percibido (no habilitada)|${money(0)}`,
+      `32|ITBIS percibido (importaciones, art. 354-1 CT)|${money(box32)}`,
       `33|Total pagos computables (27 a 32)|${money(box33)}`,
       '',
       'ANEXO A — VI y VII. Constructoras y comisionistas (casillas 34 a 42): se completan a mano; el producto no distingue esas operaciones.',
@@ -405,7 +422,7 @@ const STANDING_ROWS: readonly (readonly [ReturnAuthorityStanding, string])[] = [
 
 /** What every draft says, whatever the period: the boxes only the taxpayer can fill. */
 const STANDING_NOTES: readonly string[] = [
-  '- Se digitan a mano, porque el producto no registra esos datos. Anexo A: casillas 10, 28, 30, 34 a 42, 45 y 46. IT-1: casillas 8, 15 y 61; en la sección A, la 40 (entidades sin fines de lucro) y la 44 y 45 (contribuyentes acogidos al RST).',
+  '- Se digitan a mano, porque el producto no registra esos datos. Anexo A: casillas 10, 28, 30, 34 a 42, 45 y 46. IT-1: casillas 8, 15 y 61; en la sección A, la 40 (entidades sin fines de lucro).',
   '- La casilla 54 es la fórmula del instructivo (2019 y 2020), que la Oficina Virtual valida. El art. 17 del Reglamento 50-13 excluye además del cálculo las ventas de activos de capital y las operaciones inmobiliarias y financieras no habituales: si las hubo, corrige las casillas del IT-1 antes de copiarla.',
 ];
 
@@ -641,6 +658,7 @@ const NO_COLUMNS: Columns = { local: 0, services: 0, imports: 0 };
 /** Anexo A, sections VIII (box 44) and IX: the ITBIS the company paid, from the 606's figures. */
 function itbisPaid(
   purchases: readonly ReturnPurchaseRecord[],
+  dataset: ReturnDataset,
   operations: ReturnType<typeof it1Operations>,
   warnings: string[],
   imported = 0,
@@ -654,9 +672,25 @@ function itbisPaid(
   let box44 = 0;
   let advance606 = 0;
   let deductible = { goods: 0, services: 0 };
+  const deductedBefore: string[] = [];
+  const awaitingPayment: string[] = [];
+  let awaitingTax = 0;
 
   for (const document of purchases) {
     const sign = document.kind === 'credit_note' ? -1 : 1;
+    // Every line of the period's 606, the ones sent again included: what box 56 is checked against.
+    advance606 += sign * Math.max(0, document.taxAmount - document.taxToCost);
+
+    if (withheldFromSimplifiedRegime(document)) {
+      if (!paidWithin(document, dataset.period)) {
+        awaitingPayment.push(document.fiscalNumber ?? document.reference);
+        awaitingTax += document.taxAmount - document.taxToCost;
+        continue;
+      }
+    } else if (document.date < dataset.period.from) {
+      deductedBefore.push(document.fiscalNumber ?? document.reference);
+      continue;
+    }
     const base = document.goodsAmount + document.servicesAmount;
     // Each comprobante's ITBIS is split between the columns as its amounts are.
     const goodsShare = base > 0 ? document.goodsAmount / base : 1;
@@ -666,11 +700,21 @@ function itbisPaid(
     const type = checked?.ok ? checked.ncf.type : null;
     if (type && SPECIAL_REGIMES.has(type)) box44 += sign * base;
 
-    advance606 += sign * Math.max(0, document.taxAmount - document.taxToCost);
     add(47, ...split(document.taxToCost));
     add(53, ...split(document.taxProportional));
     const [goods, services] = split(Math.max(0, document.taxAmount - document.taxToCost - document.taxProportional));
     deductible = { goods: deductible.goods + goods, services: deductible.services + services };
+  }
+
+  if (deductedBefore.length > 0) {
+    warnings.push(
+      `- ${deductedBefore.length} factura(s) de meses anteriores están en el 606 de este período solo por la retención que les hiciste al pagarlas: ${listed(deductedBefore)}. Su ITBIS se dedujo en el mes de la factura y no se deduce otra vez.`,
+    );
+  }
+  if (awaitingPayment.length > 0) {
+    warnings.push(
+      `- ${awaitingPayment.length} compra(s) a contribuyentes del RST sin pagar en el período: ${listed(awaitingPayment)}. Su ITBIS (${money(awaitingTax)}) se deduce en el mes en que las pagues y retengas el 100 % (Decreto 265-19, art. 9, párrafo II), no en este.`,
+    );
   }
 
   // Rows 50 and 51 say what the ITBIS was used FOR — the company's taxed goods or taxed services —
@@ -725,6 +769,7 @@ function itbisWithheld(purchases: readonly ReturnPurchaseRecord[], dataset: Retu
   const add = (box: number, value: number) => (boxes[box] = (boxes[box] ?? 0) + value);
   let reported606 = 0;
   const unclassified: string[] = [];
+  const mixedRates: string[] = [];
 
   for (const document of purchases) {
     if (document.kind !== 'bill' || !paidWithin(document, dataset.period) || document.taxWithheld <= 0) continue;
@@ -734,7 +779,18 @@ function itbisWithheld(purchases: readonly ReturnPurchaseRecord[], dataset: Retu
     const taxId = digitsOnly(document.supplierTaxId);
     const category = document.fiscalAttributes['withholdingServiceCategory'] ?? '';
 
-    if (type && PURCHASE_RECORDS.has(type)) {
+    if (withheldFromSimplifiedRegime(document)) {
+      // Whoever the supplier is, a person or a company: the box is the regime's, by the rate billed.
+      const base = document.servicesAmount + document.goodsAmount;
+      const rate = base > 0 ? document.taxAmount / base : 0;
+      if (Math.abs(rate - STANDARD_RATE) < 0.005) add(44, base);
+      else if (Math.abs(rate - REDUCED_RATE) < 0.005) add(45, base);
+      else {
+        // Taxed and untaxed lines in one comprobante: the base that bears what was withheld.
+        add(44, document.taxWithheld / STANDARD_RATE);
+        mixedRates.push(document.fiscalNumber ?? document.reference);
+      }
+    } else if (type && PURCHASE_RECORDS.has(type)) {
       // A comprobante de compras: goods at the rate they bore (Norma 05-19), services as a person's.
       const reduced = document.goodsAmount > 0 && Math.abs(document.taxAmount / (document.goodsAmount + document.servicesAmount) - REDUCED_RATE) < 0.005;
       add(reduced ? 48 : 47, document.goodsAmount);
@@ -780,7 +836,12 @@ function itbisWithheld(purchases: readonly ReturnPurchaseRecord[], dataset: Retu
   }
   if (unclassified.length > 0) {
     warnings.push(
-      `- ${unclassified.length} compra(s) con ITBIS retenido a una sociedad sin indicar el servicio (Norma 02-05 / 07-09): ${unclassified.slice(0, 10).join(', ')}. Clasifícalas en la compra o súmalas a mano en la casilla 42 o 43.`,
+      `- ${unclassified.length} compra(s) con ITBIS retenido a una sociedad sin indicar el servicio (Norma 02-05 / 07-09): ${unclassified.slice(0, 10).join(', ')}. Clasifícalas en la compra o súmalas a mano en la casilla 42 o 43; si el proveedor está acogido al RST, indícalo en su ficha o súmalas en la 44.`,
+    );
+  }
+  if (mixedRates.length > 0) {
+    warnings.push(
+      `- Casilla 44: ${listed(mixedRates)} mezcla(n) operaciones gravadas y exentas. Se declara la base que corresponde al ITBIS retenido al 18 %; si parte se facturó al 16 %, pásala a la 45.`,
     );
   }
   if (Math.abs(box(60) - reported606) > 0.01) {
@@ -792,6 +853,18 @@ function itbisWithheld(purchases: readonly ReturnPurchaseRecord[], dataset: Retu
     warnings.push('- Casilla 39: la Oficina Virtual comprueba que el IR-17 del período esté presentado.');
   }
   return { boxes, reported606, box62: box(62) };
+}
+
+/**
+ * The company withheld the whole ITBIS because the supplier is under the RST: read from the regime
+ * the bill recorded when it was withheld, never from what the supplier's record says today.
+ */
+function withheldFromSimplifiedRegime(document: ReturnPurchaseRecord): boolean {
+  return document.withholdingRegimeCodes.includes(RST_ITBIS_REGIME);
+}
+
+function listed(documents: readonly string[]): string {
+  return `${documents.slice(0, 10).join(', ')}${documents.length > 10 ? '…' : ''}`;
 }
 
 function rateBox(rate: number): number | null {

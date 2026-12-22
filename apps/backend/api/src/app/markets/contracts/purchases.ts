@@ -186,4 +186,10 @@ export interface MarketPurchases {
    * regime that does not settle the answer leaves it to be asked.
    */
   answersFromWithholding?: (regimeCodes: readonly string[], answers: Readonly<Record<string, string>>) => Record<string, string>;
+  /**
+   * The kind of service a purchase is for its withholding (`MarketWithholding.serviceCategories`),
+   * from what it states for its authority: the one stated as such, or the one its classification
+   * already says — a purchase classified as rent is rent. Null when neither does.
+   */
+  withholdingServiceCategoryOf?: (answers: Readonly<Record<string, string>>) => string | null;
 }

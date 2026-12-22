@@ -28,3 +28,15 @@ export function parseReturnAmount(raw: string | null | undefined): number | null
   if (!/^(\d{1,15}|\d{1,3}(,\d{3}){1,4})(\.\d{1,2})?$/.test(text)) return null;
   return Number(text.replace(/,/g, ''));
 }
+
+/**
+ * A return option of kind `PERCENT`: from 0 to 100, a dot before at most four decimals, with or
+ * without its sign. Null for anything else, as with {@link parseReturnAmount}: `6,19` is refused
+ * rather than read as 619.
+ */
+export function parseReturnPercent(raw: string | null | undefined): number | null {
+  const text = (raw ?? '').trim().replace(/\s*%$/, '');
+  if (!/^\d{1,3}(\.\d{1,4})?$/.test(text)) return null;
+  const value = Number(text);
+  return value <= 100 ? value : null;
+}

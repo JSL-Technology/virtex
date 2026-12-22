@@ -36,6 +36,13 @@
     @for (problem of taxProblems(); track problem.messageKey) {
       <p class="field-error" role="alert">{{ problem.messageKey | translate: (problem.params | vxParams) }}</p>
     }
+    @if (allCost()) {
+      <div class="tax-figure">
+        <span class="tax-figure__label">{{ 'accounts_payable.form.tax_carried_cost' | translate }}</span>
+        <output class="tax-figure__amount">{{ quote()?.taxToCost ?? 0 | vxNumber: '1.2-2' }}</output>
+        <span class="tax-figure__source">{{ 'accounts_payable.form.tax_all_cost' | translate }}</span>
+      </div>
+    }
   </section>
 
   @if (withholdingApplies()) {
@@ -97,35 +104,43 @@
     </section>
   }
 
-  <section class="tax-block">
-    <button type="button" class="link-button" [attr.aria-expanded]="showOther()" aria-controls="bill-other-amounts" (click)="showOther.set(!showOther())">
-      {{ 'accounts_payable.form.other_amounts' | translate }} · {{ (showOther() ? 'accounts_payable.form.hide' : 'accounts_payable.form.show') | translate }}
-    </button>
-    @if (showOther()) {
-      <div class="grid-form" id="bill-other-amounts">
-        <div class="form-field">
-          <label for="taxToCost">{{ 'accounts_payable.form.tax_carried_cost' | translate }}</label>
-          <input type="number" id="taxToCost" formControlName="taxToCost" step="0.01" min="0">
+  <!-- Sin nada que declarar aquí —documento propio de una empresa que no acredita el impuesto— no hay sección. -->
+  @if (!allCost() || !companyIssued()) {
+    <section class="tax-block">
+      <button type="button" class="link-button" [attr.aria-expanded]="otherShown()" aria-controls="bill-other-amounts" (click)="showOther.set(!showOther())">
+        {{ 'accounts_payable.form.other_amounts' | translate }} · {{ (otherShown() ? 'accounts_payable.form.hide' : 'accounts_payable.form.show') | translate }}
+      </button>
+      @if (otherShown()) {
+        <div class="grid-form" id="bill-other-amounts">
+          @if (!allCost()) {
+            <div class="form-field">
+              <label for="taxToCost">{{ 'accounts_payable.form.tax_carried_cost' | translate }}</label>
+              <input type="number" id="taxToCost" formControlName="taxToCost" step="0.01" min="0">
+            </div>
+            <div class="form-field">
+              <label for="taxProportional">{{ 'accounts_payable.form.proportional_tax' | translate }}</label>
+              <input type="number" id="taxProportional" formControlName="taxProportional" step="0.01" min="0">
+            </div>
+          }
+          @if (!companyIssued()) {
+            <div class="form-field">
+              <label for="exciseAmount">{{ 'accounts_payable.form.excise_tax' | translate }}</label>
+              <input type="number" id="exciseAmount" formControlName="exciseAmount" step="0.01" min="0">
+            </div>
+            <div class="form-field">
+              <label for="otherTaxes">{{ 'accounts_payable.form.other_taxes' | translate }}</label>
+              <input type="number" id="otherTaxes" formControlName="otherTaxes" step="0.01" min="0">
+            </div>
+            <div class="form-field">
+              <label for="serviceCharge">{{ 'accounts_payable.form.legal_service_charge' | translate }}</label>
+              <input type="number" id="serviceCharge" formControlName="serviceCharge" step="0.01" min="0">
+            </div>
+          }
         </div>
-        <div class="form-field">
-          <label for="taxProportional">{{ 'accounts_payable.form.proportional_tax' | translate }}</label>
-          <input type="number" id="taxProportional" formControlName="taxProportional" step="0.01" min="0">
-        </div>
-        @if (!companyIssued()) {
-          <div class="form-field">
-            <label for="exciseAmount">{{ 'accounts_payable.form.excise_tax' | translate }}</label>
-            <input type="number" id="exciseAmount" formControlName="exciseAmount" step="0.01" min="0">
-          </div>
-          <div class="form-field">
-            <label for="otherTaxes">{{ 'accounts_payable.form.other_taxes' | translate }}</label>
-            <input type="number" id="otherTaxes" formControlName="otherTaxes" step="0.01" min="0">
-          </div>
-          <div class="form-field">
-            <label for="serviceCharge">{{ 'accounts_payable.form.legal_service_charge' | translate }}</label>
-            <input type="number" id="serviceCharge" formControlName="serviceCharge" step="0.01" min="0">
-          </div>
+        @for (problem of costProblems(); track problem.messageKey) {
+          <p class="field-error" role="alert">{{ problem.messageKey | translate: (problem.params | vxParams) }}</p>
         }
-      </div>
-    }
-  </section>
+      }
+    </section>
+  }
 </div>

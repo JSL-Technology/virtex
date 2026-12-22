@@ -10,6 +10,7 @@ import type {
 import { isValidDominicanTaxId } from '../identity';
 import { digitsOnly, LINE_BREAK, money, round2 } from './formats';
 import { corporateIncomeTaxRate } from './income-tax-advances';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * IR-2, «Declaración Jurada Anual del Impuesto sobre la Renta de Sociedades», Versión 2026: a DRAFT
@@ -61,6 +62,7 @@ export const incomeTaxIr2: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: false,
+  dispensation: (facts) => simplifiedRegimeDispensation('IR-2', facts),
   options: [
     ...AMOUNT_OPTIONS.map(
       (option): MarketReturnOption => ({

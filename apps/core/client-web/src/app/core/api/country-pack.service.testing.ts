@@ -41,7 +41,7 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
       { code: 'E47', labelKey: 'fiscal.do.E47', counterparty: 'FOREIGN', carriesConsumptionTax: false },
     ],
   },
-  withholding: { applies: true },
+  withholding: { applies: true, partyTaxRegimes: [{ code: 'RST', label: 'Simplified regime', labelKey: 'localization.do.party_tax_regime.rst' }] },
   einvoicing: {
     regime: 'DGII e-CF',
     required: true,
@@ -90,10 +90,11 @@ export function provideMutableTestCountryPack(): {
 function providePackState(state: WritableSignal<TenantCountryPackResponse | null>): Provider {
   const stub: Pick<
     CountryPackService,
-    'pack' | 'withholding' | 'fiscalNumbering' | 'purchaseFiscalFields' | 'selfIssuedPurchaseDocuments' | 'productFiscalFields' | 'einvoicingRegime'
+    'pack' | 'withholding' | 'partyTaxRegimes' | 'fiscalNumbering' | 'purchaseFiscalFields' | 'selfIssuedPurchaseDocuments' | 'productFiscalFields' | 'einvoicingRegime'
   > = {
     pack: state.asReadonly(),
     withholding: computed(() => state()?.withholding.applies ?? false),
+    partyTaxRegimes: computed(() => state()?.withholding.partyTaxRegimes ?? []),
     fiscalNumbering: computed(() => state()?.documents.fiscalNumbering ?? false),
     purchaseFiscalFields: computed(() => state()?.purchases.fiscalAttributes ?? []),
     selfIssuedPurchaseDocuments: computed(() => state()?.purchases.selfIssuedDocuments ?? []),

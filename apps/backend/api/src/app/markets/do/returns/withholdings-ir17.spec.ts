@@ -21,6 +21,7 @@ describe('DGII IR-17 — borrador de otras retenciones', () => {
     date: '2026-08-10',
     paidOn: '2026-08-12',
     fiscalAttributes: { purchaseCategory: '02', isrRetentionType: '02' },
+    withholdingRegimeCodes: [],
     paymentFiscalCode: '01',
     servicesAmount: 10000,
     goodsAmount: 0,

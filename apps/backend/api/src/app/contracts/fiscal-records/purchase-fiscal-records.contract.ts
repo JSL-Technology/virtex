@@ -51,6 +51,8 @@ export interface PurchaseFiscalDocument {
    * of income-tax withholding among them. Three fields of this contract were those DGII codes.
    */
   readonly fiscalAttributes: Readonly<Record<string, string>>;
+  /** The withholding regimes the bill followed, by the market's codes; none for an exception or a note. */
+  readonly withholdingRegimeCodes: readonly string[];
   /**
    * The authority's own code for how the purchase was paid, from the payment method that settled it
    * (`payment_methods.fiscal_code`); null where the market publishes no such catalogue, or where

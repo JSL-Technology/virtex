@@ -145,6 +145,9 @@ describe('VendorBillFormPage', () => {
     subtotal: 10_000,
     taxAmount: 1_800,
     computedTaxAmount: 1_800,
+    taxToCost: 0,
+    taxProportional: 0,
+    creditsPurchaseTax: true,
     taxWithheld: 0,
     incomeTaxWithheld: 0,
     suggested: { taxWithheld: 0, incomeTaxWithheld: 0 },
@@ -439,6 +442,33 @@ describe('VendorBillFormPage', () => {
     press('withholding_use_regimes');
     expect(component.form.value).toMatchObject({ withholdingStated: false, taxWithheld: null, withholdingOverrideReason: '' });
     expect(answerQuote()).not.toHaveProperty('taxWithheld');
+  });
+
+  it('says a tax carried to cost beyond the tax there is before the bill is saved, even with the section folded', () => {
+    flushPickers();
+    component.form.patchValue({ vendorId: 's1' });
+    answerQuote();
+    component.form.patchValue({ taxToCost: 1_900 });
+    const problem = { field: 'taxToCost' as const, messageKey: 'accounts_payable.tax_to_cost_exceeds_tax', params: { cost: 1_900, taxAmount: 1_800 } };
+    expect(answerQuote(quoteOf({ problems: [problem] })).taxToCost).toBe(1_900);
+    const section = fixture.nativeElement.querySelector('app-bill-tax-section') as HTMLElement;
+    expect(section.querySelector('#taxToCost')).not.toBeNull();
+    expect(section.querySelector('[role=alert]')?.textContent).toContain('tax_to_cost_exceeds_tax');
+  });
+
+  it('states the whole tax as cost, with nothing to type, for a company whose regime credits none (R-11)', () => {
+    flushPickers();
+    component.form.patchValue({ vendorId: 's1' });
+    answerQuote(quoteOf({ creditsPurchaseTax: false, taxToCost: 1_800 }));
+    const section = fixture.nativeElement.querySelector('app-bill-tax-section') as HTMLElement;
+    expect(section.textContent).toContain('tax_all_cost');
+    expect([...section.querySelectorAll('output')].map((output) => output.textContent?.replace(/\D/g, ''))).toEqual(['180000', '180000']);
+    const other = [...section.querySelectorAll('button')].find((item) => item.textContent?.includes('other_amounts'));
+    other?.click();
+    fixture.detectChanges();
+    expect(section.querySelector('#exciseAmount')).not.toBeNull();
+    expect(section.querySelector('#taxToCost')).toBeNull();
+    expect(section.querySelector('#taxProportional')).toBeNull();
   });
 
   it('sends the person to the supplier\'s record when what to withhold depends on it', () => {

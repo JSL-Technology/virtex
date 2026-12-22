@@ -887,6 +887,49 @@ describeWithDb('accounts payable', () => {
       expect((await quote(none)).fiscalAttributes).toEqual({});
     });
 
+    it('withholds 3 % on a technical service and 15 % on rent, each as its own line of the return (R-11)', async () => {
+      // A plumber was withheld the 15 % on fees: 7,500 of 50,000 instead of 1,500.
+      expect(await quote({ fiscalAttributes: { purchaseCategory: '02', withholdingServiceCategory: 'TECHNICAL' } })).toMatchObject({
+        taxWithheld: 9_000,
+        incomeTaxWithheld: 1_500,
+        fiscalAttributes: { isrRetentionType: '04' },
+      });
+      const rent = await record({ fiscalAttributes: { purchaseCategory: '03' } });
+      expect(rent).toMatchObject({ incomeTaxWithheld: 7_500, withholdingRegimeCodes: ['DO-ITBIS-100-PF', 'DO-ISR-15-ALQ-INM-PF'] });
+      expect(rent.fiscalAttributes).toEqual({ purchaseCategory: '03', isrRetentionType: '01' });
+    });
+
+    it('withholds the whole ITBIS from a supplier under the RST, on goods too (R-11)', async () => {
+      const simplified = await dataSource.getRepository(Supplier).save(
+        dataSource.getRepository(Supplier).create({ organizationId, name: 'Taller RST SRL', country: 'DO', taxId: '131246753', taxpayerType: TaxpayerType.COMPANY, taxRegime: 'RST' }),
+      );
+      const goods = { vendorId: simplified.id, lines: [{ product: 'Mesa', quantity: 1, unitPrice: 1_000, taxRate: 0.18, nature: 'GOODS', expenseAccountId: account['expense'] }] };
+      expect(await quote(goods)).toMatchObject({ taxWithheld: 180, incomeTaxWithheld: 0, taxToCost: 0, creditsPurchaseTax: true });
+      expect(await record(goods)).toMatchObject({ taxWithheld: 180, withholdingRegimeCodes: ['DO-ITBIS-100-RST'] });
+    });
+
+    it('records the whole ITBIS as cost for a company whose own regime credits none, whatever the form says (R-11)', async () => {
+      await dataSource.query(`UPDATE "organizations" SET "fiscal_profile" = '{"regimenTributario":"RST_COMPRAS"}'::jsonb WHERE "id" = $1`, [organizationId]);
+      try {
+        const goods = { lines: [{ product: 'Mercancía', quantity: 1, unitPrice: 1_000, taxRate: 0.18, nature: 'GOODS', expenseAccountId: account['expense'] }] };
+        expect(await quote(goods)).toMatchObject({ taxToCost: 180, taxProportional: 0, creditsPurchaseTax: false, problems: [] });
+        const bill = await record({ ...goods, taxToCost: 0, taxProportional: 50 });
+        expect(bill).toMatchObject({ taxAmount: 180, taxToCost: 180, taxProportional: 0 });
+        // Corrected, it is computed again: the stated figure does not come back in by the side door.
+        expect(await payables.update(bill.id, { taxToCost: 10 } as never, organizationId)).toMatchObject({ taxToCost: 180 });
+      } finally {
+        await dataSource.query(`UPDATE "organizations" SET "fiscal_profile" = '{}'::jsonb WHERE "id" = $1`, [organizationId]);
+      }
+    });
+
+    it('refuses more ITBIS to cost and under proportionality than the bill has, before it is saved', async () => {
+      const refused = { messageKey: 'accounts_payable.tax_to_cost_exceeds_tax', params: { cost: 9_500, taxAmount: 9_000 } };
+      const stated = { taxToCost: 9_000, taxProportional: 500 };
+      expect((await quote(stated)).problems).toEqual([{ field: 'taxToCost', ...refused }]);
+      await expect(record(stated)).rejects.toMatchObject(refused);
+      expect(await record({ taxToCost: 8_500, taxProportional: 500 })).toMatchObject({ taxToCost: 8_500, taxProportional: 500 });
+    });
+
     it('offers the rates of the date before there is a supplier or a line, and none of tax on a purchase abroad', async () => {
       expect(await payables.quote({ date: '2026-12-01' } as never, organizationId)).toMatchObject({ taxRates: [0.18, 0.16, 0], usualTaxRate: 0.18, total: 0, problems: [] });
       const abroad = await dataSource.getRepository(Supplier).save(

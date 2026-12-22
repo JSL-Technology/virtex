@@ -4,6 +4,7 @@ import { receivedDocumentResult } from '../kit/purchases';
 import { DOCUMENT_TYPES } from './documents';
 import { isPersonalDominicanTaxId } from './identity';
 import { readReceivedEcf } from './purchases/received-ecf';
+import { RENT_REGIMES, TECHNICAL_REGIMES } from './taxes';
 
 /**
  * A comprobante fiscal (NCF or e-CF) as received on a purchase, checked against the DGII's rules.
@@ -159,23 +160,26 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
       { code: '09', label: 'Retenciones subsector de ganadería de carne bovina', labelKey: 'accounts_payable.isr_retention_type.beef_cattle' },
     ],
   },
-  // Which kind of service of Norma General 02-05 the purchase is, where it is one: the ITBIS
-  // withheld between companies depends on it (30 % professional services and rental of movable
-  // goods, 100 % security and commissions), and nothing else says it. Read by the withholding
-  // resolver under this generic key; the codes are `taxes.withholding.serviceCategories`.
+  // Which kind of service the purchase is, where its withholding depends on it and nothing else says
+  // it: the ITBIS between companies (Norma General 02-05: 30 % professional services and rental of
+  // movable goods, 100 % security and commissions) and the income tax of a natural person (3 % on
+  // technical services, and rent, which the 606 and the IR-17 report apart from fees). Read through
+  // `withholdingServiceCategoryOf`; the codes are `taxes.withholding.serviceCategories`.
   {
     key: 'withholdingServiceCategory',
-    label: 'Servicio sujeto a retención de ITBIS (NG 02-05)',
+    label: 'Clase de servicio para la retención',
     labelKey: 'localization.country_pack.do.purchase_attribute.withholding_service_category',
     required: false,
     type: 'select',
-    help: 'Solo si es uno de estos servicios y el proveedor es una sociedad. No se retiene si factura con e-CF (NG 02-2026).',
+    help: 'Indícala si el servicio es de una de estas clases: decide cuánto se retiene. Entre sociedades cambia el ITBIS (no se retiene si factura con e-CF, NG 02-2026); a una persona física, el ISR: 3 % en servicios técnicos y 15 % en los demás.',
     helpKey: 'localization.country_pack.do.purchase_attribute.withholding_service_category_help',
     options: [
       { code: 'PROFESSIONAL', label: 'Servicios profesionales liberales (30 %)', labelKey: 'localization.withholding_service.professional' },
       { code: 'MOVABLE_RENTAL', label: 'Alquiler de bienes muebles (30 %)', labelKey: 'localization.withholding_service.movable_rental' },
       { code: 'SECURITY', label: 'Seguridad y vigilancia (100 %)', labelKey: 'localization.withholding_service.security' },
       { code: 'COMMISSIONS', label: 'Comisiones de líneas aéreas, hoteles y aseguradoras (100 %)', labelKey: 'localization.withholding_service.commissions' },
+      { code: 'PROPERTY_RENTAL', label: 'Alquiler de inmuebles', labelKey: 'localization.withholding_service.property_rental' },
+      { code: 'TECHNICAL', label: 'Servicios técnicos: limpieza, plomería, pintura, reparaciones', labelKey: 'localization.withholding_service.technical' },
     ],
   },
   // The 609 (pagos al exterior) states, on every line, what was paid for, to whom and whether they
@@ -283,22 +287,35 @@ const SELF_ISSUED_DOCUMENTS: MarketPurchases['selfIssuedDocuments'] = [
   { code: 'E47', labelKey: 'fiscal.do.E47', counterparty: 'FOREIGN', carriesConsumptionTax: false },
 ];
 
-/** Income-tax regimes that are about one «Tipo de retención en ISR» of the 606 (column 17) and one box of the IR-17. */
-const FEES_REGIMES = new Set(['DO-ISR-10-SERV-PF', 'DO-ISR-15-SERV-PF']);
-const STATE_SUPPLIER_REGIME = 'DO-ISR-5-ESTADO';
+/** The 606's «Tipo de bienes y servicios comprados» for rent (column 3). */
+const RENT_PURCHASE = '03';
 
 /**
- * The kind of income withheld from, where the regime settles it. The same 15 % covers a natural
- * person's fees (art. 309, párrafo, lit. b) and the rent paid to one (lit. a), which the 606 and the
- * IR-17 report apart: the purchase is rent when it was classified as such. What the State withholds
- * from an unregistered person can be fees or any other income (lits. b and f), so it is asked.
+ * The kind of service, for the withholding: the one stated, else rent when the purchase was
+ * classified as rent. The 606's code covers the rent of movable and of immovable goods; read as
+ * immovable, because the ITBIS withheld between companies is only on movable ones (Norma General
+ * 02-05, art. 3) and is not withheld on a guess. The income tax of a natural person is the same.
  */
-const answersFromWithholding: MarketPurchases['answersFromWithholding'] = (regimeCodes, answers): Record<string, string> => {
-  if (regimeCodes.some((code) => FEES_REGIMES.has(code))) {
-    const rent = answers['purchaseCategory'] === '03' || answers['withholdingServiceCategory'] === 'MOVABLE_RENTAL';
-    return { isrRetentionType: rent ? '01' : '02' };
-  }
-  return regimeCodes.includes(STATE_SUPPLIER_REGIME) ? { isrRetentionType: '07' } : {};
+const withholdingServiceCategoryOf = (answers: Readonly<Record<string, string>>): string | null =>
+  answers['withholdingServiceCategory'] || (answers['purchaseCategory'] === RENT_PURCHASE ? 'PROPERTY_RENTAL' : null);
+
+/**
+ * The «Tipo de retención en ISR» of the 606 (column 17), and with it the box of the IR-17, that each
+ * income-tax regime is about. What the State withholds from an unregistered person can be fees or
+ * any other income (art. 309, lits. b and f), so it is not here: it is asked.
+ */
+const RETENTION_TYPE_BY_REGIME: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(RENT_REGIMES.map((regime) => [regime.code, '01'])),
+  'DO-ISR-10-SERV-PF': '02',
+  'DO-ISR-15-SERV-PF': '02',
+  ...Object.fromEntries(TECHNICAL_REGIMES.map((regime) => [regime.code, '04'])),
+  'DO-ISR-5-ESTADO': '07',
+};
+
+/** The kind of income withheld from, where the regime settles it. */
+const answersFromWithholding: MarketPurchases['answersFromWithholding'] = (regimeCodes): Record<string, string> => {
+  const type = regimeCodes.map((code) => RETENTION_TYPE_BY_REGIME[code]).find((known) => known !== undefined);
+  return type ? { isrRetentionType: type } : {};
 };
 
 /** Dominican Republic: what a supplier's document carries, and how a purchase is recorded. */
@@ -311,4 +328,5 @@ export const purchases: MarketPurchases = {
   // «Comprobantes de compras»: goods or services from someone not registered (NG 05-19, art. 7).
   unregisteredSupplierDocuments: ['B11', 'E41'],
   answersFromWithholding,
+  withholdingServiceCategoryOf,
 };

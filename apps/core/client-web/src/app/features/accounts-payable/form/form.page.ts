@@ -1075,8 +1075,6 @@ export class VendorBillFormPage implements OnInit {
       ...(editing
         ? { taxOverrideReason: stated.taxOverrideReason ?? null, withholdingOverrideReason: stated.withholdingOverrideReason ?? null }
         : {}),
-      taxToCost: Number(value.taxToCost ?? 0),
-      taxProportional: Number(value.taxProportional ?? 0),
       attachmentIds: editing ? undefined : this.attachments().map((attachment) => attachment.id),
     };
     this.submit(dto);

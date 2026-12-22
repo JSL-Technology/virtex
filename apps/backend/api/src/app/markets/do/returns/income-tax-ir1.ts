@@ -3,6 +3,7 @@ import type { MarketReturnFiling, MarketReturnOption, MarketReturnResult, Return
 import { isValidDominicanTaxId } from '../identity';
 import { digitsOnly, LINE_BREAK, money, round2 } from './formats';
 import { booksOf } from './income-tax-ir2';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * IR-1, «Declaración Jurada de Impuesto sobre la Renta para las Personas Físicas», Versión 2018: a
@@ -87,6 +88,7 @@ export const incomeTaxIr1: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: false,
+  dispensation: (facts) => simplifiedRegimeDispensation('IR-1', facts),
   options: AMOUNT_OPTIONS.map(
     (option): MarketReturnOption => ({ name: option.name, labelKey: option.labelKey, kind: 'AMOUNT' }),
   ),

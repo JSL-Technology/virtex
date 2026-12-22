@@ -12,9 +12,9 @@ import type { ReturnSalesRecord } from '../../markets/contracts';
  * filing from the company's own market, and the options its authority declares.
  */
 describe('ReturnsService — one door for every market', () => {
-  const organizationOf = (country: string, emissionMode: string | null = 'BOTH', policy: string | null = null) =>
+  const organizationOf = (country: string, emissionMode: string | null = 'BOTH', policy: string | null = null, fiscalProfile: Record<string, string> = {}) =>
     ({
-      findOne: jest.fn().mockResolvedValue({ id: 'org-1', country, taxId: '131190317', legalName: 'QA', fiscalProfile: {} }),
+      findOne: jest.fn().mockResolvedValue({ id: 'org-1', country, taxId: '131190317', legalName: 'QA', fiscalProfile }),
       // The company's settings: its emission mode, and whether it takes the dispensations (R-19).
       manager: {
         query: jest.fn(async (sql: string) => {
@@ -129,6 +129,54 @@ describe('ReturnsService — one door for every market', () => {
     it('refuses as before for a company that declines the dispensation', async () => {
       await expect(service('DO', 'ELECTRONIC', 'IGNORE', unbuildable()).generate('org-1', '607', { year: 2026, month: 8 })).rejects.toMatchObject({
         messageKey: 'compliance.report_607_record_incomplete',
+      });
+    });
+  });
+
+  describe('a company under a tax regime of its own (R-11)', () => {
+    const PROFILE = { regimenTributario: 'RST_COMPRAS' };
+    const underRst = () => {
+      const data = { of: jest.fn((scope: { year: number }) => ({ ...datasetOf().of(), filer: { taxId: '131246753', legalName: 'QA', country: 'DO', fiscalProfile: PROFILE }, period: { year: scope.year, month: 12, from: `${scope.year}-01-01`, to: `${scope.year}-12-31` } })) };
+      return new ReturnsService(organizationOf('DO', 'BOTH', null, PROFILE), data as never);
+    };
+
+    it('is offered its annual return, with the options of its own form, and told what that return replaces', async () => {
+      const filings = await underRst().available('org-1');
+      const annual = filings.find((filing) => filing.code === 'RST');
+      expect(annual).toMatchObject({ periodicity: 'ANNUAL', closingMonths: [12], dispensation: null });
+      expect(annual?.options.filter((option) => option.required).map((option) => [option.name, option.kind])).toEqual([
+        ['margenBruto', 'PERCENT'],
+        ['porcentajeGravadoItbis', 'PERCENT'],
+      ]);
+      expect(annual?.options.map((option) => option.name)).not.toContain('tasaEfectiva');
+      expect(filings.find((filing) => filing.code === 'IT-1')?.dispensation).toMatchObject({ messageKey: 'returns.do.dispensed_simplified_regime' });
+      expect(filings.find((filing) => filing.code === 'IR-17')?.dispensation).toBeNull();
+    });
+
+    it('is not offered to a company under the ordinary one, which is told why if it asks', async () => {
+      expect((await service('DO').available('org-1')).map((filing) => filing.code)).not.toContain('RST');
+      await expect(service('DO').generate('org-1', 'RST', { year: 2026, month: 12 })).rejects.toMatchObject({
+        status: 422,
+        messageKey: 'returns.do.rst_not_under_regime',
+      });
+    });
+
+    it('reads a percentage from 0 to 100, and refuses what could be read two ways', async () => {
+      const annual = (margenBruto: string) =>
+        underRst().generate('org-1', 'RST', { year: 2026, month: 12 }, { margenBruto, porcentajeGravadoItbis: '60 %' });
+      expect((await annual('6.19')).body).toContain('8|Margen bruto de comercialización, % (Norma General 07-14, Anexo D)|6.19|');
+      for (const value of ['6,19', '-1', '101', '6.12345', 'seis']) {
+        await expect(annual(value)).rejects.toMatchObject({
+          status: 400,
+          messageKey: 'compliance.return_option_percent_expected',
+          params: { option: { messageKey: 'returns.do.option.rst_gross_margin' }, value },
+        });
+      }
+    });
+
+    it('refuses an option of another form', async () => {
+      await expect(underRst().generate('org-1', 'RST', { year: 2026, month: 12 }, { tasaEfectiva: '1' })).rejects.toMatchObject({
+        messageKey: 'compliance.return_option_not_declared',
       });
     });
   });
@@ -275,7 +323,8 @@ describe('ReturnsService — one door for every market', () => {
       await expect(it1({ saldoAFavorAnterior: value })).rejects.toMatchObject({
         status: 400,
         messageKey: 'compliance.return_option_amount_expected',
-        params: { option: 'saldoAFavorAnterior', value },
+        // By the name the screen gives it, not the parameter's.
+        params: { option: { messageKey: 'returns.do.option.it1_prior_credit' }, value },
       });
     });
 

@@ -48,6 +48,11 @@ export class BillTaxSectionComponent {
   protected readonly showOther = signal(false);
 
   protected readonly taxProblems = computed(() => this.problemsOf('taxAmount'));
+  protected readonly costProblems = computed(() => this.problemsOf('taxToCost'));
+  /** Unfolded by whoever is entering the bill, or by a refused figure in it: that cannot stay out of sight. */
+  protected readonly otherShown = computed(() => this.showOther() || this.costProblems().length > 0);
+  /** The company's own tax regime credits none of this tax: the server says so, and there is nothing to state. */
+  protected readonly allCost = computed(() => this.quote()?.creditsPurchaseTax === false);
   protected readonly withholdingProblems = computed(() => this.problemsOf('withholding'));
 
   /** What applies, tax and income apart, each with the regimes it adds up. */

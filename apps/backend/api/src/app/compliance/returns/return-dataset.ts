@@ -46,6 +46,16 @@ export interface ReturnDatasetScope {
   months?: number;
 }
 
+/** The company, as the returns of its market name whoever files them. */
+export function returnFilerOf(organization: Organization): ReturnFiler {
+  return {
+    taxId: organization.taxId ?? '',
+    legalName: organization.legalName ?? '',
+    country: (organization.country ?? '').toUpperCase(),
+    fiscalProfile: (organization.fiscalProfile ?? {}) as Readonly<Record<string, string>>,
+  };
+}
+
 /**
  * The period's facts, as plain data, for a market's return generator to read.
  *
@@ -69,12 +79,7 @@ export class ReturnDatasetFactory {
   of(scope: ReturnDatasetScope): ReturnDataset {
     const { organization } = scope;
     const period = spanPeriod(scope.year, scope.month, scope.months ?? 1);
-    const filer: ReturnFiler = {
-      taxId: organization.taxId ?? '',
-      legalName: organization.legalName ?? '',
-      country: (organization.country ?? '').toUpperCase(),
-      fiscalProfile: (organization.fiscalProfile ?? {}) as Readonly<Record<string, string>>,
-    };
+    const filer = returnFilerOf(organization);
 
     const once = <T>(load: () => Promise<T>): (() => Promise<T>) => {
       let pending: Promise<T> | null = null;
@@ -697,6 +702,7 @@ function purchaseRecord(document: PurchaseFiscalDocument): ReturnPurchaseRecord 
     date: document.date,
     paidOn: document.paidOn,
     fiscalAttributes: document.fiscalAttributes,
+    withholdingRegimeCodes: document.withholdingRegimeCodes,
     paymentFiscalCode: document.paymentFiscalCode,
     servicesAmount: books(document.servicesAmount),
     goodsAmount: books(document.goodsAmount),

@@ -1,5 +1,5 @@
 import type { CountryPackFiscalField, FiscalReturnGenerator, TenantCountryPackResponse } from '@virtex/shared/types';
-import { type FiscalFieldSpec, marketFor } from '../../markets';
+import { type FiscalFieldSpec, marketFor, partyTaxRegimesFor } from '../../markets';
 
 /**
  * A field an authority asks about, as the browser reads it: what to label it, whether it is
@@ -54,7 +54,10 @@ export function publicCountryPack(countryCode: string | null | undefined): Tenan
       })),
     },
     products: { fiscalAttributes: (market.taxes.excise?.productFields ?? []).map(publicFiscalField) },
-    withholding: { applies: market.taxes.withholding.applies },
+    withholding: {
+      applies: market.taxes.withholding.applies,
+      partyTaxRegimes: partyTaxRegimesFor(market.code).map(({ code, label, labelKey }) => ({ code, label, labelKey })),
+    },
     taxes: { model: market.taxes.model, nameKey: market.taxes.nameKey, principalName: market.taxes.principalTaxName },
     paymentMethods: { catalogue: market.payments.catalogue, authority: market.payments.authority },
     payroll: { statutoryParameters: market.payroll.statutoryParameters },

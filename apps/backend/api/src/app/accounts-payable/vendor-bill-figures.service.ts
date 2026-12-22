@@ -5,7 +5,17 @@ import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contra
 import { BadRequestError } from '../i18n/localized.exception';
 import { WithholdingResolverService, type ResolvedWithholding } from '../invoices/services/withholding-resolver.service';
 import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
-import { checkReceivedDocument, isForUnregisteredSupplier, marketFor, selfIssuedDocumentFor, taxSchemeFor, withAnswersFromWithholding, type MarketWithholdingRegime } from '../markets';
+import {
+  checkReceivedDocument,
+  creditsPurchaseTax,
+  isForUnregisteredSupplier,
+  marketFor,
+  selfIssuedDocumentFor,
+  taxSchemeFor,
+  withAnswersFromWithholding,
+  withholdingServiceCategoryOf,
+  type MarketWithholdingRegime,
+} from '../markets';
 import type { Supplier } from '../suppliers/entities/supplier.entity';
 import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
 
@@ -26,7 +36,7 @@ export interface BillFacts<Line extends BillFigureLine = BillFigureLine> {
   currencyCode: string;
   baseCurrency: string;
   /** Null while the form has none yet: nothing is then withheld. */
-  supplier: Pick<Supplier, 'id' | 'taxpayerType' | 'country' | 'taxId'> | null;
+  supplier: Pick<Supplier, 'id' | 'taxpayerType' | 'taxRegime' | 'country' | 'taxId'> | null;
   /** The document the company issues itself for the purchase, by its authority's code. */
   selfIssuedDocumentType: string | null;
   supplierFiscalNumber: string | null;
@@ -38,6 +48,9 @@ export interface BillFacts<Line extends BillFigureLine = BillFigureLine> {
   /** The tax printed on the supplier's document, when it was stated apart from the lines. */
   statedTaxAmount?: number;
   taxOverrideReason?: string | null;
+  /** The part of the tax that is cost, and the part under the proportionality rule, as stated. */
+  statedTaxToCost?: number;
+  statedTaxProportional?: number;
   statedTaxWithheld?: number;
   statedIncomeTaxWithheld?: number;
   withholdingOverrideReason?: string | null;
@@ -47,7 +60,7 @@ export interface BillFacts<Line extends BillFigureLine = BillFigureLine> {
 
 /** Why a figure cannot be recorded as stated: the refusal, and the figure it is about. */
 export interface BillFigureProblem {
-  field: 'taxRate' | 'taxAmount' | 'withholding' | 'baseSplit';
+  field: 'taxRate' | 'taxAmount' | 'taxToCost' | 'withholding' | 'baseSplit';
   error: BadRequestError;
 }
 
@@ -62,6 +75,11 @@ export interface BillFigures<Line extends BillFigureLine = BillFigureLine> {
   taxAmount: number;
   /** The tax the lines' rates produce; null when no line states one. */
   computedTaxAmount: number | null;
+  /** The part of the tax that is cost, and the part under the proportionality rule; the rest is a credit. */
+  taxToCost: number;
+  taxProportional: number;
+  /** False for a company whose own tax regime credits none of it: it is all cost, whatever is stated. */
+  creditsPurchaseTax: boolean;
   exciseAmount: number;
   otherTaxes: number;
   serviceCharge: number;
@@ -142,6 +160,7 @@ export class VendorBillFiguresService {
       servicesAmount,
       taxAmount: tax.amount,
       computedTaxAmount: tax.computed,
+      ...(await this.taxCostOf(manager, organizationId, facts, tax.amount, problems)),
       exciseAmount: facts.exciseAmount,
       otherTaxes: facts.otherTaxes,
       serviceCharge: facts.serviceCharge,
@@ -244,6 +263,40 @@ export class VendorBillFiguresService {
     return { amount, computed: null };
   }
 
+  /**
+   * The part of the tax that is no credit: what whoever enters the bill says, which cannot be more
+   * than the tax there is, and all of it for a company whose own tax regime credits none (one under
+   * the Dominican RST: Decreto 265-19, art. 9, lit. b).
+   *
+   * Stated for such a company it is not a mistake to refuse: the law leaves one answer, and it is
+   * recorded. Left to the form, its purchases built up a credit no return would ever take.
+   */
+  private async taxCostOf(
+    manager: EntityManager,
+    organizationId: string,
+    facts: BillFacts,
+    taxAmount: number,
+    problems: BillFigureProblem[],
+  ): Promise<Pick<BillFigures, 'taxToCost' | 'taxProportional' | 'creditsPurchaseTax'>> {
+    const [organization]: Array<{ fiscal_profile: Record<string, unknown> | null }> = await manager.query(
+      `SELECT "fiscal_profile" FROM "organizations" WHERE "id" = $1`,
+      [organizationId],
+    );
+    if (!creditsPurchaseTax(facts.country, organization?.fiscal_profile)) {
+      return { taxToCost: taxAmount, taxProportional: 0, creditsPurchaseTax: false };
+    }
+
+    const taxToCost = facts.statedTaxToCost ?? 0;
+    const taxProportional = facts.statedTaxProportional ?? 0;
+    if (toCents(taxToCost) + toCents(taxProportional) > toCents(taxAmount)) {
+      problems.push({
+        field: 'taxToCost',
+        error: new BadRequestError('accounts_payable.tax_to_cost_exceeds_tax', { cost: roundAmount(taxToCost + taxProportional), taxAmount }),
+      });
+    }
+    return { taxToCost, taxProportional, creditsPurchaseTax: true };
+  }
+
   // ── Goods and services ────────────────────────────────────────────────────
 
   private async productKinds(manager: EntityManager, organizationId: string, lines: readonly BillFigureLine[]): Promise<Map<string, string>> {
@@ -335,11 +388,12 @@ export class VendorBillFiguresService {
     const rates: ResolvedWithholding | null = facts.supplier
       ? await this.withholding.resolveForPurchase(manager, organizationId, facts.supplier, scope, {
           documentDate: facts.date,
-          // The kind of service, where the market withholds on some kinds only (NG 02-05), and
-          // whether the SUPPLIER invoiced electronically: only an issuer the DGII authorised can
-          // issue an e-CF, which lifts the 02-05 withholding between companies (NG 02-2026). A
-          // document of the company's own says nothing about the supplier.
-          serviceCategory: facts.fiscalAttributes['withholdingServiceCategory'] ?? null,
+          // The kind of service, where a withholding depends on it (the ITBIS of NG 02-05; the
+          // income tax on rent and on technical services), and whether the SUPPLIER invoiced
+          // electronically: only an issuer the DGII authorised can issue an e-CF, which lifts the
+          // 02-05 withholding between companies (NG 02-2026). A document of the company's own says
+          // nothing about the supplier.
+          serviceCategory: withholdingServiceCategoryOf(facts.country, facts.fiscalAttributes),
           electronicDocument: number.electronic && !selfIssuedDocumentFor(facts.country, documentType),
           unregisteredPayee,
           // A payment abroad is withheld by what it pays for, and the Dominican 30 % by its size in

@@ -113,6 +113,8 @@ export interface VendorBillQuoteRequest {
   serviceCharge?: number;
   taxAmount?: number;
   taxOverrideReason?: string;
+  taxToCost?: number;
+  taxProportional?: number;
   taxWithheld?: number;
   incomeTaxWithheld?: number;
   withholdingOverrideReason?: string;
@@ -137,6 +139,11 @@ export interface VendorBillQuote {
   taxAmount: number;
   /** What the lines' rates produce; null when no line states one. */
   computedTaxAmount: number | null;
+  /** The part of the tax that is cost, and the part under the proportionality rule. */
+  taxToCost: number;
+  taxProportional: number;
+  /** False for a company whose own tax regime credits none: it is all cost, and there is nothing to state. */
+  creditsPurchaseTax: boolean;
   taxWithheld: number;
   incomeTaxWithheld: number;
   /** What the regimes withhold, whatever was stated. */
@@ -149,7 +156,7 @@ export interface VendorBillQuote {
   total: number;
   payable: number;
   /** What could not be recorded as stated, by the figure it concerns. */
-  problems: Array<{ field: 'taxRate' | 'taxAmount' | 'withholding' | 'baseSplit'; messageKey: string; params: Record<string, unknown> }>;
+  problems: Array<{ field: 'taxRate' | 'taxAmount' | 'taxToCost' | 'withholding' | 'baseSplit'; messageKey: string; params: Record<string, unknown> }>;
 }
 
 /** A discrepancy the three-way match found between a bill line and its order line (CMP-01). */

@@ -146,6 +146,7 @@ function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>, i
     date: toIsoDate(bill.date),
     paidOn: bill.paidAt ? toIsoDate(bill.paidAt) : null,
     fiscalAttributes: bill.fiscalAttributes ?? {},
+    withholdingRegimeCodes: bill.withholdingRegimeCodes ?? [],
     paymentFiscalCode: (bill.paymentMethodCode && paymentCodes.get(bill.paymentMethodCode)) || null,
     servicesAmount: num(bill.servicesAmount),
     goodsAmount: num(bill.goodsAmount),
@@ -186,6 +187,7 @@ function fromCreditNote(note: VendorDebitNote): PurchaseFiscalDocument {
     // The note is classified as the purchase it corrects, and how that purchase was paid is not
     // what a note says: a return that codes a note on that column codes it itself.
     fiscalAttributes: bill?.fiscalAttributes ?? {},
+    withholdingRegimeCodes: [],
     paymentFiscalCode: null,
     servicesAmount: services,
     goodsAmount: goods,

@@ -10,6 +10,8 @@ const bill = (over: Partial<BillFormValue> = {}): BillFormValue => ({
   taxStated: false,
   taxAmount: null,
   taxOverrideReason: '',
+  taxToCost: 0,
+  taxProportional: 0,
   withholdingStated: false,
   taxWithheld: null,
   incomeTaxWithheld: null,
@@ -24,12 +26,18 @@ const bill = (over: Partial<BillFormValue> = {}): BillFormValue => ({
 describe('the figures a supplier bill states', () => {
   it('states no tax and no withholding while nobody took them over: zero is not «nothing to say»', () => {
     const stated = statedFigures(bill({ taxWithheld: 0, incomeTaxWithheld: 0 }), true);
-    expect(stated).toEqual({ exciseAmount: 0, otherTaxes: 0, serviceCharge: 0 });
+    expect(stated).toEqual({ exciseAmount: 0, otherTaxes: 0, serviceCharge: 0, taxToCost: 0, taxProportional: 0 });
   });
 
   it('states a zero somebody chose, with its reason', () => {
     const stated = statedFigures(bill({ withholdingStated: true, taxWithheld: 0, incomeTaxWithheld: null, withholdingOverrideReason: ' Exento ' }), true);
     expect(stated).toMatchObject({ taxWithheld: 0, incomeTaxWithheld: 0, withholdingOverrideReason: 'Exento' });
+  });
+
+  it('asks with the tax carried to cost, whoever issues the document, so the answer can refuse it', () => {
+    const cost = { taxToCost: 120, taxProportional: 30 };
+    expect(quoteRequestOf(bill(cost), undefined, true)).toMatchObject(cost);
+    expect(statedFigures(bill({ ...cost, issuer: 'COMPANY', exciseAmount: 9 }), true)).toEqual({ ...cost, exciseAmount: 0, otherTaxes: 0, serviceCharge: 0 });
   });
 
   it('states no withholding in a market that has none', () => {

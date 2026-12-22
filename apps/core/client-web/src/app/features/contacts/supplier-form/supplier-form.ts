@@ -65,6 +65,8 @@ export class SupplierForm implements OnInit {
    */
   private readonly countryPack = inject(CountryPackService);
   protected readonly withholdingApplies = this.countryPack.withholding;
+  /** Asked only where the market has regimes of their own for a supplier to be under. */
+  protected readonly taxRegimes = this.countryPack.partyTaxRegimes;
   protected readonly phoneExample = () => this.countryPack.pack()?.examples.phone ?? '';
 
 
@@ -155,6 +157,7 @@ export class SupplierForm implements OnInit {
       // wrong filing rather than a cosmetic default.
       country: [this.locale.tenantContext()?.countryCode ?? ''],
       taxpayerType: [''],
+      taxRegime: [''],
       // Commercial terms (audit 2026-11-07, CMP-17).
       paymentTermDays: [null as number | null, [Validators.min(0), Validators.max(365)]],
       currencyCode: ['', [Validators.pattern(/^[A-Za-z]{3}$/)]],
@@ -288,6 +291,7 @@ export class SupplierForm implements OnInit {
           phone: 'masters.supplier_form.phone',
           country: 'masters.supplier_form.country',
           taxpayerType: 'contacts.customer_form.taxpayer_type',
+          taxRegime: 'contacts.party_tax_regime.label',
           paymentTermDays: 'masters.supplier_form.payment_term_days',
           currencyCode: 'masters.supplier_form.currency_code',
           blockedReason: 'masters.supplier_form.blocked_reason',
@@ -299,7 +303,7 @@ export class SupplierForm implements OnInit {
     this.problems.set([]);
 
     this.isLoading.set(true);
-    const { taxpayerType, currencyCode, ...rest } = this.supplierForm.getRawValue();
+    const { taxpayerType, taxRegime, currencyCode, ...rest } = this.supplierForm.getRawValue();
 
     //  «Sin clasificar» es la opción vacía del select, y `@IsEnum` rechaza la cadena vacía —
     //  `@IsOptional()` solo perdona null e undefined—. Null es lo que significa «sin clasificar»
@@ -309,7 +313,7 @@ export class SupplierForm implements OnInit {
     //  `"email": ""` y `"identityDocumentTypeCode": ""` hacía imposible dar de alta un proveedor
     //  desde la UI (QA C-04).
     const formValue = formPayload(
-      { ...rest, taxpayerType: taxpayerType || null, currencyCode: currencyCode ? String(currencyCode).toUpperCase() : null },
+      { ...rest, taxpayerType: taxpayerType || null, taxRegime: taxRegime || null, currencyCode: currencyCode ? String(currencyCode).toUpperCase() : null },
       this.isEditMode() ? 'update' : 'create',
     );
 

@@ -7,7 +7,7 @@ import type {
   ReturnPurchaseRecord,
   ReturnSalesRecord,
 } from '../../contracts';
-import { FORMAT_607_BOXES, annulled608, annulmentCode, consumerInvoices607, foreign609, novedades, purchases606, sales607, suir } from './index';
+import { DO_FILINGS, FORMAT_607_BOXES, annulled608, annulmentCode, consumerInvoices607, foreign609, novedades, purchases606, sales607, suir } from './index';
 import { dgiiAmount, optionalAmount } from './formats';
 
 /**
@@ -99,6 +99,7 @@ describe('DGII periodic returns', () => {
     date: '2026-08-10',
     paidOn: null,
     fiscalAttributes: { purchaseCategory: '06' },
+    withholdingRegimeCodes: [],
     paymentFiscalCode: '01',
     servicesAmount: 0,
     goodsAmount: 1000,
@@ -369,7 +370,11 @@ describe('DGII periodic returns', () => {
   });
 
   describe('607 y 608 — dispensa a quien emite el 100 % en e-CF (F-08)', () => {
-    const facts = (emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null, sales?: ReturnSalesRecord[]) => ({ emissionMode, sales });
+    const facts = (emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null, sales?: ReturnSalesRecord[], fiscalProfile: Record<string, string> = {}) => ({
+      emissionMode,
+      sales,
+      filer: { taxId: '131190316', legalName: 'QA', country: 'DO', fiscalProfile },
+    });
 
     it('dispenses both when every comprobante of the period is an e-NCF, citing the rule', () => {
       const period = [sale(), sale({ fiscalNumber: 'E320000000002' })];
@@ -432,8 +437,25 @@ describe('DGII periodic returns', () => {
       expect(sales607.dispensation?.(facts('ELECTRONIC', period))).toMatchObject({ messageKey: 'returns.do.dispensed_electronic_issuer' });
     });
 
-    it('never dispenses the 606: what the company buys is still owed', () => {
-      expect(purchases606.dispensation).toBeUndefined();
+    it('never dispenses the 606 for issuing electronically: what the company buys is still owed', () => {
+      expect(purchases606.dispensation?.(facts('ELECTRONIC', [sale()]))).toBeNull();
+    });
+
+    it('does not ask a taxpayer under the RST for the returns its own annual one replaces (R-11)', () => {
+      // Decreto 265-19, art. 10 (formatos y anticipos) y DGII, Consulta 21-2024 (606, 607 e IT-1).
+      const codesDispensed = (profile: Record<string, string>) =>
+        DO_FILINGS.filter((filing) => filing.dispensation?.(facts('BOTH', [sale({ fiscalNumber: 'B0100000001' })], profile))).map((filing) => filing.code);
+
+      for (const regimenTributario of ['RST_INGRESOS', 'RST_COMPRAS', 'RST_AGROPECUARIO']) {
+        // The IR-17 and the IR-3 stay: it withholds income tax like anyone else (art. 9, párrafo III).
+        expect(codesDispensed({ regimenTributario })).toEqual(['606', '607', '607-FC', '608', '609', 'IT-1', 'ANTICIPO-ISR', 'IR-2', 'IR-1']);
+      }
+      expect(codesDispensed({ regimenTributario: 'ORDINARIO' })).toEqual([]);
+      expect(codesDispensed({})).toEqual([]);
+      expect(purchases606.dispensation?.(facts('BOTH', undefined, { regimenTributario: 'RST_COMPRAS' }))).toMatchObject({
+        messageKey: 'returns.do.dispensed_simplified_regime',
+        params: { code: '606', basis: expect.stringContaining('Decreto 265-19') },
+      });
     });
   });
 

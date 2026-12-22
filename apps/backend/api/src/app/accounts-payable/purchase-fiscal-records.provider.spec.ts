@@ -93,6 +93,17 @@ describe('PurchaseFiscalRecordsProvider', () => {
     ]);
   });
 
+  it('tells the return which regimes withheld on the bill, and none on a credit note against it', async () => {
+    const withheld = bill({ withholdingRegimeCodes: ['DO-ITBIS-100-RST'], taxWithheld: 180 });
+    const { instance } = provider([withheld, bill({ id: 'bill-2', date: '2026-08-20', withholdingRegimeCodes: null } as unknown as Partial<VendorBill>)], [note({ vendorBill: withheld })]);
+    const records = await instance.fiscalDocuments({ organizationId: 'org-1', from: '2026-08-01', to: '2026-08-31' });
+    expect(records.map((record) => [record.kind, record.withholdingRegimeCodes])).toEqual([
+      ['bill', ['DO-ITBIS-100-RST']],
+      ['credit_note', []],
+      ['bill', []],
+    ]);
+  });
+
   it('registers itself as the source of purchase records', () => {
     const { instance, registry } = provider([], []);
     expect(registry.source()).toBe(instance);

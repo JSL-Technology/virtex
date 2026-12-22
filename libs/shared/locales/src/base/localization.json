@@ -20,14 +20,14 @@
     "pt": "Só para fornecedores do exterior. Define a alíquota: 27 % geral, 15 % royalties e serviços digitais, 30 % acima de RD$1.000 milhões."
   },
   "localization.country_pack.do.purchase_attribute.withholding_service_category": {
-    "es": "Servicio sujeto a retención de ITBIS (NG 02-05)",
-    "en": "Service subject to ITBIS withholding (NG 02-05)",
-    "pt": "Serviço sujeito a retenção de ITBIS (NG 02-05)"
+    "es": "Tipo de servicio, para la retención",
+    "en": "Kind of service, for the withholding",
+    "pt": "Tipo de serviço, para a retenção"
   },
   "localization.country_pack.do.purchase_attribute.withholding_service_category_help": {
-    "es": "Solo si es uno de estos servicios y el proveedor es una sociedad: se retiene el 30 % o el 100 % del ITBIS. No se retiene si factura con e-CF (NG 02-2026).",
-    "en": "Only if it is one of these services and the supplier is a company: 30 % or 100 % of the ITBIS is withheld. Nothing is withheld if it invoices with an e-CF (NG 02-2026).",
-    "pt": "Somente se for um destes serviços e o fornecedor for uma sociedade: retém-se 30 % ou 100 % do ITBIS. Não se retém se faturar com e-CF (NG 02-2026)."
+    "es": "Solo si es uno de estos. Entre sociedades decide el ITBIS que retienes (30 % o 100 %; nada si te facturan con e-CF, NG 02-2026). A una persona física, el ISR: 15 % en alquileres y 3 % en servicios técnicos.",
+    "en": "Only if it is one of these. Between companies it decides the ITBIS you withhold (30 % or 100 %; nothing if they invoice you with an e-CF, NG 02-2026). From a natural person, the income tax: 15 % on rent and 3 % on technical services.",
+    "pt": "Somente se for um destes. Entre sociedades decide o ITBIS que você retém (30 % ou 100 %; nada se faturarem com e-CF, NG 02-2026). De uma pessoa física, o ISR: 15 % em aluguéis e 3 % em serviços técnicos."
   },
   "localization.country_pack.purchase_attribute.foreign_payee_kind": {
     "es": "Tipo de beneficiario del exterior (609)",
@@ -194,6 +194,11 @@
     "en": "Royalties or intellectual-property rights (15 %)",
     "pt": "Royalties ou direitos de propriedade intelectual (15 %)"
   },
+  "localization.do.party_tax_regime.rst": {
+    "es": "Régimen Simplificado de Tributación (RST)",
+    "en": "Simplified tax regime (RST)",
+    "pt": "Regime Simplificado de Tributação (RST)"
+  },
   "localization.jurisdiction_does_not_exist": {
     "es": "La jurisdicción indicada no existe.",
     "en": "That jurisdiction does not exist.",
@@ -218,6 +223,11 @@
     "es": "La organización {{id}} no tiene región fiscal; no se puede aplicar el paquete fiscal.",
     "en": "Organization {{id}} has no tax region; the tax package cannot be applied.",
     "pt": "A organização {{id}} não tem região fiscal; o pacote fiscal não pode ser aplicado."
+  },
+  "localization.party_tax_regime_not_in_market": {
+    "es": "El régimen tributario «{{code}}» no existe en tu país. Los que puedes indicar son: {{accepted}}.",
+    "en": "The tax regime «{{code}}» does not exist in your country. The ones you can state are: {{accepted}}.",
+    "pt": "O regime tributário «{{code}}» não existe no seu país. Os que você pode indicar são: {{accepted}}."
   },
   "localization.period_ends_before_begins_from": {
     "es": "La vigencia termina ({{to}}) antes de empezar ({{from}}).",
@@ -279,10 +289,20 @@
     "en": "Liberal professional services (NG 02-05, art. 2)",
     "pt": "Serviços profissionais liberais (NG 02-05, art. 2)"
   },
+  "localization.withholding_service.property_rental": {
+    "es": "Alquiler de inmuebles (Código Tributario, art. 309)",
+    "en": "Rental of real estate (Código Tributario, art. 309)",
+    "pt": "Aluguel de imóveis (Código Tributario, art. 309)"
+  },
   "localization.withholding_service.security": {
     "es": "Servicios de seguridad y vigilancia (NG 07-09)",
     "en": "Security and surveillance services (NG 07-09)",
     "pt": "Serviços de segurança e vigilância (NG 07-09)"
+  },
+  "localization.withholding_service.technical": {
+    "es": "Servicios técnicos: limpieza, plomería, pintura, reparaciones (Reglamento 139-98, art. 70)",
+    "en": "Technical services: cleaning, plumbing, painting, repairs (Reglamento 139-98, art. 70)",
+    "pt": "Serviços técnicos: limpeza, encanamento, pintura, reparos (Reglamento 139-98, art. 70)"
   },
   "localization.you_not_registered_collect_state_code": {
     "es": "No estás registrado para recaudar en {{stateCode}} ({{countryCode}}), así que no se cobra impuesto en esta venta.",

@@ -1,5 +1,5 @@
 import { TaxpayerType } from './contracts';
-import { applicableWithholdingRegimes as applicableRegimes } from './queries/taxes';
+import { applicableWithholdingRegimes as applicableRegimes, creditsPurchaseTax, isPartyTaxRegime, ownTaxRegime, partyTaxRegimesFor } from './queries/taxes';
 import { knownMarket } from './registry';
 
 /** Withholding regimes apply on the document's date only (audit 2026-11-07, CMP-05). */
@@ -55,10 +55,91 @@ describe('withholding regimes in force', () => {
       ]);
     });
 
-    it('offers the four kinds of service as the purchase attribute the resolver reads', () => {
-      expect((scheme?.serviceCategories ?? []).map((category) => category.code)).toEqual(['PROFESSIONAL', 'MOVABLE_RENTAL', 'SECURITY', 'COMMISSIONS']);
+    it('offers the kinds of service a withholding depends on as the purchase attribute the resolver reads', () => {
+      const kinds = ['PROFESSIONAL', 'MOVABLE_RENTAL', 'SECURITY', 'COMMISSIONS', 'PROPERTY_RENTAL', 'TECHNICAL'];
+      expect((scheme?.serviceCategories ?? []).map((category) => category.code)).toEqual(kinds);
       const attribute = knownMarket('DO')?.purchases.fiscalAttributes.find((field) => field.key === 'withholdingServiceCategory');
-      expect(attribute?.options?.map((option) => option.code)).toEqual(['PROFESSIONAL', 'MOVABLE_RENTAL', 'SECURITY', 'COMMISSIONS']);
+      expect(attribute?.options?.map((option) => option.code)).toEqual(kinds);
+    });
+  });
+
+  describe('income tax on what a company pays a natural person, by kind of service (CT art. 309; R-11)', () => {
+    const paid = (extra: Partial<Parameters<typeof applicableRegimes>[1]>) =>
+      applicableRegimes(scheme, { payer: TaxpayerType.COMPANY, payee: TaxpayerType.INDIVIDUAL, scope: 'SERVICES', on: '2026-07-01', ...extra })
+        .filter((regime) => regime.kind === 'INCOME')
+        .map((regime) => [regime.code, regime.rate]);
+
+    it('withholds 15 % on rent since Ley 30-26 and 10 % before, as a regime of its own', () => {
+      expect(paid({ serviceCategory: 'PROPERTY_RENTAL' })).toEqual([['DO-ISR-15-ALQ-INM-PF', 0.15]]);
+      expect(paid({ serviceCategory: 'MOVABLE_RENTAL' })).toEqual([['DO-ISR-15-ALQ-MUE-PF', 0.15]]);
+      expect(paid({ serviceCategory: 'PROPERTY_RENTAL', on: '2026-06-30' })).toEqual([['DO-ISR-10-ALQ-INM-PF', 0.1]]);
+      expect(paid({ serviceCategory: 'MOVABLE_RENTAL', on: '2026-06-30' })).toEqual([['DO-ISR-10-ALQ-MUE-PF', 0.1]]);
+    });
+
+    it('withholds 3 % on technical services, and 2 % before: not the 15 % on fees', () => {
+      expect(paid({ serviceCategory: 'TECHNICAL' })).toEqual([['DO-ISR-3-TEC-PF', 0.03]]);
+      expect(paid({ serviceCategory: 'TECHNICAL', on: '2026-06-30' })).toEqual([['DO-ISR-2-TEC-PF', 0.02]]);
+      expect(paid({ serviceCategory: 'PROFESSIONAL' })).toEqual([['DO-ISR-15-SERV-PF', 0.15]]);
+      expect(paid({})).toEqual([['DO-ISR-15-SERV-PF', 0.15]]);
+    });
+
+    it('withholds none of it from a company, nor when a natural person pays', () => {
+      expect(paid({ serviceCategory: 'PROPERTY_RENTAL', payee: TaxpayerType.COMPANY })).toEqual([]);
+      expect(paid({ serviceCategory: 'TECHNICAL', payer: TaxpayerType.INDIVIDUAL })).toEqual([]);
+    });
+  });
+
+  describe('the Régimen Simplificado de Tributación (Decreto 265-19, art. 9; Revista RST 2026; R-11)', () => {
+    const codes = (extra: Partial<Parameters<typeof applicableRegimes>[1]>) =>
+      applicableRegimes(scheme, {
+        payer: TaxpayerType.COMPANY, payee: TaxpayerType.COMPANY, payerRegistered: true, payeeTaxRegime: 'RST', scope: 'SERVICES', on: '2026-08-01', ...extra,
+      }).map((regime) => [regime.code, regime.rate]);
+    const WHOLE = ['DO-ITBIS-100-RST', 1];
+
+    // The table of the Revista, row by row: buyer, supplier, ITBIS, ISR.
+    it('withholds the whole ITBIS from a supplier under it, whoever buys and whatever it sells', () => {
+      for (const payer of [TaxpayerType.COMPANY, TaxpayerType.INDIVIDUAL, TaxpayerType.WITHHOLDING_AGENT]) {
+        for (const scope of ['GOODS', 'SERVICES'] as const) expect(codes({ payer, scope })).toEqual([WHOLE]);
+      }
+      expect(codes({ payee: TaxpayerType.INDIVIDUAL })).toEqual([WHOLE, ['DO-ISR-15-SERV-PF', 0.15]]);
+      expect(codes({ payer: TaxpayerType.GOVERNMENT })).toEqual([['DO-ISR-5-ESTADO', 0.05], WHOLE].sort((a, b) => (a === WHOLE ? -1 : b === WHOLE ? 1 : 0)));
+    });
+
+    it('is above the 30 % of the norm between companies, and an e-CF does not lift it', () => {
+      expect(codes({ serviceCategory: 'PROFESSIONAL' })).toEqual([WHOLE]);
+      expect(codes({ serviceCategory: 'PROFESSIONAL', electronic: true, on: '2026-12-01' })).toEqual([WHOLE]);
+    });
+
+    it('is of a buyer known to be a taxpayer, and since the regime exists', () => {
+      expect(codes({ payerRegistered: undefined })).toEqual([]);
+      expect(codes({ on: '2019-07-31' })).toEqual([]);
+    });
+
+    it('has a buyer under it withhold no ITBIS, and the income tax like anyone else', () => {
+      const buyer = { payerTaxRegime: 'RST' };
+      expect(codes({ ...buyer })).toEqual([]);
+      expect(codes({ ...buyer, payeeTaxRegime: null, serviceCategory: 'SECURITY' })).toEqual([]);
+      expect(codes({ ...buyer, payeeTaxRegime: null, payee: TaxpayerType.INDIVIDUAL })).toEqual([['DO-ISR-15-SERV-PF', 0.15]]);
+      expect(codes({ ...buyer, payeeTaxRegime: null, payee: TaxpayerType.INDIVIDUAL, payeeRegistered: false, scope: 'GOODS' })).toEqual([]);
+    });
+
+    it('is read from what the company declared, in any of its three modalities, and credits no ITBIS', () => {
+      for (const regimenTributario of ['RST_INGRESOS', 'RST_COMPRAS', 'RST_AGROPECUARIO']) {
+        expect(ownTaxRegime('DO', { regimenTributario })).toBe('RST');
+        expect(creditsPurchaseTax('DO', { regimenTributario })).toBe(false);
+      }
+      for (const profile of [{ regimenTributario: 'ORDINARIO' }, {}, null]) {
+        expect(ownTaxRegime('DO', profile)).toBeNull();
+        expect(creditsPurchaseTax('DO', profile)).toBe(true);
+      }
+    });
+
+    it('is a regime of the Dominican market only', () => {
+      expect(partyTaxRegimesFor('DO').map((regime) => regime.code)).toEqual(['RST']);
+      expect(isPartyTaxRegime('DO', 'RST')).toBe(true);
+      expect(isPartyTaxRegime('MX', 'RST')).toBe(false);
+      expect(partyTaxRegimesFor('US')).toEqual([]);
+      expect(creditsPurchaseTax('MX', { regimenTributario: 'RST_COMPRAS' })).toBe(true);
     });
   });
 

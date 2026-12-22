@@ -1418,6 +1418,11 @@
     "en": "The document shows another amount",
     "pt": "O comprovante mostra outro valor"
   },
+  "accounts_payable.form.tax_all_cost": {
+    "es": "Tu régimen de tributación no te da crédito por el impuesto de tus compras: todo es costo.",
+    "en": "Your taxation regime gives you no credit for the tax on your purchases: all of it is cost.",
+    "pt": "Seu regime de tributação não dá crédito pelo imposto das suas compras: tudo é custo."
+  },
   "accounts_payable.form.tax_use_lines": {
     "es": "Usar el que dan las líneas ({{amount}})",
     "en": "Use what the lines produce ({{amount}})",
@@ -2405,6 +2410,11 @@
     "es": "El impuesto indicado ({{stated}}) supera el máximo posible a la tasa más alta vigente ({{rate}}: {{ceiling}}). Indica la tasa de cada línea o el motivo.",
     "en": "The stated tax ({{stated}}) exceeds the most it could be at the highest rate in force ({{rate}}: {{ceiling}}). State each line’s rate or the reason.",
     "pt": "O imposto indicado ({{stated}}) excede o máximo possível à taxa mais alta em vigor ({{rate}}: {{ceiling}}). Indique a taxa de cada linha ou o motivo."
+  },
+  "accounts_payable.tax_to_cost_exceeds_tax": {
+    "es": "El impuesto llevado al costo más el proporcional ({{cost}}) supera el impuesto de la factura ({{taxAmount}}).",
+    "en": "The tax carried to cost plus the proportional tax ({{cost}}) is more than the tax on the bill ({{taxAmount}}).",
+    "pt": "O imposto levado ao custo mais o proporcional ({{cost}}) supera o imposto da fatura ({{taxAmount}})."
   },
   "accounts_payable.vendor_bill_id_not_found": {
     "es": "La factura de proveedor con ID \"{{id}}\" no fue encontrada.",

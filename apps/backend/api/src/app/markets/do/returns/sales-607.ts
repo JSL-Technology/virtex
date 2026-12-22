@@ -1,6 +1,7 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnSalesRecord } from '../../contracts';
 import { declaredSales } from './declared-sales';
 import { electronicIssuerDispensation } from './electronic-issuer-dispensation';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 import { compactDate, digitsOnly, dgiiPeriod, fileName, fileOf, identificationType, LINE_BREAK, money, optionalAmount, dgiiAmount, round2 } from './formats';
 
 /**
@@ -68,7 +69,8 @@ export const sales607: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: true,
-  dispensation: (facts) => electronicIssuerDispensation('607', facts),
+  dispensation: (facts) => simplifiedRegimeDispensation('607', facts) ?? electronicIssuerDispensation('607', facts),
+  dispensationReadsSales: true,
   async build(dataset: ReturnDataset) {
     // Each line states the income type its document declared (`TipoIngresos`), frozen on it when it
     // was issued (audit 2026-12-13, F-06): never the company's profile as it stands today, which
@@ -112,6 +114,7 @@ export const consumerInvoices607: MarketReturnFiling = {
   extension: 'txt',
   // Filed with the 607, whose own generation the calendar tracks.
   tracked: false,
+  dispensation: (facts) => simplifiedRegimeDispensation('607-FC', facts),
   async build(dataset: ReturnDataset) {
     const consumer = declaredSales(await dataset.sales()).declared.filter((sale) =>
       CONSUMER_TYPES.has(typeOf(sale.fiscalNumber, sale.documentType)),

@@ -10,6 +10,7 @@ import { DataSource } from 'typeorm';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { ForbiddenError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
+import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime.contract';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
@@ -70,6 +71,11 @@ export class CustomersService {
    */
   async assertImportable(dto: CreateCustomerDto, organizationId: string): Promise<void> {
     await this.resolveIdentityDocument(dto, organizationId);
+    await this.assertTaxRegime(dto.taxRegime, organizationId);
+  }
+
+  private async assertTaxRegime(taxRegime: string | null | undefined, organizationId: string): Promise<void> {
+    if (taxRegime) assertPartyTaxRegime(await this.tenantCountry.resolve(organizationId), taxRegime);
   }
 
   /**
@@ -140,6 +146,7 @@ export class CustomersService {
     // Validated before the transaction opens: a rejected tax id should not have held a row lock
     // or consumed the plan-limit check on its way to failing.
     const identity = await this.resolveIdentityDocument(createCustomerDto, organizationId);
+    await this.assertTaxRegime(createCustomerDto.taxRegime, organizationId);
 
     const created = await this.dataSource.transaction(async (manager) => {
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.CUSTOMERS);
@@ -251,6 +258,7 @@ export class CustomersService {
       updateCustomerDto.identityDocumentTypeCode !== undefined ||
       updateCustomerDto.identityDocumentCountry !== undefined;
 
+    await this.assertTaxRegime(updateCustomerDto.taxRegime, organizationId);
     const updatedCustomer = this.customerRepository.merge(customer, updateCustomerDto);
     if (identityTouched) {
       Object.assign(

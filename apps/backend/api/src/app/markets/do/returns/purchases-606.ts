@@ -2,6 +2,7 @@ import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPerio
 import { isPersonalDominicanTaxId, isValidDominicanTaxId } from '../identity';
 import { checkReceivedNcf } from '../purchases';
 import { compactDate, digitsOnly, fileName, fileOf, dgiiAmount, identificationType, optionalAmount } from './formats';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * 606 — Compras de bienes y servicios.
@@ -43,6 +44,7 @@ export const purchases606: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: true,
+  dispensation: (facts) => simplifiedRegimeDispensation('606', facts),
   async build(dataset: ReturnDataset) {
     const documents = await dataset.purchases();
 

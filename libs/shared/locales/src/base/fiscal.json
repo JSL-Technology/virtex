@@ -148,6 +148,26 @@
     "en": "Other income",
     "pt": "Outras receitas"
   },
+  "fiscal.do.tax_regime.ordinary": {
+    "es": "Régimen ordinario",
+    "en": "Ordinary regime",
+    "pt": "Regime ordinário"
+  },
+  "fiscal.do.tax_regime.rst_agriculture": {
+    "es": "RST del sector agropecuario",
+    "en": "RST, agricultural sector",
+    "pt": "RST do setor agropecuário"
+  },
+  "fiscal.do.tax_regime.rst_income": {
+    "es": "RST por ingresos",
+    "en": "RST based on income",
+    "pt": "RST por receitas"
+  },
+  "fiscal.do.tax_regime.rst_purchases": {
+    "es": "RST por compras",
+    "en": "RST based on purchases",
+    "pt": "RST por compras"
+  },
   "fiscal.ec.01": {
     "literal": "01 · Factura"
   },
@@ -197,6 +217,11 @@
     "en": "The DGII requires it on the e-CF and in the 607 report.",
     "pt": "A DGII o exige no e-CF e no relatório 607."
   },
+  "fiscal.help.do_tax_regime": {
+    "es": "Solo si la DGII te autorizó en el Régimen Simplificado de Tributación (Decreto 265-19). Cambia qué se retiene, el ITBIS de tus compras y qué declaraciones presentas.",
+    "en": "Only if the DGII authorised you under the Régimen Simplificado de Tributación (Decreto 265-19). It changes what is withheld, the ITBIS on your purchases and which returns you file.",
+    "pt": "Somente se a DGII autorizou você no Régimen Simplificado de Tributación (Decreto 265-19). Muda o que se retém, o ITBIS das suas compras e quais declarações você apresenta."
+  },
   "fiscal.help.ec_accounting": {
     "es": "El SRI lo exige como campo del comprobante electrónico.",
     "en": "The SRI requires it as a field on the electronic document.",
@@ -216,6 +241,11 @@
     "es": "Departamento",
     "en": "Department",
     "pt": "Departamento"
+  },
+  "fiscal.labels.do_tax_regime": {
+    "es": "Régimen de tributación",
+    "en": "Taxation regime",
+    "pt": "Regime de tributação"
   },
   "fiscal.labels.economic_activity": {
     "es": "Actividad económica",

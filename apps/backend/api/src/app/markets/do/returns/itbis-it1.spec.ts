@@ -76,6 +76,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     date: '2026-08-10',
     paidOn: '2026-08-10',
     fiscalAttributes: { purchaseCategory: '09' },
+    withholdingRegimeCodes: [],
     paymentFiscalCode: '02',
     servicesAmount: 0,
     goodsAmount: 1000,
@@ -329,6 +330,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
         ['compensacionesAutorizadas', 'AMOUNT'],
         ['retencionesTarjeta', 'AMOUNT'],
         ['itbisImportaciones', 'AMOUNT'],
+        ['itbisPercibido', 'AMOUNT'],
       ]);
     });
 
@@ -376,6 +378,17 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
       expect(file).toContain('columna «Importaciones»: muévelo');
     });
 
+    it('credits the ITBIS customs collected from it as an unregistered importer, and says the box may be closed (CT art. 354-1; R-11)', async () => {
+      const { boxes, file } = await build([sale()], [], { itbisPercibido: '40.00' });
+      expect(boxes.get('A32')).toEqual(['40.00']);
+      expect(boxes.get('A33')).toEqual(['40.00']);
+      expect(boxes.get('I30')).toEqual(['40.00']);
+      // 18 % of 1000, less the 40 collected at customs.
+      expect(boxes.get('I33')).toEqual(['140.00']);
+      expect(file).toContain('la casilla 33 es 0.00; pregunta a la DGII cómo acreditarlo');
+      expect((await build([sale()])).file).not.toContain('354-1, párrafo IV');
+    });
+
     it('says nothing is missing once every figure is stated', async () => {
       const every = Object.fromEntries((itbisIt1.options ?? []).map((option) => [option.name, '0.00']));
       expect((await build(SALES, PURCHASES, every)).file).not.toContain('No indicaste');
@@ -421,6 +434,94 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     const { boxes } = await build([sale()], [later]);
     expect(boxes.get('I43')).toEqual(['0.00']);
     expect(boxes.get('I60')).toEqual(['0.00']);
+  });
+
+  describe('a bill of an earlier month, back in the 606 for what was withheld when it was paid', () => {
+    // July's credit purchase, paid in August with 30 % withheld: the 606 of August sends it again
+    // («Remisión de facturas por segunda vez para reportar retenciones»), and the IT-1 deducted its
+    // ITBIS a second time.
+    const paidLater = purchase({
+      reference: 'CXP-20',
+      fiscalNumber: 'E310000000120',
+      date: '2026-07-20',
+      paidOn: '2026-08-05',
+      servicesAmount: 1000,
+      goodsAmount: 0,
+      taxAmount: 180,
+      taxWithheld: 54,
+      fiscalAttributes: { purchaseCategory: '02', withholdingServiceCategory: 'PROFESSIONAL' },
+    });
+
+    it('declares the withholding and does not deduct its ITBIS again', async () => {
+      const { boxes, file } = await build([sale()], [purchase(), paidLater]);
+      expect(boxes.get('I43')).toEqual(['1000.00']);
+      expect(boxes.get('I52')).toEqual(['54.00']);
+      // Only August's own purchase: 180, not 360.
+      expect(boxes.get('A56')?.[3]).toBe('180.00');
+      expect(boxes.get('I25')).toEqual(['180.00']);
+      expect(file).toContain('1 factura(s) de meses anteriores están en el 606 de este período solo por la retención que les hiciste al pagarlas: E310000000120.');
+      // What the 606 itself will say is still told, both lines of it.
+      expect(file).toContain('ITBIS por adelantar del 606 (no puede ser menor que la casilla 56 en compras locales y servicios)|360.00');
+    });
+  });
+
+  describe('purchases from a taxpayer under the RST (Decreto 265-19, art. 9, párrafo II; R-11)', () => {
+    const fromRst = (overrides: Partial<ReturnPurchaseRecord> = {}) =>
+      purchase({
+        reference: 'CXP-30',
+        fiscalNumber: 'B0100000030',
+        servicesAmount: 1000,
+        goodsAmount: 0,
+        taxAmount: 180,
+        taxWithheld: 180,
+        paidOn: '2026-08-14',
+        fiscalAttributes: { purchaseCategory: '02' },
+        withholdingRegimeCodes: ['DO-ITBIS-100-RST'],
+        ...overrides,
+      });
+
+    it('declares the whole ITBIS withheld in boxes 44 and 45, by the rate billed, whoever the supplier is', async () => {
+      const { boxes, file } = await build(
+        [sale()],
+        [
+          fromRst(),
+          // A person under the RST: box 39 is not theirs.
+          fromRst({ reference: 'CXP-31', fiscalNumber: 'B0100000031', supplierTaxId: '00114272360', servicesAmount: 500, taxAmount: 90, taxWithheld: 90 }),
+          fromRst({ reference: 'CXP-32', fiscalNumber: 'B0100000032', servicesAmount: 0, goodsAmount: 200, taxAmount: 32, taxWithheld: 32 }),
+        ],
+      );
+      expect(boxes.get('I39')).toEqual(['0.00']);
+      expect(boxes.get('I44')).toEqual(['1500.00']);
+      expect(boxes.get('I45')).toEqual(['200.00']);
+      expect(boxes.get('I46')).toEqual(['1700.00']);
+      expect(boxes.get('I53')).toEqual(['270.00']);
+      expect(boxes.get('I54')).toEqual(['32.00']);
+      expect(boxes.get('I55')).toEqual(['302.00']);
+      expect(boxes.get('I60')).toEqual(['302.00']);
+      // Withheld and paid in the period: deductible in it.
+      expect(boxes.get('A56')?.[3]).toBe('302.00');
+      expect(file).not.toContain('no coincide con el ITBIS retenido del 606');
+    });
+
+    it('deducts it in the month it is paid, and not in the month it was billed', async () => {
+      const unpaid = await build([sale()], [fromRst({ paidOn: '2026-09-04' })]);
+      expect(unpaid.boxes.get('I44')).toEqual(['0.00']);
+      expect(unpaid.boxes.get('A56')?.[3]).toBe('0.00');
+      expect(unpaid.file).toContain('1 compra(s) a contribuyentes del RST sin pagar en el período: B0100000030. Su ITBIS (180.00) se deduce en el mes en que las pagues');
+
+      const paid = await build([sale()], [fromRst({ date: '2026-07-20', paidOn: '2026-08-14' })]);
+      expect(paid.boxes.get('I44')).toEqual(['1000.00']);
+      expect(paid.boxes.get('A56')?.[3]).toBe('180.00');
+      expect(paid.file).not.toContain('de meses anteriores');
+    });
+
+    it('declares, for a comprobante that mixes taxed and exempt, the base that bears what was withheld', async () => {
+      // 600 taxed at 18 % and 400 exempt.
+      const { boxes, file } = await build([sale()], [fromRst({ taxAmount: 108, taxWithheld: 108 })]);
+      expect(boxes.get('I44')).toEqual(['600.00']);
+      expect(boxes.get('I60')).toEqual(['108.00']);
+      expect(file).toContain('Casilla 44: B0100000030 mezcla(n) operaciones gravadas y exentas.');
+    });
   });
 
   it('does not compute surcharges: Ley 30-26 replaced the instructivo’s, and the OFV computes them', async () => {

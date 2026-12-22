@@ -215,7 +215,7 @@ export class AccountsPayableService {
       const selfIssuedDocumentType = dto.selfIssuedDocumentType?.trim().toUpperCase() || null;
       const supplier = await manager.findOne(Supplier, {
         where: { id: dto.vendorId, organizationId },
-        select: ['id', 'name', 'taxpayerType', 'country', 'taxId'],
+        select: ['id', 'name', 'taxpayerType', 'taxRegime', 'country', 'taxId'],
       });
       if (!supplier) {
         throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
@@ -245,6 +245,8 @@ export class AccountsPayableService {
         serviceCharge: dto.serviceCharge ?? 0,
         statedTaxAmount: dto.taxAmount ?? undefined,
         taxOverrideReason: dto.taxOverrideReason,
+        statedTaxToCost: dto.taxToCost ?? undefined,
+        statedTaxProportional: dto.taxProportional ?? undefined,
         statedTaxWithheld: dto.taxWithheld ?? undefined,
         statedIncomeTaxWithheld: dto.incomeTaxWithheld ?? undefined,
         withholdingOverrideReason: dto.withholdingOverrideReason,
@@ -289,8 +291,6 @@ export class AccountsPayableService {
         exchangeRate: rate,
         totalInBaseCurrency,
         taxOverrideReason: dto.taxOverrideReason?.trim() || null,
-        taxToCost: dto.taxToCost ?? 0,
-        taxProportional: dto.taxProportional ?? 0,
       });
 
       // Backed by a document of the company's own: it has to be able to carry this bill (QA-01).
@@ -582,7 +582,7 @@ export class AccountsPayableService {
 
       const supplier = await manager.findOne(Supplier, {
         where: { id: dto.vendorId ?? bill.vendorId, organizationId },
-        select: ['id', 'name', 'status', 'blockedReason', 'taxId', 'country', 'taxpayerType', 'defaultExpenseAccountId'],
+        select: ['id', 'name', 'status', 'blockedReason', 'taxId', 'country', 'taxpayerType', 'taxRegime', 'defaultExpenseAccountId'],
       });
       if (!supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId ?? bill.vendorId });
       if (supplier.id !== bill.vendorId && supplier.status === SupplierStatus.BLOCKED) {
@@ -634,8 +634,6 @@ export class AccountsPayableService {
     if (dto.purchaseOrderId !== undefined) bill.purchaseOrderId = dto.purchaseOrderId;
     if (dto.paymentMethodCode !== undefined) bill.paymentMethodCode = dto.paymentMethodCode;
     if (dto.modifiedSupplierFiscalNumber !== undefined) bill.modifiedSupplierFiscalNumber = dto.modifiedSupplierFiscalNumber;
-    if (dto.taxToCost !== undefined) bill.taxToCost = dto.taxToCost;
-    if (dto.taxProportional !== undefined) bill.taxProportional = dto.taxProportional;
 
     if (dto.selfIssuedDocumentType !== undefined) {
       bill.selfIssuedDocumentType = dto.selfIssuedDocumentType?.trim().toUpperCase() || null;
@@ -681,7 +679,7 @@ export class AccountsPayableService {
     manager: EntityManager,
     bill: VendorBill,
     dto: UpdateVendorBillDto,
-    supplier: Pick<Supplier, 'id' | 'taxpayerType' | 'country' | 'taxId' | 'defaultExpenseAccountId'>,
+    supplier: Pick<Supplier, 'id' | 'taxpayerType' | 'taxRegime' | 'country' | 'taxId' | 'defaultExpenseAccountId'>,
     { country, baseCurrency }: { country: string | null; baseCurrency: string },
   ): Promise<BillFigures<RecordedLine>> {
     if (dto.taxOverrideReason !== undefined) bill.taxOverrideReason = dto.taxOverrideReason?.trim() || null;
@@ -709,6 +707,8 @@ export class AccountsPayableService {
       serviceCharge: dto.serviceCharge ?? Number(bill.serviceCharge ?? 0),
       statedTaxAmount: dto.taxAmount ?? (dto.lines ? undefined : Number(bill.taxAmount ?? 0)),
       taxOverrideReason: bill.taxOverrideReason,
+      statedTaxToCost: dto.taxToCost ?? Number(bill.taxToCost ?? 0),
+      statedTaxProportional: dto.taxProportional ?? Number(bill.taxProportional ?? 0),
       statedTaxWithheld: dto.taxWithheld ?? kept?.taxWithheld,
       statedIncomeTaxWithheld: dto.incomeTaxWithheld ?? kept?.incomeTaxWithheld,
       withholdingOverrideReason: exception,
@@ -732,7 +732,7 @@ export class AccountsPayableService {
     const supplier = dto.vendorId
       ? await manager.findOne(Supplier, {
           where: { id: dto.vendorId, organizationId },
-          select: ['id', 'name', 'taxpayerType', 'country', 'taxId', 'currencyCode'],
+          select: ['id', 'name', 'taxpayerType', 'taxRegime', 'country', 'taxId', 'currencyCode'],
         })
       : null;
     if (dto.vendorId && !supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
@@ -753,6 +753,8 @@ export class AccountsPayableService {
       serviceCharge: dto.serviceCharge ?? 0,
       statedTaxAmount: dto.taxAmount ?? undefined,
       taxOverrideReason: dto.taxOverrideReason,
+      statedTaxToCost: dto.taxToCost ?? undefined,
+      statedTaxProportional: dto.taxProportional ?? undefined,
       statedTaxWithheld: dto.taxWithheld ?? undefined,
       statedIncomeTaxWithheld: dto.incomeTaxWithheld ?? undefined,
       withholdingOverrideReason: dto.withholdingOverrideReason,
@@ -763,6 +765,9 @@ export class AccountsPayableService {
       subtotal: figures.subtotal,
       taxAmount: figures.taxAmount,
       computedTaxAmount: figures.computedTaxAmount,
+      taxToCost: figures.taxToCost,
+      taxProportional: figures.taxProportional,
+      creditsPurchaseTax: figures.creditsPurchaseTax,
       taxWithheld: figures.taxWithheld,
       incomeTaxWithheld: figures.incomeTaxWithheld,
       suggested: { taxWithheld: figures.resolved.taxWithheld, incomeTaxWithheld: figures.resolved.incomeTaxWithheld },
@@ -2178,6 +2183,8 @@ function recordedFigures<Line extends BillFigureLine>(figures: BillFigures<Line>
     goodsAmount: figures.goodsAmount,
     servicesAmount: figures.servicesAmount,
     taxAmount: figures.taxAmount,
+    taxToCost: figures.taxToCost,
+    taxProportional: figures.taxProportional,
     exciseAmount: figures.exciseAmount,
     otherTaxes: figures.otherTaxes,
     serviceCharge: figures.serviceCharge,

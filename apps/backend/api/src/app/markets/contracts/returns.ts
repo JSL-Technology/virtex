@@ -242,6 +242,11 @@ export interface ReturnPurchaseRecord {
    * (`MarketPurchases.fiscalAttributes`): the kind of goods or services, the kind of withholding.
    */
   fiscalAttributes: Readonly<Record<string, string>>;
+  /**
+   * The withholding regimes the bill followed, by the codes of `MarketWithholding.regimes`; empty
+   * where nothing was withheld, or where the withholding was stated as an exception.
+   */
+  withholdingRegimeCodes: readonly string[];
   /** The authority's code for how it was paid; null where the market publishes no catalogue. */
   paymentFiscalCode: string | null;
   servicesAmount: number;
@@ -410,11 +415,15 @@ export interface MarketReturnOption {
    * `CHOICE` is checked against `values`; `DATE` must be `YYYY-MM-DD`; `AMOUNT` is a non-negative
    * amount in the books' currency, a dot before at most two decimals and no thousands separator —
    * a figure only the taxpayer holds, such as the balance in its favour on the last return.
+   * `PERCENT` is a percentage from 0 to 100 with up to four decimals, as the authority publishes it
+   * (`6.19`, not `0.0619`).
    */
-  kind: 'TEXT' | 'DATE' | 'CHOICE' | 'AMOUNT';
+  kind: 'TEXT' | 'DATE' | 'CHOICE' | 'AMOUNT' | 'PERCENT';
   values?: readonly string[];
   /** Required for every filing of this kind. A rule that depends on another option is the generator's. */
   required?: boolean;
+  /** Whether the option is this company's: one form of several asks for it. Absent, it is everyone's. */
+  concerns?(filer: ReturnFiler): boolean;
 }
 
 /**
@@ -454,6 +463,8 @@ export interface ReturnDispensation {
 export interface ReturnDispensationFacts {
   /** Which comprobantes the company issues, where its market has two kinds; null if not set. */
   emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null;
+  /** Who files, with what it declared to its authority: a tax regime of its own files other returns. */
+  filer: ReturnFiler;
   sales?: readonly ReturnSalesRecord[];
 }
 
@@ -496,8 +507,19 @@ export interface MarketReturnFiling {
    * Named by the product's own permission key, as `prepareWith` names its routes.
    */
   permission?: string;
+  /**
+   * Whether the filing is this company's at all: a form that exists only for the taxpayers of a
+   * special regime is not offered to the others. Absent, it is every company's of the market.
+   * Asked for directly by one it is not for, its generator refuses it and says why.
+   */
+  concerns?(filer: ReturnFiler): boolean;
   /** When the authority does not ask for this filing; absent for a filing that is always owed. */
   dispensation?(facts: ReturnDispensationFacts): ReturnDispensation | null;
+  /**
+   * The dispensation turns on what the company issued in the period, so a built period hands it its
+   * sales. Without it they are not read: an annual return would load a year of them for nothing.
+   */
+  dispensationReadsSales?: true;
   /** The file itself, from the period's facts. */
   build(
     dataset: ReturnDataset,

@@ -20,6 +20,14 @@ describe('public country pack', () => {
     expect(publicCountryPack('US').purchases.selfIssuedDocuments).toEqual([]);
   });
 
+  it('offers the tax regimes a customer or a supplier may be under, where the market has any (R-11)', () => {
+    expect(publicCountryPack('DO').withholding.partyTaxRegimes).toEqual([
+      { code: 'RST', label: expect.any(String), labelKey: 'localization.do.party_tax_regime.rst' },
+    ]);
+    expect(publicCountryPack('MX').withholding.partyTaxRegimes).toEqual([]);
+    expect(publicCountryPack('ES').withholding.partyTaxRegimes).toEqual([]);
+  });
+
   it('answers a country the product is not sold in with the neutral market', () => {
     const pack = publicCountryPack('ES');
     expect(pack.countryCode).toBe('ES');

@@ -97,6 +97,11 @@ export function purchaseAttributesOf(
   return kept;
 }
 
+/** The kind of service a purchase is for its withholding, from what it states for its market's authority. */
+export function withholdingServiceCategoryOf(countryCode: string | null | undefined, answers: Readonly<Record<string, string>>): string | null {
+  return marketFor(countryCode).purchases.withholdingServiceCategoryOf?.(answers) ?? null;
+}
+
 /** The purchase's answers, with the ones its withholding settles filled in where nobody gave them. */
 export function withAnswersFromWithholding(
   countryCode: string | null | undefined,

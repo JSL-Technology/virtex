@@ -49,6 +49,11 @@ export class CountryPackService {
 
   /** Withholding at source exists in the market (false while unknown). */
   readonly withholding = computed(() => this.pack()?.withholding.applies ?? false);
+  /**
+   * The tax regimes of their own a customer or a supplier may be under (the Dominican RST), each
+   * changing what is withheld. Empty while the pack loads and where the market has none.
+   */
+  readonly partyTaxRegimes = computed(() => this.pack()?.withholding.partyTaxRegimes ?? []);
   /** Sales documents carry an authority number (false while unknown). */
   readonly fiscalNumbering = computed(() => this.pack()?.documents.fiscalNumbering ?? false);
   /**

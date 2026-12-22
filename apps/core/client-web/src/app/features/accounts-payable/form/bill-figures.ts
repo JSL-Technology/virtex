@@ -11,6 +11,8 @@ export interface BillFormValue {
   taxStated: boolean;
   taxAmount: number | null;
   taxOverrideReason: string;
+  taxToCost: number | null;
+  taxProportional: number | null;
   withholdingStated: boolean;
   taxWithheld: number | null;
   incomeTaxWithheld: number | null;
@@ -32,7 +34,16 @@ export interface BillLineValue {
 /** The figures a person states instead of the ones the server computes; absent, the server computes them. */
 export type StatedFigures = Pick<
   VendorBillQuoteRequest,
-  'taxAmount' | 'taxOverrideReason' | 'taxWithheld' | 'incomeTaxWithheld' | 'withholdingOverrideReason' | 'exciseAmount' | 'otherTaxes' | 'serviceCharge'
+  | 'taxAmount'
+  | 'taxOverrideReason'
+  | 'taxToCost'
+  | 'taxProportional'
+  | 'taxWithheld'
+  | 'incomeTaxWithheld'
+  | 'withholdingOverrideReason'
+  | 'exciseAmount'
+  | 'otherTaxes'
+  | 'serviceCharge'
 >;
 
 /** The document the company issues itself, or null while the supplier issues theirs. */
@@ -62,6 +73,9 @@ export function statedFigures(value: BillFormValue, withholdingApplies: boolean)
     : { exciseAmount: amount(value.exciseAmount) ?? 0, otherTaxes: amount(value.otherTaxes) ?? 0, serviceCharge: amount(value.serviceCharge) ?? 0 };
   return {
     ...levies,
+    // How the company treats the tax, not what the document says of it: the same whoever issued it.
+    taxToCost: amount(value.taxToCost) ?? 0,
+    taxProportional: amount(value.taxProportional) ?? 0,
     ...(taxIsTyped(value) ? { taxAmount: amount(value.taxAmount), taxOverrideReason: value.taxOverrideReason?.trim() || undefined } : {}),
     ...(withholdingApplies && value.withholdingStated
       ? {

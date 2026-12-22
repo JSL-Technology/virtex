@@ -1,6 +1,7 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPurchaseRecord } from '../../contracts';
 import { compactDate, dgiiAmount, fileName, fileOf } from './formats';
 import { DGII_609_COUNTRY_CODES } from './dgii-609-countries';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * 609 — Pagos al exterior (Norma General 07-2018).
@@ -40,6 +41,7 @@ export const foreign609: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: true,
+  dispensation: (facts) => simplifiedRegimeDispensation('609', facts),
   async build(dataset: ReturnDataset): Promise<MarketReturnResult> {
     const documents = (await dataset.foreignPurchases()).filter((document) => document.kind === 'bill');
     const month = `${dataset.period.year}${String(dataset.period.month).padStart(2, '0')}`;

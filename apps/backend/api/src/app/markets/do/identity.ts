@@ -1,6 +1,7 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
 import type { ChecksumAlgorithm, MarketIdentity, MarketIdentityDocument } from '../contracts';
 import { luhnCheckDigit, modulus11, numericOnly } from '../kit/check-digits';
+import { TAX_REGIME_FIELD } from './taxes/simplified-regime';
 
 /**
  * Dominican Republic: the identity documents the market issues, and the arithmetic that checks them.
@@ -104,6 +105,7 @@ export const identity: MarketIdentity = {
       help: 'La actividad registrada en el RNC. La DGII la recibe en cada e-CF.',
       helpKey: 'fiscal.help.do_economic_activity',
     },
+    TAX_REGIME_FIELD,
   ],
   supranationalRegimeCodes: {},
 };

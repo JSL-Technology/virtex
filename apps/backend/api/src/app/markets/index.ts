@@ -9,5 +9,5 @@ export * from './contracts';
 export { allMarkets, isKnownMarket, knownMarket, marketCodes, marketFor, normalizeMarketCode } from './registry';
 export { ACCOUNTING_COVERAGE, neutralMarket, type Market, type NeutralMarket } from './neutral';
 export { SUPRANATIONAL_COUNTRY } from './kit/identity';
-export { parseReturnAmount } from './kit/returns';
+export { parseReturnAmount, parseReturnPercent } from './kit/returns';
 export * from './queries';

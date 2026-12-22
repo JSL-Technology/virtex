@@ -153,7 +153,15 @@ export interface PublicCountryPack {
    * price and remit it on the seller's behalf. Drives the withholding fields of invoices and bills
    * and the taxpayer classification of customers and suppliers.
    */
-  withholding: { applies: boolean };
+  withholding: {
+    applies: boolean;
+    /**
+     * Tax regimes of their own a customer or a supplier may be under, apart from the ordinary one
+     * and from what kind of taxpayer they are: each changes what is withheld between the parties.
+     * Empty where the market has none, and then nothing asks about it.
+     */
+    partyTaxRegimes: ReadonlyArray<{ code: string; label: string; labelKey: string }>;
+  };
 
   taxes: {
     model: CountryTaxModel;

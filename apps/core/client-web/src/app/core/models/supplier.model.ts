@@ -37,6 +37,8 @@ export interface Supplier {
    * Null means unclassified, and nothing is withheld automatically.
    */
   taxpayerType?: SupplierTaxpayerType | null;
+  /** The tax regime of its own they are under, by a code of the market's; null under the ordinary one. */
+  taxRegime?: string | null;
   /** Commercial terms (CMP-17). */
   paymentTermDays?: number | null;
   currencyCode?: string | null;

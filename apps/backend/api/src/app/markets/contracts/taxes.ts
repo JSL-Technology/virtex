@@ -126,6 +126,24 @@ export interface MarketWithholdingRegime {
    */
   payeeRegistration?: 'REGISTERED' | 'UNREGISTERED';
   /**
+   * Limits the regime to a payee under a tax regime of its own, by a code of the market's
+   * `MarketWithholding.partyTaxRegimes`: whoever buys from a Dominican taxpayer under the RST
+   * withholds all of its ITBIS (Decreto 265-19, art. 9, párrafo II). It is about who the payee is
+   * and not about what it sells, so it is the most specific of the regimes that match.
+   */
+  payeeTaxRegime?: string;
+  /**
+   * Not applied by a payer under one of these tax regimes (`MarketWithholding.partyTaxRegimes`): a
+   * Dominican company under the RST withholds income tax and no ITBIS from anyone.
+   */
+  exceptPayerTaxRegimes?: readonly string[];
+  /**
+   * Limits the regime to a payer known to be a registered taxpayer. The company that records a
+   * purchase is one; a customer who is a natural person may be a consumer, and nothing on the
+   * record says otherwise, so on a sale it is not one.
+   */
+  payerRegistration?: 'REGISTERED';
+  /**
    * A regime for a payment ABROAD, limited to what the payment is for, by a code of the market's
    * `MarketWithholding.foreignConcepts`. A regime that names one applies only to a payee established
    * outside the market, and only when the purchase states that concept; a regime that names none
@@ -145,6 +163,23 @@ export interface WithholdingServiceCategory {
   code: string;
   label: string;
   labelKey: string;
+}
+
+/**
+ * A tax regime of its own that a taxpayer may be under and that changes what is withheld from it,
+ * or by it: the Dominican «Régimen Simplificado de Tributación» (RST). The authority grants it, so
+ * it is recorded on the customer or the supplier and never inferred.
+ */
+export interface PartyTaxRegime {
+  /** Stored on the party (`customers.tax_regime`, `suppliers.tax_regime`). */
+  code: string;
+  label: string;
+  labelKey: string;
+  /**
+   * Whether a taxpayer under it credits the consumption tax of its purchases against the one it
+   * charges. False: every purchase's tax is cost to it, whatever the document.
+   */
+  creditsPurchaseTax: boolean;
 }
 
 export interface MarketWithholding {
@@ -169,6 +204,13 @@ export interface MarketWithholding {
    * (`MarketWithholdingRegime.foreignConcept`). Absent: the product withholds nothing abroad.
    */
   foreignConcepts?: readonly WithholdingServiceCategory[];
+  /** The tax regimes a customer or a supplier may be recorded under. Absent: the market has none. */
+  partyTaxRegimes?: readonly PartyTaxRegime[];
+  /**
+   * The one of {@link partyTaxRegimes} the company itself is under, from what it declared to the
+   * market's authority (`organizations.fiscal_profile`); null when it is under none.
+   */
+  ownTaxRegime?(fiscalProfile: Readonly<Record<string, unknown>>): string | null;
 }
 
 /**

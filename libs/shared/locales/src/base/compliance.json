@@ -174,6 +174,11 @@
     "en": "The «{{code}}» return takes no «{{option}}».",
     "pt": "A declaração «{{code}}» não aceita o dado «{{option}}»."
   },
+  "compliance.return_option_percent_expected": {
+    "es": "El dato «{{option}}» debe ser un porcentaje de 0 a 100, con punto decimal y a lo sumo cuatro decimales (por ejemplo, 6.19); se recibió «{{value}}».",
+    "en": "The «{{option}}» value must be a percentage from 0 to 100, with a decimal point and at most four decimals (for example, 6.19); «{{value}}» was received.",
+    "pt": "O dado «{{option}}» deve ser uma porcentagem de 0 a 100, com ponto decimal e no máximo quatro casas decimais (por exemplo, 6.19); foi recebido «{{value}}»."
+  },
   "compliance.return_option_required": {
     "es": "La declaración «{{code}}» necesita el dato «{{option}}».",
     "en": "The «{{code}}» return needs «{{option}}».",

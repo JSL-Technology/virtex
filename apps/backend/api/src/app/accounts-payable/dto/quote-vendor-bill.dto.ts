@@ -90,6 +90,17 @@ export class QuoteVendorBillDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   taxOverrideReason?: string;
 
+  /** The part of the tax that is cost, and the part under the proportionality rule. */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsOptional()
+  taxToCost?: number;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsOptional()
+  taxProportional?: number;
+
   /** What is withheld, when it is not what the regimes produce. */
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
@@ -117,6 +128,11 @@ export interface VendorBillQuote {
   taxAmount: number;
   /** The tax the lines' rates produce; null when no line states one. */
   computedTaxAmount: number | null;
+  /** The part of the tax that is cost: all of it for a company whose tax regime credits none. */
+  taxToCost: number;
+  taxProportional: number;
+  /** Whether the company credits the tax of its purchases at all: false leaves nothing to state. */
+  creditsPurchaseTax: boolean;
   taxWithheld: number;
   incomeTaxWithheld: number;
   /** What the regimes withhold, whatever was stated. */
