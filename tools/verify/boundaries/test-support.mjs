@@ -61,16 +61,23 @@ export function exampleModel(overrides = {}) {
 export const entity = (className, table, schema) =>
   `import { Entity } from 'typeorm';\n@Entity({ name: '${table}'${schema ? `, schema: '${schema}'` : ''} })\nexport class ${className} {}`;
 
-/** Los hechos de un árbol de ejemplo. */
-export function factsOf(t, files, model = exampleModel()) {
+function read(t, files, model) {
   const root = tree(t, files);
-  return extractFacts(readSources(root, listSourceFiles(root)), new Set(topLevelFolders(root)), compile(model));
+  const sources = readSources(root, listSourceFiles(root));
+  return { sources, facts: extractFacts(sources, new Set(topLevelFolders(root)), compile(model)) };
+}
+
+/** Los hechos de un árbol de ejemplo. */
+export const factsOf = (t, files, model = exampleModel()) => read(t, files, model).facts;
+
+/** La medición entera de un árbol de ejemplo: `{ sources, facts, model, violations }`. */
+export function measurementOf(t, files, model = exampleModel()) {
+  const { sources, facts } = read(t, files, model);
+  return { sources, facts, model, violations: analyze(facts, model) };
 }
 
 /** Las violaciones de un árbol de ejemplo con un modelo. */
-export function violationsOf(t, files, model = exampleModel()) {
-  return analyze(factsOf(t, files, model), model);
-}
+export const violationsOf = (t, files, model = exampleModel()) => measurementOf(t, files, model).violations;
 
 /** Las claves `regla|origen|destino` de unas violaciones, ordenadas. */
 export const keysOf = (violations) => violations.map((v) => `${v.rule}|${v.from}|${v.to}`).sort();

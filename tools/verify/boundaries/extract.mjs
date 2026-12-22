@@ -1,6 +1,7 @@
 /**
- * Los hechos del árbol, sin interpretar la frontera: qué importa cada archivo, qué entidades declara,
- * cuáles registra con `forFeature`, a quién entrega su transacción, qué `forwardRef` usa y qué tablas nombra.
+ * Los hechos del árbol, sin interpretar la frontera: qué importa cada archivo, qué entidades declara y con cuáles las
+ * relaciona por su nombre, cuáles registra con `forFeature`, a quién entrega su transacción, qué `forwardRef` usa y qué
+ * tablas nombra.
  *
  * Las reglas (`rules.mjs`) los interpretan con un modelo (qué carpeta es de qué grupo, qué grupo puede
  * depender de cuál). Separar los hechos del modelo permite medir el mismo árbol con dos modelos y
@@ -25,6 +26,7 @@ import { handedOver } from './transactions.mjs';
 export const EXTRACTOR = 'typescript-2';
 
 const ENTITY_DECORATORS = new Set(['ChildEntity', 'Entity', 'ViewEntity']);
+const RELATION_DECORATORS = new Set(['ManyToMany', 'ManyToOne', 'OneToMany', 'OneToOne']);
 
 /** El especificador de un nodo que importa otro archivo, o `null`. Un import de solo tipos también acopla. */
 function specifierOf(node) {
@@ -49,6 +51,13 @@ function registrationOf(call) {
   if (!ts.isPropertyAccessExpression(expression) || expression.name.text !== 'forFeature') return null;
   if (lastName(expression.expression) !== 'TypeOrmModule') return null;
   return { at: expression.name, entities: args[0] && ts.isArrayLiteralExpression(args[0]) ? [...args[0].elements] : [null] };
+}
+
+/** La entidad que una relación dice por su nombre (`@ManyToOne('Organization')`), o `null` si dice su clase. */
+function relatedByName(decorator) {
+  if (!RELATION_DECORATORS.has(decoratorName(decorator)) || !ts.isCallExpression(decorator.expression)) return null;
+  const [entity] = decorator.expression.arguments;
+  return entity && ts.isStringLiteralLike(unwrap(entity)) ? unwrap(entity).text : null;
 }
 
 /** El módulo del que viene el valor o el tipo de una declaración: `x: Servicio` o `x = new Servicio()`. */
@@ -90,7 +99,8 @@ function forwardedClass(call) {
  * @param {Set<string>} folders carpetas de primer nivel
  * @param {object} m el modelo compilado (`compile`)
  * @returns `imports` `{file,line,specifier,target}` (`target` es `null` si sale de la aplicación);
- *   `entities` `{file,className}`; `registrations` `{file,line,className,entityFile}`; `handoffs`
+ *   `entities` `{file,className}`; `registrations` `{file,line,className,entityFile}`; `relations`, con la misma forma,
+ *   las que producción declara por el nombre de la entidad: las que dicen su clase la importan, y ya se ven; `handoffs`
  *   `{file,line,receiver,argument,target}`: a quién se entrega la transacción y qué archivo lo declara;
  *   `forwardRefs` `{file,line,target}`; `tables` `{file,line,className,table}` y `tableNames`
  *   `{file,line,action,table,expression,receiver}`, las que declara y las que nombra producción (`tables.mjs`); y
@@ -99,7 +109,7 @@ function forwardedClass(call) {
  */
 export function extractFacts(sources, folders, m) {
   const { files, unreadable } = parseSources(sources);
-  const facts = { folders, imports: [], entities: [], registrations: [], handoffs: [], forwardRefs: [], tables: [], tableNames: [], unreadable };
+  const facts = { folders, imports: [], entities: [], registrations: [], relations: [], handoffs: [], forwardRefs: [], tables: [], tableNames: [], unreadable };
   unreadable.push(...missingReceivers(m.receivers, files));
 
   for (const [file, sourceFile] of files) {
@@ -120,6 +130,9 @@ export function extractFacts(sources, folders, m) {
       if (ts.isClassDeclaration(node) && node.name && ts.getDecorators(node)?.some((d) => ENTITY_DECORATORS.has(decoratorName(d)))) {
         facts.entities.push({ file, className: node.name.text });
       }
+
+      const related = ts.isDecorator(node) && !m.isTest(file) ? relatedByName(node) : null;
+      if (related) facts.relations.push({ file, line: lineOf(node), className: related });
 
       if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
         const registration = ts.isCallExpression(node) ? registrationOf(node) : null;
@@ -149,16 +162,15 @@ export function extractFacts(sources, folders, m) {
   }
   const production = facts.entities.filter((entity) => !m.isTest(entity.file));
   facts.tableNames = resolveNames(facts.tableNames, { entities: production, tables: facts.tables }, unreadable);
-  facts.registrations = facts.registrations.map(({ target, ...registration }) => ({
-    ...registration,
-    entityFile: entityFileOf({ target, ...registration }, production, folders, unreadable),
-  }));
+  const withEntity = ({ target, ...named }) => ({ ...named, entityFile: entityFileOf({ target, ...named }, production, folders, unreadable) });
+  facts.registrations = facts.registrations.map(withEntity);
+  facts.relations = facts.relations.map(withEntity);
   return facts;
 }
 
 /**
- * El archivo que declara la entidad registrada, o `null` si no es una entidad de la aplicación. Dos
- * contextos pueden tener una entidad con el mismo nombre: entonces lo dice el import.
+ * El archivo que declara una entidad, o `null` si no es de la aplicación. Dos contextos pueden tener una entidad con el
+ * mismo nombre: entonces lo dice el import. Sin él, solo puede ser la de su carpeta.
  */
 function entityFileOf({ file, line, className, target }, entities, folders, unreadable) {
   const declared = entities.filter((e) => e.className === className).map((e) => e.file);

@@ -141,6 +141,25 @@ test('si dos carpetas tienen una entidad con el mismo nombre, decide el import',
   ]);
 });
 
+test('una relación por el nombre de la entidad apunta al archivo que la declara, y la que dice su clase no cuenta', () => {
+  const invoice = 'b/invoice.entity.ts';
+  const related = (relation, file = 'a/line.entity.ts') =>
+    facts({ [invoice]: "@Entity('invoices') export class Invoice {}", [file]: `@Entity('lines')\nexport class Line {\n  ${relation}\n  x: unknown;\n}` }).relations;
+  for (const relation of ["@ManyToOne('Invoice')", "@OneToMany('Invoice', 'lines')", "@typeorm.OneToOne('Invoice' as never, {})", '@ManyToMany(`Invoice`)']) {
+    assert.deepEqual(related(relation), [{ file: 'a/line.entity.ts', line: 3, className: 'Invoice', entityFile: invoice }], relation);
+  }
+  // Ninguna entidad se llama así: una errata, o una que ya no existe.
+  assert.deepEqual(related("@ManyToOne('Invoise')").map((r) => r.entityFile), [null]);
+  for (const relation of ['@ManyToOne(() => Invoice)', "@Column('Invoice')", '@ManyToOne()', '@ManyToOne']) assert.deepEqual(related(relation), [], relation);
+  assert.deepEqual(related("@ManyToOne('Invoice')", 'a/line.entity.spec.ts'), []);
+});
+
+test('si dos carpetas declaran la entidad que nombra una relación, no se sabe cuál es', () => {
+  const twins = { 'b/line.ts': "@Entity('b_lines') export class Line {}", 'c/line.ts': "@Entity('c_lines') export class Line {}" };
+  const { unreadable } = facts({ ...twins, 'a/note.ts': "@Entity('notes')\nexport class Note {\n  @ManyToOne('Line') line: unknown;\n}" });
+  assert.deepEqual(unreadable, [{ file: 'a/note.ts', line: 3, message: 'Line está declarada en b/line.ts y c/line.ts: impórtala desde su archivo' }]);
+});
+
 // ── A quién se entrega la transacción ────────────────────────────────────────────────────────────
 
 const HEAD = ["import { EntityManager } from 'typeorm';", "import { Ledger, closePeriod, Periods as P } from '../b/ledger';", "import * as books from '../b/books';", "import type { Port } from '../b/ports/port';"].join('\n');

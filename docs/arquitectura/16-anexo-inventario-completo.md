@@ -16,7 +16,8 @@ Cómo se obtuvo:
 - **Excepciones de frontera:** `tools/verify/module-boundaries.mjs --report`, sin el recorte de 12 líneas por
   par que aplica el verificador.
 
-**Es una foto del commit base, medida por módulo de producto.** El verificador mide por contexto desde el
+**Es una foto del commit base, medida por módulo de producto.** El inventario con el código de ahora lo escribe
+`npm run architecture:coupling-inventory` (guía, §11). El verificador mide por contexto desde el
 2026-12-22 (ADR-0044). Qué fue de cada una de las 1.245 entradas de entonces —estas 1.095 y las 150 de las
 reglas por carpeta— está en `tools/verify/module-boundaries.rekeys/2026-12-22-de-modulo-a-contexto.json`.
 

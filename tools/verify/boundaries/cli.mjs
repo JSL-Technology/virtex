@@ -6,11 +6,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { citesAdr, compare, sum } from '../support/ratchet.mjs';
 import { EXTRACTOR, extractFacts } from './extract.mjs';
+import { locate } from './grouping.mjs';
 import { compile, configProblems, modelFromConfig } from './model.mjs';
 import { ownershipProblems } from './owners.mjs';
 import { countByKey, countByRule, planUpdate } from './ratchet.mjs';
 import { canonical, correspond } from './rekey.mjs';
-import { locate, reportLines } from './report.mjs';
+import { reportLines } from './report.mjs';
 import { analyze, keyOf } from './rules.mjs';
 import { listSourceFiles, readSources, topLevelFolders, treeFingerprint } from './source.mjs';
 
@@ -43,7 +44,7 @@ export function parseArgs(argv) {
 }
 
 /**
- * El árbol leído: `{ model, facts, tree }`. Si la configuración no lo describe, un archivo no se puede leer entero,
+ * El árbol leído: `{ model, sources, facts, tree }`. Si la configuración no lo describe, un archivo no se puede leer entero,
  * producción importa código de prueba o una tabla tiene dos dueñas, devuelve solo `refused`: lo que se midiera con
  * él se quedaría corto (ADR-0044 §2, ADR-0045 §3, ADR-0046).
  */
@@ -61,7 +62,7 @@ export function readTree({ appRoot, config }) {
   }
   const ownership = ownershipProblems(facts, model.tablesWithoutEntity);
   if (ownership.length) return { refused: { why: 'Hay tablas que no tienen una sola dueña', problems: ownership } };
-  return { model, facts, tree: treeFingerprint(sources) };
+  return { model, sources, facts, tree: treeFingerprint(sources) };
 }
 
 /** Mide el árbol: el modelo, la huella y las violaciones, o `refused` si no se puede leer. */

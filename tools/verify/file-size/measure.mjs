@@ -24,7 +24,7 @@ function productionFiles(root) {
 }
 
 /** Cuántas líneas tiene un texto, acabe o no la última en un salto. */
-const linesOf = (text) => text.split('\n').length - (text === '' || text.endsWith('\n') ? 1 : 0);
+export const linesOf = (text) => text.split('\n').length - (text === '' || text.endsWith('\n') ? 1 : 0);
 
 /** El primer comentario que empieza una línea. Varias líneas de comentario seguidas son uno solo. */
 const IN_CODE = /^[ \t]*(?:\/\*[\s\S]*?\*\/|\/\/.*(?:\r?\n[ \t]*\/\/.*)*)/m;

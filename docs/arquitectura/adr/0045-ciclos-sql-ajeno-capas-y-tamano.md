@@ -190,7 +190,7 @@ actualizado:
     analizador admite.
   - **Límite: las relaciones declaradas por nombre** (`@ManyToOne('Organization')`). De las 72 que apuntan a
     otra carpeta, 66 no las ve ninguna regla. Declaran la clave foránea, y ninguna consulta de producción carga
-    una sin importar también una entidad. Las listará el inventario de acoplamiento (guía 16 §11).
+    una sin importar también una entidad. Las lista el inventario de acoplamiento (guía 16 §11), en su sección E.
 - **Paso 3, hecho.** `verify:file-size`:
   - **Entran 70 archivos,** los de la primera medición. La migración `InvoicingOverhaul` se exime en su primera
     línea.

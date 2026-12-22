@@ -60,7 +60,8 @@
  *
  * `--report` añade el detalle: cuántas salen de cada contexto y carpeta, cuántas entran y cuántos ciclos pasan
  * por ellos, y cada regla por par de contextos y de carpetas, con archivo y línea. Es el modo para trabajar
- * sobre un frente concreto.
+ * sobre un frente concreto. Recorta las listas largas; enteras están en el inventario
+ * (`npm run architecture:coupling-inventory`), con la ficha de cada carpeta.
  *
  * ## Por qué el código de prueba se cuenta aparte
  *
@@ -91,15 +92,17 @@
  * - `sql.mjs`: qué tablas nombra un texto y cuáles escribe;
  * - `receivers.mjs`: las funciones que reciben el nombre de una tabla y arman el SQL;
  * - `tables.mjs`: qué tablas declara cada archivo y cuáles nombra, por cualquiera de esas vías;
- * - `extract.mjs`: los hechos de cada archivo (imports, entidades, `forFeature`, transacciones
- *   entregadas, `forwardRef`, tablas), sin interpretar la frontera;
+ * - `extract.mjs`: los hechos de cada archivo (imports, entidades y sus relaciones por nombre, `forFeature`,
+ *   transacciones entregadas, `forwardRef`, tablas), sin interpretar la frontera;
  * - `owners.mjs`: de quién es cada tabla. Lo usa también `verify:table-owners`, que lo compara con la base;
  * - `graph.mjs`: los ciclos de un grafo, sea de contextos, de carpetas o de capas;
  * - `model.mjs`: la configuración convertida en un modelo de datos, y lo que se rechaza de ella;
  * - `rules.mjs`: las reglas, que interpretan los hechos con el modelo;
  * - `ratchet.mjs`: el baseline, clave por clave, y su historial;
  * - `rekey.mjs`: la correspondencia entre dos mediciones del mismo árbol;
+ * - `grouping.mjs`: las violaciones por contexto, por carpeta y por par, que presentan los dos siguientes;
  * - `report.mjs`: el informe de `--report`;
+ * - `cards.mjs` e `inventory.mjs`: la ficha de cada carpeta y el inventario de `coupling-inventory.mjs`;
  * - `cli.mjs`: las opciones y la salida.
  *
  * ## Cambiar de medida sin cambiar el código (ADR-0044 §4)

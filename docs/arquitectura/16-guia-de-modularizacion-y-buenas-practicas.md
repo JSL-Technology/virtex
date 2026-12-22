@@ -37,7 +37,9 @@ corregir punto por punto. Para encontrar lo que afecta a una carpeta concreta:
 
 1. busca la carpeta en el **mapa de destino** (§4.0), que dice a qué contexto va y qué frente la trata;
 2. lee ese frente en §4;
-3. consulta su ficha y sus excepciones exactas en el [anexo 16-A](16-anexo-inventario-completo.md).
+3. consulta su ficha y sus violaciones exactas: las de ahora, en el inventario que escribe
+   `npm run architecture:coupling-inventory` (§11); las del commit base, en el
+   [anexo 16-A](16-anexo-inventario-completo.md).
 
 Ninguna carpeta, ningún ciclo y ninguna excepción del verificador queda sin frente asignado: el anexo lo
 demuestra fila por fila.
@@ -111,7 +113,7 @@ Estos términos significan siempre lo mismo en el código, la API y la documenta
 
 Son las del commit base de la guía, medidas por módulo de producto. Desde el 2026-12-22 el verificador mide
 por contexto y ve más deuda con el mismo código (ADR-0044): las cifras vigentes están en
-[03 §5](03-dominios-y-contextos.md) y en el informe de `npm run verify:boundaries -- --report`.
+[03 §5](03-dominios-y-contextos.md) y en el inventario de acoplamiento (§11).
 
 | Indicador | Valor | Fuente |
 | --- | --- | --- |
@@ -1064,6 +1066,8 @@ carpetas, capas de la plataforma, SQL sobre tablas ajenas y tamaño de archivo.
   pase. La migración `InvoicingOverhaul` se exime con su motivo.
 - El apoyo de pruebas (`testing/` y `*.testing.ts`) dejó de contarse como código del producto
   ([ADR-0046](adr/0046-el-apoyo-de-pruebas-es-codigo-de-prueba.md)).
+- El anexo 16-A es un comando, `npm run architecture:coupling-inventory`, y CI publica el inventario con cada cambio
+  de `main` (§11).
 
 ### 4.16 Frontend
 
@@ -1656,8 +1660,8 @@ La modularización está terminada cuando:
 - [ ] Fuera de `markets/` no hay código específico de un país, comprobado por `country-neutrality`.
 - [ ] Las carpetas `core`, `queues`, `workflows` y `legal` (con ese nombre) no existen.
 - [ ] Cada migración tiene contexto dueño y revisor por `CODEOWNERS`.
-- [ ] Las 77 carpetas del mapa de destino (§4.0) están en su contexto final, y el anexo 16-A regenerado no
-      muestra ciclos ni excepciones.
+- [ ] Las 77 carpetas del mapa de destino (§4.0) están en su contexto final, y el inventario de acoplamiento (§11)
+      no muestra ciclos ni violaciones.
 - [ ] Los ADR 0031 a 0043 están aceptados y los documentos 03, 04 y 12 están actualizados.
 
 ---
@@ -1667,23 +1671,34 @@ La modularización está terminada cuando:
 Las cifras de esta guía se calcularon en el commit `c99e9b32`. Antes de empezar cada frente:
 
 ```bash
-# Línea base de fronteras y detalle por archivo
-node tools/verify/module-boundaries.mjs
-node tools/verify/module-boundaries.mjs --report
+# Todo, sin recortar: fichas por carpeta, ciclos, pares de contextos, violaciones y relaciones por nombre
+npm run architecture:coupling-inventory -- --out coupling-inventory.md
 
-# Escrituras de suscripción
-node tools/verify/subscription-writes.mjs
+# Si alguna cuenta sube, y un resumen con 12 líneas por par de carpetas
+npm run verify:boundaries
+npm run verify:boundaries -- --report
+
+# Tamaño de archivo y escrituras de suscripción
+npm run verify:file-size
+npm run verify:subscription-writes
 ```
 
-Los ciclos entre carpetas, los archivos más importados y los más grandes se obtuvieron con un análisis de
-imports relativos de TypeScript, sin pruebas (`*.spec.ts`) ni migraciones. Ese análisis debería convertirse
-en una regla del verificador (§4.15).
+**El inventario de acoplamiento es el [anexo 16-A](16-anexo-inventario-completo.md) con el código de ahora.** El anexo
+no se regenera: es una foto del commit base, y las cifras de esta guía son las suyas. El inventario:
 
-El [anexo 16-A](16-anexo-inventario-completo.md) es una foto del commit base. Para que siga siendo útil, el
-paso 1 del orden de ejecución (§6) incluye convertir su generación en un comando del repositorio
-(por ejemplo, `tools/verify/coupling-inventory.mjs`) que produzca las fichas por carpeta, los ciclos entre
-carpetas y el listado completo sin recorte del verificador, y que CI publique en cada cambio de la rama
-principal. El listado que imprime hoy `--report` se recorta a 12 líneas por par.
+- **Lleva las mismas secciones,** para poder compararlos, y una más con las relaciones entre entidades declaradas por
+  su nombre.
+- **Usa la medición del verificador** (`tools/verify/boundaries/`), así que los dos no pueden decir cosas distintas.
+- **Lo publica CI con cada cambio de `main`,** como el artefacto `coupling-inventory` de la ejecución. No se confirma en
+  el repositorio: cambia con cada import y chocaría en cada fusión.
+
+Al comparar las fichas de los dos hay que contar con cuatro diferencias. Quitándolas, las 77 del anexo salen iguales en
+el commit base:
+
+- El anexo no veía los imports al índice de otra carpeta (`from '../markets'`). De `markets` dependen 25 carpetas, no 4.
+- Contaba como producción el apoyo de pruebas (ADR-0046).
+- No contaba los imports de las migraciones, que las reglas sí cuentan.
+- Sumaba una línea de más en cada archivo que acaba en un salto.
 
 ### Límites de este análisis
 
@@ -1691,6 +1706,6 @@ principal. El listado que imprime hoy `--report` se recorta a 12 líneas por par
 - El acoplamiento por SQL directo se buscó en los módulos de informes, no en todo el código. Desde el 2026-12-22
   lo mide en todo el backend `foreign-table-sql` (§4.15).
 - Una relación declarada por el nombre de la entidad (`@ManyToOne('Organization')`) no la ve ninguna regla: declara
-  la clave foránea y no lee la tabla. Hay 72 hacia otra carpeta. Las debe listar el inventario de arriba.
+  la clave foránea y no lee la tabla. Hay 72 hacia otra carpeta, y las lista la sección E del inventario.
 - Las conclusiones sobre partes que no se leyeron en detalle son inferencias y la fase 0 de cada frente
   puede matizarlas.

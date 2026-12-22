@@ -69,7 +69,7 @@ function staysInside(m, edge) {
 }
 
 /** Por qué el destino de una arista se puede importar, o `null` si es interior de su carpeta. */
-function isPublished(m, edge) {
+export function isPublished(m, edge) {
   if (m.isBuildingBlock(edge.toFolder, edge.target)) return 'building-block';
   if (m.isPublic(edge.target)) return 'public-surface';
   return edge.fromTest && m.isPublicToTests(edge.target) ? 'testing-surface' : null;
@@ -138,7 +138,7 @@ const instanceId = (rule, file, line, spec) => `${rule}|${file}|${line}|${spec}`
  * imports la forman y dónde está el primero. Una prueba no se despliega, así que no puede impedir que dos
  * nodos se separen: sus imports no forman ciclos.
  */
-function importGraph(facts, m, nodeOf) {
+export function importGraph(facts, m, nodeOf) {
   const graph = new Map();
   for (const { file, line, target } of facts.imports) {
     if (target == null || m.isTest(file)) continue;
@@ -156,6 +156,12 @@ function importGraph(facts, m, nodeOf) {
 /** El mismo grafo, solo con las aristas entre nodos del mismo grupo. */
 const insideGroups = (graph, groupOf) =>
   new Map([...graph].map(([from, edges]) => [from, new Map([...edges].filter(([to]) => groupOf(to) === groupOf(from)))]));
+
+/** La arista que va de `file` a `target`, o `null` si el destino está fuera de la aplicación. */
+export const edgeOf = (facts, m, file, target) =>
+  target == null
+    ? null
+    : { fromFolder: folderOf(file, facts.folders), toFolder: folderOf(target, facts.folders), target, fromTest: m.isTest(file) };
 
 /**
  * Todas las violaciones del árbol con un modelo. Cada una lleva:
@@ -175,11 +181,7 @@ export function analyze(facts, model) {
   const push = (rule, { from, to, fromFolder = null, toFolder = null, target = null, file, line, spec, ...more }) =>
     violations.push({ id: instanceId(rule, file, line, spec), rule, from, to, fromFolder, toFolder, target, file, line, spec, ...more });
 
-  /** Una arista desde `file` hasta `target`, o `null` si el destino está fuera de la aplicación. */
-  const edgeTo = (file, target) =>
-    target == null
-      ? null
-      : { fromFolder: folderOf(file, facts.folders), toFolder: folderOf(target, facts.folders), target, fromTest: m.isTest(file) };
+  const edgeTo = (file, target) => edgeOf(facts, m, file, target);
   /** Emite `rule` si la arista la viola. */
   const check = (rule, edge, at) => {
     if (!edge || whyAllowed(m, rule, edge) !== null) return;
