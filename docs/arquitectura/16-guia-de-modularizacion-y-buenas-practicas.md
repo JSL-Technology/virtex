@@ -762,8 +762,8 @@ Quienes más importan `saas`: `payment` (18), `auth` (16), `ai` (11), `control-p
    [ADR-0045 §2](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md), y el verificador la comprueba. `currencies` es
    un módulo con API y tareas, no una capa de base: lo que baja a `common` es su catálogo de monedas.
 
-**Criterio de salida.** El ciclo `identidad ↔ plataforma` desaparece y la regla
-`forbidden-dependency|plataforma|*` llega a 0.
+**Criterio de salida.** El ciclo `identidad ↔ plataforma` desaparece, y las reglas
+`forbidden-dependency|plataforma|*` y `platform-layer` llegan a 0.
 
 ### 4.7 Contexto Ledger: el libro mayor junto
 
@@ -1045,9 +1045,14 @@ una transacción compartida; y la correspondencia que exige cambiar de medida.
 [ADR-0045](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md) define las cuatro reglas que faltaban: ciclos entre
 carpetas, capas de la plataforma, SQL sobre tablas ajenas y tamaño de archivo.
 
-**Hecho el 2026-12-22:** los problemas 1 y 3. El verificador mide por contexto con el grafo del ADR-0039 y lee
-con el compilador. La línea base pasó de 1.245 a 1.881 entradas sin que el código cambiara, con la
-correspondencia de cada paso publicada.
+**Hecho el 2026-12-22:**
+
+- Los problemas 1 y 3. El verificador mide por contexto con el grafo del ADR-0039 y lee con el compilador. La
+  línea base pasó de 1.245 a 1.881 entradas sin que el código cambiara, con la correspondencia de cada paso
+  publicada.
+- El problema 4. `folder-cycle` cuenta 90 ciclos: los 42 pares de la guía y 48 de tres o más carpetas dentro de
+  un contexto, que un par roto habría dejado sin ver. `platform-layer` cuenta 9 dependencias contra las capas de
+  §4.6.
 
 ### 4.16 Frontend
 

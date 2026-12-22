@@ -1,7 +1,7 @@
 // El modelo: la configuración en forma de datos, y lo que se rechaza de ella antes de medir.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { configProblems, cyclesOf, modelFromConfig } from './model.mjs';
+import { configProblems, modelFromConfig } from './model.mjs';
 import { SURFACE, TESTING, exampleConfig } from './test-support.mjs';
 
 const TREE = { folders: ['a', 'b', 'p'], files: ['a/x.ts', 'b/services/s.ts', 'p/date.ts', 'p/clock.ts', 'p/rules/r.ts'] };
@@ -14,6 +14,7 @@ test('el modelo lleva la configuración como datos', () => {
   assert.deepEqual(model.buildingBlocks, { folders: ['p'], except: ['p/clock', 'p/rules'] });
   assert.deepEqual(model.publicSurface, SURFACE.map((re) => re.source));
   assert.deepEqual(model.testingSurface, TESTING.map((re) => re.source));
+  assert.deepEqual(model.platformDependencies, config.PLATFORM_DEPENDENCIES);
   assert.deepEqual(JSON.parse(JSON.stringify(model)), model);
 });
 
@@ -29,9 +30,11 @@ test('el modelo es una copia: cambiarlo no cambia la configuración', () => {
   model.dependencies.alpha.push('x');
   model.buildingBlocks.folders.push('x');
   model.folderBoundaries.b.notImportedBy.push('x');
+  model.platformDependencies.p.push('x');
   assert.deepEqual(config.CONTEXT_DEPENDENCIES.alpha, ['beta', 'base']);
   assert.deepEqual(config.BUILDING_BLOCKS.folders, ['p']);
   assert.deepEqual(config.FOLDER_BOUNDARIES.b.notImportedBy, ['a']);
+  assert.deepEqual(config.PLATFORM_DEPENDENCIES.p, []);
 });
 
 test('una configuración que describe el árbol no tiene problemas', () => {
@@ -65,13 +68,18 @@ test('un ciclo en el grafo de destino es un error de configuración', () => {
   assert.deepEqual(configProblems(cyclic, TREE), ['CONTEXT_DEPENDENCIES tiene un ciclo: alpha → beta → base → alpha']);
 });
 
-test('los ciclos se encuentran a cualquier distancia, y un rombo no es un ciclo', () => {
-  assert.deepEqual(cyclesOf({ a: ['a'] }), [['a', 'a']]);
-  assert.deepEqual(cyclesOf({ a: ['b'], b: ['c'], c: ['b'], d: ['e'], e: ['d'] }), [
-    ['b', 'c', 'b'],
-    ['d', 'e', 'd'],
+test('las capas son de todas las carpetas de la plataforma y de ninguna otra', () => {
+  // Con otra carpeta en la plataforma, `q`, y una entrada de `a`, que no es de ella.
+  const wider = { CONTEXT_OF_FOLDER: { a: 'alpha', b: 'beta', p: 'base', q: 'base' }, PRODUCT_MODULE_OF_FOLDER: { a: 'x', b: 'x', p: 'x', q: 'x' } };
+  const tree = { ...TREE, folders: ['a', 'b', 'p', 'q'] };
+  const withLayers = (layers) => configProblems(exampleConfig({ ...wider, PLATFORM_DEPENDENCIES: layers }), tree);
+  assert.deepEqual(withLayers({ p: [], q: ['p'] }), []);
+  assert.deepEqual(withLayers({ p: ['q'], a: [] }), [
+    'Carpetas de base sin entrada en PLATFORM_DEPENDENCIES: q',
+    'Entradas de PLATFORM_DEPENDENCIES que no son carpetas de base: a',
+    'PLATFORM_DEPENDENCIES nombra carpetas que no declara: p → q',
   ]);
-  assert.deepEqual(cyclesOf({ a: ['b', 'c'], b: ['d'], c: ['d'], d: [] }), []);
+  assert.deepEqual(withLayers({ p: ['q'], q: ['p'] }), ['PLATFORM_DEPENDENCIES tiene un ciclo: p → q → p']);
 });
 
 test('las piezas de construcción, sus excepciones y las fronteras por carpeta existen', () => {

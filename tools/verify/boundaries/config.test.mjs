@@ -33,6 +33,23 @@ function planned(text) {
   return contexts;
 }
 
+/** La tabla de capas de 03 §3: cada carpeta de la plataforma y de cuáles depende, con las piezas desarrolladas. */
+function plannedLayers(text) {
+  const start = text.indexOf('### Las capas de la plataforma');
+  const section = text.slice(start, text.indexOf('\n## ', start));
+  const layers = {};
+  for (const [, folders, dependencies] of section.matchAll(/^\|([^|]*)\|([^|]*)\|$/gm)) {
+    const blocks = /\bpiezas\b/.test(dependencies) ? config.BUILDING_BLOCKS.folders : [];
+    for (const folder of names(folders)) layers[folder] = [...blocks, ...names(dependencies)].sort();
+  }
+  return layers;
+}
+
+test(`la tabla de capas de ${PLAN} §3 es la de la configuración`, () => {
+  const declared = Object.fromEntries(Object.entries(config.PLATFORM_DEPENDENCIES).map(([folder, list]) => [folder, [...list].sort()]));
+  assert.deepEqual(plannedLayers(readFileSync(at(PLAN), 'utf8')), declared);
+});
+
 test(`la tabla de contextos de ${PLAN} §1 es la de la configuración`, () => {
   const declared = Object.fromEntries(
     Object.entries(config.CONTEXT_DEPENDENCIES).map(([context, dependencies]) => [

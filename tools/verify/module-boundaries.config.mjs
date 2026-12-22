@@ -26,7 +26,8 @@
  * ## El grafo es un DAG, y describe el destino
  *
  * `CONTEXT_DEPENDENCIES` no describe el código de hoy, sino el de llegada: lo que hoy no cabe en él está
- * en el baseline, y solo baja. Un ciclo en el destino es un error de configuración, no una violación.
+ * en el baseline, y solo baja. Un ciclo en el destino es un error de configuración, no una violación. Las
+ * carpetas de la plataforma tienen su propio grafo, `PLATFORM_DEPENDENCIES`, con las mismas reglas.
  *
  * La dirección que más importa es la del libro mayor. `ledger` no depende de ningún contexto operativo.
  * Los operativos contabilizan por su puerto síncrono, dentro de la misma unidad de trabajo: el
@@ -341,6 +342,47 @@ export const CONTEXT_DEPENDENCIES = {
 export const BUILDING_BLOCKS = {
   folders: ['common', 'config', 'contracts', 'i18n', 'security', 'shared'],
   except: ['shared/document-sequences', 'shared/fiscal-clock', 'shared/statements'],
+};
+
+/** El contexto que ordena sus carpetas por capas. */
+export const PLATFORM_CONTEXT = 'plataforma';
+
+/**
+ * Las capas de la plataforma (ADR-0045 §2): de qué otras carpetas de ese contexto puede depender cada una.
+ *
+ * Es el contexto del que dependen todos, así que un ciclo entre sus carpetas los ata a todos, y las reglas de
+ * grupo no lo ven. Como `CONTEXT_DEPENDENCIES`, describe el destino, es exacta y no es transitiva.
+ *
+ * Abajo, las piezas de construcción, cada una sobre las anteriores. Un contrato no conoce a quien lo
+ * implementa: por eso `contracts` va debajo de `security` y de `shared`. Encima, los módulos, que usan las
+ * piezas y, como mucho, otro módulo. `currencies` es uno de ellos, con su API y sus tareas programadas; el
+ * catálogo de monedas que hoy usa `common` baja a `common`.
+ */
+export const PLATFORM_DEPENDENCIES = {
+  config: [],
+  i18n: [],
+  common: ['config', 'i18n'],
+  contracts: ['i18n', 'common'],
+  // Datos de cada país: los leen los módulos, no las piezas de construcción.
+  markets: ['config', 'i18n', 'common'],
+  security: ['config', 'i18n', 'common', 'contracts'],
+  shared: ['config', 'i18n', 'common', 'contracts', 'security'],
+
+  cache: BUILDING_BLOCKS.folders,
+  geo: BUILDING_BLOCKS.folders,
+  health: BUILDING_BLOCKS.folders,
+  mail: BUILDING_BLOCKS.folders,
+  metrics: BUILDING_BLOCKS.folders,
+  search: BUILDING_BLOCKS.folders,
+  storage: BUILDING_BLOCKS.folders,
+  currencies: [...BUILDING_BLOCKS.folders, 'markets'],
+  // Las migraciones y las semillas leen los paquetes de mercado.
+  database: [...BUILDING_BLOCKS.folders, 'markets'],
+  audit: [...BUILDING_BLOCKS.folders, 'storage'],
+  queues: [...BUILDING_BLOCKS.folders, 'cache'],
+  websockets: [...BUILDING_BLOCKS.folders, 'cache'],
+  // Desaparece cuando su único archivo pase al libro mayor (guía 16 §4.7).
+  core: ['common'],
 };
 
 /**

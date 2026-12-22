@@ -123,12 +123,38 @@ Contabilidad implementa esos contratos y los registra al arrancar (`LedgerPostin
 `PeriodGateRegistry`, `CloseReadinessRegistry`), igual que presupuestos el suyo (`BudgetControlRegistry`).
 Ninguno de los dos conoce a quien los usa.
 
+### Las capas de la plataforma
+
+La plataforma es el contexto del que dependen todos, así que un ciclo entre sus carpetas los ata a todos, y las
+reglas de contexto no lo ven. Por eso tiene su propio grafo, `PLATFORM_DEPENDENCIES`
+([ADR-0045 §2](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)). Abajo van las piezas de construcción (§2), cada una
+sobre las anteriores, y encima los módulos:
+
+| Carpeta | De qué carpetas de la plataforma puede depender |
+|---|---|
+| `config`, `i18n` | De ninguna |
+| `common` | `config`, `i18n` |
+| `contracts` | `i18n`, `common` |
+| `markets` | `config`, `i18n`, `common` |
+| `security` | `config`, `i18n`, `common`, `contracts` |
+| `shared` | `config`, `i18n`, `common`, `contracts`, `security` |
+| `cache`, `geo`, `health`, `mail`, `metrics`, `search`, `storage` | Las piezas |
+| `currencies`, `database` | Las piezas y `markets` |
+| `audit` | Las piezas y `storage` |
+| `queues`, `websockets` | Las piezas y `cache` |
+| `core` | `common`, hasta que desaparezca |
+
+Un contrato no conoce a quien lo implementa: por eso `contracts` va debajo de `security` y de `shared`. Y
+`currencies` es un módulo, con su API y sus tareas programadas: lo que baja a `common` es el catálogo de monedas
+que hoy le pide `common/money.ts`.
+
 ## 4. Prohibiciones y su control
 
 | Prohibición | Control |
 |---|---|
 | Modificar las tablas internas de otro módulo | `foreign-entity-registration` (registrar en `forFeature` una entidad ajena) y `cross-module-transaction` (entregar la transacción a código de otro contexto, sea un servicio o una función). **Falta**: `foreign-table-sql`, el SQL sobre tablas ajenas (ADR-0039 §3) |
-| Dependencias circulares | `module-cycle` y `forward-ref`. **Falta**: `folder-cycle`, los ciclos entre carpetas (ADR-0039 §3) |
+| Dependencias circulares | Entre contextos, `module-cycle`. Entre carpetas, `folder-cycle`: todo par A ↔ B y, dentro de un contexto, también los ciclos de tres o más ([ADR-0045 §1](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md)). Y `forward-ref`, el ciclo que un módulo de Nest ya reconoce |
+| Depender de una capa superior de la plataforma | `platform-layer` (§3) |
 | Importar lógica interna de otro dominio | `private-import` (importar fuera de la superficie pública) y `forbidden-dependency` (arista no permitida). Entre carpetas del mismo contexto, `folder-private-import` y `folder-forbidden-dependency` |
 | Compartir una entidad de dominio como DTO universal | `verify:body-dto` cubre las entradas. **Falta**: regla de salida que detecte controladores que devuelven entidades de otro módulo (fase 1) |
 | Depender de implementaciones concretas de infraestructura | Puertos en `contracts/` y `ports/`; el contrato `ExchangeRates` es el ejemplo más reciente. Desde fuera de la plataforma, un adaptador (`storage`, `mail`, `search`…) se usa por lo que publica. **Falta**: regla que prohíba importar SDK de proveedores fuera de los adaptadores (fase 1) |
@@ -151,7 +177,11 @@ cambiara, porque ahora ve deuda que ya existía ([ADR-0044](adr/0044-medicion-de
 
 Qué fue de cada entrada está en `tools/verify/module-boundaries.rekeys/`.
 
-**Las metas no cambian con la medida.** Ver más deuda no es un motivo para pedir menos:
+**Las reglas nuevas del [ADR-0045](adr/0045-ciclos-sql-ajeno-capas-y-tamano.md) también cuentan deuda que ya
+existía.** Con las dos primeras, `folder-cycle` y `platform-layer`, son 1.983.
+
+**Las metas no cambian con la medida.** Ver más deuda no es un motivo para pedir menos. Ningún ciclo, sea de
+contextos o de carpetas, pasa de la fase 1:
 
 | Regla | 2026-12-22 | Fin de fase 1 | Fin de fase 3 |
 |---|---|---|---|
@@ -162,7 +192,9 @@ Qué fue de cada entrada está en `tools/verify/module-boundaries.rekeys/`.
 | `forbidden-dependency` | 208 (+103 en pruebas) | ≤ 60 | 0 |
 | `private-import` | 720 (+449 en pruebas) | ≤ 200 | 0 en código de producción |
 | `folder-private-import` y `folder-forbidden-dependency` | 28 (+12 en pruebas) | **0** en cada frente al terminarlo (ADR-0039 §4) | 0 |
-| **Total** | **1.881** | **≤ 400** | **0 en código de producción** |
+| `folder-cycle` | 90 | **0** | 0 |
+| `platform-layer` | 9 (+3 en pruebas) | **0** | 0 |
+| **Total** | **1.983** | **≤ 400** | **0 en código de producción** |
 
 Los pares con más deuda, por donde empezar. El detalle por contexto y carpeta, con archivo y línea, lo da
 `npm run verify:boundaries -- --report`:
@@ -173,7 +205,9 @@ Los pares con más deuda, por donde empezar. El detalle por contexto y carpeta, 
 | Dependencia prohibida | fiscal → ventas (36), lectura → ledger (27), control-plane → monetizacion (26), plataforma → identidad (18), lectura → ventas (17), control-plane → identidad (16) |
 | Import del interior | identidad → plataforma (50), ledger → identidad (38), fiscal → ventas (36), ledger → plataforma (33), ventas → identidad (31), ventas → fiscal (31) |
 | Registro de entidad ajena | lectura → ventas (6), lectura → identidad (4), consolidacion → identidad (3), fiscal → identidad (3) |
-| Ciclos | `identidad` con `plataforma`, `control-plane`, `monetizacion`, `ledger` y `fiscal`; `ledger` con `plataforma`, `fiscal` y `activos-fijos`; `fiscal` ↔ `ventas`; `control-plane` ↔ `monetizacion`; `colaboracion` ↔ `plataforma` |
+| Ciclos entre contextos | `identidad` con `plataforma`, `control-plane`, `monetizacion`, `ledger` y `fiscal`; `ledger` con `plataforma`, `fiscal` y `activos-fijos`; `fiscal` ↔ `ventas`; `control-plane` ↔ `monetizacion`; `colaboracion` ↔ `plataforma` |
+| Ciclos entre carpetas | Dentro de `plataforma` (31), `identidad` (20) y `ledger` (11); 24 pares cruzan de contexto |
+| Capas de la plataforma | `common` → `shared` (2), `security`, `currencies` y `markets`; `config` y `security` → `shared`; `contracts` y `shared` → `markets` |
 
 Las metas pasan a ser parte de la puerta en la fase 1: además del trinquete, `verify:boundaries`
 falla si una regla supera la meta de la fase vigente. Así la puerta deja de ser solo un trinquete y

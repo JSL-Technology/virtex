@@ -83,6 +83,33 @@ test('un DAG que permite una arista la deja de medir, con el motivo allowed', (t
   );
 });
 
+test('un ciclo de carpetas deja de medirse si sus carpetas ya no comparten grupo, y un par se mide siempre', (t) => {
+  const facts = factsOf(t, {
+    'b/x.ts': "import { M } from '../b2/b2.module';",
+    'b2/x.ts': "import { M } from '../b3/b3.module';",
+    'b2/y.ts': "import { M } from '../b/b.module';",
+    'b3/x.ts': "import { M } from '../b/b.module';",
+  });
+  const grouped = (b3) =>
+    exampleModel({ groupOfFolder: { b: 'beta', b2: 'beta', b3, p: 'base' }, dependencies: { beta: ['otro'], otro: ['beta'], base: [] } });
+  const joined = measure(facts, grouped('beta'));
+  const split = measure(facts, grouped('otro'));
+  const apart = correspond(joined, split);
+  assertBalanced(apart);
+  assert.deepEqual(apart.noLongerMeasured.map((e) => [e.key, e.why]), [['folder-cycle|b|b2 → b3', 'other-group']]);
+  assert.deepEqual(apart.byOldKey['folder-cycle|b|b2'].to, { 'folder-cycle|b|b2': 1 });
+  const together = correspond(split, joined).newlyMeasured.filter((e) => e.key.startsWith('folder-cycle'));
+  assert.deepEqual(together.map((e) => [e.key, e.why]), [['folder-cycle|b|b2 → b3', 'other-group']]);
+});
+
+test('una capa que deja de permitir una carpeta la empieza a medir, con el motivo allowed', (t) => {
+  const facts = factsOf(t, { 'q/x.ts': "import { U } from '../p/u';", 'p/u.ts': '' });
+  const layered = (q) => exampleModel({ groupOfFolder: { p: 'base', q: 'base' }, platformDependencies: { p: [], q } });
+  const result = correspond(measure(facts, layered(['p'])), measure(facts, layered([])));
+  assertBalanced(result);
+  assert.deepEqual(result.newlyMeasured.map((e) => [e.key, e.why]), [['platform-layer|q|p', 'allowed']]);
+});
+
 test('folder-private-import pasa a private-import cuando las carpetas dejan de compartir grupo', (t) => {
   const facts = factsOf(t, FILES);
   const strict = exampleModel({ folderBoundaries: { b: { strict: true, notImportedBy: [] } } });

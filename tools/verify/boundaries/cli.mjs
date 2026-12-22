@@ -8,14 +8,14 @@ import { EXTRACTOR, extractFacts } from './extract.mjs';
 import { configProblems, modelFromConfig } from './model.mjs';
 import { citesAdr, compare, countByKey, countByRule, planUpdate, sum } from './ratchet.mjs';
 import { canonical, correspond } from './rekey.mjs';
-import { reportLines } from './report.mjs';
+import { locate, reportLines } from './report.mjs';
 import { analyze, keyOf } from './rules.mjs';
 import { listSourceFiles, readSources, topLevelFolders, treeFingerprint } from './source.mjs';
 
 export const GENERATED_FROM = 'tools/verify/module-boundaries.mjs';
 
 /** Formato de las instantáneas de `--json`. */
-export const SNAPSHOT_FORMAT = 'virtex.boundaries.snapshot/2';
+export const SNAPSHOT_FORMAT = 'virtex.boundaries.snapshot/3';
 
 /** Carpeta de las correspondencias publicadas, junto al baseline. */
 export const REKEYS_DIR = 'module-boundaries.rekeys';
@@ -255,7 +255,7 @@ export function run({
     for (const r of [...regressions].sort((a, b) => b.now - b.before - (a.now - a.before))) {
       const [rule, from, to] = r.key.split('|');
       err(`   ${rule}: ${from} -> ${to}   ${r.before} → ${r.now}  (+${r.now - r.before})`);
-      for (const v of violations.filter((x) => keyOf(x) === r.key).slice(0, 6)) err(`       ${v.file}:${v.line}  ${v.spec}`);
+      for (const v of violations.filter((x) => keyOf(x) === r.key).slice(0, 6)) locate(v).forEach((line) => err(`       ${line}`));
     }
     err(
       `\n  La frontera está declarada en tools/verify/module-boundaries.config.mjs.\n` +

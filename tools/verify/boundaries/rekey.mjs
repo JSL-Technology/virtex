@@ -75,6 +75,11 @@ export function whyNot(model, v) {
   const m = compile(model);
   const rule = ruleOf(v.rule);
   if (rule === RULES.MODULE_CYCLE) return 'regrouped';
+  // Un par se mide siempre; un ciclo más largo, si todas sus carpetas son del mismo grupo.
+  if (rule === RULES.FOLDER_CYCLE) {
+    const groups = new Set(v.edges.map((edge) => m.groupOf(edge.from)));
+    return v.edges.length > 2 && groups.size > 1 ? 'other-group' : null;
+  }
   if (rule === RULES.FORWARD_REF) return m.groupOf(v.fromFolder) ? null : 'unmapped';
   const edge = { fromFolder: v.fromFolder, toFolder: v.toFolder, target: v.target, fromSpec: isSpecFile(v.file) };
   if (rule !== RULES.PRIVATE_IMPORT && rule !== RULES.FOLDER_PRIVATE_IMPORT) return EDGE_RULES[rule](m, edge);

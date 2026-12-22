@@ -42,6 +42,8 @@ export function exampleConfig(overrides = {}) {
     PUBLIC_SURFACE,
     TESTING_SURFACE,
     FOLDER_BOUNDARIES: {},
+    PLATFORM_CONTEXT: 'base',
+    PLATFORM_DEPENDENCIES: { p: [] },
     ...overrides,
   };
 }
@@ -60,6 +62,7 @@ export function exampleModel(overrides = {}) {
     publicSurface: PUBLIC_SURFACE.map((re) => re.source),
     testingSurface: TESTING_SURFACE.map((re) => re.source),
     folderBoundaries: {},
+    platformDependencies: { p: [] },
     ...overrides,
   };
 }

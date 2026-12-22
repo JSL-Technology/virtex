@@ -47,6 +47,13 @@ test('falla cuando una clave sube, y nombra el par y el archivo', (t) => {
   assert.match(r.err, /a\/x\.ts:1 {2}\.\.\/b\/services\/s/);
 });
 
+test('un ciclo nuevo se enseña por sus tramos: el del import que lo cierra es uno de ellos', (t) => {
+  const files = { ...FILES, 'a/a.module.ts': "import { BModule } from '../b/b.module';", 'b/b.module.ts': "import { AModule } from '../a/a.module';" };
+  const r = exec(t, { files, baseline: { counts: { [KEY]: 1, 'forbidden-dependency|beta|alpha': 1, 'module-cycle|alpha|beta': 1 } } });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /folder-cycle: a -> b {3}0 → 1 {2}\(\+1\)\n +a → b: 2 imports, el primero en a\/a\.module\.ts:1\n +b → a: un import, en b\/b\.module\.ts:1/);
+});
+
 test('una configuración que no describe el árbol falla sin medir, comparar ni escribir', (t) => {
   const baseline = { counts: { [KEY]: 9 } };
   const snapshot = join(tree(t, {}), 'snapshot.json');

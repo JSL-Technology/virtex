@@ -169,7 +169,13 @@ actualizado:
 
 ## Estado en el código
 
-- **Pendiente:** los tres pasos de §6.
+- **Paso 1, hecho.** `folder-cycle` y `platform-layer`:
+  - la línea base pasa de 1.881 a 1.983, y las claves que suben son solo de las dos reglas: 90 ciclos, 9
+    violaciones de capa y 3 en pruebas;
+  - de cada ciclo, el informe dice cuántos imports tiene cada tramo y dónde está el primero;
+  - una prueba exige que la tabla de capas de [03 §3](../03-dominios-y-contextos.md) sea la de la
+    configuración.
+- **Pendiente:** los pasos 2 y 3 de §6.
 
 ## Cómo se verifica
 

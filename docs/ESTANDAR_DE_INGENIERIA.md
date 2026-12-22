@@ -68,6 +68,8 @@ guarda de producción de ningún tipo.
 |---|---|
 | Un módulo no importa lo privado de otro: se habla por contrato, en `contracts/`. | `verify:boundaries` (trinquete) |
 | `markets/` no depende de ningún módulo de negocio. | `verify:boundaries` |
+| Dos carpetas no se importan en círculo, ni directamente ni a través de otras de su contexto. | `verify:boundaries` (trinquete) |
+| Las carpetas de la plataforma tienen capas: una no importa otra de una capa superior. | `verify:boundaries` (trinquete) |
 | Un módulo no registra entidades ajenas ni abre transacciones sobre tablas de otro. | `verify:boundaries` |
 | La dependencia se invierte con un **registro**: el emisor registra, el receptor lee (`LedgerPostingRegistry`, `FiscalRegimeRegistry`, `TaxIdRegistryRegistry`, `DataTransferRegistry`…). | `verify:boundaries`, `verify:boot` |
 | El grafo de módulos resuelve: cada proveedor se inyecta de verdad, no solo compila. | `verify:boot` |

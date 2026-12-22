@@ -7,6 +7,7 @@
  * analizador emite las violaciones; el mismo predicado, aplicado con otro modelo, explica por qué una
  * instancia aparece o desaparece al cambiar de modelo.
  */
+import { longCyclesOf, pairsOf } from './graph.mjs';
 import { folderOf } from './source.mjs';
 
 /**
@@ -34,6 +35,14 @@ export const RULES = {
   FOLDER_PRIVATE_IMPORT: 'folder-private-import',
   /** Import, por cualquier ruta, desde una carpeta que `folderBoundaries[x].notImportedBy` excluye. */
   FOLDER_FORBIDDEN_DEPENDENCY: 'folder-forbidden-dependency',
+  /**
+   * Un ciclo entre carpetas: todo par A ↔ B y, dentro de un grupo, todo ciclo de tres o más (ADR-0045 §1).
+   * Entre grupos no hace falta: el DAG no tiene ciclos, así que uno que los cruce contiene una arista que
+   * `forbidden-dependency` ya cuenta.
+   */
+  FOLDER_CYCLE: 'folder-cycle',
+  /** Una carpeta de la plataforma que importa otra que su capa no permite (ADR-0045 §2). */
+  PLATFORM_LAYER: 'platform-layer',
 };
 
 export const isSpecFile = (file) => file.endsWith('.spec.ts');
@@ -54,6 +63,7 @@ export function compile(model) {
     groupOf: (folder) => own(model.groupOfFolder, folder),
     allows: (from, to) => (own(model.dependencies, from) ?? []).includes(to),
     boundary: (folder) => own(model.folderBoundaries, folder),
+    layerOf: (folder) => own(model.platformDependencies, folder),
     isBuildingBlock: (folder, target) => blocks.has(folder) && !model.buildingBlocks.except.some((path) => isInside(path, target)),
     isPublic: (target) => publicSurface.some((re) => re.test(target)),
     isPublicToTests: (target) => testingSurface.some((re) => re.test(target)),
@@ -103,6 +113,12 @@ export const EDGE_RULES = {
   [RULES.FOREIGN_ENTITY_REGISTRATION]: staysInside,
   [RULES.CROSS_MODULE_TRANSACTION]: (m, edge) =>
     staysInside(m, edge) ?? (m.isBuildingBlock(edge.toFolder, edge.target) ? 'building-block' : null),
+  [RULES.PLATFORM_LAYER]: (m, edge) => {
+    const allowed = m.layerOf(edge.fromFolder);
+    if (!allowed || !m.layerOf(edge.toFolder)) return 'outside-platform';
+    if (edge.toFolder === edge.fromFolder) return 'same-folder';
+    return allowed.includes(edge.toFolder) ? 'allowed' : null;
+  },
 };
 
 /** Las que se aplican a cada import. Cuentan las pruebas en su clave `:spec`; las demás, solo producción. */
@@ -111,13 +127,38 @@ const ON_IMPORTS = [
   RULES.FOLDER_PRIVATE_IMPORT,
   RULES.FORBIDDEN_DEPENDENCY,
   RULES.PRIVATE_IMPORT,
+  RULES.PLATFORM_LAYER,
 ];
 
 /** Las reglas de carpeta usan el par de carpetas; las de grupo, el par de grupos. */
-const FOLDER_PAIR = new Set([RULES.FOLDER_FORBIDDEN_DEPENDENCY, RULES.FOLDER_PRIVATE_IMPORT]);
+const FOLDER_PAIR = new Set([RULES.FOLDER_FORBIDDEN_DEPENDENCY, RULES.FOLDER_PRIVATE_IMPORT, RULES.PLATFORM_LAYER]);
 
 /** Identidad de una instancia: no depende del modelo, así que sirve para comparar dos modelos. */
 const instanceId = (rule, file, line, spec) => `${rule}|${file}|${line}|${spec}`;
+
+/**
+ * Los imports de producción como grafo entre los nodos que da `nodeOf(carpeta)`. Cada arista lleva cuántos
+ * imports la forman y dónde está el primero. Una prueba no se despliega, así que no puede impedir que dos
+ * nodos se separen: sus imports no forman ciclos.
+ */
+function importGraph(facts, nodeOf) {
+  const graph = new Map();
+  for (const { file, line, target } of facts.imports) {
+    if (target == null || isSpecFile(file)) continue;
+    const from = nodeOf(folderOf(file, facts.folders));
+    const to = nodeOf(folderOf(target, facts.folders));
+    if (!from || !to || from === to) continue;
+    if (!graph.has(from)) graph.set(from, new Map());
+    const edges = graph.get(from);
+    if (!edges.has(to)) edges.set(to, { imports: 0, file, line });
+    edges.get(to).imports += 1;
+  }
+  return graph;
+}
+
+/** El mismo grafo, solo con las aristas entre nodos del mismo grupo. */
+const insideGroups = (graph, groupOf) =>
+  new Map([...graph].map(([from, edges]) => [from, new Map([...edges].filter(([to]) => groupOf(to) === groupOf(from)))]));
 
 /**
  * Todas las violaciones del árbol con un modelo. Cada una lleva:
@@ -126,13 +167,15 @@ const instanceId = (rule, file, line, spec) => `${rule}|${file}|${line}|${spec}`
  * - `rule`, con el sufijo `:spec` cuando aplica, y `from`/`to`, el par de la clave del baseline;
  * - `fromFolder`, `toFolder` y `target`, la arista tal como está en el árbol, sea cual sea el grupo
  *   (`null` donde no la hay, como en un ciclo o en la clase de un `forwardRef`);
- * - `file`, `line` y `spec`.
+ * - `file`, `line` y `spec`;
+ * - `edges`, solo en un ciclo: cada tramo, con cuántos imports lo forman y dónde está el primero. Un ciclo se
+ *   rompe por el tramo que se pueda quitar, y eso no lo dice su nombre.
  */
 export function analyze(facts, model) {
   const m = compile(model);
   const violations = [];
-  const push = (rule, { from, to, fromFolder = null, toFolder = null, target = null, file, line, spec }) =>
-    violations.push({ id: instanceId(rule, file, line, spec), rule, from, to, fromFolder, toFolder, target, file, line, spec });
+  const push = (rule, { from, to, fromFolder = null, toFolder = null, target = null, file, line, spec, ...more }) =>
+    violations.push({ id: instanceId(rule, file, line, spec), rule, from, to, fromFolder, toFolder, target, file, line, spec, ...more });
 
   /** Una arista desde `file` hasta `target`, o `null` si el destino está fuera de la aplicación. */
   const edgeTo = (file, target) =>
@@ -155,22 +198,22 @@ export function analyze(facts, model) {
     for (const rule of ON_IMPORTS) check(rule, edge, { file, line, spec });
   }
 
-  // ── Ciclos de dos nodos entre grupos, solo con aristas de producción ──────────────────────────
-  // Una prueba no se despliega, así que no puede impedir que un grupo se extraiga.
-  const edges = new Set();
-  for (const { file, target } of facts.imports) {
-    const edge = isSpecFile(file) ? null : edgeTo(file, target);
-    if (edge && staysInside(m, edge) === null) edges.add(`${m.groupOf(edge.fromFolder)}>${m.groupOf(edge.toFolder)}`);
-  }
-  const cycles = new Set();
-  for (const e of edges) {
-    const [a, b] = e.split('>');
-    if (edges.has(`${b}>${a}`)) cycles.add([a, b].sort().join(' <-> '));
-  }
-  for (const cycle of [...cycles].sort()) {
-    const [a, b] = cycle.split(' <-> ');
-    push(RULES.MODULE_CYCLE, { from: a, to: b, file: '(grafo)', line: 0, spec: cycle });
-  }
+  // ── Ciclos entre grupos y entre carpetas ──────────────────────────────────────────────────────
+  /** Un ciclo no está en un archivo: su identidad es su recorrido. */
+  const pushCycle = (rule, graph, path) => {
+    const [from, ...rest] = path;
+    const spec = path.length === 2 ? path.join(' <-> ') : [...path, from].join(' → ');
+    const edges = path.map((node, i) => {
+      const to = path[(i + 1) % path.length];
+      return { from: node, to, ...graph.get(node).get(to) };
+    });
+    push(rule, { from, to: rest.join(' → '), file: '(grafo)', line: 0, spec, edges });
+  };
+  const groups = importGraph(facts, m.groupOf);
+  for (const path of pairsOf(groups)) pushCycle(RULES.MODULE_CYCLE, groups, path);
+  const folders = importGraph(facts, (folder) => (m.groupOf(folder) ? folder : null));
+  const folderCycles = [...pairsOf(folders), ...longCyclesOf(insideGroups(folders, m.groupOf))];
+  for (const path of folderCycles) pushCycle(RULES.FOLDER_CYCLE, folders, path);
 
   // ── Entidades ajenas registradas ──────────────────────────────────────────────────────────────
   for (const { file, line, className, entityFile } of facts.registrations) {

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * Comprueba la frontera entre contextos declarada en `module-boundaries.config.mjs` (ADR-0039, ADR-0044).
+ * Comprueba la frontera entre contextos y entre carpetas declarada en `module-boundaries.config.mjs`
+ * (ADR-0039, ADR-0044, ADR-0045).
  *
  * ## Qué comprueba
  *
- * Antes de medir, dos cosas. Que la configuración describe el árbol: los dos mapas de carpetas son exactos, el
- * grafo de destino no tiene ciclos y las piezas de construcción existen. Y que todo el código se puede leer: un
- * archivo con un error de sintaxis, o un `forFeature` sin la lista escrita en la llamada, mediría de menos sin
- * avisar. Después, ocho familias de violación.
+ * Antes de medir, dos cosas. Que la configuración describe el árbol: los dos mapas de carpetas son exactos, los
+ * grafos de destino no tienen ciclos y las piezas de construcción existen. Y que todo el código se puede leer:
+ * un archivo con un error de sintaxis, o un `forFeature` sin la lista escrita en la llamada, mediría de menos
+ * sin avisar. Después, diez familias de violación.
  *
  * Seis se miden entre **contextos** (`CONTEXT_OF_FOLDER`):
  *
@@ -24,12 +25,17 @@
  * 6. `forward-ref` — `forwardRef` en un `@Module`. No resuelve el ciclo; lo esconde del compilador
  *    dejándolo intacto en el grafo de despliegue.
  *
- * Y dos, entre **carpetas** (`FOLDER_BOUNDARIES`), aunque sean del mismo contexto:
+ * Y cuatro, entre **carpetas**, aunque sean del mismo contexto:
  *
- * 7. `folder-private-import` — import del interior de una carpeta `strict` desde otra del mismo contexto, o
- *    del interior de otra desde una `strict`.
+ * 7. `folder-private-import` — import del interior de una carpeta `strict` (`FOLDER_BOUNDARIES`) desde otra del
+ *    mismo contexto, o del interior de otra desde una `strict`.
  * 8. `folder-forbidden-dependency` — import, por cualquier ruta, desde una carpeta que
  *    `notImportedBy` excluye: el control-plane no consulta a la celda (ADR-0031 §3).
+ * 9. `folder-cycle` — A ↔ B entre dos carpetas cualesquiera y, dentro de un contexto, también los ciclos de
+ *    tres o más. Romper un par puede dejar uno más largo, y sin contarlo parecería resuelto. Cada ciclo es
+ *    una clave con su recorrido, y el detalle dice cuántos imports tiene cada tramo: por ahí se corta.
+ * 10. `platform-layer` — una carpeta de la plataforma que importa otra que su capa no permite
+ *    (`PLATFORM_DEPENDENCIES`).
  *
  * ## Cómo falla (el trinquete)
  *
@@ -46,8 +52,9 @@
  * las claves que subieron quedan en `history`, dentro del propio baseline: una excepción a un
  * trinquete sin rastro escrito es la forma más barata de que el trinquete deje de existir.
  *
- * `--report` añade el detalle: cuántas salen de cada contexto y carpeta y cuántas entran, y cada regla por
- * par de contextos y de carpetas, con archivo y línea. Es el modo para trabajar sobre un frente concreto.
+ * `--report` añade el detalle: cuántas salen de cada contexto y carpeta, cuántas entran y cuántos ciclos pasan
+ * por ellos, y cada regla por par de contextos y de carpetas, con archivo y línea. Es el modo para trabajar
+ * sobre un frente concreto.
  *
  * ## Por qué los `.spec.ts` se cuentan aparte
  *
@@ -74,6 +81,7 @@
  * - `transactions.mjs`: qué argumento entrega la transacción del llamador;
  * - `extract.mjs`: los hechos de cada archivo (imports, entidades, `forFeature`, transacciones
  *   entregadas, `forwardRef`), sin interpretar la frontera;
+ * - `graph.mjs`: los ciclos de un grafo, sea de contextos, de carpetas o de capas;
  * - `model.mjs`: la configuración convertida en un modelo de datos, y lo que se rechaza de ella;
  * - `rules.mjs`: las reglas, que interpretan los hechos con el modelo;
  * - `ratchet.mjs`: el baseline, clave por clave, y su historial;
@@ -83,7 +91,7 @@
  *
  * ## Cambiar de medida sin cambiar el código (ADR-0044 §4)
  *
- * Si cambia el modelo (contextos, DAG, superficie pública) o el lector, las claves del baseline cambian
+ * Si cambia el modelo (contextos, DAG, capas, superficie pública) o el lector, las claves del baseline cambian
  * sin que nadie haya tocado la aplicación. Ese cambio no se escribe con `--force`: se explica.
  *
  * 1. Con el código de antes, `--json <instantánea>` guarda la medición: la huella del árbol, el lector,

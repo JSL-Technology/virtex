@@ -214,8 +214,9 @@ carpeta.
     por contexto y carpeta, y la línea base reclaveada de 1.245 a 1.748 entradas con su correspondencia
     ([ADR-0044](0044-medicion-del-verificador-de-fronteras.md) §4). Una prueba exige que la tabla de
     [03 §1](../03-dominios-y-contextos.md) sea la de la configuración.
-- **Pendiente:** pasos 4 a 6 de §6. El paso 4, con las reglas como las define
-  [ADR-0045](0045-ciclos-sql-ajeno-capas-y-tamano.md).
+  - Del paso 4 de §6, `folder-cycle` y `platform-layer`, como las define
+    [ADR-0045](0045-ciclos-sql-ajeno-capas-y-tamano.md).
+- **Pendiente:** del paso 4 de §6, `foreign-table-sql` y `oversized-file`; y los pasos 5 y 6.
 
 ## Cómo se verifica
 

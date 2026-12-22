@@ -122,17 +122,99 @@ test('fronteras de carpeta: strict exige superficie pública y notImportedBy pro
   assert.deepEqual(keysOf(byFile['a/other-group.ts']), ['private-import|alpha|beta']);
 });
 
+/** Un árbol en el que cada `x>y` es un import de la carpeta `x` al módulo de `y`. */
+const importing = (...edges) =>
+  Object.fromEntries(
+    edges.map((edge, i) => {
+      const [from, to] = edge.split('>');
+      return [`${from}/x${i}.ts`, `import { M } from '../${to}/${to}.module';`];
+    }),
+  );
+/** Un modelo con las carpetas de un solo grupo, `todo`, y las de `otro`. */
+const together = (folders, others = []) =>
+  exampleModel({
+    groupOfFolder: Object.fromEntries([...folders.map((f) => [f, 'todo']), ...others.map((f) => [f, 'otro'])]),
+    dependencies: { todo: ['otro'], otro: [] },
+  });
+/** Las carpetas de `importing` existen aunque ninguna importe a la última. */
+const ends = (...folders) => Object.fromEntries(folders.map((f) => [`${f}/${f}.module.ts`, '']));
+
 test('un ciclo entre grupos se cuenta una vez, y una arista de prueba no lo forma', (t) => {
   const cyclic = violationsOf(t, {
     'a/x.ts': "import { BModule } from '../b/b.module';",
     'b/y.ts': "import { AModule } from '../a/a.module';",
   });
-  assert.deepEqual(keysOf(cyclic), ['forbidden-dependency|beta|alpha', 'module-cycle|alpha|beta']);
+  assert.deepEqual(keysOf(cyclic), ['folder-cycle|a|b', 'forbidden-dependency|beta|alpha', 'module-cycle|alpha|beta']);
   const onlyInTests = violationsOf(t, {
     'a/x.ts': "import { BModule } from '../b/b.module';",
     'b/y.spec.ts': "import { AModule } from '../a/a.module';",
   });
   assert.deepEqual(keysOf(onlyInTests), ['forbidden-dependency:spec|beta|alpha']);
+});
+
+test('dos grupos se atan aunque ninguna pareja de carpetas lo haga', (t) => {
+  // a → b y b2 → a: `alpha` y `beta` no se pueden separar, y no hay ningún ciclo de carpetas.
+  const found = violationsOf(t, { ...importing('a>b', 'b2>a'), ...ends('a', 'b') });
+  assert.deepEqual(keysOf(found), ['forbidden-dependency|beta|alpha', 'module-cycle|alpha|beta']);
+});
+
+test('un par de carpetas es un ciclo aunque compartan grupo, y no hace falta que lo compartan', (t) => {
+  assert.deepEqual(keysOf(violationsOf(t, importing('b>b2', 'b2>b'))), ['folder-cycle|b|b2']);
+  const between = violationsOf(t, importing('a>b', 'b>a')).filter((v) => v.rule === RULES.FOLDER_CYCLE);
+  assert.deepEqual(keysOf(between), ['folder-cycle|a|b']);
+});
+
+test('un ciclo de tres o más carpetas se cuenta dentro de un grupo, con su recorrido en la clave', (t) => {
+  const model = together(['m', 'n', 'o', 'q']);
+  const tree = importing('o>m', 'm>n', 'n>o', 'n>q', 'q>m');
+  assert.deepEqual(keysOf(violationsOf(t, tree, model)), ['folder-cycle|m|n → o', 'folder-cycle|m|n → q']);
+});
+
+test('entre grupos, un ciclo largo no se cuenta: su arista prohibida ya lo hace', (t) => {
+  // m → n → o → m, con `o` en otro grupo del que `todo` puede depender: o → m es la arista prohibida.
+  const found = violationsOf(t, importing('m>n', 'n>o', 'o>m'), together(['m', 'n'], ['o']));
+  assert.deepEqual(keysOf(found), ['forbidden-dependency|otro|todo', 'module-cycle|otro|todo']);
+});
+
+test('romper un par no esconde el ciclo que lo rodea', (t) => {
+  const model = together(['m', 'n', 'o']);
+  const around = ['m>n', 'n>o', 'o>m'];
+  assert.deepEqual(keysOf(violationsOf(t, importing(...around, 'n>m'), model)), ['folder-cycle|m|n', 'folder-cycle|m|n → o']);
+  assert.deepEqual(keysOf(violationsOf(t, importing(...around), model)), ['folder-cycle|m|n → o']);
+});
+
+test('un ciclo dice cuántos imports tiene cada tramo y dónde está el primero, y las pruebas no cuentan', (t) => {
+  const found = violationsOf(t, {
+    'b/one.ts': "import { M } from '../b2/b2.module';\nimport { N } from '../b2/b2.module';",
+    'b/two.ts': "import { M } from '../b2/b2.module';",
+    'b2/back.ts': "\nimport { M } from '../b/b.module';",
+    'b2/back.spec.ts': "import { M } from '../b/b.module';",
+  });
+  assert.deepEqual(found.map(({ spec, edges }) => ({ spec, edges })), [
+    {
+      spec: 'b <-> b2',
+      edges: [
+        { from: 'b', to: 'b2', imports: 3, file: 'b/one.ts', line: 1 },
+        { from: 'b2', to: 'b', imports: 1, file: 'b2/back.ts', line: 2 },
+      ],
+    },
+  ]);
+  assert.deepEqual(violationsOf(t, { ...importing('b>b2'), 'b2/back.spec.ts': "import { M } from '../b/b.module';" }), []);
+});
+
+test('una carpeta de la plataforma solo importa lo que su capa permite', (t) => {
+  // `p` es la base, `q` se apoya en ella, y `r` en las dos.
+  const model = exampleModel({
+    groupOfFolder: { a: 'alpha', p: 'base', q: 'base', r: 'base' },
+    platformDependencies: { p: [], q: ['p'], r: ['p', 'q'] },
+  });
+  const found = violationsOf(
+    t,
+    { ...importing('r>q', 'r>p', 'q>p', 'a>r', 'p>r'), 'p/x.spec.ts': "import { M } from '../q/q.module';", 'p/y.ts': "import { Y } from './x0';" },
+    model,
+  );
+  const layers = found.filter((v) => v.rule.startsWith(RULES.PLATFORM_LAYER));
+  assert.deepEqual(keysOf(layers), ['platform-layer:spec|p|q', 'platform-layer|p|r']);
 });
 
 test('registrar una entidad de otro grupo es foreign-entity-registration; en una prueba no cuenta', (t) => {
@@ -185,7 +267,7 @@ test('un forwardRef en un módulo se cuenta por la clase a la que apunta', (t) =
 });
 
 test('cada predicado dice por qué una arista no lo viola', () => {
-  const m = compile(exampleModel({ folderBoundaries: { b: { strict: true, notImportedBy: [] } } }));
+  const m = compile(exampleModel({ folderBoundaries: { b: { strict: true, notImportedBy: [] } }, platformDependencies: { p: [], q: ['p'] } }));
   const edge = (fromFolder, toFolder, target) => ({ fromFolder, toFolder, target });
   assert.equal(EDGE_RULES[RULES.FORBIDDEN_DEPENDENCY](m, edge('b', 'b2', 'b2/x')), 'same-group');
   assert.equal(EDGE_RULES[RULES.FORBIDDEN_DEPENDENCY](m, edge('a', 'b', 'b/x')), 'allowed');
@@ -199,6 +281,11 @@ test('cada predicado dice por qué una arista no lo viola', () => {
   assert.equal(EDGE_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('a', 'b', 'b/x')), 'other-group');
   assert.equal(EDGE_RULES[RULES.FOLDER_PRIVATE_IMPORT](m, edge('b', 'b', 'b/x')), 'same-folder');
   assert.equal(EDGE_RULES[RULES.FOLDER_FORBIDDEN_DEPENDENCY](m, edge('b2', 'b', 'b/x')), 'not-excluded');
+  assert.equal(EDGE_RULES[RULES.PLATFORM_LAYER](m, edge('q', 'p', 'p/x')), 'allowed');
+  assert.equal(EDGE_RULES[RULES.PLATFORM_LAYER](m, edge('p', 'q', 'q/x')), null);
+  assert.equal(EDGE_RULES[RULES.PLATFORM_LAYER](m, edge('p', 'p', 'p/x')), 'same-folder');
+  assert.equal(EDGE_RULES[RULES.PLATFORM_LAYER](m, edge('a', 'p', 'p/x')), 'outside-platform');
+  assert.equal(EDGE_RULES[RULES.PLATFORM_LAYER](m, edge('p', 'a', 'a/x')), 'outside-platform');
 });
 
 test('la identidad de una instancia no depende del modelo', (t) => {

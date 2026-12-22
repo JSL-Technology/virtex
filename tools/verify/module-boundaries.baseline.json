@@ -1,16 +1,19 @@
 {
   "generatedFrom": "tools/verify/module-boundaries.mjs",
-  "total": 1881,
+  "total": 1983,
   "byRule": {
     "private-import": 720,
     "forbidden-dependency": 208,
     "private-import:spec": 449,
     "forbidden-dependency:spec": 103,
+    "platform-layer:spec": 3,
+    "platform-layer": 9,
     "folder-forbidden-dependency": 26,
     "folder-forbidden-dependency:spec": 9,
     "folder-private-import:spec": 3,
     "folder-private-import": 2,
     "module-cycle": 11,
+    "folder-cycle": 90,
     "foreign-entity-registration": 39,
     "cross-module-transaction": 282,
     "forward-ref": 29
@@ -55,6 +58,96 @@
     "cross-module-transaction|ventas|ledger": 14,
     "cross-module-transaction|ventas|monetizacion": 2,
     "cross-module-transaction|ventas|plataforma": 4,
+    "folder-cycle|accounting|audit": 1,
+    "folder-cycle|accounting|chart-of-accounts": 1,
+    "folder-cycle|accounting|chart-of-accounts → journal-entries": 1,
+    "folder-cycle|accounting|chart-of-accounts → journal-entries → financial-reporting": 1,
+    "folder-cycle|accounting|fixed-assets": 1,
+    "folder-cycle|accounting|journal-entries": 1,
+    "folder-cycle|accounting|journal-entries → chart-of-accounts": 1,
+    "folder-cycle|accounting|journal-entries → dimensions → chart-of-accounts": 1,
+    "folder-cycle|accounting|journal-entries → financial-reporting": 1,
+    "folder-cycle|accounting|journal-entries → financial-reporting → chart-of-accounts": 1,
+    "folder-cycle|accounting|organizations": 1,
+    "folder-cycle|audit|auth": 1,
+    "folder-cycle|audit|journal-entries": 1,
+    "folder-cycle|audit|users": 1,
+    "folder-cycle|audit|workflows": 1,
+    "folder-cycle|auth|i18n": 1,
+    "folder-cycle|auth|organizations": 1,
+    "folder-cycle|auth|organizations → roles": 1,
+    "folder-cycle|auth|organizations → roles → users": 1,
+    "folder-cycle|auth|organizations → users": 1,
+    "folder-cycle|auth|organizations → users → roles": 1,
+    "folder-cycle|auth|payment": 1,
+    "folder-cycle|auth|roles": 1,
+    "folder-cycle|auth|roles → organizations": 1,
+    "folder-cycle|auth|roles → organizations → users": 1,
+    "folder-cycle|auth|roles → users": 1,
+    "folder-cycle|auth|roles → users → organizations": 1,
+    "folder-cycle|auth|saas": 1,
+    "folder-cycle|auth|users": 1,
+    "folder-cycle|auth|users → organizations": 1,
+    "folder-cycle|auth|users → organizations → roles": 1,
+    "folder-cycle|auth|users → roles": 1,
+    "folder-cycle|auth|users → roles → organizations": 1,
+    "folder-cycle|chart-of-accounts|journal-entries": 1,
+    "folder-cycle|chart-of-accounts|journal-entries → dimensions": 1,
+    "folder-cycle|chart-of-accounts|journal-entries → financial-reporting": 1,
+    "folder-cycle|chart-of-accounts|localization": 1,
+    "folder-cycle|chart-of-accounts|organizations": 1,
+    "folder-cycle|common|config → shared": 1,
+    "folder-cycle|common|config → shared → contracts": 1,
+    "folder-cycle|common|config → shared → contracts → markets": 1,
+    "folder-cycle|common|config → shared → markets": 1,
+    "folder-cycle|common|currencies": 1,
+    "folder-cycle|common|currencies → config → shared": 1,
+    "folder-cycle|common|currencies → config → shared → contracts": 1,
+    "folder-cycle|common|currencies → config → shared → contracts → markets": 1,
+    "folder-cycle|common|currencies → config → shared → markets": 1,
+    "folder-cycle|common|currencies → contracts": 1,
+    "folder-cycle|common|currencies → contracts → markets": 1,
+    "folder-cycle|common|currencies → markets": 1,
+    "folder-cycle|common|currencies → security → shared": 1,
+    "folder-cycle|common|currencies → security → shared → contracts": 1,
+    "folder-cycle|common|currencies → security → shared → contracts → markets": 1,
+    "folder-cycle|common|currencies → security → shared → markets": 1,
+    "folder-cycle|common|currencies → shared": 1,
+    "folder-cycle|common|currencies → shared → contracts": 1,
+    "folder-cycle|common|currencies → shared → contracts → markets": 1,
+    "folder-cycle|common|currencies → shared → markets": 1,
+    "folder-cycle|common|markets": 1,
+    "folder-cycle|common|security → shared": 1,
+    "folder-cycle|common|security → shared → contracts": 1,
+    "folder-cycle|common|security → shared → contracts → markets": 1,
+    "folder-cycle|common|security → shared → markets": 1,
+    "folder-cycle|common|shared": 1,
+    "folder-cycle|common|shared → contracts": 1,
+    "folder-cycle|common|shared → contracts → markets": 1,
+    "folder-cycle|common|shared → markets": 1,
+    "folder-cycle|compliance|invoices": 1,
+    "folder-cycle|config|roles": 1,
+    "folder-cycle|config|shared": 1,
+    "folder-cycle|control-plane|organizations": 1,
+    "folder-cycle|control-plane|saas": 1,
+    "folder-cycle|customers|invoices": 1,
+    "folder-cycle|einvoicing|invoices": 1,
+    "folder-cycle|einvoicing|localization": 1,
+    "folder-cycle|einvoicing|pos": 1,
+    "folder-cycle|inventory|supply-chain": 1,
+    "folder-cycle|invoices|localization": 1,
+    "folder-cycle|localization|organizations": 1,
+    "folder-cycle|localization|taxes": 1,
+    "folder-cycle|mail|users": 1,
+    "folder-cycle|organizations|roles": 1,
+    "folder-cycle|organizations|roles → users": 1,
+    "folder-cycle|organizations|saas": 1,
+    "folder-cycle|organizations|shared": 1,
+    "folder-cycle|organizations|users": 1,
+    "folder-cycle|organizations|users → roles": 1,
+    "folder-cycle|roles|users": 1,
+    "folder-cycle|saas|users": 1,
+    "folder-cycle|security|shared": 1,
     "folder-forbidden-dependency:spec|control-plane|saas": 4,
     "folder-forbidden-dependency:spec|payment|saas": 5,
     "folder-forbidden-dependency|control-plane|saas": 8,
@@ -161,6 +254,16 @@
     "module-cycle|identidad|monetizacion": 1,
     "module-cycle|identidad|plataforma": 1,
     "module-cycle|ledger|plataforma": 1,
+    "platform-layer:spec|audit|currencies": 2,
+    "platform-layer:spec|security|shared": 1,
+    "platform-layer|common|currencies": 1,
+    "platform-layer|common|markets": 1,
+    "platform-layer|common|security": 1,
+    "platform-layer|common|shared": 2,
+    "platform-layer|config|shared": 1,
+    "platform-layer|contracts|markets": 1,
+    "platform-layer|security|shared": 1,
+    "platform-layer|shared|markets": 1,
     "private-import:spec|activos-fijos|identidad": 2,
     "private-import:spec|activos-fijos|ledger": 87,
     "private-import:spec|activos-fijos|plataforma": 2,
@@ -501,6 +604,516 @@
         "newlyMeasured": 141,
         "noLongerMeasured": 8
       }
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "ADR-0045 §1 y §2: primera medición de folder-cycle y platform-layer",
+      "total": {
+        "before": 1881,
+        "now": 1983
+      },
+      "raised": [
+        {
+          "key": "folder-cycle|accounting|audit",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|chart-of-accounts → journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|chart-of-accounts → journal-entries → financial-reporting",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|fixed-assets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|journal-entries → chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|journal-entries → dimensions → chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|journal-entries → financial-reporting",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|journal-entries → financial-reporting → chart-of-accounts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|accounting|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|audit|auth",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|audit|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|audit|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|audit|workflows",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|i18n",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|organizations → roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|organizations → roles → users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|organizations → users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|organizations → users → roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|payment",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|roles → organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|roles → organizations → users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|roles → users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|roles → users → organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|saas",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|users → organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|users → organizations → roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|users → roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|auth|users → roles → organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|chart-of-accounts|journal-entries",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|chart-of-accounts|journal-entries → dimensions",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|chart-of-accounts|journal-entries → financial-reporting",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|chart-of-accounts|localization",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|chart-of-accounts|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|config → shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|config → shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|config → shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|config → shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → config → shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → config → shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → config → shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → config → shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → security → shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → security → shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → security → shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → security → shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|currencies → shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|security → shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|security → shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|security → shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|security → shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|shared → contracts",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|shared → contracts → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|common|shared → markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|compliance|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|config|roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|config|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|control-plane|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|control-plane|saas",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|customers|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|einvoicing|invoices",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|einvoicing|localization",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|einvoicing|pos",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|inventory|supply-chain",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|invoices|localization",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|localization|organizations",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|localization|taxes",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|mail|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|roles → users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|saas",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|organizations|users → roles",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|roles|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|saas|users",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "folder-cycle|security|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer:spec|audit|currencies",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "platform-layer:spec|security|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|common|currencies",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|common|markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|common|security",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|common|shared",
+          "before": 0,
+          "now": 2
+        },
+        {
+          "key": "platform-layer|config|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|contracts|markets",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|security|shared",
+          "before": 0,
+          "now": 1
+        },
+        {
+          "key": "platform-layer|shared|markets",
+          "before": 0,
+          "now": 1
+        }
+      ]
     }
   ]
 }

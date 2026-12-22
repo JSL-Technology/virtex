@@ -5,9 +5,10 @@
  * instantánea (`--json`) guarda el modelo con el que se tomó, y dos mediciones del mismo árbol con
  * modelos distintos se pueden comparar y explicar instancia por instancia.
  */
+import { closingCyclesOf, graphOfTable } from './graph.mjs';
 
 /** Versión de la forma del modelo. Sube si cambia el significado de un campo. */
-export const MODEL_FORMAT = 2;
+export const MODEL_FORMAT = 3;
 
 /**
  * - `groupOfFolder`: carpeta → grupo. Las reglas de grupo comparan grupos: hoy, contextos (ADR-0039 §1).
@@ -17,6 +18,7 @@ export const MODEL_FORMAT = 2;
  * - `publicSurface`: fuentes de las expresiones de lo que una carpeta publica para todos.
  * - `testingSurface`: fuentes de las expresiones de lo que publica solo para las pruebas.
  * - `folderBoundaries`: fronteras entre carpetas (`strict`, `notImportedBy`).
+ * - `platformDependencies`: carpeta de la plataforma → las de la plataforma de las que puede depender.
  */
 export function modelFromConfig(config) {
   return {
@@ -31,6 +33,7 @@ export function modelFromConfig(config) {
     publicSurface: config.PUBLIC_SURFACE.map((re) => re.source),
     testingSurface: config.TESTING_SURFACE.map((re) => re.source),
     folderBoundaries: structuredClone(config.FOLDER_BOUNDARIES),
+    platformDependencies: structuredClone(config.PLATFORM_DEPENDENCIES),
   };
 }
 
@@ -46,7 +49,8 @@ export function configProblems(config, { folders, files }) {
   return [
     ...mapProblems('PRODUCT_MODULE_OF_FOLDER', config.PRODUCT_MODULE_OF_FOLDER, folders),
     ...mapProblems('CONTEXT_OF_FOLDER', config.CONTEXT_OF_FOLDER, folders),
-    ...graphProblems(config.CONTEXT_OF_FOLDER, config.CONTEXT_DEPENDENCIES),
+    ...contextProblems(config.CONTEXT_OF_FOLDER, config.CONTEXT_DEPENDENCIES),
+    ...layerProblems(config.CONTEXT_OF_FOLDER, config.PLATFORM_CONTEXT, config.PLATFORM_DEPENDENCIES),
     ...surfaceProblems(config.BUILDING_BLOCKS, folders, files),
     ...named('FOLDER_BOUNDARIES nombra carpetas que no existen', missing(boundaryFolders(config.FOLDER_BOUNDARIES), folders)),
   ];
@@ -69,34 +73,35 @@ function mapProblems(name, map, folders) {
 }
 
 /** El grafo de destino nombra los contextos del mapa, ni uno más ni uno menos, y no tiene ciclos (ADR-0039 §2). */
-function graphProblems(contextOfFolder, dependencies) {
+function contextProblems(contextOfFolder, dependencies) {
   const used = Object.values(contextOfFolder);
   const declared = Object.keys(dependencies);
-  const unknown = Object.entries(dependencies).flatMap(([from, list]) => missing(list, declared).map((to) => `${from} → ${to}`));
   return [
     ...named('Contextos de CONTEXT_OF_FOLDER sin entrada en CONTEXT_DEPENDENCIES', missing(used, declared)),
     ...named('Contextos de CONTEXT_DEPENDENCIES sin ninguna carpeta', missing(declared, used)),
-    ...named('CONTEXT_DEPENDENCIES nombra contextos que no declara', unknown),
-    ...cyclesOf(dependencies).map((cycle) => `CONTEXT_DEPENDENCIES tiene un ciclo: ${cycle.join(' → ')}`),
+    ...graphProblems('CONTEXT_DEPENDENCIES', 'contextos', dependencies),
   ];
 }
 
-/** Un ciclo por cada arista que cierra uno, como camino: `['a', 'b', 'a']`. */
-export function cyclesOf(dependencies) {
-  const cycles = [];
-  const done = new Set();
-  const path = [];
-  const visit = (node) => {
-    const at = path.indexOf(node);
-    if (at >= 0) cycles.push([...path.slice(at), node]);
-    if (at >= 0 || done.has(node)) return;
-    path.push(node);
-    for (const next of Object.hasOwn(dependencies, node) ? dependencies[node] : []) visit(next);
-    path.pop();
-    done.add(node);
-  };
-  Object.keys(dependencies).forEach(visit);
-  return cycles;
+/** Las capas son de todas las carpetas de la plataforma y de ninguna otra, y no tienen ciclos (ADR-0045 §2). */
+function layerProblems(contextOfFolder, platform, dependencies) {
+  const inPlatform = Object.keys(contextOfFolder).filter((folder) => contextOfFolder[folder] === platform);
+  const declared = Object.keys(dependencies);
+  return [
+    ...named(`Carpetas de ${platform} sin entrada en PLATFORM_DEPENDENCIES`, missing(inPlatform, declared)),
+    ...named(`Entradas de PLATFORM_DEPENDENCIES que no son carpetas de ${platform}`, missing(declared, inPlatform)),
+    ...graphProblems('PLATFORM_DEPENDENCIES', 'carpetas', dependencies),
+  ];
+}
+
+/** Lo que no puede tener ninguna tabla de dependencias de destino: un nombre que no declara o un ciclo. */
+function graphProblems(name, nodes, dependencies) {
+  const declared = Object.keys(dependencies);
+  const unknown = Object.entries(dependencies).flatMap(([from, list]) => missing(list, declared).map((to) => `${from} → ${to}`));
+  return [
+    ...named(`${name} nombra ${nodes} que no declara`, unknown),
+    ...closingCyclesOf(graphOfTable(dependencies)).map((cycle) => `${name} tiene un ciclo: ${cycle.join(' → ')}`),
+  ];
 }
 
 /**
