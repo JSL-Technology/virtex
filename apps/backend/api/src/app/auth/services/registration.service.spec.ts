@@ -69,7 +69,9 @@ describe('RegistrationService', () => {
     create: jest.fn(),
     save: jest.fn(),
     findOne: jest.fn(),
-    update: jest.fn(),
+    findOneBy: jest.fn(),
+    // The signup was pending, and this call is the one that records how it ended.
+    update: jest.fn().mockResolvedValue({ affected: 1 }),
   };
 
   const mockEventEmitter = {
@@ -103,7 +105,7 @@ describe('RegistrationService', () => {
 
   // Signup charges before the account exists, so a materialisation failure has to be compensated.
   const mockPaymentService = {
-      voidOrphanedSubscription: jest.fn().mockResolvedValue(undefined),
+      voidOrphanedSubscription: jest.fn().mockResolvedValue(true),
   };
 
   beforeEach(async () => {
@@ -167,7 +169,7 @@ describe('RegistrationService', () => {
    * longer exists — so they now go through the real signup path.
    */
   describe('completePendingRegistration', () => {
-    const pending = {
+    const pendingRow = {
       id: 'pending-1',
       email: 'test@example.com',
       firstName: 'Test',
@@ -184,6 +186,11 @@ describe('RegistrationService', () => {
       planSlug: 'pro',
       status: 'pending',
     };
+    /** A row of its own for each test: completing the signup changes it, as it changes the database's. */
+    let pending: typeof pendingRow;
+    beforeEach(() => {
+      pending = { ...pendingRow };
+    });
 
     const subscription = {
       customerId: 'cus_1',
@@ -197,6 +204,46 @@ describe('RegistrationService', () => {
       (mockDataSource.transaction as jest.Mock).mockImplementation(
         async (cb: (m: unknown) => unknown) => cb(mockQueryRunner.manager),
       );
+
+    it('holds the signup while it completes it: the webhook and the browser arrive together', async () => {
+      runInTransaction();
+      (mockQueryRunner.manager.findOne as jest.Mock)
+        .mockResolvedValueOnce({ ...pending, status: 'completed', organizationId: 'org-1' })
+        .mockResolvedValueOnce({ id: 'user-1' }) // the person
+        .mockResolvedValueOnce({ id: 'org-1' }); // the organization this signup created
+
+      await expect(service.completePendingRegistration('pending-1', subscription)).resolves.toMatchObject({ id: 'user-1', organizationId: 'org-1' });
+
+      expect(mockQueryRunner.manager.findOne).toHaveBeenNthCalledWith(1, PendingRegistration, {
+        where: { id: 'pending-1' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(mockOrganizationsService.create).not.toHaveBeenCalled();
+    });
+
+    it('creates no account for a signup whose charge was already undone', async () => {
+      runInTransaction();
+      const refunded = { ...pending, status: 'failed', chargeUndoneAt: new Date() };
+      (mockQueryRunner.manager.findOne as jest.Mock).mockResolvedValueOnce(refunded);
+      mockPendingRepo.findOneBy.mockResolvedValueOnce(refunded);
+
+      await expectLocalizedError(service.completePendingRegistration('pending-1', subscription), 'auth.your_plan_could_not_activated_your', { pendingId: 'pending-1' });
+
+      expect(mockOrganizationsService.create).not.toHaveBeenCalled();
+      expect(mockPaymentService.voidOrphanedSubscription).not.toHaveBeenCalled();
+    });
+
+    it('never creates twice the account of a signup, even if its person is no longer found by address', async () => {
+      runInTransaction();
+      const completed = { ...pending, status: 'completed', organizationId: 'org-1' };
+      (mockQueryRunner.manager.findOne as jest.Mock).mockResolvedValueOnce(completed).mockResolvedValueOnce(null);
+      mockPendingRepo.findOneBy.mockResolvedValueOnce(completed);
+
+      await expectLocalizedError(service.completePendingRegistration('pending-1', subscription), 'auth.pending_registration_not_found_has_expired');
+
+      expect(mockOrganizationsService.create).not.toHaveBeenCalled();
+      expect(mockPaymentService.voidOrphanedSubscription).not.toHaveBeenCalled();
+    });
 
     it('refuses a tax id already registered in the same fiscal region', async () => {
       runInTransaction();
@@ -273,7 +320,7 @@ describe('RegistrationService', () => {
         mockOrganizationsService.create.mockResolvedValue({ id: 'new-org', legalName: 'Test Org' });
         (mockQueryRunner.manager.create as jest.Mock).mockImplementation((_e, dto) => dto);
         (mockQueryRunner.manager.save as jest.Mock).mockResolvedValue([]);
-        (mockPendingRepo.findOne as jest.Mock).mockResolvedValue(pending);
+        (mockPendingRepo.findOneBy as jest.Mock).mockResolvedValue({ ...pending, status: 'failed', chargeUndoneAt: null });
       });
 
       it('records the failure against the pending registration', async () => {

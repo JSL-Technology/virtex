@@ -17,6 +17,7 @@ import {
 } from '../payment-gateway.port';
 import { STRIPE_CLIENT } from '../stripe/stripe.provider';
 import { StripeOrphanedSubscriptions } from '../stripe/orphaned-subscriptions';
+import { signupPaidBy } from '../stripe/signup-checkout';
 import { idOf, periodEndOf, subscriptionIdOf } from '../stripe/stripe-objects';
 import { isDevLikeEnvironment } from '../../config/environment';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -24,7 +25,6 @@ import type { Plan } from '../../saas/entities/plan.entity';
 import { SaasService } from '../../saas/saas.service';
 import { SAAS_PLANS, minorUnitFactor } from '../../saas/saas.config';
 import { PlanChangeReason, SubscriptionStanding } from '../../saas/plan-change';
-import { RegistrationPaymentCompletedEvent } from '../events/registration-payment-completed.event';
 import { BadRequestError, ConflictError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import type { BillingPeriod } from '../../saas/enums/billing-period.enum';
 import { knownMarket } from '../../markets';
@@ -506,7 +506,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     return this.getBillingOverview(organizationId);
   }
 
-  voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<void> {
+  voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<boolean> {
     return this.orphanedSubscriptions.void(subscriptionId, reason);
   }
 
@@ -663,6 +663,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       // Stripe does not deliver events in order, and an older payload applied after a newer one
       // would put back a status, a period or a plan the customer has already left.
       const subscription = await this.subscriptionBehind(event);
+      await this.completeSignup(event, subscription);
       const after: AfterCommit = { stale: new Set(), events: [] };
 
       await this.dataSource.transaction(async (manager) => {
@@ -727,6 +728,19 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     }
   }
 
+  /**
+   * Payment-first signup: the auth side creates the account, awaited BEFORE the transaction that claims
+   * the event. Until the signup is settled the event stays unclaimed and Stripe delivers it again; and
+   * what the signup records of a failure, or undoes at Stripe, does not hang on a transaction of ours
+   * that may still roll back. An event already claimed asks for nothing: its signup is settled.
+   */
+  private async completeSignup(event: Stripe.Event, subscription: Stripe.Subscription | null): Promise<void> {
+    const signup = signupPaidBy(event, subscription);
+    if (!signup) return;
+    const claimed: unknown[] = await this.dataSource.query(`SELECT 1 FROM "payment_webhook_events" WHERE "id" = $1`, [event.id]);
+    if (claimed.length === 0) await this.eventEmitter.emitAsync('registration.payment_completed', signup);
+  }
+
   private async onCheckoutCompleted(
     session: Stripe.Checkout.Session,
     subscription: Stripe.Subscription | null,
@@ -743,22 +757,8 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       return;
     }
 
-    // Payment-first signup: no organization exists yet. The auth side materializes the account
-    // from the pending registration, and it is awaited here, before this transaction records the
-    // event: if the account cannot be created the event is not marked processed and Stripe
-    // delivers it again. Idempotent there.
-    if (metadata['pendingRegistrationId']) {
-      await this.eventEmitter.emitAsync(
-        'registration.payment_completed',
-        new RegistrationPaymentCompletedEvent(metadata['pendingRegistrationId'], {
-          customerId,
-          subscriptionId: subscription.id,
-          status: subscription.status,
-          currentPeriodEnd: periodEndOf(subscription),
-        }),
-      );
-      return;
-    }
+    // Payment-first signup: `completeSignup` created the account before this event was claimed.
+    if (metadata['pendingRegistrationId']) return;
 
     const organizationId = metadata['organizationId'];
     const known =

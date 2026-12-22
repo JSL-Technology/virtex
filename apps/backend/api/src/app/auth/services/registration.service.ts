@@ -753,19 +753,14 @@ export class RegistrationService {
    * registration once payment is confirmed, assigns the plan + subscription
    * facts, and marks the pending row completed. Idempotent: if the account was
    * already created (e.g. webhook + redirect race), returns the existing user.
+   *
+   * A signup ends once, as COMPLETED or as FAILED, and neither changes afterwards.
    */
   async completePendingRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
     try {
       return await this.materializePaidRegistration(pendingId, subscription);
     } catch (error) {
-      // The customer has ALREADY been charged at this point. A failure here used to roll the
-      // transaction back and stop: no account, a live subscription that would renew next month,
-      // no record that any of it happened, and a screen telling the customer to "sign in in a
-      // few minutes" to an account that does not exist.
-      //
-      // Recording the failure and undoing the charge is the compensating action. It is done
-      // outside the transaction that just rolled back, and its own failure is contained, because
-      // a compensation that can throw turns one bad outcome into two.
+      // The customer has ALREADY been charged. Outside the transaction that just rolled back.
       await this.compensation.compensate(pendingId, subscription.subscriptionId, error as Error);
       throw error;
     }
@@ -773,13 +768,20 @@ export class RegistrationService {
 
   private async materializePaidRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
     return this.dataSource.transaction(async (manager) => {
-      const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId } });
+      // Locked: the webhook and the browser's confirm call race each other, and both land here. The
+      // second waits for the first and finds what it did. Reading without the lock, both found
+      // nothing, and the one that lost undid the charge of the account the other had created.
+      const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId }, lock: { mode: 'pessimistic_write' } });
       if (!pending) {
         throw new BadRequestError('auth.pending_registration_not_found_has_expired');
       }
+      // The charge has been undone and the customer told. An account created now, because the screen
+      // retried or Stripe delivered again, would be one nobody pays for.
+      if (pending.status === PendingRegistrationStatus.FAILED) {
+        throw new ConflictError('auth.your_plan_could_not_activated_your', { pendingId });
+      }
 
-      // Idempotency: the Stripe webhook and the browser's confirm call race each other, and both
-      // land here. The question is whether THIS signup has already produced its organization —
+      // Idempotency. The question is whether THIS signup has already produced its organization —
       // not whether a user with this email exists anywhere, which is what it used to ask and
       // which now has a legitimate "yes" for every customer registering a second company.
       if (pending.organizationId) {
@@ -787,19 +789,17 @@ export class RegistrationService {
           where: { email: pending.email },
           relations: ['roles'],
         });
-        if (already) {
-          if (pending.status !== PendingRegistrationStatus.COMPLETED) {
-            pending.status = PendingRegistrationStatus.COMPLETED;
-            await manager.save(pending);
-          }
-          // Report the tenant THIS signup created, not the user's home organization: for an
-          // existing identity registering a second company they are different rows.
-          already.organization =
-            (await manager.findOne(Organization, { where: { id: pending.organizationId } })) ??
-            undefined;
-          already.organizationId = pending.organizationId;
-          return already;
+        // They changed their address since. The account exists all the same: never create it twice.
+        if (!already) {
+          throw new BadRequestError('auth.pending_registration_not_found_has_expired');
         }
+        // Report the tenant THIS signup created, not the user's home organization: for an
+        // existing identity registering a second company they are different rows.
+        already.organization =
+          (await manager.findOne(Organization, { where: { id: pending.organizationId } })) ??
+          undefined;
+        already.organizationId = pending.organizationId;
+        return already;
       }
 
       const { user, organization, isNewIdentity } = await this.materializeAccount(

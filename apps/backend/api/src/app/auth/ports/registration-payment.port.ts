@@ -35,5 +35,9 @@ export abstract class RegistrationPaymentPort {
 
   abstract getCheckoutSession(sessionId: string): Promise<CheckoutSessionInfo>;
 
-  abstract voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<void>;
+  /**
+   * Cancel and refund a subscription that bills nobody. Answers whether nothing is left to undo; while
+   * something is, it can be asked again. Never throws, and never touches one that bills one of ours.
+   */
+  abstract voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<boolean>;
 }

@@ -153,7 +153,6 @@ export class PendingRegistration {
   @Column({ name: 'failure_reason', type: 'varchar', length: 500, nullable: true })
   failureReason: string | null;
 
-  /** The Stripe subscription created for a payment whose account could not be materialised. */
   /**
    * The organization this signup produced, once it has produced one.
    *
@@ -179,8 +178,19 @@ export class PendingRegistration {
   @JoinColumn({ name: 'organization_id' })
   organization?: Organization | null;
 
+  /** The Stripe subscription created for a payment whose account could not be materialised. */
   @Column({ name: 'orphaned_subscription_id', type: 'varchar', nullable: true })
   orphanedSubscriptionId: string | null;
+
+  /**
+   * When the charge of a failed signup was undone: its subscription cancelled and its payments refunded.
+   *
+   * Null on a `FAILED` row means the customer's money is still held. Undoing it happens at the provider,
+   * outside any transaction of ours, so the failure is recorded first and this once it is done; a process
+   * that dies in between leaves a row that says what is missing, and the next call does it.
+   */
+  @Column({ name: 'charge_undone_at', type: 'timestamptz', nullable: true })
+  chargeUndoneAt: Date | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

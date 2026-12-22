@@ -139,12 +139,15 @@ describe('StripePaymentAdapter', () => {
       return parentOf[id] ? [parentOf[id]] : [];
     }),
   };
+  const orphanedSubscriptions = { void: jest.fn() };
   const dataSource = {
     transaction: jest.fn(async (cb: (m: unknown) => unknown) => {
       const result = await cb(manager);
       order.push('commit');
       return result;
     }),
+    /** Outside a transaction: whether an earlier delivery claimed the event. */
+    query: jest.fn(async (_sql: string, [id]: [string]) => (claimedEvents.has(id) ? [{ exists: 1 }] : [])),
   };
 
   const subscription = (over: Partial<Stripe.Subscription> & { prices?: string[] } = {}) => {
@@ -172,7 +175,7 @@ describe('StripePaymentAdapter', () => {
       providers: [
         StripePaymentAdapter,
         BillingStateService,
-        { provide: StripeOrphanedSubscriptions, useValue: { void: jest.fn() } },
+        { provide: StripeOrphanedSubscriptions, useValue: orphanedSubscriptions },
         { provide: SubscriptionsService, useValue: subscriptions },
         { provide: STRIPE_CLIENT, useValue: stripe },
         { provide: getRepositoryToken(Organization), useValue: organizationRepository },
@@ -245,6 +248,58 @@ describe('StripePaymentAdapter', () => {
       expect(manager.query.mock.calls[0][0]).toMatch(/INSERT INTO "payment_webhook_events".*ON CONFLICT \("id"\) DO NOTHING/);
       expect(subscriptions.subscriptionBilledBy.mock.invocationCallOrder[0]).toBeGreaterThan(manager.query.mock.invocationCallOrder[0]);
     });
+  });
+
+  describe('a signup paid before its account exists', () => {
+    const signup = (id: string) => ({
+      id,
+      type: 'checkout.session.completed',
+      data: { object: { id: 'cs_1', customer: 'cus_1', subscription: 'sub_1', metadata: { pendingRegistrationId: 'pending-1' } } },
+    });
+
+    beforeEach(() => {
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription());
+      eventEmitter.emitAsync.mockImplementation(async () => void order.push('signup'));
+    });
+
+    it('is completed before the event is claimed, outside any transaction', async () => {
+      await expect(signedEvent(signup('evt_signup') as never)).resolves.toMatchObject({ processed: true });
+
+      expect(eventEmitter.emitAsync).toHaveBeenCalledWith(
+        'registration.payment_completed',
+        expect.objectContaining({ pendingRegistrationId: 'pending-1', subscription: expect.objectContaining({ customerId: 'cus_1', subscriptionId: 'sub_1' }) }),
+      );
+      // What the signup records of a failure must survive whatever this transaction does.
+      expect(order).toEqual(['signup', 'commit']);
+      expect(claimedEvents).toContain('evt_signup');
+      // It names no organization of ours, and that is not a fault to report on this path.
+      expect(subscriptions.recordProviderState).not.toHaveBeenCalled();
+    });
+
+    it('leaves the event unclaimed while the signup is not settled, so Stripe delivers it again', async () => {
+      eventEmitter.emitAsync.mockRejectedValue(new Error('deadlock detected'));
+
+      await expect(signedEvent(signup('evt_retry') as never)).rejects.toThrow('deadlock detected');
+
+      expect(claimedEvents).not.toContain('evt_retry');
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('asks for nothing again once the event is claimed', async () => {
+      claimedEvents.add('evt_signup');
+
+      await expect(signedEvent(signup('evt_signup') as never)).resolves.toMatchObject({ processed: true });
+
+      expect(eventEmitter.emitAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  it('undoes a charge without an account through its own use case, and passes on whether it is done', async () => {
+    orphanedSubscriptions.void.mockResolvedValue(false);
+
+    await expect(adapter.voidOrphanedSubscription('sub_1', 'no such plan')).resolves.toBe(false);
+
+    expect(orphanedSubscriptions.void).toHaveBeenCalledWith('sub_1', 'no such plan');
   });
 
   describe('a plan changed at Stripe reaches the product', () => {

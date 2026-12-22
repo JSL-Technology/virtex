@@ -55,7 +55,7 @@ export class PaymentService extends RegistrationPaymentPort {
   }
 
   /** Cancel and refund a subscription whose account could not be created. See the gateway. */
-  voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<void> {
+  voidOrphanedSubscription(subscriptionId: string, reason: string): Promise<boolean> {
     return this.gateway.voidOrphanedSubscription(subscriptionId, reason);
   }
 

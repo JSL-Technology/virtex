@@ -518,6 +518,41 @@ los ciclos `identidad ↔ contabilidad` e `identidad ↔ configuración`.
 5. Eliminar los `forwardRef` uno a uno; cada uno indica un ciclo que hay que romper con un contrato o con
    un evento.
 
+**El alta pagada, mientras llega la saga.** El alta la terminan a la vez dos llamadas, el webhook de Stripe
+y el navegador que vuelve del pago, y cualquiera puede repetirse. Al preparar la unidad de trabajo (§4.1)
+aparecieron cinco defectos, todos anteriores, que se corrigieron el 2026-12-22 porque tocaban el dinero del
+cliente:
+
+1. La llamada que perdía la carrera cancelaba la suscripción de la cuenta que la otra acababa de crear.
+2. Una entrega de Stripe procesada cuando la fila del alta ya se había purgado hacía lo mismo.
+3. Un alta fallida, con su cobro ya cancelado, podía crear la cuenta en una llamada posterior.
+4. Nest registra el error de un `@OnEvent` y lo descarta. Stripe recibía «procesado» y no volvía a entregar.
+5. La devolución no se pedía nunca. La factura de Stripe perdió `payment_intent` en la versión 2025-03-31
+   de su API y una conversión de tipos lo ocultaba, mientras el correo decía que ya se había solicitado.
+
+Reglas que valen desde entonces y que la saga hereda. `verify:provisioning` las comprueba con la aplicación
+real:
+
+- Un alta termina una sola vez, como `completed` o como `failed`, y lo decide su fila en
+  `pending_registrations`, bloqueada al leerla. Un fallo pasajero de la base no la termina.
+- Está resuelta cuando existe la cuenta o cuando el cobro está cancelado y devuelto (`charge_undone_at`).
+  El evento de Stripe se da por procesado solo entonces, así que su reintento es el de la compensación.
+- Deshacer un cobro se puede repetir y nunca toca una suscripción que factura a una cuenta nuestra.
+- Al proveedor se le llama fuera de toda transacción, y al cliente se le avisa cuando el cobro ya está
+  deshecho, no antes.
+- Los objetos de Stripe se leen con los tipos de su SDK, sin conversiones, también en los dobles de prueba.
+
+Queda para la saga:
+
+- La compensación por el outbox. Hoy la reintenta Stripe al volver a entregar, durante tres días; después la
+  fila queda para un operador, y la tarea horaria la cuenta en sus avisos.
+- Dos altas distintas con el mismo nombre de empresa a la vez chocan en `UQ_organizations_slug`. La que
+  pierde se devuelve en lugar de reintentarse.
+- Una fila `pending` se purga a las 24 horas aunque esté pagada. Si la base falla más tiempo que ese, el
+  cobro se devuelve y no queda a quién avisar.
+- Una fila `failed` con el cobro devuelto no se purga, y guarda datos personales sin fecha de fin. El plazo
+  hay que **verificarlo con abogado local**.
+
 **Criterio de salida.**
 
 - `auth` no depende de `payment`, `saas` ni `control-plane`.
