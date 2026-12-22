@@ -1,8 +1,9 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
-import { errorParamsOf, resolveErrorKey, wordCitedParams } from '@virtex/shared/ui-i18n';
+import { VirtexTranslateStore, errorParamsOf, resolveErrorKey, wordCitedParams } from '@virtex/shared/ui-i18n';
 import {
+  MonoTypeOperatorFunction,
   Observable,
   catchError,
   finalize,
@@ -16,6 +17,7 @@ import {
 import { AuthService } from '../core/auth.service';
 import {
   CatalogueItem,
+  ContingencyDeclaration,
   MyBranches,
   PosApiService,
   PosContext,
@@ -48,6 +50,7 @@ import {
   offlineTicket,
   paperAllowed,
   takeNumber,
+  undeclaredContingency,
 } from '../domain/offline-sale';
 
 /** A ticket set aside while the customer fetches something, to be recalled later. */
@@ -67,7 +70,9 @@ const PARKED_KEY = 'virtex.pos.parked';
  * unused — stay a handful.
  */
 const OFFLINE_RESERVE = 20;
-/** How often a till with sales waiting tries the server again. */
+/** The longest reference the server keeps of a declared contingency. */
+export const CONTINGENCY_REFERENCE_MAX = 64;
+/** How often a till cut off from the server, or with sales waiting, tries it again. */
 const SYNC_RETRY_MS = 30_000;
 /** More than this many tickets on hold is a forgotten queue, not a busy counter. */
 const MAX_PARKED = 20;
@@ -86,6 +91,7 @@ export class TillStore {
   private readonly config = inject(TerminalConfigService);
   private readonly toast = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly catalogueStore = inject(VirtexTranslateStore);
   private readonly connectivity = inject(ConnectivityService);
   private readonly offlineStore = inject(OfflineStore);
 
@@ -180,13 +186,27 @@ export class TillStore {
     const holding = this.offlineHolding();
     return Boolean(holding) && !paperAllowed(holding as OfflineHolding, new Date(), this.contingencyAttestation());
   });
-  private syncing = false;
+  /** How many calendar days a contingency lasts, where one may be needed. */
+  readonly contingencyTermDays = computed(() => this.offlineHolding()?.contingencyTermDays ?? null);
+  /** The last moment the registered contingency lets this till issue on paper; null when none does. */
+  readonly contingencyUntil = computed(() => {
+    const holding = this.offlineHolding();
+    return holding?.contingencyRequired ? (holding.contingencyCoveredUntil ?? null) : null;
+  });
+  /** The queued sales that wait for their contingency to be registered. */
+  readonly contingencyUndeclared = computed(() => undeclaredContingency(this.offlineQueue()));
+  /** The device has a network, but the last thing asked of the server got no answer. */
+  private readonly unanswered = signal(false);
+  /** Whether the till is on its own: no network, or no server behind it. */
+  readonly offline = computed(() => !this.connectivity.online() || this.unanswered());
+  readonly syncing = signal(false);
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     // Back online: what was rung meanwhile goes to the server first.
     effect(() => {
-      if (this.connectivity.online()) void this.syncOffline();
+      // Only the network is watched: what handing the queue over reads must not run this again.
+      if (this.connectivity.online()) untracked(() => void this.syncOffline());
     });
   }
 
@@ -258,7 +278,7 @@ export class TillStore {
     this.shiftError.set(null);
     this.api
       .activeShift(this.terminalId())
-      .pipe(finalize(() => this.shiftLoading.set(false)))
+      .pipe(this.watchServer(), finalize(() => this.shiftLoading.set(false)))
       .subscribe({
         next: (shift) => {
           this.shift.set(shift);
@@ -475,6 +495,7 @@ export class TillStore {
         this.saleKey,
       )
       .pipe(
+        this.watchServer(),
         tap((sale) => {
           this.lastSale.set(sale);
           this.shift.update((shift) =>
@@ -633,20 +654,35 @@ export class TillStore {
 
   /**
    * Record that the contingency was declared in the DGII's Oficina Virtual, with the reference the
-   * declaration gave (H-05). The server cannot be told while the till cannot reach it; the record
-   * travels with every sale it allows and the server checks those sales against the contingency
-   * declared in the product when it receives them.
+   * declaration gave (H-05). The server cannot be told while the till cannot reach it: the record
+   * is kept with every sale it allows, so that whoever registers the contingency once the server is
+   * back has its reference and its hour, and the server takes those sales only inside it.
    */
   async attestContingency(reference: string): Promise<void> {
     const value = reference.trim();
     if (!value) return;
     const attestation: ContingencyAttestation = {
-      reference: value.slice(0, 120),
+      reference: value.slice(0, CONTINGENCY_REFERENCE_MAX),
       attestedAt: new Date().toISOString(),
       attestedBy: this.auth.user()?.id ?? null,
     };
     await this.offlineStore.write(this.contingencyKey(), attestation);
     this.contingencyAttestation.set(attestation);
+  }
+
+  /**
+   * Register the contingency with the server, and hand over the sales that waited for it. For whoever
+   * may do it in the back office (`AuthService.canDeclareContingency`); the server checks it again.
+   */
+  declareContingency(declaration: ContingencyDeclaration): Observable<unknown> {
+    return this.api.declareContingency(declaration).pipe(
+      this.watchServer(),
+      tap(() => {
+        this.toast.success('pos.contingency.declared');
+        this.refreshOfflineHolding();
+        void this.syncOffline();
+      }),
+    );
   }
 
   private contingencyKey(): string {
@@ -659,20 +695,21 @@ export class TillStore {
    * — a contingency declared afterwards, a stock count corrected, and it goes through.
    */
   async syncOffline(): Promise<void> {
-    if (this.syncing || !this.connectivity.online()) return;
+    if (this.syncing() || !this.connectivity.online()) return;
     const queue = (await this.offlineStore.read<QueuedSale[]>(this.queueKey())) ?? [];
     if (queue.length === 0) {
       this.offlineQueue.set([]);
       return;
     }
-    this.syncing = true;
+    this.syncing.set(true);
     const terminalId = this.terminalId();
     let unreachable = false;
     let received = 0;
+    let newlyRefused = 0;
     try {
       for (const queued of queue) {
         try {
-          await lastValueFromSale(this.api.processSale(queued.payload, queued.key));
+          await lastValueFromSale(this.api.processSale(queued.payload, queued.key).pipe(this.watchServer()));
           received++;
           await this.updateQueue(terminalId, (list) => list.filter((item) => item.key !== queued.key));
         } catch (err) {
@@ -686,18 +723,23 @@ export class TillStore {
           const errorKey = serverKey === 'common.idempotency_key_reused'
             ? 'pos.offline_sale.duplicate_of_online'
             : this.errorKey(err, 'pos.offline_sale.sync_refused');
-          await this.updateQueue(terminalId, (list) => list.map((item) => (item.key === queued.key ? { ...item, errorKey } : item)));
+          const errorParams = errorParamsOf(err as HttpErrorResponse);
+          if (queued.errorKey !== errorKey) newlyRefused++;
+          await this.updateQueue(terminalId, (list) =>
+            list.map((item) => (item.key === queued.key ? { ...item, errorKey, errorParams } : item)),
+          );
         }
       }
     } finally {
-      this.syncing = false;
+      this.syncing.set(false);
     }
     if (received > 0) {
       this.toast.success('pos.offline_sale.synced', { count: received });
       this.loadCatalogue();
       this.loadShift();
     }
-    if (this.offlineRefused() > 0 && !unreachable) this.toast.error('pos.offline_sale.sync_refused_count', { count: this.offlineRefused() });
+    // Said once per reason: the same refusal, retried every half minute, stays on the screen's notice.
+    if (newlyRefused > 0 && !unreachable) this.toast.error('pos.offline_sale.sync_refused_count', { count: this.offlineRefused() });
     if (this.offlinePending() > 0) this.scheduleSync();
   }
 
@@ -706,10 +748,41 @@ export class TillStore {
     const terminalId = this.terminalId();
     // The server decides who may reserve; a refusal only means this till sells online only.
     if (!this.connectivity.online()) return;
-    this.api.reserveOfflineNumbers(terminalId, OFFLINE_RESERVE, newIdempotencyKey()).subscribe({
-      next: (holding) => void this.keepHolding(terminalId, holding),
-      // No pre-printed range (or a market without one): the till sells online only, as before.
-      error: () => undefined,
+    this.api
+      .reserveOfflineNumbers(terminalId, OFFLINE_RESERVE, newIdempotencyKey())
+      .pipe(this.watchServer())
+      .subscribe({
+        next: (holding) => void this.keepHolding(terminalId, holding),
+        // No pre-printed range (or a market without one): the till sells online only, as before.
+        error: () => undefined,
+      });
+  }
+
+  /** What the server holds for this terminal, and says of the contingency, now. */
+  refreshOfflineHolding(): void {
+    const terminalId = this.terminalId();
+    if (!this.connectivity.online()) return;
+    this.api
+      .offlineNumbers(terminalId)
+      .pipe(this.watchServer())
+      .subscribe({
+        next: (holding) => void this.keepHolding(terminalId, holding),
+        error: () => undefined,
+      });
+  }
+
+  /**
+   * Notice whether the server answers. A network with no server behind it (its host is down, the
+   * shop's line is up) is an outage like any other: the till says so, offers what an outage needs,
+   * and keeps trying until something answers — a refusal included, which is an answer.
+   */
+  private watchServer<T>(): MonoTypeOperatorFunction<T> {
+    return tap({
+      next: () => this.unanswered.set(false),
+      error: (error: unknown) => {
+        this.unanswered.set(isUnreachable(error));
+        if (this.unanswered()) this.scheduleSync();
+      },
     });
   }
 
@@ -749,7 +822,9 @@ export class TillStore {
     if (this.retryTimer || typeof setTimeout === 'undefined') return;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
-      void this.syncOffline();
+      // With nothing to hand over, asking what the till holds tells whether the server is back.
+      if (this.offlinePending() > 0) void this.syncOffline();
+      else this.refreshOfflineHolding();
     }, SYNC_RETRY_MS);
   }
 
@@ -871,7 +946,9 @@ export class TillStore {
   errorKey(err: unknown, fallback: string): string {
     const key = resolveErrorKey(
       err as HttpErrorResponse,
-      (candidate) => this.translate.instant(candidate) !== candidate,
+      // Asked of the catalogue, not of `instant`: that words a missing key too («[[key]]», or its last
+      // segment in English), so every key seemed to exist and the caller's own sentence never showed.
+      (candidate) => this.catalogueStore.canWord(this.translate, candidate),
     );
     return key === 'errors.unexpected' ||
       /^errors\.http_(400|409|422)$/.test(key)
@@ -886,6 +963,11 @@ export class TillStore {
    */
   errorParams(err: unknown): Record<string, unknown> {
     return wordCitedParams(this.translate, errorParamsOf(err as HttpErrorResponse));
+  }
+
+  /** Why the server refused a queued sale, worded now, so it follows the till's language. */
+  refusalParams(sale: QueuedSale): Record<string, unknown> {
+    return wordCitedParams(this.translate, sale.errorParams ?? {});
   }
 
   private cartChanged(): void {

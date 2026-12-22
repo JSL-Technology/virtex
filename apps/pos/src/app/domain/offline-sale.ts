@@ -23,7 +23,16 @@ export interface OfflineHolding {
    * absent when none did the last time the till could ask.
    */
   contingencyCoveredUntil?: string | null;
+  /**
+   * How many calendar days a contingency lasts; null where none is needed, absent from an older
+   * server.
+   */
+  contingencyTermDays?: number | null;
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** What the server refuses a pre-printed comprobante with when no declared contingency covers it. */
+const CONTINGENCY_NOT_DECLARED = 'einvoicing.paper_document_requires_contingency';
 
 /**
  * The cashier's record that the contingency was declared in the Oficina Virtual after the till lost
@@ -40,12 +49,15 @@ export interface ContingencyAttestation {
 /**
  * Whether the till may print a pre-printed comprobante at `at`: always where the company does not
  * issue e-CF; otherwise only inside a contingency the server reported, or one the cashier recorded
- * as declared. Without either, printing would hand the customer a receipt that is no comprobante.
+ * as declared — for as many days as a contingency lasts, never for the whole of a longer outage.
+ * Without either, printing would hand the customer a receipt that is no comprobante.
  */
 export function paperAllowed(holding: OfflineHolding, at: Date, attestation: ContingencyAttestation | null): boolean {
   if (!holding.contingencyRequired) return true;
   if (holding.contingencyCoveredUntil && at.getTime() <= Date.parse(holding.contingencyCoveredUntil)) return true;
-  return Boolean(attestation?.reference.trim());
+  if (!attestation?.reference.trim()) return false;
+  const days = holding.contingencyTermDays;
+  return !days || at.getTime() <= Date.parse(attestation.attestedAt) + days * DAY_MS;
 }
 
 /** A sale rung offline, waiting for the server. */
@@ -57,8 +69,35 @@ export interface QueuedSale {
   sale: PosSale;
   /** The server refused it for a reason a person must fix; it stays queued and is retried. */
   errorKey?: string;
+  /** What that reason is worded with, as the server sent it. */
+  errorParams?: Record<string, unknown>;
   /** The contingency the cashier recorded as declared when it was rung, if that is what allowed it. */
   contingency?: ContingencyAttestation;
+}
+
+/** Sales the server will not take until the contingency they were rung under is registered. */
+export interface UndeclaredContingency {
+  sales: number;
+  /** The latest moment it may have started to cover them all: when the first was allowed. */
+  since: string;
+  /** What the cashier recorded the declaration with, if they did. */
+  reference: string | null;
+}
+
+/** What has to be registered for the queue to go through; null when nothing is. */
+export function undeclaredContingency(queue: readonly QueuedSale[]): UndeclaredContingency | null {
+  const waiting = queue.filter((item) => item.errorKey === CONTINGENCY_NOT_DECLARED);
+  if (waiting.length === 0) return null;
+  const allowedAt = waiting.map((item) => {
+    const issuedAt = item.payload.offline.issuedAt;
+    const recordedAt = item.contingency?.attestedAt;
+    return recordedAt && Date.parse(recordedAt) < Date.parse(issuedAt) ? recordedAt : issuedAt;
+  });
+  return {
+    sales: waiting.length,
+    since: allowedAt.reduce((first, moment) => (Date.parse(moment) < Date.parse(first) ? moment : first)),
+    reference: waiting.find((item) => item.contingency)?.contingency?.reference ?? null,
+  };
 }
 
 /**

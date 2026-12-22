@@ -304,6 +304,11 @@
     "en": "Must be {{date}} or earlier.",
     "pt": "Deve ser {{date}} ou anterior."
   },
+  "shared.moment_field.time": {
+    "es": "Hora",
+    "en": "Time",
+    "pt": "Hora"
+  },
   "shared.date_range.label": {
     "es": "Período",
     "en": "Period",

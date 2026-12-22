@@ -26,13 +26,13 @@ import {
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth.service';
-import { ConnectivityService } from '../../core/connectivity.service';
 import { DocumentsService } from '../../core/documents.service';
 import { PosSale } from '../../core/pos-api.service';
 import { DEFAULT_TERMINAL_ID, TerminalConfigService } from '../../core/terminal-config.service';
 import { TillStore } from '../../state/till.store';
 import { CatalogPanelComponent } from './components/catalog-panel.component';
 import { JournalDialogComponent } from './components/journal-dialog.component';
+import { OfflineDialogComponent } from './components/offline-dialog.component';
 import { ParkedDialogComponent } from './components/parked-dialog.component';
 import { PaymentDialogComponent } from './components/payment-dialog.component';
 import { ReceiptDialogComponent } from './components/receipt-dialog.component';
@@ -43,7 +43,27 @@ import { TicketPanelComponent } from './components/ticket-panel.component';
 import { ToastsComponent } from './components/toasts.component';
 
 type Dialog =
-  'payment' | 'receipt' | 'shift' | 'journal' | 'settings' | 'shortcuts' | 'parked' | null;
+  | 'payment'
+  | 'receipt'
+  | 'shift'
+  | 'journal'
+  | 'settings'
+  | 'shortcuts'
+  | 'parked'
+  | 'offline'
+  | null;
+
+/** What the till must say about working without the server, and what its button is called. */
+interface OfflineNotice {
+  key: string;
+  /** Null when its dialog would add nothing. */
+  action: string | null;
+  count: number;
+  /** ISO 8601, for the ones that say until when. */
+  until?: string;
+  /** A person has to act: nothing goes on by itself. */
+  urgent: boolean;
+}
 
 /**
  * The till: one full-screen surface — catalogue on the left, ticket on the right, the whole
@@ -71,6 +91,7 @@ type Dialog =
     SettingsDialogComponent,
     ShortcutsDialogComponent,
     ParkedDialogComponent,
+    OfflineDialogComponent,
     ToastsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,7 +101,6 @@ type Dialog =
 export class TerminalComponent {
   protected readonly till = inject(TillStore);
   protected readonly auth = inject(AuthService);
-  protected readonly connectivity = inject(ConnectivityService);
   private readonly config = inject(TerminalConfigService);
   private readonly documents = inject(DocumentsService);
   private readonly router = inject(Router);
@@ -114,6 +134,30 @@ export class TerminalComponent {
       '',
   );
 
+  /** The contingency the company registered, while it still lets this till issue on paper. */
+  private readonly contingencyUntil = computed(() => {
+    const until = this.till.contingencyUntil();
+    return until && Date.parse(until) >= this.now().getTime() ? until : null;
+  });
+  /** The most pressing thing about selling without the server; null when there is nothing to say. */
+  protected readonly offlineNotice = computed<OfflineNotice | null>(() => {
+    const cutOff = this.till.offline() && this.till.shiftReady();
+    const numbers = this.till.offlineNumbersLeft();
+    if (cutOff && numbers === 0) return { key: 'pos.offline_sale.no_numbers_notice', action: null, count: 0, urgent: true };
+    if (cutOff && this.till.contingencyMissing()) {
+      return { key: 'pos.contingency.missing_notice', action: 'pos.contingency.record', count: 0, urgent: true };
+    }
+    const refused = this.till.offlineRefused();
+    if (refused > 0) return { key: 'pos.offline_sale.refused_notice', action: 'pos.offline_sale.review', count: refused, urgent: true };
+    const pending = this.till.offlinePending();
+    const review = pending > 0 ? 'pos.offline_sale.review' : null;
+    if (cutOff) return { key: 'pos.offline_sale.offline_notice', action: review, count: numbers, urgent: false };
+    if (pending > 0) return { key: 'pos.offline_sale.pending_notice', action: review, count: pending, urgent: false };
+    // Receipts go out on paper while a contingency lasts: the cashier hands over another document.
+    const until = this.contingencyUntil();
+    return until ? { key: 'pos.contingency.paper_until', action: null, count: 0, until, urgent: false } : null;
+  });
+
   constructor() {
     this.till.init();
     const clock = setInterval(() => this.now.set(new Date()), 30_000);
@@ -132,6 +176,10 @@ export class TerminalComponent {
       (this.till.lines().length === 0 || !this.till.canSell())
     )
       return;
+    // Without a contingency nothing may be printed: say it before the money changes hands, not after.
+    if (dialog === 'payment' && this.till.offline() && this.till.contingencyMissing()) dialog = 'offline';
+    // The outage may have ended since the last try: ask again as its dialog opens.
+    if (dialog === 'offline' && this.till.offline()) this.till.refreshOfflineHolding();
     if ((dialog === 'shift' || dialog === 'journal') && !this.till.shift())
       return;
     this.dialog.set(dialog);

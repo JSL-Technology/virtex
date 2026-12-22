@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthorityConductCardComponent } from './authority-conduct-card.component';
-import { AuthorityEnvironment, AuthoritySuspension, SubmissionForReview } from '../../data/fiscal-settings.service';
+import { AuthorityEnvironment, AuthorityStatus, AuthoritySuspension, SubmissionForReview } from '../../data/fiscal-settings.service';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { StepUpScope, StepUpService } from '../../../../core/services/step-up.service';
 import { CountryService } from '../../../../core/services/country.service';
@@ -27,6 +27,15 @@ describe('AuthorityConductCardComponent', () => {
   const stepUp = { requireStepUp: jest.fn((_scope: StepUpScope, _ref: unknown, action: () => unknown) => action()) };
   const countries = { currentCountry: signal({ fiscalAuthority: 'DGII' }) };
 
+  /** An authority that answers, with nothing waiting for it. */
+  const working: AuthorityStatus = {
+    authority: 'DGII',
+    exchange: { unreachableSince: null, unreachableAt: null, recoveredAt: null, announcedAvailable: true },
+    documents: { waiting: 0, owedFromOutage: 0, oldestOwedSince: null, termHours: 72, deadline: null, overdue: false, awaitingVerdict: 0, needsReview: 0, oldest: [] },
+    declarations: { waiting: 0, oldestWaitingSince: null },
+  };
+  let status = working;
+
   const create = (
     view: AuthorityEnvironment,
     suspension: AuthoritySuspension | null = null,
@@ -40,18 +49,21 @@ describe('AuthorityConductCardComponent', () => {
     fixture.detectChanges();
     httpMock.expectOne(`${regime}/environment`).flush(view);
     httpMock.expectOne(`${regime}/authority/suspension`).flush({ suspension });
+    httpMock.expectOne(`${regime}/authority/status`).flush(status);
     httpMock.expectOne(`${regime}/submissions/review`).flush(review);
     fixture.detectChanges();
   };
   const reload = () => {
     httpMock.expectOne(`${regime}/environment`).flush({ environment: 'PRODUCTION', offered: ['TEST', 'CERTIFICATION', 'PRODUCTION'] });
     httpMock.expectOne(`${regime}/authority/suspension`).flush({ suspension: null });
+    httpMock.expectOne(`${regime}/authority/status`).flush(status);
     httpMock.expectOne(`${regime}/submissions/review`).flush([]);
   };
   const dominican: AuthorityEnvironment = { environment: 'TEST', offered: ['TEST', 'CERTIFICATION', 'PRODUCTION'] };
 
   beforeEach(async () => {
     confirmed = true;
+    status = working;
     dialog.confirm.mockClear();
     dialog.prompt.mockClear();
     stepUp.requireStepUp.mockClear();
@@ -121,6 +133,76 @@ describe('AuthorityConductCardComponent', () => {
     await fixture.componentInstance.resume();
     httpMock.expectOne((r) => r.url === `${regime}/authority/resume` && r.method === 'POST').flush({ requeued: 3 });
     reload();
+  });
+
+  describe('the state of the exchange (QA-18)', () => {
+    const production: AuthorityEnvironment = { environment: 'PRODUCTION', offered: ['TEST', 'CERTIFICATION', 'PRODUCTION'] };
+    const waiting = {
+      submissionId: 's-1', fiscalNumber: 'E320000000007', documentType: 'E32', invoiceId: null, posSaleId: 'ps-1', posSaleReturnId: null,
+      vendorBillId: null, issuedAt: '2026-12-20T10:00:00Z', owedSince: '2026-12-20T10:00:00Z', nextAttemptAt: '2026-12-20T11:00:00Z',
+    };
+    const text = () => (fixture.nativeElement as HTMLElement).querySelector('.authority-status')?.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    it('says the authority answers, and warns of nothing', () => {
+      create(production);
+      expect(text()).toContain('settings.fiscal.authority.exchange_up');
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('during an outage says since when, what waits, and that the term has not started', () => {
+      status = {
+        ...working,
+        exchange: { ...working.exchange, unreachableSince: '2026-12-20T09:58:00Z', unreachableAt: '2026-12-20T10:58:00Z' },
+        documents: { ...working.documents, waiting: 12, owedFromOutage: 12, oldestOwedSince: '2026-12-20T10:00:00Z', oldest: [waiting] },
+        declarations: { waiting: 1, oldestWaitingSince: '2026-12-20T10:00:00Z' },
+      };
+      create(production);
+      expect(text()).toContain('settings.fiscal.authority.exchange_down');
+      expect(fixture.nativeElement.querySelector('.authority-status [role="alert"]').textContent).toContain('settings.fiscal.authority.outage');
+      expect(text()).toContain('settings.fiscal.authority.owed_term');
+      expect(text()).not.toContain('settings.fiscal.authority.owed_until');
+      expect(text()).toContain('settings.fiscal.authority.waiting12');
+      expect(text()).toContain('settings.fiscal.authority.declarations_waiting1');
+      // Ten at most are named, and it says they are the oldest.
+      expect(text()).toContain('settings.fiscal.authority.waiting_oldest');
+      expect(text()).toContain('settings.fiscal.authority.kind_pos_saleE320000000007');
+      // No next attempt is promised while nobody answers.
+      expect(text()).not.toContain('settings.fiscal.authority.next_attempt');
+    });
+
+    it.each([
+      [false, 'settings.fiscal.authority.owed_until', 'settings.fiscal.authority.owed_overdue'],
+      [true, 'settings.fiscal.authority.owed_overdue', 'settings.fiscal.authority.owed_until'],
+    ])('once it answers again says until when they may be sent (past the term: %s)', (overdue, said, unsaid) => {
+      status = {
+        ...working,
+        exchange: { ...working.exchange, recoveredAt: '2026-12-20T12:00:00Z' },
+        documents: { ...working.documents, waiting: 1, owedFromOutage: 1, deadline: '2026-12-23T12:00:00Z', overdue, oldest: [waiting] },
+      };
+      create(production);
+      expect(text()).toContain('settings.fiscal.authority.exchange_up');
+      expect(text()).toContain(said);
+      expect(text()).not.toContain(unsaid);
+      expect(text()).toContain('settings.fiscal.authority.waiting_list');
+      expect(text()).toContain('settings.fiscal.authority.next_attempt');
+    });
+
+    it('believes the authority when it says its service is down', () => {
+      status = { ...working, exchange: { ...working.exchange, announcedAvailable: false } };
+      create(production);
+      expect(text()).toContain('settings.fiscal.authority.exchange_down');
+      expect(text()).toContain('settings.fiscal.authority.announced_down');
+    });
+
+    it('is read again when asked, and the rest of the card stands when it cannot be', () => {
+      create(production);
+      const again = [...fixture.nativeElement.querySelectorAll('.authority-status button')].find((b) => b.textContent.includes('common.refresh'));
+      again.click();
+      httpMock.expectOne(`${regime}/authority/status`).flush('', { status: 500, statusText: 'Error' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.authority-status')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.authority-environments')).not.toBeNull();
+    });
   });
 
   it('lists the documents to review and retries one', () => {

@@ -222,6 +222,17 @@ export interface ReturnSalePayload {
   reason: string;
 }
 
+/** A contingency declared to the tax authority, as the company registers it. */
+export interface ContingencyDeclaration {
+  /** The whole company, or only the branches named. */
+  scope: 'TOTAL' | 'PARTIAL';
+  branchIds?: string[];
+  reason: string;
+  authorityReference?: string;
+  /** ISO 8601: when it was declared. */
+  startedAt: string;
+}
+
 /** The X report of an open shift, the Z report of a closed one. */
 export interface ShiftReport {
   shift: PosShift;
@@ -249,7 +260,8 @@ export interface ShiftReport {
 
 /**
  * Everything the terminal needs from the API. Only `pos:*` routes (plus the caller's own branches),
- * so a cashier's role needs nothing from the back office to sell.
+ * so a cashier's role needs nothing from the back office to sell. Registering a contingency is the
+ * one exception, offered only to whoever already may do it there.
  */
 @Injectable({ providedIn: 'root' })
 export class PosApiService {
@@ -320,6 +332,11 @@ export class PosApiService {
     return this.http.get<OfflineHolding>(`${this.api}/offline-numbers`, {
       params: new HttpParams().set('terminalId', terminalId),
     });
+  }
+
+  /** Register a contingency already declared to the authority (`settings:edit_company`). */
+  declareContingency(declaration: ContingencyDeclaration): Observable<unknown> {
+    return this.http.post(`${environment.apiUrl}/einvoicing/contingencies`, declaration);
   }
 
   /** Top them up to `count`, drawn now from the company's pre-printed till range. */

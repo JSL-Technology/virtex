@@ -259,6 +259,48 @@ export interface FiscalRange {
   expired: boolean;
 }
 
+/** A document the authority has not received yet. */
+export interface WaitingDocument {
+  submissionId: string;
+  fiscalNumber: string | null;
+  documentType: string | null;
+  invoiceId: string | null;
+  posSaleId: string | null;
+  posSaleReturnId: string | null;
+  vendorBillId: string | null;
+  issuedAt: string;
+  /** Since when an outage keeps it from the authority; null where that is not why it waits. */
+  owedSince: string | null;
+  nextAttemptAt: string | null;
+}
+
+/** Whether the authority answers, what waits for it and how long is left to send it (QA-18). */
+export interface AuthorityStatus {
+  authority: string;
+  exchange: {
+    /** When the outage in course was found; null while the authority answers. */
+    unreachableSince: string | null;
+    unreachableAt: string | null;
+    recoveredAt: string | null;
+    /** What the authority says of its own services; null where it does not say. */
+    announcedAvailable: boolean | null;
+  };
+  documents: {
+    waiting: number;
+    owedFromOutage: number;
+    oldestOwedSince: string | null;
+    /** Hours the market gives to send them once the authority answers again. */
+    termHours: number | null;
+    /** Null during the outage — the term has not started — and where nothing is owed. */
+    deadline: string | null;
+    overdue: boolean;
+    awaitingVerdict: number;
+    needsReview: number;
+    oldest: WaitingDocument[];
+  };
+  declarations: { waiting: number; oldestWaitingSince: string | null };
+}
+
 /** Consecutive authorised numbers no document carries, which may be declared void (QA-15). */
 export interface VoidableStretch {
   rangeId: string;
@@ -405,6 +447,11 @@ export class FiscalSettingsService {
 
   authoritySuspension(): Observable<{ suspension: AuthoritySuspension | null }> {
     return this.http.get<{ suspension: AuthoritySuspension | null }>(`${this.einvoicing}/authority/suspension`);
+  }
+
+  /** The state of the exchange: an outage, what waits and until when it may be sent. */
+  authorityStatus(): Observable<AuthorityStatus> {
+    return this.http.get<AuthorityStatus>(`${this.einvoicing}/authority/status`);
   }
 
   /** Re-authenticated on the server: it restarts transmissions with legal effect. */

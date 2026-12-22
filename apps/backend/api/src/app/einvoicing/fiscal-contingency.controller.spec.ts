@@ -11,7 +11,7 @@ describe('FiscalContingencyController', () => {
     validateSync(plainToInstance(type, body), { whitelist: true }).map((error) => error.property);
 
   it.each([
-    ['list', PERMISSIONS.INVOICES_VIEW],
+    ['overview', PERMISSIONS.INVOICES_VIEW],
     ['documents', PERMISSIONS.INVOICES_VIEW],
     ['declare', PERMISSIONS.SETTINGS_EDIT_COMPANY],
     ['end', PERMISSIONS.SETTINGS_EDIT_COMPANY],

@@ -27,11 +27,19 @@ export interface EndContingencyInput {
   endedAt?: Date | null;
 }
 
+/** A branch as a screen names it: what any branch picker already shows. */
+export interface ContingencyBranch {
+  id: string;
+  code: string;
+  name: string;
+}
+
 /** A contingency with the terms its market gives it, as a screen and its reports need it. */
 export interface ContingencyView {
   id: string;
   scope: FiscalContingencyScope;
-  branchIds: string[];
+  /** The branches a partial one covers; empty for the whole company. */
+  branches: ContingencyBranch[];
   reason: string;
   authorityReference: string | null;
   startedAt: Date;
@@ -53,6 +61,35 @@ export interface ContingencyView {
   attention: number;
   /** Those whose replacement the authority accepted: the only ones that are done. */
   replaced: number;
+}
+
+/** Whether a branch may issue pre-printed documents now, and what it must declare to do so. */
+export interface PaperIssuing {
+  /** An electronic issuer: only a declared contingency lets it issue on paper. */
+  declarationRequired: boolean;
+  covered: boolean;
+  /** The last moment the contingency in force covers; null when none does. */
+  coveredUntil: Date | null;
+  /** How many calendar days a contingency lasts; null when none is needed. */
+  termDays: number | null;
+}
+
+/** What the company may declare, and what it declared: all a screen needs to start from. */
+export interface ContingencyOverview {
+  /** The market's terms; null where its authority has no such regime, and nothing is offered. */
+  regime: {
+    authority: string;
+    /** Calendar days a contingency may last. */
+    termDays: number;
+    /** Calendar days after it ends to send the documents that replace what was issued on paper. */
+    replacementDays: number;
+    /** Whether the company issues electronic documents: only then does it need to declare one. */
+    issuesElectronically: boolean;
+    /** The company's open branches, for a partial declaration. */
+    branches: ContingencyBranch[];
+  } | null;
+  /** Newest first. */
+  contingencies: ContingencyView[];
 }
 
 /**
@@ -172,14 +209,26 @@ export class FiscalContingencyService {
     });
   }
 
-  /** The company's latest declarations, newest first; empty where its market has no such regime. */
-  async list(organizationId: string): Promise<ContingencyView[]> {
+  /** The market's terms and the company's latest declarations. */
+  async overview(organizationId: string): Promise<ContingencyOverview> {
     const manager = this.dataSource.manager;
     const country = await this.countryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
-    if (!country || !policy) return [];
+    if (!country || !policy) return { regime: null, contingencies: [] };
     const contingencies = await manager.find(FiscalContingency, { where: { organizationId }, order: { startedAt: 'DESC' }, take: LISTED });
-    return this.viewsOf(manager, organizationId, country, policy, contingencies);
+    return {
+      regime: {
+        authority: fiscalAuthorityOf(country),
+        termDays: policy.declaredMaxDays,
+        replacementDays: policy.replacementDays,
+        issuesElectronically: await this.issuesElectronically(manager, organizationId, country),
+        branches: await manager.query(
+          `SELECT id, code, name FROM branches WHERE organization_id = $1 AND is_active ORDER BY is_headquarters DESC, code`,
+          [organizationId],
+        ),
+      },
+      contingencies: await this.viewsOf(manager, organizationId, country, policy, contingencies),
+    };
   }
 
   // ── Issuing pre-printed documents ─────────────────────────────────────────
@@ -226,11 +275,11 @@ export class FiscalContingencyService {
     branchId: string | null | undefined,
     at: Date = new Date(),
     manager: EntityManager = this.dataSource.manager,
-  ): Promise<{ declarationRequired: boolean; covered: boolean; coveredUntil: Date | null }> {
+  ): Promise<PaperIssuing> {
     const country = await this.countryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
     if (!policy || !(await this.issuesElectronically(manager, organizationId, country as string))) {
-      return { declarationRequired: false, covered: true, coveredUntil: null };
+      return { declarationRequired: false, covered: true, coveredUntil: null, termDays: null };
     }
     const covering = await this.coveringContingency(manager, organizationId, branchId, at);
     const until = covering ? new Date(covering.startedAt.getTime() + policy.declaredMaxDays * DAY_MS) : null;
@@ -238,6 +287,7 @@ export class FiscalContingencyService {
       declarationRequired: true,
       covered: until !== null && at.getTime() <= until.getTime(),
       coveredUntil: until,
+      termDays: policy.declaredMaxDays,
     };
   }
 
@@ -322,6 +372,11 @@ export class FiscalContingencyService {
     policy: MarketContingencyPolicy,
     contingencies: FiscalContingency[],
   ): Promise<ContingencyView[]> {
+    const named = [...new Set(contingencies.flatMap((contingency) => contingency.branchIds ?? []))];
+    // A branch closed since is still named: the declaration covered it.
+    const branches: ContingencyBranch[] = named.length
+      ? await manager.query(`SELECT id, code, name FROM branches WHERE organization_id = $1 AND id = ANY($2::uuid[]) ORDER BY code`, [organizationId, named])
+      : [];
     const counted = await countPaperDocuments(manager, organizationId, country, policy, contingencies.map((contingency) => contingency.id));
     return contingencies.map((contingency) => {
       const { PENDING, IN_PROCESS, ATTENTION, REPLACED } = counted.get(contingency.id) ?? NO_PAPER_DOCUMENTS;
@@ -329,7 +384,7 @@ export class FiscalContingencyService {
       return {
         id: contingency.id,
         scope: contingency.scope,
-        branchIds: contingency.branchIds ?? [],
+        branches: branches.filter((branch) => contingency.branchIds?.includes(branch.id)),
         reason: contingency.reason,
         authorityReference: contingency.authorityReference ?? null,
         startedAt: contingency.startedAt,

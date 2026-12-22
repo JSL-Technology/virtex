@@ -1,0 +1,171 @@
+<pos-dialog [title]="'pos.offline_sale.title'" [wide]="true" (closed)="closed.emit()">
+  @if (missing()) {
+    <form class="block" (submit)="$event.preventDefault(); record()">
+      <h3>{{ 'pos.contingency.missing_title' | translate }}</h3>
+      <p class="muted">{{ 'pos.contingency.missing_help' | translate }}</p>
+      <label class="field" for="pos-contingency-recorded">
+        {{ 'pos.offline_sale.contingency_reference' | translate }}
+        <input
+          id="pos-contingency-recorded"
+          type="text"
+          autocomplete="off"
+          required
+          cdkFocusInitial
+          [attr.maxlength]="referenceMax"
+          [value]="recorded()"
+          (input)="recorded.set($any($event.target).value)"
+          [attr.aria-invalid]="recordChecked() && !recorded().trim() ? 'true' : null"
+          [attr.aria-describedby]="recordChecked() && !recorded().trim() ? 'pos-contingency-recorded-error' : null"
+        />
+        @if (recordChecked() && !recorded().trim()) {
+          <span class="field-error" id="pos-contingency-recorded-error" role="alert">{{ 'pos.contingency.reference_required' | translate }}</span>
+        }
+      </label>
+      <button type="submit" class="btn btn-primary" data-testid="pos-contingency-record">
+        {{ 'pos.contingency.record' | translate }}
+      </button>
+    </form>
+  } @else if (till.offline() && till.contingencyAttestation(); as attestation) {
+    <p class="alert alert-info" role="note">
+      {{
+        'pos.contingency.recorded'
+          | translate: { reference: attestation.reference, date: (attestation.attestedAt | vxDate: 'dateTime') }
+      }}
+    </p>
+  }
+
+  @if (!till.offline() && undeclared(); as pending) {
+    @if (auth.canDeclareContingency()) {
+      <form class="block" (submit)="$event.preventDefault(); declare()">
+        <h3>{{ 'pos.contingency.declare_title' | translate }}</h3>
+        <p class="muted">{{ 'pos.contingency.declare_help' | translate: { count: pending.sales } }}</p>
+
+        @if (branch(); as here) {
+          <fieldset class="choices">
+            <legend>{{ 'pos.contingency.scope' | translate }}</legend>
+            <label>
+              <input type="radio" name="pos-contingency-scope" [checked]="!onlyBranch()" (change)="onlyBranch.set(false)" />
+              <span>{{ 'pos.contingency.scope_total' | translate }}</span>
+            </label>
+            <label>
+              <input type="radio" name="pos-contingency-scope" [checked]="onlyBranch()" (change)="onlyBranch.set(true)" />
+              <span>{{ 'pos.contingency.scope_branch' | translate: { branch: here.name } }}</span>
+            </label>
+          </fieldset>
+        }
+
+        <div class="field">
+          <label for="pos-contingency-start">{{ 'pos.contingency.started_at' | translate }}</label>
+          <pos-moment-field
+            inputId="pos-contingency-start"
+            [value]="startedAt()"
+            [within]="till.contingencyTermDays() ?? 31"
+            [invalid]="checked() && startProblem() !== null"
+            describedBy="pos-contingency-start-help"
+            (valueChange)="writeStart($event)"
+          />
+          @if (checked() && startProblem(); as problem) {
+            <span class="field-error" id="pos-contingency-start-help" role="alert">{{
+              problem | translate: { days: till.contingencyTermDays(), date: (pending.since | vxDate: 'dateTime') }
+            }}</span>
+          } @else {
+            <span class="field-hint" id="pos-contingency-start-help">{{
+              'pos.contingency.started_at_help' | translate: { date: (pending.since | vxDate: 'dateTime') }
+            }}</span>
+          }
+        </div>
+
+        <label class="field" for="pos-contingency-reason">
+          {{ 'pos.contingency.reason' | translate }}
+          <textarea
+            id="pos-contingency-reason"
+            rows="2"
+            maxlength="2000"
+            required
+            [value]="reason()"
+            (input)="reason.set($any($event.target).value)"
+            [attr.aria-invalid]="checked() && reasonMissing() ? 'true' : null"
+            aria-describedby="pos-contingency-reason-help"
+          ></textarea>
+          @if (checked() && reasonMissing()) {
+            <span class="field-error" id="pos-contingency-reason-help" role="alert">{{ 'pos.contingency.reason_required' | translate }}</span>
+          } @else {
+            <span class="field-hint" id="pos-contingency-reason-help">{{ 'pos.contingency.reason_help' | translate }}</span>
+          }
+        </label>
+
+        <label class="field" for="pos-contingency-reference">
+          {{ 'pos.contingency.reference_optional' | translate }}
+          <input
+            id="pos-contingency-reference"
+            type="text"
+            autocomplete="off"
+            [attr.maxlength]="referenceMax"
+            [value]="reference()"
+            (input)="writeReference($any($event.target).value)"
+          />
+        </label>
+
+        @if (failure(); as why) {
+          <p class="alert alert-error" role="alert">{{ why.key | translate: why.params }}</p>
+        }
+        <button type="submit" class="btn btn-primary" [disabled]="busy()" data-testid="pos-contingency-declare">
+          {{ (busy() ? 'pos.contingency.declaring' : 'pos.contingency.declare') | translate }}
+        </button>
+      </form>
+    } @else {
+      <p class="alert alert-warning" role="note">
+        {{
+          (pending.reference ? 'pos.contingency.ask_with_reference' : 'pos.contingency.ask')
+            | translate
+              : { date: (pending.since | vxDate: 'dateTime'), reference: pending.reference }
+        }}
+      </p>
+    }
+  }
+
+  @if (till.offlineQueue().length) {
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">
+          {{ 'pos.offline_sale.title' | translate }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ 'pos.offline_sale.rung_at' | translate }}</th>
+            <th scope="col">{{ 'pos.ticket.number_label' | translate }}</th>
+            <th scope="col" class="r">{{ 'pos.total' | translate }}</th>
+            <th scope="col">{{ 'pos.offline_sale.state' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of till.offlineQueue(); track item.key) {
+            <tr>
+              <td class="num">{{ item.payload.offline.issuedAt | vxDate: 'dateTime' }}</td>
+              <td class="mono">{{ item.payload.offline.fiscalNumber }}</td>
+              <td class="r num strong">{{ item.payload.total | vxMoney: till.currency() }}</td>
+              <td>
+                @if (item.errorKey) {
+                  <span class="refused">{{ item.errorKey | translate: till.refusalParams(item) }}</span>
+                } @else {
+                  {{ 'pos.offline_sale.waiting' | translate }}
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="muted">{{ 'pos.offline_sale.none' | translate }}</p>
+  }
+
+  <ng-container dialog-actions>
+    <button type="button" class="btn" (click)="closed.emit()">{{ 'pos.close' | translate }}</button>
+    @if (till.offlineQueue().length) {
+      <button type="button" class="btn btn-primary" [disabled]="till.offline() || till.syncing()" (click)="till.syncOffline()">
+        {{ (till.syncing() ? 'pos.offline_sale.sending' : 'pos.offline_sale.send_now') | translate }}
+      </button>
+    }
+  </ng-container>
+</pos-dialog>

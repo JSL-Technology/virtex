@@ -31,6 +31,12 @@
         }
       </div>
 
+      @if (d.replaces) {
+        <p class="self-issued__hint">
+          {{ 'accounts_payable.detail.self_issued_replaces' | translate: { number: d.replaces, authority: authority() } }}
+        </p>
+      }
+
       @if (notice(d); as text) {
         <div class="self-issued__notice" role="status">
           <span class="detail-label">{{ 'invoices.detail.regime.notice_from_product' | translate }}</span>

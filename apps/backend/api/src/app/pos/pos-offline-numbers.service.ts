@@ -29,6 +29,11 @@ export interface OfflineNumbersView {
    * sync, days later, that the receipts were no comprobantes.
    */
   contingencyCoveredUntil: string | null;
+  /**
+   * How many calendar days a contingency lasts, which the cashier's own record of one is held to as
+   * well; null where none is needed.
+   */
+  contingencyTermDays: number | null;
 }
 
 /**
@@ -184,6 +189,7 @@ export class PosOfflineNumbersService {
       })),
       contingencyRequired: paper.declarationRequired,
       contingencyCoveredUntil: paper.declarationRequired && paper.coveredUntil ? paper.coveredUntil.toISOString() : null,
+      contingencyTermDays: paper.termDays ?? null,
     };
   }
 }

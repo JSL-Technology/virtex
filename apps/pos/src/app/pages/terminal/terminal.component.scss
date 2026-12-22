@@ -5,8 +5,8 @@
 }
 
 .pos {
-  display: grid;
-  grid-template-rows: auto 1fr;
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
@@ -145,6 +145,7 @@ button.chip:hover {
 }
 
 .body {
+  flex: 1 1 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(380px, 30vw);
   min-height: 0;
@@ -173,19 +174,19 @@ button.chip:hover {
   }
 }
 
-// Offline without a declared contingency (H-05): the reference is recorded inline, in the bar.
-.contingency {
-  display: inline-flex;
+// What the till did or needs without the server: one line, one way into its dialog.
+.notice {
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
-
-  input {
-    min-width: 10rem;
-    padding: 0.125rem 0.5rem;
-    border: 1px solid currentColor;
-    border-radius: 0.25rem;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-  }
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  background: color-mix(in srgb, var(--pos-warning) 14%, var(--pos-surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--pos-warning) 45%, var(--pos-border));
+  font-size: 0.9rem;
+}
+.notice--error {
+  background: color-mix(in srgb, var(--pos-danger) 14%, var(--pos-surface));
+  border-color: color-mix(in srgb, var(--pos-danger) 45%, var(--pos-border));
 }

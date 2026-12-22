@@ -1,6 +1,6 @@
 import { Injectable, effect, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { LocaleStore } from '@virtex/shared/ui-i18n';
+import { LocaleStore } from './locale.store';
 
 /**
  * Reload the catalogue when the tenant's country becomes known.
@@ -14,6 +14,9 @@ import { LocaleStore } from '@virtex/shared/ui-i18n';
  * `reloadLang` re-runs the loader, which merges the patch. It is cheap: the language chunk is
  * already fetched and cached, so this is an object spread, not a round trip. It happens once per
  * sign-in and once per company switch, which is the only other moment the tenant's country changes.
+ *
+ * Every application whose loader applies the patch starts this: the till's did, with nothing to run
+ * it again, so a Dominican ticket read «Identificación fiscal» where the word is «RNC».
  */
 @Injectable({ providedIn: 'root' })
 export class RegionalLocaleEffect {

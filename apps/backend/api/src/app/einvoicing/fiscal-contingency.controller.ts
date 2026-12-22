@@ -33,8 +33,8 @@ export class FiscalContingencyController {
 
   @Get()
   @HasPermission(PERMISSIONS.INVOICES_VIEW)
-  list(@CurrentUser() user: AuthenticatedUser) {
-    return this.contingencies.list(user.organizationId);
+  overview(@CurrentUser() user: AuthenticatedUser) {
+    return this.contingencies.overview(user.organizationId);
   }
 
   @Post()

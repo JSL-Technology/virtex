@@ -189,7 +189,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     it('a company that does not issue electronically is not this rule’s subject', async () => {
       await register('B01');
       await expect(contingencies.assertPaperAllowed(organizationId, 'B01', null)).resolves.toBeUndefined();
-      expect(await contingencies.paperIssuing(organizationId, null)).toEqual({ declarationRequired: false, covered: true, coveredUntil: null });
+      expect(await contingencies.paperIssuing(organizationId, null)).toEqual({ declarationRequired: false, covered: true, coveredUntil: null, termDays: null });
     });
 
     it('an electronic issuer draws a serie B only under a declared contingency, and an e-CF always', async () => {
@@ -208,6 +208,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
         declarationRequired: true,
         covered: true,
         coveredUntil: new Date(declared.startedAt.getTime() + 15 * DAY),
+        termDays: 15,
       });
     });
 
@@ -241,7 +242,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
         messageKey: 'einvoicing.contingency_term_exceeded',
         params: expect.objectContaining({ days: 15, electronic: 'E32' }),
       });
-      const [listed] = await contingencies.list(organizationId);
+      const [listed] = (await contingencies.overview(organizationId)).contingencies;
       expect(listed.exceeded).toBe(true);
     });
 
@@ -275,6 +276,11 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
         branchIds: [affected],
         reason: 'Sin energía en la sucursal Norte',
       });
+      // The screen names them, one closed since included; only the open ones are offered.
+      await ds.query(`UPDATE branches SET is_active = false WHERE id = $1`, [affected]);
+      const overview = await contingencies.overview(organizationId);
+      expect(overview.contingencies[0].branches).toEqual([{ id: affected, code: 'SUC-1', name: 'Sucursal Norte' }]);
+      expect(overview.regime?.branches).toEqual([{ id: other, code: 'SUC-2', name: 'Sucursal Sur' }]);
       await expect(contingencies.assertPaperAllowed(organizationId, 'B01', affected)).resolves.toBeUndefined();
       await expect(contingencies.assertPaperAllowed(organizationId, 'B01', other)).rejects.toMatchObject({
         messageKey: 'einvoicing.paper_document_requires_contingency',
@@ -286,6 +292,18 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
   });
 
   describe('declaring and ending', () => {
+    it('says what the market allows, and whether the company is one that needs to declare', async () => {
+      expect(await contingencies.overview(organizationId)).toEqual({
+        regime: { authority: 'DGII', termDays: 15, replacementDays: 30, issuesElectronically: false, branches: [] },
+        contingencies: [],
+      });
+      await register('E31');
+      expect((await contingencies.overview(organizationId)).regime?.issuesElectronically).toBe(true);
+      // An authority with no such regime: there is nothing to offer.
+      await ds.query(`UPDATE organizations SET country = 'US' WHERE id = $1`, [organizationId]);
+      expect(await contingencies.overview(organizationId)).toEqual({ regime: null, contingencies: [] });
+    });
+
     it('refuses what the authority would not accept, and one open at a time', async () => {
       await expect(
         contingencies.declare(organizationId, null, { scope: FiscalContingencyScope.PARTIAL, reason: 'Falla' }),
@@ -399,7 +417,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
       await expect(replacements.replace(organizationId, { invoiceId: inside, posSaleId: inside })).rejects.toMatchObject({
         messageKey: 'einvoicing.replacement_names_one_document',
       });
-      const [listed] = await contingencies.list(organizationId);
+      const [listed] = (await contingencies.overview(organizationId)).contingencies;
       expect(listed).toMatchObject({ documents: 1, pending: 0, inProcess: 0, attention: 0, replaced: 1 });
     });
 
@@ -422,7 +440,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
         status: 'ACCEPTED',
         replacesFiscalNumber: 'B0400000003',
       });
-      expect((await contingencies.list(organizationId))[0]).toMatchObject({ documents: 2, replaced: 2 });
+      expect((await contingencies.overview(organizationId)).contingencies[0]).toMatchObject({ documents: 2, replaced: 2 });
     });
 
     it('a document voided since is not replaced; one a credit note reversed is', async () => {
@@ -451,7 +469,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
 
       verdict = { status: 'REJECTED', trackingId: 'TRACK-1', messages: ['El RNC del comprador no es válido.'], sequenceConsumed: false };
       await replacements.replace(organizationId, { invoiceId });
-      expect((await contingencies.list(organizationId))[0]).toMatchObject({ documents: 1, replaced: 0, attention: 1 });
+      expect((await contingencies.overview(organizationId)).contingencies[0]).toMatchObject({ documents: 1, replaced: 0, attention: 1 });
       const { items, counts } = await replacements.list(organizationId, { state: 'ATTENTION' });
       expect(counts).toEqual({ PENDING: 0, IN_PROCESS: 0, ATTENTION: 1, REPLACED: 0 });
       expect(items[0].replacement).toMatchObject({
@@ -465,7 +483,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
       const again = await replacements.reissue(organizationId, items[0].replacement?.submissionId as string, 'RNC corregido', null);
       // The DGII said the number was not spent: the corrected document carries it.
       expect(again).toMatchObject({ fiscalNumber: 'E310000000001', status: 'ACCEPTED', replacesFiscalNumber: 'B0100000070' });
-      expect((await contingencies.list(organizationId))[0]).toMatchObject({ replaced: 1, attention: 0 });
+      expect((await contingencies.overview(organizationId)).contingencies[0]).toMatchObject({ replaced: 1, attention: 0 });
       // An ordinary document's submission is not a replacement, and is not sent again from here.
       await expect(replacements.reissue(organizationId, await newId(ds), 'x y z', null)).rejects.toMatchObject({
         messageKey: 'einvoicing.replacement_not_found',

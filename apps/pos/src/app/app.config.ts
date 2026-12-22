@@ -21,6 +21,7 @@ import {
 import { DEFAULT_LANGUAGE } from '@virtex/shared/types';
 import {
   LocaleStore,
+  RegionalLocaleEffect,
   VirtexMissingTranslationHandler,
   VirtexTranslateStore,
 } from '@virtex/shared/ui-i18n';
@@ -75,6 +76,8 @@ export const appConfig: ApplicationConfig = {
         const language = locale.language();
         if (translate.getCurrentLang() !== language) translate.use(language);
       });
+      // And the country's own words («RNC», «NCF»), once the session says which country it is.
+      inject(RegionalLocaleEffect);
     }),
   ],
 };

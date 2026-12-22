@@ -7,7 +7,7 @@ import {
   FormatService,
   LocaleStore,
   TranslateModule,
-  VxDatePipe,
+  FORMAT_PIPES,
   authorityViewsOf,
   translateOrLiteral,
   wordAuthorityMessage,
@@ -16,11 +16,13 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import {
   AuthorityEnvironment,
+  AuthorityStatus,
   AuthoritySuspension,
   FiscalEnvironment,
   FiscalSettingsService,
   SubmissionForReview,
   SubmissionHistory,
+  WaitingDocument,
 } from '../../data/fiscal-settings.service';
 import { CountryService } from '../../../../core/services/country.service';
 import { InvoicingContext } from '../../../../core/services/invoices';
@@ -45,6 +47,9 @@ const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
  * - **A suspended exchange** (F-02): the authority refused the company's credentials, so nothing
  *   is sent until they are fixed. The card says what the authority said and offers to resume once
  *   the cause was fixed (a new certificate lifts it on its own).
+ * - **The state of the exchange** (QA-18): whether the authority answers, how many documents wait to
+ *   reach it, and — once it answers again — until when the market lets them be sent. The outbox
+ *   already sent them on its own and in order; nobody was told there was anything to send.
  * - **What the environment cannot do** (A-04): an environment that leaves out part of the exchange
  *   (the DGII's certification environment publishes no receiver directory) says so, so a company
  *   testing there does not read a missing delivery as a fault.
@@ -63,7 +68,7 @@ const SUBMISSION_STATUSES = new Set([
 @Component({
   selector: 'vx-authority-conduct-card',
   standalone: true,
-  imports: [TranslateModule, VxAuthorityMessageComponent, VxBadgeComponent, VxDatePipe],
+  imports: [TranslateModule, ...FORMAT_PIPES, VxAuthorityMessageComponent, VxBadgeComponent],
   templateUrl: './authority-conduct-card.component.html',
   styleUrls: ['./authority-conduct-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,6 +93,9 @@ export class AuthorityConductCardComponent implements OnInit {
   readonly offered = signal<FiscalEnvironment[]>([]);
   readonly limitations = signal<Partial<Record<FiscalEnvironment, string[]>>>({});
   readonly suspension = signal<AuthoritySuspension | null>(null);
+  /** Where the exchange stands; null until read, or where it could not be. */
+  readonly status = signal<AuthorityStatus | null>(null);
+  readonly refreshing = signal(false);
   readonly review = signal<SubmissionForReview[]>([]);
   readonly busy = signal(false);
   /** The row whose history is open, and that history once loaded. */
@@ -129,10 +137,34 @@ export class AuthorityConductCardComponent implements OnInit {
       .authoritySuspension()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ next: (view) => this.suspension.set(view.suspension), error: () => this.suspension.set(null) });
+    this.loadStatus();
     this.api
       .submissionsForReview()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ next: (rows) => this.review.set(rows), error: () => this.review.set([]) });
+  }
+
+  /** Read again whether the authority answers and what waits for it. */
+  loadStatus(): void {
+    this.refreshing.set(true);
+    this.api
+      .authorityStatus()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => {
+          this.refreshing.set(false);
+          this.status.set(status);
+        },
+        error: () => {
+          this.refreshing.set(false);
+          this.status.set(null);
+        },
+      });
+  }
+
+  /** Down as the company's own exchanges found it, or as the authority says of itself. */
+  isDown(status: AuthorityStatus): boolean {
+    return status.exchange.unreachableSince !== null || status.exchange.announcedAvailable === false;
   }
 
   private show(view: AuthorityEnvironment): void {
@@ -221,7 +253,7 @@ export class AuthorityConductCardComponent implements OnInit {
   }
 
   /** What the row is: an invoice, a till's sale or return, or a purchase the company documented itself. */
-  kindOf(row: SubmissionForReview): string {
+  kindOf(row: SubmissionForReview | WaitingDocument): string {
     if (row.posSaleId) return 'settings.fiscal.authority.kind_pos_sale';
     if (row.posSaleReturnId) return 'settings.fiscal.authority.kind_pos_return';
     if (row.vendorBillId) return 'settings.fiscal.authority.kind_purchase';

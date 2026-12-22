@@ -35,6 +35,75 @@
         </div>
       }
 
+      @if (status(); as now) {
+        <div class="authority-status" aria-live="polite">
+          <div class="authority-status__head">
+            <h3 class="authority-review__title">
+              {{ 'settings.fiscal.authority.exchange' | translate: { authority: now.authority } }}
+              <vx-badge [tone]="isDown(now) ? 'danger' : 'ok'" size="sm">
+                {{ (isDown(now) ? 'settings.fiscal.authority.exchange_down' : 'settings.fiscal.authority.exchange_up') | translate }}
+              </vx-badge>
+            </h3>
+            <button type="button" class="link-button" [disabled]="refreshing()" (click)="loadStatus()">{{ 'common.refresh' | translate }}</button>
+          </div>
+
+          @if (now.exchange.unreachableSince; as since) {
+            <p class="authority-status__outage" role="alert">
+              {{ 'settings.fiscal.authority.outage' | translate: { authority: now.authority, since: (since | vxDate: 'dateTime') } }}
+            </p>
+          } @else if (now.exchange.announcedAvailable === false) {
+            <p class="authority-status__outage" role="alert">{{ 'settings.fiscal.authority.announced_down' | translate: { authority: now.authority } }}</p>
+          }
+
+          @if (now.documents.owedFromOutage && now.documents.deadline; as deadline) {
+            <p class="authority-status__outage" [class.authority-status__outage--overdue]="now.documents.overdue" role="alert">
+              {{ (now.documents.overdue ? 'settings.fiscal.authority.owed_overdue' : 'settings.fiscal.authority.owed_until') | translate: { count: (now.documents.owedFromOutage | vxNumber: '1.0-0'), authority: now.authority, date: (deadline | vxDate: 'dateTime'), hours: now.documents.termHours } }}
+            </p>
+          } @else if (now.documents.owedFromOutage && now.documents.termHours) {
+            <p class="field-hint">
+              {{ 'settings.fiscal.authority.owed_term' | translate: { authority: now.authority, hours: now.documents.termHours } }}
+            </p>
+          }
+
+          <dl class="authority-status__counts">
+            <div>
+              <dt>{{ 'settings.fiscal.authority.waiting' | translate }}</dt>
+              <dd>{{ now.documents.waiting | vxNumber: '1.0-0' }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'settings.fiscal.authority.awaiting_verdict' | translate: { authority: now.authority } }}</dt>
+              <dd>{{ now.documents.awaitingVerdict | vxNumber: '1.0-0' }}</dd>
+            </div>
+            @if (now.declarations.waiting) {
+              <div>
+                <dt>{{ 'settings.fiscal.authority.declarations_waiting' | translate }}</dt>
+                <dd>{{ now.declarations.waiting | vxNumber: '1.0-0' }}</dd>
+              </div>
+            }
+          </dl>
+
+          @if (now.documents.oldest.length) {
+            <details>
+              <summary>{{ (now.documents.waiting > now.documents.oldest.length ? 'settings.fiscal.authority.waiting_oldest' : 'settings.fiscal.authority.waiting_list') | translate: { count: now.documents.oldest.length } }}</summary>
+              <ul class="authority-review__list">
+                @for (row of now.documents.oldest; track row.submissionId) {
+                  <li class="authority-review__row">
+                    <span class="authority-review__kind">{{ kindOf(row) | translate }}</span>
+                    <span class="authority-review__number">{{ row.fiscalNumber ?? '—' }}</span>
+                    <span class="authority-review__reason">
+                      {{ 'settings.fiscal.authority.issued_at' | translate: { date: (row.issuedAt | vxDate: 'dateTime') } }}
+                      @if (row.nextAttemptAt && !now.exchange.unreachableSince) {
+                        · {{ 'settings.fiscal.authority.next_attempt' | translate: { date: (row.nextAttemptAt | vxDate: 'dateTime') } }}
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+            </details>
+          }
+        </div>
+      }
+
       @if (canChoose()) {
         <fieldset class="authority-environments" [disabled]="readonly() || busy()">
           <legend>{{ 'settings.pages.einvoicing.environment' | translate }}</legend>

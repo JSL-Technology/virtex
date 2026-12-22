@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KEY_PATTERN, PLURAL_SUFFIXES, normaliseSegment } from './lib/keys.mjs';
-import { LANGUAGES, OUTPUTS, loadSource, loadRegional, loadTargets, valueFor } from './build-catalogues.mjs';
+import { LANGUAGES, OUTPUTS, loadRefusals, loadSource, loadRegional, loadTargets, shippedTo, valueFor } from './build-catalogues.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -41,6 +41,7 @@ const fail = (check, detail) => failures.push({ check, detail });
 const source = loadSource();
 const regional = loadRegional();
 const targets = loadTargets();
+const refusals = loadRefusals(source);
 const composedFile = JSON.parse(fs.readFileSync(`${SOURCE}/composed-keys.json`, 'utf8'));
 // Without a prototype, like `source`: `prefix in composed` must not find `constructor` or `toString`.
 const composed = Object.assign(Object.create(null), composedFile.families);
@@ -334,10 +335,7 @@ for (const [app, root] of Object.entries({ ...APP_ROOTS, shared: SHARED_ROOTS[0]
 
 /** The keys each application's catalogue actually contains. */
 const emitted = Object.fromEntries(
-  Object.entries(targets).map(([app, namespaces]) => {
-    const owned = new Set(namespaces);
-    return [app, new Set(Object.keys(source).filter((k) => owned.has(k.split('.')[0])))];
-  }),
+  Object.keys(targets).map((app) => [app, new Set(Object.keys(source).filter(shippedTo(app, targets, refusals)))]),
 );
 
 /** Every key a composed family can resolve to, in the catalogue's own spelling. */

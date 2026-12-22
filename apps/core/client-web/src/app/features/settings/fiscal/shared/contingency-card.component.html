@@ -1,0 +1,165 @@
+@if (applies() && regime(); as rules) {
+  <section class="card" aria-labelledby="contingency-title">
+    <div class="card__head">
+      <h2 id="contingency-title" class="card__title">
+        {{ 'settings.fiscal.contingency.title' | translate }}
+        @if (open(); as current) {
+          <vx-badge [tone]="current.exceeded ? 'danger' : 'warning'" size="sm">
+            {{ (current.exceeded ? 'settings.fiscal.contingency.badge_exceeded' : 'settings.fiscal.contingency.badge_open') | translate }}
+          </vx-badge>
+        }
+      </h2>
+      <p class="card__subtitle">
+        {{ 'settings.fiscal.contingency.description' | translate: { authority: rules.authority, days: rules.termDays, replacementDays: rules.replacementDays } }}
+      </p>
+    </div>
+    <div class="card__body">
+      @if (open(); as current) {
+        <div class="contingency__open" [class.contingency__open--exceeded]="current.exceeded">
+          @if (current.exceeded) {
+            <p role="alert">
+              <strong>{{ 'settings.fiscal.contingency.exceeded' | translate: { date: (current.expiresAt | vxDate: 'dateTime') } }}</strong>
+            </p>
+          }
+          <dl class="contingency__facts">
+            <div>
+              <dt>{{ 'settings.fiscal.contingency.started_at' | translate }}</dt>
+              <dd>{{ current.startedAt | vxDate: 'dateTime' }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'settings.fiscal.contingency.paper_until' | translate }}</dt>
+              <dd>{{ current.expiresAt | vxDate: 'dateTime' }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'settings.fiscal.contingency.scope' | translate }}</dt>
+              <dd>
+                @if (current.scope === 'TOTAL') {
+                  {{ 'settings.fiscal.contingency.scope_total' | translate }}
+                } @else {
+                  @for (branch of current.branches; track branch.id) {
+                    <span class="contingency__branch">{{ branch.code }} · {{ branch.name }}</span>
+                  }
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'settings.fiscal.contingency.reason' | translate }}</dt>
+              <dd>
+                {{ current.reason }}
+                @if (current.authorityReference) {
+                  <span class="contingency__branch">{{ 'settings.fiscal.contingency.reference_is' | translate: { reference: current.authorityReference } }}</span>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'settings.fiscal.contingency.issued_on_paper' | translate }}</dt>
+              <dd>
+                {{ current.documents | vxNumber: '1.0-0' }}
+                @if (current.documents) {
+                  <button type="button" class="link-button" [attr.aria-expanded]="shownId() === current.id" (click)="toggle(current)">
+                    {{ (shownId() === current.id ? 'settings.fiscal.contingency.hide_documents' : 'settings.fiscal.contingency.view_documents') | translate }}
+                  </button>
+                }
+              </dd>
+            </div>
+          </dl>
+          <button *appHasPermission="'settings:edit_company'" type="button" class="primary-button" (click)="dialog.set('end')">
+            {{ 'settings.fiscal.contingency.end' | translate }}
+          </button>
+        </div>
+      } @else {
+        <div class="contingency__none">
+          <p class="empty">{{ 'settings.fiscal.contingency.none_open' | translate }}</p>
+          <button *appHasPermission="'settings:edit_company'" type="button" class="secondary-button" (click)="dialog.set('declare')">
+            {{ 'settings.fiscal.contingency.declare' | translate }}
+          </button>
+        </div>
+      }
+
+      @if (ended().length) {
+        <div>
+          <h3 class="contingency__subtitle">{{ 'settings.fiscal.contingency.history' | translate }}</h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <caption class="sr-only">{{ 'settings.fiscal.contingency.history' | translate }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'settings.fiscal.contingency.period' | translate }}</th>
+                  <th scope="col">{{ 'settings.fiscal.contingency.scope' | translate }}</th>
+                  <th scope="col" class="num">{{ 'settings.fiscal.contingency.issued_on_paper' | translate }}</th>
+                  <th scope="col" class="num">{{ 'settings.fiscal.contingency.replaced' | translate }}</th>
+                  <th scope="col">{{ 'settings.fiscal.contingency.replace_before' | translate }}</th>
+                  <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (past of ended(); track past.id) {
+                  <tr>
+                    <td>
+                      {{ past.startedAt | vxDate: 'dateTime' }} – {{ past.endedAt | vxDate: 'dateTime' }}
+                      <span class="contingency__reason">{{ past.reason }}</span>
+                    </td>
+                    <td>
+                      @if (past.scope === 'TOTAL') {
+                        {{ 'settings.fiscal.contingency.scope_total' | translate }}
+                      } @else {
+                        @for (branch of past.branches; track branch.id) {
+                          <span class="contingency__branch">{{ branch.code }} · {{ branch.name }}</span>
+                        }
+                      }
+                    </td>
+                    <td class="num">{{ past.documents | vxNumber: '1.0-0' }}</td>
+                    <td class="num">
+                      @if (past.documents) {
+                        {{ past.replaced | vxNumber: '1.0-0' }}
+                      } @else {
+                        —
+                      }
+                    </td>
+                    <td>
+                      @if (!past.documents) {
+                        —
+                      } @else if (complete(past)) {
+                        <vx-badge tone="ok" size="sm">{{ 'settings.fiscal.contingency.complete' | translate }}</vx-badge>
+                      } @else {
+                        <span class="nowrap">{{ past.replacementDeadline | vxDate: 'dateTime' }}</span>
+                        @if (overdue(past)) {
+                          <vx-badge tone="danger" size="sm">{{ 'settings.fiscal.contingency.overdue' | translate }}</vx-badge>
+                        } @else if (past.attention) {
+                          <vx-badge tone="danger" size="sm">{{ 'settings.fiscal.contingency.state.attention' | translate }}</vx-badge>
+                        }
+                      }
+                    </td>
+                    <td class="actions">
+                      @if (past.documents) {
+                        <button type="button" class="link-button" [attr.aria-expanded]="shownId() === past.id" (click)="toggle(past)">
+                          {{ (shownId() === past.id ? 'settings.fiscal.contingency.hide_documents' : 'settings.fiscal.contingency.view_documents') | translate }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+
+      @if (shown(); as contingency) {
+        <vx-contingency-documents
+          [contingency]="contingency"
+          [authority]="rules.authority"
+          [documentTypes]="documentTypes()"
+          (changed)="load(); changed.emit()"
+        />
+      }
+    </div>
+  </section>
+
+  @if (dialog() === 'declare') {
+    <vx-contingency-declare-dialog [regime]="rules" (declared)="onDeclared($event)" (dismissed)="dialog.set(null)" />
+  }
+  @if (dialog() === 'end' && open(); as current) {
+    <vx-contingency-end-dialog [regime]="rules" [contingency]="current" (ended)="onEnded($event)" (dismissed)="dialog.set(null)" />
+  }
+}

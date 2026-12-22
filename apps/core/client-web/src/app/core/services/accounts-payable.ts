@@ -65,6 +65,8 @@ export interface SelfIssuedStanding {
   documentType: string | null;
   fiscalNumber: string | null;
   status: FiscalSubmissionStatus;
+  /** The paper number it replaces, for a purchase documented during a contingency; null otherwise. */
+  replaces: string | null;
   trackingId: string | null;
   securityCode: string | null;
   verificationUrl: string | null;

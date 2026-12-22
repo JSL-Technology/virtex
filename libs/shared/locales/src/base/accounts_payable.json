@@ -844,6 +844,11 @@
     "en": "Security code",
     "pt": "Código de segurança"
   },
+  "accounts_payable.detail.self_issued_replaces": {
+    "es": "Reemplaza el comprobante en papel {{number}}, emitido en contingencia. Se envía solo a {{authority}}: el que tiene el proveedor sigue siendo válido.",
+    "en": "It replaces the paper document {{number}}, issued in a contingency. It is sent only to {{authority}}: the one the supplier holds is still valid.",
+    "pt": "Substitui o comprovante em papel {{number}}, emitido em contingência. É enviado somente a {{authority}}: o que o fornecedor tem continua válido."
+  },
   "accounts_payable.detail.self_issued_rejected_hint": {
     "es": "No es válido y la compra no queda respaldada. Reemítelo corregido desde el aviso de abajo o anula la factura.",
     "en": "It is not valid and does not back the purchase. Reissue it corrected from the notice below, or void the bill.",

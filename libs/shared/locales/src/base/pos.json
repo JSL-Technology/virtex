@@ -114,6 +114,146 @@
     "en": "We could not load the company settings (currency and taxes).",
     "pt": "Não foi possível carregar a configuração da empresa (moeda e impostos)."
   },
+  "pos.contingency.ask": {
+    "es": "El servidor no aceptará estas ventas mientras la contingencia no esté registrada. Un administrador puede hacerlo en Configuración › Comprobantes fiscales, con inicio el {{date}} o antes.",
+    "en": "The server will not accept these sales until the contingency is recorded. An administrator can do it in Settings › Fiscal documents, starting on {{date}} or earlier.",
+    "pt": "O servidor não aceitará estas vendas enquanto a contingência não estiver registrada. Um administrador pode fazê-lo em Configurações › Comprovantes fiscais, com início em {{date}} ou antes."
+  },
+  "pos.contingency.ask_with_reference": {
+    "es": "El servidor no aceptará estas ventas mientras la contingencia no esté registrada. Un administrador puede hacerlo en Configuración › Comprobantes fiscales, con inicio el {{date}} o antes y la referencia {{reference}}.",
+    "en": "The server will not accept these sales until the contingency is recorded. An administrator can do it in Settings › Fiscal documents, starting on {{date}} or earlier and with reference {{reference}}.",
+    "pt": "O servidor não aceitará estas vendas enquanto a contingência não estiver registrada. Um administrador pode fazê-lo em Configurações › Comprovantes fiscais, com início em {{date}} ou antes e a referência {{reference}}."
+  },
+  "pos.contingency.declare": {
+    "es": "Registrar y enviar las ventas",
+    "en": "Record it and send the sales",
+    "pt": "Registrar e enviar as vendas"
+  },
+  "pos.contingency.declare_failed": {
+    "es": "No se pudo registrar la contingencia. Inténtalo de nuevo.",
+    "en": "The contingency could not be recorded. Try again.",
+    "pt": "Não foi possível registrar a contingência. Tente novamente."
+  },
+  "pos.contingency.declare_help": {
+    "es": "Ventas cobradas en papel que esperan por ella: {{count}}. Regístrala con los datos que declaraste a la autoridad fiscal.",
+    "en": "Sales charged on paper that wait for it: {{count}}. Record it with what you declared to the tax authority.",
+    "pt": "Vendas cobradas em papel que esperam por ela: {{count}}. Registre-a com os dados que você declarou à autoridade fiscal."
+  },
+  "pos.contingency.declare_title": {
+    "es": "Registrar la contingencia",
+    "en": "Record the contingency",
+    "pt": "Registrar a contingência"
+  },
+  "pos.contingency.declared": {
+    "es": "Contingencia registrada. Enviando las ventas pendientes.",
+    "en": "Contingency recorded. Sending the pending sales.",
+    "pt": "Contingência registrada. Enviando as vendas pendentes."
+  },
+  "pos.contingency.declaring": {
+    "es": "Registrando…",
+    "en": "Recording…",
+    "pt": "Registrando…"
+  },
+  "pos.contingency.missing_help": {
+    "es": "Declárala primero a la autoridad fiscal, desde cualquier dispositivo con conexión, y escribe aquí la referencia. Queda guardada en esta caja y puedes seguir cobrando en papel.",
+    "en": "Declare it to the tax authority first, from any device that is online, and enter the reference here. It is kept on this till and you can keep charging on paper.",
+    "pt": "Declare-a primeiro à autoridade fiscal, em qualquer dispositivo com conexão, e escreva aqui a referência. Ela fica guardada neste caixa e você pode continuar cobrando em papel."
+  },
+  "pos.contingency.missing_notice": {
+    "es": "Sin conexión y sin contingencia declarada: no puedes cobrar.",
+    "en": "Offline and with no declared contingency: you cannot charge.",
+    "pt": "Sem conexão e sem contingência declarada: você não pode cobrar."
+  },
+  "pos.contingency.missing_title": {
+    "es": "Para cobrar sin conexión hace falta una contingencia declarada",
+    "en": "Charging offline takes a declared contingency",
+    "pt": "Para cobrar sem conexão é preciso uma contingência declarada"
+  },
+  "pos.contingency.moment_invalid": {
+    "es": "Escribe una fecha y una hora que ya hayan pasado.",
+    "en": "Enter a date and time that have already passed.",
+    "pt": "Escreva uma data e uma hora que já tenham passado."
+  },
+  "pos.contingency.paper_until": {
+    "es": "Contingencia abierta: hasta el {{date}} los comprobantes salen en papel.",
+    "en": "Contingency open: until {{date}} receipts are issued on paper.",
+    "pt": "Contingência aberta: até {{date}} os comprovantes saem em papel."
+  },
+  "pos.contingency.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "pos.contingency.reason_help": {
+    "es": "Escríbelo como lo declaraste.",
+    "en": "Write it as you declared it.",
+    "pt": "Escreva como você declarou."
+  },
+  "pos.contingency.reason_required": {
+    "es": "Escribe el motivo, con 3 caracteres o más.",
+    "en": "Enter the reason, with 3 characters or more.",
+    "pt": "Escreva o motivo, com 3 caracteres ou mais."
+  },
+  "pos.contingency.record": {
+    "es": "Registrar contingencia",
+    "en": "Record contingency",
+    "pt": "Registrar contingência"
+  },
+  "pos.contingency.recorded": {
+    "es": "Contingencia registrada en esta caja el {{date}}, con la referencia {{reference}}.",
+    "en": "Contingency recorded on this till on {{date}}, with reference {{reference}}.",
+    "pt": "Contingência registrada neste caixa em {{date}}, com a referência {{reference}}."
+  },
+  "pos.contingency.reference_optional": {
+    "es": "Referencia de la declaración (opcional)",
+    "en": "Declaration reference (optional)",
+    "pt": "Referência da declaração (opcional)"
+  },
+  "pos.contingency.reference_required": {
+    "es": "Escribe la referencia.",
+    "en": "Enter the reference.",
+    "pt": "Escreva a referência."
+  },
+  "pos.contingency.scope": {
+    "es": "Qué no puede emitir comprobantes electrónicos",
+    "en": "What cannot issue electronic receipts",
+    "pt": "O que não consegue emitir comprovantes eletrônicos"
+  },
+  "pos.contingency.scope_branch": {
+    "es": "Solo la sucursal {{branch}}",
+    "en": "Only the branch {{branch}}",
+    "pt": "Só a filial {{branch}}"
+  },
+  "pos.contingency.scope_total": {
+    "es": "Toda la empresa",
+    "en": "The whole company",
+    "pt": "Toda a empresa"
+  },
+  "pos.contingency.started_after_sales": {
+    "es": "Debe empezar el {{date}} o antes, para cubrir la primera de estas ventas.",
+    "en": "It must start on {{date}} or earlier, to cover the first of these sales.",
+    "pt": "Deve começar em {{date}} ou antes, para cobrir a primeira destas vendas."
+  },
+  "pos.contingency.started_at": {
+    "es": "Inicio de la contingencia",
+    "en": "Start of the contingency",
+    "pt": "Início da contingência"
+  },
+  "pos.contingency.started_at_help": {
+    "es": "La fecha y la hora que declaraste: el {{date}} o antes.",
+    "en": "The date and time you declared: {{date}} or earlier.",
+    "pt": "A data e a hora que você declarou: {{date}} ou antes."
+  },
+  "pos.contingency.started_too_early": {
+    "es": "Una contingencia dura como máximo {{days}} días: su inicio no puede ser anterior.",
+    "en": "A contingency lasts {{days}} days at most: it cannot have started earlier.",
+    "pt": "Uma contingência dura no máximo {{days}} dias: seu início não pode ser anterior."
+  },
+  "pos.contingency.time": {
+    "es": "Hora",
+    "en": "Time",
+    "pt": "Hora"
+  },
   "pos.counted_cash": {
     "es": "Efectivo contado",
     "en": "Cash counted",
@@ -354,20 +494,10 @@
     "es": "No hay comprobantes preimpresos vigentes para reservar a esta caja. Registra un rango de comprobantes de consumo (serie B) para poder vender sin conexión.",
     "pt": "Não há comprovantes pré-impressos vigentes para reservar a este caixa. Registre uma faixa de comprovantes de consumo (série B) para vender sem conexão."
   },
-  "pos.offline_sale.contingency_attest": {
-    "es": "Registrar",
-    "en": "Record",
-    "pt": "Registrar"
-  },
-  "pos.offline_sale.contingency_banner": {
-    "es": "Contingencia no declarada",
-    "en": "Contingency not declared",
-    "pt": "Contingência não declarada"
-  },
   "pos.offline_sale.contingency_not_declared": {
-    "es": "Sin conexión y sin contingencia declarada: no se puede imprimir un comprobante de contingencia. Declara la contingencia ante la autoridad tributaria y registra su referencia.",
-    "en": "Offline with no declared contingency: a contingency receipt cannot be printed. Declare the contingency with the tax authority and record its reference.",
-    "pt": "Sem conexão e sem contingência declarada: não é possível imprimir um comprovante de contingência. Declare a contingência junto à autoridade tributária e registre sua referência."
+    "es": "Sin conexión y sin contingencia declarada no se puede cobrar: el comprobante en papel no tendría validez. Registra la referencia de la contingencia para seguir vendiendo.",
+    "en": "Offline and with no declared contingency you cannot charge: the paper receipt would not be valid. Record the contingency reference to keep selling.",
+    "pt": "Sem conexão e sem contingência declarada não é possível cobrar: o comprovante em papel não teria validade. Registre a referência da contingência para continuar vendendo."
   },
   "pos.offline_sale.contingency_reference": {
     "es": "Referencia de la declaración",
@@ -384,15 +514,50 @@
     "en": "Offline and with no receipts reserved for this till: the sale cannot be recorded. Reconnect the till to reserve receipts.",
     "pt": "Sem conexão e sem comprovantes reservados para este caixa: a venda não pode ser registrada. Reconecte o caixa para reservar comprovantes."
   },
-  "pos.offline_sale.numbers_left": {
-    "es": "{{count}} comprobantes reservados para vender sin conexión",
-    "en": "{{count}} receipts reserved for selling offline",
-    "pt": "{{count}} comprovantes reservados para vender sem conexão"
+  "pos.offline_sale.none": {
+    "es": "No hay ventas sin enviar.",
+    "en": "There are no unsent sales.",
+    "pt": "Não há vendas por enviar."
   },
-  "pos.offline_sale.pending": {
-    "es": "{{count}} sin enviar",
-    "en": "{{count}} not sent",
-    "pt": "{{count}} não enviadas"
+  "pos.offline_sale.no_numbers_notice": {
+    "es": "Sin conexión y sin comprobantes reservados: no puedes cobrar hasta tener conexión.",
+    "en": "Offline and with no reserved receipts: you cannot charge until the connection returns.",
+    "pt": "Sem conexão e sem comprovantes reservados: você não pode cobrar até a conexão voltar."
+  },
+  "pos.offline_sale.offline_notice": {
+    "es": "Sin conexión: puedes seguir cobrando con los comprobantes reservados ({{count}}).",
+    "en": "Offline: you can keep charging on the reserved receipts ({{count}}).",
+    "pt": "Sem conexão: você pode continuar cobrando com os comprovantes reservados ({{count}})."
+  },
+  "pos.offline_sale.pending_notice": {
+    "es": "Ventas sin conexión por enviar: {{count}}. Se envían solas al volver la conexión.",
+    "en": "Offline sales to send: {{count}}. They are sent on their own when the connection returns.",
+    "pt": "Vendas sem conexão por enviar: {{count}}. São enviadas sozinhas quando a conexão voltar."
+  },
+  "pos.offline_sale.refused_notice": {
+    "es": "Ventas sin conexión que el servidor no aceptó: {{count}}.",
+    "en": "Offline sales the server did not accept: {{count}}.",
+    "pt": "Vendas sem conexão que o servidor não aceitou: {{count}}."
+  },
+  "pos.offline_sale.review": {
+    "es": "Revisar",
+    "en": "Review",
+    "pt": "Revisar"
+  },
+  "pos.offline_sale.rung_at": {
+    "es": "Cobrada",
+    "en": "Rung up",
+    "pt": "Cobrada"
+  },
+  "pos.offline_sale.send_now": {
+    "es": "Enviar ahora",
+    "en": "Send now",
+    "pt": "Enviar agora"
+  },
+  "pos.offline_sale.sending": {
+    "es": "Enviando…",
+    "en": "Sending…",
+    "pt": "Enviando…"
   },
   "pos.offline_sale.sold": {
     "es": "Venta registrada sin conexión, con un comprobante reservado para esta caja. Se enviará al servidor al recuperar la conexión.",
@@ -400,9 +565,14 @@
     "pt": "Venda registrada sem conexão, com um comprovante reservado para este caixa. Será enviada ao servidor quando a conexão voltar."
   },
   "pos.offline_sale.sold_contingency": {
-    "es": "Venta registrada sin conexión con un comprobante de contingencia. Como tu empresa emite comprobantes electrónicos, ese comprobante solo es válido si declaras la contingencia ante la autoridad fiscal dentro del plazo que fija la norma; después se reemplaza por uno electrónico.",
-    "en": "Sale recorded offline on a contingency receipt. Because your company issues electronic receipts, it is valid only if you declare the contingency to the tax authority within the period the rules set; it is then replaced by an electronic one.",
-    "pt": "Venda registrada sem conexão com um comprovante de contingência. Como sua empresa emite comprovantes eletrônicos, ele só é válido se você declarar a contingência à autoridade fiscal no prazo que a norma fixa; depois é substituído por um eletrônico."
+    "es": "Venta registrada sin conexión, con un comprobante en papel de contingencia. Se enviará al servidor al recuperar la conexión; después se reemplaza por uno electrónico.",
+    "en": "Sale recorded offline, on a paper contingency receipt. It will be sent to the server when the connection returns, and an electronic one will replace it later.",
+    "pt": "Venda registrada sem conexão, com um comprovante em papel de contingência. Será enviada ao servidor quando a conexão voltar; depois é substituída por um eletrônico."
+  },
+  "pos.offline_sale.state": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Estado"
   },
   "pos.offline_sale.sync_refused": {
     "es": "El servidor rechazó una venta registrada sin conexión.",
@@ -410,14 +580,24 @@
     "pt": "O servidor recusou uma venda registrada sem conexão."
   },
   "pos.offline_sale.sync_refused_count": {
-    "es": "{{count}} venta(s) sin conexión siguen pendientes porque el servidor las rechazó. Revisa el motivo en el listado de pendientes; se reintentan solas.",
-    "en": "{{count}} offline sale(s) are still pending because the server refused them. Check the reason in the pending list; they are retried automatically.",
-    "pt": "{{count}} venda(s) sem conexão continuam pendentes porque o servidor as recusou. Verifique o motivo na lista de pendentes; são reenviadas automaticamente."
+    "es": "Ventas sin conexión que el servidor no aceptó: {{count}}. Ábrelas en «Revisar» para ver el motivo.",
+    "en": "Offline sales the server did not accept: {{count}}. Open them with “Review” to see why.",
+    "pt": "Vendas sem conexão que o servidor não aceitou: {{count}}. Abra-as em «Revisar» para ver o motivo."
   },
   "pos.offline_sale.synced": {
-    "es": "{{count}} venta(s) registradas sin conexión ya están en el servidor.",
-    "en": "{{count}} sale(s) recorded offline are now on the server.",
-    "pt": "{{count}} venda(s) registradas sem conexão já estão no servidor."
+    "es": "Ventas sin conexión enviadas: {{count}}.",
+    "en": "Offline sales sent: {{count}}.",
+    "pt": "Vendas sem conexão enviadas: {{count}}."
+  },
+  "pos.offline_sale.title": {
+    "es": "Ventas sin conexión",
+    "en": "Offline sales",
+    "pt": "Vendas sem conexão"
+  },
+  "pos.offline_sale.waiting": {
+    "es": "Por enviar",
+    "en": "To be sent",
+    "pt": "Por enviar"
   },
   "pos.online": {
     "es": "En línea",

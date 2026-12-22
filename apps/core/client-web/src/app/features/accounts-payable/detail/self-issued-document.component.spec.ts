@@ -33,6 +33,7 @@ describe('SelfIssuedDocumentComponent', () => {
     reviewRequiredAt: null,
     sentAt: null,
     respondedAt: null,
+    replaces: null,
     rejections: [],
     ...over,
   });
@@ -99,6 +100,12 @@ describe('SelfIssuedDocumentComponent', () => {
     expect(reissueButton()).toBeNull();
     jest.advanceTimersByTime(120_000);
     httpMock.expectNone(url);
+  });
+
+  it('names the paper document it replaces after a contingency (R-03)', () => {
+    show({ supplierFiscalNumber: 'B1100000003' });
+    answer(documentOf({ replaces: 'B1100000003' }));
+    expect(text()).toContain('accounts_payable.detail.self_issued_replaces');
   });
 
   it('looks again while the authority has not answered, less and less often, and gives up', () => {

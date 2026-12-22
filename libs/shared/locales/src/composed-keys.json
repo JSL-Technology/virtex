@@ -1989,6 +1989,12 @@
       "REJECTED",
       "ERROR"
     ],
+    "settings.fiscal.contingency.state": [
+      "PENDING",
+      "IN_PROCESS",
+      "ATTENTION",
+      "REPLACED"
+    ],
     "settings.fiscal.unused.status": [
       "PENDING",
       "CONTINGENCY",

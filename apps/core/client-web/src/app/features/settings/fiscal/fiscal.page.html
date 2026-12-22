@@ -22,6 +22,9 @@
   <!-- ── 3a. The authority: environment, a suspended exchange, documents to review (audit 2026-12-13) ── -->
   <vx-authority-conduct-card [context]="invoicing()" [readonly]="!canEdit()" />
 
+  <!-- ── 3a'. What was declared to it when nothing electronic could be issued (R-03) ── -->
+  <vx-contingency-card [documentTypes]="documentTypes()" (changed)="refreshInvoicingState(); ranges.load()" />
+
   <!-- ── 3b. The company as an electronic receptor (only where its market has one) ── -->
   <vx-receptor-services-card [readonly]="!canEdit()" />
 

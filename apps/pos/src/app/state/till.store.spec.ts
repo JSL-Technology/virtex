@@ -6,7 +6,8 @@ import {
 } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { LocaleStore } from '@virtex/shared/ui-i18n';
+import { LocaleStore, VirtexTranslateStore } from '@virtex/shared/ui-i18n';
+import catalogue from '../../assets/i18n/es.json';
 import { environment } from '../../environments/environment';
 import type { CatalogueItem } from '../core/pos-api.service';
 import { ToastService } from '../core/toast.service';
@@ -48,10 +49,14 @@ describe('TillStore', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: ToastService, useValue: toast },
-        // Every key "exists", so the server's message key is shown as-is.
         {
           provide: TranslateService,
           useValue: { instant: (k: string) => `t:${k}` },
+        },
+        // What the till can word is what its own catalogue holds, not whatever a test names.
+        {
+          provide: VirtexTranslateStore,
+          useValue: { canWord: (_: unknown, key: string) => key in catalogue },
         },
         {
           provide: LocaleStore,
@@ -143,6 +148,12 @@ describe('TillStore', () => {
     };
     const stored = (key: string) => JSON.parse(localStorage.getItem(`virtex.pos.offline.${key}`) ?? 'null');
 
+    const queuedSale = (key: string, fiscalNumber: string) => ({
+      key,
+      payload: { terminalId: 'main', items: [], subtotal: 100, tax: 18, total: 118, payments: [], offline: { fiscalNumber, issuedAt: '2026-12-11T14:00:00.000Z' } },
+      sale: { id: `offline-${key}` },
+    });
+
     beforeEach(() => {
       localStorage.setItem('virtex.pos.offline.holding.main', JSON.stringify(holding));
     });
@@ -222,12 +233,7 @@ describe('TillStore', () => {
     });
 
     it('hands the queue to the server with the key it was rung with, and keeps what the server refuses', async () => {
-      const queued = (key: string, fiscalNumber: string) => ({
-        key,
-        payload: { terminalId: 'main', items: [], subtotal: 100, tax: 18, total: 118, payments: [], offline: { fiscalNumber, issuedAt: '2026-12-11T14:00:00.000Z' } },
-        sale: { id: `offline-${key}` },
-      });
-      localStorage.setItem('virtex.pos.offline.queue.main', JSON.stringify([queued('k1', 'B0200000049'), queued('k2', 'B0200000050')]));
+      localStorage.setItem('virtex.pos.offline.queue.main', JSON.stringify([queuedSale('k1', 'B0200000049'), queuedSale('k2', 'B0200000050')]));
 
       const done = till.syncOffline();
       await settle();
@@ -246,6 +252,86 @@ describe('TillStore', () => {
       expect(queue.map((item: { key: string }) => item.key)).toEqual(['k2']);
       expect(queue[0].errorKey).toBe('einvoicing.paper_document_requires_contingency');
       expect(toast['success']).toHaveBeenCalledWith('pos.offline_sale.synced', { count: 1 });
+    });
+
+    it('keeps why the server refused a sale, worded in the till’s language, and says it once', async () => {
+      const refusal = {
+        messageKey: 'einvoicing.paper_document_requires_contingency',
+        params: { type: 'B02', electronic: 'E32', authority: 'DGII' },
+      };
+      localStorage.setItem('virtex.pos.offline.queue.main', JSON.stringify([queuedSale('k1', 'B0200000049')]));
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const done = till.syncOffline();
+        await settle();
+        http.expectOne(`${POS}/sales`).flush(refusal, { status: 400, statusText: 'Bad Request' });
+        await done;
+      }
+      const [waiting] = till.offlineQueue();
+      expect(waiting.errorKey).toBe('einvoicing.paper_document_requires_contingency');
+      expect(till.refusalParams(waiting)).toEqual({ type: 'B02', electronic: 'E32', authority: 'DGII' });
+      expect(toast['error']).toHaveBeenCalledTimes(1);
+      expect(toast['error']).toHaveBeenCalledWith('pos.offline_sale.sync_refused_count', { count: 1 });
+    });
+
+    it('never shows the name of a refusal it has no words for', async () => {
+      localStorage.setItem('virtex.pos.offline.queue.main', JSON.stringify([queuedSale('k1', 'B0200000049')]));
+      const done = till.syncOffline();
+      await settle();
+      http.expectOne(`${POS}/sales`).flush({ messageKey: 'payroll.not_a_reason_of_the_till' }, { status: 400, statusText: 'Bad Request' });
+      await done;
+      expect(till.offlineQueue()[0].errorKey).toBe('pos.offline_sale.sync_refused');
+    });
+
+    it('registers the contingency with the server and hands over the sales that waited for it', async () => {
+      const recorded = { reference: 'OV-2026-000123', attestedAt: '2026-12-11T13:40:00.000Z', attestedBy: 'u1' };
+      const refused = { errorKey: 'einvoicing.paper_document_requires_contingency' };
+      localStorage.setItem(
+        'virtex.pos.offline.queue.main',
+        JSON.stringify([
+          { ...queuedSale('k1', 'B0200000049'), ...refused, contingency: recorded },
+          { ...queuedSale('k2', 'B0200000050'), ...refused, contingency: recorded },
+        ]),
+      );
+      const refuse = () =>
+        http
+          .expectOne(`${POS}/sales`)
+          .flush({ messageKey: 'einvoicing.paper_document_requires_contingency' }, { status: 400, statusText: 'Bad Request' });
+      const done = till.syncOffline();
+      await settle();
+      refuse();
+      await settle();
+      refuse();
+      await done;
+      expect(till.contingencyUndeclared()).toEqual({ sales: 2, since: '2026-12-11T13:40:00.000Z', reference: 'OV-2026-000123' });
+
+      const declaration = { scope: 'TOTAL' as const, reason: 'Sin internet', authorityReference: 'OV-2026-000123', startedAt: '2026-12-11T13:40:00.000Z' };
+      till.declareContingency(declaration).subscribe();
+      const posted = http.expectOne(`${environment.apiUrl}/einvoicing/contingencies`);
+      expect(posted.request.body).toEqual(declaration);
+      posted.flush({ id: 'c1' });
+      await settle();
+      http.expectOne((request) => request.url === `${POS}/offline-numbers`).flush(holding);
+      for (const key of ['k1', 'k2']) {
+        const delivery = http.expectOne(`${POS}/sales`);
+        expect(delivery.request.headers.get('Idempotency-Key')).toBe(key);
+        delivery.flush({ id: key, total: 118, items: [], payments: [], changeDue: 0, status: 'PAID', createdAt: '' });
+        await settle();
+      }
+      expect(till.offlinePending()).toBe(0);
+      expect(till.contingencyUndeclared()).toBeNull();
+      http.match(() => true).forEach((request) => request.flush(request.request.url.endsWith('/catalog') ? [] : null));
+      await settle();
+    });
+
+    it('knows it is cut off when the network is up and the server is not, and when it is back', async () => {
+      expect(till.offline()).toBe(false);
+      till.refreshOfflineHolding();
+      http.expectOne((request) => request.url === `${POS}/offline-numbers`).error(new ProgressEvent('error'), { status: 0 });
+      expect(till.offline()).toBe(true);
+      // A refusal is an answer.
+      till.refreshOfflineHolding();
+      http.expectOne((request) => request.url === `${POS}/offline-numbers`).flush({}, { status: 403, statusText: 'Forbidden' });
+      expect(till.offline()).toBe(false);
     });
 
     it('does not offer again a reserved number a queued sale already printed', async () => {

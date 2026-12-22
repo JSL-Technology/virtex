@@ -1402,6 +1402,416 @@
     "en": "Why they are unused",
     "pt": "Por que não foram usados"
   },
+  "settings.fiscal.contingency.title": {
+    "es": "Contingencia: emitir en papel",
+    "en": "Contingency: issuing on paper",
+    "pt": "Contingência: emitir em papel"
+  },
+  "settings.fiscal.contingency.description": {
+    "es": "Si no puedes emitir comprobantes electrónicos, declara la contingencia a {{authority}} y regístrala aquí: podrás emitir en papel hasta por {{days}} días. Cuando termine, tendrás {{replacementDays}} días para enviar los electrónicos que los reemplazan.",
+    "en": "If you cannot issue electronic documents, declare the contingency to {{authority}} and record it here: you will be able to issue on paper for up to {{days}} days. Once it ends, you will have {{replacementDays}} days to send the electronic ones that replace them.",
+    "pt": "Se você não consegue emitir comprovantes eletrônicos, declare a contingência a {{authority}} e registre-a aqui: poderá emitir em papel por até {{days}} dias. Quando terminar, terá {{replacementDays}} dias para enviar os eletrônicos que os substituem."
+  },
+  "settings.fiscal.contingency.badge_open": {
+    "es": "Abierta",
+    "en": "Open",
+    "pt": "Aberta"
+  },
+  "settings.fiscal.contingency.badge_exceeded": {
+    "es": "Plazo vencido",
+    "en": "Term exceeded",
+    "pt": "Prazo vencido"
+  },
+  "settings.fiscal.contingency.none_open": {
+    "es": "No hay ninguna contingencia abierta.",
+    "en": "There is no open contingency.",
+    "pt": "Não há nenhuma contingência aberta."
+  },
+  "settings.fiscal.contingency.declare": {
+    "es": "Registrar contingencia",
+    "en": "Record contingency",
+    "pt": "Registrar contingência"
+  },
+  "settings.fiscal.contingency.end": {
+    "es": "Registrar la salida",
+    "en": "Record the end",
+    "pt": "Registrar a saída"
+  },
+  "settings.fiscal.contingency.exceeded": {
+    "es": "El plazo venció el {{date}}. Lo que emitas en papel desde entonces no tiene respaldo: vuelve a emitir comprobantes electrónicos y registra la salida.",
+    "en": "The term ended on {{date}}. What you issue on paper since then is not covered: go back to issuing electronic documents and record the end.",
+    "pt": "O prazo terminou em {{date}}. O que você emitir em papel desde então não tem respaldo: volte a emitir comprovantes eletrônicos e registre a saída."
+  },
+  "settings.fiscal.contingency.paper_until": {
+    "es": "Puedes emitir en papel hasta el",
+    "en": "You can issue on paper until",
+    "pt": "Você pode emitir em papel até"
+  },
+  "settings.fiscal.contingency.scope": {
+    "es": "Alcance",
+    "en": "Scope",
+    "pt": "Alcance"
+  },
+  "settings.fiscal.contingency.scope_legend": {
+    "es": "Qué no puede emitir comprobantes electrónicos",
+    "en": "What cannot issue electronic documents",
+    "pt": "O que não consegue emitir comprovantes eletrônicos"
+  },
+  "settings.fiscal.contingency.scope_total": {
+    "es": "Toda la empresa",
+    "en": "The whole company",
+    "pt": "Toda a empresa"
+  },
+  "settings.fiscal.contingency.scope_partial": {
+    "es": "Solo algunas sucursales",
+    "en": "Only some branches",
+    "pt": "Somente algumas filiais"
+  },
+  "settings.fiscal.contingency.branches": {
+    "es": "Sucursales en contingencia",
+    "en": "Branches in contingency",
+    "pt": "Filiais em contingência"
+  },
+  "settings.fiscal.contingency.branches_required": {
+    "es": "Elige al menos una sucursal.",
+    "en": "Choose at least one branch.",
+    "pt": "Escolha pelo menos uma filial."
+  },
+  "settings.fiscal.contingency.started_at": {
+    "es": "Inicio de la contingencia",
+    "en": "Start of the contingency",
+    "pt": "Início da contingência"
+  },
+  "settings.fiscal.contingency.started_at_help": {
+    "es": "La fecha y la hora que declaraste. No puede ser anterior a {{days}} días.",
+    "en": "The date and time you declared. It cannot be more than {{days}} days ago.",
+    "pt": "A data e a hora que você declarou. Não pode ser anterior a {{days}} dias."
+  },
+  "settings.fiscal.contingency.started_too_early": {
+    "es": "Una contingencia dura como máximo {{days}} días: su inicio no puede ser anterior.",
+    "en": "A contingency lasts {{days}} days at most: it cannot have started earlier.",
+    "pt": "Uma contingência dura no máximo {{days}} dias: seu início não pode ser anterior."
+  },
+  "settings.fiscal.contingency.moment_invalid": {
+    "es": "Escribe una fecha y una hora que ya hayan pasado.",
+    "en": "Enter a date and time that have already passed.",
+    "pt": "Escreva uma data e uma hora que já tenham passado."
+  },
+  "settings.fiscal.contingency.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "settings.fiscal.contingency.reason_help": {
+    "es": "Escríbelo como lo declaraste a {{authority}}.",
+    "en": "Write it as you declared it to {{authority}}.",
+    "pt": "Escreva como você declarou a {{authority}}."
+  },
+  "settings.fiscal.contingency.reason_required": {
+    "es": "Escribe el motivo, con 3 caracteres o más.",
+    "en": "Enter the reason, with 3 characters or more.",
+    "pt": "Escreva o motivo, com 3 caracteres ou mais."
+  },
+  "settings.fiscal.contingency.reference": {
+    "es": "Referencia de la declaración (opcional)",
+    "en": "Reference of the declaration (optional)",
+    "pt": "Referência da declaração (opcional)"
+  },
+  "settings.fiscal.contingency.reference_is": {
+    "es": "Referencia: {{reference}}",
+    "en": "Reference: {{reference}}",
+    "pt": "Referência: {{reference}}"
+  },
+  "settings.fiscal.contingency.declare_title": {
+    "es": "Registrar una contingencia",
+    "en": "Record a contingency",
+    "pt": "Registrar uma contingência"
+  },
+  "settings.fiscal.contingency.declare_note": {
+    "es": "Declárala primero en el portal de {{authority}}. Aquí queda registrada; no se envía.",
+    "en": "Declare it first on the {{authority}} portal. Here it is only recorded; it is not sent.",
+    "pt": "Declare-a primeiro no portal de {{authority}}. Aqui ela fica registrada; não é enviada."
+  },
+  "settings.fiscal.contingency.saving": {
+    "es": "Registrando…",
+    "en": "Recording…",
+    "pt": "Registrando…"
+  },
+  "settings.fiscal.contingency.declared": {
+    "es": "Contingencia registrada. Hasta el {{date}} puedes emitir en papel.",
+    "en": "Contingency recorded. Until {{date}} you can issue on paper.",
+    "pt": "Contingência registrada. Até {{date}} você pode emitir em papel."
+  },
+  "settings.fiscal.contingency.declare_failed": {
+    "es": "No se pudo registrar la contingencia. Inténtalo de nuevo.",
+    "en": "The contingency could not be recorded. Try again.",
+    "pt": "Não foi possível registrar a contingência. Tente novamente."
+  },
+  "settings.fiscal.contingency.end_title": {
+    "es": "Registrar la salida de la contingencia",
+    "en": "Record the end of the contingency",
+    "pt": "Registrar a saída da contingência"
+  },
+  "settings.fiscal.contingency.end_note": {
+    "es": "Declárala primero en el portal de {{authority}}. Aquí queda registrada; no se envía.",
+    "en": "Declare it first on the {{authority}} portal. Here it is only recorded; it is not sent.",
+    "pt": "Declare-a primeiro no portal de {{authority}}. Aqui ela fica registrada; não é enviada."
+  },
+  "settings.fiscal.contingency.end_consequence": {
+    "es": "Desde ese momento no se emite más en papel, y empiezan a correr {{days}} días para enviar los comprobantes electrónicos que reemplazan los emitidos en papel ({{documents}}).",
+    "en": "From then on nothing else is issued on paper, and {{days}} days start to run to send the electronic documents that replace the ones issued on paper ({{documents}}).",
+    "pt": "A partir desse momento não se emite mais em papel, e começam a correr {{days}} dias para enviar os comprovantes eletrônicos que substituem os emitidos em papel ({{documents}})."
+  },
+  "settings.fiscal.contingency.end_consequence_none": {
+    "es": "Desde ese momento no se emite más en papel. No hay nada que reemplazar: no se emitió ningún comprobante en papel.",
+    "en": "From then on nothing else is issued on paper. There is nothing to replace: no document was issued on paper.",
+    "pt": "A partir desse momento não se emite mais em papel. Não há nada a substituir: nenhum comprovante foi emitido em papel."
+  },
+  "settings.fiscal.contingency.ended_at": {
+    "es": "Salida de la contingencia",
+    "en": "End of the contingency",
+    "pt": "Saída da contingência"
+  },
+  "settings.fiscal.contingency.ended_at_help": {
+    "es": "La fecha y la hora que declaraste.",
+    "en": "The date and time you declared.",
+    "pt": "A data e a hora que você declarou."
+  },
+  "settings.fiscal.contingency.ended_too_early": {
+    "es": "No puede ser anterior a su inicio ({{date}}).",
+    "en": "It cannot be earlier than its start ({{date}}).",
+    "pt": "Não pode ser anterior ao seu início ({{date}})."
+  },
+  "settings.fiscal.contingency.end_reason": {
+    "es": "Motivo de la salida (opcional)",
+    "en": "Reason for the end (optional)",
+    "pt": "Motivo da saída (opcional)"
+  },
+  "settings.fiscal.contingency.ended": {
+    "es": "Salida registrada. Antes del {{date}} reemplaza los comprobantes en papel.",
+    "en": "End recorded. Before {{date}}, replace the paper documents.",
+    "pt": "Saída registrada. Antes de {{date}}, substitua os comprovantes em papel."
+  },
+  "settings.fiscal.contingency.ended_nothing": {
+    "es": "Salida registrada. No hay comprobantes en papel que reemplazar.",
+    "en": "End recorded. There are no paper documents to replace.",
+    "pt": "Saída registrada. Não há comprovantes em papel para substituir."
+  },
+  "settings.fiscal.contingency.end_failed": {
+    "es": "No se pudo registrar la salida. Inténtalo de nuevo.",
+    "en": "The end could not be recorded. Try again.",
+    "pt": "Não foi possível registrar a saída. Tente novamente."
+  },
+  "settings.fiscal.contingency.history": {
+    "es": "Contingencias anteriores",
+    "en": "Past contingencies",
+    "pt": "Contingências anteriores"
+  },
+  "settings.fiscal.contingency.period": {
+    "es": "Período",
+    "en": "Period",
+    "pt": "Período"
+  },
+  "settings.fiscal.contingency.issued_on_paper": {
+    "es": "Emitidos en papel",
+    "en": "Issued on paper",
+    "pt": "Emitidos em papel"
+  },
+  "settings.fiscal.contingency.replaced": {
+    "es": "Reemplazados",
+    "en": "Replaced",
+    "pt": "Substituídos"
+  },
+  "settings.fiscal.contingency.replace_before": {
+    "es": "Reemplazar antes del",
+    "en": "Replace before",
+    "pt": "Substituir antes de"
+  },
+  "settings.fiscal.contingency.complete": {
+    "es": "Todos reemplazados",
+    "en": "All replaced",
+    "pt": "Todos substituídos"
+  },
+  "settings.fiscal.contingency.overdue": {
+    "es": "Plazo vencido",
+    "en": "Overdue",
+    "pt": "Prazo vencido"
+  },
+  "settings.fiscal.contingency.view_documents": {
+    "es": "Ver comprobantes",
+    "en": "See documents",
+    "pt": "Ver comprovantes"
+  },
+  "settings.fiscal.contingency.hide_documents": {
+    "es": "Ocultar comprobantes",
+    "en": "Hide documents",
+    "pt": "Ocultar comprovantes"
+  },
+  "settings.fiscal.contingency.documents_between": {
+    "es": "Comprobantes en papel del {{from}} al {{to}}",
+    "en": "Paper documents from {{from}} to {{to}}",
+    "pt": "Comprovantes em papel de {{from}} a {{to}}"
+  },
+  "settings.fiscal.contingency.documents_since": {
+    "es": "Comprobantes en papel desde el {{from}}",
+    "en": "Paper documents since {{from}}",
+    "pt": "Comprovantes em papel desde {{from}}"
+  },
+  "settings.fiscal.contingency.replace_after_end": {
+    "es": "Se reemplazan después de registrar la salida.",
+    "en": "They are replaced after the end is recorded.",
+    "pt": "São substituídos depois de registrar a saída."
+  },
+  "settings.fiscal.contingency.states": {
+    "es": "Comprobantes en papel, según su reemplazo",
+    "en": "Paper documents, by their replacement",
+    "pt": "Comprovantes em papel, conforme sua substituição"
+  },
+  "settings.fiscal.contingency.state.pending": {
+    "es": "Por reemplazar",
+    "en": "To replace",
+    "pt": "Por substituir"
+  },
+  "settings.fiscal.contingency.state.in_process": {
+    "es": "En proceso",
+    "en": "In progress",
+    "pt": "Em andamento"
+  },
+  "settings.fiscal.contingency.state.attention": {
+    "es": "Requieren atención",
+    "en": "Need attention",
+    "pt": "Requerem atenção"
+  },
+  "settings.fiscal.contingency.state.replaced": {
+    "es": "Reemplazados",
+    "en": "Replaced",
+    "pt": "Substituídos"
+  },
+  "settings.fiscal.contingency.paper_document": {
+    "es": "Comprobante en papel",
+    "en": "Paper document",
+    "pt": "Comprovante em papel"
+  },
+  "settings.fiscal.contingency.date": {
+    "es": "Fecha",
+    "en": "Date",
+    "pt": "Data"
+  },
+  "settings.fiscal.contingency.party": {
+    "es": "Cliente o proveedor",
+    "en": "Customer or supplier",
+    "pt": "Cliente ou fornecedor"
+  },
+  "settings.fiscal.contingency.total": {
+    "es": "Total",
+    "en": "Total",
+    "pt": "Total"
+  },
+  "settings.fiscal.contingency.replacement": {
+    "es": "Electrónico que lo reemplaza",
+    "en": "Electronic one that replaces it",
+    "pt": "Eletrônico que o substitui"
+  },
+  "settings.fiscal.contingency.no_documents": {
+    "es": "No hay comprobantes en este estado.",
+    "en": "There are no documents in this state.",
+    "pt": "Não há comprovantes neste estado."
+  },
+  "settings.fiscal.contingency.load_failed": {
+    "es": "No se pudieron cargar los comprobantes.",
+    "en": "The documents could not be loaded.",
+    "pt": "Não foi possível carregar os comprovantes."
+  },
+  "settings.fiscal.contingency.review_above": {
+    "es": "Resuélvelo en «Autoridad fiscal», más arriba.",
+    "en": "Resolve it under “Tax authority”, above.",
+    "pt": "Resolva em «Autoridade fiscal», mais acima."
+  },
+  "settings.fiscal.contingency.replace": {
+    "es": "Reemplazar",
+    "en": "Replace",
+    "pt": "Substituir"
+  },
+  "settings.fiscal.contingency.replacing": {
+    "es": "Reemplazando…",
+    "en": "Replacing…",
+    "pt": "Substituindo…"
+  },
+  "settings.fiscal.contingency.replace_label": {
+    "es": "Emitir el comprobante electrónico que reemplaza a {{number}}",
+    "en": "Issue the electronic document that replaces {{number}}",
+    "pt": "Emitir o comprovante eletrônico que substitui {{number}}"
+  },
+  "settings.fiscal.contingency.replaced_one": {
+    "es": "{{number}} se reemplazó con {{replacement}}.",
+    "en": "{{number}} was replaced with {{replacement}}.",
+    "pt": "{{number}} foi substituído por {{replacement}}."
+  },
+  "settings.fiscal.contingency.replace_failed": {
+    "es": "No se pudo reemplazar. Inténtalo de nuevo.",
+    "en": "It could not be replaced. Try again.",
+    "pt": "Não foi possível substituir. Tente novamente."
+  },
+  "settings.fiscal.contingency.correct": {
+    "es": "Corregir",
+    "en": "Correct",
+    "pt": "Corrigir"
+  },
+  "settings.fiscal.contingency.correct_label": {
+    "es": "Corregir el comprobante electrónico que reemplaza a {{number}}",
+    "en": "Correct the electronic document that replaces {{number}}",
+    "pt": "Corrigir o comprovante eletrônico que substitui {{number}}"
+  },
+  "settings.fiscal.contingency.reissue_label": {
+    "es": "Corregir y reenviar el comprobante electrónico que reemplaza a {{number}}",
+    "en": "Correct and resend the electronic document that replaces {{number}}",
+    "pt": "Corrigir e reenviar o comprovante eletrônico que substitui {{number}}"
+  },
+  "settings.fiscal.contingency.reissue_message": {
+    "es": "El comprobante en papel {{number}} sigue siendo válido; solo se envía de nuevo el electrónico que lo reemplaza. Corrige antes, en la ficha del cliente o del proveedor, lo que indica {{authority}}, y escribe aquí qué corregiste.",
+    "en": "The paper document {{number}} is still valid; only the electronic one that replaces it is sent again. First correct what {{authority}} points out on the customer or supplier record, and write here what you corrected.",
+    "pt": "O comprovante em papel {{number}} continua válido; só o eletrônico que o substitui é enviado de novo. Corrija antes, no cadastro do cliente ou do fornecedor, o que {{authority}} indica, e escreva aqui o que você corrigiu."
+  },
+  "settings.fiscal.contingency.replace_all": {
+    "es": "Reemplazar los pendientes ({{count}})",
+    "en": "Replace the pending ones ({{count}})",
+    "pt": "Substituir os pendentes ({{count}})"
+  },
+  "settings.fiscal.contingency.replace_all_title": {
+    "es": "Reemplazar los comprobantes en papel",
+    "en": "Replace the paper documents",
+    "pt": "Substituir os comprovantes em papel"
+  },
+  "settings.fiscal.contingency.replace_all_message": {
+    "es": "Se emitirá un comprobante electrónico por cada uno ({{count}}) y se enviará solo a {{authority}}. Los que entregaste en papel siguen siendo válidos y no cambian.",
+    "en": "One electronic document will be issued for each ({{count}}) and sent only to {{authority}}. The ones you handed over on paper are still valid and do not change.",
+    "pt": "Será emitido um comprovante eletrônico para cada um ({{count}}) e enviado somente a {{authority}}. Os que você entregou em papel continuam válidos e não mudam."
+  },
+  "settings.fiscal.contingency.replace_all_confirm": {
+    "es": "Reemplazar todos",
+    "en": "Replace all",
+    "pt": "Substituir todos"
+  },
+  "settings.fiscal.contingency.progress": {
+    "es": "Reemplazando: {{done}} de {{total}}",
+    "en": "Replacing: {{done}} of {{total}}",
+    "pt": "Substituindo: {{done}} de {{total}}"
+  },
+  "settings.fiscal.contingency.stop": {
+    "es": "Detener",
+    "en": "Stop",
+    "pt": "Parar"
+  },
+  "settings.fiscal.contingency.run_result": {
+    "es": "Reemplazados: {{count}}. Se están enviando a {{authority}}.",
+    "en": "Replaced: {{count}}. They are being sent to {{authority}}.",
+    "pt": "Substituídos: {{count}}. Estão sendo enviados a {{authority}}."
+  },
+  "settings.fiscal.contingency.not_replaced": {
+    "es": "No se pudieron reemplazar: {{count}}",
+    "en": "Could not be replaced: {{count}}",
+    "pt": "Não foi possível substituir: {{count}}"
+  },
   "settings.fiscal.upload_certificate": {
     "es": "Subir certificado",
     "en": "Upload certificate",
@@ -5942,6 +6352,81 @@
     "es": "El ambiente al que se envían los comprobantes, el estado del intercambio con la autoridad y los documentos que requieren tu revisión.",
     "en": "The environment documents are sent to, the state of the exchange with the authority, and the documents that need your review.",
     "pt": "O ambiente para o qual os documentos são enviados, o estado do intercâmbio com a autoridade e os documentos que precisam da sua revisão."
+  },
+  "settings.fiscal.authority.exchange": {
+    "es": "Conexión con {{authority}}",
+    "en": "Connection with {{authority}}",
+    "pt": "Conexão com {{authority}}"
+  },
+  "settings.fiscal.authority.exchange_up": {
+    "es": "Funciona",
+    "en": "Working",
+    "pt": "Funcionando"
+  },
+  "settings.fiscal.authority.exchange_down": {
+    "es": "Sin respuesta",
+    "en": "Not responding",
+    "pt": "Sem resposta"
+  },
+  "settings.fiscal.authority.outage": {
+    "es": "{{authority}} no responde desde el {{since}}. Puedes seguir emitiendo: cada comprobante se enviará solo, en orden, cuando responda otra vez.",
+    "en": "{{authority}} has not responded since {{since}}. You can keep issuing: each document will be sent on its own, in order, once it responds again.",
+    "pt": "{{authority}} não responde desde {{since}}. Você pode continuar emitindo: cada comprovante será enviado automaticamente, em ordem, quando voltar a responder."
+  },
+  "settings.fiscal.authority.announced_down": {
+    "es": "{{authority}} informa que su servicio no está disponible. Lo que emitas se enviará solo cuando esté disponible.",
+    "en": "{{authority}} reports that its service is unavailable. What you issue will be sent on its own once it is back.",
+    "pt": "{{authority}} informa que seu serviço está indisponível. O que você emitir será enviado automaticamente quando voltar."
+  },
+  "settings.fiscal.authority.owed_term": {
+    "es": "Desde que {{authority}} responda otra vez hay {{hours}} horas para enviarlos.",
+    "en": "Once {{authority}} responds again there are {{hours}} hours to send them.",
+    "pt": "A partir do momento em que {{authority}} voltar a responder, há {{hours}} horas para enviá-los."
+  },
+  "settings.fiscal.authority.owed_until": {
+    "es": "{{authority}} volvió a responder. Comprobantes de la caída por enviar: {{count}}. El plazo de {{hours}} horas vence el {{date}}; se están enviando solos.",
+    "en": "{{authority}} is responding again. Documents left to send from the outage: {{count}}. The {{hours}}-hour term ends on {{date}}; they are being sent on their own.",
+    "pt": "{{authority}} voltou a responder. Comprovantes da queda por enviar: {{count}}. O prazo de {{hours}} horas termina em {{date}}; estão sendo enviados automaticamente."
+  },
+  "settings.fiscal.authority.owed_overdue": {
+    "es": "El plazo de {{hours}} horas para enviar lo emitido durante la caída venció el {{date}}. Comprobantes por enviar: {{count}}. Revisa abajo qué los detiene.",
+    "en": "The {{hours}}-hour term to send what was issued during the outage ended on {{date}}. Documents left to send: {{count}}. Check below what is holding them.",
+    "pt": "O prazo de {{hours}} horas para enviar o que foi emitido durante a queda terminou em {{date}}. Comprovantes por enviar: {{count}}. Veja abaixo o que os impede."
+  },
+  "settings.fiscal.authority.waiting": {
+    "es": "Comprobantes por enviar",
+    "en": "Documents to send",
+    "pt": "Comprovantes por enviar"
+  },
+  "settings.fiscal.authority.awaiting_verdict": {
+    "es": "Enviados, sin respuesta de {{authority}}",
+    "en": "Sent, no answer from {{authority}} yet",
+    "pt": "Enviados, sem resposta de {{authority}}"
+  },
+  "settings.fiscal.authority.declarations_waiting": {
+    "es": "Declaraciones por enviar",
+    "en": "Declarations to send",
+    "pt": "Declarações por enviar"
+  },
+  "settings.fiscal.authority.waiting_list": {
+    "es": "Ver los comprobantes por enviar",
+    "en": "See the documents to send",
+    "pt": "Ver os comprovantes por enviar"
+  },
+  "settings.fiscal.authority.waiting_oldest": {
+    "es": "Ver los {{count}} más antiguos",
+    "en": "See the {{count}} oldest",
+    "pt": "Ver os {{count}} mais antigos"
+  },
+  "settings.fiscal.authority.issued_at": {
+    "es": "Emitido el {{date}}",
+    "en": "Issued on {{date}}",
+    "pt": "Emitido em {{date}}"
+  },
+  "settings.fiscal.authority.next_attempt": {
+    "es": "próximo intento: {{date}}",
+    "en": "next attempt: {{date}}",
+    "pt": "próxima tentativa: {{date}}"
   },
   "settings.fiscal.authority.env_test": {
     "es": "Pre-certificación (TesteCF)",
