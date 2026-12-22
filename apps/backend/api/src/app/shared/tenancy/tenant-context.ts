@@ -31,6 +31,12 @@ export interface TenantStore {
    * held a slot and waited for another that none would give back (audit 2026-12-14, P-03).
    */
   job?: true;
+  /**
+   * Set the moment the unit of work ends, before its connection is reset and given back. Code that
+   * outlives it still finds this store — the context follows every promise it set off — and must not
+   * read through it: see `liveTenantStore`.
+   */
+  ended?: true;
 }
 
 /** The person and address the current request acts for, when there is a request. */
@@ -46,6 +52,20 @@ export function runInTenantContext<T>(store: TenantStore, fn: () => T): T {
 
 export function currentTenantStore(): TenantStore | undefined {
   return storage.getStore();
+}
+
+/**
+ * The unit of work still under way, or undefined when there is none or it has ended.
+ *
+ * For whoever decides which connection to use. A response is still being written after its handler
+ * answered, and by then the request's connection is on its way back to the pool: read through it, a
+ * query fails («Query runner already released») or, in the instant between its reset and its
+ * release, sees no tenant and no rows.
+ */
+export function liveTenantStore(): TenantStore | undefined {
+  const store = storage.getStore();
+  // `isReleased` too: a copy of the store (`sealThenTransmit`) does not see the original's `ended`.
+  return store && !store.ended && !store.manager.queryRunner?.isReleased ? store : undefined;
 }
 
 /** The organization the current work belongs to, or undefined outside a request. */

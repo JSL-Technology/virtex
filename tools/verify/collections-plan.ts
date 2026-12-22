@@ -35,6 +35,7 @@ import {
   PendingRegistrationStatus,
 } from '../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
 import { AutomaticRemindersService } from '../../apps/backend/api/src/app/collections/automatic-reminders.service';
+import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
 import { shiftDay } from './support/company-calendar';
@@ -143,6 +144,14 @@ async function main() {
   const session = await call('GET', '/api/v1/auth/session');
   const features = (JSON.parse(session.body) as { user?: { organization?: { features?: string[] } } }).user?.organization?.features;
   check('the session states what the Starter plan includes: photo reading, nothing else', JSON.stringify(features) === '["ai_vision"]', JSON.stringify(features));
+
+  // And still does when the cached answer is gone, as a minute after signing in. The lookup used to
+  // go through the request's connection, already given back: no features, and the company's paid
+  // windows left its menu (auditoría 2026-12-21, H-08).
+  await app.get(SaasService).clearOrganizationCache(organizationId);
+  const reloaded = await call('GET', '/api/v1/auth/session');
+  const reread = (JSON.parse(reloaded.body) as { user?: { organization?: { features?: string[] } } }).user?.organization?.features;
+  check('and still states it on a reload once the cached answer is gone', JSON.stringify(reread) === '["ai_vision"]', JSON.stringify(reread));
 
   // A screen behind a feature the plan lacks is refused with the feature's name, not its identifier.
   const anomalies = await call('GET', '/api/v1/ai/anomalies');

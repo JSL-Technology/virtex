@@ -1,5 +1,5 @@
 import { DataSource, EntityManager, QueryRunner, Repository } from 'typeorm';
-import { currentTenantStore } from './tenant-context';
+import { currentTenantStore, liveTenantStore } from './tenant-context';
 
 /**
  * Routes existing data access through the request's tenant-bound connection.
@@ -105,8 +105,8 @@ export function patchDataAccessForTenancy(): void {
   // Work a job set off without awaiting can outlive it; once its connection is back in the pool
   // that work falls back to the default behaviour rather than failing on a released runner.
   const liveJob = () => {
-    const store = currentTenantStore();
-    return store?.job && !store.manager.queryRunner?.isReleased ? store : undefined;
+    const store = liveTenantStore();
+    return store?.job ? store : undefined;
   };
   const DATASOURCE_MANAGER = Symbol.for('virtex.dataSourceManager');
   Object.defineProperty(DataSource.prototype, 'manager', {

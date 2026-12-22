@@ -6,7 +6,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 import { Observable, defer, from, switchMap } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { AuthenticatedRequest } from '@virtex/shared/util-auth';
-import { runInTenantContext } from './tenant-context';
+import { runInTenantContext, type TenantStore } from './tenant-context';
 import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
 
 /**
@@ -88,7 +88,7 @@ export class TenantConnectionInterceptor implements NestInterceptor {
         }),
       ).pipe(
         switchMap((runner) => {
-          const store = {
+          const store: TenantStore = {
             organizationId,
             manager: this.dataSource.createEntityManager(runner),
             // Read by the financial audit subscriber: the trail of every document written during
@@ -120,6 +120,8 @@ export class TenantConnectionInterceptor implements NestInterceptor {
             runInTenantContext(store, () => next.handle().subscribe(subscriber)),
           ).pipe(
             finalize(() => {
+              // Said before the reset starts: what still runs from here on opens its own unit.
+              store.ended = true;
               void this.returnToPool(runner, organizationId);
             }),
           );
