@@ -431,39 +431,6 @@ describe('RegistrationService', () => {
       expect(byProperty['termsVersion']).toContain('validation.register_checkout.legal_version_outdated');
       expect(byProperty['privacyVersion']).toContain('validation.register_checkout.legal_version_outdated');
     });
-
-    it('copies the acceptance onto the person when the account is materialised', async () => {
-      const manager = { create: jest.fn((_e: unknown, row: unknown) => row), save: jest.fn() };
-      const record = (service as unknown as {
-        recordConsent(p: unknown, u: string, o: string, m: unknown): Promise<void>;
-      }).recordConsent.bind(service);
-
-      await record(
-        {
-          termsVersion: LEGAL_DOCUMENTS.terms.version,
-          privacyVersion: LEGAL_DOCUMENTS.privacy.version,
-          termsAcceptedAt: consent.acceptedAt,
-          termsAcceptedIp: '203.0.113.7',
-          termsAcceptedUserAgent: 'jest',
-        },
-        'user-1',
-        'org-1',
-        manager,
-      );
-
-      const rows = manager.save.mock.calls[0][1];
-      expect(rows).toEqual([
-        expect.objectContaining({ userId: 'user-1', organizationId: 'org-1', document: 'terms', version: LEGAL_DOCUMENTS.terms.version, ipAddress: '203.0.113.7' }),
-        expect.objectContaining({ document: 'privacy', version: LEGAL_DOCUMENTS.privacy.version }),
-      ]);
-    });
-
-    it('invents no acceptance for a signup that predates consent being recorded', async () => {
-      const manager = { create: jest.fn(), save: jest.fn() };
-      await (service as unknown as { recordConsent(p: unknown, u: string, o: string, m: unknown): Promise<void> })
-        .recordConsent({ termsAcceptedAt: null }, 'user-1', 'org-1', manager);
-      expect(manager.save).not.toHaveBeenCalled();
-    });
   });
 
   describe('createPendingAdditionalCompany', () => {

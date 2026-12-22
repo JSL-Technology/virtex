@@ -2,7 +2,7 @@
   "generatedFrom": "tools/verify/file-size.mjs",
   "limit": 600,
   "files": 70,
-  "total": 67034,
+  "total": 66965,
   "counts": {
     "apps/ai-engine/src/virtex_ai_engine/anomalies/detectors.py": 1007,
     "apps/backend/api/src/app/accounting/inflation-adjustment.service.ts": 808,
@@ -11,7 +11,7 @@
     "apps/backend/api/src/app/ai/copilot/copilot.service.ts": 859,
     "apps/backend/api/src/app/ai/gateway/ai-gateway.service.ts": 699,
     "apps/backend/api/src/app/auth/auth.service.ts": 878,
-    "apps/backend/api/src/app/auth/services/registration.service.ts": 978,
+    "apps/backend/api/src/app/auth/services/registration.service.ts": 909,
     "apps/backend/api/src/app/auth/services/session.service.ts": 968,
     "apps/backend/api/src/app/chart-of-accounts/chart-of-accounts.service.ts": 1064,
     "apps/backend/api/src/app/collections/collections.service.ts": 613,
