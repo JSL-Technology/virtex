@@ -358,7 +358,11 @@ esa dependencia no aparece en el grafo de módulos de NestJS. Los comentarios de
 **`forwardRef`.** Quedan **29** declaraciones en **15** archivos `*.module.ts`; en septiembre eran
 38 en 19 (`2026-09-SEPARACION-MODULAR-BACKEND-FRONTEND.md`, línea 74). Ambas cifras salen del
 mismo `grep` sobre los `*.module.ts`, así que la comparación es directa: **la tendencia es buena**.
-Cada `forwardRef` que queda es un ciclo de inyección que se resolvió ocultándolo y no rompiéndolo.
+
+**Corrección del 22-dic.** La primera versión de este párrafo decía que cada `forwardRef` esconde un ciclo.
+No es así: en **16 de los 29** ningún archivo vuelve al módulo de origen, así que sobran
+([`grafo-nest.cjs`](herramientas/grafo-nest.cjs)). En las carpetas del mayor se comprobó de verdad: la aplicación
+arranca igual sin cinco de los nueve ([08, sección 9.3](08-modulo-contabilidad.md#93-las-secciones-22-y-31-del-documento-verificadas)).
 
 **Configuración desactualizada.** `MODULE_OF_FOLDER` tiene 79 entradas para 77 carpetas.
 `batch-processes` y `jurisdictions` ya no existen. No produce falsos resultados, pero una
@@ -495,7 +499,7 @@ completo.
 | **plataforma** (18 carpetas) | `common` lo importan 61 carpetas y está en ciclo con `config`, `currencies`, `markets` y `shared`: infraestructura que conoce negocio. `shared` es `@Global` y escribe tablas de otros (T-10). `plataforma → identidad`, 9 imports prohibidos. `contracts` es el patrón correcto (puertos sin estado, 20 registros). `storage`, `cache`, `queues` y `health` están sin hallazgos. |
 | **ventas** (9) | `invoices`: el servicio más grande (3,061 líneas, 21 dependencias) y depende de 22 carpetas. `einvoicing`: tres archivos de más de 1,000 líneas, ciclo con `invoices` y con `pos`. `pos`: arma facturas en memoria (T-05). `compliance`: SQL sobre 11 tablas ajenas. `ventas → contabilidad` es el par prohibido más grande (35). |
 | **identidad** (9) | `auth`: 16,261 líneas; depende de 20 carpetas y dependen de ella 40. Escribe 23 veces y crea 6 veces entidades de `users` y `organizations`. `users`: H-07. `organizations`: 53 carpetas dependen de ella, y es dueña de `organization_settings` (T-07). `identidad → configuracion`, 34 imports prohibidos. |
-| **contabilidad** (8) | `accounting ↔ journal-entries` (28/16), el ciclo más denso del módulo. Cinco archivos de más de 1,000 líneas. `consolidation`: SQL sobre 9 tablas ajenas. Es el módulo del que todos dependen (T-03). |
+| **contabilidad** (8) | `accounting ↔ journal-entries` (28/16), el ciclo más denso del módulo. Cinco archivos de más de 1,000 líneas. `consolidation`: SQL sobre 9 tablas ajenas. Es el módulo del que todos dependen (T-03). Analizado a fondo en [08](08-modulo-contabilidad.md). |
 | **configuracion** (12) | `audit` mezcla registro y ajustes contables (T-12). `notifications`: SQL sobre 5 tablas ajenas, y bloquea el borrado de usuarios (H-07). `workflow-engine`, con pocas pruebas. `documents` está sin hallazgos mecánicos: sus problemas son de diseño ([02](02-modulo-documentos-y-plantillas.md)). |
 | **compras** (3) | `accounts-payable`: 2,297 líneas, 14 dependencias, SQL sobre 13 tablas ajenas, escribe líneas de orden de compra de `procurement`. `compras → contabilidad`, 23 imports prohibidos. |
 | **inventario** (4) | `inventory` escribe `StockLevel` y `Warehouse` y crea `StockMovement` y `Warehouse`, entidades de `supply-chain`, del mismo módulo (`stock-ledger.service.ts:240-634`). Tiene SQL sobre 12 tablas ajenas. |

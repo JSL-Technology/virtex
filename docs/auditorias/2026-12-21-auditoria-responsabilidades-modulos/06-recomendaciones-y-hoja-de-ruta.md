@@ -21,6 +21,9 @@ restricciones del proyecto:
    la interfaz no debe prometer lo que el servidor va a rechazar (H-02).
 5. **Las fronteras se verifican, no se recuerdan.** Cada regla nueva entra al verificador como
    trinquete: no se exige arreglar todo de golpe, pero no se deja empeorar.
+6. **Un control se escribe una vez, donde pasan todos los caminos.** Es la lección del módulo de
+   Contabilidad: la regla correcta ya existía, pero otra puerta miraba una marca, una lista o una fórmula
+   distinta ([08](08-modulo-contabilidad.md)).
 
 ## 2. Plantillas, archivos y generación de documentos
 
@@ -164,6 +167,11 @@ personales. La plantilla solo puede usar variables del catálogo. Esto da dos ve
 
 Cada fase se entrega con pruebas que fallan antes y pasan después, y sin desactivar ninguna
 prueba existente.
+
+**Contabilidad tiene su propio plan**, con sus fases A a E y diez controles de CI
+([08, sección 11](08-modulo-contabilidad.md#11-plan-por-fases-y-controles)). Su fase A, lo que puede dejar cifras
+equivocadas sin que nadie lo note, va a la par de la fase 0 de esta tabla y antes que las demás. Su fase E es la
+parte contable de la fase 3.
 
 ## 7. Lo que no se recomienda
 

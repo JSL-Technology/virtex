@@ -4,7 +4,7 @@
 
 | Pieza | Cómo |
 |---|---|
-| Código | Rama `ccr-9b0cad08-7j3bvn`. Mediciones sobre `ef455d34`; capturas de «antes» sobre `39a4dace` |
+| Código | Rama `ccr-9b0cad08-7j3bvn`. Mediciones sobre `ef455d34`; capturas de «antes» sobre `39a4dace`; Contabilidad, sobre `bbe84482` |
 | Base de datos | PostgreSQL 16 local, con todas las migraciones. Las consultas de evidencia usan el rol de la aplicación (`virtex_app`), sujeto a RLS, salvo donde se dice lo contrario |
 | Colas y caché | Redis local |
 | Antivirus | ClamAV (`clamd`) con una base de firmas de prueba que reconoce EICAR |
@@ -70,6 +70,18 @@ está en [`evidencias/salidas/`](evidencias/salidas/).
 
 `fotografiar-html.js` la fotografía con Chromium, bloqueando toda petición que no sea `file://`.
 
+### 2.6 El módulo de Contabilidad
+
+1. **Inventario.** Las rutas, el menú y los permisos salen de los manifiestos del cliente (`inventario_ui.py`).
+2. **Acciones.** `acciones_vs_permisos.mjs` sigue cada botón, con los compiladores de TypeScript y de Angular,
+   hasta la ruta de la API, y compara los permisos de los dos lados.
+3. **En vivo.** Dos empresas nuevas y tres personas. Cada hallazgo se provoca por la API o por la pantalla y se
+   confirma en la base de datos, que se abre en modo de solo lectura.
+4. **Cuadre.** `cuadre-de-estados.mjs` compara cada estado con una suma independiente en SQL.
+5. **Volumen.** Una copia desechable de la base con 100,000 y 300,000 asientos; se borra al terminar.
+6. **Arquitectura.** Los imports se contaron con el analizador de TypeScript, y los `forwardRef` se probaron
+   arrancando la aplicación sin ellos.
+
 ## 3. Comprobaciones ejecutadas
 
 | Comprobación | Resultado | Salida |
@@ -87,6 +99,8 @@ está en [`evidencias/salidas/`](evidencias/salidas/).
 | `verify:i18n` | «All checks passed.» | [`chk-i18n.txt`](evidencias/salidas/chk-i18n.txt) |
 | Accesibilidad de formularios | «139 form components, all marking invalid fields» | [`chk-form-a11y.txt`](evidencias/salidas/chk-form-a11y.txt) |
 | RLS de `document_nodes` | Activada y forzada; el rol de la aplicación sin contexto ve 0 filas | [`rls-document-nodes.txt`](evidencias/salidas/rls-document-nodes.txt) |
+| Cuadre de los estados, tres ejercicios | 38 cuentas, 0 distintas; la única diferencia es C-01 | [Conta33 2026](evidencias/salidas/cuadre-conta33-2026.txt), [Conta33P 2026](evidencias/salidas/cuadre-conta33p-2026.txt), [Conta33P 2025](evidencias/salidas/cuadre-conta33p-2025.txt) |
+| Informe «libro diario» de la API | 38 asientos, 2,810,622 en cada lado, en orden cronológico | [`libro-diario-api.txt`](evidencias/salidas/libro-diario-api.txt) |
 
 **Cómo leer algunas salidas**
 
@@ -119,6 +133,7 @@ está en [`evidencias/salidas/`](evidencias/salidas/).
    [`shots-flow.txt`](evidencias/salidas/shots-flow.txt) es de antes de corregir la herramienta:
    ese 1 significa que el botón **estaba en el DOM**, no que se viera. La captura 06 muestra que
    estaba oculto.
+6. **Contabilidad** tiene sus propios límites en [08, sección 13](08-modulo-contabilidad.md#13-límites).
 
 ## 5. Restricciones
 

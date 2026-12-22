@@ -1,6 +1,7 @@
 /**
  * Fotografía cada página HTML de un directorio (página completa, 2x) en otro directorio.
  * Uso: node fotografiar-html.js <dir-html> <dir-png>
+ * La ventana es baja a propósito: así la foto mide lo que mide la página, sin un hueco vacío al final.
  * Las páginas son locales: cualquier petición que no sea file:// se bloquea.
  */
 const { chromium } = require('playwright');
@@ -12,7 +13,7 @@ fs.mkdirSync(target, { recursive: true });
 
 (async () => {
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 1488, height: 900 }, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ viewport: { width: 1488, height: 200 }, deviceScaleFactor: 2 });
   for (const name of fs.readdirSync(source).filter((file) => file.endsWith('.html')).sort()) {
     const page = await context.newPage();
     await page.route('**/*', (route) => (route.request().url().startsWith('file://') ? route.continue() : route.abort()));

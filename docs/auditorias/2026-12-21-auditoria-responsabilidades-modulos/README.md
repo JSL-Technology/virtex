@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Objeto auditado | `JSL-Technology/virtex`, rama `ccr-9b0cad08-7j3bvn`. Medición sobre **`39a4dace`** (antes de las correcciones) y **`ef455d34`** (después de H-01 y H-02). |
-| Fecha | 21 de diciembre de 2026 |
+| Objeto auditado | `JSL-Technology/virtex`, rama `ccr-9b0cad08-7j3bvn`. Medición sobre **`39a4dace`** (antes de las correcciones) y **`ef455d34`** (después de H-01 y H-02). Contabilidad, sobre **`bbe84482`**. |
+| Fecha | 21 y 22 de diciembre de 2026 |
 | Origen | Un documento pegado en la conversación, «Arquitectura de plantillas en un ERP», que afirma que el repositorio de archivos **mezcla responsabilidades**. Se conserva íntegro en [`evidencias/documento-pegado.md`](evidencias/documento-pegado.md). |
-| Alcance | 1) Validar la veracidad del documento afirmación por afirmación. 2) Comprobar si el módulo de documentos mezcla responsabilidades. 3) Revisar **todos** los módulos del backend (77 carpetas) y del cliente web (34 features): mezcla de responsabilidades, acoplamiento y responsabilidades dispersas. 4) Evaluar robustez, escalabilidad, buenas prácticas y una sola responsabilidad por módulo. 5) Mostrar capturas de cada problema. |
+| Alcance | 1) Validar la veracidad del documento afirmación por afirmación. 2) Comprobar si el módulo de documentos mezcla responsabilidades. 3) Revisar **todos** los módulos del backend (77 carpetas) y del cliente web (34 features): mezcla de responsabilidades, acoplamiento y responsabilidades dispersas. 4) Evaluar robustez, escalabilidad, buenas prácticas y una sola responsabilidad por módulo. 5) Mostrar capturas de cada problema. 6) Analizar **el módulo de Contabilidad a fondo**: vistas, rutas, acciones, flujos, arquitectura de la información y construcción. |
 | Entorno | Desarrollo local: PostgreSQL 16, Redis, ClamAV con firmas de prueba, API y cliente web reales. Datos sintéticos `QA-`. Sin efectos externos y sin secretos en el repositorio. |
 | Naturaleza | Dictamen técnico. **No es opinión jurídica ni fiscal.** Lo marcado **[PC]** debe confirmarlo un contador público autorizado o un abogado local. |
 
@@ -30,6 +30,18 @@
 > completo de todos estos módulos que tienen esos problemas o no cumplen con los estándares exigidos,
 > no escatimes y se proactivo, el tiempo y el dinero no son problemas, muestra capturas de los
 > problemas que detectes como evidencia, no solo citar a donde están los problemas.»
+
+**Ampliación del 22 de diciembre, con prioridad:**
+
+> «Dale prioridad al módulo de contabilidad y todas las visitas, rutas, acciones, ect. Que hay dentro de
+> este módulo como por ejemplo libro mayor, ect. Vas a analizar cómo es su arquitectura actual y si es
+> correcta y en caso que no cómo debería de ser, analiza el flujo, las acciones que se pueden hacer, ect.
+> […] no de por hecho que cómo esta construido este modulo es la forma correcta, analizado y se objetivo
+> […] ojo no solo te enfoques en el problema, tienes que justificar por que y cómo debería ser.»
+
+Y después: «Cita evidencia de los hallazgos con fotos a donde aplique», «También toma en cuenta la
+arquitectura de la información» y la verificación de las secciones 2.2 y 3.1 sobre el libro mayor. Todo está
+en [08](08-modulo-contabilidad.md).
 
 ## 1. Respuesta corta
 
@@ -91,6 +103,20 @@ Los **hallazgos transversales** están en
   causa 4 de sus 5 ciclos de dos ([captura 32](capturas/32-codigo-audit-dos-responsabilidades.png));
 - en el cliente, una base (`core/`, `layout/`) que importa features y 67 imports entre features.
 
+**¿Y el módulo de Contabilidad?** El corazón está bien construido: los asientos cuadran al centavo, lo
+contabilizado no se puede cambiar y los estados coinciden con la base en 38 cuentas de 38. Las puertas de
+entrada no: quién puede escribir, con qué tipo y con qué aprobación depende de la puerta. Son **41 hallazgos**
+(13 de gravedad alta), todos abiertos, con 104 capturas. Los tres más serios:
+
+- **C-01:** quien registra un asiento elige su tipo, y un gasto de 77,000 desapareció del estado de resultados
+  y siguió en el balance ([captura](capturas/c01a-resultados-sin-el-gasto-de-77000.png)).
+- **C-02:** la política de aprobación solo mira dos puertas de siete
+  ([captura](capturas/c02c-asientos-de-300000-contabilizados.png)).
+- **C-03:** se puede fusionar la cuenta «Clientes», y la empresa deja de poder facturar
+  ([captura](capturas/c03c-no-se-puede-emitir-ninguna-factura.png)).
+
+El detalle, la arquitectura propuesta y el plan están en [08-modulo-contabilidad.md](08-modulo-contabilidad.md).
+
 ## 2. Evaluación contra los estándares pedidos
 
 | Criterio | Dictamen | Base |
@@ -125,14 +151,16 @@ Los **hallazgos transversales** están en
 | [05-matriz-por-modulo.md](05-matriz-por-modulo.md) | Las 77 carpetas y 34 features, criterio por criterio (generada por herramienta). |
 | [06-recomendaciones-y-hoja-de-ruta.md](06-recomendaciones-y-hoja-de-ruta.md) | El diseño corregido para plantillas, archivos y generación de documentos en VIRTEX, la corrección de H-03 a H-07 y las fases con criterios de aceptación. |
 | [07-metodo-y-verificacion.md](07-metodo-y-verificacion.md) | Cómo se midió, qué se ejecutó, comprobaciones del repositorio y límites del método. |
-| [evidencias/](evidencias/) | Documento pegado, mediciones en JSON, salidas de terminal, fuentes primarias con SHA-256. |
+| [08-modulo-contabilidad.md](08-modulo-contabilidad.md) | El módulo de Contabilidad a fondo: vista por vista, flujos, C-01 a C-41, cuadre de los números, arquitectura de la información, construcción, competencia y plan. |
+| [evidencias/](evidencias/) | Documento pegado, mediciones en JSON, salidas de terminal, anexos, registro de búsquedas y fuentes primarias con SHA-256. |
 | [herramientas/](herramientas/README.md) | Los scripts que produjeron cada medición y captura, sin rutas de la máquina. |
 
 ## 4. Índice de capturas
 
 Todas están en [`capturas/`](capturas/). Las de interfaz son del cliente web real contra el API
 real con datos `QA-`. Las de código son fragmentos del repositorio en `ef455d34`, con las líneas
-relevantes resaltadas, y cada una lleva su ruta y su rango de líneas.
+relevantes resaltadas, y cada una lleva su ruta y su rango de líneas. Las que empiezan por **c** son de
+Contabilidad y se explican en su hallazgo, en [08](08-modulo-contabilidad.md).
 
 | Captura | Qué demuestra |
 |---|---|
@@ -228,6 +256,7 @@ El detalle está en [herramientas/README.md](herramientas/README.md) y en
 - **Creaciones que no se guardan.** La caja arma objetos `Invoice` en memoria, nunca guardados,
   para reutilizar el generador del e-CF. No escribe en `invoices`: el acoplamiento es con la forma
   de la entidad ([captura 25](capturas/25-tabla-escrituras-en-tablas-ajenas.png)).
+- **`forwardRef`: no todos esconden un ciclo.** T-11 lo decía así y se corrigió: 16 de los 29 sobran.
 
 ## 8. Decisiones que corresponden al responsable del producto
 
@@ -236,3 +265,5 @@ El detalle está en [herramientas/README.md](herramientas/README.md) y en
 2. **[PC]** Para H-03: si la representación impresa de un e-CF debe reproducir exactamente los datos
    del emisor en la fecha de emisión. Para H-07: cuánto tiempo deben conservarse las aceptaciones
    legales de una persona que deja la empresa.
+3. **Contabilidad:** aprobar la fase A y resolver, con un contador, las cinco preguntas de
+   [08, sección 13](08-modulo-contabilidad.md#13-límites).

@@ -1,6 +1,6 @@
 # Fuentes por descargar a mano
 
-**Fecha:** 2026-12-20; las secciones 7 y 8 son del 2026-12-21. Documentos que respaldan
+**Fecha:** 2026-12-20; la sección 7 es del 2026-12-21 y la 8, del 21 y el 22. Documentos que respaldan
 [VIRTEX Business Network](business-network/README.md), el [padrón RNC de la DGII](padron-rnc/README.md),
 [VIRTEX API Platform](api-platform/README.md) y la
 [auditoría de responsabilidades por módulo](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/README.md),
@@ -19,8 +19,9 @@ y que no se pudieron descargar desde la sesión de desarrollo.
   OWASP API Security Top 10 y la autorización de MCP) y la documentación de oasdiff, en
   [api-platform/evidencias/](api-platform/evidencias/README.md). Todos van con su licencia y su huella.
 - **Lo que dicen estas fuentes se tomó del buscador.** Los resúmenes y enlaces de cada búsqueda están en los
-  registros de búsquedas: el [del padrón y Business Network](busquedas-web-2026-12-20.md) y el
-  [de la API](busquedas-web-api-platform-2026-12-20.md). Descargarlas permite comprobar esas afirmaciones
+  registros de búsquedas: el [del padrón y Business Network](busquedas-web-2026-12-20.md), el
+  [de la API](busquedas-web-api-platform-2026-12-20.md) y el
+  [de la auditoría](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/evidencias/busquedas-web.md). Descargarlas permite comprobar esas afirmaciones
   contra el documento. Con las especificaciones de la API ya pasó: sus copias corrigieron tres datos del
   análisis
   ([02, actualización del 21-12-2026](api-platform/02-cambios-y-justificacion.md#actualización-del-21-12-2026--lo-que-corrigieron-las-copias-de-las-especificaciones)).
@@ -243,15 +244,20 @@ Subcarpeta: `proveedores/`. Respaldan las piezas de VIRTEX que la API reutiliza.
 ## 8. Auditoría de responsabilidades por módulo
 
 Carpeta: `docs/auditorias/2026-12-21-auditoria-responsabilidades-modulos/evidencias/fuentes/`, junto a las
-que ya están (OWASP y Odoo 18, con su `SHA256SUMS`). Respaldan las afirmaciones A-11, A-19, R-1, R-2 y R-4 del
-[análisis del documento pegado](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/01-veracidad-del-documento.md).
-`learn.microsoft.com` y `www.odoo.com` no están en la lista de red de la sesión, y no se probaron uno por uno.
+que ya están (con su `SHA256SUMS`). Las tres primeras respaldan las afirmaciones A-11, A-19, R-1, R-2 y R-4 del
+[análisis del documento pegado](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/01-veracidad-del-documento.md);
+las demás, los hallazgos del [módulo de Contabilidad](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/08-modulo-contabilidad.md).
+Sus sitios no están en la lista de red de la sesión.
 
 | # | Prioridad | Fuente | Qué respalda | Guardar como |
 |---|---|---|---|---|
 | M1 | Media | [Dynamics 365: Business document management](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/analytics/er-business-document-management) | Que Dynamics 365 gestiona los diseños de documentos de negocio en un espacio propio (A-11 y R-1, hoy sin verificar) | `AAAA-MM-DD_d365-business-document-management.pdf` |
 | M2 | Media | [Dynamics 365: Configure document management](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/organization-administration/configure-document-management) | Que los adjuntos de los registros son una gestión aparte de la de los diseños (A-11 y R-2) | `AAAA-MM-DD_d365-configure-document-management.pdf` |
 | O1 | Baja | [Odoo 13.0: QWeb Reports](https://www.odoo.com/documentation/13.0/developer/reference/reports.html) | La fuente que cita el documento pegado (R-4). Es de una versión obsoleta: la afirmación ya se verificó con la documentación 18.0 (A-19), así que esta copia solo conserva lo citado | `AAAA-MM-DD_odoo-13-qweb-reports.pdf` |
+| N1 | Alta | [NIC 7: Estado de flujos de efectivo](https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2026/issued/ias7.html) | Los párrafos 16, 17 y 43: qué es inversión, qué es financiación y qué pasa con lo comprado a crédito (C-17) | `AAAA-MM-DD_nic-7.pdf` |
+| N2 | Media | [NIIF 18: Presentación e información a revelar](https://www.ifrs.org/issued-standards/list-of-standards/ifrs-18-presentation-and-disclosure-in-financial-statements/) | La fecha de vigencia y las categorías nuevas del estado de resultados (C-33) | `AAAA-MM-DD_niif-18.pdf` |
+| N3 | Media | [NIC 1: Presentación de estados financieros](https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2024/issued/ias1.html) | El párrafo 38: información comparativa (C-33) | `AAAA-MM-DD_nic-1.pdf` |
+| N4 | Media | [ICAEW: Management override](https://www.icaew.com/technical/audit-and-assurance/faculty-resources/implementing--isas-international/management-override) | Que la ISA 240 obliga a probar los asientos y por qué (C-01 y C-02) | `AAAA-MM-DD_icaew-management-override.pdf` |
 
 Las dos hojas de OWASP (subida de archivos y renderizado de documentos en el servidor) y la documentación
 de informes de Odoo 18 no hace falta descargarlas: se leyeron de su fuente en GitHub y están en esa misma
@@ -261,10 +267,11 @@ carpeta con su licencia y su huella.
 
 ## Lo que ya está y no hace falta descargar
 
-- **El artículo 47 del Código Tributario.** Está en
+- **El Código Tributario: artículos 44, 47, 50 y 300.** Está en
   [Ley11-92_codigo-tributario.pdf](../fiscal/do-republica-dominicana/09-normativa-complementaria/Ley11-92_codigo-tributario.pdf)
   (COMP-01). Se comprobó el 20/12/2026 que trae el artículo 47, «Deber de reserva», en su versión modificada
-  por la Ley 147-00.
+  por la Ley 147-00, y el 22/12/2026, los tres que usa la auditoría de Contabilidad: soporte de los registros
+  (44), libros y conservación diez años (50) y fechas de cierre del ejercicio (300).
 - **Las librerías de terceros** (python-stdnum, ConsultasDgii, RNCImporter, consultas-dgii-rnc y dgii-rnc).
   Sus archivos están en [evidencias/terceros/](padron-rnc/evidencias/terceros/README.md).
 - **`rnc.py` y `cedula.py` de python-stdnum.** Se descargaron y se leyeron, y quedan citados por su URL y su
@@ -401,4 +408,8 @@ https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-ra
 https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/analytics/er-business-document-management
 https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/organization-administration/configure-document-management
 https://www.odoo.com/documentation/13.0/developer/reference/reports.html
+https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2026/issued/ias7.html
+https://www.ifrs.org/issued-standards/list-of-standards/ifrs-18-presentation-and-disclosure-in-financial-statements/
+https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2024/issued/ias1.html
+https://www.icaew.com/technical/audit-and-assurance/faculty-resources/implementing--isas-international/management-override
 ```
