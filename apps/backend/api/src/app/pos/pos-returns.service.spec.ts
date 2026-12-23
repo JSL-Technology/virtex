@@ -185,7 +185,7 @@ describe('PosReturnsService.returnSale', () => {
       createEntityManager: jest.fn(() => manager),
       getRepository: jest.fn(() => ({ findOne: jest.fn(async () => sale), find: jest.fn(async () => []) })),
     };
-    const inventory = { increaseStock: jest.fn(async () => ({ unitCost: 120 })) };
+    const inventory = { hold: jest.fn(async () => undefined), increaseStock: jest.fn(async () => ({ unitCost: 120 })) };
     const posting = { postReturn: jest.fn(async (...args: unknown[]) => Object.assign(args[1] as PosSaleReturn, { journalEntryId: 'je-1' })) };
     const assignCreditNoteNumber = jest.fn(async () => ({ fiscalNumber: 'E340000000003', documentType: 'E34', expiresAt: null, sequence: 3, series: '' }));
     const numbering = { forCountry: jest.fn(() => ({ assignCreditNoteNumber })) };
@@ -240,6 +240,9 @@ describe('PosReturnsService.returnSale', () => {
       fiscalStamp: { securityCode: 'Ab3dE9' },
     });
     expect(inventory.increaseStock).toHaveBeenCalledWith('p1', 1, expect.anything(), 'org-1', expect.objectContaining({ sourceType: 'pos_sale_return' }));
+    // Its goods before its number: the order every document takes them in (R-15).
+    expect(inventory.hold).toHaveBeenCalledWith(expect.anything(), 'org-1', ['p1']);
+    expect(inventory.hold.mock.invocationCallOrder[0]).toBeLessThan(assignCreditNoteNumber.mock.invocationCallOrder[0]);
     expect(posting.postReturn).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),

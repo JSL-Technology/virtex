@@ -62,7 +62,7 @@ describe('PosService', () => {
       save: jest.fn(async (v) => ({ id: 'shift-1', ...v })),
     };
     const salesRepo: any = { find: jest.fn(), findOne: jest.fn(async () => overrides.received ?? null), create: jest.fn(), save: jest.fn() };
-    const inventory: any = overrides.inventory ?? { decreaseStock: jest.fn().mockResolvedValue({ unitCost: 4 }) };
+    const inventory: any = overrides.inventory ?? { hold: jest.fn().mockResolvedValue(undefined), decreaseStock: jest.fn().mockResolvedValue({ unitCost: 4 }) };
     let openedInTime = true;
     const lockedQuery: any = {
       where: jest.fn().mockReturnThis(),
@@ -272,13 +272,17 @@ describe('PosService', () => {
         fiscalNumber: 'B0200000001', documentType: 'B02', expiresAt: '2027-12-31', sequence: 1, series: '',
       });
       const numbering = { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) };
-      const { service } = makeService({
+      const { service, inventory } = makeService({
         activeShift: openShift(),
         numbering,
         organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
       });
 
       const sale = await sell(service);
+
+      // Its goods before its number: the order every document takes them in (R-15).
+      expect(inventory.hold).toHaveBeenCalledWith(expect.anything(), 'org-1', [WIDGET]);
+      expect(inventory.hold.mock.invocationCallOrder[0]).toBeLessThan(assignTillReceiptNumber.mock.invocationCallOrder[0]);
 
       // The market is asked, by its code — the till does not know which country hands out receipts.
       expect(numbering.forCountry).toHaveBeenCalledWith('DO');
@@ -806,7 +810,7 @@ describe('PosService — reports and voids', () => {
       query: jest.fn(async () => []),
       save: jest.fn(async (_e, v) => v),
     };
-    const inventory: any = { increaseStock: jest.fn().mockResolvedValue(undefined) };
+    const inventory: any = { hold: jest.fn().mockResolvedValue(undefined), increaseStock: jest.fn().mockResolvedValue(undefined) };
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
     const submissions: any = { handles: jest.fn(() => true) };

@@ -77,6 +77,7 @@ describe('InvoiceRejectionService — a document the authority never received (Q
       assignFiscalNumber: jest.fn(async () => ({
         assignment: { fiscalNumber: 'E310000000009', documentType: 'E31', expiresAt: '2027-12-31', sequence: 9, series: '' },
       })),
+      holdGoods: jest.fn(async () => undefined),
       returnGoods: jest.fn(async () => undefined),
     };
     const submissions: any = { assertIssuable: jest.fn(async () => undefined), process: jest.fn(async () => null) };
@@ -120,6 +121,8 @@ describe('InvoiceRejectionService — a document the authority never received (Q
 
     expect(posting.postCancellation).toHaveBeenCalled();
     expect(invoices.returnGoods).toHaveBeenCalled();
+    // Its goods first, then its entries: the order every document takes them in (R-15).
+    expect(invoices.holdGoods.mock.invocationCallOrder[0]).toBeLessThan(posting.postCancellation.mock.invocationCallOrder[0]);
     expect(saved).toMatchObject({ status: InvoiceStatus.VOID, cancellationMode: CancellationMode.WITHDRAWN, balance: 0 });
     expect(rejections.annul).toHaveBeenCalledWith(
       expect.anything(),

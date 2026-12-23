@@ -1,14 +1,14 @@
 {
   "generatedFrom": "tools/verify/module-boundaries.mjs",
-  "total": 1076,
+  "total": 1073,
   "byRule": {
-    "private-import": 411,
+    "private-import": 410,
     "private-import:spec": 232,
     "forbidden-dependency": 197,
     "forbidden-dependency:spec": 91,
     "module-cycle": 5,
     "foreign-entity-registration": 15,
-    "cross-module-transaction": 96,
+    "cross-module-transaction": 94,
     "forward-ref": 29
   },
   "counts": {
@@ -91,7 +91,7 @@
     "private-import:spec|inventario|contabilidad": 13,
     "private-import:spec|inventario|identidad": 3,
     "private-import:spec|inventario|configuracion": 2,
-    "private-import|ventas|inventario": 6,
+    "private-import|ventas|inventario": 5,
     "forbidden-dependency|configuracion|ventas": 3,
     "private-import|configuracion|ventas": 1,
     "forbidden-dependency|identidad|contabilidad": 4,
@@ -135,10 +135,10 @@
     "cross-module-transaction|inventario|contabilidad": 3,
     "cross-module-transaction|inventario|identidad": 1,
     "cross-module-transaction|ventas|plataforma": 4,
-    "cross-module-transaction|ventas|inventario": 5,
     "cross-module-transaction|rrhh|identidad": 2,
     "cross-module-transaction|rrhh|contabilidad": 8,
     "cross-module-transaction|finanzas|contabilidad": 11,
+    "cross-module-transaction|ventas|inventario": 3,
     "forward-ref|contabilidad|AuthModule": 2,
     "forward-ref|identidad|UsersModule": 2,
     "forward-ref|identidad|PaymentModule": 1,

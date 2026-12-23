@@ -5,7 +5,7 @@ import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
 import { PosPayment, PosSale, PosSaleItem, PosSaleStatus } from './entities/pos-sale.entity';
-import { TillStockService } from './till-stock.service';
+import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { PosPostingService } from './pos-posting.service';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
 import type { FiscalNumberAssignment } from '../invoices/interfaces/fiscal-adapter.interface';
@@ -164,7 +164,7 @@ export class PosService {
   constructor(
     @InjectRepository(PosShift) private readonly shifts: Repository<PosShift>,
     @InjectRepository(PosSale) private readonly sales: Repository<PosSale>,
-    private readonly inventory: TillStockService,
+    private readonly inventory: GoodsOfSaleService,
     private readonly dataSource: DataSource,
     private readonly postingService: PosPostingService,
     /** The market's numbering: the receipt a till hands consumers, where the market has one. */
@@ -345,6 +345,7 @@ export class PosService {
         dto.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
         manager,
       );
+      await this.inventory.hold(manager, organizationId, dto.items.map((item) => item.productId));
       for (const [itemIndex, item] of dto.items.entries()) {
         // Offline, the sale already happened and the customer has its comprobante: a product since
         // withdrawn, one since put under an excise, or a shelf the books thought empty are things to
@@ -818,6 +819,7 @@ export class PosService {
         throw new BadRequestError('pos.sale_shift_closed');
       }
 
+      await this.inventory.hold(manager, organizationId, (sale.items ?? []).map((line) => line.productId));
       for (const line of sale.items ?? []) {
         if (!(await isStockedProduct(manager, organizationId, line.productId))) continue;
         await this.inventory.increaseStock(line.productId, Number(line.quantity), manager, organizationId, {
