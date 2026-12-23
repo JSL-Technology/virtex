@@ -103,7 +103,7 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
     const numbering = new FiscalAdapterFactory(ranges, ds);
     const ledger = { post: async () => undefined, postReturn: async () => undefined, reverse: async () => undefined } as never;
     // The catalogue holds a service: no shelf to take it from.
-    const stock = {} as never;
+    const stock = { hold: async () => undefined } as never;
     const kits = new OfflineSigningKitService(regimes as never, signing);
     offline = new PosOfflineNumbersService(ds, numbering, contingencies, new PosOfflinePolicyService(ds, numbering, kits, {} as never), kits, ranges);
     till = new PosService(

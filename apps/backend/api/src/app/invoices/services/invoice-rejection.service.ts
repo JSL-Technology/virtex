@@ -190,6 +190,7 @@ export class InvoiceRejectionService {
       const blocked = await this.annulBlocker(invoice, submission, organizationId, manager);
       if (blocked) throw new ConflictError(blocked, { status: invoice.status });
 
+      await this.invoices.holdGoods(invoice, manager);
       const today = await organizationToday(manager, organizationId);
       const rejection = await this.rejections.archive(manager, submission, cause);
       const release = this.releasableNumber(invoice, locked, today);

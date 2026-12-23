@@ -22,6 +22,7 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { AuthModule } from '../auth/auth.module';
 import { CustomersModule } from '../customers/customers.module';
 import { InventoryModule } from '../inventory/inventory.module';
+import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { TaxesModule } from '../taxes/taxes.module';
 import { ComplianceModule } from '../compliance/compliance.module';
 import { AccountingModule } from '../accounting/accounting.module';
@@ -73,6 +74,7 @@ import { InvoicesSearchSource } from './invoices-search.source';
     InvoicesDataTransferProvider,
     SalesLinesDataTransferProvider,
     InvoicesService,
+    GoodsOfSaleService,
     InvoicePostingService,
     InvoiceRejectionService,
     // Withholding is resolved from the parties and the sale, never taken from the request.

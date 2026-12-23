@@ -90,7 +90,7 @@ describeWithDb('accounts payable', () => {
   refusals.registerAnswers({ refused } as never);
   /** A persona física supplier, used by the tests that are about withholding. */
   let individualVendorId: string;
-  let inventory: { receiveGoods: jest.Mock; returnGoods: jest.Mock; absorbReceivedCostDifference: jest.Mock };
+  let inventory: { holdGoods: jest.Mock; receiveGoods: jest.Mock; returnGoods: jest.Mock; absorbReceivedCostDifferences: jest.Mock };
   let eventBus: EventEmitter2;
   const account: Record<string, string> = {};
   let bankAccountId: string;
@@ -120,9 +120,10 @@ describeWithDb('accounts payable', () => {
     inventory = {
       // Receiving goes through the same port a purchase-order receipt uses (QA C-07): stock in,
       // cost re-averaged, a stock-ledger line — and no second entry, since the bill booked it.
+      holdGoods: jest.fn().mockResolvedValue(undefined),
       receiveGoods: jest.fn().mockResolvedValue({ journalEntryId: null, stocked: [true], warehouseId: null }),
       returnGoods: jest.fn().mockResolvedValue(null),
-      absorbReceivedCostDifference: jest.fn().mockResolvedValue({ absorbed: 0, units: 0 }),
+      absorbReceivedCostDifferences: jest.fn(async (_m: unknown, _o: string, asked: unknown[]) => asked.map(() => ({ absorbed: 0, units: 0 }))),
     };
 
     //  Stock moves in the bill's own transaction through `GoodsReceiptPort` (AP-05); the events

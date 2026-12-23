@@ -38,7 +38,7 @@ import { PosOfflinePolicyService } from './pos/pos-offline-policy.service';
 import { PosReturnsService } from './pos/pos-returns.service';
 import { PosService } from './pos/pos.service';
 import { PosSigningDevicesService } from './pos/pos-signing-devices.service';
-import { TillStockService } from './pos/till-stock.service';
+import { GoodsOfSaleService } from './sales/services/goods-of-sale.service';
 
 type Settlement = Array<{ method: 'cash' | 'card' | 'transfer' | 'other'; amount: number }>;
 
@@ -119,7 +119,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     contingencies = new FiscalContingencyService(ds);
     const numbering = new FiscalAdapterFactory(ranges, ds);
     const ledger = { post: async () => undefined, postReturn: async () => undefined, reverse: async () => undefined } as never;
-    const stock = new TillStockService(new InventoryService({} as never, ds, {} as never, {} as never, new StockLedgerService(), {} as never));
+    const stock = new GoodsOfSaleService(new InventoryService({} as never, ds, {} as never, {} as never, new StockLedgerService(), {} as never));
     const kits = new OfflineSigningKitService(regimes as never, signing);
     policies = new PosOfflinePolicyService(ds, numbering, kits, audit);
     offline = new PosOfflineNumbersService(ds, numbering, contingencies, policies, kits, ranges);

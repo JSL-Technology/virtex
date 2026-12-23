@@ -174,7 +174,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       new AccountBalancesService(ds),
       new VendorBillFiguresService(new WithholdingResolverService(), testExchangeRateResolver(ds)),
       narrative,
-      { receiveGoods: async () => ({ journalEntryId: null, stocked: [], warehouseId: null }), returnGoods: async () => null } as never,
+      { holdGoods: async () => undefined, receiveGoods: async () => ({ journalEntryId: null, stocked: [], warehouseId: null }), returnGoods: async () => null, absorbReceivedCostDifferences: async () => [] } as never,
       bills,
       new ReceivedDocumentAnswerRegistry(),
       { record: async () => null } as never,

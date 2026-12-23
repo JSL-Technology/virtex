@@ -926,6 +926,7 @@ export class AccountsPayableService {
       throw new BadRequestError('accounts_payable.purchases_journal_compras_not_found');
     }
 
+    await this.holdGoodsOf(bill, manager);
     // The document the company issues for the purchase, where it is one: numbered here, so the entry
     // names it, and sent once all of this commits. Refused, nothing of it happens (QA-01).
     await this.selfIssued.issue(manager, bill);
@@ -1015,11 +1016,9 @@ export class AccountsPayableService {
         // the kardex never held.
         const priceDifference = roundAmount(billedMatched - matched.grniAmount);
         if (toCents(priceDifference) !== 0) {
-          const { absorbed, units } = await this.goodsReceipt.absorbReceivedCostDifference(manager, organizationId, {
-            productId: line.productId,
-            quantity: matched.grniQuantity,
-            amount: roundAmount(priceDifference * rate),
-          });
+          const [{ absorbed, units }] = await this.goodsReceipt.absorbReceivedCostDifferences(manager, organizationId, [
+            { productId: line.productId, quantity: matched.grniQuantity, amount: roundAmount(priceDifference * rate) },
+          ]);
           const toInventory = roundAmount(absorbed / rate);
           const toCostOfSales = roundAmount(priceDifference - toInventory);
           line.receivedCostAbsorbed = absorbed;
@@ -1391,6 +1390,11 @@ export class AccountsPayableService {
       return bill.matchHeldBy ?? actorUserId;
     });
     return this.submitForApproval(billId, organizationId, submitter);
+  }
+
+  /** The goods of a bill, held before its number and its entry: see `GoodsReceiptPort.holdGoods`. */
+  private holdGoodsOf(bill: VendorBill, manager: EntityManager): Promise<void> {
+    return this.goodsReceipt.holdGoods(manager, bill.organizationId, bill.lines.map((line) => line.productId));
   }
 
   /**
@@ -2036,6 +2040,7 @@ export class AccountsPayableService {
         });
       }
 
+      await this.holdGoodsOf(bill, manager);
       // A document of the company's own that its authority holds, or may hold, is not undone by
       // voiding the bill; one it rejected or never received is withdrawn with it (QA-01).
       await this.selfIssued.withdrawForVoid(manager, bill, actorUserId, reason);
@@ -2090,19 +2095,19 @@ export class AccountsPayableService {
         // A price difference the stock absorbed comes back out of it. If those goods have been
         // sold since, there is no stock left to carry it back and the reversal would leave the
         // inventory account and the kardex apart: the bill is corrected with a debit note instead.
-        for (const line of bill.lines) {
-          const absorbed = Number(line.receivedCostAbsorbed ?? 0);
-          if (!line.productId || toCents(absorbed) === 0) continue;
-          const back = await this.goodsReceipt.absorbReceivedCostDifference(manager, organizationId, {
-            productId: line.productId,
+        const absorbedBy = bill.lines.filter((line) => line.productId && toCents(Number(line.receivedCostAbsorbed ?? 0)) !== 0);
+        const back = await this.goodsReceipt.absorbReceivedCostDifferences(
+          manager,
+          organizationId,
+          absorbedBy.map((line) => ({
+            productId: line.productId as string,
             quantity: Number(line.receivedCostUnits ?? 0),
-            amount: -absorbed,
-          });
-          if (toCents(back.absorbed) !== toCents(-absorbed)) {
-            throw new BadRequestError('accounts_payable.bill_price_difference_already_consumed', {
-              product: line.product,
-            });
-          }
+            amount: -Number(line.receivedCostAbsorbed),
+          })),
+        );
+        const consumed = absorbedBy.find((line, i) => toCents(back[i].absorbed) !== toCents(-Number(line.receivedCostAbsorbed)));
+        if (consumed) {
+          throw new BadRequestError('accounts_payable.bill_price_difference_already_consumed', { product: consumed.product });
         }
       }
 

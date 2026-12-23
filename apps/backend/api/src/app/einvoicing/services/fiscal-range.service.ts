@@ -9,6 +9,7 @@ import { CertificateVaultService } from './certificate-vault.service';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../../i18n/localized.exception';
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { fiscalAuthorityOf, knownMarket, type SeriesSelector } from '../../markets';
+import { firstComeFirstServed } from '../../shared/database/first-come-first-served';
 
 /** A number drawn from an authorised range, with the authorisation it came from. */
 export interface DrawnFiscalNumber {
@@ -339,6 +340,7 @@ export class FiscalRangeService {
    * series; without a series to narrow by, the earliest is the one drawn from.
    */
   async lockActive(manager: EntityManager, criteria: FiscalRangeCriteria): Promise<FiscalDocumentRange | null> {
+    await firstComeFirstServed(manager, [`fiscal-number:${criteria.organizationId}:${criteria.countryCode.toUpperCase()}:${criteria.documentType}`]);
     const query = manager
       .getRepository(FiscalDocumentRange)
       .createQueryBuilder('range')

@@ -357,7 +357,14 @@ export class InventoryService implements GoodsReceiptPort {
     actorUserId: string | null = null,
   ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      const product = await manager.findOne(Product, { where: { id, organizationId } });
+      // Locked whole, key included, before anything else: its stock is read here and given back below,
+      // and a sale in between would be of a product that is no more.
+      const product = await manager
+        .createQueryBuilder(Product, 'product')
+        .where('product.id = :id', { id })
+        .andWhere('product.organizationId = :organizationId', { organizationId })
+        .setLock('pessimistic_write')
+        .getOne();
       if (!product) {
         throw new NotFoundError('inventory.product_id_not_found', { id });
       }
@@ -369,6 +376,11 @@ export class InventoryService implements GoodsReceiptPort {
       await this.posting.postValuationChange(manager, product, before, actorUserId);
       await manager.remove(product);
     });
+  }
+
+  /** The goods a document will move, held before its numbers and its entries: see `StockLedgerService.hold`. */
+  holdGoods(manager: EntityManager, organizationId: string, productIds: Iterable<string | null | undefined>): Promise<void> {
+    return this.ledger.hold(manager, organizationId, productIds);
   }
 
   /**
@@ -447,6 +459,7 @@ export class InventoryService implements GoodsReceiptPort {
     const posted: Array<{ description: string; amount: number }> = [];
     let warehouseId: string | null = null;
 
+    await this.ledger.hold(manager, organizationId, receipt.lines.map((line) => line.productId));
     for (const line of receipt.lines) {
       if (!line.productId || line.quantity <= 0) {
         stocked.push(false);
@@ -515,6 +528,7 @@ export class InventoryService implements GoodsReceiptPort {
     actorUserId: string | null,
   ): Promise<string | null> {
     const returned: Array<{ description: string; amount: number }> = [];
+    await this.ledger.hold(manager, organizationId, request.lines.map((line) => line.productId));
     for (const line of request.lines) {
       if (line.quantity <= 0) continue;
       const product = await this.lockProduct(line.productId, organizationId, manager);
@@ -558,8 +572,19 @@ export class InventoryService implements GoodsReceiptPort {
     );
   }
 
-  /** See `GoodsReceiptPort.absorbReceivedCostDifference`. */
-  async absorbReceivedCostDifference(
+  /** See `GoodsReceiptPort.absorbReceivedCostDifferences`. */
+  async absorbReceivedCostDifferences(
+    manager: EntityManager,
+    organizationId: string,
+    adjustments: readonly ReceivedCostAdjustment[],
+  ): Promise<Array<{ absorbed: number; units: number }>> {
+    await this.ledger.hold(manager, organizationId, adjustments.map((adjustment) => adjustment.productId));
+    const answers: Array<{ absorbed: number; units: number }> = [];
+    for (const adjustment of adjustments) answers.push(await this.absorbReceivedCostDifference(manager, organizationId, adjustment));
+    return answers;
+  }
+
+  private async absorbReceivedCostDifference(
     manager: EntityManager,
     organizationId: string,
     adjustment: ReceivedCostAdjustment,
@@ -592,7 +617,7 @@ export class InventoryService implements GoodsReceiptPort {
       .createQueryBuilder(Product, 'product')
       .where('product.id = :productId', { productId })
       .andWhere('product.organizationId = :organizationId', { organizationId })
-      .setLock('pessimistic_write')
+      .setLock('for_no_key_update')
       .getOne();
 
     if (!product) {

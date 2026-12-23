@@ -7,7 +7,7 @@ import { PosShift } from './entities/pos-shift.entity';
 import { PosSale } from './entities/pos-sale.entity';
 import { PosSaleReturn } from './entities/pos-sale-return.entity';
 import { PosReturnsService } from './pos-returns.service';
-import { TillStockService } from './till-stock.service';
+import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { PosController } from './pos.controller';
 import { PosService } from './pos.service';
 import { InventoryModule } from '../inventory/inventory.module';
@@ -37,7 +37,7 @@ import { PosOfflineDocumentsService } from './pos-offline-documents.service';
   controllers: [PosController, PosOfflineSigningController],
   // The sales history's export (QA A-13).
   // The receipts already drawn, for the ranges registered after them.
-  providers: [PosService, PosReturnsService, TillStockService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers, PosOfflineNumbersService, PosOfflinePolicyService, PosSigningDevicesService, PosOfflineDocumentsService, PosRejectionService],
+  providers: [PosService, PosReturnsService, GoodsOfSaleService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers, PosOfflineNumbersService, PosOfflinePolicyService, PosSigningDevicesService, PosOfflineDocumentsService, PosRejectionService],
   exports: [PosService],
 })
 export class PosModule {}

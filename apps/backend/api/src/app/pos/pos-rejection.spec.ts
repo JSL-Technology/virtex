@@ -98,7 +98,7 @@ function voidHarness(options: {
     }),
     save: jest.fn(async (_entity: unknown, value: unknown) => value),
   };
-  const inventory: any = { increaseStock: jest.fn().mockResolvedValue(undefined) };
+  const inventory: any = { hold: jest.fn().mockResolvedValue(undefined), increaseStock: jest.fn().mockResolvedValue(undefined) };
   const dataSource: any = { transaction: jest.fn(async (cb: (m: unknown) => unknown) => cb(manager)) };
   const posting: any = { reverse: jest.fn().mockResolvedValue(undefined) };
   const submissions: any = { handles: jest.fn(() => true) };

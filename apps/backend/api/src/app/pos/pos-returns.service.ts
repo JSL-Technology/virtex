@@ -8,7 +8,7 @@ import { PosPostingService } from './pos-posting.service';
 import { posSaleAsInvoice } from './pos-sale-fiscal-document';
 import { ReturnSaleDto } from './dto/return-sale.dto';
 import { sealThenTransmit } from './seal-wait';
-import { TillStockService } from './till-stock.service';
+import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { isStockedProduct } from '../inventory/contracts/sellable-product.contract';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
 import { noteEmissionOf } from '../invoices/adapters/note-emission';
@@ -102,7 +102,7 @@ export class PosReturnsService {
 
   constructor(
     private readonly dataSource: DataSource,
-    private readonly inventory: TillStockService,
+    private readonly inventory: GoodsOfSaleService,
     private readonly postingService: PosPostingService,
     private readonly numbering: FiscalAdapterFactory,
     private readonly fiscalSubmissions: FiscalSubmissionService,
@@ -179,6 +179,7 @@ export class PosReturnsService {
         costOfReturn: 0,
       });
 
+      await this.inventory.hold(manager, organizationId, items.map((item) => item.productId));
       // The credit note, when the sale carried a comprobante: drawn inside this transaction, so a
       // refused one gives its number back.
       const country = identity?.country ?? null;

@@ -15,6 +15,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Protocolo de certificación e-CF ejecutable por el titular: `tools/dgii/protocolo-certificacion.ts`.
 - Verificador de las reglas de `main`: `npm run verify:governance` y el workflow `governance.yml`.
 - Prueba de carga y concurrencia de POS y asientos: `tools/verify/load-pos-ledger.ts`.
+- CI ejecuta esa prueba de carga, con un límite de procesador y de consultas por venta y con ventas, facturas, notas de crédito y devoluciones cruzadas. `npm run measure:pos-capacity` mide cuánto venden varias instancias juntas (R-15).
 - Borrador del IR-1 (personas físicas), ejercicios 2017 a 2026, con la aritmética de la plantilla oficial IR-1 Versión 2018. Formularios IR-1 2018 e IR-2 2018 archivados con su vigencia en `docs/fiscal/do-republica-dominicana/12-declaraciones/`.
 - Compras electrónicas:
   - la empresa emite sus E41, E43 y E47 desde la factura de proveedor;
@@ -46,8 +47,11 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Las aprobaciones corren en el motor de procesos, que ahora es el único.
 - El inventario ofrece un solo método de costo, el promedio ponderado: los demás se podían elegir y no se calculaban. El IR-2 y el IR-1 avisan a quien declara UEPS.
 - La factura de proveedor calcula el impuesto por línea, con la misma aritmética en el servidor y en los clientes.
+- Un e-CF se valida contra los XSD de la DGII en un hilo que conserva el esquema compilado: medio milisegundo por documento, antes unos 60 (R-15).
+- Quien espera el mismo producto o la misma secuencia fiscal pasa por orden de llegada.
 
 ### Corregido
+- Dos documentos con los mismos productos en distinto orden, o una venta a la vez que una factura, una nota de crédito o una devolución, se bloqueaban entre sí: PostgreSQL cancelaba uno y la venta se perdía con un error 409. Todos toman ahora primero la mercancía, después el número y al final los diarios (R-15).
 - Quince variables de configuración, como el tamaño del pool de conexiones o la duración de la sesión, se leían sin validar. Un valor imposible detiene ahora el arranque y dice cuál es.
 - Declaraciones y formatos de la DGII:
   - 606, 607, 608, 609, 623 e IT-1 en la moneda de los libros, cada documento a su tasa;

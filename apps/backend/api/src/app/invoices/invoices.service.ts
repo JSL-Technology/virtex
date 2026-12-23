@@ -45,7 +45,7 @@ import {
 } from './gratuitous-transfer';
 import { fiscalReasonsOn, type FiscalReason } from '../localization/contracts/fiscal-reasons.contract';
 import { CustomersService } from '../customers/customers.service';
-import { InventoryService } from '../inventory/inventory.service';
+import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { Product, ProductKind } from '../inventory/entities/product.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
@@ -323,7 +323,7 @@ export class InvoicesService {
     private readonly orgSettings: OrgSettingsService,
     private readonly exchangeRates: ExchangeRates,
     private readonly customersService: CustomersService,
-    private readonly inventoryService: InventoryService,
+    private readonly goods: GoodsOfSaleService,
     private readonly dataSource: DataSource,
     private readonly eventEmitter: EventEmitter2,
     private readonly documentSequencesService: DocumentSequencesService,
@@ -627,6 +627,7 @@ export class InvoicesService {
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.INVOICES);
     }
 
+    if (invoice.type === InvoiceType.INVOICE) await this.holdGoods(invoice, manager);
     const { assignment, countryCode } = await this.assignFiscalNumber(invoice, requestedType, organizationId, manager);
 
     invoice.fiscalNumber = assignment.fiscalNumber;
@@ -1641,6 +1642,12 @@ export class InvoicesService {
 
   // ── Stock ──────────────────────────────────────────────────────────────────
 
+  /** The goods of a document held before its number and its entries: see `StockLedgerService.hold`. */
+  holdGoods(document: Pick<Invoice, 'organizationId' | 'lineItems'>, manager: EntityManager): Promise<void> {
+    const productIds = (document.lineItems ?? []).filter((line) => !line.isService).map((line) => line.productId);
+    return this.goods.hold(manager, document.organizationId, productIds);
+  }
+
   /**
    * The goods of an undone document back on the shelf of the branch that sold them: every stocked
    * line, whole. A cancellation's, and an annulment after the authority's rejection's
@@ -1649,7 +1656,7 @@ export class InvoicesService {
   async returnGoods(invoice: Invoice, sourceType: string, manager: EntityManager): Promise<void> {
     for (const line of invoice.lineItems ?? []) {
       if (!line.productId || line.isService) continue;
-      await this.inventoryService.increaseStock(line.productId, Number(line.quantity), manager, invoice.organizationId, {
+      await this.goods.increaseStock(line.productId, Number(line.quantity), manager, invoice.organizationId, {
         place: { branchId: invoice.branchId },
         type: 'SALE_RETURN',
         reference: invoice.fiscalNumber ?? invoice.invoiceNumber,
@@ -1670,7 +1677,7 @@ export class InvoicesService {
     sourceType: string,
     manager: EntityManager,
   ): Promise<{ unitCost: number }> {
-    return this.inventoryService.decreaseStock(productId, quantity, manager, document.organizationId, {
+    return this.goods.decreaseStock(productId, quantity, manager, document.organizationId, {
       place: { branchId: document.branchId },
       type: 'SALE_DISPATCH',
       reference: document.fiscalNumber ?? document.invoiceNumber,
@@ -1988,6 +1995,7 @@ export class InvoicesService {
       });
 
       const savedNote = await manager.save(creditNote);
+      if (restock) await this.holdGoods(savedNote, manager);
       const issuedNote = await this.issueWithin(savedNote, null, organizationId, manager);
 
       // Return the goods to stock, unless the credit is a price adjustment or the goods came back
@@ -1995,7 +2003,7 @@ export class InvoicesService {
       if (restock) {
         for (const selection of selections) {
           if (!selection.line.productId || selection.line.isService) continue;
-          await this.inventoryService.increaseStock(
+          await this.goods.increaseStock(
             selection.line.productId,
             selection.quantity,
             manager,
@@ -2271,6 +2279,7 @@ export class InvoicesService {
         throw new BadRequestError('invoices.cancellation_reason_code_not_applicable');
       }
 
+      await this.holdGoods(invoice, manager);
       const entries = await this.posting.postCancellation(invoice, today, manager);
       await this.returnGoods(invoice, 'invoice_cancellation', manager);
 
