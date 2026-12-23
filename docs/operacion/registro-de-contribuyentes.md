@@ -43,9 +43,9 @@ Mira cuántos desaparecen, cambian de estado y cambian de nombre, y los ejemplos
 |---|---|---|
 | «Rechazado», con una línea y una columna | El archivo está alterado, o la DGII cambió el formato | Descárgalo de nuevo. Si se repite, avisa a desarrollo: el lector tiene que conocer el formato nuevo |
 | «Ese archivo es más antiguo que el que está en vigor» | Es una descarga vieja | Para volver atrás usa «Volver a este», no un envío |
-| «No se pudo cargar» | La lectura falló varias veces por el sistema | Revisa los errores de la cola `taxpayer-registry` y envíalo de nuevo |
+| «No se pudo cargar» | La lectura falló varias veces por el sistema | Busca `taxpayer_registry_load_failed` en los registros de la API, que dice por qué, y envíalo de nuevo |
 | Sigue «Leyendo» más de 20 minutos | El proceso que lo leía murió | Se reanuda solo en menos de 10 minutos. Si no, comprueba Redis y que haya un proceso atendiendo colas |
-| Entró en uso un archivo malo | | «Volver a este» en el anterior, con el motivo. Se lee de nuevo desde su archivo original, y lo aprueba otra persona si cambia más de lo normal |
+| Entró en uso un archivo malo | Pasó los límites y nadie lo notó a tiempo | «Volver a este» en el anterior, con el motivo. Se lee de nuevo desde su archivo original, y lo aprueba otra persona si cambia más de lo normal |
 
 Si nada de eso basta, pasa el registro a **en observación**: al momento deja de responder y de detener envíos, y los números vuelven a validarse por su dígito.
 
