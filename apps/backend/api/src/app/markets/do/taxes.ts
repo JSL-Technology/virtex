@@ -146,7 +146,7 @@ const FOREIGN_REGIMES: MarketWithholding['regimes'] = [
     scope: 'ANY',
     foreignConcept: 'GENERAL',
     minimumBaseAmount: 1_000_000_000,
-    label: 'ISR retenido 30 % — pagos al exterior mayores de RD$1.000 millones (2026-2028)',
+    label: 'ISR retenido 30 % — pagos al exterior mayores de RD$1,000 millones (2026-2028)',
     legalBasis: 'Ley 30-26, arts. 15 y 20 (Código Tributario, art. 297, párrafo II)',
     effectiveFrom: '2026-07-01',
     effectiveTo: '2028-12-31',
@@ -539,6 +539,6 @@ export const taxes: MarketTaxes = {
   excise,
   coverage: {
     taxDetermination: implemented('ITBIS 18 % / 16 % / exento'),
-    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR desde 01-07-2026, Ley 30-26: 15 % en honorarios y en alquileres, 3 % en servicios técnicos); ITBIS 100 % en compras a acogidos al RST (Decreto 265-19); pagos del Estado: ITBIS 30 % (100 % en servicios de personas físicas), ISR 5 % a proveedores registrados (personas físicas y jurídicas) dispensado cuando la operación se ampara en un e-CF de cualquier tipo (Ley 32-23 art. 34, Decreto 587-24 art. 44, Consultas DGII 14-2024 y 23-2025), ISR 10 %/15 % a personas físicas no registradas; ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras; ISR a pagos al exterior por concepto: 27 %, 15 % regalías y servicios digitales desde 01-07-2026, 30 % sobre RD$1.000 millones (Ley 30-26), fletes, dividendos e intereses'),
+    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR desde 01-07-2026, Ley 30-26: 15 % en honorarios y en alquileres, 3 % en servicios técnicos); ITBIS 100 % en compras a acogidos al RST (Decreto 265-19); pagos del Estado: ITBIS 30 % (100 % en servicios de personas físicas), ISR 5 % a proveedores registrados (personas físicas y jurídicas) dispensado cuando la operación se ampara en un e-CF de cualquier tipo (Ley 32-23 art. 34, Decreto 587-24 art. 44, Consultas DGII 14-2024 y 23-2025), ISR 10 %/15 % a personas físicas no registradas; ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras; ISR a pagos al exterior por concepto: 27 %, 15 % regalías y servicios digitales desde 01-07-2026, 30 % sobre RD$1,000 millones (Ley 30-26), fletes, dividendos e intereses'),
   },
 };

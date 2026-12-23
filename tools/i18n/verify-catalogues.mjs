@@ -234,6 +234,24 @@ for (const [key, entry] of Object.entries(source)) {
 }
 
 // ---------------------------------------------------------------------------
+// 4b bis. No thousands written with a dot.
+// ---------------------------------------------------------------------------
+/**
+ * One Spanish text serves markets that separate thousands with a dot and markets, the Dominican
+ * Republic among them, where the dot is the decimal point: «RD$1.000 millones» reads there as one
+ * million. A figure that depends on the reader is a parameter, which each screen formats; one written
+ * into the text goes without a separator («2000»), or as its only market writes it («RD$1,000»).
+ * `1.234,56`, which shows a format, and `0.355`, which is a decimal, are not thousands.
+ */
+const DOTTED_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![.,]?\d)/;
+
+for (const [key, entry] of Object.entries(source)) {
+  if (entry.literal !== undefined || typeof entry.es !== 'string') continue;
+  const match = DOTTED_THOUSANDS.exec(entry.es);
+  if (match) fail('dotted thousands', `${key}: "${match[0]}" reads as a decimal where the dot is the decimal point — "${entry.es.slice(0, 60)}"`);
+}
+
+// ---------------------------------------------------------------------------
 // 4c. One variety of each language.
 // ---------------------------------------------------------------------------
 /**
