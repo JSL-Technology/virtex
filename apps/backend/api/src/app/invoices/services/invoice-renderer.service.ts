@@ -133,13 +133,11 @@ export class InvoiceRendererService implements OnModuleDestroy {
   /**
    * The printed document's own Handlebars environment, never the module's global instance.
    *
-   * The e-mail templates own the global one: `@nestjs-modules/mailer`'s HandlebarsAdapter registers
-   * their helpers there when the application starts (`t`, `money`, `date`, `brand`, …), and the
-   * mail partials are registered there too. This renderer used to register its own `t` on that
-   * same instance at the first print, replacing the e-mail one — which spreads `params=` and passes
-   * the recipient's locale — so from then until a restart every billing notice went out reading
-   * «El cobro de {{amount}} no se pudo completar» (audit 2026-12-21, H-01). Two template families,
-   * two environments: neither can see, or overwrite, the other's helpers.
+   * The e-mail templates have theirs (`MailRenderer`). When both used the global one, this renderer
+   * registered its own `t` at the first print and replaced the e-mail one, which spreads `params=`
+   * and passes the recipient's locale: from then until a restart every billing notice went out
+   * reading «El cobro de {{amount}} no se pudo completar» (audit 2026-12-21, H-01). Two template
+   * families, two environments: neither can see, or overwrite, the other's helpers.
    */
   private readonly handlebars = handlebars.create();
   private template?: HandlebarsTemplateDelegate;

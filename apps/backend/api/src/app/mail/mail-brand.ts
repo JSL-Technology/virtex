@@ -91,14 +91,13 @@ export type MailBrandKey = keyof typeof MAIL_BRAND;
  * header with the logo, footer— is written once and every message opts into it with
  * `{{#> shell}}`. A change to the button style is one edit, not ten.
  *
- * They are registered on the global Handlebars instance because that is the one
- * `@nestjs-modules/mailer`'s adapter compiles with; the adapter itself offers no hook for them.
+ * They go on the mail's own Handlebars instance (`MailRenderer`), never on the global one.
  */
-export function registerMailPartials(templatesDir: string): void {
+export function registerMailPartials(handlebars: typeof Handlebars, templatesDir: string): void {
   const dir = join(templatesDir, 'partials');
   for (const file of readdirSync(dir)) {
     if (!file.endsWith('.hbs')) continue;
-    Handlebars.registerPartial(
+    handlebars.registerPartial(
       file.replace(/\.hbs$/, ''),
       readFileSync(join(dir, file), 'utf8'),
     );

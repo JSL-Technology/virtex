@@ -99,16 +99,18 @@ lectores de cada ecosistema y el cliente de OSV:
 | Lockfile versionado que ninguna puerta lee | Falla |
 | Sin acceso al registro de npm o a OSV | Falla; nunca pasa sin consultar |
 
-Las aceptaciones están en `tools/supply-chain/accepted-advisories.json`. Al 2026-12-06 no hay
-ningún crítico. En npm quedan aceptados, hasta su revisión del 2027-03-01, tar 7 (alto, solo
-desarrollo), glob 7, 10 y 13 y minimatch 9 y 10 (moderados). En PyPI:
+Las aceptaciones están en `tools/supply-chain/accepted-advisories.json`. Al 2026-12-23 no hay
+ningún crítico. Quedan aceptados, porque ninguna versión compatible los corrige:
 
-- pillow 12.3.0, que viaja en la imagen del motor, tenía 43 avisos (5 críticos, 24 altos y 14
-  moderados). Se subió a 13.0.0, que no tiene ninguno.
-- Queda aceptado semver 3.1.0 (alto, revisión el 2027-03-01). bullmq exige `semver==3.1.0`
-  exacto, tanto en la 3.3.3 que usamos como en la 3.7.0, la última, así que pip no admite la 3.1.3
-  que lo corrige. bullmq solo compara la versión del servidor de Redis; nunca usa el código
-  vulnerable.
+| Paquete | Severidad | Dónde se instala | Por qué no estamos expuestos | Revisión |
+|---|---|---|---|---|
+| tar 7 (npm) | Alta | Desarrollo | No se extrae ningún archivo de origen ajeno | 2027-03-01 |
+| glob 10 y 13 (npm) | Moderada | Producción | Nadie pasa `ignore` ni `signal` | 2027-03-01 |
+| minimatch 9 y 10 (npm) | Moderada | Producción | Los patrones están escritos en este repositorio | 2027-03-01 |
+| cron-parser 4 (npm) | Moderada | Producción | Ninguna cola usa expresiones cron | 2027-03-01 |
+| semver 3.1.0 (PyPI) | Alta | Producción | bullmq solo compara la versión del servidor de Redis | 2027-03-01 |
+| lightgbm 4.7.0 (PyPI) | Alta | Producción | Cada pronóstico entrena su modelo en memoria; no se carga ninguno | 2027-03-01 |
+| pillow 13.0.0 (PyPI) | Moderada | Producción | El motor no abre imágenes | 2027-03-01 |
 
 El escritorio tiene además su propia regla, más estricta: Electron y lo que viaja en el instalador
 no admiten ningún aviso.

@@ -57,24 +57,12 @@
         "GHSA-3g3m-2fjr-6pw4"
       ],
       "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "GHSA-qxr8-q827-836c expands an ignore pattern without the brace limit a pattern has; GHSA-3g3m-2fjr-6pw4 lets a traversal go on after its AbortSignal fires. Each needs a caller that passes ignore or signal. Where a consumer runs here it passes neither, and its patterns are fixed in its own code or written in this repository's configuration; the two that pass ignore (js-beautify's command line and test-exclude's glob methods) never run here.",
-      "blockedBy": "glob 14.0.6 is the only fix for GHSA-qxr8-q827-836c (>=13.0.5 <14.0.6), and every consumer of the glob 13 copy declares ^13: @fastify/static, @nestjs-modules/mailer, jest 30, js-beautify, mjml-cli, cacache and @npmcli/package-json. GHSA-3g3m-2fjr-6pw4 is fixed in glob 13.0.7, which that copy has because the overrides of package.json raise the exact 13.0.6 that @nestjs-modules/mailer pins; no glob 10 release fixes it (it covers >=9.0.0 <13.0.7), and typeorm 0.3 and test-exclude 7 declare ^10. Forcing glob 14 by override would run typeorm 0.3 and jest 30 on a major neither is tested against.",
+      "reason": "GHSA-qxr8-q827-836c expands an ignore pattern without the brace limit a pattern has; GHSA-3g3m-2fjr-6pw4 lets a traversal go on after its AbortSignal fires. Each needs a caller that passes ignore or signal. Where a consumer runs here it passes neither, and its patterns are fixed in its own code or written in this repository's configuration; the one that passes ignore (test-exclude's glob methods) never runs here.",
+      "blockedBy": "glob 14.0.6 is the only fix for GHSA-qxr8-q827-836c, and every consumer declares a major below 14: ^13 (@fastify/static, jest 30, cacache, @npmcli/package-json) or ^10 (typeorm 0.3, test-exclude 7). GHSA-3g3m-2fjr-6pw4 is fixed in glob 13.0.7, which the glob 13 copy has; no glob 10 release fixes it (it covers >=9.0.0 <13.0.7). typeorm 1 drops the glob 10 copy; it is a major upgrade of the data layer, to be made on its own.",
       "consumers": {
         "@fastify/static": {
           "install": "runtime",
           "use": "Calls glob only when it is registered with wildcard: false, to list its root once. The API registers it in one place: SwaggerModule.setup in main.ts, in development and test only, which passes { root, prefix, decorateReply: false } and so keeps the default wildcard: true — a single catch-all route that sends files by path, no glob. (@nestjs/serve-static, which registered it with wildcard: false to publish the API's public/ directory, is gone with that directory: PLT-STO-04.)"
-        },
-        "@nestjs-modules/mailer": {
-          "install": "runtime",
-          "use": "Its Handlebars adapter globs <partials dir>/**/*.hbs, with no options, only when the mailer is configured with options.partials; mail.module.ts sets options: { strict: true } and registers its partials itself (mail-brand.ts). The API imports no other adapter."
-        },
-        "js-beautify": {
-          "install": "runtime",
-          "use": "Installed because mjml-core depends on it. Only its command-line entry point (js/src/cli.js) loads glob, with a fixed relative ignore list; nothing here runs that command, and the API never loads js-beautify at all: it reaches it only through mjml, which it never imports (see mjml-cli)."
-        },
-        "mjml-cli": {
-          "install": "runtime",
-          "use": "mjml's command line, installed because @nestjs-modules/mailer lists mjml as an optional dependency and npm installs optional dependencies. The API never imports mjml: it renders mail with the mailer's Handlebars adapter (mail.module.ts), and nothing runs the mjml command."
         },
         "typeorm": {
           "install": "runtime",
@@ -116,20 +104,12 @@
         "GHSA-c859-jr93-m5j4"
       ],
       "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "GHSA-g3hv-75wg-m249 is a denial of service: a crafted pattern makes minimatch expand an exponential number of globparts. GHSA-c859-jr93-m5j4 concerns minimatch.escape(), whose output can match more or less than the literal it escaped. No consumer here compiles a pattern an outsider supplies: every pattern is fixed in the consumer's own code or written in this repository's configuration. The only consumer that calls escape() is editorconfig, which only js-beautify's command line loads, and nothing here runs that command.",
-      "blockedBy": "The fixes are minimatch 11.0.1 (GHSA-g3hv-75wg-m249) and 11.0.8 (GHSA-c859-jr93-m5j4), and every consumer declares a major below 11: nx, @nx/devkit and @nx/jest pin 10.2.5 exactly; glob 13, app-builder-lib, editorconfig, mjml-cli, test-exclude, ignore-walk, @tufjs/models and @typescript-eslint/typescript-estree declare ^10 or ~10; glob 10 and @electron/universal declare ^9. Forcing 11 by override changes the module's exports under every one of them; electron-builder 27 (in alpha) is the first consumer here to move to minimatch 11.",
+      "reason": "GHSA-g3hv-75wg-m249 is a denial of service: a crafted pattern makes minimatch expand an exponential number of globparts. GHSA-c859-jr93-m5j4 concerns minimatch.escape(), whose output can match more or less than the literal it escaped. No consumer here compiles a pattern an outsider supplies: every pattern is fixed in the consumer's own code or written in this repository's configuration. None of them calls escape().",
+      "blockedBy": "The fixes are minimatch 11.0.1 (GHSA-g3hv-75wg-m249) and 11.0.8 (GHSA-c859-jr93-m5j4), and every consumer declares a major below 11: nx, @nx/devkit and @nx/jest pin 10.2.5 exactly; glob 13, app-builder-lib, test-exclude, ignore-walk and @tufjs/models declare ^10 or ~10; glob 10 and @electron/universal declare ^9. Forcing 11 by override changes the module's exports under every one of them; electron-builder 27 (in alpha) is the first consumer here to move to minimatch 11.",
       "consumers": {
         "glob": {
           "install": "runtime",
           "use": "glob compiles the patterns its callers pass, which the glob acceptance accounts for caller by caller: fixed in their code or written in this repository's configuration. glob never calls escape() itself; it only re-exports it, and no caller here uses it."
-        },
-        "editorconfig": {
-          "install": "runtime",
-          "use": "Reads .editorconfig files for js-beautify's command line, and is the only consumer that calls escape(), on the directory of each file it reads. Only that command line loads it (js/src/cli.js); nothing here runs it, and the API never loads js-beautify (see the glob acceptance)."
-        },
-        "mjml-cli": {
-          "install": "runtime",
-          "use": "mjml's command line; nothing here runs it, and the API never imports mjml (see the glob acceptance)."
         },
         "@electron/universal": {
           "install": "development",
@@ -151,10 +131,6 @@
           "install": "development",
           "use": "Matches the workspace globs of the root package.json, which this repository writes, when Nx infers jest targets."
         },
-        "@typescript-eslint/typescript-estree": {
-          "install": "development",
-          "use": "Matches the allowDefaultProject patterns of an ESLint configuration that enables projectService; no ESLint configuration here does, so it never compiles one."
-        },
         "test-exclude": {
           "install": "development",
           "use": "Compiles the include and exclude patterns of the coverage configuration in this repository, and its own defaults."
@@ -169,56 +145,6 @@
         }
       },
       "reviewBy": "2027-03-01"
-    },
-    {
-      "ecosystem": "PyPI",
-      "package": "semver",
-      "severity": "high",
-      "advisories": [
-        "GHSA-3qgw-g8j9-rcg4"
-      ],
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "A regular-expression denial of service in Version._LAST_NUMBER, which only bump_build() uses, through _increment_string(), also when next_version('build') calls it: a long build identifier without digits backtracks super-quadratically. Nothing here bumps a version. The engine does not import semver (apps/ai-engine/src), and its one consumer only parses and compares the version that the Redis server the engine is configured with reports; Version.parse() and compare() do not use that expression.",
-      "blockedBy": "semver 3.1.3 is the fix, and bullmq requires semver==3.1.0 exactly, both in 3.3.3, pinned here, and in 3.7.0, its latest release (2026-11-26), so pip refuses any other. Installing past that pin would mean installing without dependency resolution, against the set bullmq is tested with.",
-      "consumers": {
-        "bullmq": {
-          "install": "runtime",
-          "use": "bullmq/utils.py isRedisVersionLowerThan() calls semver.Version.parse(<redis_version from the INFO of the Redis server the engine is configured with>).compare(<a literal: '6.0.0', '6.0.6' or '7.0.8'>), to pick the commands that server supports (redis_connection.py, scripts.py, queue_events.py). It never bumps a version."
-        }
-      },
-      "reviewBy": "2027-03-01"
-    },
-    {
-      "ecosystem": "npm",
-      "package": "css-what",
-      "severity": "moderate",
-      "advisories": [
-        "GHSA-4x64-245j-54h4",
-        "GHSA-2xp8-p559-r942",
-        "GHSA-9j36-46c5-8qff"
-      ],
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "reason": "The advisories concern parsing and re-serialising CSS selectors an attacker writes: structural delimiters re-emitted unescaped, and call-stack exhaustion on deeply nested selectors. Every selector css-what parses here is written in this repository: the Angular build's critical-CSS inliner reads the application's own stylesheets at build time, and the mail stack that installs it at runtime never runs it (the API renders mail with Handlebars and never imports mjml).",
-      "blockedBy": "css-what 8.1.0 is the only fixed line and it is ESM-only (type: module, Node >= 20.19); css-select 5 (cheerio-select) declares ^6.1.0 and css-select 6 (beasties, svgo) ^7.0.0, and no release of beasties, cheerio or svgo admits css-what 8 yet. An override would hand a CommonJS require() an ES module in the build toolchain.",
-      "consumers": {
-        "css-select": {
-          "install": "runtime",
-          "use": "Two copies. css-select 6 under beasties (the Angular build, development) and svgo; css-select 5 under cheerio-select. Each compiles selectors its caller passes; see those callers."
-        },
-        "cheerio-select": {
-          "install": "runtime",
-          "use": "Installed through cheerio under mjml-core, which @nestjs-modules/mailer lists as an optional dependency. The API never imports mjml: it renders mail with the mailer's Handlebars adapter (mail.module.ts)."
-        },
-        "svgo": {
-          "install": "runtime",
-          "use": "Installed through htmlnano under mjml-core, as above; never loaded by the API."
-        },
-        "beasties": {
-          "install": "development",
-          "use": "The critical-CSS inliner of @angular/build. It parses the selectors of the application's own compiled stylesheets at build time."
-        }
-      },
-      "reviewBy": "2027-06-01"
     },
     {
       "ecosystem": "npm",
@@ -239,27 +165,19 @@
       "reviewBy": "2027-03-01"
     },
     {
-      "ecosystem": "npm",
-      "package": "plist",
+      "ecosystem": "PyPI",
+      "package": "semver",
       "severity": "high",
       "advisories": [
-        "GHSA-rwwr-mcmf-whxp"
+        "GHSA-3qgw-g8j9-rcg4"
       ],
-      "justification": "vulnerable_code_not_present",
-      "reason": "The advisory concerns parseBinary(), the binary property-list parser, whose unmemoized references a crafted file of under 200 bytes turns into exponential work. plist 3.1.0 does not have it: its lib/ holds parse.js, which reads XML through @xmldom/xmldom, and build.js. The database gives the range no lower bound, which is why it covers this version. plist also installs for development only: nothing npm ci --omit=dev installs depends on it, so it reaches neither the API nor the web clients nor the installer.",
-      "blockedBy": "plist 5.0.1 is the first fixed release. app-builder-lib pins plist 3.1.0 exactly in 26.18.0, its latest release, and @electron/osx-sign 1.3.3 and @electron/universal 2.0.3, which it pins, declare ^3. Forcing plist 5 or 6, ES modules, under the signing and notarisation of the macOS installer could only be tested on a Mac with the signing identity, and would remove no code we are exposed to.",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "A regular-expression denial of service in Version._LAST_NUMBER, which only bump_build() uses, through _increment_string(), also when next_version('build') calls it: a long build identifier without digits backtracks super-quadratically. Nothing here bumps a version. The engine does not import semver (apps/ai-engine/src), and its one consumer only parses and compares the version that the Redis server the engine is configured with reports; Version.parse() and compare() do not use that expression.",
+      "blockedBy": "semver 3.1.3 is the fix, and bullmq requires semver==3.1.0 exactly, both in 3.3.3, pinned here, and in 3.7.0, its latest release (2026-11-26), so pip refuses any other. Installing past that pin would mean installing without dependency resolution, against the set bullmq is tested with.",
       "consumers": {
-        "app-builder-lib": {
-          "install": "development",
-          "use": "electron-builder's packager. Reads and writes the Info.plist files, the entitlements and the component lists of the macOS packages this repository builds, and the version Apple's actool prints (out/util/plist.js, out/electron/electronMac.js, out/targets/pkg.js, out/util/macosIconComposer.js): XML written by Electron, by this build or by Apple's tools."
-        },
-        "@electron/osx-sign": {
-          "install": "development",
-          "use": "Signs the macOS app this repository builds: reads its entitlements (apps/desktop/build/entitlements.mac.plist), its Info.plist and the provisioning profile Apple's security tool decodes, and writes them back."
-        },
-        "@electron/universal": {
-          "install": "development",
-          "use": "Merges the Info.plist files of the x64 and arm64 builds of the same app, only for the universal target, which apps/desktop/electron-builder.config.cjs does not build."
+        "bullmq": {
+          "install": "runtime",
+          "use": "bullmq/utils.py isRedisVersionLowerThan() calls semver.Version.parse(<redis_version from the INFO of the Redis server the engine is configured with>).compare(<a literal: '6.0.0', '6.0.6' or '7.0.8'>), to pick the commands that server supports (redis_connection.py, scripts.py, queue_events.py). It never bumps a version."
         }
       },
       "reviewBy": "2027-03-01"
