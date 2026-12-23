@@ -98,19 +98,22 @@ describe('VendorBillDetailPage', () => {
   });
 
   // QA-01: an E41 typed as the supplier's was taken without question, with nothing behind it.
-  it('asks where a number of the company\'s own document came from, and records it only once confirmed', async () => {
+  it.each([
+    ['E410000000007', 'accounts_payable.self_issued_document_typed'],
+    ['B1100000007', 'accounts_payable.self_issued_document_on_paper'],
+  ])('asks where a number of the company\'s own document came from, and records it only once confirmed: %s', async (document, messageKey) => {
     show();
-    dialog.prompt.mockResolvedValue(' E410000000007 ');
+    dialog.prompt.mockResolvedValue(` ${document} `);
     dialog.confirm.mockResolvedValue(true);
     void fixture.componentInstance.recordSupplierDocument();
     await settle();
     const first = httpMock.expectOne(`${AP}/b1/supplier-fiscal-number`);
-    expect(first.request.body).toEqual({ supplierFiscalNumber: 'E410000000007' });
-    first.flush({ messageKey: 'accounts_payable.self_issued_document_typed' }, { status: 400, statusText: 'Bad Request' });
+    expect(first.request.body).toEqual({ supplierFiscalNumber: document });
+    first.flush({ messageKey }, { status: 400, statusText: 'Bad Request' });
     await settle();
-    expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ messageParams: { document: 'E410000000007' } }));
+    expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ messageParams: { document } }));
     const second = httpMock.expectOne(`${AP}/b1/supplier-fiscal-number`);
-    expect(second.request.body).toEqual({ supplierFiscalNumber: 'E410000000007', issuedElsewhere: true });
+    expect(second.request.body).toEqual({ supplierFiscalNumber: document, issuedElsewhere: true });
     expect(notifications.showHttpError).not.toHaveBeenCalled();
   });
 

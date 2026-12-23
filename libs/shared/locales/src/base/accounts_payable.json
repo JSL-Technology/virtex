@@ -2491,6 +2491,11 @@
     "en": "{{document}} is a {{type}} document, which your company issues, not the supplier. Choose “My company issues it” to number it, sign it and send it to {{authority}} from here. If you already issued it with another system, tick “Already issued in another system”.",
     "pt": "{{document}} é um comprovante {{type}}, que a sua empresa emite, não o fornecedor. Escolha «Minha empresa emite» para numerá-lo, assiná-lo e enviá-lo a {{authority}} daqui. Se já o emitiu com outro sistema, marque «Já emitido em outro sistema»."
   },
+  "accounts_payable.self_issued_document_on_paper": {
+    "es": "{{document}} es un comprobante en papel de tu empresa, y tu empresa ya emite comprobantes electrónicos: a esta compra le corresponde un {{electronic}}. Elige «Lo emite mi empresa» para emitirlo desde aquí. Si lo escribiste en papel durante una contingencia, regístrala antes en «Configuración › Comprobantes fiscales». Si lo emitiste con otro sistema, marca «Ya emitido en otro sistema».",
+    "en": "{{document}} is a paper document of your company, and your company already issues electronic documents: this purchase calls for a {{electronic}}. Choose “My company issues it” to issue it from here. If you wrote it on paper during a contingency, record that first in “Settings › Fiscal documents”. If you issued it with another system, tick “Already issued in another system”.",
+    "pt": "{{document}} é um comprovante em papel da sua empresa, e a sua empresa já emite documentos eletrônicos: a esta compra corresponde um {{electronic}}. Escolha «Minha empresa emite» para emiti-lo daqui. Se o escreveu em papel durante uma contingência, registre-a antes em «Configurações › Comprovantes fiscais». Se o emitiu com outro sistema, marque «Já emitido em outro sistema»."
+  },
   "accounts_payable.settlement_settled_exceeds_balance_balance_bill": {
     "es": "El pago de {{settled}} excede el saldo de {{balance}} de la factura {{id}}.",
     "en": "A settlement of {{settled}} exceeds the {{balance}} balance of bill {{id}}.",

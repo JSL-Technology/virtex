@@ -573,6 +573,25 @@ describe('VendorBillFormPage', () => {
       request.flush({ id: 'bill-1' });
     });
 
+    it('asks it too of a paper number, once the server says an electronic document was owed', () => {
+      flushPickers();
+      component.form.patchValue({ vendorId: 's1', supplierFiscalNumber: 'b1100000007' });
+      component.lines.at(0).patchValue({ product: 'Plomería', quantity: 1, unitPrice: 100, expenseAccountId: 'a1' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#issuedElsewhere')).toBeNull();
+      component.save();
+      const first = httpMock.expectOne(`${API}/accounts-payable`);
+      expect(first.request.body.issuedElsewhere).toBeUndefined();
+      first.flush({ messageKey: 'accounts_payable.self_issued_document_on_paper' }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#issuedElsewhere')).not.toBeNull();
+      component.form.patchValue({ issuedElsewhere: true });
+      component.save();
+      const second = httpMock.expectOne(`${API}/accounts-payable`);
+      expect(second.request.body).toMatchObject({ supplierFiscalNumber: 'b1100000007', issuedElsewhere: true });
+      second.flush({ id: 'bill-1' });
+    });
+
     it('is not asked in a market whose authority has no such document', () => {
       pack.set(testCountryPack({ purchases: { fiscalAttributes: [], selfIssuedDocuments: [] } }));
       fixture.detectChanges();

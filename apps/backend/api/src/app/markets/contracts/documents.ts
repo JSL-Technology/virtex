@@ -289,6 +289,8 @@ export type CancellationRoute =
 export interface MarketCancellationPolicy {
   electronic: CancellationRoute;
   traditional: CancellationRoute;
+  /** Both, said to a person of the market in its own words, for what the product states it covers. */
+  howItIsDone?: string;
 }
 
 /**

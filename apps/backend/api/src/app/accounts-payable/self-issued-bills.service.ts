@@ -16,7 +16,7 @@ import {
 import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
-import type { PaymentSettlementKind } from '../markets';
+import { electronicEquivalentOf, fiscalAuthorityOf, selfIssuedDocumentFor, type PaymentSettlementKind } from '../markets';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
 import { assertSelfIssuedBill, SelfIssuedBillFacts, SelfIssuedBillSupplier, withLineTax, withStatedTax } from './self-issued-bill.rules';
@@ -58,6 +58,20 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
     // Once drawn, the number is the document's own.
     const statedNumber = bill.fiscalSequence ? null : bill.supplierFiscalNumber;
     assertSelfIssuedBill(countryCode, { ...factsOf(bill), documentType: bill.selfIssuedDocumentType, statedNumber }, supplier);
+  }
+
+  /**
+   * A number of the company's own typed from paper — a Dominican B11, B13 or B17 — refused where its
+   * electronic document was owed: the authority would not recognise the purchase by it. A supplier's
+   * own number is none of these.
+   */
+  async assertPaperNumber(manager: EntityManager, request: SelfIssuedRequest & { document: string }): Promise<void> {
+    const { organizationId, countryCode, documentType, date, document } = request;
+    if (!selfIssuedDocumentFor(countryCode, electronicEquivalentOf(countryCode, documentType))) return;
+    const electronic = await this.documents.optionalIssuer()?.electronicOwedFor(manager, { organizationId, countryCode, documentType, date });
+    if (electronic) {
+      throw new BadRequestError('accounts_payable.self_issued_document_on_paper', { document, electronic, authority: fiscalAuthorityOf(countryCode) });
+    }
   }
 
   /**

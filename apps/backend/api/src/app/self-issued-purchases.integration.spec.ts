@@ -121,6 +121,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       new AuthorityConductService(ds),
       registry,
     );
+    contingencies = new FiscalContingencyService(ds);
     new SelfIssuedPurchaseDocumentsService(
       ds,
       registry,
@@ -128,9 +129,9 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       { assertReadyToSign: async () => undefined } as never,
       submissions,
       new FiscalRejectionService(ds, ranges),
+      contingencies,
     ).onModuleInit();
 
-    contingencies = new FiscalContingencyService(ds);
     replacements = new ContingencyReplacementsService(
       ds,
       ranges,
@@ -483,6 +484,39 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
     expect(await stored(bill.id)).toMatchObject({ status: VendorBillStatus.OPEN, supplierFiscalNumber: 'E410000000077', issuedElsewhere: true });
     // Issued already: nothing is sent for it.
     expect(await submissionsOf()).toBe(0);
+  });
+
+  it('a B11 typed by a company that already issues e-CF is refused, unless the paper was good that day or came from another system', async () => {
+    const on = (date: string, number: string) =>
+      ({
+        selfIssuedDocumentType: undefined,
+        supplierFiscalNumber: number,
+        date,
+        dueDate: date,
+        // Each of another amount: two alike would be asked about as a duplicate.
+        lines: [{ product: 'Reparación', quantity: 1, unitPrice: Number(number.slice(-4)), taxRate: 0.18, expenseAccountId: expense }],
+      }) as Partial<CreateVendorBillDto>;
+    // It has a range of E41 and has sent nothing yet: it is not an electronic issuer.
+    await register('E41');
+    await expect(draft(on(today, 'B1100000091'))).resolves.toMatchObject({ supplierFiscalNumber: 'B1100000091' });
+
+    const electronic = await draft({});
+    await submit(electronic.id);
+    const refused = { messageKey: 'accounts_payable.self_issued_document_on_paper', params: expect.objectContaining({ document: 'B1100000092', electronic: 'E41' }) };
+    await expect(draft(on(today, 'B1100000092'))).rejects.toMatchObject(refused);
+    // Entered now, but written before its first electronic document.
+    const threeDaysBefore = new Date(Date.parse(`${today}T00:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10);
+    await expect(draft(on(threeDaysBefore, 'B1100000093'))).resolves.toBeDefined();
+    await expect(draft({ ...on(today, 'B1100000092'), issuedElsewhere: true })).resolves.toMatchObject({ issuedElsewhere: true });
+
+    // Written on a day of a contingency it declared, though it is recorded once that is over.
+    const declared = await contingencies.declare(organizationId, null, {
+      scope: 'TOTAL' as never,
+      reason: 'Falla del sistema de facturación',
+      startedAt: new Date(Date.now() - 60_000),
+    });
+    await contingencies.end(organizationId, declared.id, null, {});
+    await expect(draft(on(today, 'B1100000094'))).resolves.toBeDefined();
   });
 
   describe('a purchase documented on paper during a contingency (R-03; Decreto 587-24, art. 41)', () => {

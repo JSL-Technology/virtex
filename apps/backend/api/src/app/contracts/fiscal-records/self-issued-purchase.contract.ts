@@ -190,6 +190,12 @@ export interface SelfIssuedRequest {
 /** What electronic invoicing does for a purchase's document. */
 export interface SelfIssuedPurchaseIssuer {
   /**
+   * Whether the company owed an electronic document for a purchase it backs with one of its own on
+   * paper (`documentType`: `B11`): the type it owed (`E41`), or null where the paper is good — the
+   * company was not issuing electronically on that date, or a contingency it declared covers it.
+   */
+  electronicOwedFor(manager: EntityManager, request: SelfIssuedRequest): Promise<string | null>;
+  /**
    * {@link issue}, undone: everything an issue checks — the market offers the type, the company can
    * sign and transmit, a range in force holds a number, the regime would build the document — with
    * no number drawn, nothing owed and nothing left written on the purchase. Asked when a purchase

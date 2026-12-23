@@ -53,10 +53,13 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 
 ### Corregido
 - Dos documentos con los mismos productos en distinto orden, o una venta a la vez que una factura, una nota de crédito o una devolución, se bloqueaban entre sí: PostgreSQL cancelaba uno y la venta se perdía con un error 409. Todos toman ahora primero la mercancía, después el número y al final los diarios (R-15).
+- Una compra con un comprobante propio en papel (B11, B13 o B17) se aceptaba aunque la empresa ya emitiera e-CF y no hubiera contingencia. Ahora se ofrece emitir el electrónico.
+- Decidir una tarea de un proceso mientras otra persona lo cancelaba podía bloquear a las dos.
 - Quince variables de configuración, como el tamaño del pool de conexiones o la duración de la sesión, se leían sin validar. Un valor imposible detiene ahora el arranque y dice cuál es.
 - Declaraciones y formatos de la DGII:
   - 606, 607, 608, 609, 623 e IT-1 en la moneda de los libros, cada documento a su tasa;
   - el IT-1 separa lo aceptado de lo pendiente y deja declarar lo que solo tiene el contribuyente;
+  - las casillas 29 y 31 del IT-1 suman también lo retenido este mes sobre facturas de meses anteriores, que había que sumar a mano;
   - los archivos se escriben como los escribe la herramienta oficial;
   - la dispensa de los formatos se decide antes de generar el archivo.
 - URL de recepción de e-CF con el prefijo de la API repetido.

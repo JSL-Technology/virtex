@@ -6,6 +6,9 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/locali
 import { fiscalAuthorityOf, knownMarket } from '../../markets';
 import type { MarketContingencyPolicy } from '../../markets/contracts/documents';
 import { companyCountryOf } from '../../organizations/contracts/company.contract';
+import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
+import { fiscalDate } from '../../shared/fiscal-clock';
+import { FiscalSubmission } from '../entities/fiscal-submission.entity';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A declaration's start may be stated a little ahead of the server's clock, never further. */
@@ -290,6 +293,27 @@ export class FiscalContingencyService {
       coveredUntil: until,
       termDays: policy.declaredMaxDays,
     };
+  }
+
+  /**
+   * The electronic type owed instead of a paper document dated `date` (`YYYY-MM-DD`), or null where
+   * the paper is good: before the company sent its first electronic document, or on a day of a
+   * contingency it declared, within its term. By dates and not by the hour, because a purchase is
+   * recorded days after its document was written, and only its date is known.
+   */
+  async electronicOwedOn(manager: EntityManager, organizationId: string, documentType: string, date: string): Promise<string | null> {
+    const policy = knownMarket(await companyCountryOf(manager, organizationId))?.documents.contingency ?? null;
+    const electronic = policy?.electronicEquivalent[documentType.toUpperCase()];
+    if (!policy || !electronic) return null;
+    const zone = await organizationTimeZoneOf(manager, organizationId);
+    const [first] = await manager.find(FiscalSubmission, { select: { id: true, createdAt: true }, where: { organizationId }, order: { createdAt: 'ASC' }, take: 1 });
+    if (!first || date < fiscalDate(zone, first.createdAt)) return null;
+    const declared = await manager.find(FiscalContingency, { where: { organizationId }, order: { startedAt: 'DESC' } });
+    const covered = declared.some(({ startedAt, endedAt }) => {
+      const lapses = new Date(startedAt.getTime() + policy.declaredMaxDays * DAY_MS);
+      return date >= fiscalDate(zone, startedAt) && date <= fiscalDate(zone, endedAt && endedAt < lapses ? endedAt : lapses);
+    });
+    return covered ? null : electronic;
   }
 
   private async paperVerdict(

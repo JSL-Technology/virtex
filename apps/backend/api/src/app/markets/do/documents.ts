@@ -140,7 +140,11 @@ export const documents: MarketDocuments = {
    * Serie B is annulled and reported in the authority's cancelled-documents return; an e-CF the
    * DGII received is reversed with a credit note (E34).
    */
-  cancellation: { electronic: CREDIT_NOTE_ONLY, traditional: REPORT_IN_RETURN },
+  cancellation: {
+    electronic: CREDIT_NOTE_ONLY,
+    traditional: REPORT_IN_RETURN,
+    howItIsDone: 'Un comprobante en papel se anula y va en el formato 608; un e-CF recibido por la DGII se revierte con una nota de crédito (E34); los números sin usar se anulan ante la DGII (ANECF)',
+  },
   adjustmentCodes: ADJUSTMENT_CODES,
   counterpartyVerdictCodes: COUNTERPARTY_VERDICT_CODES,
   debitNotes: true,

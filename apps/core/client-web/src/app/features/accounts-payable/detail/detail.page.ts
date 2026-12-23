@@ -36,6 +36,9 @@ import { VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 import { SelfIssuedDocumentComponent } from './self-issued-document.component';
 import { roundTyped } from '@virtex/shared/money';
 
+/** The number typed is of a document the company issues, electronic or on paper: only the person knows where it came from. */
+const OWN_DOCUMENT_REFUSALS: ReadonlySet<string> = new Set(['accounts_payable.self_issued_document_typed', 'accounts_payable.self_issued_document_on_paper']);
+
 /**
  * A supplier bill, in full.
  *
@@ -354,7 +357,7 @@ export class VendorBillDetailPage implements OnInit {
       },
       error: (error: unknown) => {
         // The number is of a document the company issues, not the supplier: ask where it came from.
-        if (!issuedElsewhere && serverKey(error) === 'accounts_payable.self_issued_document_typed') {
+        if (!issuedElsewhere && OWN_DOCUMENT_REFUSALS.has(serverKey(error))) {
           void this.confirmIssuedElsewhere(id, document);
           return;
         }

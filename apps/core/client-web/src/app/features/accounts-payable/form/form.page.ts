@@ -488,8 +488,10 @@ export class VendorBillFormPage implements OnInit {
   protected readonly typedOwnDocument = computed(() => {
     const value = this.typed();
     const number = value?.issuer === 'SUPPLIER' ? value.supplierFiscalNumber?.trim().toUpperCase() : '';
-    return !!number && this.selfIssuedDocuments().some((document) => number.startsWith(document.code.toUpperCase()));
+    return !!number && (number === this.ownPaperNumber() || this.selfIssuedDocuments().some((document) => number.startsWith(document.code.toUpperCase())));
   });
+  /** A number on paper the server says is the company's own: only it knows whether the paper was good that day. */
+  private readonly ownPaperNumber = signal<string | null>(null);
   /** The rates a line may state on the bill's date; with none, the bill's tax is typed as one figure. */
   protected readonly taxRates = computed(() => this.quotes.quote()?.taxRates ?? []);
   protected readonly rateProblems = computed(() =>
@@ -950,6 +952,7 @@ export class VendorBillFormPage implements OnInit {
           if (!bill) return;
           this.recordedAttributes.set({ ...(bill.fiscalAttributes ?? {}) });
           this.syncFiscalFields();
+          if (bill.issuedElsewhere) this.ownPaperNumber.set(bill.supplierFiscalNumber?.trim().toUpperCase() ?? null);
           this.form.patchValue({
             vendorId: bill.vendorId,
             issuer: bill.selfIssuedDocumentType ? 'COMPANY' : 'SUPPLIER',
@@ -1127,6 +1130,9 @@ export class VendorBillFormPage implements OnInit {
           this.isLoading.set(false);
           void this.confirmPossibleDuplicate(dto, error);
           return;
+        }
+        if (serverKey(error) === 'accounts_payable.self_issued_document_on_paper') {
+          this.ownPaperNumber.set(dto.supplierFiscalNumber?.trim().toUpperCase() ?? null);
         }
         // The server's own message, not a generic one. Every rejection this screen produced was
         // reported as "could not save the bill", which is why a DTO that could never validate went

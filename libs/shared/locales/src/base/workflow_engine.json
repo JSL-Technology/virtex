@@ -3057,7 +3057,7 @@
   "workflow_engine.not_your_task": {
     "es": "No tienes permiso para actuar sobre esta tarea.",
     "en": "You do not have permission to act on this task.",
-    "pt": "Não tens permissão para agir sobre esta tarefa."
+    "pt": "Você não tem permissão para agir sobre esta tarefa."
   },
   "workflow_engine.own_request": {
     "es": "Iniciaste este proceso, así que otra persona debe decidir este paso.",
@@ -3132,7 +3132,7 @@
   "workflow_engine.notify.task_title": {
     "es": "Tienes una tarea pendiente",
     "en": "You have a pending task",
-    "pt": "Tens uma tarefa pendente"
+    "pt": "Você tem uma tarefa pendente"
   },
   "workflow_engine.only_custom_events": {
     "es": "Por la API solo se pueden disparar eventos de integración «custom.*».",

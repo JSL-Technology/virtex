@@ -1077,6 +1077,7 @@
   "accounts_payable.self_issued_document_modifies_nothing": "A {{type}} document backs a purchase and modifies no other document. Leave the modified document empty.",
   "accounts_payable.self_issued_document_none_to_reissue": "This purchase has no document issued by the company that could be reissued.",
   "accounts_payable.self_issued_document_number_is_drawn": "The number of a {{type}} document is assigned when the purchase is posted. Leave the number empty.",
+  "accounts_payable.self_issued_document_on_paper": "{{document}} is a paper document of your company, and your company already issues electronic documents: this purchase calls for a {{electronic}}. Choose “My company issues it” to issue it from here. If you wrote it on paper during a contingency, record that first in “Settings › Fiscal documents”. If you issued it with another system, tick “Already issued in another system”.",
   "accounts_payable.self_issued_document_other_levies": "Document {{type}} declares only each line's tax: it takes no excise tax, other taxes or legal service charge.",
   "accounts_payable.self_issued_document_split_by_line": "Document {{type}} declares each line as a good or a service. Classify the lines instead of splitting the total by hand.",
   "accounts_payable.self_issued_document_supplier_abroad": "Document {{type}} is for suppliers in the country, and {{supplier}} is abroad. Use the document for payments abroad or correct the country on the supplier's record.",

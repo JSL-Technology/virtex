@@ -113,16 +113,23 @@ export function cancellationRouteFor(countryCode: string | null | undefined, doc
     : policy.traditional;
 }
 
+/** The electronic type that takes the place of a paper one where both exist (`B11` → `E41`); null where none does. */
+export function electronicEquivalentOf(countryCode: string | null | undefined, documentType: string | null | undefined): string | null {
+  return knownMarket(countryCode)?.documents.contingency?.electronicEquivalent[(documentType ?? '').trim().toUpperCase()] ?? null;
+}
+
 /**
  * Whether cancelling the market's fiscal documents is something the product can do there, for
- * coverage. The most demanding of the market's routes counts.
+ * coverage. The most demanding of the market's routes counts. `detail` is read by a person choosing
+ * the product: how it is done, in the market's own words, or nothing — never the name of a route.
  */
-export function cancellationCoverageFor(countryCode: string | null | undefined): { implemented: boolean; detail: string } {
+export function cancellationCoverageFor(countryCode: string | null | undefined): { implemented: boolean; detail?: string } {
   const policy = marketFor(countryCode).documents.cancellation;
-  if (!policy) return { implemented: true, detail: 'VOID' };
-  const routes = [policy.traditional, policy.electronic];
-  if (routes.some((route) => route.kind === 'AUTHORITY_EVENT')) return { implemented: false, detail: fiscalAuthorityOf(countryCode) };
-  return { implemented: true, detail: routes.map((route) => route.kind).join(' / ') };
+  if (!policy) return { implemented: true };
+  if ([policy.traditional, policy.electronic].some((route) => route.kind === 'AUTHORITY_EVENT')) {
+    return { implemented: false, detail: fiscalAuthorityOf(countryCode) };
+  }
+  return { implemented: true, detail: policy.howItIsDone };
 }
 
 /**
