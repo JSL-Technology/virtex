@@ -139,8 +139,8 @@ Tres causas son de construcción, no de diseño, y se corrigen una sola vez:
 | Causa | Qué se ve | Hallazgo |
 |---|---|---|
 | Las filas de un formulario se seguían por su posición y no por su línea | La fila enseña una línea y el documento guarda otra | [V-35](09-auditoria-visual.md#v-35-lo-que-se-veía-en-una-línea-no-era-lo-que-se-guardaba), **CORREGIDO** (H-09) |
-| `strictTemplates` está apagado: el compilador no revisa las plantillas | La palabra «true» en lugar de un error, y una moneda que no aparece nunca | [V-23](09-auditoria-visual.md#v-23-el-compilador-no-revisa-las-plantillas) |
-| Cada pantalla decide cómo tratar un fallo de la API | Un error se lee como «no hay datos», en 231 sitios posibles | [V-22](09-auditoria-visual.md#v-22-un-error-se-muestra-como-no-hay-datos-o-como-la-palabra-true) |
+| `strictTemplates` está apagado: el compilador no revisa las plantillas | La palabra «true» en lugar de un error, y una moneda que no aparece nunca | [V-23](09-auditoria-visual.md#v-23-el-compilador-no-revisa-las-plantillas), **CORREGIDO** |
+| Cada pantalla decide cómo tratar un fallo de la API | Un error se lee como «no hay datos», en 231 sitios posibles | [V-22](09-auditoria-visual.md#v-22-un-error-se-muestra-como-no-hay-datos-o-como-la-palabra-true), **CORREGIDO** |
 
 ## 3. Evaluación
 

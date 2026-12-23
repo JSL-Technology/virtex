@@ -196,6 +196,7 @@ arquitectura propuesta y el plan, en [09-auditoria-visual.md](09-auditoria-visua
 | [07-metodo-y-verificacion.md](07-metodo-y-verificacion.md) | Cómo se midió, qué se ejecutó, comprobaciones del repositorio y límites del método. |
 | [08-modulo-contabilidad.md](08-modulo-contabilidad.md) | El módulo de Contabilidad a fondo: vista por vista, flujos, C-01 a C-41, cuadre de los números, arquitectura de la información, construcción, competencia y plan. |
 | [09-auditoria-visual.md](09-auditoria-visual.md) | Lo que ve el usuario: la pregunta de las plantillas, V-01 a V-37, doce flujos de punta a punta, la arquitectura de la información propuesta, la competencia, los estándares y el plan. |
+| [10-registro-de-correcciones.md](10-registro-de-correcciones.md) | Cada corrección hecha después de la auditoría: la cita del hallazgo, la solución, su contraste con las reglas del encargo, el antes y el después, la evidencia y lo que no cubre. |
 | [evidencias/](evidencias/) | Documento pegado, mediciones en JSON, salidas de terminal, anexos, registro de búsquedas y fuentes primarias con SHA-256. |
 | [herramientas/](herramientas/README.md) | Los scripts que produjeron cada medición y captura, sin rutas de la máquina. |
 

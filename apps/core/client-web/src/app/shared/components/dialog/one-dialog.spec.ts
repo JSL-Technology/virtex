@@ -25,7 +25,7 @@ function sources(dir: string, extension: RegExp): { name: string; text: string }
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return sources(path, extension);
     if (!extension.test(entry.name) || entry.name.endsWith('.spec.ts')) return [];
-    const text = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '').replace(/(^|\s)\/\/.*$/gm, '');
+    const text = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, ' ').replace(/(^|\s)\/\/.*$/gm, ' ');
     return [{ name: relative(SRC, path).replace(/\\/g, '/'), text }];
   });
 }

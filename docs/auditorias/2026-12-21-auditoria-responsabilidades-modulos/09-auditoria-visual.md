@@ -966,6 +966,8 @@ dibuja.
 
 #### V-22. Un error se muestra como «no hay datos», o como la palabra «true»
 
+**Estado: CORREGIDO** en `aeeb2607` ([registro](10-registro-de-correcciones.md#v-22-un-error-se-muestra-como-no-hay-datos)).
+
 **Qué pasa.** Cuando falla una carga, cuatro listas de Compras escriben «true» en el lugar del mensaje: pasan un
 sí o un no donde el marco espera un texto (`features/purchasing/rfqs/rfqs.page.html:6` y otras tres).
 
@@ -987,6 +989,8 @@ La pantalla le pasa el error tal cual y el marco decide qué escribir.
 
 #### V-23. El compilador no revisa las plantillas
 
+**Estado: CORREGIDO** en `aeeb2607` ([registro](10-registro-de-correcciones.md#v-23-el-compilador-no-revisa-las-plantillas)).
+
 **Qué pasa.** `strictTemplates` está apagado (`apps/core/client-web/tsconfig.json:32`). Por eso «true» llegó a
 la pantalla sin que nadie lo viera. Otro caso: la barra de estado nunca muestra la moneda, porque lee un campo
 que se llama de otra forma (`layout/status-bar/status-bar.component.html:16`). Su prueba pasa porque el dato de
@@ -1001,6 +1005,8 @@ superset of full mode, and is accessed by setting the `strictTemplates` flag to 
 **Se acepta cuando.** CI compila el cliente con la opción encendida.
 
 #### V-32. El diálogo de emitir queda debajo del menú
+
+**Estado: CORREGIDO** en `aeeb2607` ([registro](10-registro-de-correcciones.md#v-32-y-v-24-el-diálogo-de-emitir-queda-debajo-del-menú-y-el-menú-de-usuarios-se-sale)).
 
 **Qué pasa.** Al emitir desde el detalle, el menú lateral tapa parte del diálogo: 96 de sus 1,036 px con la
 ventana a 1500 px, y 174 a 1280. El foco se queda detrás, y los 44 controles que hay bajo el fondo siguen
@@ -1023,6 +1029,8 @@ números de altura escritos sueltos.
 **Se acepta cuando.** No queda ningún diálogo propio, y el foco nunca sale del que está abierto.
 
 #### V-37. La verificación de seguridad no dice qué autorizas
+
+**Estado: CORREGIDO** en `aeeb2607` ([registro](10-registro-de-correcciones.md#v-37-la-verificación-de-seguridad-no-dice-qué-autorizas)).
 
 **Qué pasa.** Antes de lo delicado, el producto vuelve a pedir la contraseña. Es una buena defensa y hay que
 conservarla. Pero la ventana dice siempre «Acción protegida», en sus 26 usos: ver salarios, aprobar una nómina,
@@ -1108,8 +1116,8 @@ sale del recorrido del teclado.
 | <a id="v-14"></a>**V-14. La voz y los textos** | El producto habla de «tú» en 764 textos y de «usted» en 9, justo en momentos delicados: «¿Está seguro que desea eliminar permanentemente al usuario». Siete mensajes del acceso con otra cuenta siguen en inglés, y «DataSheets» también. La ficha rotula «e-NCF» un comprobante tradicional B02 **[PC]**; la lista, la caja y el PDF lo hacen bien. La factura que se contabiliza al momento responde «se envió a aprobación». El estado del motor de IA puede mostrarse como un código entre corchetes (`features/settings/system/ai/ai-settings.page.ts:13`) | Una guía de voz de una página: de «tú», y con el verbo de lo que ocurrió. El rótulo del comprobante depende de su serie. Y `verify:i18n` revisa también las claves que se componen al vuelo, que hoy no ve | [v14a](capturas/v14a-eliminar-usuario-habla-de-usted.png), [v14b](capturas/v14b-ncf-rotulado-como-e-ncf.png), [v05c](capturas/v05c-es-estado-de-operacion-no-un-ajuste.png) |
 | <a id="v-16"></a>**V-16. Márgenes, títulos y botones que cambian de una pantalla a otra** | El margen es de 24 px en 70 de las 88 pantallas y de 0 en siete. El título mide 24, 20 o 30 px. La acción principal está arriba a la derecha en 47, y en otros tres sitios en 17. Tres pantallas de Compras tienen el formulario de alta siempre abierto encima de la lista. Y la ficha de la factura de proveedor sale sin márgenes, porque seis de sus clases no existen en ninguna hoja de estilos | Todas las pantallas usan uno de los armazones comunes (lista, documento, bandeja o informe). CI falla si una plantilla usa una clase que nadie define | [v16a](capturas/v16a-seis-pantallas-tres-margenes.png), [v16b](capturas/v16b-alta-lista-y-documento-en-una-pantalla.png), [v16c](capturas/v16c-ficha-sin-margenes.png) |
 | <a id="v-17"></a>**V-17. El tablero de cada persona vive en el navegador** | La disposición se guarda en el equipo, sin distinguir persona ni empresa (`core/services/dashboard.ts:220`). Quien entra después en el mismo equipo la hereda, y al cambiar de equipo se pierde | En la cuenta de la persona, por empresa. Así lo hace Business Central: «The adjustments outlined in this article are applied universally across all your devices and browsers.» | Medido en vivo |
-| <a id="v-24"></a>**V-24. El menú de Usuarios se sale de la ventana** | Pierde 25 px por la derecha a 1500 px de ancho. Es un menú propio (`features/settings/user-management/user-management.page.ts:612`), no el común, que sí se recoloca | El menú común. Es el mismo caso que los diálogos hechos a mano ([V-32](#v-32-el-diálogo-de-emitir-queda-debajo-del-menú)) | [v06q](capturas/v06q-usuarios-solo-lectura-y-menu.png) |
-| <a id="v-36"></a>**V-36. Al llegar a 12 pestañas, la pantalla y la dirección se contradicen** | El producto avisa del límite, pero la dirección y el menú nombran ya la pantalla que no se abrió. Y «Cerrar todas» deja abiertas las que tienen cambios, sin decirlo (`core/tabs/tab-state.service.ts:397-428`) | La dirección vuelve a la pestaña activa. El aviso ofrece cerrar la más antigua sin cambios. Y «Cerrar todas» dice cuántas quedan abiertas y por qué | [v36a](capturas/v36a-limite-de-pestanas.png) |
+| <a id="v-24"></a>**V-24. El menú de Usuarios se sale de la ventana** **CORREGIDO** ([registro](10-registro-de-correcciones.md)) | Pierde 25 px por la derecha a 1500 px de ancho. Es un menú propio (`features/settings/user-management/user-management.page.ts:612`), no el común, que sí se recoloca | El menú común. Es el mismo caso que los diálogos hechos a mano ([V-32](#v-32-el-diálogo-de-emitir-queda-debajo-del-menú)) | [v06q](capturas/v06q-usuarios-solo-lectura-y-menu.png) |
+| <a id="v-36"></a>**V-36. Al llegar a 12 pestañas, la pantalla y la dirección se contradicen** **CORREGIDO** ([registro](10-registro-de-correcciones.md)) | El producto avisa del límite, pero la dirección y el menú nombran ya la pantalla que no se abrió. Y «Cerrar todas» deja abiertas las que tienen cambios, sin decirlo (`core/tabs/tab-state.service.ts:397-428`) | La dirección vuelve a la pestaña activa. El aviso ofrece cerrar la más antigua sin cambios. Y «Cerrar todas» dice cuántas quedan abiertas y por qué | [v36a](capturas/v36a-limite-de-pestanas.png) |
 
 ## 6. Los flujos de punta a punta
 
@@ -1333,7 +1341,7 @@ El orden responde a una pregunta: **¿qué engaña hoy a quien usa el producto?*
 se vea sea el menú. El tamaño es relativo entre los propios hallazgos (P, pequeño; M, mediano; G, grande), no
 una estimación de tiempo.
 
-**Ya corregido:** V-26 (`fb026cb4`) y V-35 (`25a32100`).
+**Ya corregido:** V-26 (`fb026cb4`) y V-35 (`25a32100`), y desde el 22 de diciembre los que recoge [10](10-registro-de-correcciones.md).
 
 ### Fase A. Que nada engañe ni deje pasar un error
 
@@ -1400,11 +1408,11 @@ Sin un control, cada defecto de esta lista vuelve. Cada uno empieza con la cifra
 | Toda dirección que envía el servidor existe en el cliente | V-34 | 3 de 101 |
 | Toda llamada del cliente existe en el servidor | V-18 | 1 de 769 |
 | Toda ruta del servidor tiene pantalla, o un motivo para no tenerla | V-29 | 190 de 939 |
-| `strictTemplates` | V-22, V-23 | 37 errores |
+| `strictTemplates` | V-22, V-23 | **0: en marcha** (37) |
 | Menú, pestaña y título usan la misma clave | V-09 | 20 de 88 |
 | axe en los dos temas, y ningún color de relleno usado como texto | V-15 | 71 reglas |
-| Ninguna altura de capa escrita a mano | V-32, V-24 | 32, en 19 archivos |
-| Cada uso de la verificación tiene su texto | V-37 | 26 sin texto |
+| Ninguna altura de capa escrita a mano | V-32, V-24 | **0: en marcha** (32, en 19 archivos) |
+| Cada uso de la verificación tiene su texto | V-37 | **0: en marcha** (26 sin texto) |
 | Las claves de traducción que se componen se comprueban contra su tipo | V-14 | 94 prefijos sin comprobar |
 | Toda clase de una plantilla existe en una hoja de estilos | V-16 | Por medir |
 | Las filas de un formulario siguen a su línea | V-35 | **0: ya está en marcha** |
