@@ -60,6 +60,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Configuración no se desplaza fuera de su marco al recorrerla con el teclado.
 - En la factura impresa, cada cabecera numérica cae sobre su columna.
 - La lista de facturas ya no tacha las notas de crédito vigentes.
+- En una factura sin validez fiscal, «Registrar cobro» sigue disponible, pero ya no es la acción destacada: antes hay que corregirla.
 - El país se lee por su nombre en ocho pantallas que mostraban su código («DO»).
 - Ninguna cifra de un texto separa los miles con punto, que en República Dominicana es el signo decimal: «RD$1.000 millones» se leía como un millón.
 - «Documentos recibidos» mostraba los 500 más recientes sin avisar de que había más, y las compras por registrar más antiguas no aparecían. Ahora se leen por páginas y el filtro lo aplica el servidor.
