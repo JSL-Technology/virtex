@@ -1,0 +1,69 @@
+import { BullModule } from '@nestjs/bullmq';
+import { Global, Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from '../auth/auth.module';
+import { IssuerStandingPort, TaxpayerChecks, TaxpayerRegistry } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
+import { CounterpartWatchService } from './counterpart-watch.service';
+import { TaxpayerCheck } from './entities/taxpayer-check.entity';
+import { TaxpayerRegistryActivity } from './entities/taxpayer-registry-activity.entity';
+import { TaxpayerRegistryCorrection } from './entities/taxpayer-registry-correction.entity';
+import { TaxpayerRegistryEntry } from './entities/taxpayer-registry-entry.entity';
+import { TaxpayerRegistryHistory } from './entities/taxpayer-registry-history.entity';
+import { TaxpayerRegistrySettings } from './entities/taxpayer-registry-settings.entity';
+import { TaxpayerRegistryVersion } from './entities/taxpayer-registry-version.entity';
+import { IssuerStandingService } from './issuer-standing.service';
+import { ListedNumbersService } from './listed-numbers.service';
+import { RegistryLoadingService, TAXPAYER_REGISTRY_QUEUE } from './registry-loading.service';
+import { RegistryOperationsService } from './registry-operations.service';
+import { RegistryStore } from './registry-store';
+import { RegistryUpkeepService } from './registry-upkeep.service';
+import { TaxpayerChecksService } from './taxpayer-checks.service';
+import { TaxpayerRegistriesController } from './taxpayer-registries.controller';
+import { TaxpayerRegistryProcessor } from './taxpayer-registry.processor';
+import { TaxpayerRegistryService } from './taxpayer-registry.service';
+import { IssuerStandingController, TaxpayersController } from './taxpayers.controller';
+
+/**
+ * The registry of taxpayers each market's authority publishes (ADR-0034): received, compared, put in
+ * force and asked, the same for every market. A market that publishes one declares how it is read
+ * (`markets/<cc>/identity.ts`, `taxpayerRegistry`) and nothing here changes.
+ *
+ * Global because what it offers are the three contracts of `contracts/taxpayer-registry`, which
+ * registration, sales, purchasing, payroll and electronic invoicing ask for by name without knowing
+ * who answers.
+ */
+@Global()
+@Module({
+  imports: [
+    // `RequireStepUp` applies a guard that needs the `JwtService` `AuthModule` exports.
+    AuthModule,
+    TypeOrmModule.forFeature([
+      TaxpayerRegistrySettings,
+      TaxpayerRegistryVersion,
+      TaxpayerRegistryActivity,
+      TaxpayerRegistryEntry,
+      TaxpayerRegistryHistory,
+      TaxpayerRegistryCorrection,
+      TaxpayerCheck,
+    ]),
+    BullModule.registerQueue({ name: TAXPAYER_REGISTRY_QUEUE }),
+  ],
+  controllers: [TaxpayerRegistriesController, TaxpayersController, IssuerStandingController],
+  providers: [
+    TaxpayerRegistryService,
+    TaxpayerChecksService,
+    IssuerStandingService,
+    { provide: TaxpayerRegistry, useExisting: TaxpayerRegistryService },
+    { provide: TaxpayerChecks, useExisting: TaxpayerChecksService },
+    { provide: IssuerStandingPort, useExisting: IssuerStandingService },
+    RegistryStore,
+    RegistryLoadingService,
+    RegistryOperationsService,
+    RegistryUpkeepService,
+    ListedNumbersService,
+    CounterpartWatchService,
+    TaxpayerRegistryProcessor,
+  ],
+  exports: [TaxpayerRegistry, TaxpayerChecks, IssuerStandingPort],
+})
+export class TaxpayerRegistryModule {}

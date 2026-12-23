@@ -136,6 +136,17 @@ export enum StepUpScope {
    * credential.
    */
   MANAGE_INTEGRATIONS = 'manage_integrations',
+  /**
+   * Deciding on the taxpayer registry: letting a held load through, bringing a version back, turning
+   * the registry on for the companies. It changes what every company of a market is told about whoever
+   * it trades with; single-use.
+   */
+  DECIDE_REFERENCE_DATA = 'decide_reference_data',
+  /**
+   * Answering for sending electronic documents while the authority lists the company as suspended, or
+   * worse. Whoever does it takes the consequence for the company; single-use.
+   */
+  OVERRIDE_ISSUER_STANDING = 'override_issuer_standing',
 }
 
 /**
@@ -170,6 +181,8 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.MANAGE_BANK_ACCOUNTS,
   StepUpScope.MANAGE_FISCAL_CREDENTIALS,
   StepUpScope.RECONCILE_FISCAL_DOCUMENT,
+  StepUpScope.DECIDE_REFERENCE_DATA,
+  StepUpScope.OVERRIDE_ISSUER_STANDING,
 ]);
 
 /**

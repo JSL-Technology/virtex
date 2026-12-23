@@ -36,3 +36,22 @@ export async function membersWithPermission(
     .filter(([, entry]) => hasPermission(entry.permissions, [permission]))
     .map(([id, entry]) => ({ id, language: entry.language }));
 }
+
+/**
+ * Active people who hold a right of the platform itself, optionally excluding one person.
+ *
+ * Only a role that belongs to no company grants one: a company's administrator can name their role
+ * anything and put anything in it, and none of that reaches the platform. The right is matched as it
+ * is written, never through a wildcard, which is how `PlatformPermissionsGuard` matches it.
+ */
+export async function platformOperatorsWith(dataSource: DataSource, permission: string, excludeUserId: string | null = null): Promise<Recipient[]> {
+  return dataSource.query(
+    `SELECT DISTINCT u.id, u.preferred_language AS language
+       FROM users u
+       JOIN user_roles ur ON ur.user_id = u.id
+       JOIN roles r ON r.id = ur.role_id AND r.organization_id IS NULL
+      WHERE u.status = 'ACTIVE' AND $1 = ANY (string_to_array(replace(r.permissions, ' ', ''), ','))
+        AND ($2::uuid IS NULL OR u.id <> $2::uuid)`,
+    [permission, excludeUserId],
+  );
+}

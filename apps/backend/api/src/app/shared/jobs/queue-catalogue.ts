@@ -20,6 +20,7 @@ export const QUEUE_NAMES = [
   'mail',
   'ai-reports',
   'inbound-mail',
+  'taxpayer-registry',
 ] as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[number];
@@ -40,6 +41,7 @@ export const NOT_SHOWN: Partial<Record<QueueName, string>> = {
   mail: 'Envía un mensaje ya compuesto: no es trabajo del inquilino sobre sus datos.',
   'ai-reports': 'Cada informe lleva su estado en ai_reports, visible en su pantalla y anunciado por aviso.',
   'inbound-mail': 'Cada mensaje lleva su estado en inbound_messages, visible (con reintento) en la bandeja de su lista.',
+  'taxpayer-registry': 'Carga el padrón que publica la autoridad: es trabajo de la plataforma, no de una empresa, y cada carga lleva su estado en su pantalla.',
 };
 
 /** Las colas que el panel muestra. */

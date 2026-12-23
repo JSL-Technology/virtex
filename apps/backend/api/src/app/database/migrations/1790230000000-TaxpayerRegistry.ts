@@ -86,6 +86,7 @@ export class TaxpayerRegistry1790230000000 implements MigrationInterface {
         "changed" integer,
         "status_changed" integer,
         "name_changed" integer,
+        "report" jsonb,
         "warnings" jsonb NOT NULL DEFAULT '[]'::jsonb,
         "rejection" jsonb,
         "compared_with_id" integer,
@@ -97,6 +98,7 @@ export class TaxpayerRegistry1790230000000 implements MigrationInterface {
         "review_reason" varchar(500),
         "activated_at" timestamptz,
         "superseded_at" timestamptz,
+        "told_at" timestamptz,
         "updated_at" timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT "PK_taxpayer_registry_versions" PRIMARY KEY ("id"),
         CONSTRAINT "FK_taxpayer_registry_versions_settings" FOREIGN KEY ("country_code") REFERENCES "taxpayer_registry_settings"("country_code"),
@@ -250,6 +252,10 @@ export class TaxpayerRegistry1790230000000 implements MigrationInterface {
         CONSTRAINT "CHK_taxpayer_checks_outcome" CHECK ("outcome" IN ('REGISTERED', 'NOT_LISTED', 'INVALID', 'UNAVAILABLE')),
         CONSTRAINT "CHK_taxpayer_checks_override" CHECK ("occasion" <> 'ISSUER_OVERRIDE' OR ("actor_user_id" IS NOT NULL AND length(btrim("reason")) >= 10))
       )`);
+    // A change is told once per record and version, however many times telling it is retried.
+    await q.query(`
+      CREATE UNIQUE INDEX "UQ_taxpayer_checks_change" ON "taxpayer_checks" ("organization_id", "subject_type", "subject_id", "version_id")
+        WHERE "occasion" = 'REGISTRY_CHANGED'`);
     await q.query(`CREATE INDEX "IDX_taxpayer_checks_subject" ON "taxpayer_checks" ("organization_id", "subject_type", "subject_id", "checked_at")`);
     const tenant = `NULLIF(current_setting('app.current_organization', true), '')::uuid`;
     await q.query(`ALTER TABLE "taxpayer_checks" ENABLE ROW LEVEL SECURITY`);
@@ -278,6 +284,18 @@ export class TaxpayerRegistry1790230000000 implements MigrationInterface {
       await q.query(`REVOKE ALL ON FUNCTION ${signature} FROM PUBLIC`);
     }
 
+    // Eight hundred thousand rows arrive at once, and until something counts them the planner goes on
+    // believing the table is empty: a search that takes half a millisecond takes two seconds. Only the
+    // owner of a table may do that, so this one function stays the owner's, and it does nothing else.
+    await q.query(`
+      CREATE FUNCTION taxpayer_registry_refresh_statistics() RETURNS void
+      LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+      BEGIN
+        ANALYZE public.taxpayer_registry_staging, public.taxpayer_registry_activities,
+                public.taxpayer_registry_entries, public.taxpayer_registry_history;
+      END $$`);
+    await q.query(`REVOKE ALL ON FUNCTION taxpayer_registry_refresh_statistics() FROM PUBLIC`);
+
     // ── The application's role ───────────────────────────────────────────────────────────────
     // The schema's default privileges give it write access to every new table; here it is taken back.
     await q.query(`
@@ -295,9 +313,16 @@ export class TaxpayerRegistry1790230000000 implements MigrationInterface {
           GRANT INSERT, DELETE ON "taxpayer_registry_staging" TO virtex_app;
           GRANT SELECT ("version_id") ON "taxpayer_registry_staging" TO virtex_app;
           GRANT SELECT, INSERT ON "taxpayer_checks" TO virtex_app;
+          GRANT EXECUTE ON FUNCTION taxpayer_registry_refresh_statistics() TO virtex_app;
           ${FUNCTIONS.map(([signature]) => `GRANT EXECUTE ON FUNCTION ${signature} TO virtex_app;`).join('\n          ')}
         END IF;
       END $$`);
+
+    // Releasing a load is a right of its own, so it can be held by other people than loading one.
+    await q.query(`
+      UPDATE roles SET permissions = concat_ws(',', nullif(permissions, ''), 'platform:reference_data:approve')
+       WHERE organization_id IS NULL AND name = 'Platform Operations'
+         AND NOT ('platform:reference_data:approve' = ANY (string_to_array(coalesce(permissions, ''), ',')))`);
 
     // Last: once handed over, a function is no longer the owner's to grant.
     for (const [signature] of FUNCTIONS) await giveFunctionTo(q, signature, 'virtex_registry_loader');
@@ -305,7 +330,11 @@ export class TaxpayerRegistry1790230000000 implements MigrationInterface {
   }
 
   public async down(q: QueryRunner): Promise<void> {
+    await q.query(`
+      UPDATE roles SET permissions = array_to_string(array_remove(string_to_array(permissions, ','), 'platform:reference_data:approve'), ',')
+       WHERE organization_id IS NULL AND name = 'Platform Operations'`);
     for (const [signature] of [...FUNCTIONS].reverse()) await q.query(`DROP FUNCTION IF EXISTS ${signature}`);
+    await q.query(`DROP FUNCTION IF EXISTS taxpayer_registry_refresh_statistics()`);
     // The role stays: dropping one that may hold grants elsewhere fails, and without its functions it can do nothing.
     await q.query(`DROP TABLE IF EXISTS "taxpayer_checks"`);
     await q.query(`DROP TABLE IF EXISTS "taxpayer_registry_staging"`);
@@ -493,6 +522,7 @@ const FUNCTIONS: ReadonlyArray<readonly [string, string]> = [
        n record;
        gone integer;
        concerns jsonb := '[]'::jsonb;
+       findings jsonb;
        base numeric;
      BEGIN
        SELECT * INTO v FROM public.taxpayer_registry_versions WHERE id = p_version;
@@ -505,6 +535,14 @@ const FUNCTIONS: ReadonlyArray<readonly [string, string]> = [
          RAISE EXCEPTION 'Version % is not being read.', p_version USING ERRCODE = 'VR002';
        END IF;
        SELECT * INTO rules FROM public.taxpayer_registry_settings WHERE country_code = v.country_code;
+       -- Whoever loosened the limits does not get past them with a file of their own: that would be
+       -- letting it through without a second person.
+       IF rules.updated_by = v.uploaded_by THEN
+         rules.max_removed_bp := least(rules.max_removed_bp, 10);
+         rules.max_status_changed_bp := least(rules.max_status_changed_bp, 100);
+         rules.max_name_changed_bp := least(rules.max_name_changed_bp, 100);
+         rules.max_added_bp := least(rules.max_added_bp, 200);
+       END IF;
        SELECT * INTO current_version FROM public.taxpayer_registry_versions
         WHERE country_code = v.country_code AND status = 'ACTIVE' FOR UPDATE;
 
@@ -575,8 +613,46 @@ const FUNCTIONS: ReadonlyArray<readonly [string, string]> = [
               count(*) FILTER (WHERE d.name_changed)::integer AS name_changed
          INTO n FROM pg_temp.registry_delta d;
 
+       SELECT jsonb_build_object(
+         'transitions', (
+           SELECT coalesce(jsonb_agg(jsonb_build_object('from', t.was, 'to', t.is_now, 'count', t.how_many) ORDER BY t.how_many DESC), '[]'::jsonb)
+             FROM (SELECT e.status AS was, i.status AS is_now, count(*) AS how_many
+                     FROM pg_temp.registry_delta d
+                     JOIN pg_temp.registry_incoming i ON i.tax_id = d.tax_id
+                     JOIN public.taxpayer_registry_entries e ON e.country_code = v.country_code AND e.tax_id = d.tax_id
+                    WHERE d.status_changed GROUP BY e.status, i.status) t),
+         -- Companies only: a person's number and name have no place in a log that is never purged.
+         'examples', jsonb_build_object(
+           'status_changed', (
+             SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) FROM (
+               SELECT i.tax_id AS "taxId", i.legal_name AS "name", e.status AS "from", i.status AS "to"
+                 FROM pg_temp.registry_delta d
+                 JOIN pg_temp.registry_incoming i ON i.tax_id = d.tax_id AND i.kind = 'COMPANY'
+                 JOIN public.taxpayer_registry_entries e ON e.country_code = v.country_code AND e.tax_id = d.tax_id
+                WHERE d.status_changed ORDER BY i.tax_id LIMIT 25) x),
+           'name_changed', (
+             SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) FROM (
+               SELECT i.tax_id AS "taxId", i.legal_name AS "name", e.legal_name AS "from", i.legal_name AS "to"
+                 FROM pg_temp.registry_delta d
+                 JOIN pg_temp.registry_incoming i ON i.tax_id = d.tax_id AND i.kind = 'COMPANY'
+                 JOIN public.taxpayer_registry_entries e ON e.country_code = v.country_code AND e.tax_id = d.tax_id
+                WHERE d.name_changed ORDER BY i.tax_id LIMIT 25) x),
+           'removed', (
+             SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) FROM (
+               SELECT e.tax_id AS "taxId", e.legal_name AS "name", e.status AS "from", NULL AS "to"
+                 FROM pg_temp.registry_gone g
+                 JOIN public.taxpayer_registry_entries e ON e.country_code = v.country_code AND e.tax_id = g.tax_id AND e.kind = 'COMPANY'
+                ORDER BY e.tax_id LIMIT 25) x),
+           'added', (
+             SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) FROM (
+               SELECT i.tax_id AS "taxId", i.legal_name AS "name", NULL AS "from", i.status AS "to"
+                 FROM pg_temp.registry_delta d
+                 JOIN pg_temp.registry_incoming i ON i.tax_id = d.tax_id AND i.kind = 'COMPANY'
+                WHERE d.is_new AND current_version.id IS NOT NULL ORDER BY i.tax_id LIMIT 25) x)))
+         INTO findings;
+
        UPDATE public.taxpayer_registry_versions x SET
-         content_sha256 = p_content_sha256, row_count = p_rows, compared_with_id = current_version.id,
+         report = findings, content_sha256 = p_content_sha256, row_count = p_rows, compared_with_id = current_version.id,
          company_count = f.companies, active_count = f.active, exception_count = f.exceptions,
          doubtful_count = f.doubtful, corrected_count = f.corrected,
          added = n.added, removed = gone, changed = n.changed, status_changed = n.status_changed, name_changed = n.name_changed,
@@ -655,6 +731,15 @@ const FUNCTIONS: ReadonlyArray<readonly [string, string]> = [
           SET status = 'DISCARDED', warnings = o.warnings || jsonb_build_object('code', 'overtaken', 'version', p_version), updated_at = now()
         WHERE o.country_code = v.country_code AND o.status = 'QUARANTINED' AND o.published_on <= v.published_on;
        RETURN 'ACTIVE';
+     END $$`,
+  ],
+  [
+    `taxpayer_registry_told(integer)`,
+    `CREATE FUNCTION taxpayer_registry_told(p_version integer) RETURNS void
+     ${HEADER} AS $$
+     BEGIN
+       -- Every company was told which of its records changed with this version.
+       UPDATE public.taxpayer_registry_versions SET told_at = now() WHERE id = p_version AND activated_at IS NOT NULL AND told_at IS NULL;
      END $$`,
   ],
   [

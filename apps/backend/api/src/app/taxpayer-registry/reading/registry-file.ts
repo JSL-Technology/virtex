@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { ZipArchiveError, ZipEntry, ZipFault, listZipEntries, openZipEntry } from '../../common/archives/zip-archive';
+import { MAX_UNPACKED_BYTES } from '../../common/uploads/content-detection';
 import {
   type MarketTaxpayerRegistry,
   type PublishedTaxpayer,
@@ -22,8 +23,6 @@ import {
  * which turns a person's cédula into some company's RNC without a word.
  */
 
-/** Past this the archive is not the registry of any market: the largest today unpacks to 117 MB. */
-export const MAX_UNPACKED_BYTES = 512 * 1024 * 1024;
 /** Longer than any line the format allows: what has no line break by then is not this file. */
 const MAX_LINE = 4096;
 

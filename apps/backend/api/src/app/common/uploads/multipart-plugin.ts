@@ -9,7 +9,7 @@ import { LARGEST_UPLOAD_BYTES, MAX_FILES_PER_REQUEST } from './upload-policy';
  *
  * Node's own default, which Fastify turns off (`requestTimeout: 0`). Without it a client that sends
  * one byte a minute keeps its socket, and the part of the upload it has sent, for ever. Five minutes
- * carries the largest upload (25 MB) at about 0.7 Mbit/s. It bounds receiving the request only; a
+ * carries the largest upload (40 MB) at about 1.1 Mbit/s. It bounds receiving the request only; a
  * request that takes long to answer is not affected.
  */
 export const REQUEST_RECEIVE_TIMEOUT_MS = 5 * 60_000;

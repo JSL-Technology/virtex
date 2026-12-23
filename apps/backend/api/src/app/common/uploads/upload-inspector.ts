@@ -126,7 +126,10 @@ export class UploadInspector {
     if (candidate.buffer.length === 0) return { refused: 'empty' };
     if (candidate.buffer.length > policy.maxBytes) return { refused: 'too_large' };
 
-    const detection = detectContent(candidate.buffer, name);
+    let detection = detectContent(candidate.buffer, name);
+    // An archive is refused everywhere but where what the purpose reads IS an archive, and its reader
+    // opens it entry by entry, counting what comes out (`common/archives`).
+    if ('refused' in detection && detection.refused === 'archive' && policy.accepts.includes('zip')) detection = { kind: 'zip' };
     if ('refused' in detection) return { refused: refusalFor(detection.refused) };
     if (!policy.accepts.includes(detection.kind)) return { refused: 'not_allowed' };
 

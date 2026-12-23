@@ -1,0 +1,223 @@
+{
+  "$note": "The registry of taxpayers an authority publishes (ADR-0034): what the server refuses, what each state is called, and the operators' screen. The authority's name is a parameter, never written here: a second market must read as naturally as the first.",
+  "taxpayer_registry.no_registry_for_country": {
+    "es": "No hay un registro de contribuyentes para {{country}}.",
+    "en": "There is no taxpayer registry for {{country}}.",
+    "pt": "Não há um cadastro de contribuintes para {{country}}."
+  },
+  "taxpayer_registry.not_found": {
+    "es": "Esa versión o corrección no existe.",
+    "en": "That version or correction does not exist.",
+    "pt": "Essa versão ou correção não existe."
+  },
+  "taxpayer_registry.not_listed": {
+    "es": "Ese número no aparece en el registro ni ha aparecido antes.",
+    "en": "That number is not in the registry and has not been before.",
+    "pt": "Esse número não consta no cadastro nem constou antes."
+  },
+  "taxpayer_registry.not_in_that_state": {
+    "es": "Eso ya cambió: actualiza la pantalla para ver cómo está ahora.",
+    "en": "That has already changed: refresh to see where it stands now.",
+    "pt": "Isso já mudou: atualize a tela para ver como está agora."
+  },
+  "taxpayer_registry.second_person_needed": {
+    "es": "Tiene que decidirlo otra persona: tú lo enviaste o lo propusiste.",
+    "en": "Somebody else has to decide it: you sent or proposed it.",
+    "pt": "Outra pessoa precisa decidir: você enviou ou propôs."
+  },
+  "taxpayer_registry.load_under_way": {
+    "es": "Ya hay una versión en proceso. Espera a que termine para enviar otra.",
+    "en": "A version is already being processed. Wait for it to finish before sending another.",
+    "pt": "Já há uma versão em processamento. Espere terminar para enviar outra."
+  },
+  "taxpayer_registry.file_already_received": {
+    "es": "Ese archivo ya se recibió.",
+    "en": "That file has already been received.",
+    "pt": "Esse arquivo já foi recebido."
+  },
+  "taxpayer_registry.older_than_in_force": {
+    "es": "Ese archivo es más antiguo que el que está en vigor. Para volver atrás, restaura una versión anterior.",
+    "en": "That file is older than the one in force. To go back, restore an earlier version.",
+    "pt": "Esse arquivo é mais antigo que o que está em vigor. Para voltar atrás, restaure uma versão anterior."
+  },
+  "taxpayer_registry.correction_already_open": {
+    "es": "Ya hay una corrección pendiente para ese contribuyente.",
+    "en": "There is already a pending correction for that taxpayer.",
+    "pt": "Já há uma correção pendente para esse contribuinte."
+  },
+  "taxpayer_registry.correction_changes_nothing": {
+    "es": "El nombre propuesto es el mismo que ya está.",
+    "en": "The proposed name is the one already there.",
+    "pt": "O nome proposto é o mesmo que já consta."
+  },
+  "taxpayer_registry.checks_not_yours": {
+    "es": "No tienes permiso para ver lo que se comprobó de ese registro.",
+    "en": "You are not allowed to see what was checked about that record.",
+    "pt": "Você não tem permissão para ver o que foi verificado desse registro."
+  },
+  "taxpayer_registry.issuer_not_stopped": {
+    "es": "El envío no está detenido: no hace falta autorizarlo.",
+    "en": "Sending is not stopped: there is nothing to authorize.",
+    "pt": "O envio não está parado: não é preciso autorizar."
+  },
+  "taxpayer_registry.published_on_needed": {
+    "es": "El archivo no dice de qué día es. Indica la fecha de publicación.",
+    "en": "The file does not say what day it is from. Enter its publication date.",
+    "pt": "O arquivo não diz de que dia é. Informe a data de publicação."
+  },
+  "taxpayer_registry.published_in_the_future": {
+    "es": "La fecha de publicación no puede ser posterior a hoy.",
+    "en": "The publication date cannot be later than today.",
+    "pt": "A data de publicação não pode ser posterior a hoje."
+  },
+  "taxpayer_registry.refusal.not_an_archive": {
+    "es": "El archivo no es un ZIP.",
+    "en": "The file is not a ZIP.",
+    "pt": "O arquivo não é um ZIP."
+  },
+  "taxpayer_registry.refusal.several_files": {
+    "es": "El ZIP trae más de un archivo; se espera solo el del registro.",
+    "en": "The ZIP holds more than one file; only the registry is expected.",
+    "pt": "O ZIP traz mais de um arquivo; espera-se só o do cadastro."
+  },
+  "taxpayer_registry.refusal.unpacks_too_large": {
+    "es": "El contenido del ZIP es demasiado grande para ser el registro.",
+    "en": "The contents of the ZIP are too large to be the registry.",
+    "pt": "O conteúdo do ZIP é grande demais para ser o cadastro."
+  },
+  "taxpayer_registry.refusal.corrupt_archive": {
+    "es": "El ZIP está dañado o incompleto. Descárgalo de nuevo.",
+    "en": "The ZIP is damaged or incomplete. Download it again.",
+    "pt": "O ZIP está danificado ou incompleto. Baixe-o novamente."
+  },
+  "taxpayer_registry.refusal.altered_file": {
+    "es": "El archivo guardado ya no es el que se recibió.",
+    "en": "The stored file is no longer the one received.",
+    "pt": "O arquivo guardado já não é o que foi recebido."
+  },
+  "taxpayer_registry.refusal.unknown_header": {
+    "es": "El encabezado no es el del registro que publica la autoridad. Puede haber cambiado de formato.",
+    "en": "The header is not that of the registry the authority publishes. Its format may have changed.",
+    "pt": "O cabeçalho não é o do cadastro que a autoridade publica. O formato pode ter mudado."
+  },
+  "taxpayer_registry.refusal.invalid_encoding": {
+    "es": "La línea {{line}} trae letras que no se pueden leer.",
+    "en": "Line {{line}} has letters that cannot be read.",
+    "pt": "A linha {{line}} traz letras que não podem ser lidas."
+  },
+  "taxpayer_registry.refusal.unquoted_field": {
+    "es": "En la línea {{line}}, el campo {{column}} no va entre comillas.",
+    "en": "On line {{line}}, field {{column}} is not quoted.",
+    "pt": "Na linha {{line}}, o campo {{column}} não está entre aspas."
+  },
+  "taxpayer_registry.refusal.unclosed_quote": {
+    "es": "En la línea {{line}} hay unas comillas sin cerrar.",
+    "en": "Line {{line}} has a quote that is never closed.",
+    "pt": "Na linha {{line}} há aspas sem fechar."
+  },
+  "taxpayer_registry.refusal.wrong_separator": {
+    "es": "En la línea {{line}}, el campo {{column}} no va seguido de una coma.",
+    "en": "On line {{line}}, field {{column}} is not followed by a comma.",
+    "pt": "Na linha {{line}}, o campo {{column}} não é seguido de vírgula."
+  },
+  "taxpayer_registry.refusal.wrong_column_count": {
+    "es": "La línea {{line}} trae {{column}} campos en vez de los esperados.",
+    "en": "Line {{line}} has {{column}} fields instead of those expected.",
+    "pt": "A linha {{line}} traz {{column}} campos em vez dos esperados."
+  },
+  "taxpayer_registry.refusal.cut_off": {
+    "es": "El archivo termina a la mitad de la línea {{line}}.",
+    "en": "The file ends halfway through line {{line}}.",
+    "pt": "O arquivo termina no meio da linha {{line}}."
+  },
+  "taxpayer_registry.refusal.empty_file": {
+    "es": "El archivo no trae contribuyentes.",
+    "en": "The file holds no taxpayers.",
+    "pt": "O arquivo não traz contribuintes."
+  },
+  "taxpayer_registry.refusal.invalid_number": {
+    "es": "El número de la línea {{line}} no tiene un largo válido.",
+    "en": "The number on line {{line}} does not have a valid length.",
+    "pt": "O número da linha {{line}} não tem um tamanho válido."
+  },
+  "taxpayer_registry.refusal.missing_name": {
+    "es": "La línea {{line}} no trae nombre.",
+    "en": "Line {{line}} has no name.",
+    "pt": "A linha {{line}} não traz nome."
+  },
+  "taxpayer_registry.refusal.value_too_long": {
+    "es": "En la línea {{line}}, el campo {{column}} es más largo de lo posible.",
+    "en": "On line {{line}}, field {{column}} is longer than it can be.",
+    "pt": "Na linha {{line}}, o campo {{column}} é mais longo do que o possível."
+  },
+  "taxpayer_registry.refusal.unknown_status": {
+    "es": "La línea {{line}} trae un estado que el producto no conoce.",
+    "en": "Line {{line}} has a state the product does not know.",
+    "pt": "A linha {{line}} traz uma situação que o produto não conhece."
+  },
+  "taxpayer_registry.refusal.unknown_regime": {
+    "es": "La línea {{line}} trae un régimen de pago que el producto no conoce.",
+    "en": "Line {{line}} has a payment regime the product does not know.",
+    "pt": "A linha {{line}} traz um regime de pagamento que o produto não conhece."
+  },
+  "taxpayer_registry.refusal.repeated_number": {
+    "es": "El número de la línea {{line}} ya había aparecido en el archivo.",
+    "en": "The number on line {{line}} had already appeared in the file.",
+    "pt": "O número da linha {{line}} já havia aparecido no arquivo."
+  },
+  "taxpayer_registry.refusal.older_than_current": {
+    "es": "Mientras se leía entró en vigor una versión más reciente.",
+    "en": "A more recent version took force while it was being read.",
+    "pt": "Enquanto era lido, uma versão mais recente entrou em vigor."
+  },
+  "taxpayer_registry.refusal.load_failed": {
+    "es": "La lectura falló varias veces por un problema del sistema. Envía el archivo de nuevo.",
+    "en": "Reading failed several times because of a system problem. Send the file again.",
+    "pt": "A leitura falhou várias vezes por um problema do sistema. Envie o arquivo novamente."
+  },
+  "taxpayer_registry.regime.do.normal": {
+    "es": "Régimen normal",
+    "en": "Ordinary regime",
+    "pt": "Regime normal"
+  },
+  "taxpayer_registry.regime.do.rst": {
+    "es": "Régimen simplificado (RST)",
+    "en": "Simplified regime (RST)",
+    "pt": "Regime simplificado (RST)"
+  },
+  "taxpayer_registry.status.active": {
+    "es": "Activo",
+    "en": "Active",
+    "pt": "Ativo"
+  },
+  "taxpayer_registry.status.suspended": {
+    "es": "Suspendido",
+    "en": "Suspended",
+    "pt": "Suspenso"
+  },
+  "taxpayer_registry.status.temporary_closure": {
+    "es": "Cese temporal",
+    "en": "Temporarily closed",
+    "pt": "Encerramento temporário"
+  },
+  "taxpayer_registry.status.deregistered": {
+    "es": "Dado de baja",
+    "en": "Deregistered",
+    "pt": "Baixado"
+  },
+  "taxpayer_registry.status.annulled": {
+    "es": "Anulado",
+    "en": "Annulled",
+    "pt": "Anulado"
+  },
+  "taxpayer_registry.status.rejected": {
+    "es": "Rechazado",
+    "en": "Rejected",
+    "pt": "Rejeitado"
+  },
+  "taxpayer_registry.status.not_listed": {
+    "es": "Ya no aparece",
+    "en": "No longer listed",
+    "pt": "Não consta mais"
+  }
+}

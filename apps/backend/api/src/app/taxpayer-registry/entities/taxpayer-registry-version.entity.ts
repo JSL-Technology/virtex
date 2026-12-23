@@ -1,5 +1,5 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import type { RegistryEncoding, RegistryRefusal } from '../../markets';
+import type { RegistryEncoding, RegistryRefusal, TaxpayerStatus } from '../../markets';
 import { TaxpayerRegistrySettings } from './taxpayer-registry-settings.entity';
 
 /**
@@ -30,6 +30,20 @@ export interface RegistryWarning {
   count?: number;
   limit?: number;
   version?: number;
+}
+
+/** One company of the report: what it was before the version, and what it is with it. */
+export interface RegistryChangeExample {
+  taxId: string;
+  name: string;
+  from: string | null;
+  to: string | null;
+}
+
+/** What a version changes, for whoever decides on it: how states move, and some companies of each kind. */
+export interface RegistryReport {
+  transitions: Array<{ from: TaxpayerStatus; to: TaxpayerStatus; count: number }>;
+  examples: Record<'status_changed' | 'name_changed' | 'removed' | 'added', RegistryChangeExample[]>;
 }
 
 /** Why a file was refused, and where. `load_failed` is the platform's own failure, never the file's. */
@@ -143,6 +157,9 @@ export class TaxpayerRegistryVersion {
   @Column({ name: 'name_changed', type: 'int', nullable: true })
   nameChanged: number | null;
 
+  @Column({ type: 'jsonb', nullable: true })
+  report: RegistryReport | null;
+
   @Column({ type: 'jsonb', default: [] })
   warnings: RegistryWarning[];
 
@@ -185,6 +202,10 @@ export class TaxpayerRegistryVersion {
 
   @Column({ name: 'superseded_at', type: 'timestamptz', nullable: true })
   supersededAt: Date | null;
+
+  /** When every company had been told which of its own records changed with it. */
+  @Column({ name: 'told_at', type: 'timestamptz', nullable: true })
+  toldAt: Date | null;
 
   @Column({ name: 'updated_at', type: 'timestamptz', default: () => 'now()' })
   updatedAt: Date;

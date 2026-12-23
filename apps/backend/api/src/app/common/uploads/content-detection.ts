@@ -41,6 +41,9 @@ export const CONTENT_KINDS = {
   xml: { mimeType: 'application/xml', extension: 'xml', label: 'XML' },
   ofx: { mimeType: 'application/x-ofx', extension: 'ofx', label: 'OFX' },
   pkcs12: { mimeType: 'application/x-pkcs12', extension: 'p12', label: 'P12 / PFX' },
+  // Never what `detectContent` answers: it calls a plain archive one, and refuses it. Only a purpose
+  // whose reader opens archives entry by entry takes it (`UploadInspector`).
+  zip: { mimeType: 'application/zip', extension: 'zip', label: 'ZIP' },
 } as const;
 
 export type ContentKind = keyof typeof CONTENT_KINDS;

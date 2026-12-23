@@ -12,6 +12,10 @@ import { TaxpayerRegistryVersion } from './taxpayer-registry-version.entity';
  */
 @Entity({ name: 'taxpayer_checks' })
 @Index('IDX_taxpayer_checks_subject', ['organizationId', 'subjectType', 'subjectId', 'checkedAt'])
+@Index('UQ_taxpayer_checks_change', ['organizationId', 'subjectType', 'subjectId', 'versionId'], {
+  unique: true,
+  where: `"occasion" = 'REGISTRY_CHANGED'`,
+})
 @Check('CHK_taxpayer_checks_subject', `"subject_type" IN ('ORGANIZATION', 'CUSTOMER', 'SUPPLIER', 'EMPLOYEE', 'SALES_DOCUMENT', 'PURCHASE_DOCUMENT')`)
 @Check('CHK_taxpayer_checks_occasion', `"occasion" IN ('RECORDED', 'ISSUED', 'REGISTRY_CHANGED', 'ISSUER_OVERRIDE')`)
 @Check('CHK_taxpayer_checks_outcome', `"outcome" IN ('REGISTERED', 'NOT_LISTED', 'INVALID', 'UNAVAILABLE')`)

@@ -1495,6 +1495,38 @@
       "year_to_date",
       "last_12_months"
     ],
+    "taxpayer_registry.refusal": [
+      "not_an_archive",
+      "several_files",
+      "unpacks_too_large",
+      "corrupt_archive",
+      "altered_file",
+      "unknown_header",
+      "invalid_encoding",
+      "unquoted_field",
+      "unclosed_quote",
+      "wrong_separator",
+      "wrong_column_count",
+      "cut_off",
+      "empty_file",
+      "invalid_number",
+      "missing_name",
+      "value_too_long",
+      "unknown_status",
+      "unknown_regime",
+      "repeated_number",
+      "older_than_current",
+      "load_failed"
+    ],
+    "taxpayer_registry.status": [
+      "ACTIVE",
+      "SUSPENDED",
+      "TEMPORARY_CLOSURE",
+      "DEREGISTERED",
+      "ANNULLED",
+      "REJECTED",
+      "NOT_LISTED"
+    ],
     "transition.line_count": [
       "one",
       "other"

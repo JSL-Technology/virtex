@@ -96,7 +96,8 @@ export abstract class IssuerStandingPort {
 
 // ── What was answered about a company's records ──────────────────────────────────────────────────
 
-export type TaxpayerSubjectType = 'ORGANIZATION' | 'CUSTOMER' | 'SUPPLIER' | 'EMPLOYEE' | 'SALES_DOCUMENT' | 'PURCHASE_DOCUMENT';
+export const TAXPAYER_SUBJECT_TYPES = ['ORGANIZATION', 'CUSTOMER', 'SUPPLIER', 'EMPLOYEE', 'SALES_DOCUMENT', 'PURCHASE_DOCUMENT'] as const;
+export type TaxpayerSubjectType = (typeof TAXPAYER_SUBJECT_TYPES)[number];
 export type TaxpayerCheckOccasion = 'RECORDED' | 'ISSUED' | 'REGISTRY_CHANGED' | 'ISSUER_OVERRIDE';
 
 export interface TaxpayerCheckRequest {
@@ -121,7 +122,6 @@ export abstract class TaxpayerChecks {
 
 /** A record of a company that carries a number of the registry. */
 export interface WatchedTaxpayer {
-  readonly subjectType: TaxpayerSubjectType;
   readonly subjectId: string;
   readonly name: string;
   readonly taxId: string;

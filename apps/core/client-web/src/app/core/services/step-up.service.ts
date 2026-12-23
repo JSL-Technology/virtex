@@ -40,6 +40,8 @@ export enum StepUpScope {
   MANAGE_FISCAL_CREDENTIALS = 'manage_fiscal_credentials',
   RECONCILE_FISCAL_DOCUMENT = 'reconcile_fiscal_document',
   MANAGE_INTEGRATIONS = 'manage_integrations',
+  DECIDE_REFERENCE_DATA = 'decide_reference_data',
+  OVERRIDE_ISSUER_STANDING = 'override_issuer_standing',
 }
 
 /**
@@ -69,6 +71,8 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.MANAGE_FISCAL_CREDENTIALS,
   StepUpScope.RECONCILE_FISCAL_DOCUMENT,
   StepUpScope.MANAGE_INTEGRATIONS,
+  StepUpScope.DECIDE_REFERENCE_DATA,
+  StepUpScope.OVERRIDE_ISSUER_STANDING,
 ]);
 
 /**

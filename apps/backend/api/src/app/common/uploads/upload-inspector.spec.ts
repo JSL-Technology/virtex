@@ -153,6 +153,13 @@ describe('UploadInspector', () => {
     });
   });
 
+  it('takes an archive only where the purpose reads one, and never a document that is one inside', async () => {
+    const registry = zipFile([{ name: 'registro.csv', data: 'QA' }]);
+    expect(await examine('taxpayerRegistry', 'registro.zip', registry)).toMatchObject({ file: { kind: 'zip', mimeType: 'application/zip', fileName: 'registro.zip' } });
+    expect(await examine('vendorBill', 'registro.zip', registry)).toEqual({ refused: 'not_allowed' });
+    expect(await examine('taxpayerRegistry', 'informe.docx', sampleDocx())).toEqual({ refused: 'not_allowed' });
+  });
+
   it('judges the same bytes by each purpose: an XML invoice is a bill, never a photo', async () => {
     expect(await examine('vendorBill', 'e-cf.xml', sampleXml())).toMatchObject({ file: { kind: 'xml', mimeType: 'application/xml' } });
     expect(await examine('productPhoto', 'e-cf.xml', sampleXml())).toEqual({ refused: 'not_allowed' });
@@ -169,12 +176,14 @@ describe('UPLOAD_POLICIES', () => {
   });
 
   it('keeps every raster image a purpose stores either rewritten or as evidence, never a page or a program', () => {
-    const neverAccepted = ['html', 'svg', 'exe', 'zip', 'js'];
+    const neverAccepted = ['html', 'svg', 'exe', 'js'];
     for (const purpose of UPLOAD_PURPOSES) {
       const { accepts, maxBytes, images } = UPLOAD_POLICIES[purpose];
       expect(accepts.length).toBeGreaterThan(0);
       for (const kind of accepts) expect(CONTENT_KINDS[kind]).toBeDefined();
       expect(accepts.some((kind) => neverAccepted.includes(kind))).toBe(false);
+      // An archive hides what it holds: only the registry's own reader opens one.
+      expect(accepts.includes('zip')).toBe(purpose === 'taxpayerRegistry');
       expect(maxBytes).toBeGreaterThan(0);
       expect(maxBytes).toBeLessThanOrEqual(LARGEST_UPLOAD_BYTES);
       if (images) {
@@ -182,6 +191,6 @@ describe('UPLOAD_POLICIES', () => {
         expect(accepts.some((kind) => RASTER_IMAGE_KINDS.includes(kind))).toBe(true);
       }
     }
-    expect(LARGEST_UPLOAD_BYTES).toBe(25 * 1024 * 1024);
+    expect(LARGEST_UPLOAD_BYTES).toBe(40 * 1024 * 1024);
   });
 });

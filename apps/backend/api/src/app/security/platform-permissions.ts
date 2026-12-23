@@ -62,6 +62,13 @@ export const PLATFORM_PERMISSIONS = {
    */
   REFERENCE_DATA_MANAGE: 'platform:reference_data:manage',
   /**
+   * Letting a load of reference data that changes too much take force, bringing back a previous one
+   * and deciding whether a registry answers the companies. Apart from the right to load it: whoever
+   * sends a file is not who lets it through, and the database holds to that whatever the role says
+   * (`taxpayer_registry_release`).
+   */
+  REFERENCE_DATA_APPROVE: 'platform:reference_data:approve',
+  /**
    * The shared exchange-rate table: refreshing it from the market-data provider (billed per
    * request) and backfilling it. A tenant records the rates its own authority mandates in its OWN
    * table (`tenant_exchange_rates`), which only it reads.

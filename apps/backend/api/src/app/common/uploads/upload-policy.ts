@@ -50,6 +50,8 @@ export const UPLOAD_PURPOSES = [
   'dataImport',
   /** The company's electronic-invoice signing certificate (PKCS#12). Encrypted at rest, never in storage. */
   'signingCertificate',
+  /** The registry of taxpayers a market's authority publishes, as it publishes it. Platform operators only. */
+  'taxpayerRegistry',
   'fiscalDocument',
 ] as const;
 
@@ -181,6 +183,10 @@ export const UPLOAD_POLICIES: { readonly [P in UploadPurpose]: UploadPolicy } = 
   // An e-CF or a commercial approval posted by a counterparty to the DGII receptor services: the
   // XML itself, never stored as a file (it is kept in the database as evidence).
   fiscalDocument: { maxBytes: 2 * MB, accepts: ['xml'] },
+  // The DGII's ZIP was 26.8 MB in December 2026 and grows some two megabytes a year. The only purpose
+  // that takes an archive: a platform operator sends it, `taxpayer-registry/reading` opens it, and
+  // nobody is ever served it back.
+  taxpayerRegistry: { maxBytes: 40 * MB, accepts: ['zip'], storagePrefix: 'taxpayer-registry' },
 };
 
 /** The most files one request may carry, whatever the route declares. */
