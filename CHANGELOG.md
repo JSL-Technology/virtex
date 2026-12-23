@@ -30,6 +30,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
   - API pública `/api/v1/public` (clientes, productos y facturas) con contrato OpenAPI; CI impide romperlo;
   - claves de API con permisos, caducidad, rotación y revocación;
   - webhooks firmados, con reintentos durante 72 horas, registro y reenvío.
+- `DB_SSL_CA` admite el certificado como texto, además de la ruta de su archivo, y el motor de IA comprueba con él al servidor de la base.
 - La versión que corre se ve en Configuración, en los ajustes de la caja y en la métrica `virtex_build_info`.
 - Publicar una versión exige etiqueta firmada, notas, y «CI required» en verde en `main` (`tools/ci/release-check.mjs`). Reglas para que nadie mueva ni borre una etiqueta de versión (`.github/rulesets/`).
 - CI ejecuta la versión anterior sobre el esquema nuevo (`npm run verify:previous-version`).
@@ -59,6 +60,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Una venta POS cuya respuesta se perdió ya no queda bloqueada ni se duplica al reintentarla (P-01).
 - Un asiento contable cuya respuesta se perdió tampoco queda bloqueado ni se duplica al reintentarlo (P-01).
 - Tarjeta «Autoridad fiscal»: nombra la autoridad (antes «—»), el historial se lee en palabras y con el formato de fecha de la empresa, y una venta de resultado desconocido muestra su motivo vigente.
+- **Seguridad**: detrás de un proxy, cualquiera podía elegir la dirección IP con la que se le veía enviando `X-Forwarded-For`. Con eso eludía el límite de intentos de inicio de sesión, el bloqueo por intentos y la detección de viaje imposible. `TRUST_PROXY=N` confiaba en N+1 saltos.
 - Las migraciones exigían un superusuario, así que no se podía instalar en ningún PostgreSQL gestionado (RDS, Cloud SQL, Azure). Basta ahora un propietario con `CREATEROLE`, sin `BYPASSRLS`, y también puede hacer y restaurar copias con `tools/db/backup.sh`.
 - Bajo carga, las ventas POS, las devoluciones y la emisión de facturas consultaban la contingencia por una segunda conexión del pool mientras tenían el turno bloqueado. Con tantas ventas simultáneas como conexiones, se bloqueaban 120 s y fallaban (P-02).
 - El mismo patrón se corrigió en la lectura de clientes (cotizaciones, facturas, notas de débito, retenciones) y en el conteo de movimientos del plan de cuentas.
