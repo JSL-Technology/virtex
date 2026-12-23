@@ -324,6 +324,7 @@ export class StepUpService {
 
   /** The path the user is on, for the server to return them to. */
   protected currentPath(): string {
-    return `${window.location.pathname}${window.location.search}`;
+    // With the settings section the person was in, which is a fragment (auditoría V-34).
+    return `${window.location.pathname}${window.location.search}${window.location.hash}`;
   }
 }

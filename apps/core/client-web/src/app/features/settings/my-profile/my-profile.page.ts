@@ -37,6 +37,7 @@ import {
   Check,
   Trash2,
 } from 'lucide-angular';
+import { Arrival } from '../../../core/navigation/arrival';
 import { AuthService } from '../../../core/services/auth';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -132,6 +133,7 @@ export class MyProfilePage implements OnInit {
   private viewContainerRef = inject(ViewContainerRef);
   private readonly locale = inject(LocaleStore);
   private readonly document = inject(DOCUMENT);
+  private readonly arrival = inject(Arrival);
 
   // Icons
   protected readonly UserIcon = UserIcon;
@@ -234,15 +236,11 @@ export class MyProfilePage implements OnInit {
    * Complete a pending email change when the user arrives from the confirmation link.
    *
    * The token travels in the URL fragment so it never reaches a server log, a CDN log or a
-   * `Referer` header. It is removed from the address bar immediately after being read, so a
-   * refresh or a shared URL cannot replay it.
+   * `Referer` header. It leaves the address as it is read, so a refresh cannot replay it.
    */
   private consumeEmailChangeToken(): void {
-    const fragment = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
-    const token = new URLSearchParams(fragment).get('email_change_token');
+    const { email_change_token: token } = this.arrival.take('email_change_token');
     if (!token) return;
-
-    history.replaceState(null, '', window.location.pathname + window.location.search);
 
     this.usersService.confirmEmailChange(token).subscribe({
       next: (res) => {
@@ -251,7 +249,7 @@ export class MyProfilePage implements OnInit {
         this.authService.logout();
       },
       error: (err) =>
-        this.notificationService.showHttpError(err, 'El enlace de confirmación ha expirado o no es válido. Solicita el cambio de nuevo.'),
+        this.notificationService.showHttpError(err, 'settings.my_profile.email_change_failed'),
     });
   }
 

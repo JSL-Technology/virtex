@@ -5,6 +5,8 @@ import { RouterLink } from '@angular/router';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { StockSourcePipe } from '../data/stock-source';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { NotificationService } from '../../../core/services/notification';
 import {
@@ -30,7 +32,7 @@ import { Warehouse, WarehousesService } from '../../masters/data/warehouses.serv
 @Component({
   selector: 'app-stock-reservations-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent],
+  imports: [RecordLinkDirective, StockSourcePipe, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent],
   templateUrl: './reservations.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -110,18 +112,6 @@ export class StockReservationsPage implements OnInit {
   changePageSize(size: number): void {
     this.limit.set(size);
     this.applyFilters();
-  }
-
-  /** The document holding the goods, where this product opens it; null for a type it has no screen for. */
-  protected documentLink(row: StockReservationRow): string | null {
-    switch (row.sourceType) {
-      case 'quote':
-        return `/quotes/${row.sourceId}/edit`;
-      case 'invoice':
-        return `/invoices/${row.sourceId}`;
-      default:
-        return null;
-    }
   }
 
   protected sourceTypeKey(type: string): string {

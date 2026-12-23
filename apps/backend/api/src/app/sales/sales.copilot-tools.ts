@@ -106,7 +106,7 @@ export class SalesCopilotTools implements OnModuleInit {
         },
         commit: async (ctx, input) => {
           const quote = await this.quotes.create(await this.toDto(ctx, input), ctx.organizationId, { id: ctx.user.id });
-          return { id: quote.id, entityType: 'quote', link: `/quotes/${quote.id}/edit`, label: quote.quoteNumber ?? '' };
+          return { id: quote.id, entityType: 'quote', label: quote.quoteNumber ?? '' };
         },
       },
     );

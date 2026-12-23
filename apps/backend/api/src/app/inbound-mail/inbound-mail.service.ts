@@ -348,7 +348,8 @@ export class InboundMailService {
       receivedAt: row.receivedAt,
       status: row.status,
       reason: row.reason,
-      records: row.records,
+      // What each one is and how it is called: a message read before a screen moved opens the screen of today.
+      records: row.records.map(({ type, id, label }) => ({ type, id, label })),
       review: row.review,
       attachments: row.attachments.map(({ id, fileName, mimeType, size }) => ({ id, fileName, mimeType, size })),
       skippedAttachments: row.skippedAttachments ?? [],

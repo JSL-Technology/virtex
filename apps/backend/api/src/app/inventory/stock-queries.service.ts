@@ -3,13 +3,15 @@ import { DataSource } from 'typeorm';
 import { StockMovementsQueryDto, StockOnHandQueryDto, StockReservationsQueryDto } from './dto/stock-query.dto';
 import { likeTerm } from '../common/database/search-term';
 import { roundAmount } from '../common/money';
+import { LOW_STOCK_SQL, OUT_OF_STOCK_SQL } from '../shared/database/stock-level';
 
 export interface StockOnHandRow {
   productId: string;
   sku: string | null;
   name: string;
-  warehouseId: string;
-  warehouseName: string;
+  /** Null for a product that runs short and was never received anywhere. */
+  warehouseId: string | null;
+  warehouseName: string | null;
   quantityOnHand: number;
   /** Set aside for documents that will take it later (INV-07). */
   quantityReserved: number;
@@ -87,7 +89,7 @@ export class StockQueriesService {
   async onHand(organizationId: string, query: StockOnHandQueryDto) {
     const { limit, offset, page: current } = page(query);
     const params: unknown[] = [organizationId];
-    const where = [`l."organization_id" = $1`];
+    const where = [`p."organization_id" = $1`];
     if (query.warehouseId) {
       params.push(query.warehouseId);
       where.push(`l."warehouse_id" = $${params.length}`);
@@ -102,17 +104,20 @@ export class StockQueriesService {
       where.push(`(p."name" ILIKE $${params.length} OR p."sku" ILIKE $${params.length})`);
     }
     // A row with nothing held but goods promised is a shortfall, and is shown.
-    if (!query.includeZero) where.push(`(l."quantity_on_hand" <> 0 OR l."quantity_reserved" <> 0)`);
+    if (query.level) where.push(query.level === 'out' ? OUT_OF_STOCK_SQL('p') : LOW_STOCK_SQL('p'));
+    else if (!query.includeZero) where.push(`(l."quantity_on_hand" <> 0 OR l."quantity_reserved" <> 0)`);
 
+    // What runs short is a product, wherever it was held: one never received has no level to join.
+    const join = query.level ? 'LEFT JOIN' : 'JOIN';
     const from = `
-      FROM "stock_levels" l
-      JOIN "products" p ON p."id" = l."product_id"
-      JOIN "warehouses" w ON w."id" = l."warehouse_id"
+      FROM "products" p
+      ${join} "stock_levels" l ON l."product_id" = p."id" AND l."organization_id" = p."organization_id"
+      ${join} "warehouses" w ON w."id" = l."warehouse_id"
      WHERE ${where.join(' AND ')}`;
 
     const [rows, [totals]] = await Promise.all([
       this.dataSource.query(
-        `SELECT l."product_id" AS "productId", p."sku", p."name", l."warehouse_id" AS "warehouseId",
+        `SELECT p."id" AS "productId", p."sku", p."name", l."warehouse_id" AS "warehouseId",
                 w."name" AS "warehouseName", l."quantity_on_hand" AS "quantityOnHand",
                 l."quantity_reserved" AS "quantityReserved",
                 p."reorder_level" AS "reorderLevel", p."cost" AS "unitCost"
@@ -122,20 +127,20 @@ export class StockQueriesService {
         params,
       ),
       this.dataSource.query(
-        `SELECT COUNT(*)::int AS "count", COALESCE(SUM(l."quantity_on_hand" * p."cost"), 0) AS "value" ${from}`,
+        `SELECT COUNT(*)::int AS "count", COUNT(DISTINCT p."id")::int AS "products", COALESCE(SUM(l."quantity_on_hand" * p."cost"), 0) AS "value" ${from}`,
         params,
       ),
     ]);
 
     const items: StockOnHandRow[] = rows.map((row: Record<string, unknown>) => {
-      const quantity = Number(row['quantityOnHand']);
+      const quantity = Number(row['quantityOnHand'] ?? 0);
       const unitCost = Number(row['unitCost']);
       return {
         productId: row['productId'] as string,
         sku: (row['sku'] as string | null) ?? null,
         name: row['name'] as string,
-        warehouseId: row['warehouseId'] as string,
-        warehouseName: row['warehouseName'] as string,
+        warehouseId: (row['warehouseId'] as string | null) ?? null,
+        warehouseName: (row['warehouseName'] as string | null) ?? null,
         quantityOnHand: quantity,
         quantityReserved: Number(row['quantityReserved'] ?? 0),
         // Never below zero: a count or an annulment that leaves fewer than reserved means nothing
@@ -154,6 +159,8 @@ export class StockQueriesService {
       page: current,
       limit,
       pages: Math.max(1, Math.ceil(total / limit)),
+      /** How many different products those rows are about. */
+      products: Number(totals?.products ?? 0),
       totalValue: roundAmount(Number(totals?.value ?? 0)),
     };
   }

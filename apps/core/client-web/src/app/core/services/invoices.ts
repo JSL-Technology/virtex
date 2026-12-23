@@ -1,4 +1,4 @@
-import type { Consent, LocalizedName } from '@virtex/shared/types';
+import type { Consent, LocalizedName, TransitionPreview } from '@virtex/shared/types';
 import type { FiscalFieldSpec } from './country.service';
 import type { DocumentLot } from '../../features/inventory/data/stock.service';
 import { inject, Injectable } from '@angular/core';
@@ -7,7 +7,6 @@ import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
-import { TransitionPreview } from '../../shared/components/transition-preview/transition-preview.model';
 
 export type TaxTreatment = 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
 

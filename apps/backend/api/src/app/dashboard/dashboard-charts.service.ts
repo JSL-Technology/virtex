@@ -20,7 +20,8 @@ import type {
 import { currentLanguage } from '../i18n/request-locale';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { AGING_BUCKETS } from '../shared/statements/aging-report';
-import { HeadlineFiguresService, LOW_STOCK_SQL } from './headline-figures.service';
+import { HeadlineFiguresService } from './headline-figures.service';
+import { LOW_STOCK_SQL } from '../shared/database/stock-level';
 
 /**
  * The dashboard's charts, from the tenant's own ledger and documents.

@@ -3,7 +3,7 @@ import { ApprovalSource, ApprovalViewer, PendingDecision } from '../contracts/ap
 import { ApprovalSourceRegistry } from '../contracts/approvals/approval-source.registry';
 import { PERMISSIONS } from '../shared/permissions';
 import { WorkflowTasksService } from './workflow-tasks.service';
-import { taskLink } from './workflow-notifier.service';
+import { taskNotice } from './workflow-notifier.service';
 
 /**
  * Business Workflow approvals, offered in the one approvals centre beside purchasing and accounting.
@@ -47,7 +47,7 @@ export class WorkflowEngineApprovalSource implements ApprovalSource, OnModuleIni
           amount: amount ? Number(amount.value) : null,
           currencyCode: currency ? String(currency.value) : null,
           requestedAt: task.createdAt.toISOString(),
-          route: taskLink(task.id),
+          destination: taskNotice(task.id),
           step: null,
           canDecide: true,
           blockedReasonKey: null,

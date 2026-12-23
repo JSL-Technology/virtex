@@ -5,6 +5,7 @@ import { NotificationService } from '../../core/services/notification';
 import { InboundMailInboxComponent } from './inbound-mail-inbox.component';
 import { InboundMailService, InboundMessage } from './inbound-mail.service';
 import { agreedTo, answered } from '../../../testing/consequences';
+import { anyoneWhoCan } from '../../../testing/screen-access';
 
 const message = (overrides: Partial<InboundMessage> = {}): InboundMessage => ({
   id: 'm1',
@@ -26,7 +27,7 @@ describe('InboundMailInboxComponent', () => {
 
   function render(messages: InboundMessage[]) {
     const api = { messages: jest.fn((..._: unknown[]) => of(messages)), dismiss: jest.fn(() => of({ id: 'm1', status: 'DISMISSED' })), restore: jest.fn(() => of({ id: 'm1', status: 'PROCESSED' })), retry: jest.fn(() => of({})) };
-    TestBed.configureTestingModule({ imports: [InboundMailInboxComponent], providers: [provideRouter([]), { provide: InboundMailService, useValue: api }, { provide: NotificationService, useValue: notifications }] });
+    TestBed.configureTestingModule({ imports: [InboundMailInboxComponent], providers: [anyoneWhoCan(), provideRouter([]), { provide: InboundMailService, useValue: api }, { provide: NotificationService, useValue: notifications }] });
     const fixture = TestBed.createComponent(InboundMailInboxComponent);
     fixture.componentRef.setInput('purpose', 'BILLS');
     fixture.detectChanges();
@@ -41,7 +42,7 @@ describe('InboundMailInboxComponent', () => {
   });
 
   it('links the drafts it made, and lets a message be archived and brought back', async () => {
-    const { fixture, api } = render([message({ status: 'PROCESSED', review: null, records: [{ type: 'vendor_bill', id: 'b1', label: 'B01', link: '/accounts-payable/b1' }] })]);
+    const { fixture, api } = render([message({ status: 'PROCESSED', review: null, records: [{ type: 'vendor_bill', id: 'b1', label: 'B01' }] })]);
     expect(fixture.nativeElement.querySelector('.mail-inbox__record').getAttribute('href')).toBe('/accounts-payable/b1');
     api.messages.mockReturnValue(of([]));
     await fixture.componentInstance.dismiss(fixture.componentInstance.messages()[0]);

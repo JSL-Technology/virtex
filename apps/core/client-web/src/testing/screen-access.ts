@@ -12,3 +12,6 @@ export function provideScreen(options: { held: string[]; editPermission?: string
     { provide: ActivatedRoute, useValue: { snapshot: { data } } },
   ];
 }
+
+/** Somebody who may open every screen: for a spec about where a link leads, not about who is offered it. */
+export const anyoneWhoCan = (): Provider => ({ provide: AuthService, useValue: authServiceMock({ user: { id: 'u1' }, permissions: ['*'] }) });

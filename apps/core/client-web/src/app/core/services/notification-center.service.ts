@@ -1,23 +1,15 @@
 import { Injectable, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
+import type { NoticeView } from '@virtex/shared/types';
 import { EMPTY } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { Destinations } from '../navigation/destinations.service';
 import { WebSocketService } from './websocket.service';
 import { PushNotificationService } from './push-notification.service';
 import { environment } from '../../../environments/environment';
 
-export interface Notification {
-  id: string;
-  title: string;
-  body: string;
-  read: boolean;
-  createdAt: string;
-  /** Where the notice leads: an app path (`/approvals`) or a fragment (`#settings/users`). */
-  link?: string | null;
-  /** The company it is about; null for a notice about the person themselves. */
-  organizationId?: string | null;
-}
+/** A notice as the server sends it: what it says and what it is about. */
+export type Notification = NoticeView;
 
 @Injectable({
   providedIn: 'root'
@@ -31,7 +23,7 @@ export class NotificationCenterService {
   unreadCount = signal(0);
 
   private http = inject(HttpClient);
-  private router = inject(Router);
+  private readonly destinations = inject(Destinations);
 
   private websocketService = inject(WebSocketService);
 
@@ -95,19 +87,10 @@ export class NotificationCenterService {
     });
   }
 
-  /**
-   * A notice opens what it is about (QA B-02: the list was text that led nowhere). A path is
-   * navigated to; a fragment opens settings over the current screen, as every settings link does.
-   */
+  /** A notice opens what it is about (QA B-02: the list was text that led nowhere). */
   open(notification: Notification): void {
     if (!notification.read) this.markAsRead(notification.id);
-    const link = notification.link;
-    if (!link) return;
-    if (link.startsWith('#')) {
-      void this.router.navigate([], { fragment: link.slice(1) });
-    } else if (link.startsWith('/')) {
-      void this.router.navigateByUrl(link);
-    }
+    void this.destinations.open(notification.destination);
   }
 
   markAllAsRead() {

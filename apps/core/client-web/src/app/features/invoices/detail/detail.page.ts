@@ -1,4 +1,4 @@
-import { Consent } from '@virtex/shared/types';
+import { Consent, TransitionPreview } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { CountryService } from '../../../core/services/country.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
@@ -35,7 +35,6 @@ import { AuthService } from '../../../core/services/auth';
 import { InvoiceEmailDialogComponent } from '../components/invoice-email-dialog/invoice-email-dialog.component';
 import { DocumentShellComponent, DocumentTone } from '../../../shared/components/gestures';
 import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
-import { TransitionPreview } from '../../../shared/components/transition-preview/transition-preview.model';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxAmountComponent } from '../../../shared/components/amount';
@@ -52,6 +51,7 @@ import { ActionBarComponent, injectDocumentActions } from '../../../shared/compo
 import { MenuItem } from '../../../shared/components/context-menu';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RevealDirective } from '../../../shared/directives/reveal.directive';
+import { Destinations } from '../../../core/navigation/destinations.service';
 
 @Component({
   selector: 'app-invoice-detail-page',
@@ -95,6 +95,7 @@ export class InvoiceDetailPage implements OnInit {
   private notificationService = inject(NotificationService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private readonly destinations = inject(Destinations);
   private readonly auth = inject(AuthService);
   /**
    * Optional: this page is also reachable through the router outlet, where there is no tab to
@@ -706,7 +707,7 @@ export class InvoiceDetailPage implements OnInit {
 
   /** "Parametrizaciones": the fiscal and numbering settings this document follows. */
   openInvoicingSettings(): void {
-    void this.router.navigate([], { fragment: 'settings/fiscal' });
+    void this.destinations.open({ type: 'settings_fiscal_documents' });
   }
 
   async openHelp(): Promise<void> {

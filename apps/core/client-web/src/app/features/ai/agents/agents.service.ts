@@ -2,13 +2,14 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Consent } from '@virtex/shared/types';
+import type { Destination } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export interface AgentProposal {
   kind: string;
   id: string;
   label: string;
-  link: string | null;
+  destination: Destination | null;
   state: string;
 }
 
@@ -31,7 +32,7 @@ export interface CopilotProposalEntry {
   status: string;
   createdAt: string;
   decidedAt: string | null;
-  link: string | null;
+  destination: Destination | null;
 }
 
 export interface CopilotFeedbackReport {

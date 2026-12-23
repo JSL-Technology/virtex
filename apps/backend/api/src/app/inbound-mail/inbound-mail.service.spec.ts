@@ -62,7 +62,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       purpose: 'BILLS',
       handle: async (message) => {
         handled.push((await message.attachments[0].read()).toString());
-        return { status: 'PROCESSED', records: [{ type: 'vendor_bill', id: '11111111-1111-4111-8111-111111111111', label: 'B01', link: '/accounts-payable/x' }] };
+        return { status: 'PROCESSED', records: [{ type: 'vendor_bill', id: '11111111-1111-4111-8111-111111111111', label: 'B01' }] };
       },
     });
     service = new InboundMailService(

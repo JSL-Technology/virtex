@@ -125,7 +125,7 @@ function build(script: Script) {
       propose: async () => ({ summary: `Cotización · total ${quoteTotal}`, preview: { total: quoteTotal } }),
       commit: async (_ctx, input) => {
         created.push(input);
-        return { id: 'q-1', entityType: 'quote', link: '/quotes/q-1/edit', label: 'Cotización COT-1' };
+        return { id: 'q-1', entityType: 'quote' as const, label: 'Cotización COT-1' };
       },
     },
   );
@@ -224,7 +224,7 @@ describe('CopilotService', () => {
 
     const confirmed = await service.confirm(user, turn.proposals[0]);
     expect(created).toEqual([{ customer_id: 'c-1' }]);
-    expect(confirmed).toMatchObject({ status: 'CONFIRMED', afterExternalText: false, result: { link: '/quotes/q-1/edit' } });
+    expect(confirmed).toMatchObject({ status: 'CONFIRMED', afterExternalText: false, result: { destination: { type: 'quote', id: 'q-1' } } });
     // The quote records that the assistant proposed it, and which proposal it was.
     const provenance = dataSource.managerQueries.find(([sql]) => sql.includes('ai_record_provenance'));
     expect(provenance?.[1].slice(0, 4)).toEqual(['org-1', 'quote', 'q-1', 'AI_COPILOT']);

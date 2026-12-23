@@ -171,8 +171,8 @@
                 @for(item of group.results; track item.id) {
                 <li class="result-item">
                   <a
-                    [routerLink]="item.link"
-                    (click)="closeSearch()"
+                    [appRecordLink]="item.destination"
+                    (followed)="closeSearch()"
                     class="result-link"
                   >
                     <div class="item-icon-container">

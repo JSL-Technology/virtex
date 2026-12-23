@@ -58,7 +58,7 @@ describeWithDb('data quality', () => {
       viewPermission: 'customers:view',
       editPermission: 'customers:edit',
       records: async (_org, offset, limit) => customers.slice(offset, offset + limit),
-      link: (id) => `/contacts/customers/${id}/edit`,
+      destination: 'customer',
     });
     service = new DataQualityService(registry, dataSource.getRepository(AiDuplicateSuggestion));
   });
@@ -67,7 +67,7 @@ describeWithDb('data quality', () => {
     expect(await service.scan(organizationId)).toEqual({ CUSTOMER: { found: 1, added: 1, stale: 0 } });
     const { items } = await service.list(organizationId, admin, {});
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ recordAId: ids[0], recordBId: ids[1], linkA: `/contacts/customers/${ids[0]}/edit` });
+    expect(items[0]).toMatchObject({ recordAId: ids[0], recordBId: ids[1], destinationA: { type: 'customer', id: ids[0] }, destinationB: { type: 'customer', id: ids[1] } });
 
     await service.decide(organizationId, admin, items[0].id, 'NOT_DUPLICATE');
     expect(await service.scan(organizationId)).toEqual({ CUSTOMER: { found: 1, added: 0, stale: 0 } });

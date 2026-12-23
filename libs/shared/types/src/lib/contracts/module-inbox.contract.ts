@@ -1,3 +1,5 @@
+import type { Destination } from './destinations.contract';
+
 /**
  * What waits for somebody in each module, as the server counts it and the client shows it.
  *
@@ -10,8 +12,8 @@ export interface InboxItem {
   /** Translation key and its parameters: the server does not choose the reader's language. */
   titleKey: string;
   titleParams?: Record<string, string | number>;
-  /** Route in the client's manifest, without the company: the client adds its prefix. */
-  route: string;
+  /** What it is, for the client to open it. */
+  destination: Destination;
   /** Since when it waits. The inbox's order: what has waited longest comes first. */
   blockedSince: string;
   /** Who it is with, when the document names somebody. */
@@ -22,7 +24,7 @@ export interface InboxItem {
    * The act that settles it, when another screen does it: collecting an overdue invoice.
    * The client offers it only to who may open that screen.
    */
-  action?: { labelKey: string; route: string; queryParams?: Record<string, string> };
+  action?: { labelKey: string; destination: Destination };
 }
 
 /** What a module answers about its own pending work. */

@@ -56,7 +56,7 @@ export class OrganizationsSettingsPage implements OnInit {
     // `#settings/organizations/new` — from the switcher's «Create a new company».
     if (this.router.url.split('#')[1] === 'settings/organizations/new') {
       this.mode.set('choose');
-      void this.router.navigate([], { fragment: 'settings/organizations', replaceUrl: true });
+      void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: 'settings/organizations', replaceUrl: true });
     }
   }
 
@@ -69,6 +69,6 @@ export class OrganizationsSettingsPage implements OnInit {
 
   /** A company of this group: a subsidiary, created where the group's structure is kept. */
   addSubsidiary(): void {
-    void this.router.navigate([], { fragment: 'settings/subsidiaries/new' });
+    void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: 'settings/subsidiaries/new' });
   }
 }

@@ -4,6 +4,7 @@ import { filter } from 'rxjs/operators';
 import { TabStateService } from './tab-state.service';
 import { ActiveOrganizationService } from '../tenancy/active-organization.service';
 import { ORGANIZATION_SEGMENT, pathWithoutOrganization } from '../tenancy/organization-url';
+import { splitQuery } from '../navigation/arrival';
 
 /**
  * Puente bidireccional Router ↔ Workspace (TAB_ARCHITECTURE §1, §2).
@@ -183,7 +184,7 @@ export class TabRouterService {
     if (queryString) {
       for (const [k, v] of new URLSearchParams(queryString)) query[k] = v;
     }
-    return { path, query };
+    return { path, query: splitQuery(query).screen };
   }
 
   /** Al revés: la empresa de esta ventana se vuelve a poner al navegar. */

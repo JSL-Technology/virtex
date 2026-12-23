@@ -9,6 +9,7 @@ import { Supplier } from './entities/supplier.entity';
 @Injectable()
 export class SuppliersDuplicatesSource implements OnModuleInit {
   readonly type = 'SUPPLIER' as const;
+  readonly destination = 'supplier' as const;
   readonly viewPermission = PERMISSIONS.SUPPLIERS_VIEW;
   readonly editPermission = PERMISSIONS.SUPPLIERS_EDIT;
 
@@ -30,9 +31,5 @@ export class SuppliersDuplicatesSource implements OnModuleInit {
       take: limit,
     });
     return rows.map((row) => ({ id: row.id, name: row.name, taxId: row.taxId ?? null, email: row.email ?? null, phone: row.phone ?? null }));
-  }
-
-  link(id: string): string {
-    return `/contacts/suppliers/${id}/edit`;
   }
 }

@@ -103,7 +103,7 @@
 
       <p class="jurisdictional__more">
         {{ 'masters.taxes.local_rates_help' | translate }}
-        <a routerLink="/settings/tax-jurisdictions">{{ 'masters.taxes.open_jurisdictions' | translate }}</a>
+        <a [appOpens]="{ type: 'settings_tax_jurisdictions' }">{{ 'masters.taxes.open_jurisdictions' | translate }}</a>
       </p>
     </section>
   }

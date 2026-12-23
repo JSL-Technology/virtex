@@ -97,7 +97,7 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
       }
       try {
         const bill = await withTenant(this.dataSource, organizationId, () => this.bills.create(draftFrom(suggestion, purchaseOrder), organizationId, null));
-        records.push({ type: 'vendor_bill', id: bill.id, label: bill.supplierFiscalNumber ?? suggestion.supplier.match!.name, link: `/accounts-payable/${bill.id}` });
+        records.push({ type: 'vendor_bill', id: bill.id, label: bill.supplierFiscalNumber ?? suggestion.supplier.match!.name });
       } catch (error) {
         // The bill's own rules refused it (a closed period, a fiscal check): a person decides.
         this.logger.log(`Mailed bill left for review: ${(error as Error)?.message}`);

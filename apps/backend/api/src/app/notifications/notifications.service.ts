@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { BadRequestError } from '../i18n/localized.exception';
-import { LanguageCode, matchLanguage } from '@virtex/shared/types';
+import { LanguageCode, asDestination, destinationAddress, matchLanguage, type Destination, type NoticeView } from '@virtex/shared/types';
 import { I18nService } from '../i18n/i18n.service';
 import { currentLanguage } from '../i18n/request-locale';
 import { Notification } from './entities/notification.entity';
@@ -70,7 +70,7 @@ export class NotificationsService {
         bodyKey: reason ? 'notifications.access_request.body_with_reason' : 'notifications.access_request.body',
         params: { name, email: requester.email ?? '', path: request.path, reason: reason ?? '' },
         // Members and roles, where the access is granted.
-        link: '#settings/users',
+        destination: { type: 'settings_users' },
         organizationId: requester.organizationId,
       });
     }
@@ -95,13 +95,14 @@ export class NotificationsService {
       titleKey: string;
       bodyKey: string;
       params?: Record<string, unknown>;
-      /** Where the notice leads in the client (`/approvals`). */
-      link?: string | null;
+      /** What the notice is about, for the client to open. */
+      destination?: Destination | null;
       /** The company it is about, so a person in two companies sees each one's in its place. */
       organizationId?: string | null;
     },
-  ): Promise<Notification> {
+  ): Promise<NoticeView> {
     const params = message.params ?? {};
+    const destination = message.destination ?? null;
     const rendered = this.renderParams(params, language);
     const title = this.i18n.translate(message.titleKey, language, rendered);
     const body = this.i18n.translate(message.bodyKey, language, rendered);
@@ -114,12 +115,15 @@ export class NotificationsService {
         titleKey: message.titleKey,
         bodyKey: message.bodyKey,
         params,
-        link: message.link ?? null,
+        destinationType: destination?.type ?? null,
+        destinationId: destination?.id ?? null,
+        link: destination ? destinationAddress(destination) : null,
         organizationId: message.organizationId ?? null,
       }),
     );
 
-    this.eventsGateway.sendToUser(userId, 'new_notification', savedNotification);
+    const notice = noticeView(savedNotification);
+    this.eventsGateway.sendToUser(userId, 'new_notification', notice);
 
     const subscriptions = await this.pushSubscriptionRepository.find({ where: { userId } });
     for (const subscription of subscriptions) {
@@ -129,7 +133,7 @@ export class NotificationsService {
       );
     }
 
-    return savedNotification;
+    return notice;
   }
 
   /**
@@ -139,12 +143,13 @@ export class NotificationsService {
    * removing it does not become a reason to leave that endpoint writing raw text through the
    * localised path and pretending it was translated.
    */
-  async createNotification(userId: string, title: string, body: string): Promise<Notification> {
+  async createNotification(userId: string, title: string, body: string): Promise<NoticeView> {
     const savedNotification = await this.notificationRepository.save(
       this.notificationRepository.create({ userId, title, body }),
     );
 
-    this.eventsGateway.sendToUser(userId, 'new_notification', savedNotification);
+    const notice = noticeView(savedNotification);
+    this.eventsGateway.sendToUser(userId, 'new_notification', notice);
 
     const subscriptions = await this.pushSubscriptionRepository.find({ where: { userId } });
     for (const subscription of subscriptions) {
@@ -154,7 +159,7 @@ export class NotificationsService {
       );
     }
 
-    return savedNotification;
+    return notice;
   }
 
   /**
@@ -165,7 +170,7 @@ export class NotificationsService {
    * were reading Spanish. A row with no keys (created before notifications were localised) keeps
    * its stored text, which is all it has.
    */
-  async getNotifications(userId: string, language?: LanguageCode, organizationId?: string | null): Promise<Notification[]> {
+  async getNotifications(userId: string, language?: LanguageCode, organizationId?: string | null): Promise<NoticeView[]> {
     const target = matchLanguage(language ?? null) ?? currentLanguage();
     // The active company's notices and the person's own; never another company's. Bounded: the
     // bell shows the latest, and a person with years of notices must not download all of them.
@@ -181,11 +186,14 @@ export class NotificationsService {
     });
 
     return notifications.map((notification) => {
-      if (!notification.titleKey || !notification.bodyKey) return notification;
+      const view = noticeView(notification);
+      if (!notification.titleKey || !notification.bodyKey) return view;
       const params = this.renderParams(notification.params ?? {}, target);
-      notification.title = this.i18n.translate(notification.titleKey, target, params);
-      notification.body = this.i18n.translate(notification.bodyKey, target, params);
-      return notification;
+      return {
+        ...view,
+        title: this.i18n.translate(notification.titleKey, target, params),
+        body: this.i18n.translate(notification.bodyKey, target, params),
+      };
     });
   }
 
@@ -204,30 +212,21 @@ export class NotificationsService {
     return rendered;
   }
 
-  async markAsRead(notificationId: string, userId: string): Promise<Notification> {
+  async markAsRead(notificationId: string, userId: string): Promise<NoticeView> {
     const notification = await this.notificationRepository.findOneOrFail({ where: { id: notificationId, userId } });
     notification.read = true;
-    return this.notificationRepository.save(notification);
+    return noticeView(await this.notificationRepository.save(notification));
   }
 
   /**
-   * Mark every notice that points at `link` as read, for everyone in the company.
-   *
-   * For notices about work that has been dealt with — a task someone else decided, a run that was
-   * cancelled: the bell must stop asking people to act on something already closed.
+   * Every notice about something that has been dealt with —a task someone else decided, a run that
+   * was cancelled— is read, for everyone in the company, and stops SAYING it needs an answer: its
+   * title and body are re-keyed (they are rendered from the keys on every read, with the params it
+   * already has), so «espera tu acción» becomes «ya no necesita tu respuesta» in every language.
    */
-  async markReadByLink(organizationId: string, link: string): Promise<number> {
-    const result = await this.notificationRepository.update({ organizationId, link, read: false }, { read: true });
-    return result.affected ?? 0;
-  }
-
-  /**
-   * Like {@link markReadByLink}, and the notice also stops SAYING it needs an answer: its title and
-   * body are re-keyed (they are rendered from the keys on every read, with the params it already
-   * has), so «espera tu acción» becomes «ya no necesita tu respuesta» in every language.
-   */
-  async resolveByLink(organizationId: string, link: string, keys: { titleKey: string; bodyKey: string }): Promise<number> {
-    const result = await this.notificationRepository.update({ organizationId, link }, { read: true, ...keys });
+  async resolveAbout(organizationId: string, destination: Destination, keys: { titleKey: string; bodyKey: string }): Promise<number> {
+    const about = { destinationType: destination.type, destinationId: destination.id ?? IsNull() };
+    const result = await this.notificationRepository.update({ organizationId, ...about }, { read: true, ...keys });
     return result.affected ?? 0;
   }
 
@@ -235,4 +234,17 @@ export class NotificationsService {
     await this.notificationRepository.update({ userId, read: false }, { read: true });
     return { success: true };
   }
+}
+
+/** What the reader's client gets: the text, what it is about and whether it was read. Nothing of how it is kept. */
+function noticeView(notification: Notification): NoticeView {
+  return {
+    id: notification.id,
+    title: notification.title,
+    body: notification.body,
+    read: notification.read,
+    createdAt: new Date(notification.createdAt).toISOString(),
+    organizationId: notification.organizationId ?? null,
+    destination: asDestination(notification.destinationType, notification.destinationId),
+  };
 }

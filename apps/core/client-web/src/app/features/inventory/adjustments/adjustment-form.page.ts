@@ -35,6 +35,7 @@ import {
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
 import type { DocumentLot } from '../data/stock.service';
+import { OpensDirective } from '../../../shared/components/record-link';
 
 export const STOCK_DOCUMENT_TONE: Record<StockDocumentStatus, VxTone> = {
   DRAFT: 'draft',
@@ -99,6 +100,7 @@ const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 
   imports: [LotLinesEditorComponent, VxNumberInputDirective, 
     ReactiveFormsModule,
     RouterLink,
+    OpensDirective,
     LucideAngularModule,
     TranslateModule,
     ...FORMAT_PIPES,
@@ -196,7 +198,6 @@ export class InventoryAdjustmentFormPage implements OnInit {
     const id = this.current()?.warehouseId;
     return this.warehouses().find((warehouse) => warehouse.id === id)?.name ?? this.current()?.warehouseName ?? null;
   });
-  readonly settingsLink = '#settings/default-accounts/inventory';
 
   /** Line by line, what the posting will move — or, once posted, what it moved. */
   readonly figures = computed<LineFigures[]>(() => {

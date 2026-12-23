@@ -1,11 +1,19 @@
 <div class="billing-page">
 
 
-    <!-- Success banner (returning from Stripe Checkout) -->
-    @if (successMessage()) {
-    <div class="billing-banner billing-banner--success">
-        <lucide-icon [img]="CheckCircleIcon" size="18"></lucide-icon>
-        <span>{{ successMessage() }}</span>
+    <!-- Back from the provider's page: what we know of what the person did there. -->
+    @if (outcome(); as done) {
+    <div class="billing-banner" [class.billing-banner--success]="done.state === 'applied'"
+        [class.billing-banner--warning]="done.state === 'unconfirmed'" role="status">
+        @switch (done.state) {
+        @case ('applied') { <lucide-icon [img]="CheckCircleIcon" size="18"></lucide-icon> }
+        @case ('unconfirmed') { <lucide-icon [img]="AlertTriangleIcon" size="18"></lucide-icon> }
+        @default { <vx-spinner size="sm" /> }
+        }
+        <span>{{ done.what + '.' + done.state | translate }}</span>
+        @if (done.retry; as retry) {
+        <button type="button" class="btn-outline" (click)="retry()">{{ 'common.retry' | translate }}</button>
+        }
     </div>
     }
 

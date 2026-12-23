@@ -10,6 +10,7 @@ import {
 import { ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { AiDuplicateSuggestion, DuplicateStatus } from '../entities/ai-duplicate-suggestion.entity';
 import { findDuplicates } from './duplicate-matching';
+import { asDestination, type Destination } from '@virtex/shared/types';
 
 /** Records read per type in one scan; a book larger than this is scanned in its first part. */
 const MAX_RECORDS = 50_000;
@@ -142,10 +143,15 @@ export class DataQualityService {
       decidable,
       items: rows.map((row) => ({
         ...row,
-        linkA: this.sources.get(row.entityType)?.link(row.recordAId) ?? null,
-        linkB: this.sources.get(row.entityType)?.link(row.recordBId) ?? null,
+        destinationA: this.open(row.entityType, row.recordAId),
+        destinationB: this.open(row.entityType, row.recordBId),
       })),
     };
+  }
+
+  /** The record of a pair, for the client to open it. */
+  private open(type: DuplicateEntityType, id: string): Destination | null {
+    return asDestination(this.sources.get(type)?.destination, id);
   }
 
   async decide(organizationId: string, user: DataQualityUser, id: string, decision: 'SAME' | 'NOT_DUPLICATE' | 'OPEN') {

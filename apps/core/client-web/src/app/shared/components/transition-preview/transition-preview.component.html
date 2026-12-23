@@ -9,7 +9,7 @@
         <div class="tp__check-body">
           <span>{{ check.messageKey | translate: (check.params ?? {}) }}</span>
           @if (check.remedy) {
-            <a class="tp__remedy" [routerLink]="check.remedy.route" (click)="cancelled.emit()">
+            <a class="tp__remedy" [appOpens]="check.remedy.destination" (followed)="cancelled.emit()">
               {{ check.remedy.labelKey | translate }}
             </a>
           }

@@ -12,7 +12,8 @@ import { NotificationService } from '../../../core/services/notification';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { Product } from '../../../core/models/product.model';
 import { STOCK_MOVEMENT_TYPES, StockMovementRow, StockMovementSort, StockMovementType, StockService } from '../data/stock.service';
-import { stockSourceLink } from '../data/stock-source-routes';
+import { StockSourcePipe } from '../data/stock-source';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { TableSort, VX_SORT } from '../../../shared/components/sort';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -29,7 +30,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 @Component({
   selector: 'app-stock-movements-page',
   standalone: true,
-  imports: [...VX_SORT, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent, VxPagerComponent, VxDateRangeComponent],
+  imports: [RecordLinkDirective, StockSourcePipe, ...VX_SORT, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent, VxPagerComponent, VxDateRangeComponent],
   templateUrl: './movements.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss', './movements.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -166,9 +167,5 @@ export class StockMovementsPage implements OnInit {
 
   protected typeKey(type: string): string {
     return `inventory.movements.type.${type.toLowerCase()}`;
-  }
-
-  protected sourceLink(row: StockMovementRow): string | null {
-    return stockSourceLink(row.sourceType, row.sourceId);
   }
 }

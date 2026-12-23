@@ -199,7 +199,7 @@ export class CompanySwitcherComponent implements OnInit {
    */
   openMyCompanies(adding: boolean): void {
     this.isOpen.set(false);
-    void this.router.navigate([], { fragment: adding ? 'settings/organizations/new' : 'settings/organizations' });
+    void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: adding ? 'settings/organizations/new' : 'settings/organizations' });
   }
 
   onSearch(event: Event) {

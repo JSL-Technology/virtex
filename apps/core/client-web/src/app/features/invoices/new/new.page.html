@@ -51,7 +51,7 @@
           <li>{{ blockerText(item) }}</li>
         }
       </ul>
-      <a class="issue-blockers__action" routerLink="/settings/fiscal">{{ 'invoices.new.go_tax_settings' | translate }}</a>
+      <a class="issue-blockers__action" [appOpens]="{ type: 'settings_fiscal_documents' }">{{ 'invoices.new.go_tax_settings' | translate }}</a>
     </div>
   }
 

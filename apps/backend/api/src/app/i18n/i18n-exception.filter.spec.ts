@@ -3,6 +3,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { QueryFailedError } from 'typeorm';
 import { I18nExceptionFilter } from './i18n-exception.filter';
 import { I18nService } from './i18n.service';
+import { BadRequestError } from './localized.exception';
 
 /** What a database refusal tells the reader (QA A-17). */
 describe('I18nExceptionFilter: duplicates', () => {
@@ -98,5 +99,24 @@ describe('I18nExceptionFilter: impossible dates', () => {
     expect(body['code']).toBe('INVALID_DATE');
     expect(body['messageKey']).toBe('errors.invalid_date');
     expect(JSON.stringify(body)).not.toContain('2026-02-30"');
+  });
+});
+
+/** The sentence named a section of settings by hand; now the refusal says which one (auditoría V-34). */
+describe('I18nExceptionFilter: where it is solved', () => {
+  function reply(exception: unknown) {
+    const sent: Array<Record<string, unknown>> = [];
+    const adapter = { reply: (_res: unknown, body: Record<string, unknown>) => sent.push(body), getRequestUrl: () => '/api/v1/invoices' };
+    const host = { switchToHttp: () => ({ getRequest: () => ({ method: 'POST' }), getResponse: () => ({}) }) } as unknown as ArgumentsHost;
+    new I18nExceptionFilter({ httpAdapter: adapter } as unknown as HttpAdapterHost, new I18nService()).catch(exception, host);
+    return sent[0];
+  }
+
+  it('goes with the refusal, when there is one place', () => {
+    expect(reply(new BadRequestError('invoices.issuer_tax_id_required'))['remedy']).toEqual({
+      labelKey: 'remedy.complete_company_profile',
+      destination: { type: 'settings_company' },
+    });
+    expect(reply(new BadRequestError('invoices.line_p1_has_no_price_enter', { p1: 1 }))['remedy']).toBeUndefined();
   });
 });

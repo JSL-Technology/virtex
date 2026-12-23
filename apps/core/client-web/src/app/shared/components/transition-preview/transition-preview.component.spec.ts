@@ -3,7 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { TransitionPreviewComponent } from './transition-preview.component';
-import { TransitionPreview } from './transition-preview.model';
+import { TransitionPreview } from '@virtex/shared/types';
+import { anyoneWhoCan } from '../../../../testing/screen-access';
 
 /**
  * The dialog that stands between a person and a posting.
@@ -20,13 +21,13 @@ describe('TransitionPreviewComponent', () => {
     preconditions: [
       //  Keys, not sentences. The API used to send this precondition already translated while
       //  `effects[].titleKey` in the same payload was a key, so one response carried two contracts.
-      { code: 'invoices.precondition.draft', status: 'passed', messageKey: 'invoices.precondition.draft' },
+      { code: 'invoices.precondition.draft', status: 'passed', messageKey: 'invoices.precondition.draft', params: {} },
       {
         code: 'accounting.period_closed',
         status: 'failed',
         messageKey: 'accounting.period_closed',
         params: { period: '2026-08' },
-        remedy: { labelKey: 'remedy.open_period', route: '/accounting/periods' },
+        remedy: { labelKey: 'remedy.open_period', destination: { type: 'accounting_period' } },
       },
     ],
     effects: [],
@@ -35,7 +36,7 @@ describe('TransitionPreviewComponent', () => {
   const executable: TransitionPreview = {
     canExecute: true,
     preconditions: [
-      { code: 'invoices.precondition.draft', status: 'passed', messageKey: 'invoices.precondition.draft' },
+      { code: 'invoices.precondition.draft', status: 'passed', messageKey: 'invoices.precondition.draft', params: {} },
     ],
     effects: [
       {
@@ -62,7 +63,7 @@ describe('TransitionPreviewComponent', () => {
     await TestBed.configureTestingModule({
       imports: [TransitionPreviewComponent],
       // It is always shown inside a dialog, which is what lets its button give the consent.
-      providers: [provideRouter([]), { provide: CONSENT_WINDOW, useValue: true }],
+      providers: [anyoneWhoCan(), provideRouter([{ path: '**', children: [] }]), { provide: CONSENT_WINDOW, useValue: true }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TransitionPreviewComponent<'issue_invoice'>);
@@ -83,6 +84,14 @@ describe('TransitionPreviewComponent', () => {
     const remedy = el.querySelector('.tp__remedy');
     expect(remedy).toBeTruthy();
     expect(remedy?.getAttribute('href')).toBe('/accounting/periods');
+  });
+
+  it('ir a resolverla cierra la ventana: la persona se fue a otra pantalla', async () => {
+    const closed = jest.fn();
+    const el = await render(blocked);
+    fixture.componentInstance.cancelled.subscribe(closed);
+    (el.querySelector('.tp__remedy') as HTMLAnchorElement).click();
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 
   it('no deja confirmar lo que el servidor dijo que no se puede ejecutar', async () => {

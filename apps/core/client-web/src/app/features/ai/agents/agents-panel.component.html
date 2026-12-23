@@ -38,11 +38,7 @@
           @if (run.proposals.length) {
             <span class="ag__proposals">
               @for (proposal of run.proposals; track proposal.id) {
-                @if (proposal.link) {
-                  <a [routerLink]="proposal.link">{{ proposal.label }}</a>
-                } @else {
-                  <span>{{ proposal.label }}</span>
-                }
+                <a [appRecordLink]="proposal.destination">{{ proposal.label }}</a>
                 <span class="ag__muted">({{ k('ai.agents.state', proposal.state) | translate }})</span>
               }
             </span>
@@ -64,9 +60,7 @@
         <li class="ag__run">
           <span>{{ item.summary }}</span>
           <span class="ag__muted">{{ item.createdAt | vxDate: 'dateTime' }} · {{ k('ai.copilot.proposal_status', item.status) | translate }}</span>
-          @if (item.link) {
-            <a [routerLink]="item.link">{{ 'ai.agents.open' | translate }}</a>
-          }
+          <a [appOpens]="item.destination">{{ 'ai.agents.open' | translate }}</a>
         </li>
       }
     </ul>

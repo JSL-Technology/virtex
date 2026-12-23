@@ -57,6 +57,12 @@ describe('TabRouterService.bootRoute', () => {
     expect(setup().bootRoute()).toEqual({ path: '/overview', query: {} });
   });
 
+  /** Kept as a filter of the window, it came back to the address with it and closed the section (V-34). */
+  it('does not take for a filter what the link tells the application', () => {
+    url = '/e/acme/invoices?status=draft&step_up=failed#settings/account-security';
+    expect(setup().bootRoute()).toEqual({ path: '/invoices', query: { status: 'draft' } });
+  });
+
   it('has nothing to honour at the root', () => {
     expect(setup().bootRoute()).toBeNull();
   });

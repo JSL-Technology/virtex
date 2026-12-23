@@ -10,7 +10,7 @@ describe('access requests', () => {
     create: (row: never) => row,
     save: jest.fn(async (row: { userId: string; titleKey: string; bodyKey: string; params: Record<string, unknown> }) => {
       saved.push(row);
-      return row;
+      return { ...row, id: 'n-1', createdAt: new Date('2026-10-10') };
     }),
   };
   const query = jest.fn();

@@ -1,3 +1,5 @@
+import type { Destination } from './destinations.contract';
+
 /**
  * What a market declares about itself, as both halves of the product read it.
  *
@@ -44,8 +46,8 @@ export type FiscalReturnGenerator = 'DGII' | 'SAT';
 export interface CountryPackReportLink {
   /** Catalogue key of the report's name. */
   labelKey: string;
-  /** Absolute application route (pages mount in tabs, so links must be absolute). */
-  route: string;
+  /** The screen that shows it. */
+  destination: Destination;
 }
 
 /** Examples a form shows as placeholders: the market's own shapes, never another country's. */

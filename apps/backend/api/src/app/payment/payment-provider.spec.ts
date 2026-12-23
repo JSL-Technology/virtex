@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { choosePaymentGateway } from './payment-provider';
 
@@ -30,6 +31,17 @@ describe('choosePaymentGateway', () => {
     expect(choosePaymentGateway(config({}), gateways, info)).toBe('simulated-adapter');
     expect(info.labels).toHaveBeenCalledWith('simulated');
     expect(info.set).toHaveBeenCalledWith(1);
+  });
+
+  it('announces the simulated provider only when it is the one in force', () => {
+    process.env['NODE_ENV'] = 'development';
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+    choosePaymentGateway(config({ STRIPE_SECRET_KEY: 'sk_test_x' }), gateways, gauge());
+    expect(warn).not.toHaveBeenCalled();
+    choosePaymentGateway(config({}), gateways, gauge());
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 
   it('a deployment charges through Stripe whatever it asks for', () => {

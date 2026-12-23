@@ -9,33 +9,49 @@ import { settingsModalRedirectGuard } from './settings-modal-redirect.guard';
  * the raw URL, found «e», and opened the modal on «that section does not exist» for every link.
  */
 describe('settingsModalRedirectGuard', () => {
-  let navigate: jest.Mock;
+  let navigate: jest.SpyInstance;
 
   beforeEach(() => {
-    navigate = jest.fn().mockResolvedValue(true);
-    TestBed.configureTestingModule({ providers: [{ provide: Router, useValue: { navigate } }] });
+    navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   });
 
   const visit = (url: string) =>
     TestBed.runInInjectionContext(() => settingsModalRedirectGuard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot));
+  const opened = (company: string[], fragment: string, queryParams = {}) => expect(navigate).toHaveBeenCalledWith(company, { fragment, queryParams });
 
   it('opens the section a company URL names, over that company’s overview', () => {
     expect(visit('/e/nortex/settings/preferences')).toBe(false);
-    expect(navigate).toHaveBeenCalledWith(['/', 'e', 'nortex', 'overview'], { fragment: 'settings/preferences' });
+    opened(['/', 'e', 'nortex', 'overview'], 'settings/preferences');
   });
 
-  it('ignores the query, the fragment and anything after the section', () => {
-    visit('/e/nortex/settings/audit-trail/extra?from=2026-01-01#top');
-    expect(navigate).toHaveBeenCalledWith(['/', 'e', 'nortex', 'overview'], { fragment: 'settings/audit-trail' });
+  it('ignores anything after the section, and a fragment that carries nothing', () => {
+    visit('/e/nortex/settings/audit-trail/extra#top');
+    opened(['/', 'e', 'nortex', 'overview'], 'settings/audit-trail');
   });
 
   it('opens the first section for a bare settings URL', () => {
     visit('/e/nortex/settings');
-    expect(navigate).toHaveBeenCalledWith(['/', 'e', 'nortex', 'overview'], { fragment: 'settings/my-profile' });
+    opened(['/', 'e', 'nortex', 'overview'], 'settings/my-profile');
   });
 
   it('still reads a URL saved before companies were in the path', () => {
     visit('/settings/regional-format');
-    expect(navigate).toHaveBeenCalledWith(['/overview'], { fragment: 'settings/regional-format' });
+    opened(['/overview'], 'settings/regional-format');
+  });
+
+  /** Dropped here, so nobody could confirm a new e-mail address (auditoría V-34). */
+  it('takes the code of an e-mail to the section that reads it', () => {
+    visit('/e/nortex/settings/my-profile#email_change_token=a%2Bb');
+    opened(['/', 'e', 'nortex', 'overview'], 'settings/my-profile?email_change_token=a%2Bb');
+  });
+
+  it('and the payment the provider sent the person back from', () => {
+    visit('/e/nortex/settings/billing?session_id=cs_1');
+    opened(['/', 'e', 'nortex', 'overview'], 'settings/billing?session_id=cs_1');
+  });
+
+  it('but not how an identity check ended: that is for the application, over whatever screen', () => {
+    visit('/e/nortex/settings/account-security?step_up=ok&scope=manage_users');
+    opened(['/', 'e', 'nortex', 'overview'], 'settings/account-security', { step_up: 'ok', scope: 'manage_users' });
   });
 });

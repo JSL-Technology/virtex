@@ -1,9 +1,8 @@
 import { AuthService } from '../../../core/services/auth';
-import { Consent } from '@virtex/shared/types';
+import { Consent, TransitionPreview } from '@virtex/shared/types';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
-import type { TransitionPreview } from '../../../shared/components/transition-preview/transition-preview.model';
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.component';
 import type { DocumentLot } from '../../inventory/data/stock.service';
@@ -60,6 +59,7 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 import { FileUp, LucideAngularModule } from 'lucide-angular';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
+import { OpensDirective } from '../../../shared/components/record-link';
 
 /**
  * Issuing a sales document.
@@ -88,6 +88,7 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
+    OpensDirective,
     InvoiceSelectionDialogComponent,
     TranslateModule,
     ...FORMAT_PIPES,

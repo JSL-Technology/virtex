@@ -10,8 +10,8 @@ import { ConsequencesService } from '../../../core/consequences/consequences.ser
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { StockLotEventKind, StockLotMovementRow, StockLotTrace, StockService } from '../data/stock.service';
-import { stockSourceLink } from '../data/stock-source-routes';
+import { StockLotEventKind, StockLotTrace, StockService } from '../data/stock.service';
+import { StockSourcePipe } from '../data/stock-source';
 import { LOT_STATUS_TONE } from './lots.page';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
@@ -29,7 +29,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 @Component({
   selector: 'app-stock-lot-page',
   standalone: true,
-  imports: [RecordLinkDirective, NonePipe, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
+  imports: [RecordLinkDirective, StockSourcePipe, NonePipe, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
   templateUrl: './lot.page.html',
   styleUrls: ['../../../shared/styles/document-form.scss', './lot.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -126,11 +126,6 @@ export class StockLotPage implements OnInit {
     });
     if (!reason) return;
     this.run(this.stock.correctLot(this.id(), { reason, expiryDate }), 'inventory.lots.corrected', 'inventory.lots.correct_failed');
-  }
-
-  protected documentLink(row: StockLotMovementRow): string | null {
-    const link = stockSourceLink(row.sourceType, row.sourceId);
-    return link ? this.organization.urlFor(link) : null;
   }
 
   protected movementTypeKey(type: string): string {

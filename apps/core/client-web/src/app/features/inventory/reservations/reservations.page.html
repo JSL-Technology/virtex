@@ -58,11 +58,7 @@
           <tr>
             <td>
               <span class="muted">{{ sourceTypeKey(row.sourceType) | translate }}</span>
-              @if (documentLink(row); as link) {
-                <a class="table-link" [routerLink]="link">{{ row.reference }}</a>
-              } @else {
-                {{ row.reference }}
-              }
+              <a [appRecordLink]="row.sourceType | stockSource: row.sourceId">{{ row.reference }}</a>
             </td>
             <td>
               <a class="table-link" routerLink="/inventory/movements"

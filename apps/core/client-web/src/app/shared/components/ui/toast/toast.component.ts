@@ -1,6 +1,7 @@
-import { Component, inject, input, output, computed } from '@angular/core';
+import { Component, Injector, inject, input, output, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { Destinations } from '../../../../core/navigation/destinations.service';
 import { Toast } from '../../../interfaces/toast.interface';
 import { LucideAngularModule, CheckCircle, XCircle, AlertCircle, Info, X } from 'lucide-angular';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
@@ -35,6 +36,7 @@ import { composeKey } from '@virtex/shared/types';
 })
 export class ToastComponent {
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   public toast = input.required<Toast>();
   public closed = output<string>();
@@ -83,9 +85,7 @@ export class ToastComponent {
   /**
    * Run the toast's action, then close it.
    *
-   * The button carries the reader where the message points: a normal navigation via `commands`, or
-   * — for the settings overlay — the URL fragment set on whatever page they are on now, so closing
-   * the overlay returns them here. Closing after acting is deliberate: the message has done its job
+   * The button carries the reader where the message points. Closing after acting is deliberate: the message has done its job
    * the moment the reader takes it up, and a toast left behind the screen it sent them to is litter.
    */
   protected runAction(): void {
@@ -94,12 +94,8 @@ export class ToastComponent {
 
     action.handler?.();
 
-    if (action.fragment !== undefined) {
-      // Preserve the current path and query, changing only the fragment — this is what opens the
-      // settings modal without navigating the reader away from their work.
-      const tree = this.router.parseUrl(this.router.url);
-      tree.fragment = action.fragment;
-      void this.router.navigateByUrl(tree);
+    if (action.destination) {
+      void this.injector.get(Destinations).open(action.destination);
     } else if (action.commands?.length) {
       void this.router.navigate(action.commands, { queryParams: action.queryParams });
     }

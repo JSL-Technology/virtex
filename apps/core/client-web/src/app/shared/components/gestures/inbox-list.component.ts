@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, TemplateRef, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, AlertTriangle } from 'lucide-angular';
 import type { InboxItem } from '../../../core/inbox/inbox-item';
-import { CanOpenDirective } from '../../../core/modules/can-open.directive';
+import { OpensDirective } from '../record-link/opens.directive';
 import { RecordLinkDirective } from '../record-link/record-link.directive';
 
 /**
@@ -17,7 +16,7 @@ import { RecordLinkDirective } from '../record-link/record-link.directive';
 @Component({
   selector: 'vx-inbox-list',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, TranslateModule, LucideAngularModule, CanOpenDirective, RecordLinkDirective],
+  imports: [NgTemplateOutlet, TranslateModule, LucideAngularModule, OpensDirective, RecordLinkDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inbox-list.component.html',
   styleUrls: ['./inbox-list.component.scss'],

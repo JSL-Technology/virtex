@@ -1,4 +1,9 @@
 {
+  "remedy.choose_default_ledger": {
+    "es": "Elegir el libro principal",
+    "en": "Choose the main ledger",
+    "pt": "Escolher o livro principal"
+  },
   "remedy.complete_company_profile": {
     "es": "Completar los datos de la empresa",
     "en": "Complete the company details",
@@ -9,15 +14,45 @@
     "en": "Configure sequences",
     "pt": "Configurar sequências"
   },
+  "remedy.create_journal": {
+    "es": "Crear el diario",
+    "en": "Create the journal",
+    "pt": "Criar o diário"
+  },
   "remedy.open_period": {
     "es": "Abrir el periodo",
     "en": "Open the period",
     "pt": "Abrir o período"
   },
+  "remedy.record_exchange_rate": {
+    "es": "Registrar la tasa de cambio",
+    "en": "Record the exchange rate",
+    "pt": "Registrar a taxa de câmbio"
+  },
+  "remedy.review_accounting_policies": {
+    "es": "Revisar las políticas contables",
+    "en": "Review the accounting policies",
+    "pt": "Rever as políticas contábeis"
+  },
+  "remedy.review_fiscal_documents": {
+    "es": "Revisar los comprobantes fiscales",
+    "en": "Review the fiscal documents",
+    "pt": "Rever os comprovantes fiscais"
+  },
   "remedy.review_plan": {
     "es": "Revisar el plan",
     "en": "Review the plan",
     "pt": "Rever o plano"
+  },
+  "remedy.review_taxes": {
+    "es": "Revisar los impuestos",
+    "en": "Review the taxes",
+    "pt": "Rever os impostos"
+  },
+  "remedy.set_default_accounts": {
+    "es": "Configurar las cuentas",
+    "en": "Set the accounts",
+    "pt": "Configurar as contas"
   },
   "remedy.upload_certificate": {
     "es": "Cargar el certificado digital",

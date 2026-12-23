@@ -4,6 +4,9 @@ import { Transform } from 'class-transformer';
 
 const toBoolean = ({ value }: { value: unknown }) => value === true || value === 'true' || value === '1';
 
+export const STOCK_LEVELS = ['low', 'out'] as const;
+export type StockLevel = (typeof STOCK_LEVELS)[number];
+
 export class StockOnHandQueryDto {
   @IsUUID()
   @IsOptional()
@@ -17,6 +20,11 @@ export class StockOnHandQueryDto {
   @IsOptional()
   @MaxLength(100)
   search?: string;
+
+  /** Only what runs short: `low`, at or under its reorder level; `out`, nothing left. */
+  @IsIn(STOCK_LEVELS)
+  @IsOptional()
+  level?: StockLevel;
 
   /** Rows at zero too: a count sheet lists everything a warehouse has ever held. */
   @Transform(toBoolean)

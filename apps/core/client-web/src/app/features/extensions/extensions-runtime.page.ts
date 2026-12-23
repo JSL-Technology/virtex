@@ -35,7 +35,7 @@ import { NonePipe } from '../../core/http/reads/none.pipe';
       } @else if (extensions().length === 0) {
         <div class="run__empty">
           <p>{{ 'extensions.none_enabled' | vxNone }}</p>
-          <a [routerLink]="[]" fragment="settings/extensions">{{ 'extensions.go_to_manager' | translate }}</a>
+          <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/extensions">{{ 'extensions.go_to_manager' | translate }}</a>
         </div>
       } @else {
         <div class="run__grid">

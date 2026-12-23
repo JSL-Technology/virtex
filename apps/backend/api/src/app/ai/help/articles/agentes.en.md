@@ -1,6 +1,6 @@
 ---
 title: Agents (replenishment and quotes)
-route: /settings/ai
+opens: settings_ai
 ---
 
 ## What an agent is

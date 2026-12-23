@@ -11,7 +11,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { SaasService } from '../saas/saas.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
-import { ConfigService } from '@nestjs/config';
+import { FrontendUrlService } from '../mail/frontend-url.service';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
 import { Public } from '../security/decorators/public.decorator';
 import { SkipCsrf } from '../auth/decorators/skip-csrf.decorator';
@@ -36,7 +36,7 @@ export class PaymentController {
     private readonly paymentService: PaymentService,
     private readonly saasService: SaasService,
     private readonly auditTrailService: AuditTrailService,
-    private readonly configService: ConfigService
+    private readonly links: FrontendUrlService,
   ) {}
 
   /**
@@ -80,7 +80,7 @@ export class PaymentController {
       );
     }
 
-    const { successUrl, cancelUrl, planChangedUrl } = this.billingRedirectUrls();
+    const { successUrl, cancelUrl, planChangedUrl } = this.links.billingReturn();
     const audit = (details: Record<string, unknown>) =>
       this.auditTrailService.record(user.id, 'Organization', organizationId, ActionType.UPDATE, { action: 'start-plan-change', planSlug: plan.slug, ...details }, undefined, ip, organizationId);
 
@@ -100,19 +100,6 @@ export class PaymentController {
       await audit({ error: (e as Error).message });
       throw e;
     }
-  }
-
-  /**
-   * Where Stripe sends the browser back to. Built from FRONTEND_URL so the destination is always
-   * this application, never a value a caller supplied.
-   */
-  private billingRedirectUrls(): { successUrl: string; cancelUrl: string; planChangedUrl: string } {
-    const frontendUrl = this.configService.getOrThrow<string>('FRONTEND_URL').replace(/\/$/, '');
-    return {
-      successUrl: `${frontendUrl}/settings/billing?session_id={CHECKOUT_SESSION_ID}`,
-      cancelUrl: `${frontendUrl}/settings/billing`,
-      planChangedUrl: `${frontendUrl}/settings/billing?plan_change=confirmed`,
-    };
   }
 
   /**
@@ -179,7 +166,7 @@ export class PaymentController {
       throw new BadRequestError('payment.user_does_not_belong_organization');
     }
     // Same reasoning as the checkout session: the return URL is ours to decide, not the caller's.
-    const { cancelUrl: returnUrl } = this.billingRedirectUrls();
+    const { cancelUrl: returnUrl } = this.links.billingReturn();
     try {
       const result = await this.paymentService.createBillingPortalSession(user.organizationId, returnUrl);
       await this.auditTrailService.record(user.id, 'Organization', user.organizationId, ActionType.UPDATE, { action: 'create-portal-session' }, undefined, ip, user.organizationId);

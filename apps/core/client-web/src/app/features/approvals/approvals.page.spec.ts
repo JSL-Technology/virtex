@@ -13,6 +13,7 @@ import type { ModuleInbox } from '@virtex/shared/types';
 import { PendingDecision } from '../../core/inbox/approvals-inbox.service';
 import { signal } from '@angular/core';
 import { ModuleInboxService } from '../../core/inbox/module-inbox.service';
+import { anyoneWhoCan } from '../../../testing/screen-access';
 
 /**
  * The approvals inbox (QA A-11): purchase orders and requisitions waiting for a decision used to be
@@ -34,7 +35,7 @@ describe('ApprovalsPage', () => {
     amount: 1500,
     currencyCode: 'DOP',
     requestedAt: '2026-09-30T12:00:00Z',
-    route: '/purchasing/orders/po-1/edit',
+    destination: { type: 'purchase_order', id: 'po-1' },
     step: null,
     canDecide: true,
     blockedReasonKey: null,
@@ -53,6 +54,7 @@ describe('ApprovalsPage', () => {
     TestBed.configureTestingModule({
       imports: [ApprovalsPage],
       providers: [
+        anyoneWhoCan(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -90,7 +92,7 @@ describe('ApprovalsPage', () => {
     ]);
     const [item] = sections[0].items;
     expect(item).toEqual(
-      expect.objectContaining({ id: 'purchase_order:po-1', title: 'Orden de compra', link: '/acme/purchasing/orders/po-1/edit' }),
+      expect.objectContaining({ id: 'purchase_order:po-1', title: 'Orden de compra', link: { type: 'purchase_order', id: 'po-1' } }),
     );
     expect(item.detail).toContain('OC-0007');
   });
@@ -169,7 +171,7 @@ describe('ApprovalsPage', () => {
             titleKey: 'inbox.accounting.unposted_entry',
             titleParams: {},
             blockedSince: '2026-09-28T09:00:00Z',
-            route: '/accounting/journal-entries/je-9/edit',
+            destination: { type: 'journal_entry', id: 'je-9' },
           },
         ],
       },
@@ -183,7 +185,7 @@ describe('ApprovalsPage', () => {
       'approvals.document_type.purchase_order',
       'modules.accounting',
     ]);
-    expect(sections[1].items[0].link).toBe('/acme/accounting/journal-entries/je-9/edit');
+    expect(sections[1].items[0].link).toEqual({ type: 'journal_entry', id: 'je-9' });
     expect(moduleInbox.refresh).toHaveBeenCalled();
   });
 });

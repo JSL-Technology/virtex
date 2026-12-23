@@ -23,7 +23,7 @@
           </span>
         }
         @if (item.action; as action) {
-          <a class="il__action" appCanOpen [routerLink]="action.link" [queryParams]="action.queryParams">{{ action.labelKey | translate }}</a>
+          <a class="il__action" [appOpens]="action.destination">{{ action.labelKey | translate }}</a>
         }
         @if (itemActions(); as actions) {
           <div class="il__item-actions">

@@ -11,7 +11,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Sparkles, X, Plus, History, Trash2, SendHorizontal, Check, ArrowLeft, Square, ThumbsUp, ThumbsDown, Flag, TriangleAlert } from 'lucide-angular';
 import { Subscription } from 'rxjs';
@@ -35,6 +34,7 @@ import { ConsequencesService } from '../../../core/consequences/consequences.ser
 import { DialogService } from '../../../core/services/dialog.service';
 import { saveFile } from '../../../core/files/browser-files';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 /** One bubble of the conversation as the panel draws it. */
 interface PanelMessage {
@@ -80,7 +80,7 @@ const MAX_MESSAGE_CHARS = 4000;
 @Component({
   selector: 'app-copilot-panel',
   standalone: true,
-  imports: [NonePipe, FormsModule, RouterLink, TranslatePipe, LucideAngularModule, CopilotChartComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [RecordLinkDirective, NonePipe, FormsModule, TranslatePipe, LucideAngularModule, CopilotChartComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './copilot-panel.component.html',
   styleUrl: './copilot-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

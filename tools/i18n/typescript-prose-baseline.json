@@ -1,8 +1,7 @@
 {
-  "count": 5,
+  "count": 4,
   "files": {
     "apps/core/client-web/src/app/features/datasheets/components/datasheet-chart.component.ts": 1,
-    "apps/core/client-web/src/app/features/settings/my-profile/my-profile.page.ts": 1,
     "apps/core/client-web/src/testing/country.service.mock.ts": 3
   }
 }

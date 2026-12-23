@@ -4,6 +4,7 @@ import { InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { roundAmount } from '../common/money';
 import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { countsAsSaleSql, saleSignSql } from '../shared/database/sales-documents';
+import { LOW_STOCK_SQL, OUT_OF_STOCK_SQL } from '../shared/database/stock-level';
 
 /** The branches a figure covers: the ones named, or the whole company when null. */
 export type FigureBranches = readonly string[] | null;
@@ -54,7 +55,7 @@ export class HeadlineFiguresService {
   /** How many items are at or under their reorder level, and how many of them have run out. */
   async stock(organizationId: string): Promise<{ low: number; out: number }> {
     const [row]: { low: string; out: string }[] = await this.dataSource.query(
-      `SELECT COUNT(*) AS low, COUNT(*) FILTER (WHERE p."stock" <= 0) AS out
+      `SELECT COUNT(*) AS low, COUNT(*) FILTER (WHERE ${OUT_OF_STOCK_SQL('p')}) AS out
          FROM "products" p
         WHERE p."organization_id" = $1 AND ${LOW_STOCK_SQL('p')}`,
       [organizationId],
@@ -76,17 +77,6 @@ export class HeadlineFiguresService {
     return { active, change: changeBetween(active, Number(row?.before ?? 0)) };
   }
 }
-
-/**
- * What is running out, against the reorder level the tenant set.
- *
- * An item with no reorder level counts only when it has actually run out: guessing a threshold
- * would fill the list with items nobody is worried about.
- */
-export const LOW_STOCK_SQL = (alias: string): string => `(
-  ${alias}."kind" = 'GOOD' AND ${alias}."status" = 'Active'
-  AND ((${alias}."reorder_level" IS NOT NULL AND ${alias}."stock" <= ${alias}."reorder_level")
-       OR (${alias}."reorder_level" IS NULL AND ${alias}."stock" <= 0)))`;
 
 /**
  * The change from `previous` to `current`, as a fraction.

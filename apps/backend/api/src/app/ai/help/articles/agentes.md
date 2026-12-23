@@ -1,6 +1,6 @@
 ---
 title: Agentes (reposición y cotizaciones)
-route: /settings/ai
+opens: settings_ai
 ---
 
 ## Qué es un agente

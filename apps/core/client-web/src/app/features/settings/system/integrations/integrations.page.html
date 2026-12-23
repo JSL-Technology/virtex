@@ -14,7 +14,7 @@
         @if (card.link) {
           <a class="int__link" [routerLink]="card.link">{{ copy[card.id].action | translate }}</a>
         } @else {
-          <a class="int__link" [routerLink]="[]" [fragment]="card.fragment">{{ copy[card.id].action | translate }}</a>
+          <a class="int__link" [routerLink]="[]" queryParamsHandling="preserve" [fragment]="card.fragment">{{ copy[card.id].action | translate }}</a>
         }
       </li>
     }

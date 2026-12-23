@@ -8,6 +8,7 @@ import { NotificationService } from '../../core/services/notification';
 import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
 import { DocumentFlowMap, FlowNode, RelationshipMapService } from './data/relationship-map.service';
 import { RelationshipMapPage } from './relationship-map.page';
+import { anyoneWhoCan } from '../../../testing/screen-access';
 
 const node = (key: string, extra: Partial<FlowNode> = {}): FlowNode => {
   const [type, id] = key.split(':');
@@ -68,11 +69,12 @@ describe('RelationshipMapPage', () => {
     TestBed.configureTestingModule({
       imports: [RelationshipMapPage],
       providers: [
+        anyoneWhoCan(),
         provideRouter([]),
         { provide: RelationshipMapService, useValue: api },
         { provide: FormatService, useValue: { money: (n: number) => `RD$${n}`, date: (d: string) => d } },
         { provide: NotificationService, useValue: { httpErrorMessage: () => 'failed' } },
-        { provide: ActiveOrganizationService, useValue: { urlFor: (p: string) => `/acme/${p}` } },
+        { provide: ActiveOrganizationService, useValue: { urlFor: (p: string) => `/acme${p}`, currentUrl: () => '/' } },
       ],
     });
     const fixture = TestBed.createComponent(RelationshipMapPage);
@@ -129,7 +131,7 @@ describe('RelationshipMapPage', () => {
     fixture.componentInstance.open(MAP.nodes[2]);
     expect(navigate).not.toHaveBeenCalled();
     fixture.componentInstance.open(MAP.nodes[1]);
-    expect(navigate).toHaveBeenCalledWith('/acme/quotes/1/edit');
+    expect(String(navigate.mock.lastCall?.[0])).toBe('/acme/quotes/1/edit');
   });
 
   it('widens the depth the server said it stopped at', () => {

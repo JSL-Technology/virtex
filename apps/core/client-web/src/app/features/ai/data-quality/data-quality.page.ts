@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, ScanSearch } from 'lucide-angular';
 import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -7,6 +6,7 @@ import { composeKey } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { DataQualityApiService, DuplicateEntityType, DuplicateList, DuplicateStatus, DuplicateSuggestion } from './data-quality.service';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 /**
  * Master data › Data quality: customers, suppliers and products that are probably entered twice.
@@ -21,7 +21,7 @@ import { DataQualityApiService, DuplicateEntityType, DuplicateList, DuplicateSta
 @Component({
   selector: 'app-data-quality-page',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent],
+  imports: [RecordLinkDirective, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent],
   templateUrl: './data-quality.page.html',
   styleUrl: './data-quality.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

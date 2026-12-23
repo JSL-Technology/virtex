@@ -9,6 +9,7 @@ import { Customer, CustomerStatus } from './entities/customer.entity';
 @Injectable()
 export class CustomersDuplicatesSource implements OnModuleInit {
   readonly type = 'CUSTOMER' as const;
+  readonly destination = 'customer' as const;
   readonly viewPermission = PERMISSIONS.CUSTOMERS_VIEW;
   readonly editPermission = PERMISSIONS.CUSTOMERS_EDIT;
 
@@ -30,9 +31,5 @@ export class CustomersDuplicatesSource implements OnModuleInit {
       take: limit,
     });
     return rows.map((row) => ({ id: row.id, name: row.companyName, taxId: row.taxId ?? null, email: row.email, phone: row.phone }));
-  }
-
-  link(id: string): string {
-    return `/contacts/customers/${id}/edit`;
   }
 }

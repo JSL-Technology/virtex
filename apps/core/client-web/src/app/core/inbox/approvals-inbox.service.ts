@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Consent } from '@virtex/shared/types';
+import type { Destination } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 
 /** One document waiting for a decision, from any source (`GET /approvals/inbox`). */
@@ -14,7 +15,8 @@ export interface PendingDecision {
   amount: number | null;
   currencyCode: string | null;
   requestedAt: string | null;
-  route: string | null;
+  /** The document to look at before deciding. */
+  destination: Destination | null;
   step: number | null;
   canDecide: boolean;
   blockedReasonKey: string | null;

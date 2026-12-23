@@ -12,6 +12,7 @@ import { ToastContainerComponent } from './shared/components/ui/toast/toast-cont
 import { OfflineBannerComponent } from './shared/components/offline-banner/offline-banner.component';
 import { IdleWarningComponent } from './shared/components/idle-warning/idle-warning.component';
 import { ContextMenuComponent } from './shared/components/context-menu';
+import { splitQuery } from './core/navigation/arrival';
 
 @Component({
   selector: 'app-root',
@@ -60,9 +61,9 @@ export class App implements OnInit {
    * the verification had worked.
    */
   private reportFederatedStepUpReturn(url: string): void {
-    const query = url.split('?')[1];
-    if (!query) return;
-    const outcome = new URLSearchParams(query).get('step_up');
+    const address = this.router.parseUrl(url);
+    const { screen, application } = splitQuery(address.queryParams);
+    const outcome = application['step_up'];
     if (outcome !== 'ok' && outcome !== 'failed') return;
 
     if (outcome === 'ok') {
@@ -72,12 +73,8 @@ export class App implements OnInit {
     }
 
     // Strip the marker so it does not survive a refresh or get shared in a copied URL.
-    const [path] = url.split('?');
-    const params = new URLSearchParams(query);
-    params.delete('step_up');
-    params.delete('scope');
-    const rest = params.toString();
-    void this.router.navigateByUrl(rest ? `${path}?${rest}` : path, { replaceUrl: true });
+    address.queryParams = screen;
+    void this.router.navigateByUrl(address, { replaceUrl: true });
   }
 
 }

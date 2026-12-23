@@ -21,11 +21,7 @@
         <span class="wri__meta">{{ 'workflow_engine.version' | translate: { version: run.definitionVersion } }}</span>
         @if (run.subject?.label) {
           <span class="wri__subject">
-            @if (run.subject?.route) {
-              <a [routerLink]="link(run.subject!.route!)">{{ run.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
-            } @else {
-              {{ run.subject?.label }}
-            }
+            <a [appRecordLink]="run.subject">{{ run.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
           </span>
         }
       </div>

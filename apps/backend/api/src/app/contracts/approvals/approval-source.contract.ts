@@ -1,3 +1,5 @@
+import type { Destination } from '@virtex/shared/types';
+
 /**
  * A place where documents wait for someone's decision (QA A-11).
  *
@@ -29,8 +31,8 @@ export interface PendingDecision {
   readonly amount: number | null;
   readonly currencyCode: string | null;
   readonly requestedAt: string | null;
-  /** Where the document lives in the client, so the reviewer can read it before deciding. */
-  readonly route: string | null;
+  /** The document itself, so the reviewer can read it before deciding. Null when it has no screen. */
+  readonly destination: Destination | null;
   /** For multi-step workflows: the step now waiting. */
   readonly step: number | null;
   /**

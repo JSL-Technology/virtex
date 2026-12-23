@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
@@ -58,7 +58,7 @@ const DEFAULT_PERIOD_DAYS = 30;
  * re-pointed at another registration or organization.
  */
 @Injectable()
-export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
+export class SimulatedPaymentAdapter implements PaymentGateway {
   private readonly logger = new Logger(SimulatedPaymentAdapter.name);
   /** Per-process key. Sessions do not survive a restart, which is the right lifetime for a fake. */
   private readonly signingKey = randomBytes(32);
@@ -69,14 +69,6 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
     private readonly billingState: BillingStateService,
     private readonly dataSource: DataSource,
   ) {}
-
-  onModuleInit(): void {
-    if (!isDevLikeEnvironment()) return;
-    this.logger.warn(
-      { event: 'payment_provider_simulated' },
-      'Payment provider: simulated. Checkouts complete without charging. Set PAYMENT_PROVIDER=stripe and the STRIPE_* variables to use Stripe.',
-    );
-  }
 
   priceIdFor(plan: { slug: string }, period: BillingPeriod): string | null {
     return `sim_price_${plan.slug}_${period}`;

@@ -1,3 +1,4 @@
+import { asDestination } from '@virtex/shared/types';
 import { HelpService, chunkArticle, helpLanguageOf } from './help.service';
 import { AiKnowledgeChunk } from '../entities/ai-knowledge-chunk.entity';
 import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
@@ -6,7 +7,7 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 
 describe('chunkArticle', () => {
-  const article = `---\ntitle: NCF y e-CF\nroute: /accounts-payable\n---\n\nIntro sin encabezado.\n\n## Formato\n\nUn NCF tiene 11 caracteres.\n\n## Repetidos\n\nUn NCF es único.\n`;
+  const article = `---\ntitle: NCF y e-CF\nopens: vendor_bills\n---\n\nIntro sin encabezado.\n\n## Formato\n\nUn NCF tiene 11 caracteres.\n\n## Repetidos\n\nUn NCF es único.\n`;
 
   it('splits by section and carries the title, heading and route of each', () => {
     const chunks = chunkArticle('ncf.md', article);
@@ -31,7 +32,7 @@ describe('chunkArticle', () => {
     const [spanish] = chunkArticle('ncf.md', article);
     expect(spanish).toMatchObject({ language: 'es', countries: [] });
     // A market change rewrites the section: the hash covers it.
-    expect(chunkArticle('ncf.md', article.replace('route: /accounts-payable', 'route: /accounts-payable\ncountries: DO'))[0].contentHash)
+    expect(chunkArticle('ncf.md', article.replace('opens: vendor_bills', 'opens: vendor_bills\ncountries: DO'))[0].contentHash)
       .not.toBe(spanish.contentHash);
   });
 
@@ -42,6 +43,19 @@ describe('chunkArticle', () => {
     for (const file of spanish) expect(files).toContain(file.replace(/\.md$/, '.en.md'));
     const ncf = chunkArticle('ncf-recibidos.md', await fs.readFile(path.join(directory, 'ncf-recibidos.md'), 'utf8'));
     expect(ncf[0].countries).toEqual(['DO']);
+  });
+
+  /** Eleven of them sent people to `/anomalies` and `/predictions`, which had moved (auditoría V-34). */
+  it('the screen an article names is one the product has, and is named, not addressed', async () => {
+    const directory = path.join(__dirname, 'articles');
+    const files = (await fs.readdir(directory)).filter((name) => name.endsWith('.md'));
+    for (const file of files) {
+      const text = await fs.readFile(path.join(directory, file), 'utf8');
+      const opens = /^opens: (.+)$/m.exec(text)?.[1];
+      expect({ file, address: /^route:/m.test(text) }).toEqual({ file, address: false });
+      expect({ file, opens, known: opens === undefined || asDestination(opens) !== null }).toEqual({ file, opens, known: true });
+      expect({ file, route: chunkArticle(file, text)[0].route !== null }).toEqual({ file, route: opens !== undefined });
+    }
   });
 
   it('every shipped article has a title and at least one section', async () => {

@@ -45,8 +45,9 @@ export interface StockOnHandRow {
   productId: string;
   sku: string | null;
   name: string;
-  warehouseId: string;
-  warehouseName: string;
+  /** Null for a product that runs short and was never received anywhere. */
+  warehouseId: string | null;
+  warehouseName: string | null;
   quantityOnHand: number;
   /** Set aside for documents that will take it: accepted quotes, invoices not yet issued (INV-07). */
   quantityReserved: number;
@@ -118,11 +119,18 @@ export interface StockMovementRow {
   lotExpiryDate?: string | null;
 }
 
+/** `low`: at or under its reorder level. `out`: nothing left. What the figure and the alert count. */
+export const STOCK_LEVELS = ['low', 'out'] as const;
+export type StockLevel = (typeof STOCK_LEVELS)[number];
+
+export type StockOnHandPage = Paged<StockOnHandRow> & { products: number; totalValue: number };
+
 export interface StockOnHandQuery {
   warehouseId?: string | null;
   productId?: string | null;
   search?: string;
   includeZero?: boolean;
+  level?: StockLevel;
   page?: number;
   limit?: number;
 }
@@ -422,8 +430,8 @@ export class StockService {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/inventory`;
 
-  onHand(query: StockOnHandQuery = {}): Observable<Paged<StockOnHandRow> & { totalValue: number }> {
-    return this.http.get<Paged<StockOnHandRow> & { totalValue: number }>(`${this.url}/stock`, { params: toParams(query) });
+  onHand(query: StockOnHandQuery = {}): Observable<StockOnHandPage> {
+    return this.http.get<StockOnHandPage>(`${this.url}/stock`, { params: toParams(query) });
   }
 
   /** Who holds what: the reservations per document, product and warehouse (INV-07). */

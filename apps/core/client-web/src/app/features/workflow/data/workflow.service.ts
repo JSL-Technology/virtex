@@ -172,11 +172,11 @@ export interface WorkflowToken {
   wakeAt?: string;
 }
 
+/** What a run is about. When `type` is something the product opens, it leads there; «manual» does not. */
 export interface WorkflowSubject {
   type?: string;
   id?: string;
   label?: string;
-  route?: string;
 }
 
 export interface WorkflowInstance {

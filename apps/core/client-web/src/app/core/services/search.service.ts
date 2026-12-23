@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
+import type { Destination } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 
 /**
@@ -29,7 +30,7 @@ export interface SearchResult {
   amount?: number;
   currency?: string;
   status?: string;
-  link: string;
+  destination: Destination;
 }
 
 export interface SearchResultGroup {

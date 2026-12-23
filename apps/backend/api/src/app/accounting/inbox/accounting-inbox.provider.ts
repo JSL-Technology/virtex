@@ -67,7 +67,7 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
         id: entry.id,
         titleKey: 'inbox.accounting.draft_entry',
         titleParams: { number: entry.entryNumber ?? entry.id.slice(0, 8) },
-        route: `/accounting/journal-entries/${entry.id}/edit`,
+        destination: { type: 'journal_entry' as const, id: entry.id },
         blockedSince: new Date(entry.date).toISOString(),
       })),
     };
@@ -91,7 +91,7 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
         id: period.id,
         titleKey: 'inbox.accounting.period_overdue',
         titleParams: { period: period.name },
-        route: '/accounting/periods',
+        destination: { type: 'accounting_period' as const, id: period.id },
         blockedSince: new Date(period.endDate).toISOString(),
       })),
     };

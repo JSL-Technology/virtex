@@ -4,6 +4,11 @@
     "en": "This company's billing is managed by {{name}}.",
     "pt": "O faturamento desta empresa é gerenciado por {{name}}."
   },
+  "payment.checkout_not_settled": {
+    "es": "El proveedor de pagos todavía no da por cobrado este pago.",
+    "en": "The payment provider has not settled this payment yet.",
+    "pt": "O provedor de pagamentos ainda não dá este pagamento como recebido."
+  },
   "payment.failed_create_stripe_session_url": {
     "es": "No se pudo crear la sesión de pago.",
     "en": "The payment session could not be created.",
@@ -39,6 +44,11 @@
     "en": "The payment session does not belong to this organization.",
     "pt": "A sessão de pagamento não pertence a esta organização."
   },
+  "payment.payment_session_not_found": {
+    "es": "El proveedor de pagos no reconoce esta sesión de pago.",
+    "en": "The payment provider does not recognise this payment session.",
+    "pt": "O provedor de pagamentos não reconhece esta sessão de pagamento."
+  },
   "payment.plan_already_active": {
     "es": "Ya estás en este plan.",
     "en": "You are already on this plan.",
@@ -58,6 +68,11 @@
     "es": "Este plan no se puede contratar en este momento. Elige otro plan o vuelve a intentarlo más tarde.",
     "en": "This plan cannot be purchased right now. Choose another plan or try again later.",
     "pt": "Este plano não pode ser contratado no momento. Escolha outro plano ou tente novamente mais tarde."
+  },
+  "payment.provider_unreachable": {
+    "es": "El proveedor de pagos no responde en este momento. Vuelve a intentarlo en unos minutos.",
+    "en": "The payment provider is not answering right now. Try again in a few minutes.",
+    "pt": "O provedor de pagamentos não está respondendo no momento. Tente novamente em alguns minutos."
   },
   "payment.raw_request_body_unavailable_webhook_signature_cannot": {
     "es": "No se pudo verificar la firma del webhook porque el cuerpo original de la solicitud no está disponible.",

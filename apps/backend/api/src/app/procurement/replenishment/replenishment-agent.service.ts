@@ -133,7 +133,7 @@ export class ReplenishmentAgentService {
         } else if (settings.submitForApproval) {
           notes.push({ key: 'over_limit', params: { number: order.number, amount: planned.amount, limit: settings.maxOrderAmount } });
         }
-        proposals.push({ kind: 'purchase_order', id: order.id, label: order.number, link: `/purchasing/orders/${order.id}/edit`, state });
+        proposals.push({ kind: 'purchase_order', id: order.id, label: order.number, state });
       }
       const noSupplier = plan.skipped.filter((item) => item.reason === 'no_supplier');
       if (noSupplier.length) {

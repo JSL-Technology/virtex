@@ -6,6 +6,7 @@ import { StockReservationsPage } from './reservations.page';
 import { StockReservationRow, StockService } from '../data/stock.service';
 import { WarehousesService } from '../../masters/data/warehouses.service';
 import { NotificationService } from '../../../core/services/notification';
+import { anyoneWhoCan } from '../../../../testing/screen-access';
 
 /** Who holds what (INV-07): the server lists, the screen filters, pages and links each holder. */
 describe('StockReservationsPage', () => {
@@ -21,6 +22,7 @@ describe('StockReservationsPage', () => {
     TestBed.configureTestingModule({
       imports: [StockReservationsPage, TranslateModule.forRoot()],
       providers: [
+        anyoneWhoCan(),
         provideRouter([]),
         { provide: StockService, useValue: { reservations } },
         { provide: WarehousesService, useValue: { list: () => of([]) } },
@@ -61,10 +63,12 @@ describe('StockReservationsPage', () => {
   });
 
   it('links an invoice to its screen, and a holder it has none for to nothing', () => {
-    reservations = jest.fn().mockReturnValue(of({ items: [], total: 0, page: 1, limit: 100, pages: 0 }));
-    const page = create().componentInstance as unknown as { documentLink(r: StockReservationRow): string | null };
-    expect(page.documentLink({ ...row, sourceType: 'invoice', sourceId: 'i1' })).toBe('/invoices/i1');
-    expect(page.documentLink({ ...row, sourceType: 'production_order' })).toBeNull();
+    const held = [{ ...row, sourceType: 'invoice', sourceId: 'i1', reference: 'B01-1' }, { ...row, id: 'r2', sourceType: 'production_order', reference: 'OP-1' }];
+    reservations = jest.fn().mockReturnValue(of({ items: held, total: 2, page: 1, limit: 100, pages: 1 }));
+    const element: HTMLElement = create().nativeElement;
+    expect(element.querySelector('a[href="/invoices/i1"]')?.textContent?.trim()).toBe('B01-1');
+    const loose = [...element.querySelectorAll('td a')].find((link) => link.textContent?.trim() === 'OP-1');
+    expect(loose?.getAttribute('href')).toBeNull();
   });
 
   it('says why it could not load', () => {

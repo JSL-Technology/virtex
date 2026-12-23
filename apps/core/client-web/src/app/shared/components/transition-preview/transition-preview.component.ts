@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
 
 import { LucideAngularModule, Check, X, AlertTriangle } from 'lucide-angular';
-import { Consent, WindowedId } from '@virtex/shared/types';
+import { Consent, LedgerEffect, SequenceEffect, StockEffect, TransitionPreview, WindowedId } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
-import { TransitionPreview, LedgerEffect, StockEffect, SequenceEffect } from './transition-preview.model';
+import { OpensDirective } from '../record-link/opens.directive';
 
 /**
  * What a business transition would do, shown before it does it.
@@ -20,13 +19,13 @@ import { TransitionPreview, LedgerEffect, StockEffect, SequenceEffect } from './
  * ## Why a failed precondition carries a link
  *
  * "The period is closed" without a way to open it is a more detailed way of saying no. Every
- * blocking condition that has an unambiguous destination offers it; the ones that do not say so by
- * offering nothing, rather than by guessing.
+ * blocking condition that has an unambiguous destination offers it, to whoever can open it; the ones
+ * that do not say so by offering nothing, rather than by guessing.
  */
 @Component({
   selector: 'app-transition-preview',
   standalone: true,
-  imports: [CommonModule, ConsentDirective, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES],
+  imports: [CommonModule, ConsentDirective, OpensDirective, TranslateModule, LucideAngularModule, ...FORMAT_PIPES],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './transition-preview.component.html',
   styleUrls: ['./transition-preview.component.scss'],

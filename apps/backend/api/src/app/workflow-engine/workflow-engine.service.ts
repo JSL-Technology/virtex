@@ -769,13 +769,10 @@ export function assertCanAct(task: WorkflowTask, actor: TaskActor): void {
 function sanitizeSubject(subject: WorkflowSubject | null | undefined): WorkflowSubject | null {
   if (!subject || typeof subject !== 'object') return null;
   const clip = (value: unknown, max: number) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined);
-  const route = clip(subject.route, 300);
   const clean: WorkflowSubject = {
     type: clip(subject.type, 60),
     id: clip(subject.id, 120),
     label: clip(subject.label, 200),
-    // Only an in-app path: a subject route is rendered as a link in the inbox.
-    route: route && route.startsWith('/') && !route.startsWith('//') ? route : undefined,
   };
   return clean.type || clean.id || clean.label ? clean : null;
 }

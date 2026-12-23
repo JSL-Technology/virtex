@@ -432,12 +432,22 @@
       "PURCHASE_ORDER",
       "PURCHASE_REQUISITION"
     ],
+    "billing.checkout": [
+      "applied",
+      "confirming",
+      "unconfirmed"
+    ],
     "billing.invoice_status": [
       "draft",
       "open",
       "paid",
       "uncollectible",
       "void"
+    ],
+    "billing.plan_change": [
+      "applied",
+      "confirming",
+      "unconfirmed"
     ],
     "billing.subscription_status": [
       "active",
@@ -803,6 +813,10 @@
       "DRAFT",
       "POSTED",
       "CANCELLED"
+    ],
+    "inventory.stock.level": [
+      "low",
+      "out"
     ],
     "inventory.movements.type": [
       "OPENING",

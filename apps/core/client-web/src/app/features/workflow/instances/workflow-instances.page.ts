@@ -19,6 +19,7 @@ import {
   WorkflowInstanceStatus,
   WorkflowService,
 } from '../data/workflow.service';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 const STATUSES: WorkflowInstanceStatus[] = ['RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'];
 const SEARCH_DEBOUNCE_MS = 300;
@@ -35,7 +36,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 @Component({
   selector: 'app-workflow-instances-page',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, RouterLink, RowLinkDirective, ...FORMAT_PIPES, ...VX_UI, ListShellComponent, VxDateRangeComponent],
+  imports: [RecordLinkDirective, TranslateModule, LucideAngularModule, RouterLink, RowLinkDirective, ...FORMAT_PIPES, ...VX_UI, ListShellComponent, VxDateRangeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workflow-instances.page.scss',
   template: `
@@ -118,11 +119,7 @@ const SEARCH_DEBOUNCE_MS = 300;
                   <span class="wfr__sub">{{ 'workflow_engine.version' | translate: { version: run.definitionVersion } }}</span>
                 </td>
                 <td class="wfr__subject">
-                  @if (run.subject?.route) {
-                    <a class="table-link" [routerLink]="link(run.subject!.route!)">{{ run.subject?.label || ('workflow_engine.instance.untitled' | translate) }}</a>
-                  } @else {
-                    {{ run.subject?.label || ('workflow_engine.instance.untitled' | translate) }}
-                  }
+                  <a [appRecordLink]="run.subject">{{ run.subject?.label || ('workflow_engine.instance.untitled' | translate) }}</a>
                 </td>
                 <td><vx-badge [tone]="tone(run.status)">{{ statusKey(run.status) | translate }}</vx-badge></td>
                 <td class="wfr__where">

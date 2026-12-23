@@ -12,6 +12,7 @@ import { DataSource, EntityNotFoundError, QueryFailedError } from 'typeorm';
 import { I18nService } from './i18n.service';
 import { isLocalizedError } from './localized.exception';
 import { composeKey } from '@virtex/shared/types';
+import { remedyFor } from '../shared/remedies/remedies';
 import { currentLanguage } from './request-locale';
 import { fieldLabel, fieldLabelKey } from './validation-messages';
 
@@ -21,9 +22,10 @@ import { fieldLabel, fieldLabelKey } from './validation-messages';
  * Runs last in the filter chain (registered first — Nest applies global filters in reverse), so
  * everything that has not been handled more specifically passes through here and comes out with:
  *
- *     { statusCode, code, message, timestamp, path }
+ *     { statusCode, code, messageKey, params, remedy?, timestamp, path }
  *
- * — `code` stable and machine-readable, `message` in the reader's language.
+ * — `code` stable and machine-readable, `messageKey` the sentence the client words, and `remedy`
+ * the place where the reader solves it, when there is one.
  *
  * ## Three kinds of thing arrive here
  *
@@ -115,6 +117,8 @@ export class I18nExceptionFilter implements ExceptionFilter {
         code,
         messageKey,
         params,
+        // Undefined for most, and then it is not sent.
+        remedy: remedyFor({ code, messageKey }),
         ...extra,
         timestamp: new Date().toISOString(),
         path: httpAdapter.getRequestUrl(request),

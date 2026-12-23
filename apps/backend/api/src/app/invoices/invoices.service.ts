@@ -1,4 +1,11 @@
-import type { LocalizedName } from '@virtex/shared/types';
+import type {
+  LedgerEffect,
+  LedgerEffectLine,
+  LocalizedName,
+  Precondition,
+  TransitionEffect,
+  TransitionPreview,
+} from '@virtex/shared/types';
 import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
@@ -124,14 +131,7 @@ import {
 } from '../localization/fiscal/tax-determination/tax-determination.types';
 import { Customer } from '../customers/entities/customer.entity';
 import { toIsoDate } from '../common/dates';
-import {
-  TransitionPreview,
-  Precondition,
-  TransitionEffect,
-  LedgerEffect,
-  LedgerEffectLine,
-} from '../shared/transitions/transition-preview';
-import { REMEDIES } from '../shared/transitions/remedies';
+import { remedyFor } from '../shared/remedies/remedies';
 import { issuedDocumentFiscalAttributes } from '../organizations/contracts/fiscal-identity.contract';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { I18nService } from '../i18n/i18n.service';
@@ -512,7 +512,7 @@ export class InvoicesService {
           status: 'failed',
           messageKey: error.messageKey,
           params: error.params,
-          remedy: REMEDIES[error.code],
+          remedy: remedyFor(error),
         });
         return { canExecute: false, preconditions, effects };
       }

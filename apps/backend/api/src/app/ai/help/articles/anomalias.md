@@ -1,6 +1,6 @@
 ---
 title: Anomalías detectadas
-route: /anomalies
+opens: anomalies
 ---
 
 ## Qué es

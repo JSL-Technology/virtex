@@ -89,7 +89,7 @@
         <lucide-icon [img]="WarnIcon" size="18" aria-hidden="true"></lucide-icon>
         <p>
           {{ 'inventory.adjustments.accounts_missing' | translate }}
-          <a [href]="settingsLink">{{ 'inventory.adjustments.accounts_missing_link' | translate }}</a>
+          <a [appOpens]="{ type: 'settings_inventory_accounts' }">{{ 'inventory.adjustments.accounts_missing_link' | translate }}</a>
         </p>
       </div>
     }

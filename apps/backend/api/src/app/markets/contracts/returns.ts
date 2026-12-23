@@ -1,5 +1,6 @@
 import type { CapabilityCoverage } from './coverage';
 import type { WithholdingPartyType } from './taxes';
+import type { Destination } from '@virtex/shared/types';
 
 /**
  * The periodic returns a market's authority requires, and how the product helps file them.
@@ -24,8 +25,8 @@ import type { WithholdingPartyType } from './taxes';
 export interface ReturnPreparationReport {
   /** Catalogue key of the report's name. */
   labelKey: string;
-  /** Absolute application route (pages mount in tabs, so links must be absolute). */
-  route: string;
+  /** The screen that shows it. */
+  destination: Destination;
 }
 
 /** The period a return covers, in the filer's own fiscal time zone. */

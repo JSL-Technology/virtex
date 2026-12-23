@@ -1,4 +1,6 @@
-/** Algo que espera a esta persona, ya compuesto en su idioma y con las rutas de su empresa. */
+import type { Destination } from '@virtex/shared/types';
+
+/** Algo que espera a esta persona, ya compuesto en su idioma. */
 export interface InboxItem {
   id: string;
   /** El nombre del documento o de la tarea. */
@@ -12,15 +14,14 @@ export interface InboxItem {
   /** La cifra que decide —un importe—, ya formateada. */
   amount?: string;
   /** A dónde lleva el título. Ausente cuando el elemento se resuelve aquí mismo. */
-  link?: unknown[] | string | null;
+  link?: unknown[] | string | Destination | null;
   /** Lo que lo resuelve en otra pantalla: cobrar una factura vencida. Solo se ofrece a quien puede abrirla. */
   action?: InboxAction;
 }
 
 export interface InboxAction {
   labelKey: string;
-  link: string;
-  queryParams?: Record<string, string>;
+  destination: Destination;
 }
 
 /** Un tramo de la bandeja: aprobaciones, tareas, avisos. */

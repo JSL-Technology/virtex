@@ -41,6 +41,9 @@ export function authServiceMock(options: AuthServiceMockOptions = {}) {
     hasPermissions: (required: string[]) =>
       permissions.includes('*') || required.every((p) => permissions.includes(p)),
     getPermissions$: (): Observable<string[]> => of(permissions),
+    // The plan has everything unless a spec is about what it lacks.
+    hasModule: () => true,
+    hasFeature: () => true,
 
     resolveSession: jest.fn(() => of(authenticated)),
     reloadSession: jest.fn(() => of(authenticated)),

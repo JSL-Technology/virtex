@@ -67,6 +67,7 @@ import { AiSettingsService } from './settings/ai-settings.service';
 import { AiSettingsController } from './settings/ai-settings.controller';
 import { AuditModule } from '../audit/audit.module';
 import { AiRetentionService } from './settings/ai-retention.service';
+import { MailModule } from '../mail/mail.module';
 
 /**
  * The AI platform: the gateway every model call goes through, photo-assisted catalogue entry, and
@@ -89,6 +90,8 @@ import { AiRetentionService } from './settings/ai-retention.service';
     BullModule.registerQueue({ name: AI_REPORTS_QUEUE }),
     InventoryModule,
     AuditModule,
+    // The one place that builds addresses of the client (`FrontendUrlService`).
+    MailModule,
   ],
   controllers: [AiController, ProvenanceController, CloseAssistantController, McpController, McpOAuthController, McpWellKnownController, CopilotController, CopilotDataController, CashflowController, ManagerReportController, DataQualityController, AgentsController, AiSettingsController],
   providers: [

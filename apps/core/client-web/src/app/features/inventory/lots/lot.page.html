@@ -235,11 +235,7 @@
                   <td>{{ row.date | vxDate: 'dateTime' }}</td>
                   <td>{{ movementTypeKey(row.type) | translate }}</td>
                   <td>
-                    @if (documentLink(row); as link) {
-                      <a [routerLink]="link">{{ row.party?.number ?? row.reference }}</a>
-                    } @else {
-                      {{ row.party?.number ?? row.reference }}
-                    }
+                    <a [appRecordLink]="row.sourceType | stockSource: row.sourceId">{{ row.party?.number ?? row.reference }}</a>
                   </td>
                   <td>{{ row.party?.partyName ?? '—' }}</td>
                   <td>{{ row.warehouseName }}</td>

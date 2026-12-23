@@ -60,7 +60,7 @@ describeWithDb('la bandeja de Ventas', () => {
       counterparty: 'QA-Colmado',
       amount: 40,
       currencyCode: 'USD',
-      action: { route: '/customer-receipts/new', queryParams: { invoiceId: items[0].id } },
+      action: { destination: { type: 'collect_invoice', id: items[0].id } },
     });
   });
 

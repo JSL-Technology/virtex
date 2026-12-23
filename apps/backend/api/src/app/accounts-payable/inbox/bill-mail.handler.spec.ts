@@ -84,7 +84,7 @@ describe('BillMailHandler', () => {
     ]);
     const outcome = await handler.handle(message);
     expect(capture.capture).toHaveBeenCalledWith('org-1', null, expect.objectContaining({ fileName: 'f.pdf' }), { kind: 'mail', inboundMessageId: 'msg-1' });
-    expect(outcome).toEqual({ status: 'PROCESSED', records: [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123', link: '/accounts-payable/bill-1' }] });
+    expect(outcome).toEqual({ status: 'PROCESSED', records: [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123' }] });
     const [dto, , actor] = bills.create.mock.calls[0] as unknown as [Record<string, unknown>, string, unknown];
     expect(dto).toMatchObject({ vendorId: 'sup-1', purchaseOrderId: 'po-1', dueDate: '2026-10-05', attachmentIds: ['att-1'] });
     expect((dto['lines'] as Array<Record<string, unknown>>)[0]).toMatchObject({ productId: 'cement', purchaseOrderLineId: 'pol-1' });
@@ -122,7 +122,7 @@ describe('BillMailHandler', () => {
     // The bill read is a draft; the two it could not read keep the message in front of a person.
     expect(outcome).toEqual({
       status: 'NEEDS_REVIEW',
-      records: [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123', link: '/accounts-payable/bill-1' }],
+      records: [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123' }],
       review: {
         bills: [],
         unread: [

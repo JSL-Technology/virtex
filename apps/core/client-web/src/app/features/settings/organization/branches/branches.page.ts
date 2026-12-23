@@ -114,7 +114,7 @@ export class BranchesSettingsPage implements OnInit {
     // `#settings/branches/new`: open the form on arrival, then leave the fragment at the section.
     if (this.router.url.split('#')[1] === 'settings/branches/new') {
       this.openCreate();
-      void this.router.navigate([], { fragment: 'settings/branches', replaceUrl: true });
+      void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: 'settings/branches', replaceUrl: true });
     }
   }
 

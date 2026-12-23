@@ -215,7 +215,7 @@ export class SubsidiariesPage implements OnInit {
     // the fragment at the section so closing the form or reloading does not reopen it.
     if (this.router.url.split('#')[1] === 'settings/subsidiaries/new') {
       this.openCreateModal();
-      void this.router.navigate([], { fragment: 'settings/subsidiaries', replaceUrl: true });
+      void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: 'settings/subsidiaries', replaceUrl: true });
     }
     this.countryService
       .getSupportedCountries()

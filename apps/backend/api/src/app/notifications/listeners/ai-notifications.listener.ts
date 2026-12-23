@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
-import { LanguageCode, matchLanguage } from '@virtex/shared/types';
+import { LanguageCode, matchLanguage, asDestination } from '@virtex/shared/types';
 import { AI_RUN_FINDINGS, AiRunFindingsEvent } from '../../contracts/ai-insights/ai-run-findings.contract';
 import { AI_REPORT_READY, AiReportReadyEvent } from '../../contracts/ai-insights/ai-report-ready.contract';
 import { AI_BUDGET_THRESHOLD, AiBudgetThresholdEvent } from '../../contracts/ai-insights/ai-budget.contract';
@@ -67,13 +67,13 @@ export class AiNotificationsListener {
                   titleKey: 'notifications.ai.close_plan.title',
                   bodyKey: 'notifications.ai.close_plan.body',
                   params: {},
-                  link: `/accounting/closing/checklist?period=${event.sourceRunId ?? ''}`,
+                  destination: asDestination('period_close', event.sourceRunId),
                 }
               : {
                   titleKey: 'notifications.ai.manager_report.title',
                   bodyKey: 'notifications.ai.manager_report.body',
                   params: { month: formatMonth(event.period, language) },
-                  link: `/reports/manager-report?id=${event.reportId}`,
+                  destination: asDestination('manager_report', event.reportId),
                 };
           await this.notifications.createLocalizedNotification(recipient.id, language, { ...notice, organizationId: event.organizationId });
         }
@@ -102,7 +102,7 @@ export class AiNotificationsListener {
               spent: formatMoney(event.spentUsd, 'USD', language),
               budget: formatMoney(event.budgetUsd, 'USD', language),
             },
-            link: '/settings/ai',
+            destination: { type: 'settings_ai' },
             organizationId: event.organizationId,
           });
         }
@@ -133,7 +133,7 @@ export class AiNotificationsListener {
         titleKey: 'notifications.ai.stockouts.title',
         bodyKey: count === 1 ? 'notifications.ai.stockouts.body_one' : 'notifications.ai.stockouts.body',
         params: { count, products: products.join(', '), date: formatDate(earliestDate, language) },
-        link: '/inventory/predictions',
+        destination: { type: 'stock_forecast' },
         organizationId: event.organizationId,
       });
     }
@@ -147,7 +147,7 @@ export class AiNotificationsListener {
         titleKey: critical ? 'notifications.ai.anomalies.title_critical' : 'notifications.ai.anomalies.title',
         bodyKey: count === 1 ? 'notifications.ai.anomalies.body_one' : 'notifications.ai.anomalies.body',
         params: { count, critical },
-        link: '/reports/anomalies',
+        destination: { type: 'anomalies' },
         organizationId: event.organizationId,
       });
     }
@@ -166,7 +166,7 @@ export class AiNotificationsListener {
           date: formatDate(date, language),
           lowest: formatMoney(lowestExpected, currency, language),
         },
-        link: '/accounting/treasury/cash-flow',
+        destination: { type: 'cash_forecast' },
         organizationId: event.organizationId,
       });
     }

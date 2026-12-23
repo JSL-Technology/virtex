@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, TriangleAlert } from 'lucide-angular';
 import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -7,6 +7,7 @@ import { composeKey } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
 import { DocumentShellComponent, DocumentTone } from '../../../shared/components/gestures';
 import { CopilotApiService, CopilotProposal } from '../copilot/copilot-api.service';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 /**
  * A draft proposed for the person — by an external agent over MCP, or in the assistant — to review
@@ -16,7 +17,7 @@ import { CopilotApiService, CopilotProposal } from '../copilot/copilot-api.servi
 @Component({
   selector: 'app-proposal-page',
   standalone: true,
-  imports: [TranslatePipe, LucideAngularModule, RouterLink, DocumentShellComponent, ...FORMAT_PIPES],
+  imports: [RecordLinkDirective, TranslatePipe, LucideAngularModule, DocumentShellComponent, ...FORMAT_PIPES],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- A document window like every other: its header, its state, its loading and its error. -->
@@ -58,7 +59,7 @@ import { CopilotApiService, CopilotProposal } from '../copilot/copilot-api.servi
           }
           @case ('CONFIRMED') {
             @if (p.result; as created) {
-              <a [routerLink]="created.link">{{ 'ai.copilot.open_draft' | translate: { number: created.label } }}</a>
+              <a [appRecordLink]="created.destination">{{ 'ai.copilot.open_draft' | translate: { number: created.label } }}</a>
             }
           }
           @default {

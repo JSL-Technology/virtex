@@ -41,8 +41,8 @@ describe('NotificationsPage', () => {
 
   it('should display notifications from the service', () => {
     const mockNotifications: Notification[] = [
-      { id: '1', title: 'Test 1', body: 'Body 1', read: false, createdAt: new Date().toISOString() },
-      { id: '2', title: 'Test 2', body: 'Body 2', read: true, createdAt: new Date().toISOString() },
+      { id: '1', title: 'Test 1', body: 'Body 1', read: false, createdAt: new Date().toISOString(), organizationId: null, destination: null },
+      { id: '2', title: 'Test 2', body: 'Body 2', read: true, createdAt: new Date().toISOString(), organizationId: null, destination: null },
     ];
     notificationService.notifications.set(mockNotifications);
     fixture.detectChanges();
@@ -52,7 +52,7 @@ describe('NotificationsPage', () => {
 
   it('opens the notification when it is clicked (QA B-02)', () => {
     const mockNotifications: Notification[] = [
-      { id: '1', title: 'Test 1', body: 'Body 1', read: false, createdAt: new Date().toISOString() }
+      { id: '1', title: 'Test 1', body: 'Body 1', read: false, createdAt: new Date().toISOString(), organizationId: null, destination: null }
     ];
     notificationService.notifications.set(mockNotifications);
     fixture.detectChanges();

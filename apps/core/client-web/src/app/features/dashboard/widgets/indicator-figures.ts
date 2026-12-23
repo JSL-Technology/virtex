@@ -33,7 +33,7 @@ export const SUMMARY_FIGURES = {
   'low-stock-items': (s, r) => ({
     value: r.number(s.lowStockProducts, '1.0-0'),
     note: s.outOfStockProducts ? r.t('overview.figures.out_of_stock', { count: s.outOfStockProducts }) : null,
-    sources: ['/inventory/stock', '/inventory/products'],
+    sources: ['/inventory/stock?level=low', '/inventory/products'],
   }),
   'active-customers': (s, r) => ({
     value: r.number(s.activeCustomers, '1.0-0'),

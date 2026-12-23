@@ -36,6 +36,8 @@ import { dataVersionInterceptor } from './core/data/data-version.interceptor';
 import { noticesInterceptor } from './core/http/notices.interceptor';
 import { readFailuresInterceptor } from './core/http/reads/read-failures.interceptor';
 import { transientRetryInterceptor } from './core/http/reads/transient-retry.interceptor';
+import { CAN_OPEN_SETTINGS } from './core/navigation/settings-access';
+import { SettingsCatalogue } from './features/settings/shell/settings-catalogue.service';
 
 const CORE_PROVIDERS = [
   // Resolve the session before the first route is evaluated, so the guards never see a "pending"
@@ -139,6 +141,8 @@ export const appConfig: ApplicationConfig = {
     ...CHARTS_PROVIDERS,
     ...I18N_PROVIDERS,
     ...RECAPTCHA_PROVIDERS,
+    // Settings answers which of its sections a person can open, for every link that leads to one.
+    { provide: CAN_OPEN_SETTINGS, useFactory: () => { const catalogue = inject(SettingsCatalogue); return (section: string) => catalogue.canOpen(section); } },
     provideHttpClient(
       // `activeOrganizationInterceptor` va después del de autenticación y antes del de
       // idempotencia: necesita que la petición ya sea la definitiva para sellarla con la empresa,

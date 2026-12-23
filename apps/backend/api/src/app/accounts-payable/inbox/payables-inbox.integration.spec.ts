@@ -58,7 +58,7 @@ describeWithDb('la bandeja de Compras', () => {
       counterparty: 'QA-Suplidora',
       amount: 60,
       currencyCode: 'USD',
-      action: { route: '/accounts-payable/payments/new', queryParams: { billId: items[0].id } },
+      action: { destination: { type: 'pay_vendor_bill', id: items[0].id } },
     });
   });
 

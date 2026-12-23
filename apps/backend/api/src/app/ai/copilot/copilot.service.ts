@@ -25,6 +25,7 @@ import { organizationMarket } from '../../organizations/contracts/market.contrac
 import { AiSettingsService } from '../settings/ai-settings.service';
 import { historyForModel, maskIdentifiers, toolsInContext } from './copilot-history';
 import type { AiMessageVerdict } from '../entities/ai-message-feedback.entity';
+import { asDestination } from '@virtex/shared/types';
 
 /** Tools whose purpose is finding a party by its identifier: their results are not masked. */
 const IDENTIFIER_SEARCH_TOOLS = new Set(['search_customers', 'search_suppliers']);
@@ -851,7 +852,7 @@ function publicAction(action: AiPendingAction) {
     afterExternalText: action.afterExternalText,
     channel: action.channel,
     status: action.status,
-    result: action.result?.['id'] ? { id: action.result['id'], link: action.result['link'], label: action.result['label'] } : null,
+    result: action.result?.['id'] ? { destination: asDestination(action.result['entityType'], action.result['id']), label: action.result['label'] } : null,
     error: action.error,
     createdAt: action.createdAt,
     decidedAt: action.decidedAt,

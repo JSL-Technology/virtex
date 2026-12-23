@@ -1,6 +1,6 @@
 ---
 title: Conectar un asistente de IA externo (MCP)
-route: /settings/integrations
+opens: settings_integrations
 ---
 
 ## Qué es

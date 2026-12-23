@@ -275,8 +275,15 @@ export const NO_WARNING_NEEDED: readonly { readonly why: string; readonly routes
     routes: ['POST ai/copilot/proposals/:id/confirm', 'POST ai/copilot/proposals/:id/reject'],
   },
   {
-    why: 'Takes back a decision that hid something from a list; the same place offers it again.',
-    routes: ['POST ai/anomalies/:id/reopen', 'POST ai/data-quality/duplicates/:id/decision'],
+    why: 'Takes back a decision, or what the system did by itself; the same place offers it again.',
+    routes: [
+      'POST ai/anomalies/:id/reopen', 'POST ai/data-quality/duplicates/:id/decision', 'POST inbound-mail/:purpose/messages/:id/restore',
+      'POST reconciliation/statements/:id/unmatch',
+    ],
+  },
+  {
+    why: 'Creates the address mail will arrive at, where there was none: nothing is sent, and nothing is replaced.',
+    routes: ['POST inbound-mail/mailboxes/:purpose'],
   },
   {
     why: 'What each person keeps for themselves: their notices, favourites, tabs, pinned charts and preferences.',
@@ -313,8 +320,7 @@ export const NO_WARNING_NEEDED: readonly { readonly why: string; readonly routes
   {
     why: 'The document was already issued and the system retries by itself: this only brings the next attempt forward.',
     routes: [
-      'POST einvoicing/regime/submissions/:id/retry', 'POST einvoicing/invoices/:invoiceId/delivery/retry', 'POST inbound-mail/:purpose/messages/:id/retry', 'POST inbound-mail/mailboxes/:purpose', 'POST inbound-mail/:purpose/messages/:id/restore',
-      'POST reconciliation/statements/:id/unmatch',
+      'POST einvoicing/regime/submissions/:id/retry', 'POST einvoicing/invoices/:invoiceId/delivery/retry', 'POST inbound-mail/:purpose/messages/:id/retry',
     ],
   },
   {

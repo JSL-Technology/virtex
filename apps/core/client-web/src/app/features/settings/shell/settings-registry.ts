@@ -65,6 +65,8 @@ export interface SettingsSectionDef {
   countries?: readonly string[];
   /** Hidden for companies of these countries. */
   exceptCountries?: readonly string[];
+  /** The section that does this job in the other markets: a link to one opens the other there. */
+  elsewhere?: string;
   /** Shown only when the company's plan includes this capability (single sign-on is Enterprise's). */
   feature?: SaasFeatureKey;
   /** Inputs for the section's component — one component may serve two sections. */
@@ -182,13 +184,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     load: () => import('../finance/accounting-policies/accounting-policies.page').then((m) => m.AccountingPoliciesPage),
   },
   {
-    id: 'fiscal', group: 'accounting', scope: 'company', icon: ReceiptText, countries: ['DO'],
+    id: 'fiscal', group: 'accounting', scope: 'company', icon: ReceiptText, countries: ['DO'], elsewhere: 'einvoicing-regime',
     labelKey: 'settings.sections_meta.fiscal.label', descriptionKey: 'settings.sections_meta.fiscal.description',
     keywordsKey: 'settings.sections_meta.fiscal.keywords', viewPermission: 'taxes:view', editPermission: 'taxes:edit',
     load: () => import('../fiscal/fiscal.page').then((m) => m.FiscalSettingsPage),
   },
   {
-    id: 'einvoicing-regime', group: 'accounting', scope: 'company', icon: Landmark, exceptCountries: ['DO'],
+    id: 'einvoicing-regime', group: 'accounting', scope: 'company', icon: Landmark, exceptCountries: ['DO'], elsewhere: 'fiscal',
     labelKey: 'settings.sections_meta.einvoicing_regime.label', descriptionKey: 'settings.sections_meta.einvoicing_regime.description',
     keywordsKey: 'settings.sections_meta.einvoicing_regime.keywords', viewPermission: 'taxes:view', editPermission: 'taxes:edit',
     load: () => import('../finance/einvoicing-regime/einvoicing-regime.page').then((m) => m.EinvoicingRegimePage),

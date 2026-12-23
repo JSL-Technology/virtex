@@ -7,7 +7,7 @@
          the country, contradicting that section (QA R3-M03). -->
     <p class="e-empty">
       {{ 'settings.pages.einvoicing.configured_elsewhere' | translate }}
-      <a [routerLink]="[]" fragment="settings/fiscal">{{ 'settings.sections_meta.fiscal.label' | translate }}</a>
+      <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/fiscal">{{ 'settings.sections_meta.fiscal.label' | translate }}</a>
     </p>
   } @else if (!hasRegime()) {
     <!--

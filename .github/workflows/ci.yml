@@ -443,6 +443,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:consequences
 
+      # The server says WHAT a notice, a pending item or a help article is about, and the client decides
+      # WHERE that opens, from one shared catalogue. An address written on the server outlives the screen
+      # it named: an entry's approval opened «Page not found» and nobody could confirm a new e-mail.
+      - name: npm run verify:destinations
+        if: ${{ !cancelled() }}
+        run: npm run verify:destinations
+
       # Every controller declares the platform module it belongs to (@InModule), the module of its
       # folder. ProductAccessGuard lets a company in only where a product it works under, in
       # service, runs; a controller that declares nothing would answer 403 to everyone, and one that

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isDevLikeEnvironment } from '../config/environment';
 
@@ -44,5 +45,13 @@ export function choosePaymentGateway<T>(
 ): T {
   const provider = resolvePaymentProvider(config);
   providerInfo.labels(provider).set(1);
+  // Said here, where it is chosen: each adapter is built whichever one is in force, and the
+  // simulated one used to announce itself on a machine that was talking to Stripe.
+  if (provider === 'simulated') {
+    new Logger('PaymentProvider').warn(
+      { event: 'payment_provider_simulated' },
+      'Payment provider: simulated. Checkouts complete without charging. Set PAYMENT_PROVIDER=stripe and the STRIPE_* variables to use Stripe.',
+    );
+  }
   return gateways[provider];
 }

@@ -75,7 +75,7 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
         id: invoice.id,
         titleKey: 'inbox.sales.overdue_invoice',
         titleParams: { number: nameOf(invoice) },
-        route: `/invoices/${invoice.id}`,
+        destination: { type: 'invoice' as const, id: invoice.id },
         blockedSince: new Date(invoice.dueDate).toISOString(),
         counterparty: invoice.customerName || null,
         // Lo que falta por cobrar, no el total de la factura.
@@ -83,8 +83,7 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
         currencyCode: invoice.currencyCode,
         action: {
           labelKey: 'inbox.sales.collect',
-          route: '/customer-receipts/new',
-          queryParams: { invoiceId: invoice.id },
+          destination: { type: 'collect_invoice' as const, id: invoice.id },
         },
       })),
     };
@@ -103,7 +102,7 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
         id: invoice.id,
         titleKey: 'inbox.sales.draft_invoice',
         titleParams: { number: nameOf(invoice) },
-        route: `/invoices/${invoice.id}`,
+        destination: { type: 'invoice' as const, id: invoice.id },
         blockedSince: new Date(invoice.issueDate).toISOString(),
         counterparty: invoice.customerName || null,
         amount: Number(invoice.total),

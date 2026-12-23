@@ -1479,11 +1479,6 @@
     "en": "Not enough «{{name}}» in {{warehouse}}: {{available}} held, {{quantity}} needed.",
     "pt": "Não há «{{name}}» suficiente em {{warehouse}}: há {{available}} e são necessários {{quantity}}."
   },
-  "inventory.not_enough_stock_name_available_available": {
-    "es": "No hay existencias suficientes de «{{name}}»: disponibles {{available}}, solicitadas {{quantity}}.",
-    "en": "Not enough stock for \"{{name}}\": {{available}} available, {{quantity}} requested.",
-    "pt": "Estoque insuficiente para \"{{name}}\": {{available}} disponíveis, {{quantity}} solicitadas."
-  },
   "inventory.organization_has_no_inventory_inventory_adjustment": {
     "es": "La organización no tiene configuradas las cuentas de inventario y de ajustes de inventario; no se puede registrar el ajuste.",
     "en": "This organization has no inventory and inventory-adjustment accounts configured, so the adjustment cannot be recorded.",
@@ -2493,5 +2488,30 @@
     "es": "No se eliminaron: {{names}}. {{why}}",
     "en": "Not deleted: {{names}}. {{why}}",
     "pt": "Não foram eliminados: {{names}}. {{why}}"
+  },
+  "inventory.stock.level": {
+    "es": "Nivel",
+    "en": "Level",
+    "pt": "Nível"
+  },
+  "inventory.stock.level_all": {
+    "es": "Todas",
+    "en": "All",
+    "pt": "Todos"
+  },
+  "inventory.stock.level.low": {
+    "es": "En el mínimo o por debajo",
+    "en": "At or below the minimum",
+    "pt": "No mínimo ou abaixo"
+  },
+  "inventory.stock.level.out": {
+    "es": "Agotadas",
+    "en": "Out of stock",
+    "pt": "Esgotados"
+  },
+  "inventory.stock.nothing_short": {
+    "es": "Ningún producto está en ese nivel",
+    "en": "No product is at that level",
+    "pt": "Nenhum produto está nesse nível"
   }
 }

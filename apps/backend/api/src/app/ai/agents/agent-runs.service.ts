@@ -4,6 +4,7 @@ import { DataSource, Repository } from 'typeorm';
 import { AgentRunEntry, AgentRunLogPort } from '../../contracts/ai/agent-runs.contract';
 import { AiAgentRun } from '../entities/ai-agent-run.entity';
 import { recordAiProvenance } from '../../contracts/ai/provenance.contract';
+import { asDestination } from '@virtex/shared/types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -112,7 +113,7 @@ export class AgentRunsService extends AgentRunLogPort {
       createdAt: row.created_at,
       decidedAt: row.decided_at,
       userId: row.user_id,
-      link: typeof row.result?.['link'] === 'string' ? (row.result['link'] as string) : null,
+      destination: asDestination(row.result?.['entityType'], row.result?.['id']),
     }));
   }
 }

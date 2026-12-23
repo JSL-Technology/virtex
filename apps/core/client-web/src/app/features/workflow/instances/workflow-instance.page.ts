@@ -23,6 +23,7 @@ import {
 import { CanvasEdge, CanvasNode, CanvasPrefs, WorkflowCanvasComponent } from '../designer/workflow-canvas.component';
 import { setSummaryLocale, summarizePredicate } from '../designer/predicate-summary';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 const REFRESH_MS = 15000;
 const REPLAY_STEP_MS = 650;
@@ -66,7 +67,7 @@ interface TimelineEntry {
 @Component({
   selector: 'app-workflow-instance-page',
   standalone: true,
-  imports: [NonePipe, TranslateModule, LucideAngularModule, RouterLink, ...FORMAT_PIPES, ...VX_UI, WorkflowCanvasComponent],
+  imports: [RecordLinkDirective, NonePipe, TranslateModule, LucideAngularModule, RouterLink, ...FORMAT_PIPES, ...VX_UI, WorkflowCanvasComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './workflow-instance.page.html',
   styleUrl: './workflow-instance.page.scss',

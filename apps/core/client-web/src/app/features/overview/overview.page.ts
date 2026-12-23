@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { composeKey, type OverviewActivity, type OverviewFigure, type UpcomingEvent } from '@virtex/shared/types';
+import { asDestination, composeKey, type OverviewActivity, type OverviewFigure, type UpcomingEvent } from '@virtex/shared/types';
 import { FORMAT_PIPES, FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, RefreshCw } from 'lucide-angular';
 
@@ -16,7 +16,6 @@ import { CanOpenDirective } from '../../core/modules/can-open.directive';
 import { OpenableScreens } from '../../core/modules/openable-screens.service';
 import { AuthService } from '../../core/services/auth';
 import { TabAware } from '../../core/tabs/tab.model';
-import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
 import { VxBadgeComponent } from '../../shared/components/badge';
 import { FigureComponent } from '../../shared/components/figure';
 import { InboxListComponent } from '../../shared/components/gestures';
@@ -54,7 +53,6 @@ export class OverviewPage implements OnInit, TabAware {
   private readonly approvals = inject(ApprovalsInboxService);
   private readonly modules = inject(ModuleInboxService);
   private readonly present = inject(InboxPresenter);
-  private readonly tenancy = inject(ActiveOrganizationService);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
 
@@ -84,10 +82,9 @@ export class OverviewPage implements OnInit, TabAware {
 
   /** Decisions first — they block somebody else — then what has waited longest, whatever its module. */
   readonly waiting = computed<InboxItem[]>(() => {
-    const inbox = this.tenancy.urlFor('/approvals');
     const decisions = this.mine().map((decision) => ({
       ...this.present.decision(decision),
-      action: { labelKey: 'overview.waiting.decide', link: inbox },
+      action: { labelKey: 'overview.waiting.decide', destination: { type: 'approval_request' as const } },
     }));
     const stopped = this.modules
       .modules()
@@ -150,7 +147,7 @@ export class OverviewPage implements OnInit, TabAware {
       title: this.sentence(composeKey('overview.events.item', event.kind), reference),
       kindKey: composeKey('overview.events.kind', event.kind),
       day: this.format.date(event.date, 'dayMonth', { dateOnly: true }),
-      link: this.tenancy.urlFor(view.document(event.documentId)),
+      link: asDestination(view.opens, event.documentId),
     };
   }
 
@@ -161,7 +158,7 @@ export class OverviewPage implements OnInit, TabAware {
       icon: view.icon,
       title: this.sentence(composeKey('overview.activity.item', row.entity, row.action), row.reference),
       when: this.format.relativeTime(row.timestamp),
-      link: this.tenancy.urlFor(row.action === 'DELETE' ? view.list : view.record(row.entityId)),
+      link: row.action === 'DELETE' ? view.list : asDestination(view.opens, row.entityId),
     };
   }
 

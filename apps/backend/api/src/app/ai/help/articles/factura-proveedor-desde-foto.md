@@ -1,6 +1,6 @@
 ---
 title: Registrar una factura de proveedor desde una foto o un PDF
-route: /accounts-payable/new
+opens: new_vendor_bill
 ---
 
 ## Cómo se hace

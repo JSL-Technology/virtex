@@ -24,6 +24,7 @@ import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs/operators';
 import { SettingsModalComponent } from '../../features/settings/modal/settings-modal.component';
+import { readSettingsFragment, settingsFragment } from '../../core/navigation/settings-address';
 import { AuthService } from '../../core/services/auth';
 import { Notification, NotificationCenterService } from '../../core/services/notification-center.service';
 import { NotificationService } from '../../core/services/notification';
@@ -111,11 +112,12 @@ import { ShortcutsService } from '../../core/keyboard/shortcuts.service';
 import { SidebarResizeService } from '../../core/services/sidebar-resize.service';
 
 import { ambientRead } from '../../core/http/reads/read-failure';
+import { RecordLinkDirective } from '../../shared/components/record-link';
 
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [RoleNamePipe, 
+  imports: [RecordLinkDirective, RoleNamePipe,
     CommonModule,
     RouterLink,
     ThemeToggle,
@@ -280,19 +282,16 @@ export class MainLayout implements OnInit {
     { initialValue: '' },
   );
 
-  readonly isSettingsOpen = computed(() =>
-    this.currentFragment().startsWith('settings'),
-  );
-
+  private readonly settingsAddress = computed(() => readSettingsFragment(this.currentFragment()));
+  readonly isSettingsOpen = computed(() => this.settingsAddress() !== null);
+  /** `section` or `section/action`: what the link brought for it is read by the section itself. */
   readonly settingsSection = computed(() => {
-    const frag = this.currentFragment();
-    if (frag.startsWith('settings/')) return frag.slice('settings/'.length);
-    if (frag === 'settings') return 'my-profile';
-    return 'my-profile';
+    const address = this.settingsAddress();
+    return address ? [address.section, address.action].filter(Boolean).join('/') : 'my-profile';
   });
 
   openSettings(section = 'my-profile'): void {
-    this.router.navigate([], { fragment: 'settings/' + section });
+    void this.router.navigate([], { fragment: settingsFragment(section), queryParamsHandling: 'preserve' });
   }
 
   closeSettings(): void {

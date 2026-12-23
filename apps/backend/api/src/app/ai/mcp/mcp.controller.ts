@@ -10,6 +10,7 @@ import { McpService } from './mcp.service';
 import { McpOAuthService } from './mcp-oauth.service';
 import { publicOrigin } from './mcp-urls';
 import { InModule } from '../../shared/product-scope/product-scope';
+import { FrontendUrlService } from '../../mail/frontend-url.service';
 
 const REFUSAL_MESSAGE: Record<string, string> = {
   not_a_member: 'This person no longer belongs to the company.',
@@ -29,6 +30,7 @@ export class McpController {
   constructor(
     private readonly mcp: McpService,
     private readonly oauth: McpOAuthService,
+    private readonly links: FrontendUrlService,
     private readonly config: ConfigService,
   ) {}
 
@@ -59,7 +61,7 @@ export class McpController {
     if (typeof principal === 'string') {
       return reply.status(403).send({ jsonrpc: '2.0', error: { code: -32001, message: REFUSAL_MESSAGE[principal] }, id: null });
     }
-    const server = this.mcp.server(principal, (id) => `${this.oauth.frontendUrl()}/ai/proposals/${id}`);
+    const server = this.mcp.server(principal, (id) => this.links.aiProposal(id));
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     reply.hijack();
     reply.raw.on('close', () => {

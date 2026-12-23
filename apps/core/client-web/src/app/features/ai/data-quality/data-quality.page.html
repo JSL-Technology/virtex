@@ -46,9 +46,9 @@
         <li class="card dq__pair">
           <div class="dq__records">
             <span class="dq__type">{{ k('ai.data_quality.type', item.entityType) | translate }}</span>
-            @if (item.linkA) { <a [routerLink]="item.linkA">{{ item.labelA }}</a> } @else { <span>{{ item.labelA }}</span> }
+            <a [appRecordLink]="item.destinationA">{{ item.labelA }}</a>
             <span class="dq__muted" aria-hidden="true">↔</span>
-            @if (item.linkB) { <a [routerLink]="item.linkB">{{ item.labelB }}</a> } @else { <span>{{ item.labelB }}</span> }
+            <a [appRecordLink]="item.destinationB">{{ item.labelB }}</a>
           </div>
           <div class="dq__why">
             <span class="dq__score">{{ item.score | vxPercent }}</span>

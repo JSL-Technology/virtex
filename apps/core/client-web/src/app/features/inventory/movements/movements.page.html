@@ -86,11 +86,7 @@
             <td>{{ row.warehouseName }}</td>
             <td>{{ typeKey(row.type) | translate }}</td>
             <td>
-              @if (sourceLink(row); as link) {
-                <a class="table-link" [routerLink]="link">{{ row.reference }}</a>
-              } @else {
-                {{ row.reference }}
-              }
+              <a [appRecordLink]="row.sourceType | stockSource: row.sourceId">{{ row.reference }}</a>
             </td>
             @if (hasLots()) {
               <td>

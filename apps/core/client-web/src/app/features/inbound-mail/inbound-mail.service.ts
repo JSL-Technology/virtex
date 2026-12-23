@@ -1,3 +1,4 @@
+import type { RecordDestinationType } from '@virtex/shared/types';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError } from 'rxjs';
@@ -49,7 +50,7 @@ export interface InboundMessage {
   receivedAt: string;
   status: InboundMessageStatus;
   reason: string | null;
-  records: Array<{ type: string; id: string; label: string; link: string }>;
+  records: Array<{ type: RecordDestinationType; id: string; label: string }>;
   /** What a person needs to finish it; its shape is the purpose's own. */
   review: Record<string, unknown> | null;
   attachments: Array<{ id: string; fileName: string; mimeType: string; size: number }>;

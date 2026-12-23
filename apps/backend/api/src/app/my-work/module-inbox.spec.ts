@@ -16,7 +16,7 @@ describe('ModuleInboxService', () => {
   const viewer = (permissions: string[]): Viewer => ({ organizationId: 'org-1', userId: 'user-1', permissions, branches: null });
   const EVERYTHING = viewer(['*']);
 
-  const item = (blockedSince: string): InboxItem => ({ id: blockedSince, titleKey: 'inbox.test', route: '/x', blockedSince });
+  const item = (blockedSince: string): InboxItem => ({ id: blockedSince, titleKey: 'inbox.test', destination: { type: 'approval_request' }, blockedSince });
 
   const queue = (permissions: [Permission, ...Permission[]], count: number, items: InboxItem[] = []): InboxQueue & { pending: jest.Mock } => ({
     id: 'test',

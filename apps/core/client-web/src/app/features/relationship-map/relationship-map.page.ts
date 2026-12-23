@@ -54,8 +54,9 @@ import {
   FlowStatusKind,
   RelationshipMapService,
 } from './data/relationship-map.service';
-import { presentationOf } from './data/relationship-map.registry';
+import { flowDestination, presentationOf } from './data/relationship-map.registry';
 import { downloadCsv, toCsv } from '../../core/export/csv-export';
+import { Destinations } from '../../core/navigation/destinations.service';
 import { NonePipe } from '../../core/http/reads/none.pipe';
 
 /** One card as the canvas draws it: the document plus how it sits relative to the selection. */
@@ -116,6 +117,7 @@ interface Prefs {
 export class RelationshipMapPage {
   private readonly service = inject(RelationshipMapService);
   private readonly tenancy = inject(ActiveOrganizationService);
+  private readonly destinations = inject(Destinations);
   private readonly router = inject(Router);
   private readonly format = inject(FormatService);
   private readonly translate = inject(TranslateService);
@@ -234,7 +236,7 @@ export class RelationshipMapPage {
       return {
         node,
         icon: presentation.icon,
-        openable: !node.restricted && !!presentation.route,
+        openable: this.canOpen(node),
         selected: node.key === this.selectedKey(),
         dimmed,
         match,
@@ -421,9 +423,7 @@ export class RelationshipMapPage {
   }
 
   open(node: FlowNode): void {
-    const route = presentationOf(node.type).route;
-    if (node.restricted || !route) return;
-    void this.router.navigateByUrl(this.tenancy.urlFor(route(node.id)));
+    if (this.canOpen(node)) void this.destinations.open(flowDestination(node));
   }
 
   /** Re-centre the map on another document: its own chain, in this tab's place. */
@@ -517,7 +517,7 @@ export class RelationshipMapPage {
   }
 
   canOpen(node: FlowNode): boolean {
-    return !node.restricted && !!presentationOf(node.type).route;
+    return this.destinations.canOpen(flowDestination(node));
   }
 
   // ── Internals ────────────────────────────────────────────────────────────────

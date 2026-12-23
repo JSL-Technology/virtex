@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { provideTranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { BillingPage } from './billing.page';
 import { BillingOverview, BillingService } from '../../../core/services/billing';
 import { StepUpService } from '../../../core/services/step-up.service';
 import { SettingsShellService } from '../shell/settings-shell.service';
+import { Router, provideRouter } from '@angular/router';
 
 /**
  * The billing screen has one way to change plan, and it is the server's to route.
@@ -33,7 +34,7 @@ describe('BillingPage', () => {
     getUsage: jest.fn(() => of([])),
     getOverview: jest.fn(() => of(overview())),
     getInvoices: jest.fn(() => of([])),
-    confirmCheckout: jest.fn(() => of(overview())),
+    confirmCheckout: jest.fn((): Observable<BillingOverview | null> => of(overview())),
     reconcileSubscription: jest.fn(() => of(overview({ plan: { slug: 'pro', name: 'Pro', monthlyPrice: 7900, currency: 'USD', minorUnits: 100 } }))),
     changePlan: jest.fn(() => of(true)),
     openBillingPortal: jest.fn(() => of(true)),
@@ -44,17 +45,18 @@ describe('BillingPage', () => {
   };
 
   const create = async (search = '', canEdit = true) => {
-    window.history.replaceState({}, '', `/settings/billing${search}`);
     await TestBed.configureTestingModule({
       imports: [BillingPage],
       providers: [
         provideZonelessChangeDetection(),
+        provideRouter([]),
         provideTranslateService(),
         { provide: BillingService, useValue: billing },
         { provide: StepUpService, useValue: stepUp },
         { provide: SettingsShellService, useValue: { canEdit: signal(canEdit) } },
       ],
     }).compileComponents();
+    await TestBed.inject(Router).navigateByUrl(`/#settings/billing${search}`);
     fixture = TestBed.createComponent(BillingPage);
     page = fixture.componentInstance;
     fixture.detectChanges();
@@ -82,7 +84,37 @@ describe('BillingPage', () => {
     expect(billing.reconcileSubscription).toHaveBeenCalledTimes(1);
     expect(page.overview()?.plan?.slug).toBe('pro');
     // The marker is removed, so a reload does not reconcile again.
-    expect(window.location.search).toBe('');
+    expect(TestBed.inject(Router).url).toBe('/#settings/billing');
+  });
+
+  it('says a payment is complete only once the server confirms it', async () => {
+    const answer = new Subject<BillingOverview | null>();
+    billing.confirmCheckout.mockReturnValue(answer);
+    await create('?session_id=cs_1');
+    const banner = () => fixture.nativeElement.querySelector('.billing-banner')?.textContent;
+    expect(banner()).toContain('billing.checkout.confirming');
+    // The limits are the plan's: read before it changes, they were those of the plan just left.
+    expect(billing.getUsage).not.toHaveBeenCalled();
+
+    answer.next(overview());
+    await fixture.whenStable();
+    expect(banner()).toContain('billing.checkout.applied');
+    expect(billing.getUsage).toHaveBeenCalledTimes(1);
+  });
+
+  /** An invented session read «Payment complete! We are activating your subscription…» for good. */
+  it('says when it could not, shows the plan as it is, and lets the person ask again', async () => {
+    billing.confirmCheckout.mockReturnValue(of(null));
+    await create('?session_id=cs_1');
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.billing-banner')?.textContent).toContain('billing.checkout.unconfirmed');
+    expect(billing.getOverview).toHaveBeenCalled();
+
+    billing.confirmCheckout.mockReturnValue(of(overview()));
+    element.querySelector<HTMLButtonElement>('.billing-banner button')?.click();
+    await fixture.whenStable();
+    expect(billing.confirmCheckout).toHaveBeenCalledTimes(2);
+    expect(element.querySelector('.billing-banner')?.textContent).toContain('billing.checkout.applied');
   });
 
   it('a company billed through its parent sees whose billing it is, and is offered nothing to change', async () => {

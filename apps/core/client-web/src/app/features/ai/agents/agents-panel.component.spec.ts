@@ -17,12 +17,12 @@ describe('AiAgentsPanelComponent', () => {
     api = {
       replenishmentSettings: jest.fn().mockReturnValue(of({ enabled: false, warehouseIds: [], submitForApproval: false, maxOrderAmount: null })),
       updateReplenishment: jest.fn((changes) => of({ enabled: false, warehouseIds: [], submitForApproval: false, maxOrderAmount: null, ...changes })),
-      runReplenishment: jest.fn().mockReturnValue(of({ runId: 'r', orders: [{ kind: 'purchase_order', id: 'po', label: 'OC-1', link: '/purchasing/orders/po/edit', state: 'DRAFT' }] })),
+      runReplenishment: jest.fn().mockReturnValue(of({ runId: 'r', orders: [{ kind: 'purchase_order', id: 'po', label: 'OC-1', destination: { type: 'purchase_order', id: 'po' }, state: 'DRAFT' }] })),
       runs: jest.fn().mockReturnValue(
         of([
           {
             id: 'r', agent: 'replenishment', trigger: 'SCHEDULED', status: 'SUCCEEDED', summary: { orders: 1 },
-            proposals: [{ kind: 'purchase_order', id: 'po', label: 'OC-1', link: '/purchasing/orders/po/edit', state: 'DRAFT' }],
+            proposals: [{ kind: 'purchase_order', id: 'po', label: 'OC-1', destination: { type: 'purchase_order', id: 'po' }, state: 'DRAFT' }],
             notes: [{ key: 'no_supplier', params: { count: 1, products: 'Aceite' } }], startedAt: '2026-10-18T07:13:00Z', finishedAt: '2026-10-18T07:13:05Z',
           },
         ]),
@@ -37,7 +37,7 @@ describe('AiAgentsPanelComponent', () => {
         { provide: AgentsApiService, useValue: api },
         { provide: DialogService, useValue: dialog },
         { provide: NotificationService, useValue: { showHttpError: jest.fn(), showSuccess: jest.fn() } },
-        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['procurement:manage']), hasPermissions: () => true, hasFeature: () => true } },
+        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['procurement:manage']), hasPermissions: () => true, hasModule: () => true, hasFeature: () => true } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AiAgentsPanelComponent);
@@ -86,7 +86,7 @@ describe('AiAgentsPanelComponent on a plan without agents', () => {
         provideRouter([]),
         { provide: AgentsApiService, useValue: api },
         { provide: NotificationService, useValue: { showHttpError: jest.fn(), showSuccess: jest.fn() } },
-        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of([]), hasPermissions: () => true, hasFeature: () => false } },
+        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of([]), hasPermissions: () => true, hasModule: () => true, hasFeature: () => false } },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(AiAgentsPanelComponent);

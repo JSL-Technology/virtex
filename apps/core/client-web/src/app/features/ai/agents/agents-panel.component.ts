@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
@@ -11,6 +10,7 @@ import { AuthService } from '../../../core/services/auth';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { AgentRun, AgentsApiService, CopilotFeedbackReport, CopilotProposalEntry, ReplenishmentSettings } from './agents.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { OpensDirective, RecordLinkDirective } from '../../../shared/components/record-link';
 
 /**
  * Admin › AI › Agents: the replenishment agent's settings, a run on request, and the log of
@@ -22,7 +22,7 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 @Component({
   selector: 'app-ai-agents-panel',
   standalone: true,
-  imports: [NonePipe, VxNumberInputDirective, FormsModule, RouterLink, TranslatePipe, HasPermissionDirective, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [OpensDirective, RecordLinkDirective, NonePipe, VxNumberInputDirective, FormsModule, TranslatePipe, HasPermissionDirective, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './agents-panel.component.html',
   styleUrl: './agents-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

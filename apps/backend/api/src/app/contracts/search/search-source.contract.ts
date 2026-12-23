@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Destination } from '@virtex/shared/types';
 
 /**
  * What a module contributes to the global search, without the search knowing the module.
@@ -50,8 +51,8 @@ export interface SearchResult {
   /** The identity document the record carries, so the client names it as that market does. */
   documentTypeCode?: string | null;
   documentTypeCountry?: string | null;
-  /** Where the result opens. */
-  link: string;
+  /** What the result opens. */
+  destination: Destination;
 }
 
 export interface SearchSource {

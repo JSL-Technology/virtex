@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { RecordDestinationType } from '@virtex/shared/types';
 
 /**
  * The master records data-quality checks for duplicates, offered by the modules that own them.
@@ -28,8 +29,8 @@ export interface DuplicateSource {
   editPermission: string;
   /** Active records, a page at a time, in a stable order. */
   records(organizationId: string, offset: number, limit: number): Promise<DuplicateRecord[]>;
-  /** The client route that opens one record. */
-  link(id: string): string;
+  /** What one of its records is, for the client to open it. */
+  readonly destination: RecordDestinationType;
 }
 
 @Injectable()

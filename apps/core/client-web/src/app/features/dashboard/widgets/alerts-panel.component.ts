@@ -16,8 +16,8 @@ import { IndicatorsStore } from '../data/indicators.store';
  */
 export const ALERT_VIEW: Readonly<Record<DashboardAlertId, { messageKey: string; sources: readonly string[] }>> = {
   'receivables-overdue': { messageKey: 'indicators.alerts.receivables_overdue', sources: ['/reports/aging/receivables', '/invoices'] },
-  'stock-depleted': { messageKey: 'indicators.alerts.stock_depleted', sources: ['/inventory/stock', '/inventory/products'] },
-  'stock-low': { messageKey: 'indicators.alerts.stock_low', sources: ['/inventory/stock', '/inventory/products'] },
+  'stock-depleted': { messageKey: 'indicators.alerts.stock_depleted', sources: ['/inventory/stock?level=out', '/inventory/products'] },
+  'stock-low': { messageKey: 'indicators.alerts.stock_low', sources: ['/inventory/stock?level=low', '/inventory/products'] },
   'period-unclosed': { messageKey: 'indicators.alerts.period_unclosed', sources: ['/accounting/periods'] },
 };
 

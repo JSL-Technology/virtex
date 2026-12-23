@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ACTIVITY_ACTIONS, ACTIVITY_ENTITIES, OVERVIEW_FIGURES, UPCOMING_KINDS, composeKey, type ModuleInbox, type OverviewFigure, type UpcomingEvent } from '@virtex/shared/types';
+import { ACTIVITY_ACTIONS, ACTIVITY_ENTITIES, OVERVIEW_FIGURES, UPCOMING_KINDS, composeKey, destinationAddress, type Destination, type DestinationType, type ModuleInbox, type OverviewFigure, type UpcomingEvent } from '@virtex/shared/types';
 import { authServiceMock } from '../../../testing/service-mocks';
 import type { PendingDecision } from '../../core/inbox/approvals-inbox.service';
 import { resolveRoute } from '../../core/modules/module-registry';
@@ -27,13 +27,13 @@ const ALLOWED = ['/overview/activity', '/overview/events', '/overview/figures', 
 
 const decision = (over: Partial<PendingDecision> = {}): PendingDecision => ({
   source: 'purchase_order', id: 'po-1', documentTypeKey: 'approvals.document_type.purchase_order', number: 'OC-0007', party: 'Ferretería Central',
-  amount: 1500, currencyCode: 'DOP', requestedAt: '2026-09-30T12:00:00Z', route: '/purchasing/orders/po-1/edit', step: null, canDecide: true, blockedReasonKey: null,
+  amount: 1500, currencyCode: 'DOP', requestedAt: '2026-09-30T12:00:00Z', destination: { type: 'purchase_order', id: 'po-1' }, step: null, canDecide: true, blockedReasonKey: null,
   ...over,
 });
 
 const overdue = (id: string, since: string) => ({
-  id, titleKey: 'inbox.sales.overdue_invoice', titleParams: { number: id }, route: `/invoices/${id}`, blockedSince: since, counterparty: 'Caribe SRL', amount: 900, currencyCode: 'DOP',
-  action: { labelKey: 'inbox.sales.collect', route: '/customer-receipts/new', queryParams: { invoiceId: id } },
+  id, titleKey: 'inbox.sales.overdue_invoice', titleParams: { number: id }, destination: { type: 'invoice', id } as const, blockedSince: since, counterparty: 'Caribe SRL', amount: 900, currencyCode: 'DOP',
+  action: { labelKey: 'inbox.sales.collect', destination: { type: 'collect_invoice', id } as const },
 });
 
 describe('OverviewPage', () => {
@@ -47,7 +47,7 @@ describe('OverviewPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: AuthService, useValue: { ...authServiceMock({ user: { id: 'u1', firstName: 'Ana' }, permissions: held }), hasModule: () => true, hasFeature: () => true } },
+        { provide: AuthService, useValue: authServiceMock({ user: { id: 'u1', firstName: 'Ana' }, permissions: held }) },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -99,7 +99,7 @@ describe('OverviewPage', () => {
   it('puts what the person can decide first, then what has waited longest in any module', async () => {
     open(['*']);
     const sales: ModuleInbox = { moduleId: 'ventas', count: 9, complete: true, items: [overdue('F-2', '2026-11-02T00:00:00Z'), overdue('F-3', '2026-12-01T00:00:00Z')] };
-    const books: ModuleInbox = { moduleId: 'contabilidad', count: 1, complete: true, items: [{ id: 'j1', titleKey: 'inbox.accounting.draft_entry', route: '/accounting/journal-entries/j1/edit', blockedSince: '2026-10-01T00:00:00Z' }] };
+    const books: ModuleInbox = { moduleId: 'contabilidad', count: 1, complete: true, items: [{ id: 'j1', titleKey: 'inbox.accounting.draft_entry', destination: { type: 'journal_entry', id: 'j1' }, blockedSince: '2026-10-01T00:00:00Z' }] };
     await answer({ '/approvals/inbox': [decision(), decision({ id: 'po-2', canDecide: false })], '/me/inbox': [sales, books] });
 
     expect(fixture.componentInstance.waiting().map((item) => item.id)).toEqual(['purchase_order:po-1', 'contabilidad:j1', 'ventas:F-2', 'ventas:F-3']);
@@ -154,25 +154,30 @@ describe('OverviewPage', () => {
     open(['*']);
     const event = (over: Partial<UpcomingEvent>): UpcomingEvent => ({ id: 'e', kind: 'RECEIVABLE_DUE', documentId: 'd1', date: '2026-12-31', reference: 'FAC-1', counterparty: null, amount: null, currencyCode: null, ...over });
     await answer({ '/overview/events': [event({ id: '1' }), event({ id: '2', kind: 'PAYABLE_DUE', documentId: 'b1' }), event({ id: '3', kind: 'PERIOD_CLOSE', documentId: 'p1' })] });
-    expect(fixture.componentInstance.eventRows().map((row) => row.link)).toEqual(['/invoices/d1', '/accounts-payable/b1', '/accounting/periods']);
+    expect(fixture.componentInstance.eventRows().map((row) => row.link)).toEqual([
+      { type: 'invoice', id: 'd1' },
+      { type: 'vendor_bill', id: 'b1' },
+      { type: 'accounting_period', id: 'p1' },
+    ]);
   });
 });
 
 /** The server's lists are the keys of these tables; what no type can check is the wording and the address. */
 describe('what the home page knows how to tell', () => {
+  const opens = (type: DestinationType) => !!resolveRoute(destinationAddress({ type, id: 'x' } as Destination).split('?')[0]);
   const texts = JSON.parse(readFileSync(join(__dirname, '../../../../../../../libs/shared/locales/src/base/overview.json'), 'utf8')) as Record<string, unknown>;
 
   it('has a sentence and an existing screen for every document it may be sent', () => {
     for (const entity of ACTIVITY_ENTITIES) {
       for (const action of ACTIVITY_ACTIONS) expect(Object.keys(texts)).toContain(composeKey('overview.activity.item', entity, action));
-      expect([entity, !!resolveRoute(ENTITY_VIEW[entity].record('x')), !!resolveRoute(ENTITY_VIEW[entity].list)]).toEqual([entity, true, true]);
+      expect([entity, opens(ENTITY_VIEW[entity].opens), !!resolveRoute(ENTITY_VIEW[entity].list)]).toEqual([entity, true, true]);
     }
   });
 
   it('and for every due date and figure', () => {
     for (const kind of UPCOMING_KINDS) {
       expect(Object.keys(texts)).toEqual(expect.arrayContaining([composeKey('overview.events.item', kind), composeKey('overview.events.kind', kind)]));
-      expect(resolveRoute(EVENT_VIEW[kind].document('x'))).toBeTruthy();
+      expect([kind, opens(EVENT_VIEW[kind].opens)]).toEqual([kind, true]);
     }
     for (const id of OVERVIEW_FIGURES) {
       const view = FIGURE_VIEW[id];

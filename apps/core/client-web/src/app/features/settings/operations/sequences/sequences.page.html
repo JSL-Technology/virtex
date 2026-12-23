@@ -62,7 +62,7 @@
 
   <p class="seq__note">
     {{ 'settings.sequences.fiscal_note' | translate }}
-    <a [routerLink]="[]" fragment="settings/fiscal">{{ 'settings.sequences.go_fiscal' | translate }}</a>
+    <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/fiscal">{{ 'settings.sequences.go_fiscal' | translate }}</a>
   </p>
 
   @if (canEdit()) {

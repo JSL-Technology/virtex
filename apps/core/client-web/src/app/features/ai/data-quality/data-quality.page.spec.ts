@@ -12,7 +12,7 @@ const list: DuplicateList = {
   items: [
     {
       id: 'd1', entityType: 'CUSTOMER', recordAId: 'a', recordBId: 'b', labelA: 'Distribuidora Peña, S.R.L.', labelB: 'DISTRIBUIDORA PENA SRL',
-      linkA: '/contacts/customers/a/edit', linkB: '/contacts/customers/b/edit', score: 0.91, reasons: ['similar_name', 'same_email'], status: 'OPEN', decidedAt: null,
+      destinationA: { type: 'customer', id: 'a' }, destinationB: { type: 'customer', id: 'b' }, score: 0.91, reasons: ['similar_name', 'same_email'], status: 'OPEN', decidedAt: null,
     },
   ],
 };

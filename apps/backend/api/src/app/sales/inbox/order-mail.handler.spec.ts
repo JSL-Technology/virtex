@@ -72,7 +72,7 @@ describe('OrderMailHandler', () => {
   it('turns a recognised customer\'s order into a draft quote at the customer’s prices, for the account owner', async () => {
     const { handler, quotes } = build([{ id: 'c-1', name: 'Hotel Bávaro', ownerId: 'rep-1' }], items);
     const outcome = await handler.handle(message);
-    expect(outcome).toEqual({ status: 'PROCESSED', records: [{ type: 'quote', id: 'q-1', label: 'COT-9', link: '/quotes/q-1/edit' }] });
+    expect(outcome).toEqual({ status: 'PROCESSED', records: [{ type: 'quote', id: 'q-1', label: 'COT-9' }] });
     const [dto, org, owner] = quotes.create.mock.calls[0] as unknown as [Record<string, unknown>, string, { id: string }];
     expect(org).toBe('org-1');
     expect(owner).toEqual({ id: 'rep-1' });
@@ -110,7 +110,7 @@ describe('OrderMailHandler', () => {
     // The quote is a draft either way; the two it left keep the message in front of a person.
     expect(outcome).toEqual({
       status: 'NEEDS_REVIEW',
-      records: [{ type: 'quote', id: 'q-1', label: 'COT-9', link: '/quotes/q-1/edit' }],
+      records: [{ type: 'quote', id: 'q-1', label: 'COT-9' }],
       review: {
         unread: [
           { attachmentId: 'a5', fileName: 'pedido-5.pdf', reason: 'count' },

@@ -126,7 +126,7 @@ describe('FiscalReturnsPage', () => {
               countryCode: country,
               fiscalReturns: {
                 ...PACKS[country],
-                prepareWith: [{ labelKey: 'localization.country_pack.reports.trial_balance', route: '/reports/financial-statements/trial-balance' }],
+                prepareWith: [{ labelKey: 'localization.country_pack.reports.trial_balance', destination: { type: 'trial_balance' } }],
               },
             }),
           },
@@ -136,7 +136,7 @@ describe('FiscalReturnsPage', () => {
           useValue: { httpErrorMessage: () => 'x', showHttpError: jest.fn(), showError: jest.fn(), showInfo: jest.fn(), showSuccess: jest.fn() },
         },
         { provide: DialogService, useValue: dialog },
-        { provide: AuthService, useValue: { hasPermissions: () => permissions } },
+        { provide: AuthService, useValue: { hasModule: () => true, hasPermissions: () => permissions } },
       ],
     });
     const fixture = TestBed.createComponent(FiscalReturnsPage);
@@ -182,7 +182,7 @@ describe('FiscalReturnsPage', () => {
   it('offers the reports to prepare with, naming the country, where no generator exists (C-06)', () => {
     const { page, fixture } = create('US');
     expect(page.filesNothing()).toBe(true);
-    expect(page.prepareWith().map((report) => report.route)).toEqual(['/reports/financial-statements/trial-balance']);
+    expect(page.prepareWith().map((report) => report.destination)).toEqual([{ type: 'trial_balance' }]);
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('fiscal_returns.not_available_title');

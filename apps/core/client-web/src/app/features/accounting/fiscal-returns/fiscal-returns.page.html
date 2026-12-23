@@ -28,8 +28,8 @@
       <p class="ls__state-title">{{ 'fiscal_returns.not_available_title' | translate: { country: countryName() } }}</p>
       <p class="ls__state-help">{{ 'fiscal_returns.not_available_help' | translate }}</p>
       <ul class="fr-reports">
-        @for (report of prepareWith(); track report.route) {
-          <li><a [routerLink]="report.route">{{ report.labelKey | translate }}</a></li>
+        @for (report of prepareWith(); track report.labelKey) {
+          <li><a [appRecordLink]="report.destination">{{ report.labelKey | translate }}</a></li>
         }
       </ul>
     } @else {

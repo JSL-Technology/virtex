@@ -9,6 +9,7 @@ import { InboundMailPurpose, InboundMailService, InboundMessage, InboundMessageS
 import { InboundMailArchive } from './inbound-mail-archive.service';
 import { FileViewer } from '../../core/files/file-viewer.service';
 import { NotificationService } from '../../core/services/notification';
+import { RecordLinkDirective } from '../../shared/components/record-link';
 
 /** One thing in a message a person has to finish, as the purpose's module described it. */
 export interface InboxReviewItem {
@@ -35,7 +36,7 @@ const OPEN: InboundMessageStatus[] = ['RECEIVED', 'PROCESSING', 'NEEDS_REVIEW', 
 @Component({
   selector: 'app-inbound-mail-inbox',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, LucideAngularModule, VxBadgeComponent, ...FORMAT_PIPES],
+  imports: [RecordLinkDirective, RouterLink, TranslatePipe, LucideAngularModule, VxBadgeComponent, ...FORMAT_PIPES],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inbound-mail-inbox.component.html',
   styleUrl: './inbound-mail-inbox.component.scss',

@@ -14,6 +14,7 @@ import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
 import { ForbiddenError } from '../../i18n/localized.exception';
 import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
+import { FrontendUrlService } from '../../mail/frontend-url.service';
 import { AuthorizeParams, McpOAuthService, OAuthError } from './mcp-oauth.service';
 import { publicOrigin } from './mcp-urls';
 import { InModule } from '../../shared/product-scope/product-scope';
@@ -40,6 +41,7 @@ export class McpConsentDto implements AuthorizeParams {
 export class McpOAuthController {
   constructor(
     private readonly oauth: McpOAuthService,
+    private readonly links: FrontendUrlService,
     private readonly entitlements: EntitlementsPort,
     private readonly config: ConfigService,
   ) {}
@@ -80,7 +82,7 @@ export class McpOAuthController {
       return this.fail(reply, error);
     }
     const params = new URLSearchParams(Object.entries(query).filter(([, value]) => typeof value === 'string') as Array<[string, string]>);
-    return reply.redirect(`${this.oauth.frontendUrl()}/oauth/consent?${params.toString()}`, 302);
+    return reply.redirect(this.links.agentConsent(params), 302);
   }
 
   @Get('consent')

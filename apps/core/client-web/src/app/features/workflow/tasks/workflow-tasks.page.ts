@@ -1,6 +1,7 @@
 import { Consent } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { Destinations } from '../../../core/navigation/destinations.service';
 import { TranslateService } from '@ngx-translate/core';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES, FormatService } from '@virtex/shared/ui-i18n';
@@ -86,10 +87,8 @@ const REFRESH_MS = 60000;
             <span>{{ task.definitionName }} · {{ 'workflow_engine.version' | translate: { version: task.definitionVersion } }}</span>
             @if (task.subject?.label) {
               <span>
-                @if (task.subject?.route) {
-                  <a [href]="link(task.subject!.route!)" (click)="$event.preventDefault(); leaveTo(task.subject!.route!)">{{ task.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
-                } @else {
-                  {{ task.subject?.label }}
+                @if (subjectLink(); as address) {
+                  <a [href]="address" (click)="$event.preventDefault(); leaveTo(address)">{{ task.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
                 }
               </span>
             }
@@ -184,6 +183,7 @@ export class WorkflowTasksPage {
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
   private readonly router = inject(Router);
+  private readonly destinations = inject(Destinations);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
@@ -347,6 +347,12 @@ export class WorkflowTasksPage {
     const outcome = this.chosen();
     return !!outcome && (task.commentRequiredFor ?? []).includes(outcome);
   }
+
+  /** Where the document the open task is about opens, for whoever can open it. */
+  protected readonly subjectLink = computed(() => {
+    const subject = this.active()?.subject;
+    return this.destinations.canOpen(subject) ? (this.destinations.link(subject)?.toString() ?? null) : null;
+  });
 
   /**
    * Leave the dialog for another page. The dialog is closed and rendered closed first: the page we
