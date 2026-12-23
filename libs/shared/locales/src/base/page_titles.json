@@ -778,5 +778,10 @@
     "es": "Almacenes",
     "en": "Warehouses",
     "pt": "Depósitos"
+  },
+  "page_titles.taxpayer_registry": {
+    "es": "Registro de contribuyentes",
+    "en": "Taxpayer registry",
+    "pt": "Cadastro de contribuintes"
   }
 }

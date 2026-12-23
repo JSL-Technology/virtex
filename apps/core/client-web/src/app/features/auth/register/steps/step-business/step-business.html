@@ -16,6 +16,12 @@
         [errorMessage]="getErrorMessage('companyName')">
         <lucide-icon icon [img]="BuildingIcon" size="18"></lucide-icon>
       </app-auth-input>
+      @if (taxpayer; as found) {
+        <app-taxpayer-state [known]="found.answer" [own]="true" [name]="group.value.companyName" (nameChosen)="group.patchValue({ companyName: $event })" />
+        @if (found.nameMatches === false) {
+          <p class="field-hint" role="status">{{ 'taxpayer_registry.card.own_other_name' | translate }}</p>
+        }
+      }
     </div>
 
     <div class="form-field">

@@ -40,6 +40,7 @@ class MockAuthService {
   register = jest.fn().mockReturnValue(of({}));
   currentUser = jest.fn().mockReturnValue(null);
   getSocialRegisterInfo = jest.fn().mockReturnValue(of({}));
+  signupTaxpayer = jest.fn().mockReturnValue(throwError(() => new Error('nobody to ask')));
 }
 class MockRecaptchaService {
   execute = jest.fn().mockReturnValue(of('mock-token'));
@@ -231,6 +232,32 @@ describe('RegisterPage', () => {
 
       expect(component.currentStep()).toBe(5);
       expect(component.errorMessage()).toBeNull();
+    });
+
+    it('arrives at the company step with the name its authority has, over nothing already typed (ADR-0034)', () => {
+      const auth = TestBed.inject(AuthService) as unknown as MockAuthService;
+      const listed = {
+        nameMatches: null,
+        answer: {
+          outcome: 'REGISTERED', countryCode: 'DO', taxId: '199000013', concern: 'none', source: null,
+          taxpayer: { taxId: '199000013', kind: 'COMPANY', legalName: 'QA-EMPRESA UNO SRL', status: 'ACTIVE', regime: 'NORMAL', regimeKey: null, activity: null, startedOn: null },
+        },
+      };
+      auth.signupTaxpayer.mockReturnValue(of(listed));
+      component.accountInfo.patchValue({ firstName: 'Ana', lastName: 'Prueba', email: 'ana@example.test', emailCode: 'proof' });
+      fillConfiguration({ taxId: '199-00001-3' });
+      const goOn = () => {
+        component.currentStep.set(4);
+        component.nextStep();
+      };
+      goOn();
+      expect(auth.signupTaxpayer).toHaveBeenCalledWith({ email: 'ana@example.test', emailVerificationCode: 'proof', countryCode: 'DO', taxId: '199-00001-3', name: 'Ana Prueba' });
+      expect(component.business.value.companyName).toBe('QA-EMPRESA UNO SRL');
+      expect(component.taxpayer()).toEqual(listed);
+
+      component.business.patchValue({ companyName: 'La Tienda de Ana' });
+      goOn();
+      expect(component.business.value.companyName).toBe('La Tienda de Ana');
     });
 
     it('refuses to advance past the fiscal step until the country configuration has loaded', () => {

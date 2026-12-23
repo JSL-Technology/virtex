@@ -21,6 +21,7 @@ import {
 import { CountryNamesService } from '../../../core/i18n/countries';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { VX_SELECT } from '../../../shared/components/select';
+import { TaxpayerStateComponent } from '../../../shared/components/taxpayer-state';
 import { CountryOption } from '../../../core/i18n/countries';
 import { NotificationService } from '../../../core/services/notification';
 
@@ -42,7 +43,7 @@ import { NotificationService } from '../../../core/services/notification';
 @Component({
   selector: 'app-customer-quick-create',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, VxDialogComponent, ...VX_SELECT, ...VX_FORM_A11Y],
+  imports: [ReactiveFormsModule, TranslateModule, VxDialogComponent, TaxpayerStateComponent, ...VX_SELECT, ...VX_FORM_A11Y],
   templateUrl: './customer-quick-create.component.html',
   styleUrls: ['./customer-quick-create.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

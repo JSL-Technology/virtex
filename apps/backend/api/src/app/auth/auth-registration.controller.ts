@@ -29,7 +29,7 @@ import { AuthenticatedUser } from '../security/principal';
 import type { BillingPeriod } from '../saas/enums/billing-period.enum';
 import { RegisterConfirmDto } from './dto/register-confirm.dto';
 import { SignupTaxpayerDto } from './dto/signup-taxpayer.dto';
-import type { SignupTaxpayer } from './services/registration.service';
+import type { SignupTaxpayer } from '@virtex/shared/types';
 import { SetPasswordFromInvitationDto } from './dto/set-password-from-invitation.dto';
 import { InvitationDetailsDto } from './dto/security-audit.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';

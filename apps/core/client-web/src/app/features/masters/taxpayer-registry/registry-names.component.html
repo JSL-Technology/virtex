@@ -1,0 +1,85 @@
+<section aria-labelledby="registry-corrections-title">
+  <h3 id="registry-corrections-title">{{ 'taxpayer_registry.operator.corrections_title' | translate }}</h3>
+  <p class="panel__hint">{{ 'taxpayer_registry.operator.corrections_hint' | translate }}</p>
+  @if (corrections(); as open) {
+    @if (open.total === 0) {
+      <p class="panel__empty">{{ 'taxpayer_registry.operator.no_corrections' | translate }}</p>
+    } @else {
+      <div class="table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'taxpayer_registry.operator.number' | translate }}</th>
+              <th scope="col">{{ 'taxpayer_registry.operator.from' | translate }}</th>
+              <th scope="col">{{ 'taxpayer_registry.operator.to' | translate }}</th>
+              <th scope="col">{{ 'taxpayer_registry.operator.reason' | translate }}</th>
+              <th scope="col" class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (correction of open.rows; track correction.id) {
+              <tr>
+                <td class="panel__number">{{ correction.taxId }}</td>
+                <td>{{ correction.previousValue }}</td>
+                <td>{{ correction.correctedValue }}</td>
+                <td>
+                  {{ correction.reason }}
+                  <span class="panel__aside">{{ correction.proposedByName }} · {{ correction.proposedAt | vxDate: 'date' }}</span>
+                </td>
+                <td class="actions-column">
+                  @if (correction.proposedBy === myId()) {
+                    <button type="button" class="secondary-button" [disabled]="busy()" (click)="decide(correction, 'WITHDRAWN')">
+                      {{ 'taxpayer_registry.operator.withdraw' | translate }}
+                    </button>
+                  } @else {
+                    <button type="button" class="secondary-button" [disabled]="busy()" (click)="decide(correction, 'DECLINED')">
+                      {{ 'taxpayer_registry.operator.decline' | translate }}
+                    </button>
+                    <button type="button" class="primary-button" [disabled]="busy()" (click)="decide(correction, 'APPROVED')">
+                      {{ 'taxpayer_registry.operator.approve' | translate }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <vx-pager [page]="correctionsPage()" [pageSize]="pageSize" [pageSizes]="[]" [total]="open.total" (pageChange)="correctionsPage.set($event)" />
+    }
+  }
+</section>
+
+<section aria-labelledby="registry-doubtful-title">
+  <h3 id="registry-doubtful-title">{{ 'taxpayer_registry.operator.doubtful_title' | translate }}</h3>
+  <p class="panel__hint">{{ 'taxpayer_registry.operator.doubtful_hint' | translate }}</p>
+  @if (doubtful(); as names) {
+    @if (names.total === 0) {
+      <p class="panel__empty">{{ 'taxpayer_registry.operator.no_doubtful' | translate }}</p>
+    } @else {
+      <div class="table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'taxpayer_registry.operator.number' | translate }}</th>
+              <th scope="col">{{ 'taxpayer_registry.operator.name' | translate }}</th>
+              <th scope="col" class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of names.rows; track entry.taxId) {
+              <tr>
+                <td class="panel__number">{{ entry.taxId }}</td>
+                <td>{{ entry.legalName }}</td>
+                <td class="actions-column">
+                  <button type="button" class="secondary-button" (click)="chosen.emit(entry.taxId)">{{ 'taxpayer_registry.operator.put_right' | translate }}</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <vx-pager [page]="doubtfulPage()" [pageSize]="pageSize" [pageSizes]="[]" [total]="names.total" (pageChange)="doubtfulPage.set($event)" />
+    }
+  }
+</section>

@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import type { SignupTaxpayer } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { TaxpayersService } from '../../../../core/api/taxpayers.service';
 import { AuthService } from '../../../../core/services/auth';
 import { CountryService } from '../../../../core/services/country.service';
 import { NotificationService } from '../../../../core/services/notification';
@@ -14,6 +16,7 @@ import {
   buildPlanGroup,
   companyPayload,
   onTaxpayerKindChanged,
+  takeRegisteredName,
 } from '../../../auth/register/company-form';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
@@ -45,6 +48,7 @@ export class AddCompanyComponent {
   private readonly countries = inject(CountryService);
   private readonly notifications = inject(NotificationService);
   private readonly tenancy = inject(ActiveOrganizationService);
+  private readonly taxpayers = inject(TaxpayersService);
 
   readonly cancelled = output<void>();
 
@@ -56,6 +60,8 @@ export class AddCompanyComponent {
   readonly step = signal<Step>('configuration');
   readonly submitting = signal(false);
   readonly serverError = signal<string | null>(null);
+  /** What the registry says of the number, shown beside the name on the next step. */
+  readonly taxpayer = signal<SignupTaxpayer | null>(null);
   protected readonly stepIndex = computed(() => STEPS.indexOf(this.step()));
 
   readonly configuration: FormGroup = buildConfigurationGroup(this.fb);
@@ -98,9 +104,24 @@ export class AddCompanyComponent {
       return;
     }
     this.serverError.set(null);
+    if (this.step() === 'configuration') this.askWhoseNumberItIs();
     const index = this.stepIndex();
     if (index < STEPS.length - 1) this.step.set(STEPS[index + 1]);
     else this.submit();
+  }
+
+  /** The company's name as its authority has it, so nobody types it; with no answer it is typed. */
+  private askWhoseNumberItIs(): void {
+    this.taxpayer.set(null);
+    const { country, taxId } = this.configuration.getRawValue();
+    this.taxpayers.lookup(country, taxId).subscribe({
+      next: (answer) => {
+        const found: SignupTaxpayer = { answer, nameMatches: null };
+        this.taxpayer.set(found);
+        takeRegisteredName(this.business, found);
+      },
+      error: () => undefined,
+    });
   }
 
   back(): void {

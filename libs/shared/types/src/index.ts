@@ -16,5 +16,6 @@ export * from './lib/contracts/country-pack.contract';
 export * from './lib/contracts/plan-features.contract';
 export * from './lib/contracts/product-catalog.contract';
 export * from './lib/contracts/request-notices.contract';
+export * from './lib/contracts/taxpayer-registry.contract';
 export * from './lib/contracts/till.contract';
 export * from './lib/calendar/zoned-date';

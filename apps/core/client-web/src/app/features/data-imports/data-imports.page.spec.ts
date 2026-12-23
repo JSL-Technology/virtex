@@ -37,7 +37,7 @@ describe('DataImportsPage', () => {
       ),
       runs: jest.fn().mockReturnValue(of([])),
       columnMapping: jest.fn().mockReturnValue(of(detected)),
-      import: jest.fn().mockReturnValue(of({ runId: 'r', status: 'VALIDATED', totalRows: 1, importedRows: 0, failedRows: 0, problems: [] })),
+      import: jest.fn().mockReturnValue(of({ runId: 'r', status: 'VALIDATED', totalRows: 1, importedRows: 0, failedRows: 0, problems: [], remarks: [] })),
       template: jest.fn(),
     };
     await TestBed.configureTestingModule({
@@ -84,6 +84,21 @@ describe('DataImportsPage', () => {
 
     component.run('validate');
     expect(api['import']).toHaveBeenCalledWith('customers', expect.any(File), 'validate', { 'nombre del cliente': 'name', rnc: null, notas: 'tax_id' });
+  });
+
+  it('tells what is worth a look in rows it imported all the same, apart from the ones it could not', async () => {
+    await setup(proposal({ source: 'template', mapping: { name: 'name' } }));
+    api['import'].mockReturnValue(
+      of({ runId: 'r', status: 'COMPLETED', totalRows: 2, importedRows: 2, failedRows: 0, problems: [], remarks: [{ row: 2, column: 'tax_id', key: 'taxpayer_registry.notice.suspended', params: { taxId: '199000013' } }] }),
+    );
+    choose(csv());
+    component.run('commit');
+    fixture.detectChanges();
+    const report = fixture.nativeElement.querySelector('.report') as HTMLElement;
+    expect(report.textContent).toContain('data_imports.remarks_hint');
+    expect(report.textContent).not.toContain('data_imports.nothing_written_fix_and_retry');
+    expect(report.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(report.querySelector('tbody tr')?.textContent).toContain('taxpayer_registry.notice.suspended');
   });
 
   it('says which required fields are still unmapped', async () => {

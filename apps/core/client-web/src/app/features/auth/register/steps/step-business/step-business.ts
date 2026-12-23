@@ -5,6 +5,8 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthInputComponent } from '../../../components/auth-input/auth-input.component';
 import { LucideAngularModule, Building, Briefcase, Users, Globe, Camera } from 'lucide-angular';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { SignupTaxpayer } from '@virtex/shared/types';
+import { TaxpayerStateComponent } from '../../../../../shared/components/taxpayer-state';
 
 @Component({
   selector: 'app-step-business',
@@ -15,6 +17,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
     TranslateModule,
     AuthInputComponent,
     LucideAngularModule,
+    TaxpayerStateComponent,
     ...VX_FORM_A11Y,
   ],
   templateUrl: './step-business.html',
@@ -22,6 +25,8 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 })
 export class StepBusiness {
   @Input() group!: FormGroup;
+  /** What the authority's registry says of the number given in the step before; null when there is nothing to say. */
+  @Input() taxpayer: SignupTaxpayer | null = null;
 
   readonly BuildingIcon = Building;
   readonly BriefcaseIcon = Briefcase;

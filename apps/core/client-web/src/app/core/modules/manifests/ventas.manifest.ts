@@ -140,6 +140,17 @@ export const VENTAS_MODULE: ModuleManifest = {
       entityKeyFn: () => 'ventas:customer:new',
       load: () => import('../../../features/contacts/customer-form/customer-form.page').then((m) => m.CustomerFormPage),
     },
+    // Every customer the tax authority does not list as active, opened from the list (ADR-0034).
+    {
+      path: 'contacts/customers/taxpayer-review',
+      kind: WindowKind.LIST,
+      permission: 'customers:view',
+      titleKey: 'taxpayer_registry.review.customers',
+      icon: 'Users',
+      entityKeyFn: () => 'ventas:customers:taxpayer-review',
+      data: { subject: 'CUSTOMER' },
+      load: () => import('../../../features/contacts/taxpayer-review/taxpayer-review.page').then((m) => m.TaxpayerReviewPage),
+    },
     {
       path: 'contacts/customers/:id/edit',
       kind: WindowKind.DRAFT,

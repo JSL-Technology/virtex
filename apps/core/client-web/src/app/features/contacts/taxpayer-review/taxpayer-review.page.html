@@ -1,0 +1,46 @@
+<vx-list-shell [titleKey]="titleKey" subtitleKey="taxpayer_registry.review.subtitle" [count]="total()" [loading]="loading()" [error]="error()" [empty]="!loading() && !error() && total() === 0" (reload)="load()">
+  @if (review(); as r) {
+    <div listCreate class="review">
+      @if (r.source; as source) {
+        <p>{{ 'taxpayer_registry.review.reviewed' | translate: { count: (r.reviewed | vxNumber: '1.0-0'), authority: source.authority, date: (source.publishedOn | vxDate: 'date') } }}</p>
+      }
+      @if (counts().length > 1) {
+        <div class="review__states" role="group" [attr.aria-label]="'taxpayer_registry.operator.state' | translate">
+          @for (state of counts(); track state.state) {
+            <button type="button" class="secondary-button" [attr.aria-pressed]="shown() === state.state" (click)="shown.set(shown() === state.state ? null : state.state)">
+              {{ states[state.state].labelKey | translate }} · {{ state.count | vxNumber: '1.0-0' }}
+            </button>
+          }
+        </div>
+      }
+      @if (r.records.length < total()) {
+        <p>{{ 'taxpayer_registry.review.first_ones' | translate: { count: (r.records.length | vxNumber: '1.0-0') } }}</p>
+      }
+    </div>
+  }
+
+  <div listEmpty class="empty-copy">
+    <p class="ls__state-title">{{ (review()?.source ? 'taxpayer_registry.review.all_active' : 'taxpayer_registry.review.no_registry') | translate }}</p>
+  </div>
+
+  <div class="table-container card">
+    <table [appSort]="table.sort" class="data-table">
+      <thead>
+        <tr>
+          <th appSortHeader="name">{{ 'taxpayer_registry.operator.name' | translate }}</th>
+          <th appSortHeader="taxId">{{ 'taxpayer_registry.operator.number' | translate }}</th>
+          <th appSortHeader="state">{{ 'taxpayer_registry.operator.state' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (record of table.rows(); track record.subjectId) {
+          <tr>
+            <td><a class="table-link" [routerLink]="record.link">{{ record.name }}</a></td>
+            <td class="review__number">{{ record.taxId }}</td>
+            <td><vx-badge [tone]="states[record.state].tone" size="sm">{{ states[record.state].labelKey | translate }}</vx-badge></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</vx-list-shell>

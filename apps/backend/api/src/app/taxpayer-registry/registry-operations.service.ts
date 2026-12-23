@@ -7,7 +7,7 @@ import { Page, resolvePaging, toPage } from '../common/pagination';
 import { AccessAuditPort, ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { REGISTRY_NEEDS_ATTENTION, RegistryNeedsAttentionEvent } from '../contracts/taxpayer-registry/taxpayer-registry.events';
 import { NotFoundError } from '../i18n/localized.exception';
-import { type MarketTaxpayerRegistry, TAXPAYER_REGISTRIES, canonicalizeTaxId, taxpayerRegistryOf } from '../markets';
+import { type MarketTaxpayerRegistry, type RegisteredTaxpayerKind, TAXPAYER_REGISTRIES, type TaxpayerStatus, canonicalizeTaxId, taxpayerRegistryOf } from '../markets';
 import { countryToday } from '../shared/fiscal-clock';
 import { NameCorrectionStatus, TaxpayerRegistryCorrection } from './entities/taxpayer-registry-correction.entity';
 import { TaxpayerRegistryEntry } from './entities/taxpayer-registry-entry.entity';
@@ -24,6 +24,25 @@ export type RegistryVersionView = Omit<TaxpayerRegistryVersion, 'objectKey' | 's
   /** The file is still kept, so the version can be read again. */
   fileKept: boolean;
 };
+
+/** What the registry says, or used to say, of a number: everything it published, for whoever runs it. */
+export interface RegistryEntryView {
+  taxId: string;
+  kind: RegisteredTaxpayerKind;
+  legalName: string;
+  /** The name as the authority published it, when what is shown is a correction of it. */
+  sourceName: string | null;
+  status: TaxpayerStatus;
+  regimeKey: string | null;
+  activity: string | null;
+  startedOn: string | null;
+}
+
+export interface RegisteredTaxpayerRecord {
+  entry: RegistryEntryView | null;
+  /** What it said before, the latest first: until which publication, and whether that one dropped the number. */
+  history: Array<RegistryEntryView & { until: string; removed: boolean }>;
+}
 
 export interface RegistryView {
   countryCode: string;
@@ -119,8 +138,8 @@ export class RegistryOperationsService {
   }
 
   /** One taxpayer with everything it used to be. Reading a person's leaves a trace. */
-  async taxpayer(countryCode: string, taxId: string, actorUserId: string): Promise<{ entry: TaxpayerRegistryEntry | null; history: TaxpayerRegistryHistory[] }> {
-    const { country } = this.requireRegistry(countryCode);
+  async taxpayer(countryCode: string, taxId: string, actorUserId: string): Promise<RegisteredTaxpayerRecord> {
+    const { country, registry } = this.requireRegistry(countryCode);
     const number = canonicalizeTaxId(country, taxId);
     // tenant-scope-guard-allow: the registry's tables are global, the market's and not a company's.
     const entry = await this.entries.findOne({ where: { countryCode: country, taxId: number }, relations: { activity: true } });
@@ -130,7 +149,10 @@ export class RegistryOperationsService {
     if ((entry ?? history[0]).kind === 'INDIVIDUAL') {
       await this.accessTrail.recordAccess({ userId: actorUserId, organizationId: null, entity: 'taxpayer_registry_entries', action: 'READ', via: 'registry-operations', identifiers: { country, taxId: number } });
     }
-    return { entry, history };
+    return {
+      entry: entry && entryView(entry, registry),
+      history: history.map((past) => ({ ...entryView(past, registry), until: past.toVersion?.publishedOn ?? '', removed: past.removed })),
+    };
   }
 
   /** The names whose letters were lost on the way, for a person to put right. */
@@ -241,6 +263,11 @@ export class RegistryOperationsService {
     if (!registry) throw new NotFoundError('taxpayer_registry.no_registry_for_country', { country });
     return { country, registry };
   }
+}
+
+function entryView(row: TaxpayerRegistryEntry | TaxpayerRegistryHistory, registry: MarketTaxpayerRegistry): RegistryEntryView {
+  const { taxId, kind, legalName, sourceName, status, regime, activity, startedOn } = row;
+  return { taxId, kind, legalName, sourceName, status, regimeKey: registry.regimes[regime] ?? null, activity: activity?.name ?? null, startedOn };
 }
 
 export function freshnessOf(ageDays: number | null, settings: Pick<TaxpayerRegistrySettings, 'warnAfterDays' | 'alertAfterDays'>): RegistryView['freshness'] {

@@ -72,8 +72,10 @@ describeWithDb('Taxpayer registry', () => {
         report: { transitions: [{ from: 'ACTIVE', to: 'SUSPENDED', count: 1 }], examples: { status_changed: [{ taxId: subject.taxId, from: 'ACTIVE', to: 'SUSPENDED' }] } },
       });
       const { entry, history } = await desk.operations.taxpayer('DO', subject.taxId, desk.reviewer);
-      expect(entry).toMatchObject({ status: 'SUSPENDED', legalName: 'QA-EMPRESA RENOMBRADA SRL', sinceVersionId: second });
-      expect(history).toMatchObject([{ status: 'ACTIVE', legalName: subject.name, fromVersionId: first, toVersionId: second, removed: false }]);
+      expect(entry).toMatchObject({ status: 'SUSPENDED', legalName: 'QA-EMPRESA RENOMBRADA SRL', regimeKey: 'taxpayer_registry.regime.do.normal' });
+      expect(history).toMatchObject([{ status: 'ACTIVE', legalName: subject.name, until: '2026-12-02', removed: false }]);
+      // An operator reads what was published, never where the file is kept.
+      expect(JSON.stringify(history)).not.toContain('objectKey');
     });
 
     it.each([

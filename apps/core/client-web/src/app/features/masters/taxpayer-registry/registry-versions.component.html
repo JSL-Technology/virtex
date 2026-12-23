@@ -1,0 +1,50 @@
+@if (result() && versions().length === 0) {
+  <p class="panel__empty">{{ 'taxpayer_registry.operator.no_versions' | translate }}</p>
+} @else if (result()) {
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'taxpayer_registry.operator.published_on' | translate }}</th>
+          <th scope="col">{{ 'taxpayer_registry.operator.state' | translate }}</th>
+          <th scope="col" class="text-right">{{ 'taxpayer_registry.operator.figure.taxpayers' | translate }}</th>
+          <th scope="col">{{ 'taxpayer_registry.operator.received' | translate }}</th>
+          <th scope="col" class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (version of versions(); track version.id) {
+          <tr>
+            <td>{{ version.publishedOn | vxDate: 'date' }}</td>
+            <td>
+              <vx-badge [tone]="states[version.status].tone" size="sm">{{ states[version.status].labelKey | translate }}</vx-badge>
+              @if (version.restoresId) {
+                <span class="panel__aside">{{ 'taxpayer_registry.operator.brought_back' | translate }}</span>
+              }
+            </td>
+            <td class="text-right">{{ version.rowCount === null ? '—' : (version.rowCount | vxNumber: '1.0-0') }}</td>
+            <td>{{ version.uploadedAt | vxDate: 'dateTime' }}</td>
+            <td class="actions-column">
+              @if (canRestore(version)) {
+                <button type="button" class="secondary-button" [disabled]="busy()" (click)="restore(version)">
+                  {{ 'taxpayer_registry.operator.restore' | translate }}
+                </button>
+              }
+              <button type="button" class="secondary-button" [attr.aria-expanded]="opened() === version.id" (click)="toggle(version)">
+                {{ (opened() === version.id ? 'taxpayer_registry.operator.hide' : 'taxpayer_registry.operator.see') | translate }}
+              </button>
+            </td>
+          </tr>
+          @if (opened() === version.id) {
+            <tr class="panel__detail">
+              <td colspan="5"><app-registry-version [version]="version" /></td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (result(); as shown) {
+    <vx-pager [page]="page()" [pageSize]="pageSize()" [total]="shown.total" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event); page.set(1)" />
+  }
+}

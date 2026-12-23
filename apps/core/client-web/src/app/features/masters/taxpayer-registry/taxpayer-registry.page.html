@@ -1,0 +1,118 @@
+<div class="registry" [attr.aria-busy]="loading()">
+  <header class="registry__header">
+    <h1>{{ 'taxpayer_registry.operator.title' | translate }}</h1>
+    <p>{{ 'taxpayer_registry.operator.subtitle' | translate }}</p>
+    @if (registries().length > 1) {
+      <label class="registry__field" for="registry-country">
+        <span>{{ 'taxpayer_registry.operator.country' | translate }}</span>
+        <select id="registry-country" (change)="country.set($any($event.target).value)">
+          @for (option of registries(); track option.countryCode) {
+            <option [value]="option.countryCode" [selected]="option.countryCode === registry()?.countryCode">{{ option.publication }}</option>
+          }
+        </select>
+      </label>
+    }
+  </header>
+
+  @if (error(); as key) {
+    <div class="card registry__message" role="alert">
+      <p>{{ key | translate }}</p>
+      <button type="button" class="secondary-button" (click)="retry()">{{ 'common.retry' | translate }}</button>
+    </div>
+  }
+
+  @if (registry(); as r) {
+    <section class="card" aria-labelledby="registry-in-force">
+      <h2 id="registry-in-force">
+        {{ r.publication }}
+        <vx-badge [tone]="freshness[r.freshness].tone">{{ freshness[r.freshness].labelKey | translate }}</vx-badge>
+        <vx-badge [tone]="r.settings.mode === 'ACTIVE' ? 'accent' : 'neutral'">
+          {{ (r.settings.mode === 'ACTIVE' ? 'taxpayer_registry.operator.mode_active' : 'taxpayer_registry.operator.mode_observe') | translate }}
+        </vx-badge>
+      </h2>
+      @if (r.inForce; as inForce) {
+        <p>
+          {{ 'taxpayer_registry.operator.in_force' | translate: { authority: r.authority, date: (inForce.publishedOn | vxDate: 'date'), days: r.ageDays, count: (inForce.rowCount | vxNumber: '1.0-0') } }}
+        </p>
+      } @else {
+        <p>{{ 'taxpayer_registry.operator.none_in_force' | translate }}</p>
+      }
+      <div role="status" aria-live="polite">
+        @if (r.moving; as moving) {
+          <p class="registry__moving">{{ 'taxpayer_registry.operator.reading' | translate: { file: moving.fileName, date: (moving.publishedOn | vxDate: 'date') } }}</p>
+        }
+      </div>
+    </section>
+
+    @for (version of r.waiting; track version.id) {
+      <section class="card card--waiting" [attr.aria-labelledby]="'registry-waiting-' + version.id">
+        <h2 [id]="'registry-waiting-' + version.id">
+          {{ 'taxpayer_registry.operator.waiting_title' | translate: { date: (version.publishedOn | vxDate: 'date') } }}
+        </h2>
+        <p>{{ 'taxpayer_registry.operator.waiting_hint' | translate }}</p>
+        <app-registry-version [version]="version" />
+        @if (isMine(version)) {
+          <p>{{ 'taxpayer_registry.operator.needs_another' | translate }}</p>
+        } @else if (!canApprove()) {
+          <p>{{ 'taxpayer_registry.operator.needs_approver' | translate }}</p>
+        }
+        <div class="registry__actions">
+          <button type="button" class="secondary-button" [disabled]="busy()" (click)="decide(version, 'discard')">
+            {{ 'taxpayer_registry.operator.discard' | translate }}
+          </button>
+          @if (canApprove() && !isMine(version)) {
+            <button type="button" class="primary-button" [disabled]="busy()" (click)="decide(version, 'release')">
+              {{ 'taxpayer_registry.operator.release' | translate }}
+            </button>
+          }
+        </div>
+      </section>
+    }
+
+    <section class="card" aria-labelledby="registry-send">
+      <h2 id="registry-send">{{ 'taxpayer_registry.operator.send_title' | translate }}</h2>
+      <p>
+        {{ 'taxpayer_registry.operator.send_hint' | translate: { authority: r.authority } }}
+        <a [href]="r.publishedAt" target="_blank" rel="noopener noreferrer">{{ 'taxpayer_registry.operator.where_published' | translate: { authority: r.authority } }}</a>
+      </p>
+      <div class="registry__send">
+        <div class="registry__field">
+          <span id="registry-file-label">{{ 'taxpayer_registry.operator.file' | translate }}</span>
+          @if (!busy()) {
+            <vx-file-input inputId="registry-file" accept=".zip,.csv" (changed)="chooseFile($event)" />
+          }
+        </div>
+        <div class="registry__field">
+          <label for="registry-published">{{ 'taxpayer_registry.operator.file_date' | translate }}</label>
+          <vx-date-field inputId="registry-published" ariaDescribedBy="registry-published-help" [max]="today()" [value]="publishedOn()" (valueChange)="publishedOn.set($event)" />
+          <small id="registry-published-help">{{ 'taxpayer_registry.operator.file_date_help' | translate }}</small>
+        </div>
+        <button type="button" class="primary-button" [disabled]="!file() || busy() || r.moving !== null" (click)="send()">
+          {{ (busy() ? 'taxpayer_registry.operator.sending' : 'taxpayer_registry.operator.send') | translate }}
+        </button>
+      </div>
+    </section>
+
+    <section class="card">
+      <vx-tabs #strip [tabs]="tabs()" [(active)]="tab" [ariaLabel]="'taxpayer_registry.operator.title' | translate" />
+      <div role="tabpanel" [id]="strip.panelId('versions')" [attr.aria-labelledby]="strip.tabId('versions')" [hidden]="tab() !== 'versions'">
+        <app-registry-versions [registry]="r" [canApprove]="canApprove()" (changed)="reload()" />
+      </div>
+      <div role="tabpanel" [id]="strip.panelId('taxpayer')" [attr.aria-labelledby]="strip.tabId('taxpayer')" [hidden]="tab() !== 'taxpayer'">
+        <app-registry-taxpayer [registry]="r" (changed)="reload()" />
+      </div>
+      <div role="tabpanel" [id]="strip.panelId('names')" [attr.aria-labelledby]="strip.tabId('names')" [hidden]="tab() !== 'names'">
+        @if (tab() === 'names') {
+          <app-registry-names [registry]="r" (changed)="reload()" (chosen)="openTaxpayer($event)" />
+        }
+      </div>
+      <div role="tabpanel" [id]="strip.panelId('settings')" [attr.aria-labelledby]="strip.tabId('settings')" [hidden]="tab() !== 'settings'">
+        @if (tab() === 'settings') {
+          <app-registry-settings [registry]="r" [canApprove]="canApprove()" (changed)="reload()" />
+        }
+      </div>
+    </section>
+  } @else if (!loading() && !error()) {
+    <p class="registry__message">{{ 'taxpayer_registry.operator.no_market' | translate }}</p>
+  }
+</div>

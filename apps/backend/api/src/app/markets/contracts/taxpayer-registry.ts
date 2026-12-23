@@ -1,3 +1,7 @@
+import type { RegisteredTaxpayerKind, TaxpayerStatus } from '@virtex/shared/types';
+
+export { TAXPAYER_STATUSES, type RegisteredTaxpayerKind, type TaxpayerStatus } from '@virtex/shared/types';
+
 /**
  * The registry of taxpayers a market's authority publishes, as the product reads it (ADR-0034).
  *
@@ -5,20 +9,6 @@
  * it, keeps it and answers from it (`taxpayer-registry/`), the same for every market. So a second
  * country that publishes one adds a reader here and nothing else.
  */
-
-/** Where a registered number stands, in the product's words. Each market maps its authority's own. */
-export const TAXPAYER_STATUSES = [
-  'ACTIVE',
-  'SUSPENDED',
-  'TEMPORARY_CLOSURE',
-  'DEREGISTERED',
-  'ANNULLED',
-  'REJECTED',
-] as const;
-export type TaxpayerStatus = (typeof TAXPAYER_STATUSES)[number];
-
-/** Whether the number belongs to a legal entity or to a person, whose data is protected as such. */
-export type RegisteredTaxpayerKind = 'COMPANY' | 'INDIVIDUAL';
 
 /** One row of the registry, read and corrected mechanically; `sourceName` keeps what was published. */
 export interface PublishedTaxpayer {

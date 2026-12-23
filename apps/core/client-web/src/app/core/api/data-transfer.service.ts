@@ -47,6 +47,8 @@ export interface ImportReport {
   importedRows: number;
   failedRows: number;
   problems: DataTransferProblem[];
+  /** What is worth knowing of the rows and stopped none of them. */
+  remarks: DataTransferProblem[];
 }
 
 /** Which header of a file is which key, as the server proposes it. */

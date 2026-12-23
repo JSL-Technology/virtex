@@ -12,6 +12,7 @@ import { CustomersService } from '../../../core/api/customers.service';
 import { NotificationService } from '../../../core/services/notification';
 import { SafeDeleteService } from '../../../core/services/safe-delete.service';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { CountryPackService } from '../../../core/api/country-pack.service';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
@@ -26,6 +27,8 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomersPage implements OnInit {
+  /** Whether the company's market has a registry of taxpayers to review these against (ADR-0034). */
+  protected readonly pack = inject(CountryPackService).pack;
   private readonly menuIntents = inject(DocumentIntentService);
   private readonly menuNavigation = inject(NavigationActionsService);
 

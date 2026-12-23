@@ -13,7 +13,7 @@
         <app-step-configuration [group]="configuration" (taxpayerKindChanged)="onTaxpayerKindChange()" />
       }
       @case ('business') {
-        <app-step-business [group]="business" />
+        <app-step-business [group]="business" [taxpayer]="taxpayer()" />
       }
       @case ('plan') {
         <p class="ac__note">{{ 'settings.my_companies.plan_note' | translate }}</p>

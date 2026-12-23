@@ -5,6 +5,8 @@ import { CustomersService, CreateCustomerDto, UpdateCustomerDto } from '../../..
 import { NotificationService } from '../../../core/services/notification';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
+import { TaxpayerChecksComponent } from '../../../shared/components/taxpayer-checks';
+import { TaxpayerStateComponent } from '../../../shared/components/taxpayer-state';
 import { CountryNamesService } from '../../../core/i18n/countries';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -24,7 +26,7 @@ import { PriceList } from '../../../core/models/price-list.model';
 
 @Component({
   selector: 'app-customer-form-page',
-  imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y],
+  imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, TaxpayerChecksComponent, TaxpayerStateComponent, ...VX_FORM_A11Y],
   templateUrl: './customer-form.page.html',
   styleUrls: ['./customer-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -261,6 +263,12 @@ export class CustomerFormPage implements OnInit {
         this.router.navigate(['/contacts/customers']);
       },
     });
+  }
+
+  /** The name the authority has the number registered to, taken instead of typed. */
+  protected takeRegisteredName(companyName: string): void {
+    this.customerForm.patchValue({ companyName });
+    this.customerForm.get('companyName')?.markAsDirty();
   }
 
   cancel(): void {

@@ -35,6 +35,7 @@ function publicFiscalField(field: FiscalFieldSpec): CountryPackFiscalField {
 export function publicCountryPack(countryCode: string | null | undefined): TenantCountryPackResponse {
   const market = marketFor(countryCode);
   const profile = market.profile;
+  const registry = market.identity.taxpayerRegistry;
   return {
     countryCode: market.code,
     fiscalAuthority: profile?.fiscalAuthority ?? null,
@@ -74,6 +75,7 @@ export function publicCountryPack(countryCode: string | null | undefined): Tenan
       dueDay: market.returns.dueDay,
       prepareWith: [...market.returns.prepareWith],
     },
+    taxpayerRegistry: registry && { authority: registry.authority, documentTypes: registry.documentTypes },
     examples: profile ? { ...profile.examples } : { city: '', postalCode: null, phone: '' },
     divisionLabel: profile?.address.divisionLabel ?? null,
     divisions: (profile?.address.divisions ?? []).map(({ code, name }) => ({ code, name })),

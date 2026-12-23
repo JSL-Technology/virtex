@@ -48,6 +48,9 @@ export class TransitionPreviewComponent {
   protected readonly failed = computed(() =>
     this.preview().preconditions.filter((p) => p.status === 'failed'),
   );
+  protected readonly warnings = computed(() =>
+    this.preview().preconditions.filter((p) => p.status === 'warning'),
+  );
   protected readonly passed = computed(() =>
     this.preview().preconditions.filter((p) => p.status === 'passed'),
   );

@@ -221,6 +221,12 @@ export interface PublicCountryPack {
     prepareWith: CountryPackReportLink[];
   };
 
+  /**
+   * The registry of taxpayers its authority publishes and the product reads, so a screen that takes a
+   * number knows whether there is anybody to ask about it; null where there is none.
+   */
+  taxpayerRegistry: { authority: string; documentTypes: readonly string[] } | null;
+
   examples: CountryPackExamples;
 }
 

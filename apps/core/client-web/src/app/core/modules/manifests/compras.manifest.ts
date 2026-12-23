@@ -144,6 +144,17 @@ export const COMPRAS_MODULE: ModuleManifest = {
       entityKeyFn: () => 'compras:supplier:new',
       load: () => import('../../../features/contacts/supplier-form/supplier-form').then((m) => m.SupplierForm),
     },
+    // Every supplier the tax authority does not list as active, opened from the list (ADR-0034).
+    {
+      path: 'contacts/suppliers/taxpayer-review',
+      kind: WindowKind.LIST,
+      permission: 'suppliers:view',
+      titleKey: 'taxpayer_registry.review.suppliers',
+      icon: 'Truck',
+      entityKeyFn: () => 'compras:suppliers:taxpayer-review',
+      data: { subject: 'SUPPLIER' },
+      load: () => import('../../../features/contacts/taxpayer-review/taxpayer-review.page').then((m) => m.TaxpayerReviewPage),
+    },
     {
       path: 'contacts/suppliers/:id/edit',
       kind: WindowKind.DRAFT,

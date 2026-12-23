@@ -1,0 +1,80 @@
+<form class="panel__row" role="search" (submit)="$event.preventDefault(); find()">
+  <label class="field" for="registry-number">
+    <span>{{ 'taxpayer_registry.operator.find_number' | translate: { authority: registry().authority } }}</span>
+    <input id="registry-number" type="text" inputmode="numeric" autocomplete="off" maxlength="20" [value]="typed()" (input)="typed.set($any($event.target).value)" />
+  </label>
+  <button type="submit" class="primary-button" [disabled]="busy() || !typed().trim()">{{ 'taxpayer_registry.operator.find' | translate }}</button>
+</form>
+<p class="panel__hint">{{ 'taxpayer_registry.operator.find_hint' | translate }}</p>
+
+@if (record(); as found) {
+  @if (found.entry; as entry) {
+    <h3>
+      {{ entry.legalName }}
+      <vx-badge [tone]="states[entry.status].tone" size="sm">{{ states[entry.status].labelKey | translate }}</vx-badge>
+    </h3>
+    <dl class="panel__facts">
+      <div>
+        <dt>{{ 'taxpayer_registry.operator.number' | translate }}</dt>
+        <dd>{{ entry.taxId }}</dd>
+      </div>
+      @if (entry.sourceName) {
+        <div>
+          <dt>{{ 'taxpayer_registry.operator.as_published' | translate }}</dt>
+          <dd>{{ entry.sourceName }}</dd>
+        </div>
+      }
+      <div>
+        <dt>{{ 'taxpayer_registry.operator.activity' | translate }}</dt>
+        <dd>{{ entry.activity ?? '—' }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'taxpayer_registry.operator.started_on' | translate }}</dt>
+        <dd>{{ entry.startedOn ? (entry.startedOn | vxDate: 'date') : '—' }}</dd>
+      </div>
+      @if (entry.regimeKey) {
+        <div>
+          <dt>{{ 'taxpayer_registry.operator.regime' | translate }}</dt>
+          <dd>{{ entry.regimeKey | translate }}</dd>
+        </div>
+      }
+    </dl>
+    <form class="panel__row" (submit)="$event.preventDefault(); propose()">
+      <label class="field" for="registry-name">
+        <span>{{ 'taxpayer_registry.operator.right_name' | translate }}</span>
+        <input id="registry-name" type="text" maxlength="300" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)" />
+      </label>
+      <button type="submit" class="secondary-button" [disabled]="!canPropose()">{{ 'taxpayer_registry.operator.propose' | translate }}</button>
+    </form>
+  } @else {
+    <p>{{ 'taxpayer_registry.operator.no_longer_listed' | translate }}</p>
+  }
+  @if (found.history.length) {
+    <div class="table-container">
+      <table class="data-table">
+        <caption class="sr-only">{{ 'taxpayer_registry.operator.before' | translate }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ 'taxpayer_registry.operator.until' | translate }}</th>
+            <th scope="col">{{ 'taxpayer_registry.operator.name' | translate }}</th>
+            <th scope="col">{{ 'taxpayer_registry.operator.state' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (past of found.history; track $index) {
+            <tr>
+              <td class="panel__number">{{ past.until | vxDate: 'date' }}</td>
+              <td>{{ past.legalName }}</td>
+              <td>
+                {{ states[past.status].labelKey | translate }}
+                @if (past.removed) {
+                  <span class="panel__aside">{{ 'taxpayer_registry.operator.then_removed' | translate }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

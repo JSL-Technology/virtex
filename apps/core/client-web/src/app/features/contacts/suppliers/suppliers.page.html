@@ -6,6 +6,9 @@
   [empty]="suppliers().length === 0"
   (reload)="loadSuppliers()"
 >
+  @if (pack()?.taxpayerRegistry; as registry) {
+    <a listActions routerLink="/contacts/suppliers/taxpayer-review" class="secondary-button">{{ 'taxpayer_registry.review.open' | translate: { authority: registry.authority } }}</a>
+  }
   <a listActions routerLink="/contacts/suppliers/new" class="primary-button">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'contacts.suppliers.new_supplier' | translate }}</span>

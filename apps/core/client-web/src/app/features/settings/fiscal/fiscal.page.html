@@ -1,5 +1,8 @@
 <div class="fiscal-page">
 
+  <!-- ── 0. The authority does not list the company as active: what stopped and what to do (ADR-0034) ── -->
+  <vx-issuer-standing-card (changed)="refreshInvoicingState()" />
+
   <!-- ── 1. How the company issues, and what it can issue today ────────────────── -->
   <vx-emission-mode-card [context]="invoicing()" [readonly]="!canEdit()" (modeChange)="onModeChange($event)" (changed)="refreshInvoicingState()" />
 

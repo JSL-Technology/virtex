@@ -1,5 +1,6 @@
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { CountryConfig, FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
+import type { SignupTaxpayer } from '@virtex/shared/types';
 import { fiscalFieldsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 
 /**
@@ -11,6 +12,12 @@ import { fiscalFieldsFor, syncFiscalFieldControls } from '../../../shared/compon
  * already independent of the page around them; what was not was this logic, which lived inside the
  * signup page and would have been copied.
  */
+
+/** The registered name goes in the form for the person to confirm, over nothing they typed. */
+export function takeRegisteredName(business: FormGroup, { answer }: SignupTaxpayer): void {
+  const name = business.get('companyName');
+  if (answer.taxpayer?.legalName && !name?.value?.trim()) name?.setValue(answer.taxpayer.legalName);
+}
 
 export function buildConfigurationGroup(fb: FormBuilder): FormGroup {
   return fb.group({

@@ -41,6 +41,16 @@
         <div class="form-field">
           <label for="taxId">{{ 'masters.supplier_form.tax_id' | translate }}</label>
           <input id="taxId" formControlName="taxId" [placeholder]="documentExample()" />
+          <app-taxpayer-state
+            [taxId]="supplierForm.value.taxId"
+            [documentType]="supplierForm.value.identityDocumentTypeCode"
+            [country]="supplierForm.value.country"
+            [name]="supplierForm.value.name"
+            (nameChosen)="takeRegisteredName($event)"
+          />
+          @if (supplierId) {
+            <app-taxpayer-checks subjectType="SUPPLIER" [subjectId]="supplierId" />
+          }
         </div>
         <div class="form-field">
           <label for="address">{{ 'masters.supplier_form.address' | translate }}</label>

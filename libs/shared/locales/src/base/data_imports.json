@@ -218,5 +218,15 @@
     "es": "Las {{count}} filas son válidas. Ya puedes importar.",
     "en": "All {{count}} rows are valid. You can import now.",
     "pt": "As {{count}} linhas são válidas. Você já pode importar."
+  },
+  "data_imports.remark": {
+    "es": "Aviso",
+    "en": "Notice",
+    "pt": "Aviso"
+  },
+  "data_imports.remarks_hint": {
+    "es": "Las filas se importan igual. Conviene revisar estos datos.",
+    "en": "The rows are imported all the same. These are worth a look.",
+    "pt": "As linhas são importadas mesmo assim. Vale conferir estes dados."
   }
 }

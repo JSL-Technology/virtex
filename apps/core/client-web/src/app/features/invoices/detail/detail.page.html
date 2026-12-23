@@ -109,6 +109,9 @@
           }
           {{ inv.customerAddress }}
         </p>
+        @if (inv.status !== 'Draft' && inv.customerTaxId) {
+          <app-taxpayer-checks subjectType="SALES_DOCUMENT" [subjectId]="inv.id" />
+        }
       </div>
 
       <!-- Line Items Table -->

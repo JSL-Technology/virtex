@@ -64,9 +64,12 @@
         }
 
         @if (capture(); as read) {
+          @if (read.supplier.registry; as registered) {
+            <app-taxpayer-state [known]="registered" [name]="registered.taxpayer?.legalName" />
+          }
           @if (!read.supplier.match && read.supplier.taxId) {
             <p class="bill-document__note bill-document__note--info">
-              {{ 'accounts_payable.capture.supplier_unknown' | translate: { name: (read.supplier.registry?.legalName ?? read.supplier.name ?? ''), taxId: read.supplier.taxId } }}
+              {{ 'accounts_payable.capture.supplier_unknown' | translate: { name: (read.supplier.registry?.taxpayer?.legalName ?? read.supplier.name ?? ''), taxId: read.supplier.taxId } }}
               @if (newSupplier(); as supplier) {
                 <span *appHasPermission="'suppliers:create'" class="bill-document__actions">
                   <button type="button" class="secondary-button" [disabled]="creatingSupplier()" (click)="createSupplier()">

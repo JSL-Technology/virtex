@@ -43,6 +43,11 @@ const MONEY = join('libs', 'shared', 'money', 'src', 'lib', 'money.ts');
 /** `file:line-text` fragments that are not amounts, each with why. */
 const SANCTIONED = [
   {
+    file: join('apps', 'core', 'client-web', 'src', 'app', 'features', 'masters', 'taxpayer-registry', 'registry-settings.component.ts'),
+    contains: 'field.percent ? value * 100',
+    why: 'A share of the registry a file may change, typed as a percentage and kept in basis points, not an amount.',
+  },
+  {
     file: join('apps', 'backend', 'api', 'src', 'app', 'ai', 'close', 'close-assistant.service.ts'),
     contains: 'progress:',
     why: 'A whole-number progress percentage for a progress bar, not an amount.',

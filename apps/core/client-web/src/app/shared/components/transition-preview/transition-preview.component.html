@@ -16,6 +16,19 @@
         </div>
       </li>
     }
+    @for (check of warnings(); track check.code) {
+      <li class="tp__check tp__check--warning">
+        <lucide-icon [img]="WarnIcon" size="15" class="tp__icon"></lucide-icon>
+        <div class="tp__check-body">
+          <span>{{ check.messageKey | translate: paramsOf(check) }}</span>
+          @if (check.remedy) {
+            <a class="tp__remedy" [routerLink]="check.remedy.route" (click)="cancelled.emit()">
+              {{ check.remedy.labelKey | translate }}
+            </a>
+          }
+        </div>
+      </li>
+    }
     @for (check of passed(); track check.code) {
       <li class="tp__check tp__check--passed">
         <lucide-icon [img]="PassIcon" size="15" class="tp__icon"></lucide-icon>

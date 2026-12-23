@@ -1,0 +1,90 @@
+@let v = version();
+@if (v.rejection; as refused) {
+  <p class="rv__refused">
+    {{ 'taxpayer_registry.refusal.' + refused.reason | translate }}
+    @if (refused.line) {
+      <span>{{ (refused.column ? 'taxpayer_registry.operator.refused_at_column' : 'taxpayer_registry.operator.refused_at') | translate: { line: refused.line, column: refused.column } }}</span>
+    }
+  </p>
+}
+@if (v.warnings.length) {
+  <ul class="rv__warnings">
+    @for (warning of v.warnings; track warning.code) {
+      <li>{{ warningKeys[warning.code] | translate: { count: (warning.count | vxNumber: '1.0-0'), limit: (warning.limit | vxNumber: '1.0-0'), version: warning.version } }}</li>
+    }
+  </ul>
+}
+@if (figures().length) {
+  <dl class="rv__figures">
+    @for (figure of figures(); track figure.labelKey) {
+      <div>
+        <dt>{{ figure.labelKey | translate }}</dt>
+        <dd>{{ figure.value | vxNumber: '1.0-0' }}</dd>
+      </div>
+    }
+  </dl>
+}
+@if (v.report?.transitions?.length) {
+  <div class="rv__scroll">
+    <table class="data-table">
+      <caption>{{ 'taxpayer_registry.operator.transitions' | translate }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'taxpayer_registry.operator.from' | translate }}</th>
+          <th scope="col">{{ 'taxpayer_registry.operator.to' | translate }}</th>
+          <th scope="col" class="text-right">{{ 'taxpayer_registry.operator.how_many' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (transition of v.report?.transitions; track transition.from + transition.to) {
+          <tr>
+            <td>{{ states[transition.from].labelKey | translate }}</td>
+            <td>{{ states[transition.to].labelKey | translate }}</td>
+            <td class="text-right">{{ transition.count | vxNumber: '1.0-0' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+@for (change of changes(); track change.kind) {
+  <details class="rv__change">
+    <summary>{{ change.labelKey | translate: { count: (change.count | vxNumber: '1.0-0') } }}</summary>
+    @if (change.examples.length) {
+      <div class="rv__scroll">
+        <table class="data-table">
+          <caption>{{ 'taxpayer_registry.operator.examples' | translate: { count: change.examples.length } }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'taxpayer_registry.operator.number' | translate }}</th>
+              <th scope="col">{{ 'taxpayer_registry.operator.name' | translate }}</th>
+              @if (change.kind === 'status_changed' || change.kind === 'name_changed') {
+                <th scope="col">{{ 'taxpayer_registry.operator.from' | translate }}</th>
+                <th scope="col">{{ 'taxpayer_registry.operator.to' | translate }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (example of change.examples; track example.taxId) {
+              <tr>
+                <td class="rv__number">{{ example.taxId }}</td>
+                <td>{{ example.name }}</td>
+                @if (change.kind === 'status_changed' || change.kind === 'name_changed') {
+                  <td>@if (isState(example.from)) { {{ states[example.from].labelKey | translate }} } @else { {{ example.from }} }</td>
+                  <td>@if (isState(example.to)) { {{ states[example.to].labelKey | translate }} } @else { {{ example.to }} }</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </details>
+}
+<p class="rv__file">
+  {{ 'taxpayer_registry.operator.sent_by' | translate: { file: v.fileName, name: (v.uploadedByName ?? '—'), date: (v.uploadedAt | vxDate: 'dateTime') } }}
+  @if (v.reviewedAt) {
+    <br />{{ 'taxpayer_registry.operator.reviewed_by' | translate: { name: (v.reviewedByName ?? '—'), date: (v.reviewedAt | vxDate: 'dateTime'), reason: v.reviewReason } }}
+  }
+  <br /><span class="rv__fingerprint">SHA-256 {{ v.fileSha256 }}</span>
+</p>

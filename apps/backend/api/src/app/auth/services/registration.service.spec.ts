@@ -355,14 +355,14 @@ describe('RegistrationService', () => {
 
     it('gives a company its registered name', async () => {
       listed('COMPANY', 'QA-EMPRESA UNO SRL');
-      expect(await service.taxpayerOf(asked())).toMatchObject({ outcome: 'REGISTERED', kind: 'COMPANY', legalName: 'QA-EMPRESA UNO SRL', nameMatches: null, authority: 'DGII' });
+      expect(await service.taxpayerOf(asked())).toMatchObject({ answer: { outcome: 'REGISTERED', taxpayer: { kind: 'COMPANY', legalName: 'QA-EMPRESA UNO SRL' }, source: { authority: 'DGII' } }, nameMatches: null });
     });
 
     it('never gives a person’s name: only whether it is the one they typed', async () => {
       listed('INDIVIDUAL', 'QA-ANA PRUEBA');
       mockTaxpayers.nameMatches.mockResolvedValue(false);
       const answer = await service.taxpayerOf(asked({ name: 'Otra Persona' }));
-      expect(answer).toMatchObject({ kind: 'INDIVIDUAL', legalName: null, nameMatches: false });
+      expect(answer).toMatchObject({ answer: { taxpayer: { kind: 'INDIVIDUAL', legalName: null, activity: null } }, nameMatches: false });
       expect(JSON.stringify(answer)).not.toContain('QA-ANA');
       expect(await service.taxpayerOf(asked())).toMatchObject({ nameMatches: null });
     });

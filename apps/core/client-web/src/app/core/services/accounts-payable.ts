@@ -2,6 +2,7 @@ import { BranchesService } from '../tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError, map, tap } from 'rxjs';
+import type { TaxpayerAnswer } from '@virtex/shared/types';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import { readBlobError } from '../http/read-blob-error';
@@ -335,7 +336,8 @@ export interface BillCaptureSuggestion {
     name: string | null;
     taxId: string | null;
     taxIdValid: boolean | null;
-    registry: { legalName: string | null; status: string | null } | null;
+    /** What the authority's registry answered of that number; null when there is none to ask. */
+    registry: TaxpayerAnswer | null;
     /** How to reach the supplier, as their electronic document states it. */
     contact?: { address: string | null; email: string | null; phone: string | null } | null;
   };

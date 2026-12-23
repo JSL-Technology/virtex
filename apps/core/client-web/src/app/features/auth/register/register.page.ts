@@ -34,7 +34,7 @@ import { RegisterPayload } from '../../../shared/interfaces/register-payload.int
 import { StepAccountInfo } from './steps/step-account-info/step-account-info';
 import { StepEmailVerify } from './steps/step-email-verify/step-email-verify';
 import { StepPhoneVerify, PhoneSkipMode } from './steps/step-phone-verify/step-phone-verify';
-import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
+import { LEGAL_DOCUMENTS, type SignupTaxpayer } from '@virtex/shared/types';
 import { StepBusiness } from './steps/step-business/step-business';
 import { StepConfiguration } from './steps/step-configuration/step-configuration';
 import { StepPlan } from './steps/step-plan/step-plan';
@@ -53,6 +53,7 @@ import {
   buildPlanGroup,
   companyPayload,
   onTaxpayerKindChanged,
+  takeRegisteredName,
 } from './company-form';
 import { GeoMismatchModalComponent } from '../../../shared/components/geo-mismatch-modal/geo-mismatch-modal.component';
 import { AuthButtonComponent } from '../components/auth-button/auth-button.component';
@@ -198,6 +199,9 @@ export class RegisterPage implements OnInit {
     'register.progress.business',
     'register.progress.plan',
   ];
+
+  /** What the registry says of the number of step 4, shown beside the name on step 5. */
+  readonly taxpayer = signal<SignupTaxpayer | null>(null);
 
   currentCountryConfig = computed(() => this.countryService.currentCountry());
 
@@ -451,9 +455,27 @@ export class RegisterPage implements OnInit {
       return n;
     });
 
+    if (this.currentStep() === 4) this.askWhoseNumberItIs();
     if (this.currentStep() < TOTAL_STEPS) {
       this.currentStep.update((s) => s + 1);
     }
+  }
+
+  /**
+   * Look the number up in the authority's registry while the next step opens, so the company's name
+   * arrives written (ADR-0034). It holds nobody back: with no answer the name is typed, as always.
+   */
+  private askWhoseNumberItIs(): void {
+    this.taxpayer.set(null);
+    const { country, taxId } = this.configuration.getRawValue();
+    const { email, emailCode, firstName, lastName } = this.accountInfo.getRawValue();
+    this.authService.signupTaxpayer({ email, emailVerificationCode: emailCode, countryCode: country, taxId, name: `${firstName} ${lastName}`.trim() }).subscribe({
+      next: (taxpayer) => {
+        this.taxpayer.set(taxpayer);
+        takeRegisteredName(this.business, taxpayer);
+      },
+      error: () => undefined,
+    });
   }
 
   prevStep(): void {

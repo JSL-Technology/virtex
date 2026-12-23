@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
-import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
+import { LEGAL_DOCUMENTS, type SignupTaxpayer } from '@virtex/shared/types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
 import { JwtService } from '@nestjs/jwt';
@@ -30,13 +30,13 @@ import type { RegisterCheckoutDto } from '../dto/register-checkout.dto';
 import { Plan } from '../../saas/entities/plan.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
 import { UserCacheService } from '../modules/user-cache.service';
-import { type RegisteredTaxpayerKind, type TaxpayerStatus, canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
+import { canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
 import { RegistrationPaymentPort } from '../ports/registration-payment.port';
 import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } from '../../i18n/localized.exception';
 import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
 import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
-import { TaxpayerChecks, TaxpayerOutcome, TaxpayerRegistry } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
+import { TaxpayerChecks, TaxpayerRegistry } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { SignupTaxpayerDto } from '../dto/signup-taxpayer.dto';
 
 /** Subscription facts captured from Stripe when a pending registration is completed. */
@@ -75,18 +75,6 @@ const PENDING_REGISTRATION_TTL_MS = AuthConfig.PENDING_REGISTRATION_TTL;
  * Stored for a company added by an existing identity, whose own password is never replaced.
  */
 const UNUSABLE_PASSWORD_HASH = '!unusable';
-
-/** What the registry says of the number somebody signs up with, and never a person's name. */
-export interface SignupTaxpayer {
-  outcome: TaxpayerOutcome;
-  kind: RegisteredTaxpayerKind | null;
-  status: TaxpayerStatus | null;
-  legalName: string | null;
-  /** Of a person who gave a name: whether it is the registered one; null when it cannot be said. */
-  nameMatches: boolean | null;
-  authority: string | null;
-  publishedOn: string | null;
-}
 
 interface MaterializeAccountData {
   email: string;
@@ -879,16 +867,12 @@ export class RegistrationService {
   async taxpayerOf(dto: SignupTaxpayerDto): Promise<SignupTaxpayer> {
     if (!this.isPreVerifiedToken(dto.emailVerificationCode)) throw new BadRequestError('auth.email_verification_code_required');
     await this.verifyCode(dto.email, VerificationType.EMAIL_VERIFY, dto.emailVerificationCode);
-    const { outcome, taxpayer, source } = await this.taxpayers.lookup(dto.countryCode, dto.taxId);
-    const person = taxpayer?.kind === 'INDIVIDUAL';
+    const answer = await this.taxpayers.lookup(dto.countryCode, dto.taxId);
+    const { taxpayer } = answer;
+    if (taxpayer?.kind !== 'INDIVIDUAL') return { answer, nameMatches: null };
     return {
-      outcome,
-      kind: taxpayer?.kind ?? null,
-      status: taxpayer?.status ?? null,
-      legalName: person ? null : (taxpayer?.legalName ?? null),
-      nameMatches: person && dto.name?.trim() ? await this.taxpayers.nameMatches(dto.countryCode, dto.taxId, dto.name) : null,
-      authority: source?.authority ?? null,
-      publishedOn: source?.publishedOn ?? null,
+      answer: { ...answer, taxpayer: { ...taxpayer, legalName: null, activity: null, startedOn: null } },
+      nameMatches: dto.name?.trim() ? await this.taxpayers.nameMatches(dto.countryCode, dto.taxId, dto.name) : null,
     };
   }
 

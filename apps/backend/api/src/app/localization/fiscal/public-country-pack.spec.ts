@@ -28,6 +28,12 @@ describe('public country pack', () => {
     expect(publicCountryPack('ES').withholding.partyTaxRegimes).toEqual([]);
   });
 
+  it('says whether there is a registry of taxpayers to ask, and of which documents (ADR-0034)', () => {
+    expect(publicCountryPack('DO').taxpayerRegistry).toEqual({ authority: 'DGII', documentTypes: expect.arrayContaining(['RNC']) });
+    expect(publicCountryPack('US').taxpayerRegistry).toBeNull();
+    expect(publicCountryPack('ES').taxpayerRegistry).toBeNull();
+  });
+
   it('answers a country the product is not sold in with the neutral market', () => {
     const pack = publicCountryPack('ES');
     expect(pack.countryCode).toBe('ES');

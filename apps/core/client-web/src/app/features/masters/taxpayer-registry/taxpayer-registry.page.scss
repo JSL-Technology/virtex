@@ -1,0 +1,37 @@
+@use '../../../../assets/styles/design-system' as ds;
+
+:host { display: block; }
+
+.registry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 75rem;
+  padding: var(--space-6);
+}
+
+h1, h2, p { margin: 0; }
+h1 { font-size: var(--text-xl); font-weight: var(--font-semibold); color: var(--content-primary); }
+h2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-lg); font-weight: var(--font-semibold); color: var(--content-primary); }
+
+.registry__header { display: flex; flex-direction: column; gap: var(--space-2); }
+.registry__header p, .card > p { max-width: 75ch; color: var(--content-secondary); }
+
+.card {
+  @include ds.surface-card;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+.card--waiting { border-color: var(--warning-border); }
+
+.registry__moving { color: var(--info-text); }
+.registry__message { align-items: flex-start; }
+.registry__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+.registry__send { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; gap: var(--space-4); }
+.registry__send .primary-button { justify-self: start; align-self: center; }
+.registry__field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.registry__field small { color: var(--content-secondary); }
+
+[role='tabpanel']:not([hidden]) { padding-top: var(--space-4); }

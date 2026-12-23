@@ -1,0 +1,30 @@
+@use '../../../../assets/styles/list-page' as list;
+
+:host {
+  @include list.list-page;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+p, ul, dl { margin: 0; }
+.rv__refused { color: var(--error-text); }
+.rv__warnings { padding-inline-start: var(--space-5); color: var(--warning-text); }
+.rv__warnings li + li { margin-top: var(--space-1); }
+
+.rv__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+
+  dt { font-size: var(--text-sm); color: var(--content-secondary); }
+  dd { margin: 0; font-weight: var(--font-semibold); font-variant-numeric: tabular-nums; }
+}
+
+.rv__scroll { overflow-x: auto; }
+.rv__scroll caption { padding: var(--space-2) 0; text-align: start; font-size: var(--text-sm); color: var(--content-secondary); }
+.rv__change summary { cursor: pointer; padding: var(--space-1) 0; }
+.rv__change summary:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
+.rv__number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rv__file { font-size: var(--text-sm); color: var(--content-secondary); }
+.rv__fingerprint { overflow-wrap: anywhere; }

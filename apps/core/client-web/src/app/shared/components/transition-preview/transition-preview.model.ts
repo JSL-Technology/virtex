@@ -4,7 +4,8 @@
  * Hand-written rather than generated because the shape is small and stable, and a generator is one
  * more thing that can be out of date without anybody noticing.
  */
-export type PreconditionStatus = 'passed' | 'failed';
+/** `warning`: worth knowing before confirming, and nothing it stops. */
+export type PreconditionStatus = 'passed' | 'warning' | 'failed';
 
 export interface Precondition {
   code: string;

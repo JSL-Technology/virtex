@@ -49,6 +49,16 @@
           <div class="form-field">
             <label for="taxId">{{ 'contacts.customer_form.tax_id' | translate }}</label>
             <input id="taxId" formControlName="taxId" [placeholder]="documentExample()" />
+            <app-taxpayer-state
+              [taxId]="customerForm.value.taxId"
+              [documentType]="customerForm.value.identityDocumentTypeCode"
+              [country]="customerForm.value.country"
+              [name]="customerForm.value.companyName"
+              (nameChosen)="takeRegisteredName($event)"
+            />
+            @if (id(); as customerId) {
+              <app-taxpayer-checks subjectType="CUSTOMER" [subjectId]="customerId" />
+            }
           </div>
 
           <!--

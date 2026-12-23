@@ -7,3 +7,4 @@ export { ContingencyCardComponent } from './contingency-card.component';
 export { UnusedNumbersCardComponent } from './unused-numbers-card.component';
 export { OfflineTillsCardComponent } from './offline-tills-card.component';
 export { FiscalArchiveCardComponent } from './fiscal-archive-card.component';
+export { IssuerStandingCardComponent } from './issuer-standing-card.component';

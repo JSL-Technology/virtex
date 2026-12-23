@@ -24,6 +24,8 @@
   color: var(--text-secondary);
 }
 .tp__check--failed { color: var(--error-text); }
+.tp__check--warning { color: var(--text-primary); }
+.tp__check--warning .tp__icon { color: var(--warning-text); }
 .tp__check--passed .tp__icon { color: var(--success-text); }
 .tp__icon { flex: none; margin-top: 0.1rem; }
 .tp__check-body { display: flex; flex-direction: column; gap: 0.15rem; }

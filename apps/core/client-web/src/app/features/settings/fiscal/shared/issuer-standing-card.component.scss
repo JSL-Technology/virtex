@@ -1,0 +1,8 @@
+@use 'fiscal-ui';
+
+:host { display: block; }
+:host:empty { display: none; }
+
+.standing p { margin: 0; max-width: 75ch; }
+.standing .card__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.standing--stopped { border-color: var(--warning-border); }

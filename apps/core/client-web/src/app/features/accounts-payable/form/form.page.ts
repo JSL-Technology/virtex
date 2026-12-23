@@ -50,6 +50,7 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDateFieldComponent, dateOrder } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
+import { TaxpayerStateComponent } from '../../../shared/components/taxpayer-state';
 import { Supplier } from '../../../core/models/supplier.model';
 import { Account } from '../../../core/models/account.model';
 import { AiService } from '../../ai/data/ai.service';
@@ -114,7 +115,7 @@ function isoOf(value: string | Date): string {
 @Component({
   selector: 'app-vendor-bill-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [TaxpayerStateComponent, VxNumberInputDirective, 
     VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -390,7 +391,7 @@ export class VendorBillFormPage implements OnInit {
   readonly newSupplier = computed<CreateSupplierDto | null>(() => {
     const supplier = this.capture()?.supplier;
     if (!supplier || supplier.match || !supplier.taxId || supplier.taxIdValid !== true) return null;
-    const name = (supplier.registry?.legalName ?? supplier.name ?? '').trim();
+    const name = (supplier.registry?.taxpayer?.legalName ?? supplier.name ?? '').trim();
     if (!name) return null;
     const { address, email, phone } = supplier.contact ?? {};
     return { name, taxId: supplier.taxId, ...(address ? { address } : {}), ...(email ? { email } : {}), ...(phone ? { phone } : {}) };

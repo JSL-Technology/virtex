@@ -259,5 +259,925 @@
     "es": "El documento de identidad está registrado a otro nombre. Compáralo con el original: uno equivocado hace que devuelvan la declaración de la seguridad social.",
     "en": "The identity document is registered under another name. Compare it with the original: a wrong one gets the social-security filing returned.",
     "pt": "O documento de identidade está registrado em outro nome. Compare com o original: um documento errado faz devolver a declaração da previdência."
+  },
+  "taxpayer_registry.status.unlisted": {
+    "es": "No aparece",
+    "en": "Not listed",
+    "pt": "Não consta"
+  },
+  "taxpayer_registry.status.invalid": {
+    "es": "Número no válido",
+    "en": "Not a valid number",
+    "pt": "Número inválido"
+  },
+  "taxpayer_registry.card.person": {
+    "es": "Persona física: su nombre no se muestra",
+    "en": "An individual: their name is not shown",
+    "pt": "Pessoa física: o nome não é exibido"
+  },
+  "taxpayer_registry.card.not_listed": {
+    "es": "Puede ser una inscripción reciente o un número mal escrito. Compáralo con su documento; puedes guardar igual.",
+    "en": "It may be newly registered or mistyped. Compare it with their document; you can save it all the same.",
+    "pt": "Pode ser uma inscrição recente ou um número digitado errado. Confira com o documento; você pode salvar mesmo assim."
+  },
+  "taxpayer_registry.card.invalid": {
+    "es": "Ese número no existe: revisa los dígitos.",
+    "en": "No such number exists: check the digits.",
+    "pt": "Esse número não existe: confira os dígitos."
+  },
+  "taxpayer_registry.card.not_active": {
+    "es": "Confirma con quién estás tratando antes de facturarle o comprarle.",
+    "en": "Confirm who you are dealing with before you invoice them or buy from them.",
+    "pt": "Confirme com quem você está tratando antes de faturar ou comprar."
+  },
+  "taxpayer_registry.card.source": {
+    "es": "Registro de {{authority}} del {{date}}",
+    "en": "{{authority}} registry of {{date}}",
+    "pt": "Cadastro da {{authority}} de {{date}}"
+  },
+  "taxpayer_registry.card.use_name": {
+    "es": "Usar este nombre",
+    "en": "Use this name",
+    "pt": "Usar este nome"
+  },
+  "taxpayer_registry.check.title": {
+    "es": "Consultas al registro de {{authority}}",
+    "en": "Checks against the {{authority}} registry",
+    "pt": "Consultas ao cadastro da {{authority}}"
+  },
+  "taxpayer_registry.check.none": {
+    "es": "Todavía no se ha consultado.",
+    "en": "It has not been checked yet.",
+    "pt": "Ainda não foi consultado."
+  },
+  "taxpayer_registry.check.not_read": {
+    "es": "No se pudieron leer las consultas. Cierra esta sección y ábrela otra vez.",
+    "en": "The checks could not be read. Close this section and open it again.",
+    "pt": "Não foi possível ler as consultas. Feche esta seção e abra de novo."
+  },
+  "taxpayer_registry.check.recorded": {
+    "es": "Al guardarlo",
+    "en": "When it was saved",
+    "pt": "Ao salvar"
+  },
+  "taxpayer_registry.check.issued": {
+    "es": "Al emitir el documento",
+    "en": "When the document was issued",
+    "pt": "Ao emitir o documento"
+  },
+  "taxpayer_registry.check.registry_changed": {
+    "es": "Cambió en el registro",
+    "en": "It changed in the registry",
+    "pt": "Mudou no cadastro"
+  },
+  "taxpayer_registry.check.issuer_override": {
+    "es": "Se autorizó seguir enviando",
+    "en": "Sending on was authorized",
+    "pt": "O envio foi autorizado"
+  },
+  "taxpayer_registry.check.unavailable": {
+    "es": "No se pudo consultar",
+    "en": "It could not be checked",
+    "pt": "Não foi possível consultar"
+  },
+  "taxpayer_registry.check.before": {
+    "es": "antes: {{state}}",
+    "en": "before: {{state}}",
+    "pt": "antes: {{state}}"
+  },
+  "taxpayer_registry.review.customers": {
+    "es": "Clientes por revisar",
+    "en": "Customers to review",
+    "pt": "Clientes a revisar"
+  },
+  "taxpayer_registry.review.suppliers": {
+    "es": "Proveedores por revisar",
+    "en": "Suppliers to review",
+    "pt": "Fornecedores a revisar"
+  },
+  "taxpayer_registry.review.subtitle": {
+    "es": "Los que no aparecen como activos en el registro de contribuyentes.",
+    "en": "Those the taxpayer registry does not list as active.",
+    "pt": "Os que não constam como ativos no cadastro de contribuintes."
+  },
+  "taxpayer_registry.review.open": {
+    "es": "Revisar con {{authority}}",
+    "en": "Review against {{authority}}",
+    "pt": "Revisar com a {{authority}}"
+  },
+  "taxpayer_registry.review.reviewed": {
+    "es": "Se compararon {{count}} con el registro de {{authority}} del {{date}}.",
+    "en": "{{count}} were compared with the {{authority}} registry of {{date}}.",
+    "pt": "{{count}} foram comparados com o cadastro da {{authority}} de {{date}}."
+  },
+  "taxpayer_registry.review.first_ones": {
+    "es": "Se muestran los primeros {{count}}. Al corregirlos, vuelve a cargar la lista para ver el resto.",
+    "en": "The first {{count}} are shown. Once you have corrected them, reload the list to see the rest.",
+    "pt": "São mostrados os primeiros {{count}}. Depois de corrigi-los, recarregue a lista para ver o restante."
+  },
+  "taxpayer_registry.review.all_active": {
+    "es": "Todos aparecen activos.",
+    "en": "All of them are listed as active.",
+    "pt": "Todos constam como ativos."
+  },
+  "taxpayer_registry.review.no_registry": {
+    "es": "Todavía no hay un registro de contribuyentes con el que comparar.",
+    "en": "There is no taxpayer registry to compare with yet.",
+    "pt": "Ainda não há um cadastro de contribuintes para comparar."
+  },
+  "taxpayer_registry.issuer.stopped_title": {
+    "es": "Tus documentos electrónicos no se están enviando",
+    "en": "Your electronic documents are not being sent",
+    "pt": "Seus documentos eletrônicos não estão sendo enviados"
+  },
+  "taxpayer_registry.issuer.title": {
+    "es": "Situación de tu empresa ante la administración tributaria",
+    "en": "Your company’s standing with the tax authority",
+    "pt": "Situação da sua empresa na administração tributária"
+  },
+  "taxpayer_registry.issuer.why": {
+    "es": "El registro de {{authority}} del {{date}} no tiene a tu empresa como contribuyente activo.",
+    "en": "The {{authority}} registry of {{date}} does not list your company as an active taxpayer.",
+    "pt": "O cadastro da {{authority}} de {{date}} não tem sua empresa como contribuinte ativo."
+  },
+  "taxpayer_registry.issuer.stopped": {
+    "es": "Puedes seguir emitiendo: los documentos quedan guardados y salen en cuanto esto se resuelva. Enviarlos ahora haría que {{authority}} los rechazara uno por uno.",
+    "en": "You can go on issuing: the documents are kept and go out as soon as this is settled. Sending them now would have {{authority}} reject them one by one.",
+    "pt": "Você pode continuar emitindo: os documentos ficam guardados e saem assim que isso for resolvido. Enviá-los agora faria a {{authority}} rejeitá-los um a um."
+  },
+  "taxpayer_registry.issuer.what_to_do": {
+    "es": "Regulariza la situación con {{authority}}. Cuando su registro la muestre activa, el envío se reanuda solo. Si ya está regularizada y el registro todavía no lo refleja, puedes reanudarlo tú.",
+    "en": "Settle it with {{authority}}. Once its registry shows the company as active, sending resumes on its own. If it is already settled and the registry does not show it yet, you can resume it yourself.",
+    "pt": "Regularize a situação com a {{authority}}. Quando o cadastro mostrar a empresa ativa, o envio recomeça sozinho. Se já está regularizada e o cadastro ainda não reflete isso, você pode retomá-lo."
+  },
+  "taxpayer_registry.issuer.ask_administrator": {
+    "es": "Pide a un administrador de la empresa que reanude el envío.",
+    "en": "Ask one of the company’s administrators to resume sending.",
+    "pt": "Peça a um administrador da empresa para retomar o envio."
+  },
+  "taxpayer_registry.issuer.resume": {
+    "es": "Reanudar el envío",
+    "en": "Resume sending",
+    "pt": "Retomar o envio"
+  },
+  "taxpayer_registry.issuer.resume_title": {
+    "es": "Reanudar el envío de documentos",
+    "en": "Resume sending documents",
+    "pt": "Retomar o envio de documentos"
+  },
+  "taxpayer_registry.issuer.resume_message": {
+    "es": "Los documentos saldrán hacia {{authority}} durante 30 días aunque su registro no muestre activa a tu empresa. Escribe por qué; queda guardado con tu nombre.",
+    "en": "Documents will go out to {{authority}} for 30 days even though its registry does not show your company as active. Write why; it is kept with your name.",
+    "pt": "Os documentos serão enviados à {{authority}} durante 30 dias, mesmo que o cadastro não mostre sua empresa como ativa. Escreva o motivo; ele fica guardado com o seu nome."
+  },
+  "taxpayer_registry.issuer.resumed": {
+    "es": "El envío se reanudó.",
+    "en": "Sending has resumed.",
+    "pt": "O envio foi retomado."
+  },
+  "taxpayer_registry.issuer.answered_until": {
+    "es": "Un administrador autorizó seguir enviando hasta el {{date}}.",
+    "en": "An administrator authorized sending until {{date}}.",
+    "pt": "Um administrador autorizou o envio até {{date}}."
+  },
+  "taxpayer_registry.issuer.not_stopped": {
+    "es": "El envío no se ha detenido, pero {{authority}} puede rechazar tus documentos. Regulariza la situación cuanto antes.",
+    "en": "Sending has not stopped, but {{authority}} may reject your documents. Settle it as soon as you can.",
+    "pt": "O envio não foi interrompido, mas a {{authority}} pode rejeitar seus documentos. Regularize a situação o quanto antes."
+  },
+  "taxpayer_registry.version.received": {
+    "es": "Recibido",
+    "en": "Received",
+    "pt": "Recebido"
+  },
+  "taxpayer_registry.version.reading": {
+    "es": "Leyendo",
+    "en": "Being read",
+    "pt": "Em leitura"
+  },
+  "taxpayer_registry.version.quarantined": {
+    "es": "Espera revisión",
+    "en": "Awaiting review",
+    "pt": "Aguarda revisão"
+  },
+  "taxpayer_registry.version.released": {
+    "es": "Aprobado, entrando en uso",
+    "en": "Approved, coming into use",
+    "pt": "Aprovado, entrando em uso"
+  },
+  "taxpayer_registry.version.active": {
+    "es": "En uso",
+    "en": "In use",
+    "pt": "Em uso"
+  },
+  "taxpayer_registry.version.superseded": {
+    "es": "Reemplazado",
+    "en": "Replaced",
+    "pt": "Substituído"
+  },
+  "taxpayer_registry.version.rejected": {
+    "es": "Rechazado",
+    "en": "Refused",
+    "pt": "Recusado"
+  },
+  "taxpayer_registry.version.discarded": {
+    "es": "Descartado",
+    "en": "Discarded",
+    "pt": "Descartado"
+  },
+  "taxpayer_registry.version.failed": {
+    "es": "No se pudo cargar",
+    "en": "Could not be loaded",
+    "pt": "Não foi possível carregar"
+  },
+  "taxpayer_registry.operator.title": {
+    "es": "Registro de contribuyentes",
+    "en": "Taxpayer registry",
+    "pt": "Cadastro de contribuintes"
+  },
+  "taxpayer_registry.operator.subtitle": {
+    "es": "Lo que publica la administración tributaria de cada país, para todas las empresas de esta instalación.",
+    "en": "What each country’s tax authority publishes, for every company on this installation.",
+    "pt": "O que a administração tributária de cada país publica, para todas as empresas desta instalação."
+  },
+  "taxpayer_registry.operator.country": {
+    "es": "País",
+    "en": "Country",
+    "pt": "País"
+  },
+  "taxpayer_registry.operator.freshness.none": {
+    "es": "Sin datos",
+    "en": "No data",
+    "pt": "Sem dados"
+  },
+  "taxpayer_registry.operator.freshness.current": {
+    "es": "Al día",
+    "en": "Up to date",
+    "pt": "Em dia"
+  },
+  "taxpayer_registry.operator.freshness.late": {
+    "es": "Con retraso",
+    "en": "Late",
+    "pt": "Atrasado"
+  },
+  "taxpayer_registry.operator.freshness.stale": {
+    "es": "Desactualizado",
+    "en": "Out of date",
+    "pt": "Desatualizado"
+  },
+  "taxpayer_registry.operator.mode_active": {
+    "es": "Avisa en los documentos",
+    "en": "Warns on documents",
+    "pt": "Avisa nos documentos"
+  },
+  "taxpayer_registry.operator.mode_observe": {
+    "es": "En observación",
+    "en": "Being observed",
+    "pt": "Em observação"
+  },
+  "taxpayer_registry.operator.in_force": {
+    "es": "En uso: el de {{authority}} del {{date}}, con {{count}} contribuyentes. Tiene {{days}} días.",
+    "en": "In use: the one {{authority}} wrote on {{date}}, with {{count}} taxpayers. It is {{days}} days old.",
+    "pt": "Em uso: o da {{authority}} de {{date}}, com {{count}} contribuintes. Tem {{days}} dias."
+  },
+  "taxpayer_registry.operator.none_in_force": {
+    "es": "Todavía no hay ninguno en uso. Mientras tanto, los números se validan solo por su dígito verificador.",
+    "en": "None is in use yet. Meanwhile, numbers are only validated by their check digit.",
+    "pt": "Ainda não há nenhum em uso. Enquanto isso, os números são validados só pelo dígito verificador."
+  },
+  "taxpayer_registry.operator.reading": {
+    "es": "Leyendo {{file}}, del {{date}}. Puedes seguir trabajando: el resultado aparecerá aquí.",
+    "en": "Reading {{file}}, of {{date}}. You can go on working: the result will show here.",
+    "pt": "Lendo {{file}}, de {{date}}. Você pode continuar trabalhando: o resultado aparecerá aqui."
+  },
+  "taxpayer_registry.operator.waiting_title": {
+    "es": "El archivo del {{date}} espera revisión",
+    "en": "The file of {{date}} awaits review",
+    "pt": "O arquivo de {{date}} aguarda revisão"
+  },
+  "taxpayer_registry.operator.waiting_hint": {
+    "es": "No se usa hasta que otra persona lo apruebe. Compara los cambios con lo que publicó la administración tributaria.",
+    "en": "It is not used until another person approves it. Compare the changes with what the tax authority published.",
+    "pt": "Não é usado até que outra pessoa o aprove. Compare as mudanças com o que a administração tributária publicou."
+  },
+  "taxpayer_registry.operator.needs_another": {
+    "es": "Lo enviaste tú, así que lo aprueba otra persona.",
+    "en": "You sent it, so another person approves it.",
+    "pt": "Foi você quem enviou, então outra pessoa aprova."
+  },
+  "taxpayer_registry.operator.needs_approver": {
+    "es": "Solo puede aprobarlo quien tiene permiso para decidir sobre los datos de referencia.",
+    "en": "Only someone with permission to decide on reference data can approve it.",
+    "pt": "Só pode aprovar quem tem permissão para decidir sobre os dados de referência."
+  },
+  "taxpayer_registry.operator.release": {
+    "es": "Aprobar",
+    "en": "Approve",
+    "pt": "Aprovar"
+  },
+  "taxpayer_registry.operator.release_title": {
+    "es": "Aprobar este archivo",
+    "en": "Approve this file",
+    "pt": "Aprovar este arquivo"
+  },
+  "taxpayer_registry.operator.release_message": {
+    "es": "Pasará a usarse en todas las empresas. Escribe qué comprobaste.",
+    "en": "It will be used in every company. Write what you checked.",
+    "pt": "Passará a ser usado em todas as empresas. Escreva o que você verificou."
+  },
+  "taxpayer_registry.operator.released": {
+    "es": "Aprobado. Entrará en uso en unos segundos.",
+    "en": "Approved. It will be in use in a few seconds.",
+    "pt": "Aprovado. Entrará em uso em alguns segundos."
+  },
+  "taxpayer_registry.operator.discard": {
+    "es": "Descartar",
+    "en": "Discard",
+    "pt": "Descartar"
+  },
+  "taxpayer_registry.operator.discard_title": {
+    "es": "Descartar este archivo",
+    "en": "Discard this file",
+    "pt": "Descartar este arquivo"
+  },
+  "taxpayer_registry.operator.discard_message": {
+    "es": "Se seguirá usando el anterior. Escribe por qué lo descartas.",
+    "en": "The previous one stays in use. Write why you are discarding it.",
+    "pt": "O anterior continuará em uso. Escreva por que você o descarta."
+  },
+  "taxpayer_registry.operator.discarded": {
+    "es": "Descartado. Sigue en uso el anterior.",
+    "en": "Discarded. The previous one stays in use.",
+    "pt": "Descartado. O anterior continua em uso."
+  },
+  "taxpayer_registry.operator.reason_too_short": {
+    "es": "Escribe al menos 10 caracteres.",
+    "en": "Write at least 10 characters.",
+    "pt": "Escreva pelo menos 10 caracteres."
+  },
+  "taxpayer_registry.operator.send_title": {
+    "es": "Enviar el archivo del día",
+    "en": "Send the day’s file",
+    "pt": "Enviar o arquivo do dia"
+  },
+  "taxpayer_registry.operator.send_hint": {
+    "es": "Descárgalo de {{authority}} y envíalo tal como viene, sin abrirlo ni guardarlo con otro programa.",
+    "en": "Download it from {{authority}} and send it as it comes, without opening it or saving it with another program.",
+    "pt": "Baixe-o da {{authority}} e envie-o como vem, sem abrir nem salvar em outro programa."
+  },
+  "taxpayer_registry.operator.where_published": {
+    "es": "Ir a la página de {{authority}}",
+    "en": "Go to the {{authority}} page",
+    "pt": "Ir à página da {{authority}}"
+  },
+  "taxpayer_registry.operator.file": {
+    "es": "Archivo",
+    "en": "File",
+    "pt": "Arquivo"
+  },
+  "taxpayer_registry.operator.file_date": {
+    "es": "Fecha del registro",
+    "en": "Date of the registry",
+    "pt": "Data do cadastro"
+  },
+  "taxpayer_registry.operator.file_date_help": {
+    "es": "Déjala en blanco para usar la que trae el archivo.",
+    "en": "Leave it blank to use the one the file carries.",
+    "pt": "Deixe em branco para usar a que o arquivo traz."
+  },
+  "taxpayer_registry.operator.send": {
+    "es": "Enviar",
+    "en": "Send",
+    "pt": "Enviar"
+  },
+  "taxpayer_registry.operator.sending": {
+    "es": "Enviando…",
+    "en": "Sending…",
+    "pt": "Enviando…"
+  },
+  "taxpayer_registry.operator.sent": {
+    "es": "Recibido. Se está leyendo.",
+    "en": "Received. It is being read.",
+    "pt": "Recebido. Está sendo lido."
+  },
+  "taxpayer_registry.operator.not_sent": {
+    "es": "No se pudo enviar el archivo. Inténtalo otra vez.",
+    "en": "The file could not be sent. Try again.",
+    "pt": "Não foi possível enviar o arquivo. Tente de novo."
+  },
+  "taxpayer_registry.operator.not_done": {
+    "es": "No se pudo guardar la decisión. Inténtalo otra vez.",
+    "en": "The decision could not be saved. Try again.",
+    "pt": "Não foi possível salvar a decisão. Tente de novo."
+  },
+  "taxpayer_registry.operator.not_read": {
+    "es": "No se pudieron leer los datos. Inténtalo otra vez.",
+    "en": "The data could not be read. Try again.",
+    "pt": "Não foi possível ler os dados. Tente de novo."
+  },
+  "taxpayer_registry.operator.no_market": {
+    "es": "Ningún país de esta instalación publica un registro que el producto sepa leer.",
+    "en": "No country on this installation publishes a registry the product can read.",
+    "pt": "Nenhum país desta instalação publica um cadastro que o produto saiba ler."
+  },
+  "taxpayer_registry.operator.tab.versions": {
+    "es": "Archivos recibidos",
+    "en": "Files received",
+    "pt": "Arquivos recebidos"
+  },
+  "taxpayer_registry.operator.tab.taxpayer": {
+    "es": "Buscar un número",
+    "en": "Find a number",
+    "pt": "Buscar um número"
+  },
+  "taxpayer_registry.operator.tab.names": {
+    "es": "Nombres por corregir",
+    "en": "Names to correct",
+    "pt": "Nomes a corrigir"
+  },
+  "taxpayer_registry.operator.tab.settings": {
+    "es": "Ajustes",
+    "en": "Settings",
+    "pt": "Configurações"
+  },
+  "taxpayer_registry.operator.no_versions": {
+    "es": "Todavía no se ha recibido ningún archivo.",
+    "en": "No file has been received yet.",
+    "pt": "Nenhum arquivo foi recebido ainda."
+  },
+  "taxpayer_registry.operator.published_on": {
+    "es": "Fecha del registro",
+    "en": "Registry date",
+    "pt": "Data do cadastro"
+  },
+  "taxpayer_registry.operator.state": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Situação"
+  },
+  "taxpayer_registry.operator.received": {
+    "es": "Recibido",
+    "en": "Received",
+    "pt": "Recebido"
+  },
+  "taxpayer_registry.operator.see": {
+    "es": "Ver detalle",
+    "en": "See details",
+    "pt": "Ver detalhes"
+  },
+  "taxpayer_registry.operator.hide": {
+    "es": "Ocultar detalle",
+    "en": "Hide details",
+    "pt": "Ocultar detalhes"
+  },
+  "taxpayer_registry.operator.brought_back": {
+    "es": "vuelto a poner en uso",
+    "en": "brought back into use",
+    "pt": "recolocado em uso"
+  },
+  "taxpayer_registry.operator.restore": {
+    "es": "Volver a este",
+    "en": "Go back to this one",
+    "pt": "Voltar a este"
+  },
+  "taxpayer_registry.operator.restore_title": {
+    "es": "Volver a un archivo anterior",
+    "en": "Go back to an earlier file",
+    "pt": "Voltar a um arquivo anterior"
+  },
+  "taxpayer_registry.operator.restore_message": {
+    "es": "Se leerá otra vez y reemplazará al que está en uso. Escribe por qué.",
+    "en": "It will be read again and replace the one in use. Write why.",
+    "pt": "Será lido de novo e substituirá o que está em uso. Escreva o motivo."
+  },
+  "taxpayer_registry.operator.restoring": {
+    "es": "Se está volviendo a ese archivo.",
+    "en": "Going back to that file.",
+    "pt": "Voltando a esse arquivo."
+  },
+  "taxpayer_registry.operator.figure.taxpayers": {
+    "es": "Contribuyentes",
+    "en": "Taxpayers",
+    "pt": "Contribuintes"
+  },
+  "taxpayer_registry.operator.figure.companies": {
+    "es": "Empresas",
+    "en": "Companies",
+    "pt": "Empresas"
+  },
+  "taxpayer_registry.operator.figure.active": {
+    "es": "Activos",
+    "en": "Active",
+    "pt": "Ativos"
+  },
+  "taxpayer_registry.operator.figure.exceptions": {
+    "es": "Números reales con dígito verificador distinto",
+    "en": "Real numbers with a different check digit",
+    "pt": "Números reais com dígito verificador diferente"
+  },
+  "taxpayer_registry.operator.figure.corrected": {
+    "es": "Nombres con acentos o signos reparados",
+    "en": "Names whose accents or signs were repaired",
+    "pt": "Nomes com acentos ou sinais reparados"
+  },
+  "taxpayer_registry.operator.figure.doubtful": {
+    "es": "Nombres con letras perdidas",
+    "en": "Names with letters missing",
+    "pt": "Nomes com letras perdidas"
+  },
+  "taxpayer_registry.operator.transitions": {
+    "es": "Cambios de estado",
+    "en": "Changes of status",
+    "pt": "Mudanças de situação"
+  },
+  "taxpayer_registry.operator.from": {
+    "es": "Antes",
+    "en": "Before",
+    "pt": "Antes"
+  },
+  "taxpayer_registry.operator.to": {
+    "es": "Ahora",
+    "en": "Now",
+    "pt": "Agora"
+  },
+  "taxpayer_registry.operator.how_many": {
+    "es": "Cuántos",
+    "en": "How many",
+    "pt": "Quantos"
+  },
+  "taxpayer_registry.operator.examples": {
+    "es": "Los primeros {{count}}",
+    "en": "The first {{count}}",
+    "pt": "Os primeiros {{count}}"
+  },
+  "taxpayer_registry.operator.number": {
+    "es": "Número",
+    "en": "Number",
+    "pt": "Número"
+  },
+  "taxpayer_registry.operator.name": {
+    "es": "Nombre",
+    "en": "Name",
+    "pt": "Nome"
+  },
+  "taxpayer_registry.operator.refused_at": {
+    "es": "Línea {{line}} del archivo.",
+    "en": "Line {{line}} of the file.",
+    "pt": "Linha {{line}} do arquivo."
+  },
+  "taxpayer_registry.operator.refused_at_column": {
+    "es": "Línea {{line}}, columna {{column}} del archivo.",
+    "en": "Line {{line}}, column {{column}} of the file.",
+    "pt": "Linha {{line}}, coluna {{column}} do arquivo."
+  },
+  "taxpayer_registry.operator.sent_by": {
+    "es": "{{file}}, enviado por {{name}} el {{date}}.",
+    "en": "{{file}}, sent by {{name}} on {{date}}.",
+    "pt": "{{file}}, enviado por {{name}} em {{date}}."
+  },
+  "taxpayer_registry.operator.reviewed_by": {
+    "es": "Lo revisó {{name}} el {{date}}: «{{reason}}».",
+    "en": "Reviewed by {{name}} on {{date}}: “{{reason}}”.",
+    "pt": "Revisado por {{name}} em {{date}}: “{{reason}}”."
+  },
+  "taxpayer_registry.operator.change.removed": {
+    "es": "{{count}} ya no aparecen",
+    "en": "{{count}} no longer listed",
+    "pt": "{{count}} não constam mais"
+  },
+  "taxpayer_registry.operator.change.status_changed": {
+    "es": "{{count}} cambiaron de estado",
+    "en": "{{count}} changed status",
+    "pt": "{{count}} mudaram de situação"
+  },
+  "taxpayer_registry.operator.change.name_changed": {
+    "es": "{{count}} cambiaron de nombre",
+    "en": "{{count}} changed name",
+    "pt": "{{count}} mudaram de nome"
+  },
+  "taxpayer_registry.operator.change.added": {
+    "es": "{{count}} nuevos",
+    "en": "{{count}} new",
+    "pt": "{{count}} novos"
+  },
+  "taxpayer_registry.operator.warning.first_version": {
+    "es": "Es el primero: no hay otro con el que compararlo.",
+    "en": "It is the first one: there is none to compare it with.",
+    "pt": "É o primeiro: não há outro com que comparar."
+  },
+  "taxpayer_registry.operator.warning.removed": {
+    "es": "Desaparecen {{count}} contribuyentes; el límite es {{limit}}.",
+    "en": "{{count}} taxpayers disappear; the limit is {{limit}}.",
+    "pt": "{{count}} contribuintes desaparecem; o limite é {{limit}}."
+  },
+  "taxpayer_registry.operator.warning.status_changed": {
+    "es": "Cambian de estado {{count}}; el límite es {{limit}}.",
+    "en": "{{count}} change status; the limit is {{limit}}.",
+    "pt": "{{count}} mudam de situação; o limite é {{limit}}."
+  },
+  "taxpayer_registry.operator.warning.name_changed": {
+    "es": "Cambian de nombre {{count}}; el límite es {{limit}}.",
+    "en": "{{count}} change name; the limit is {{limit}}.",
+    "pt": "{{count}} mudam de nome; o limite é {{limit}}."
+  },
+  "taxpayer_registry.operator.warning.added": {
+    "es": "Aparecen {{count}} nuevos; el límite es {{limit}}.",
+    "en": "{{count}} new ones appear; the limit is {{limit}}.",
+    "pt": "{{count}} novos aparecem; o limite é {{limit}}."
+  },
+  "taxpayer_registry.operator.warning.overtaken": {
+    "es": "Mientras se leía entró en uso otro archivo, el número {{version}}.",
+    "en": "Another file, number {{version}}, came into use while it was being read.",
+    "pt": "Enquanto era lido, outro arquivo, o número {{version}}, entrou em uso."
+  },
+  "taxpayer_registry.operator.find_number": {
+    "es": "Número en el registro de {{authority}}",
+    "en": "Number in the {{authority}} registry",
+    "pt": "Número no cadastro da {{authority}}"
+  },
+  "taxpayer_registry.operator.find": {
+    "es": "Buscar",
+    "en": "Find",
+    "pt": "Buscar"
+  },
+  "taxpayer_registry.operator.find_hint": {
+    "es": "Consultar el número de una persona queda registrado con tu nombre.",
+    "en": "Looking up a person’s number is logged with your name.",
+    "pt": "Consultar o número de uma pessoa fica registrado com o seu nome."
+  },
+  "taxpayer_registry.operator.as_published": {
+    "es": "Como se publicó",
+    "en": "As published",
+    "pt": "Como foi publicado"
+  },
+  "taxpayer_registry.operator.activity": {
+    "es": "Actividad",
+    "en": "Activity",
+    "pt": "Atividade"
+  },
+  "taxpayer_registry.operator.started_on": {
+    "es": "Inicio de operaciones",
+    "en": "Started operating",
+    "pt": "Início das operações"
+  },
+  "taxpayer_registry.operator.regime": {
+    "es": "Régimen de pago",
+    "en": "Payment regime",
+    "pt": "Regime de pagamento"
+  },
+  "taxpayer_registry.operator.right_name": {
+    "es": "Nombre correcto",
+    "en": "Correct name",
+    "pt": "Nome correto"
+  },
+  "taxpayer_registry.operator.propose": {
+    "es": "Proponer",
+    "en": "Propose",
+    "pt": "Propor"
+  },
+  "taxpayer_registry.operator.propose_title": {
+    "es": "Proponer un nombre",
+    "en": "Propose a name",
+    "pt": "Propor um nome"
+  },
+  "taxpayer_registry.operator.propose_message": {
+    "es": "«{{from}}» pasará a ser «{{to}}» cuando otra persona lo apruebe. Escribe de dónde sale el nombre correcto.",
+    "en": "“{{from}}” will become “{{to}}” once another person approves it. Write where the correct name comes from.",
+    "pt": "“{{from}}” passará a ser “{{to}}” quando outra pessoa aprovar. Escreva de onde vem o nome correto."
+  },
+  "taxpayer_registry.operator.proposed": {
+    "es": "Propuesto. Lo aprueba otra persona.",
+    "en": "Proposed. Another person approves it.",
+    "pt": "Proposto. Outra pessoa aprova."
+  },
+  "taxpayer_registry.operator.no_longer_listed": {
+    "es": "Este número ya no aparece en el registro. Debajo está lo que decía antes.",
+    "en": "This number is no longer in the registry. Below is what it used to say.",
+    "pt": "Este número não consta mais no cadastro. Abaixo está o que dizia antes."
+  },
+  "taxpayer_registry.operator.before": {
+    "es": "Lo que decía antes el registro",
+    "en": "What the registry used to say",
+    "pt": "O que o cadastro dizia antes"
+  },
+  "taxpayer_registry.operator.until": {
+    "es": "Hasta",
+    "en": "Until",
+    "pt": "Até"
+  },
+  "taxpayer_registry.operator.then_removed": {
+    "es": "y dejó de aparecer",
+    "en": "and stopped being listed",
+    "pt": "e deixou de constar"
+  },
+  "taxpayer_registry.operator.corrections_title": {
+    "es": "Propuestas por decidir",
+    "en": "Proposals to decide",
+    "pt": "Propostas a decidir"
+  },
+  "taxpayer_registry.operator.corrections_hint": {
+    "es": "Las aprueba alguien distinto de quien las propuso. Si la administración tributaria corrige el nombre, se usa el suyo.",
+    "en": "Someone other than who proposed them approves them. If the tax authority corrects the name, theirs is used.",
+    "pt": "Quem aprova é alguém diferente de quem propôs. Se a administração tributária corrigir o nome, usa-se o dela."
+  },
+  "taxpayer_registry.operator.no_corrections": {
+    "es": "No hay propuestas pendientes.",
+    "en": "There are no pending proposals.",
+    "pt": "Não há propostas pendentes."
+  },
+  "taxpayer_registry.operator.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "taxpayer_registry.operator.approve": {
+    "es": "Aprobar",
+    "en": "Approve",
+    "pt": "Aprovar"
+  },
+  "taxpayer_registry.operator.decline": {
+    "es": "Rechazar",
+    "en": "Decline",
+    "pt": "Recusar"
+  },
+  "taxpayer_registry.operator.withdraw": {
+    "es": "Retirar",
+    "en": "Withdraw",
+    "pt": "Retirar"
+  },
+  "taxpayer_registry.operator.decided": {
+    "es": "Decisión guardada.",
+    "en": "Decision saved.",
+    "pt": "Decisão salva."
+  },
+  "taxpayer_registry.operator.doubtful_title": {
+    "es": "Nombres publicados con letras perdidas",
+    "en": "Names published with letters missing",
+    "pt": "Nomes publicados com letras perdidas"
+  },
+  "taxpayer_registry.operator.doubtful_hint": {
+    "es": "La administración tributaria los publicó con signos en lugar de letras. Ninguna regla puede adivinar cuáles eran: compáralos con el documento de la empresa.",
+    "en": "The tax authority published them with signs in place of letters. No rule can guess which they were: compare them with the company’s own document.",
+    "pt": "A administração tributária os publicou com sinais no lugar de letras. Nenhuma regra pode adivinhar quais eram: compare com o documento da empresa."
+  },
+  "taxpayer_registry.operator.no_doubtful": {
+    "es": "No queda ningún nombre por corregir.",
+    "en": "No name is left to correct.",
+    "pt": "Nenhum nome por corrigir."
+  },
+  "taxpayer_registry.operator.put_right": {
+    "es": "Corregir",
+    "en": "Correct",
+    "pt": "Corrigir"
+  },
+  "taxpayer_registry.settings.use": {
+    "es": "Cómo se usa",
+    "en": "How it is used",
+    "pt": "Como é usado"
+  },
+  "taxpayer_registry.settings.observe": {
+    "es": "En observación",
+    "en": "Being observed",
+    "pt": "Em observação"
+  },
+  "taxpayer_registry.settings.observe_help": {
+    "es": "Se carga y se compara, pero ninguna empresa ve avisos y nada se detiene. Sirve para los primeros días.",
+    "en": "It is loaded and compared, but no company sees warnings and nothing stops. Meant for the first days.",
+    "pt": "É carregado e comparado, mas nenhuma empresa vê avisos e nada para. Serve para os primeiros dias."
+  },
+  "taxpayer_registry.settings.active": {
+    "es": "En uso",
+    "en": "In use",
+    "pt": "Em uso"
+  },
+  "taxpayer_registry.settings.active_help": {
+    "es": "Las empresas ven de quién es cada número y en qué estado está. Se aceptan los números reales con dígito verificador distinto.",
+    "en": "Companies see whose each number is and its status. Real numbers with a different check digit are accepted.",
+    "pt": "As empresas veem de quem é cada número e sua situação. Os números reais com dígito verificador diferente são aceitos."
+  },
+  "taxpayer_registry.settings.stop_issuer": {
+    "es": "Detener el envío de documentos de una empresa que no está activa",
+    "en": "Stop sending the documents of a company that is not active",
+    "pt": "Interromper o envio de documentos de uma empresa que não está ativa"
+  },
+  "taxpayer_registry.settings.stop_issuer_help": {
+    "es": "Evita que {{authority}} los rechace. La empresa puede reanudarlo con un motivo.",
+    "en": "It keeps {{authority}} from rejecting them. The company can resume it with a reason.",
+    "pt": "Evita que a {{authority}} os rejeite. A empresa pode retomá-lo com um motivo."
+  },
+  "taxpayer_registry.settings.show_names": {
+    "es": "Mostrar el nombre de las personas físicas",
+    "en": "Show the names of individuals",
+    "pt": "Mostrar o nome das pessoas físicas"
+  },
+  "taxpayer_registry.settings.show_names_help": {
+    "es": "Son datos personales. Apagado, las empresas solo saben si el nombre que escriben coincide.",
+    "en": "It is personal data. When off, companies only learn whether the name they type matches.",
+    "pt": "São dados pessoais. Desligado, as empresas só sabem se o nome que digitam coincide."
+  },
+  "taxpayer_registry.settings.names_title": {
+    "es": "Mostrar datos personales",
+    "en": "Show personal data",
+    "pt": "Mostrar dados pessoais"
+  },
+  "taxpayer_registry.settings.names_message": {
+    "es": "Todas las empresas de esta instalación podrán ver el nombre detrás del número de una persona. Actívalo solo si un abogado confirmó la base legal.",
+    "en": "Every company on this installation will be able to see the name behind a person’s number. Turn it on only if a lawyer has confirmed the legal basis.",
+    "pt": "Todas as empresas desta instalação poderão ver o nome por trás do número de uma pessoa. Ative só se um advogado confirmou a base legal."
+  },
+  "taxpayer_registry.settings.names_confirm": {
+    "es": "Mostrar los nombres",
+    "en": "Show the names",
+    "pt": "Mostrar os nomes"
+  },
+  "taxpayer_registry.settings.limits": {
+    "es": "Cuánto puede cambiar sin pasar por revisión",
+    "en": "How much may change without anyone reviewing it",
+    "pt": "Quanto pode mudar sem que ninguém revise"
+  },
+  "taxpayer_registry.settings.limits_help": {
+    "es": "En porcentaje de los contribuyentes en uso. Un archivo que pase de aquí espera a que otra persona lo apruebe.",
+    "en": "As a percentage of the taxpayers in use. A file beyond this waits for another person to approve it.",
+    "pt": "Em porcentagem dos contribuintes em uso. Um arquivo que passe disso espera a aprovação de outra pessoa."
+  },
+  "taxpayer_registry.settings.max_removed": {
+    "es": "Desaparecen (%)",
+    "en": "Disappear (%)",
+    "pt": "Desaparecem (%)"
+  },
+  "taxpayer_registry.settings.max_status_changed": {
+    "es": "Cambian de estado (%)",
+    "en": "Change status (%)",
+    "pt": "Mudam de situação (%)"
+  },
+  "taxpayer_registry.settings.max_name_changed": {
+    "es": "Cambian de nombre (%)",
+    "en": "Change name (%)",
+    "pt": "Mudam de nome (%)"
+  },
+  "taxpayer_registry.settings.max_added": {
+    "es": "Nuevos (%)",
+    "en": "New (%)",
+    "pt": "Novos (%)"
+  },
+  "taxpayer_registry.settings.days": {
+    "es": "Días",
+    "en": "Days",
+    "pt": "Dias"
+  },
+  "taxpayer_registry.settings.warn_after": {
+    "es": "Avisar del retraso después de",
+    "en": "Tell of the delay after",
+    "pt": "Avisar do atraso depois de"
+  },
+  "taxpayer_registry.settings.alert_after": {
+    "es": "Dejar de fiarse después de",
+    "en": "Stop trusting it after",
+    "pt": "Deixar de confiar depois de"
+  },
+  "taxpayer_registry.settings.individual_history": {
+    "es": "Guardar el historial de personas físicas",
+    "en": "Keep the history of individuals",
+    "pt": "Guardar o histórico de pessoas físicas"
+  },
+  "taxpayer_registry.settings.source_file": {
+    "es": "Guardar los archivos reemplazados",
+    "en": "Keep the replaced files",
+    "pt": "Guardar os arquivos substituídos"
+  },
+  "taxpayer_registry.settings.out_of_range": {
+    "es": "Hay un valor fuera de lo permitido.",
+    "en": "One of the values is out of range.",
+    "pt": "Há um valor fora do permitido."
+  },
+  "taxpayer_registry.settings.alert_before_warn": {
+    "es": "«Dejar de fiarse» tiene que ser más tarde que «Avisar del retraso».",
+    "en": "“Stop trusting it” has to come later than “Tell of the delay”.",
+    "pt": "“Deixar de confiar” precisa vir depois de “Avisar do atraso”."
+  },
+  "taxpayer_registry.settings.not_yours": {
+    "es": "Solo puede cambiarlos quien tiene permiso para decidir sobre los datos de referencia.",
+    "en": "Only someone with permission to decide on reference data can change them.",
+    "pt": "Só pode alterá-los quem tem permissão para decidir sobre os dados de referência."
+  },
+  "taxpayer_registry.settings.saved": {
+    "es": "Ajustes guardados.",
+    "en": "Settings saved.",
+    "pt": "Configurações salvas."
+  },
+  "taxpayer_registry.card.own_not_listed": {
+    "es": "Tu número no aparece en el registro. Es normal si te inscribiste hace poco; puedes continuar.",
+    "en": "Your number is not in the registry. That is normal if you registered recently; you can go on.",
+    "pt": "Seu número não consta no cadastro. É normal se a inscrição é recente; você pode continuar."
+  },
+  "taxpayer_registry.card.own_not_active": {
+    "es": "Puedes continuar, pero la administración tributaria puede rechazar tus documentos electrónicos hasta que regularices la situación.",
+    "en": "You can go on, but the tax authority may reject your electronic documents until you settle it.",
+    "pt": "Você pode continuar, mas a administração tributária pode rejeitar seus documentos eletrônicos até você regularizar a situação."
+  },
+  "taxpayer_registry.card.own_other_name": {
+    "es": "Ese número está registrado a otro nombre que el tuyo. Compáralo con tu documento.",
+    "en": "That number is registered under a name other than yours. Compare it with your document.",
+    "pt": "Esse número está registrado em um nome diferente do seu. Confira com o seu documento."
   }
 }

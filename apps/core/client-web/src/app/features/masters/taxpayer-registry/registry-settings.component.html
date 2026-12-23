@@ -1,0 +1,73 @@
+@if (draft(); as settings) {
+  <form (submit)="$event.preventDefault(); save()">
+    <fieldset [disabled]="!canApprove() || busy()">
+      <fieldset>
+        <legend>{{ 'taxpayer_registry.settings.use' | translate }}</legend>
+        <label class="field field--check">
+          <input type="radio" name="registry-mode" [checked]="settings.mode === 'OBSERVE'" (change)="set({ mode: 'OBSERVE' })" />
+          <span>
+            {{ 'taxpayer_registry.settings.observe' | translate }}
+            <br /><small>{{ 'taxpayer_registry.settings.observe_help' | translate }}</small>
+          </span>
+        </label>
+        <label class="field field--check">
+          <input type="radio" name="registry-mode" [checked]="settings.mode === 'ACTIVE'" (change)="set({ mode: 'ACTIVE' })" />
+          <span>
+            {{ 'taxpayer_registry.settings.active' | translate }}
+            <br /><small>{{ 'taxpayer_registry.settings.active_help' | translate }}</small>
+          </span>
+        </label>
+        <label class="field field--check">
+          <input type="checkbox" [checked]="settings.stopSuspendedIssuer" (change)="set({ stopSuspendedIssuer: $any($event.target).checked })" />
+          <span>
+            {{ 'taxpayer_registry.settings.stop_issuer' | translate }}
+            <br /><small>{{ 'taxpayer_registry.settings.stop_issuer_help' | translate: { authority: registry().authority } }}</small>
+          </span>
+        </label>
+        <label class="field field--check">
+          <input type="checkbox" [checked]="settings.showIndividualNames" (change)="set({ showIndividualNames: $any($event.target).checked })" />
+          <span>
+            {{ 'taxpayer_registry.settings.show_names' | translate }}
+            <br /><small>{{ 'taxpayer_registry.settings.show_names_help' | translate }}</small>
+          </span>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>{{ 'taxpayer_registry.settings.limits' | translate }}</legend>
+        <p class="panel__hint">{{ 'taxpayer_registry.settings.limits_help' | translate }}</p>
+        <div class="panel__fields">
+          @for (field of limits; track field.key) {
+            <label class="field" [for]="'registry-' + field.key">
+              <span>{{ field.labelKey | translate }}</span>
+              <input [id]="'registry-' + field.key" type="number" step="0.01" [min]="field.min" [max]="field.max" required [value]="valueOf(field)" (change)="setNumber(field, $any($event.target).value)" />
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>{{ 'taxpayer_registry.settings.days' | translate }}</legend>
+        <div class="panel__fields">
+          @for (field of days; track field.key) {
+            <label class="field" [for]="'registry-' + field.key">
+              <span>{{ field.labelKey | translate }}</span>
+              <input [id]="'registry-' + field.key" type="number" step="1" [min]="field.min" [max]="field.max" required [value]="valueOf(field)" (change)="setNumber(field, $any($event.target).value)" />
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      @if (problem(); as key) {
+        <p class="error-message" role="alert">{{ key | translate }}</p>
+      }
+      @if (canApprove()) {
+        <div>
+          <button type="submit" class="primary-button" [disabled]="problem() !== null">{{ 'common.save' | translate }}</button>
+        </div>
+      } @else {
+        <p class="panel__hint">{{ 'taxpayer_registry.settings.not_yours' | translate }}</p>
+      }
+    </fieldset>
+  </form>
+}

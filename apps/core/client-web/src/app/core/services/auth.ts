@@ -65,7 +65,7 @@ export interface AddCompanyPayload {
 import { readCsrfCookie } from '../auth/csrf-token';
 import { ReturnUrlService } from '../auth/return-url';
 import { hasPermission } from '@virtex/shared/util-auth';
-import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
+import type { PlatformModule, SaasFeatureKey, SignupTaxpayer } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { LanguageService } from './language';
 import { ActivityTrackerService } from './activity-tracker.service';
@@ -447,6 +447,14 @@ export class AuthService {
     return this.http.post<{ preVerifiedToken: string }>(`${this.apiUrl}/confirm-email-magic-link`, { token }, {
       context: new HttpContext().set(IS_PUBLIC_API, true)
     });
+  }
+
+  /**
+   * Whose a tax number is, asked while signing up with the proof the e-mail was verified: a company's
+   * registered name, so nobody types it; of a person, only whether the name given is the registered one.
+   */
+  signupTaxpayer(asked: { email: string; emailVerificationCode: string; countryCode: string; taxId: string; name: string }): Observable<SignupTaxpayer> {
+    return this.http.post<SignupTaxpayer>(`${this.apiUrl}/register-taxpayer`, asked, { context: new HttpContext().set(IS_PUBLIC_API, true) });
   }
 
   /**

@@ -720,6 +720,18 @@ export const CONTABILIDAD_MASTERS_MODULE: ModuleManifest = {
       menu: { group: 'configuration', labelKey: 'page_titles.exchange_rates' },
       load: () => import('../../../features/masters/exchange-rates/exchange-rates.page').then((m) => m.ExchangeRatesPage),
     },
+    // The authority's registry of taxpayers (ADR-0034). Kept by whoever runs the platform, for every company.
+    {
+      path: 'taxpayer-registry',
+      kind: WindowKind.OVERVIEW,
+      permission: 'platform:reference_data:manage',
+      platformModule: 'configuracion',
+      titleKey: 'page_titles.taxpayer_registry',
+      icon: 'Library',
+      entityKeyFn: () => 'contabilidad:taxpayer-registry',
+      menu: { group: 'configuration', labelKey: 'page_titles.taxpayer_registry' },
+      load: () => import('../../../features/masters/taxpayer-registry/taxpayer-registry.page').then((m) => m.TaxpayerRegistryPage),
+    },
     {
       path: 'payment-terms',
       kind: WindowKind.LIST,

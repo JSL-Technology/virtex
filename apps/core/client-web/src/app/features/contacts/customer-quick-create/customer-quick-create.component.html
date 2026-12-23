@@ -54,6 +54,13 @@
     <div class="form-field">
       <label for="taxId">{{ 'contacts.customer_form.tax_id' | translate }}</label>
       <input id="taxId" formControlName="taxId" />
+      <app-taxpayer-state
+        [taxId]="form.value.taxId"
+        [documentType]="form.value.identityDocumentTypeCode"
+        [country]="form.value.country"
+        [name]="form.value.companyName"
+        (nameChosen)="form.patchValue({ companyName: $event })"
+      />
     </div>
 
     <div class="form-field">

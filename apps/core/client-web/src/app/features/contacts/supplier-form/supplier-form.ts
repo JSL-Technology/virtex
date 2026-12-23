@@ -11,6 +11,8 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_SELECT } from '../../../shared/components/select';
+import { TaxpayerChecksComponent } from '../../../shared/components/taxpayer-checks';
+import { TaxpayerStateComponent } from '../../../shared/components/taxpayer-state';
 import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { chargeableExpenseAccounts } from '../../../core/services/account-selection';
 import { Account } from '../../../core/models/account.model';
@@ -28,7 +30,7 @@ import { phoneLikeValidator } from '../../../shared/validators/phone-like.valida
 @Component({
   selector: 'app-supplier-form-page',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT],
+  imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, TaxpayerChecksComponent, TaxpayerStateComponent, ...VX_FORM_A11Y, ...VX_SELECT],
   templateUrl: './supplier-form.html',
   styleUrls: ['./supplier-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -96,7 +98,7 @@ export class SupplierForm implements OnInit {
   isEditMode = signal(false);
   private readonly accounts = inject(ChartOfAccountsApiService);
   isLoading = signal(true);
-  private supplierId: string | null = null;
+  protected supplierId: string | null = null;
 
   /**
    * Adopt the catalogue, preselecting the default only when nothing is chosen yet — never over an
@@ -270,6 +272,12 @@ export class SupplierForm implements OnInit {
       next: () => this.loadBankAccounts(id),
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });
+  }
+
+  /** The name the authority has the number registered to, taken instead of typed. */
+  protected takeRegisteredName(name: string): void {
+    this.supplierForm.patchValue({ name });
+    this.supplierForm.get('name')?.markAsDirty();
   }
 
   cancel(): void {

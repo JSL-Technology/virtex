@@ -1,0 +1,30 @@
+@if (standing(); as s) {
+  @if (s.status && s.source; as source) {
+    <section class="card standing" [class.standing--stopped]="s.stopped" aria-labelledby="issuer-standing-title">
+      <div class="card__head">
+        <h2 id="issuer-standing-title" class="card__title">
+          {{ (s.stopped ? 'taxpayer_registry.issuer.stopped_title' : 'taxpayer_registry.issuer.title') | translate }}
+          <vx-badge [tone]="states[s.status].tone" size="sm">{{ states[s.status].labelKey | translate }}</vx-badge>
+        </h2>
+      </div>
+      <div class="card__body">
+        <p>{{ 'taxpayer_registry.issuer.why' | translate: { authority: source.authority, date: (source.publishedOn | vxDate: 'date') } }}</p>
+        @if (s.stopped) {
+          <p>{{ 'taxpayer_registry.issuer.stopped' | translate: { authority: source.authority } }}</p>
+          <p>{{ 'taxpayer_registry.issuer.what_to_do' | translate: { authority: source.authority } }}</p>
+          @if (mayAnswer()) {
+            <div>
+              <button type="button" class="secondary-button" [disabled]="busy()" (click)="resume()">{{ 'taxpayer_registry.issuer.resume' | translate }}</button>
+            </div>
+          } @else {
+            <p>{{ 'taxpayer_registry.issuer.ask_administrator' | translate }}</p>
+          }
+        } @else if (s.overriddenUntil) {
+          <p>{{ 'taxpayer_registry.issuer.answered_until' | translate: { date: (s.overriddenUntil | vxDate: 'date') } }}</p>
+        } @else {
+          <p>{{ 'taxpayer_registry.issuer.not_stopped' | translate: { authority: source.authority } }}</p>
+        }
+      </div>
+    </section>
+  }
+}

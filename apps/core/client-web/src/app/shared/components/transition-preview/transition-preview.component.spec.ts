@@ -75,6 +75,21 @@ describe('TransitionPreviewComponent', () => {
     expect(checks[0].classList).toContain('tp__check--failed');
   });
 
+  it('un aviso se lee antes que lo cumplido, y no impide confirmar', async () => {
+    const el = await render({
+      ...executable,
+      preconditions: [
+        ...executable.preconditions,
+        { code: 'taxpayer_not_active', status: 'warning', messageKey: 'taxpayer_registry.notice.suspended', params: { taxId: '199000013' }, remedy: { labelKey: 'remedy.review_customer', route: '/contacts/customers' } },
+      ],
+    });
+    const checks = [...el.querySelectorAll('.tp__check')];
+    expect(checks[0].classList).toContain('tp__check--warning');
+    expect(checks[0].textContent).toContain('taxpayer_registry.notice.suspended');
+    expect(checks[0].querySelector('.tp__remedy')?.getAttribute('href')).toBe('/contacts/customers');
+    expect((el.querySelector('.btn-primary') as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('una precondición bloqueante ofrece a dónde ir a resolverla', async () => {
     const el = await render(blocked);
     const remedy = el.querySelector('.tp__remedy');

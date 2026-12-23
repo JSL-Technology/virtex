@@ -1,0 +1,26 @@
+<!-- Always in the page, so whoever listens instead of reading is told when the answer arrives. -->
+<div class="tx" role="status" aria-live="polite">
+  @if (answer(); as a) {
+    <p class="tx__line">
+      <vx-badge [tone]="state()?.tone ?? 'neutral'">{{ state()?.labelKey ?? '' | translate }}</vx-badge>
+      @if (a.taxpayer; as taxpayer) {
+        <span class="tx__name">{{ taxpayer.legalName ?? ('taxpayer_registry.card.person' | translate) }}</span>
+      }
+    </p>
+    @if (noteKey(); as note) {
+      <p class="tx__note">{{ note | translate }}</p>
+    }
+    @if (a.source; as source) {
+      <p class="tx__source">
+        @if (a.taxpayer?.activity; as activity) { <span>{{ activity }} · </span> }
+        @if (a.taxpayer?.regimeKey; as regime) { <span>{{ regime | translate }} · </span> }
+        {{ 'taxpayer_registry.card.source' | translate: { authority: source.authority, date: (source.publishedOn | vxDate: 'date') } }}
+      </p>
+    }
+    @if (offered(); as registered) {
+      <button type="button" class="tx__use" (click)="nameChosen.emit(registered)">
+        {{ 'taxpayer_registry.card.use_name' | translate }}
+      </button>
+    }
+  }
+</div>
