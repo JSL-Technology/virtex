@@ -79,7 +79,7 @@ Cinco hallazgos corregidos dejan además una parte que el código no puede cerra
 | QA-17 | Registrar desde un recibido trae líneas, tasas y proveedor. Lo leído del XML dice «Del documento». | `9f580583` | `accounts-payable/received-bills.integration.spec.ts`; 15 fallos antes | 3 y 6 |
 | QA-18 | La tarjeta de la autoridad muestra si responde, lo pendiente y el plazo de 72 horas. | `07a72b36` `c66cb41e` | `einvoicing/services/fiscal-contingency.integration.spec.ts` | 16 |
 | QA-19 | Un 401 renueva el token y repite el envío. Solo es contingencia que la DGII no responda. | `b22826fa` `154614fc` | `einvoicing/regimes/do/dgii-session.spec.ts` | |
-| QA-20 | Un comprobante rechazado dice «Sin validez fiscal» y ofrece un solo camino. | `796a7c3b` `e7c3afe5` | `invoices/invoice-list-fiscal-validity.spec.ts` | 9 y 10 |
+| QA-20 | Un comprobante rechazado dice «Sin validez fiscal» y ofrece un solo camino. | `796a7c3b` `e7c3afe5` `301f7771` | `invoices/invoice-list-fiscal-validity.spec.ts` | 9 y 10 |
 | QA-21 | El impreso lleva la denominación oficial de cada tipo (Informe Técnico e-CF, §18.2.1). | `f56b24d6` | `invoices/services/invoice-renderer.service.spec.ts` | 8 |
 | QA-22 | El campo 8 del 609 es el documento del proveedor. | `bee039f5` | `markets/do/returns/returns.spec.ts` | |
 | QA-23 | Sin claves, nombres internos ni UUID en pantalla. El verificador de textos encontraba 449 problemas en el catálogo anterior; en este, ninguno. | `b5aef577` `f77f87ae` | `npm run i18n:verify` | 20 |
@@ -141,6 +141,7 @@ Y los últimos, encontrados al repasar las propias correcciones:
 | Nueve tablas, entre ellas el calendario de declaraciones, podían quedar reducidas a una línea y no se podían usar (figuras 14 y 15) | `92730750` |
 | Al recorrer Configuración con el teclado, el marco se desplazaba y dejaba fuera el título y el botón de cerrar | `92730750` |
 | En la factura impresa, las cabeceras numéricas no caían sobre su columna (figura 8) | `317e35ce` |
+| Una factura rechazada destacaba «Registrar cobro» por encima de corregirla (figura 9) | `301f7771` |
 | La lista de facturas tachaba las notas de crédito vigentes, como si estuvieran anuladas (figura 10) | `8eac4e70` |
 | Ocho pantallas mostraban el código del país («DO») en lugar de su nombre | `f77f87ae` |
 | «RD$1.000 millones», en la ayuda de la retención al exterior, se lee en el país como un millón: el punto es el signo decimal | `bfdeabe5` |
@@ -236,19 +237,19 @@ Para quien integra o instala:
 
 ## 9. Verificación final
 
-Sobre el código de `bfdeabe5`, el último que cambia el producto:
+Sobre el código de `301f7771`, el último que cambia el producto. Lo que se ejecutó sobre `bfdeabe5` y no se repitió, porque el cambio posterior es de una pantalla, lleva un asterisco:
 
 | Qué | Cómo | Resultado |
 |---|---|---|
-| Pruebas de la API, contra PostgreSQL 16 | `npx jest -c apps/backend/api/jest.config.cts` | 6,897 en verde, 0 fallos |
-| Pruebas de la web | `npx jest -c apps/core/client-web/jest.config.cts` | 1,932 en verde |
-| Pruebas de la caja | `npx jest -c apps/pos/jest.config.cts` | 152 en verde |
-| Pruebas de las librerías compartidas | un `jest` por librería de `libs/shared` | 113 en verde |
-| Controles sin base de datos | 43 órdenes `verify:*` y afines de `package.json` | 43 en verde |
+| Pruebas de la API, contra PostgreSQL 16 | `npx jest -c apps/backend/api/jest.config.cts` | 6,897 en verde, 0 fallos * |
+| Pruebas de la web | `npx jest -c apps/core/client-web/jest.config.cts` | 1,935 en verde |
+| Pruebas de la caja | `npx jest -c apps/pos/jest.config.cts` | 152 en verde * |
+| Pruebas de las librerías compartidas | un `jest` por librería de `libs/shared` | 113 en verde * |
+| Controles sin base de datos | 43 órdenes `verify:*` y afines de `package.json` | 43 en verde * |
 | Controles con base, como dueño | 27 órdenes | 27 en verde |
 | Controles con base, como `virtex_app`, el usuario con que corre el producto | 13 órdenes | 13 en verde |
 | Estilo y tipos | `npx nx run-many -t lint typecheck` | 0 errores |
-| Compilación de producción | API, web y caja | Correctas |
+| Compilación de producción | API *, web y caja * | Correctas |
 
 Diez de las pruebas de la API necesitan además la contraseña de `virtex_app` (`APP_DB_PASSWORD`), y sin ella se omiten: se ejecutaron aparte y pasan. Ninguna prueba se desactivó para llegar a este resultado.
 
@@ -294,11 +295,11 @@ Todas las respuestas de «DGII» que aparecen son del **simulador local**. Las e
 
 ![Figura 8](evidencias/capturas/08-impreso-e31.png)
 
-**Figura 9.** Factura rechazada: dice «Sin validez fiscal» y qué hacer con ella (QA-20).
+**Figura 9.** Factura rechazada: dice «Sin validez fiscal» y qué hacer con ella. Cobrarla se puede, pero ya no es la acción destacada (QA-20, `301f7771`).
 
 ![Figura 9](evidencias/capturas/09-rechazado-sin-validez.png)
 
-**Figura 10.** La lista de facturas distingue lo que se puede cobrar de lo que no tiene validez fiscal. La nota de crédito ya no sale tachada (QA-20, `8eac4e70`).
+**Figura 10.** La lista señala las facturas sin validez fiscal, aunque se deba su importe. La nota de crédito ya no sale tachada (QA-20, `8eac4e70`).
 
 ![Figura 10](evidencias/capturas/10-lista-de-facturas.png)
 
