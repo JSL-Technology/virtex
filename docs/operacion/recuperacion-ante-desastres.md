@@ -105,7 +105,7 @@ Una copia de producción **no debe hablar con nadie**: tiene los certificados de
 | `tools/db/restore-test.sh` | En cada cambio en CI; mensual sobre producción | Un volcado se restaura completo |
 | Recuperación de la celda en AWS | **Trimestral. Pendiente**: requiere las cuentas | Los pasos de §4 con una base del tamaño real, en la misma región y en la de recuperación |
 
-El acta de cada simulacro de CI queda como artefacto de su ejecución.
+El acta de cada simulacro de CI queda como artefacto de su ejecución. La primera, con lo que mide y lo que no, está en `docs/operacion/actas/2026-12-23-simulacro.md`; ahí se guardan también las de los simulacros con el proveedor.
 
 ## 8. Pendiente (requiere las cuentas de AWS)
 
