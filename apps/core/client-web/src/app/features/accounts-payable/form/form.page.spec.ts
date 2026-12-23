@@ -711,6 +711,7 @@ describe('VendorBillFormPage', () => {
         arithmetic: [],
         duplicateBillId: null,
         sameFileBillId: null,
+        otherBuyerTaxId: '101234563',
       },
       confidence: { supplier: 0.9, document: 0.4, dates: 0.9, amounts: 0.9, lines: 0.8 },
     };
@@ -723,6 +724,7 @@ describe('VendorBillFormPage', () => {
     expect(component.form.get('dueDate')?.value).toBe('2026-10-31');
     expect(component.form.get('supplierFiscalNumber')?.value).toBe(''); // failed its check: not written in
     expect(component.captureNotes().map((note) => note.key)).toContain('accounts_payable.capture.document_error.format');
+    expect(component.captureNotes()).toContainEqual({ key: 'accounts_payable.capture.other_buyer', params: { taxId: '101234563' }, tone: 'warning' });
     // A code the market does ask for is filled in, under the market's own key.
     expect(component.form.get('fiscalAttributes')?.get('purchaseCategory')?.value).toBe('06');
     expect(component.confidenceOf('vendorId')).toBe(0.9);

@@ -41,6 +41,8 @@ export interface ExtractedBill {
   supplierTaxId: string | null;
   /** How to reach the supplier, where a structured document states it. */
   supplierContact?: ReceivedDocumentReading['supplierContact'];
+  /** Whom a structured document names as its buyer; a photo's reading leaves it out. */
+  buyerTaxId?: string | null;
   /** The supplier's document number as this market defines it (NCF, CFDI UUID, NF-e key, invoice number…). */
   supplierFiscalNumber: string | null;
   /** For a credit or debit note, the number of the document it modifies. */
@@ -151,6 +153,8 @@ export interface BillCaptureSuggestion {
     duplicateBillId: string | null;
     /** The same file is already the evidence of another bill. */
     sameFileBillId: string | null;
+    /** The company the document names as its buyer, when it is not this one: another's expense, and another's tax credit. */
+    otherBuyerTaxId: string | null;
   };
   confidence: ExtractedBill['confidence'];
 }
@@ -422,6 +426,7 @@ export class BillCaptureService {
     const sameFileBillId = sameFile?.vendorBillId && sameFile.id !== attachment.id ? sameFile.vendorBillId : null;
 
     const lines = await this.matchLines(organizationId, match?.id ?? null, read.lines);
+    const otherBuyerTaxId = await this.otherBuyer(organizationId, profile.countryCode, read.buyerTaxId ?? null);
     return {
       attachment: { id: attachment.id, fileName: attachment.fileName, mimeType: attachment.mimeType },
       source,
@@ -457,9 +462,22 @@ export class BillCaptureService {
         total: read.total,
       },
       lines,
-      checks: { supplierDocument: documentCheck, arithmetic: arithmeticIssues(read, lines), duplicateBillId, sameFileBillId },
+      checks: { supplierDocument: documentCheck, arithmetic: arithmeticIssues(read, lines), duplicateBillId, sameFileBillId, otherBuyerTaxId },
       confidence: read.confidence,
     };
+  }
+
+  /**
+   * The buyer a document names when it is somebody else. One the receptor takes in is this company's
+   * by then — it refuses the rest — but an uploaded or mailed one came from anywhere: a supplier that
+   * sent the wrong file, or a group whose companies share a mailbox.
+   */
+  private async otherBuyer(organizationId: string, countryCode: string | null, buyerTaxId: string | null): Promise<string | null> {
+    const buyer = checkSupplierTaxId(countryCode, buyerTaxId).canonical;
+    if (!buyer) return null;
+    const own = checkSupplierTaxId(countryCode, (await organizationFiscalIdentity(this.dataSource.manager, organizationId))?.taxId ?? null).canonical;
+    // A company that has not said its own identifier cannot tell whether this one is.
+    return own && own !== buyer ? buyer : null;
   }
 
   /** Put a staged file on a recorded bill (the same file twice is kept once). */

@@ -380,6 +380,8 @@ export interface BillCaptureSuggestion {
     arithmetic: ArithmeticIssue[];
     duplicateBillId: string | null;
     sameFileBillId: string | null;
+    /** The company the document names as its buyer, when it is not this one. Absent in a message read before it was checked. */
+    otherBuyerTaxId?: string | null;
   };
   confidence: { supplier: number; document: number; dates: number; amounts: number; lines: number };
 }

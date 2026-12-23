@@ -54,6 +54,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 ### Corregido
 - Dos documentos con los mismos productos en distinto orden, o una venta a la vez que una factura, una nota de crédito o una devolución, se bloqueaban entre sí: PostgreSQL cancelaba uno y la venta se perdía con un error 409. Todos toman ahora primero la mercancía, después el número y al final los diarios (R-15).
 - Una compra con un comprobante propio en papel (B11, B13 o B17) se aceptaba aunque la empresa ya emitiera e-CF y no hubiera contingencia. Ahora se ofrece emitir el electrónico.
+- Un e-CF subido o recibido por correo a nombre de otra empresa se registraba como compra propia. El formulario lo advierte, y el del correo queda para que lo revise una persona.
 - «Documentos recibidos» mostraba los 500 más recientes sin avisar de que había más, y las compras por registrar más antiguas no aparecían. Ahora se leen por páginas y el filtro lo aplica el servidor.
 - Cuatro listas de compras decían «true» en lugar de explicar que no se pudieron cargar.
 - Decidir una tarea de un proceso mientras otra persona lo cancelaba podía bloquear a las dos.

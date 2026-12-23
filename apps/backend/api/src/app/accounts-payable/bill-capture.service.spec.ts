@@ -48,6 +48,7 @@ function build({ supplier = null as null | { id: string; name: string; taxId: st
       if (sql.includes('"sku"')) return [{ id: 'prod-coffee', sku: 'CAF-1', barcode: null }];
       return [];
     }),
+    manager: { findOne: jest.fn(async () => ({ id: 'org-1', country: 'DO', taxId: '1-01-23456-3' })) },
   };
   const suppliers = { findByTaxId: jest.fn(async () => supplier) };
   const registry = { lookupTaxId: jest.fn(async () => ({ found: !!registryName, legalName: registryName, status: 'ACTIVO' })) };
@@ -141,6 +142,18 @@ describe('a supplier’s electronic document (QA-17)', () => {
     const result = await service.reviewReading('org-1', attachment, readReceivedDocument('DO', discounted)!, DO);
     expect(result.lines[0]).toMatchObject({ quantity: 2, unitPrice: 450, total: 900 });
     expect(result.checks.arithmetic).toEqual([]);
+  });
+
+  // The receptor refuses an e-CF addressed to somebody else (motive 4); one that came by mail or was
+  // uploaded was entered as this company's purchase, with its ITBIS as this company's credit.
+  it('says when the document names another company as its buyer', async () => {
+    const { service, attachment } = build();
+    const addressedTo = async (buyer: string) =>
+      (await service.reviewReading('org-1', attachment, readReceivedDocument('DO', discounted.replace('<Totales>', `${buyer}<Totales>`))!, DO)).checks.otherBuyerTaxId;
+    expect(await addressedTo('<Comprador><RNCComprador>130862346</RNCComprador></Comprador>')).toBe('130862346');
+    expect(await addressedTo('<Comprador><RNCComprador>101234563</RNCComprador></Comprador>')).toBeNull();
+    // A sale to a final consumer names nobody.
+    expect(await addressedTo('<Comprador><RazonSocialComprador>Consumidor</RazonSocialComprador></Comprador>')).toBeNull();
   });
 
   it('reads an uploaded or mailed one without a model, and leaves a photo to it', async () => {

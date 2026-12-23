@@ -21,6 +21,7 @@ import { matchPurchaseOrder, OpenOrder, OrderMatch } from './purchase-order-matc
 export type BillReviewReason =
   | 'unknown_supplier'
   | 'not_a_bill'
+  | 'other_buyer'
   | 'possible_duplicate'
   | 'document_number'
   | 'arithmetic'
@@ -160,6 +161,7 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
 export function reviewReasons(suggestion: BillCaptureSuggestion): BillReviewReason[] {
   const reasons: BillReviewReason[] = [];
   if (suggestion.documentKind !== 'invoice') reasons.push('not_a_bill');
+  if (suggestion.checks.otherBuyerTaxId) reasons.push('other_buyer');
   if (!suggestion.supplier.match) reasons.push('unknown_supplier');
   if (suggestion.checks.duplicateBillId || suggestion.checks.sameFileBillId) reasons.push('possible_duplicate');
   if (suggestion.checks.supplierDocument.status === 'invalid' || suggestion.checks.supplierDocument.status === 'missing') {

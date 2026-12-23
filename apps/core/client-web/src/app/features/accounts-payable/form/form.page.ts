@@ -225,6 +225,9 @@ export class VendorBillFormPage implements OnInit {
     const notes: Array<{ key: string; params?: Record<string, unknown>; tone: 'warning' | 'info' }> = [];
     if (result.documentKind === 'not_a_bill') notes.push({ key: 'accounts_payable.capture.not_a_bill', tone: 'warning' });
     if (result.documentKind === 'credit_note') notes.push({ key: 'accounts_payable.capture.is_credit_note', tone: 'warning' });
+    if (result.checks.otherBuyerTaxId) {
+      notes.push({ key: 'accounts_payable.capture.other_buyer', params: { taxId: result.checks.otherBuyerTaxId }, tone: 'warning' });
+    }
     if (result.supplier.taxId && result.supplier.taxIdValid === false) {
       notes.push({ key: 'accounts_payable.capture.tax_id_invalid', params: { taxId: result.supplier.taxId }, tone: 'warning' });
     }

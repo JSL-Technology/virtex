@@ -97,6 +97,8 @@ export interface ReceivedDocumentReading {
   supplierTaxId: string | null;
   /** How to reach the supplier, as they state it: what their record starts from when the company has none. */
   supplierContact: { address: string | null; email: string | null; phone: string | null };
+  /** Whom the document names as its buyer; null where it names nobody, as a sale to a final consumer. */
+  buyerTaxId: string | null;
   supplierFiscalNumber: string | null;
   modifiedSupplierFiscalNumber: string | null;
   issueDate: string | null;

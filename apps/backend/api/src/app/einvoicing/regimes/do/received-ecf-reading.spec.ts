@@ -58,6 +58,7 @@ describe('Received e-CF → purchase reading (DO)', () => {
       supplierName: 'Suplidor & Hijos SRL',
       supplierTaxId: '130862346',
       supplierContact: { address: 'Calle 1', email: null, phone: null },
+      buyerTaxId: '131246753',
       supplierFiscalNumber: 'E310000000123',
       modifiedSupplierFiscalNumber: null,
       issueDate: '2026-09-05',
