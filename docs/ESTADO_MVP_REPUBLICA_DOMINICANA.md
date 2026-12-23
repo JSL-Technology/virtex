@@ -161,4 +161,5 @@ son borradores: traen las cifras casilla por casilla para completarlos en la Ofi
 
 El detalle de cada hallazgo está en
 `docs/auditorias/2026-12-18-auditoria-integral-fe-RD-c99e9b32/INFORME.md` y
-`docs/auditorias/2026-12-19-qa-fe-RD-c99e9b32/INFORME.md`.
+`docs/auditorias/2026-12-19-qa-fe-RD-c99e9b32/INFORME.md`. Qué se hizo con cada uno, en
+`docs/auditorias/2026-12-23-correcciones-fe-RD/INFORME.md`.
