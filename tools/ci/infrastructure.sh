@@ -19,10 +19,10 @@ mkdir "$work/providers"
 
 group() { echo "${GITHUB_ACTIONS:+::group::}$1"; }
 endgroup() { [ -z "${GITHUB_ACTIONS:-}" ] || echo '::endgroup::'; }
-# As whoever runs this, so that what it writes is theirs.
+# As whoever runs this. What it writes goes to the work folder, and leaves nothing in the repository.
 run() { docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -v "$work:/work" "$@"; }
 # shellcheck disable=SC2086 # The options are several words on purpose.
-terraform() { run ${TERRAFORM_DOCKER_OPTIONS:-} -w /repo/deploy/terraform -e HOME=/work -e TF_IN_AUTOMATION=1 -e TF_PLUGIN_CACHE_DIR=/work/providers "$TERRAFORM" "$@"; }
+terraform() { run ${TERRAFORM_DOCKER_OPTIONS:-} -w /repo/deploy/terraform -e HOME=/work -e TF_IN_AUTOMATION=1 -e TF_PLUGIN_CACHE_DIR=/work/providers -e TF_DATA_DIR="/work/data-${stack:-none}" "$TERRAFORM" "$@"; }
 
 group 'Format'
 terraform fmt -check -recursive
@@ -48,7 +48,7 @@ done
 
 group 'Known misconfigurations'
 run --network none -w /repo/deploy/terraform -e HOME=/work "$CHECKOV" --directory . --framework terraform \
-  --skip-path '.terraform' --skip-download --quiet --compact
+  --skip-download --quiet --compact
 endgroup
 
 group 'Alerts'
