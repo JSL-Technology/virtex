@@ -295,9 +295,9 @@ export class InvoicesListPage implements OnInit {
     return this.countries.currentCountry()?.fiscalAuthority ?? '—';
   }
 
-  /** Anulada o sustituida por una nota de crédito: ya no admite trabajo, y se tacha. */
+  /** Anulada: ya no admite trabajo, y se tacha. «Credit Note» es una nota de crédito vigente, no una factura anulada. */
   isVoid(status: Invoice['status']): boolean {
-    return status === 'Void' || status === 'Credit Note';
+    return status === 'Void';
   }
 
   /**

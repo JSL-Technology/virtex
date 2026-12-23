@@ -132,6 +132,11 @@ describe('InvoicesListPage', () => {
     expect(key('Credit Note')).toBe('invoices.status.credit_note');
   });
 
+  it('strikes out what is annulled, and not a credit note, which is a document in force', () => {
+    expect(component.isVoid('Void')).toBe(true);
+    expect(component.isVoid('Credit Note')).toBe(false);
+  });
+
   describe('a document without fiscal validity (QA-20)', () => {
     // E310000000004 of the QA run: the authority rejected it, and the register still read «Por cobrar».
     const rejected = {
