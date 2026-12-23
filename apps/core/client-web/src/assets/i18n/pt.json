@@ -2723,6 +2723,7 @@
   "common.idempotency_requires_session": "Esta operação precisa de uma sessão iniciada.",
   "common.invalid_cursor": "Esse cursor não é válido. Use o «nextCursor» da página anterior exatamente como o recebeu.",
   "common.load_failed": "Não foi possível carregar os dados. Tente novamente.",
+  "common.load_more": "Carregar mais",
   "common.loading": "Carregando",
   "common.name_translations.hint": "O nome acima é o oficial, em {{language}}: o que os livros, as exportações e as declarações leem. Estes são para quem lê em outro idioma; vazios, aparece o oficial.",
   "common.name_translations.legend": "Nome em outros idiomas",

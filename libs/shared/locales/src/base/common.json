@@ -404,6 +404,11 @@
     "en": "The data could not be loaded. Try again.",
     "pt": "Não foi possível carregar os dados. Tente novamente."
   },
+  "common.load_more": {
+    "es": "Cargar más",
+    "en": "Load more",
+    "pt": "Carregar mais"
+  },
   "common.loading": {
     "es": "Cargando",
     "en": "Loading",

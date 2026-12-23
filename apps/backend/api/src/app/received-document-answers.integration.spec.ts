@@ -315,7 +315,7 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
     await expect(bills.suggest(organizationId, null, refused.id)).rejects.toMatchObject({
       messageKey: 'accounts_payable.supplier_document_refused_by_company',
     });
-    const listed = (await bills.list(organizationId)).find((row) => row.id === refused.id);
+    const listed = (await bills.list(organizationId)).items.find((row) => row.id === refused.id);
     expect(listed).toMatchObject({ issuerName: 'Ferretería Pérez & Hijos', takesAnswer: true, answer: { verdict: 'REJECTED' } });
   });
 

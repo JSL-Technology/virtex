@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -18,6 +19,7 @@ import {
   type ReceivedDocumentAnswer,
   ReceivedDocumentAnswerRegistry,
 } from '../contracts/fiscal-records/received-document-answer.contract';
+import { ListReceivedDocumentsDto } from './dto/list-received-documents.dto';
 import { ReceivedAnswerDto } from './dto/received-answer.dto';
 import { ReceivedBillsService } from './received-bills.service';
 
@@ -45,8 +47,8 @@ export class ReceivedBillsController {
     summary:
       'Suppliers’ electronic documents received, with the bill entered from each.',
   })
-  list(@CurrentUser() user: AuthenticatedUser) {
-    return this.received.list(user.organizationId);
+  list(@CurrentUser() user: AuthenticatedUser, @Query() query: ListReceivedDocumentsDto) {
+    return this.received.list(user.organizationId, query);
   }
 
   @Post(':id/suggestion')

@@ -30,7 +30,8 @@ export class CursorPage {
 }
 
 /**
- * One page, newest first, of a table with `created_at` and `id`.
+ * One page, newest first, of a table with an instant that never changes — `created_at`, unless
+ * another is named — and `id`.
  *
  * By position, not by page number: an offset reads and discards everything before it, so the last
  * page of a long list costs the most, and a record created while a program walks the list moves the
@@ -43,9 +44,10 @@ export class CursorPage {
 export async function cursorPage<T extends { id: string }>(
   query: SelectQueryBuilder<T>,
   { cursor, limit = DEFAULT_PAGE_SIZE }: CursorQueryDto,
+  by: Extract<keyof T, string> | 'createdAt' = 'createdAt',
 ): Promise<{ items: T[]; nextCursor: string | null }> {
   const alias = query.alias;
-  const instant = `${alias}.createdAt`;
+  const instant = `${alias}.${by}`;
   if (cursor) {
     const after = decodeCursor(cursor);
     query.andWhere(`(${instant}, ${alias}.id) < (:cursorAt, :cursorId)`, { cursorAt: after.at, cursorId: after.id });
@@ -62,11 +64,12 @@ export async function cursorPage<T extends { id: string }>(
   return { items, nextCursor: more ? encodeCursor({ at: raw[limit - 1].cursor_at, id: items[limit - 1].id }) : null };
 }
 
-function encodeCursor({ at, id }: { at: string; id: string }): string {
+/** The position after an item, for a list read with SQL of its own. */
+export function encodeCursor({ at, id }: { at: string; id: string }): string {
   return Buffer.from(`${at}|${id}`, 'utf8').toString('base64url');
 }
 
-function decodeCursor(cursor: string): { at: string; id: string } {
+export function decodeCursor(cursor: string): { at: string; id: string } {
   const position = readListPosition(Buffer.from(cursor, 'base64url').toString('utf8'));
   if (!position) throw new BadRequestError('common.invalid_cursor');
   return position;

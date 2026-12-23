@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { type CursorQueryDto, decodeCursor, DEFAULT_PAGE_SIZE, encodeCursor } from '../common/public-api/cursor-page';
 import { UploadInspector } from '../common/uploads/upload-inspector';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { fiscalAuthorityOf, purchaseCaptureProfile, readReceivedDocument } from '../markets';
@@ -46,6 +47,26 @@ export interface ReceivedPurchaseDocument {
   answer: ReceivedDocumentAnswer | null;
 }
 
+/** A received document as its row holds it, with the company's supplier and bill for it. */
+interface ReceivedRow {
+  id: string;
+  country_code: string;
+  issuer_tax_id: string;
+  issuer_name: string | null;
+  document_number: string;
+  document_type: string | null;
+  issue_date: string | null;
+  total: string | null;
+  received_at: Date;
+  /** `received_at` as the database writes it, to the microsecond: where the next page starts. */
+  position: string;
+  supplier_id: string | null;
+  supplier_name: string | null;
+  bill_id: string | null;
+  authority_status: ReceivedAuthorityStatus | null;
+  authority_checked_at: Date | null;
+}
+
 /**
  * From what the electronic receptor accepted to a supplier's bill.
  *
@@ -90,56 +111,71 @@ export class ReceivedBillsService implements RecordedPurchases, OnModuleInit {
     return bill ? { id: bill.id } : null;
   }
 
-  /** The suppliers' documents the receptor acknowledged as received, newest first, with their bill. */
-  async list(organizationId: string): Promise<ReceivedPurchaseDocument[]> {
-    const rows: Array<{
-      id: string;
-      country_code: string;
-      issuer_tax_id: string;
-      issuer_name: string | null;
-      document_number: string;
-      document_type: string | null;
-      issue_date: string | null;
-      total: string | null;
-      received_at: Date;
-      supplier_id: string | null;
-      supplier_name: string | null;
-      bill_id: string | null;
-      authority_status: ReceivedAuthorityStatus | null;
-      authority_checked_at: Date | null;
-    }> = await withTenant(this.dataSource, organizationId, () =>
-      this.dataSource.query(
-        `SELECT r."id", r."country_code", r."issuer_tax_id", r."issuer_name", r."document_number", r."document_type",
-                to_char(r."issue_date", 'YYYY-MM-DD') AS issue_date, r."total", r."received_at",
-                r."authority_status", r."authority_checked_at",
-                s."id" AS supplier_id, s."name" AS supplier_name, b."id" AS bill_id
-           FROM "received_fiscal_documents" r
-           LEFT JOIN LATERAL (
-             SELECT "id", "name" FROM "suppliers"
-              WHERE "organization_id" = r."organization_id"
-                AND upper(regexp_replace(coalesce("taxId", ''), '[^0-9A-Za-z]', '', 'g')) = upper(r."issuer_tax_id")
-              ORDER BY "created_at" ASC LIMIT 1
-           ) s ON TRUE
-           LEFT JOIN LATERAL (
-             SELECT "id" FROM "vendor_bills"
-              WHERE "organization_id" = r."organization_id" AND "issuer_tax_key" = upper(r."issuer_tax_id")
-                AND "supplier_fiscal_key" = upper(r."document_number")
-                AND "status" NOT IN ('VOID', 'REJECTED')
-              LIMIT 1
-           ) b ON TRUE
-          WHERE r."organization_id" = $1 AND r."kind" = 'FISCAL_DOCUMENT' AND r."status" = 'RECEIVED'
-          ORDER BY r."received_at" DESC
-          LIMIT 500`,
-        [organizationId],
-      ),
+  /**
+   * The suppliers' documents the receptor acknowledged as received, newest first, with their bill: a
+   * page at a time. `pending` leaves only what is still a purchase to enter — neither entered nor
+   * refused — and is answered here, not by whoever shows the page: filtering a page there hid every
+   * purchase older than the ones it had been given.
+   */
+  async list(
+    organizationId: string,
+    { pending = false, cursor, limit = DEFAULT_PAGE_SIZE }: CursorQueryDto & { pending?: boolean } = {},
+  ): Promise<{ items: ReceivedPurchaseDocument[]; nextCursor: string | null }> {
+    let after = cursor ? decodeCursor(cursor) : null;
+    return withTenant(this.dataSource, organizationId, async () => {
+      const found: Array<{ row: ReceivedRow; answer: ReceivedDocumentAnswer | null }> = [];
+      // Which ones the company refused is electronic invoicing's to say, so they are left out of what
+      // was read, and more is read until the page is full or there is no more.
+      for (let more = true; more && found.length <= limit; ) {
+        const rows = await this.rowsAfter(organizationId, after, pending, limit + 1);
+        const answers = await this.answers.answersOf(organizationId, rows.map((row) => row.id));
+        for (const row of rows) {
+          const answer = answers.get(row.id) ?? null;
+          if (!pending || answer?.verdict !== 'REJECTED') found.push({ row, answer });
+        }
+        more = rows.length > limit;
+        if (more) after = { at: rows[limit].position, id: rows[limit].id };
+      }
+      const page = found.slice(0, limit);
+      const last = page.at(-1)?.row;
+      return {
+        items: page.map(({ row, answer }) => this.viewOf(row, answer)),
+        nextCursor: found.length > limit && last ? encodeCursor({ at: last.position, id: last.id }) : null,
+      };
+    });
+  }
+
+  private rowsAfter(organizationId: string, after: { at: string; id: string } | null, notEntered: boolean, atMost: number): Promise<ReceivedRow[]> {
+    return this.dataSource.query(
+      `SELECT r."id", r."country_code", r."issuer_tax_id", r."issuer_name", r."document_number", r."document_type",
+              to_char(r."issue_date", 'YYYY-MM-DD') AS issue_date, r."total", r."received_at", r."received_at"::text AS position,
+              r."authority_status", r."authority_checked_at",
+              s."id" AS supplier_id, s."name" AS supplier_name, b."id" AS bill_id
+         FROM "received_fiscal_documents" r
+         LEFT JOIN LATERAL (
+           SELECT "id", "name" FROM "suppliers"
+            WHERE "organization_id" = r."organization_id"
+              AND upper(regexp_replace(coalesce("taxId", ''), '[^0-9A-Za-z]', '', 'g')) = upper(r."issuer_tax_id")
+            ORDER BY "created_at" ASC LIMIT 1
+         ) s ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT "id" FROM "vendor_bills"
+            WHERE "organization_id" = r."organization_id" AND "issuer_tax_key" = upper(r."issuer_tax_id")
+              AND "supplier_fiscal_key" = upper(r."document_number")
+              AND "status" NOT IN ('VOID', 'REJECTED')
+            LIMIT 1
+         ) b ON TRUE
+        WHERE r."organization_id" = $1 AND r."kind" = 'FISCAL_DOCUMENT' AND r."status" = 'RECEIVED'
+          AND ($2::timestamptz IS NULL OR (r."received_at", r."id") < ($2::timestamptz, $3::uuid))
+          AND (NOT $4::boolean OR b."id" IS NULL)
+        ORDER BY r."received_at" DESC, r."id" DESC
+        LIMIT $5`,
+      [organizationId, after?.at ?? null, after?.id ?? null, notEntered, atMost],
     );
-    const answers = await withTenant(this.dataSource, organizationId, () =>
-      this.answers.answersOf(
-        organizationId,
-        rows.map((row) => row.id),
-      ),
-    );
-    return rows.map((row) => ({
+  }
+
+  private viewOf(row: ReceivedRow, answer: ReceivedDocumentAnswer | null): ReceivedPurchaseDocument {
+    return {
       id: row.id,
       countryCode: row.country_code,
       issuerTaxId: row.issuer_tax_id,
@@ -149,15 +185,13 @@ export class ReceivedBillsService implements RecordedPurchases, OnModuleInit {
       issueDate: row.issue_date,
       total: row.total,
       receivedAt: row.received_at,
-      supplier: row.supplier_id
-        ? { id: row.supplier_id, name: row.supplier_name ?? '' }
-        : null,
+      supplier: row.supplier_id ? { id: row.supplier_id, name: row.supplier_name ?? '' } : null,
       billId: row.bill_id,
       authorityStatus: row.authority_status ?? null,
       authorityCheckedAt: row.authority_checked_at ?? null,
       takesAnswer: this.answers.takesAnswer(row.country_code, row.document_type),
-      answer: answers.get(row.id) ?? null,
-    }));
+      answer,
+    };
   }
 
   /** The bill the document states, to review and save; the XML is staged as its evidence. */

@@ -12,6 +12,7 @@ import { AuthenticatedUser } from '../../../security/principal';
 import { PERMISSIONS } from '../../../shared/permissions';
 import { InModule } from '../../../shared/product-scope/product-scope';
 import { BadRequestError, UnauthorizedError } from '../../../i18n/localized.exception';
+import { ListReceivedFiscalDocumentsDto } from '../../dto/list-received-fiscal-documents.dto';
 import { DgiiReceptorService } from './dgii-receptor.service';
 import type { ReceptorToken } from './dgii-receptor-auth.service';
 import { ReceivedFiscalDocument, ReceivedFiscalDocumentKind } from '../../entities/received-fiscal-document.entity';
@@ -146,12 +147,12 @@ export class ReceivedFiscalDocumentsController {
 
   @Get()
   @HasPermission(PERMISSIONS.INVOICES_VIEW)
-  async list(@CurrentUser() user: AuthenticatedUser, @Query('kind') kind?: string) {
+  async list(@CurrentUser() user: AuthenticatedUser, @Query() { kind, ...page }: ListReceivedFiscalDocumentsDto) {
     if (kind && !(kind in ReceivedFiscalDocumentKind)) {
       throw new BadRequestError('einvoicing.do.unknown_received_document_kind', { kind });
     }
-    const rows = await this.receptor.list(user.organizationId, kind as ReceivedFiscalDocumentKind | undefined);
-    return rows.map((row: ReceivedFiscalDocument) => ({
+    const { items, nextCursor } = await this.receptor.list(user.organizationId, { kind: kind as ReceivedFiscalDocumentKind | undefined, ...page });
+    const data = items.map((row: ReceivedFiscalDocument) => ({
       id: row.id,
       kind: row.kind,
       issuerTaxId: row.issuerTaxId,
@@ -167,6 +168,7 @@ export class ReceivedFiscalDocumentsController {
       signerVerified: row.signerVerified,
       receivedAt: row.receivedAt,
     }));
+    return { items: data, nextCursor };
   }
 }
 
