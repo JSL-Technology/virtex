@@ -54,6 +54,7 @@ Antes de restaurar, comprueba si hace falta. Una zona caída no lo necesita: la 
    ```
 
    La imagen `virtex-api-migrate` lo lleva: se ejecuta con ella y con las variables de las migraciones. Añade `--dry-run` para ver antes qué haría.
+   Si la causa fue un ataque, cambia también las contraseñas de los roles de la base: `npm run db:role-passwords`, en la misma imagen y con las nuevas en `APP_DB_PASSWORD` y `AI_ENGINE_DB_PASSWORD`. La base restaurada trae las antiguas.
 6. **Arranca la API** contra la base nueva y espera a `/api/v1/health/ready`.
 7. **Comprueba**: una factura, una venta de caja, y que `fiscal_submissions_backlog` baja.
 8. **Avisa a las empresas** (§5.2).
@@ -100,7 +101,7 @@ Una copia de producción **no debe hablar con nadie**: tiene los certificados de
 
 | Simulacro | Cada cuánto | Qué prueba |
 |---|---|---|
-| `tools/db/recovery-drill.sh`, workflow `recovery-drill.yml` | Semanal, y en cada cambio del esquema o de estas herramientas | Destruye un PostgreSQL mientras las cajas venden, justo antes de archivar, que es cuando más se pierde. Lo recupera desde la copia y el archivo, aparta los números, arranca la API y vuelve a facturar. El propietario del esquema no es superusuario, como en un proveedor gestionado. También recupera hasta un instante antes de un error humano. Falla si se pasa de un objetivo o si algo no cuadra |
+| `tools/db/recovery-drill.sh`, workflow `recovery-drill.yml` | Semanal, y en cada cambio del esquema o de estas herramientas | Destruye un PostgreSQL mientras las cajas venden, justo antes de archivar, que es cuando más se pierde. Lo recupera desde la copia y el archivo, aparta los números, cambia las contraseñas de los roles, arranca la API y vuelve a facturar. El propietario del esquema no es superusuario, como en un proveedor gestionado. También recupera hasta un instante antes de un error humano. Falla si se pasa de un objetivo o si algo no cuadra |
 | `tools/db/restore-test.sh` | En cada cambio en CI; mensual sobre producción | Un volcado se restaura completo |
 | Recuperación de la celda en AWS | **Trimestral. Pendiente**: requiere las cuentas | Los pasos de §4 con una base del tamaño real, en la misma región y en la de recuperación |
 

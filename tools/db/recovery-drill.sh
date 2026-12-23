@@ -99,6 +99,9 @@ archive_mode = on
 archive_timeout = ${archive_seconds}
 archive_command = 'test ! -f $work/archive/%f && cp %p $work/archive/%f.part && mv $work/archive/%f.part $work/archive/%f'
 EOF
+# The API's role enters with its password, as in a real server; the rest of the drill, without one.
+{ echo 'host all virtex_app 127.0.0.1/32 scram-sha-256'; as_postgres cat "$work/primary/pg_hba.conf"; } | as_postgres tee "$work/pg_hba.conf" >/dev/null
+as_postgres mv "$work/pg_hba.conf" "$work/primary/pg_hba.conf"
 server "$work/primary" "$DB_PORT"
 DB=postgres sql "CREATE ROLE $owner LOGIN CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS" >/dev/null
 # A provider lets the owner create this one. A PostgreSQL of one's own keeps it for a superuser, so
@@ -162,6 +165,10 @@ say "base recuperada hasta $last_recovered, con $(sales) ventas"
 
 iso() { date -u -d "$1" +%Y-%m-%dT%H:%M:%S.%6NZ; }
 expect "números fiscales apartados" npm run -s db:after-recovery -- --restored-to "$(iso "$last_recovered")" --lost-until "$(iso "@$disaster")"
+# After an attack, whoever read the old passwords must not enter the new server with them.
+expect "contraseñas de los roles cambiadas" env APP_DB_PASSWORD=drill-after-recovery npm run -s db:role-passwords
+expect "la contraseña anterior ya no entra" bash -c "! PGPASSWORD=drill psql -X -w -h 127.0.0.1 -p $DB_PORT -U virtex_app -d virtex -c 'SELECT 1'"
+export DB_PASSWORD=drill-after-recovery
 expect "la API arranca" npm run -s verify:boot
 ready="$(now)"
 

@@ -13,39 +13,17 @@
  *   - database that never applied the old migration: nothing to do, the new one runs normally;
  *   - database that applied the old one: its row is rewritten in a single transaction;
  *   - database that already has the new row: nothing to do.
- *
- * It reads the same connection settings as `apps/backend/api/src/app/database/data-source.ts`.
  */
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pg from 'pg';
+import { ownerConnection } from './connection.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { renames } = JSON.parse(readFileSync(join(here, 'migration-renames.json'), 'utf8'));
 
-const bool = (value, fallback = false) =>
-  value === undefined ? fallback : value.toLowerCase() === 'true';
-
-const ssl = bool(process.env.DB_SSL)
-  ? {
-      rejectUnauthorized: bool(process.env.DB_SSL_REJECT_UNAUTHORIZED, true),
-      // The path of the PEM or the PEM itself, as `pem-source.ts` takes it for the API.
-      ...(process.env.DB_SSL_CA
-        ? { ca: process.env.DB_SSL_CA.includes('-----BEGIN CERTIFICATE-----') ? process.env.DB_SSL_CA : readFileSync(process.env.DB_SSL_CA, 'utf8') }
-        : {}),
-    }
-  : false;
-
-const client = new pg.Client({
-  host: process.env.DB_HOST || 'localhost',
-  port: Number.parseInt(process.env.DB_PORT || '5432', 10),
-  user: process.env.DB_MIGRATION_USERNAME || process.env.DB_USERNAME || 'postgres',
-  password: process.env.DB_MIGRATION_PASSWORD || process.env.DB_PASSWORD || 'postgres',
-  database: process.env.DB_NAME || 'erp',
-  ssl,
-});
+const client = ownerConnection();
 
 async function main() {
   await client.connect();
