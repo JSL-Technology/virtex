@@ -366,9 +366,9 @@
     "pt": "Revisar com a {{authority}}"
   },
   "taxpayer_registry.review.reviewed": {
-    "es": "Se compararon {{count}} con el registro de {{authority}} del {{date}}.",
-    "en": "{{count}} were compared with the {{authority}} registry of {{date}}.",
-    "pt": "{{count}} foram comparados com o cadastro da {{authority}} de {{date}}."
+    "es": "Comparados con el registro de {{authority}} del {{date}}: {{count}}.",
+    "en": "Compared with the registry of {{authority}} written on {{date}}: {{count}}.",
+    "pt": "Comparados com o cadastro da {{authority}} de {{date}}: {{count}}."
   },
   "taxpayer_registry.review.first_ones": {
     "es": "Se muestran los primeros {{count}}. Al corregirlos, vuelve a cargar la lista para ver el resto.",
@@ -536,9 +536,9 @@
     "pt": "Em observação"
   },
   "taxpayer_registry.operator.in_force": {
-    "es": "En uso: el de {{authority}} del {{date}}, con {{count}} contribuyentes. Tiene {{days}} días.",
-    "en": "In use: the one {{authority}} wrote on {{date}}, with {{count}} taxpayers. It is {{days}} days old.",
-    "pt": "Em uso: o da {{authority}} de {{date}}, com {{count}} contribuintes. Tem {{days}} dias."
+    "es": "En uso: el de {{authority}} del {{date}}, con {{count}} contribuyentes. Días de antigüedad: {{days}}.",
+    "en": "In use: the one {{authority}} wrote on {{date}}, with {{count}} taxpayers. Age in days: {{days}}.",
+    "pt": "Em uso: o da {{authority}} de {{date}}, com {{count}} contribuintes. Idade em dias: {{days}}."
   },
   "taxpayer_registry.operator.none_in_force": {
     "es": "Todavía no hay ninguno en uso. Mientras tanto, los números se validan solo por su dígito verificador.",
@@ -831,9 +831,9 @@
     "pt": "Linha {{line}}, coluna {{column}} do arquivo."
   },
   "taxpayer_registry.operator.sent_by": {
-    "es": "{{file}}, enviado por {{name}} el {{date}}.",
-    "en": "{{file}}, sent by {{name}} on {{date}}.",
-    "pt": "{{file}}, enviado por {{name}} em {{date}}."
+    "es": "{{file}}, enviado por {{name}}: {{date}}",
+    "en": "{{file}}, sent by {{name}}: {{date}}",
+    "pt": "{{file}}, enviado por {{name}}: {{date}}"
   },
   "taxpayer_registry.operator.reviewed_by": {
     "es": "Lo revisó {{name}} el {{date}}: «{{reason}}».",
@@ -1179,5 +1179,10 @@
     "es": "Ese número está registrado a otro nombre que el tuyo. Compáralo con tu documento.",
     "en": "That number is registered under a name other than yours. Compare it with your document.",
     "pt": "Esse número está registrado em um nome diferente do seu. Confira com o seu documento."
+  },
+  "taxpayer_registry.issuer.not_sending": {
+    "es": "Ahora no detiene nada: tu empresa todavía no envía documentos electrónicos reales. Si lo hace, quedarán guardados hasta que esto se resuelva.",
+    "en": "It stops nothing now: your company does not send real electronic documents yet. Once it does, they will be kept until this is settled.",
+    "pt": "Agora não interrompe nada: sua empresa ainda não envia documentos eletrônicos reais. Quando enviar, eles ficarão guardados até isso ser resolvido."
   }
 }

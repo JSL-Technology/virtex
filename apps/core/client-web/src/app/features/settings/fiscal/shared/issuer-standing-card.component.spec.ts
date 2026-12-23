@@ -22,8 +22,9 @@ describe('IssuerStandingCardComponent', () => {
 
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => root().textContent ?? '';
-  const show = (standing: IssuerStanding) => {
+  const show = (standing: IssuerStanding, sends = true) => {
     fixture = TestBed.createComponent(IssuerStandingCardComponent);
+    fixture.componentRef.setInput('sends', sends);
     fixture.detectChanges();
     http.expectOne(url).flush(standing);
     fixture.detectChanges();
@@ -74,6 +75,14 @@ describe('IssuerStandingCardComponent', () => {
     expect(text()).toContain('taxpayer_registry.issuer.answered_until');
     expect(root().querySelector('button')).toBeNull();
     expect(changed).toHaveBeenCalled();
+  });
+
+  it('does not say that something stopped in a company that sends nothing for real yet', () => {
+    show(stopped, false);
+    expect(text()).toContain('taxpayer_registry.issuer.title');
+    expect(text()).toContain('taxpayer_registry.issuer.not_sending');
+    expect(text()).not.toContain('taxpayer_registry.issuer.stopped_title');
+    expect(root().querySelector('button')).toBeNull();
   });
 
   it('sends whoever may not answer for it to somebody who may', () => {

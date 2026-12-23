@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { IssuerStanding, TaxpayersService } from '../../../../core/api/taxpayers.service';
 import { AuthService } from '../../../../core/services/auth';
@@ -20,6 +20,9 @@ import { TAXPAYER_STATE } from '../../../../shared/components/taxpayer-state';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IssuerStandingCardComponent implements OnInit {
+  /** Whether the company sends electronic documents to its authority today: elsewhere nothing is stopped. */
+  readonly sends = input(true);
+
   /** Somebody answered for sending: whatever shows what the company can send should be read again. */
   readonly changed = output<void>();
 
@@ -30,6 +33,7 @@ export class IssuerStandingCardComponent implements OnInit {
 
   protected readonly states = TAXPAYER_STATE;
   protected readonly standing = signal<IssuerStanding | null>(null);
+  protected readonly stopped = computed(() => this.sends() && !!this.standing()?.stopped);
   protected readonly busy = signal(false);
   protected readonly mayAnswer = computed(() => this.auth.hasPermissions(['settings:edit_company']));
 

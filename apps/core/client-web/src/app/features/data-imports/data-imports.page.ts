@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { CheckCircle, Download, File, Loader, LucideAngularModule, ShieldCheck, UploadCloud } from 'lucide-angular';
-import { TranslateModule, FORMAT_PIPES, translateOrLiteral } from '@virtex/shared/ui-i18n';
+import { FormatService, TranslateModule, FORMAT_PIPES, translateOrLiteral } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
 import {
   ColumnMappingProposal,
@@ -48,6 +48,7 @@ export class DataImportsPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatService);
 
   /**
    * A row problem's parameters with the field named in the reader's language. The server sends the
@@ -59,9 +60,9 @@ export class DataImportsPage implements OnInit {
   }
 
   problemParams(params: Record<string, unknown> | null | undefined): Record<string, unknown> {
-    if (!params) return {};
-    const property = params['property'];
-    return typeof property === 'string' ? { ...params, property: translateOrLiteral(this.translate, property) } : params;
+    const written = this.format.localizeParams(params);
+    const property = written['property'];
+    return typeof property === 'string' ? { ...written, property: translateOrLiteral(this.translate, property) } : written;
   }
 
   protected readonly UploadIcon = UploadCloud;

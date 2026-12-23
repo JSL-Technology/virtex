@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpEvent, HttpHandlerFn, HttpHeaders, HttpRequest, HttpResponse } from '@angular/common/http';
 import { of } from 'rxjs';
 import { NOTICES_HEADER, serializeRequestNotices } from '@virtex/shared/types';
+import { FormatService } from '@virtex/shared/ui-i18n';
 import { noticesInterceptor } from './notices.interceptor';
 import { NotificationService } from '../services/notification';
 
@@ -15,6 +16,7 @@ describe('noticesInterceptor', () => {
   const respond = (headers: HttpHeaders) => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [{ provide: NotificationService, useValue: { showWarning } }] });
+
     const next: HttpHandlerFn = () => of(new HttpResponse({ status: 201, headers, body: { id: 'x' } }) as HttpEvent<unknown>);
     return TestBed.runInInjectionContext(() => noticesInterceptor(new HttpRequest('POST', '/api/v1/journal-entries', {}), next));
   };
@@ -31,12 +33,15 @@ describe('noticesInterceptor', () => {
       },
     ]);
     respond(new HttpHeaders({ [NOTICES_HEADER]: header })).subscribe();
+    const written = TestBed.inject(FormatService).date('2026-03-15');
+    expect(written).not.toContain('2026-03-15');
     expect(showWarning).toHaveBeenCalledWith('currencies.market_rate_used_without_official', {
       from: 'USD',
       to: 'DOP',
-      date: '2026-03-15',
+      // Como la escribe quien la lee, no como la guarda el servidor.
+      date: written,
       source: 'XE',
-      quotedOn: '2026-03-15',
+      quotedOn: written,
     });
   });
 

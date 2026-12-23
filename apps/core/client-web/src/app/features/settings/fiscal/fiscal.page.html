@@ -1,7 +1,7 @@
 <div class="fiscal-page">
 
   <!-- ── 0. The authority does not list the company as active: what stopped and what to do (ADR-0034) ── -->
-  <vx-issuer-standing-card (changed)="refreshInvoicingState()" />
+  <vx-issuer-standing-card [sends]="emissionMode() !== 'TRADITIONAL' && (conduct.environment() ?? 'PRODUCTION') === 'PRODUCTION'" (changed)="refreshInvoicingState()" />
 
   <!-- ── 1. How the company issues, and what it can issue today ────────────────── -->
   <vx-emission-mode-card [context]="invoicing()" [readonly]="!canEdit()" (modeChange)="onModeChange($event)" (changed)="refreshInvoicingState()" />
@@ -23,7 +23,7 @@
   <vx-signing-certificate-card [context]="invoicing()" [readonly]="!canEdit()" (changed)="refreshInvoicingState()" />
 
   <!-- ── 3a. The authority: environment, a suspended exchange, documents to review (audit 2026-12-13) ── -->
-  <vx-authority-conduct-card [context]="invoicing()" [readonly]="!canEdit()" />
+  <vx-authority-conduct-card #conduct [context]="invoicing()" [readonly]="!canEdit()" />
 
   <!-- ── 3a'. What was declared to it when nothing electronic could be issued (R-03) ── -->
   <vx-contingency-card [documentTypes]="documentTypes()" (changed)="refreshInvoicingState(); ranges.load()" />
