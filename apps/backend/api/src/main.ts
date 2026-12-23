@@ -16,6 +16,7 @@ import { localizedValidationExceptionFactory } from './app/i18n/validation-messa
 import { DevSeederService } from './app/auth/services/dev-seeder.service';
 import { isDevLikeEnvironment } from './app/config/environment';
 import { parseTrustProxy } from './app/shared/http/trust-proxy';
+import { countRequests, endGracefully } from './app/shared/process/ending';
 import { httpCorsOptions, parseCorsOrigins } from './app/shared/http/cors-origins';
 import { ConfiguredIoAdapter } from './app/websockets/configured-io.adapter';
 import { REQUEST_RECEIVE_TIMEOUT_MS, registerMultipart } from './app/common/uploads/multipart-plugin';
@@ -90,6 +91,7 @@ async function bootstrap() {
   );
 
   app.useLogger(app.get(Logger));
+  const openRequests = countRequests(app);
   // And returned, so the person reporting a failure can quote it and support can find it.
   app
     .getHttpAdapter()
@@ -281,6 +283,12 @@ async function bootstrap() {
   await assertPortAvailable(port, '0.0.0.0');
 
   await app.init();
+
+  endGracefully(app, {
+    openRequests,
+    limitMs: configService.get<number>('SHUTDOWN_WAIT_MS', 100_000),
+    log: (message) => app.get(Logger).log(message),
+  });
 
   // Development convenience: seed a ready-to-use administrator so a login exists on a fresh
   // database, without registering one by hand each time.

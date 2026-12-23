@@ -503,6 +503,9 @@ export const envValidation = Joi.object({
   // Database. The development defaults match the `docker run postgres:16` command in the README
   // exactly, so a checkout plus that one container is a working environment with no .env at all.
   DB_HOST: devDefault('localhost'),
+  // How long a process that was asked to end may take to finish what it has in hand. Below the time
+  // the platform waits before it kills it.
+  SHUTDOWN_WAIT_MS: Joi.number().integer().min(0).max(600_000).default(100_000),
   DB_PORT: Joi.number().port().default(5432),
   DB_USERNAME: devDefault('postgres'),
   DB_PASSWORD: devDefault('postgres', Joi.string().allow('')),

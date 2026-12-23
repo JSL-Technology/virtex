@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { processIsEnding, waitedForAtTheEnd } from '../process/ending';
 
 /**
  * A scheduled job runs on one replica at a time (audit 2026-10-31, operations).
@@ -29,8 +30,16 @@ export class ExclusiveJobsRegistrar implements OnModuleInit {
   }
 }
 
-/** Run `job` if no other replica is running the job of this name; otherwise skip and return undefined. */
+/**
+ * Run `job` if no other replica is running the job of this name; otherwise skip and return undefined.
+ * A process that is ending starts none, and waits for the one it is running.
+ */
 export async function runExclusively<T>(name: string, job: () => Promise<T>): Promise<T | undefined> {
+  if (processIsEnding()) return undefined;
+  return waitedForAtTheEnd(runLocked(name, job));
+}
+
+async function runLocked<T>(name: string, job: () => Promise<T>): Promise<T | undefined> {
   // Built by hand (a spec, a script): nothing to coordinate with.
   if (!dataSource?.isInitialized) return job();
   const runner = dataSource.createQueryRunner();

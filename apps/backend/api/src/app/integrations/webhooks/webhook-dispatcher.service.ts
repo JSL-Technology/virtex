@@ -5,6 +5,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { OutboundAnswer, OutboundRequestError } from '../../common/net/public-request';
 import { WEBHOOK_DISABLED, WEBHOOK_FAILING, WebhookTroubleEvent } from '../../contracts/business-events/integration-health.events';
 import { INTEGRATION_EVENTS_VERSION } from '../../contracts/integration-events/integration-events.contract';
+import { processIsEnding } from '../../shared/process/ending';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { availabilityOf, readPlacements } from '../../shared/tenancy/placement';
 import { currentTenantStore } from '../../shared/tenancy/tenant-context';
@@ -72,7 +73,7 @@ export class WebhookDispatcher {
     const held = new Set<string>();
     // Seen and still due: something failed before it could be taken. Not again in this run.
     const tried = new Set<string>();
-    while (Date.now() < until && this.dataSource.isInitialized) {
+    while (Date.now() < until && !processIsEnding() && this.dataSource.isInitialized) {
       const due = (await this.due([...held])).filter(({ organizationId }) => !only || organizationId === only);
       const newlyHeld = await this.unservable(due.map(({ organizationId }) => organizationId));
       newlyHeld.forEach((organizationId) => held.add(organizationId));

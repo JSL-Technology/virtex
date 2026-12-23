@@ -1,0 +1,44 @@
+# `promtool test rules deploy/monitoring/fiscal-alerts.test.yml`
+rule_files: [fiscal-alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: two replicas answer the same queue, and it is counted once
+    interval: 1m
+    input_series:
+      - { series: 'fiscal_submissions_backlog{country="DO",status="PENDING",task="a"}', values: '300x40' }
+      - { series: 'fiscal_submissions_backlog{country="DO",status="PENDING",task="b"}', values: '300x40' }
+      - { series: 'fiscal_reconciliation_last_finished_timestamp_seconds{task="a"}', values: '0+60x40' }
+    alert_rule_test:
+      - { eval_time: 35m, alertname: FiscalBacklogGrowing, exp_alerts: [] }
+      - { eval_time: 35m, alertname: FiscalReconciliationStopped, exp_alerts: [] }
+  - name: a queue over the threshold
+    interval: 1m
+    input_series:
+      - { series: 'fiscal_submissions_backlog{country="DO",status="PENDING",task="a"}', values: '300x40' }
+      - { series: 'fiscal_submissions_backlog{country="DO",status="SENT",task="b"}', values: '300x40' }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: FiscalBacklogGrowing
+        exp_alerts:
+          - exp_labels: { severity: warn, country: DO }
+            exp_annotations: { summary: 'Cola fiscal con más de 500 envíos (DO)' }
+  - name: the pass that transmits stops, and its gauges go quiet with it
+    interval: 1m
+    input_series:
+      - { series: 'fiscal_reconciliation_last_finished_timestamp_seconds', values: '0x90' }
+    alert_rule_test:
+      - { eval_time: 25m, alertname: FiscalReconciliationStopped, exp_alerts: [] }
+      - eval_time: 45m
+        alertname: FiscalReconciliationStopped
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations: { summary: 'Ninguna pasada de envío a la autoridad ha terminado en los últimos 30 minutos' }
+  - name: nobody answers the scraper
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: FiscalReconciliationStopped
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations: { summary: 'Ninguna pasada de envío a la autoridad ha terminado en los últimos 30 minutos' }

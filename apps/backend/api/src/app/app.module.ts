@@ -106,6 +106,7 @@ import { DataTransferModule } from './data-transfer/data-transfer.module';
 import { DocumentSequencesModule } from './shared/document-sequences/document-sequences.module';
 import { envValidation } from './config/env.validation';
 import { redisConnectionOptions } from './cache/redis.config';
+import { ClusterGaugesModule } from './shared/observability/cluster-gauges';
 import { SchedulerModule } from './shared/scheduler/scheduler.module';
 import { IdempotencyModule } from './shared/idempotency/idempotency.module';
 import { TenancyModule } from './shared/tenancy/tenancy.module';
@@ -126,6 +127,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     // en vez de escribir cada uno su copia de las mismas reglas.
     LifecycleModule,
     SchedulerModule,
+    ClusterGaugesModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env.local', '.env'],

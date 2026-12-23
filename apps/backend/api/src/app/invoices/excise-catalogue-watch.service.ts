@@ -17,6 +17,20 @@ function daysLeftGauge(): Gauge<string> {
     name,
     help: 'Days until the last day the official catalogue of specific excise amounts covers, by market (negative: already past)',
     labelNames: ['country'],
+    // Counted at each scrape: the daily job runs on one replica, and the others kept yesterday's.
+    collect() {
+      for (const { country, days } of daysLeftByMarket()) this.set({ country }, days);
+    },
+  });
+}
+
+/** Days left per market that carries a catalogue, each as of its own today unless `today` is given. */
+function daysLeftByMarket(today?: string): Array<{ country: string; days: number; until: string }> {
+  return allMarkets().flatMap((market) => {
+    const coverage = market.taxes.excise?.specificCoverage?.();
+    if (!coverage) return [];
+    const asOf = today ?? fiscalDate(market.profile.timeZone);
+    return [{ country: market.code, days: Math.round((Date.parse(coverage.to) - Date.parse(asOf)) / DAY_MS), until: coverage.to }];
   });
 }
 
@@ -49,22 +63,17 @@ export class ExciseCatalogueWatchService implements OnApplicationBootstrap {
    * market's own today, since a catalogue ends at the close of a day in its country.
    */
   report(today?: string): Map<string, number> {
-    const gauge = daysLeftGauge();
+    daysLeftGauge();
     const left = new Map<string, number>();
-    for (const market of allMarkets()) {
-      const coverage = market.taxes.excise?.specificCoverage?.();
-      if (!coverage) continue;
-      const asOf = today ?? fiscalDate(market.profile.timeZone);
-      const days = Math.round((Date.parse(coverage.to) - Date.parse(asOf)) / DAY_MS);
-      left.set(market.code, days);
-      gauge.set({ country: market.code }, days);
+    for (const { country, days, until } of daysLeftByMarket(today)) {
+      left.set(country, days);
       if (days < 0) {
         this.logger.error(
-          `${market.code}: el catálogo oficial de montos específicos terminó el ${coverage.to}; ` +
+          `${country}: el catálogo oficial de montos específicos terminó el ${until}; ` +
             'los documentos usan el impuesto fijo de cada empresa hasta que se cargue la publicación vigente.',
         );
       } else if (days <= WARN_DAYS) {
-        this.logger.warn(`${market.code}: el catálogo oficial de montos específicos termina el ${coverage.to} (${days} día(s)).`);
+        this.logger.warn(`${country}: el catálogo oficial de montos específicos termina el ${until} (${days} día(s)).`);
       }
     }
     return left;

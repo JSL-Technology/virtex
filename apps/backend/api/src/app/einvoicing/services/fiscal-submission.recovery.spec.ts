@@ -95,7 +95,7 @@ describeWithDb('Recovery after an outage, against PostgreSQL (R-09)', () => {
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
     );
-    reconciler = new FiscalSubmissionReconciler(service, ds, {} as never);
+    reconciler = new FiscalSubmissionReconciler(service, ds, {} as never, {} as never);
   });
 
   beforeEach(async () => {

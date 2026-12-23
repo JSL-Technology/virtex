@@ -4,7 +4,7 @@ import { MetricsController } from './metrics.controller';
 describe('MetricsController', () => {
   const TOKEN = 'scraper-token-scraper-token-0001';
   const controller = (token: string | undefined) =>
-    new MetricsController({ get: () => token } as never);
+    new MetricsController({ get: () => token } as never, { load: async () => undefined } as never);
 
   beforeEach(() => {
     jest.spyOn(PrometheusController.prototype, 'index').mockResolvedValue('# metrics');

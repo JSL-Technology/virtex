@@ -31,12 +31,15 @@ Los secretos de la API (BD, Redis, `SIGNING_*`, `METRICS_TOKEN`…) se inyectan 
 
 `GET /api/v1/metrics` (formato Prometheus) exige `Authorization: Bearer $METRICS_TOKEN` (mínimo 24 caracteres). Sin el token, o con uno incorrecto, responde 404. Si `METRICS_TOKEN` no está definido, el endpoint queda deshabilitado.
 
+Con varias réplicas, el recolector consulta cada una. Las métricas de la cola fiscal y de las entregas describen el despliegue entero: las mide la réplica que hace la pasada, quedan en Redis y todas responden lo mismo. Por eso una regla toma su `max` antes de sumar. Si nadie las mide en 30 minutos, desaparecen.
+
 Métricas fiscales, publicadas por el reconciliador:
 
 - `fiscal_submissions_backlog{country,status}`: envíos no liquidados con la autoridad (PENDING, NOT_CONFIGURED, SENT, CONTINGENCY, ERROR).
 - `fiscal_submissions_oldest_pending_seconds{country}`: antigüedad del envío más viejo sin enviar. Se vigila frente al plazo de 72 h de la DGII.
 - `fiscal_authority_suspended_companies{country,environment}`: empresas cuyo intercambio con la autoridad está suspendido porque esta rechazó sus credenciales (certificado no delegado, RNC no autorizado). Nada de esa empresa se transmite hasta que se corrige y se reanuda desde Configuración fiscal o se activa otro certificado.
 - `fiscal_authority_suspensions_total{country,environment}`: suspensiones ocurridas (contador).
+- `fiscal_reconciliation_last_finished_timestamp_seconds`: cuándo terminó la última pasada. Si deja de avanzar, no se transmite nada y las demás métricas se callan en vez de subir.
 - `fiscal_submissions_review_required{country}`: comprobantes que ya no se reintentan ni se consultan solos: sin veredicto tras el presupuesto de consultas (20 consultas o 72 h), con el ambiente cambiado después de enviarse o con los reintentos agotados.
 
 El reconciliador procesa varias empresas a la vez (`FISCAL_RECONCILE_CONCURRENCY`, 4 por defecto, máximo 16). Cada empresa usa su propia conexión, así que el valor debe quedar muy por debajo del tamaño del pool de PostgreSQL. Dentro de una empresa los documentos siguen en orden, y una pasada trabaja hasta 4,5 minutos.
@@ -49,7 +52,11 @@ Los «Estándares de Comportamiento Esperado en la Integración» de la DGII (§
 - **Sondeo.** Mientras la autoridad no haya dado veredicto (aceptado o rechazado) sobre un comprobante enviado después de la última vez que no respondió, solo salen los 3 más antiguos por pasada. El estado se guarda en `fiscal_authority_reachability`. Esos 3 salen en cuanto el portal de estado de la DGII dice que el servicio está arriba; sin portal, salen a su hora de reintento. El resto espera el veredicto. Si una de esas consultas pasa 30 minutos sin veredicto, deja de retener el resto.
 - **Vaciado.** Con el primer veredicto, lo pendiente se reprograma para ya y sale del más antiguo al más reciente. Cada pasada envía como máximo `FISCAL_RECOVERY_PER_PASS` comprobantes (200 por defecto, máximo 2000). Si la autoridad vuelve a no responder, la empresa vuelve a sondeo.
 
-Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`.
+Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`, y sus pruebas, en `fiscal-alerts.test.yml` (`promtool test rules`).
+
+## Apagado de una réplica
+
+Al recibir SIGTERM, la API responde 503 en `/api/v1/health/ready`, contesta las peticiones que ya tenía, termina la tarea programada en curso y cierra. Las pasadas fiscales y los webhooks dejan el resto de su lista a otra réplica. Espera hasta `SHUTDOWN_WAIT_MS` (100 s). La plataforma debe dar más tiempo que ese antes de matarla: `docker stop -t 120`, `stopTimeout: 120` en ECS, `terminationGracePeriodSeconds: 120` en Kubernetes.
 
 ## Roles de PostgreSQL
 

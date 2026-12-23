@@ -26,7 +26,7 @@ describe('FiscalSubmissionReconciler.reconcileTenant', () => {
       }),
       poll: jest.fn(),
     };
-    const instance = new FiscalSubmissionReconciler(submissions as never, {} as never, {} as never);
+    const instance = new FiscalSubmissionReconciler(submissions as never, {} as never, {} as never, {} as never);
     return { instance, submissions, processed };
   }
 

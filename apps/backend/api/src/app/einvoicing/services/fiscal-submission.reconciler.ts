@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
+import { ClusterGauges } from '../../shared/observability/cluster-gauges';
+import { processIsEnding } from '../../shared/process/ending';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
@@ -8,14 +10,7 @@ import { externalEffectAllowed, ExternalEffect } from '../../config/external-eff
 import { DueCursor, FiscalSubmissionService, foundAuthorityUnreachable } from './fiscal-submission.service';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { OwedBacklog, RECOVERY_PROBES, RecoveryGate } from './contingency-recovery';
-import {
-  fiscalBacklog,
-  fiscalOldestPendingSeconds,
-  fiscalReviewRequired,
-  fiscalStaleOpenAttempts,
-  fiscalSuspendedCompanies,
-  UNSETTLED_STATUSES,
-} from './fiscal-metrics';
+import { UNSETTLED_STATUSES } from './fiscal-metrics';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 /** Documents read per query; a tenant with more due is read again in the same pass. */
@@ -47,6 +42,7 @@ export class FiscalSubmissionReconciler {
     private readonly submissions: FiscalSubmissionService,
     private readonly dataSource: DataSource,
     private readonly schedulerLock: SchedulerLockService,
+    private readonly gauges: ClusterGauges,
   ) {}
 
   @Cron(CronExpression.EVERY_5_MINUTES)
@@ -109,7 +105,7 @@ export class FiscalSubmissionReconciler {
     }
 
     let cursor: DueCursor | undefined;
-    while (Date.now() < deadline) {
+    while (Date.now() < deadline && !processIsEnding()) {
       const due = (await this.submissions.findDue(organizationId, BATCH, cursor, [...done])).filter((row) => !seen.has(row.id));
       if (due.length === 0) return;
       // Documents were made due behind the cursor's batch: the rest of it is read again, so they go
@@ -118,7 +114,7 @@ export class FiscalSubmissionReconciler {
       for (const row of due) {
         seen.add(row.id);
         cursor = { poll: row.status === FiscalSubmissionStatus.SENT, queuedAt: row.queuedAt, id: row.id };
-        if (Date.now() >= deadline) return;
+        if (Date.now() >= deadline || processIsEnding()) return;
         const country = row.countryCode;
         if (done.has(country)) continue;
         if (unreachable.has(country)) {
@@ -256,23 +252,22 @@ export class FiscalSubmissionReconciler {
     }
   }
 
-  private publish({ backlog, oldest, suspended, review, staleAttempts }: Tallies): void {
-    fiscalStaleOpenAttempts.reset();
-    for (const [country, n] of staleAttempts) fiscalStaleOpenAttempts.set({ country }, n);
-    fiscalSuspendedCompanies.reset();
-    for (const [key, n] of suspended) {
-      const [country, environment] = key.split('|');
-      fiscalSuspendedCompanies.set({ country, environment }, n);
-    }
-    fiscalReviewRequired.reset();
-    for (const [country, n] of review) fiscalReviewRequired.set({ country }, n);
-    fiscalBacklog.reset();
-    for (const [key, n] of backlog) {
-      const [country, status] = key.split('|');
-      fiscalBacklog.set({ country, status }, n);
-    }
-    fiscalOldestPendingSeconds.reset();
-    for (const [country, age] of oldest) fiscalOldestPendingSeconds.set({ country }, Math.round(age));
+  /** To every replica's `/metrics`, not only to this one's (`cluster-gauges.ts`). */
+  private publish({ backlog, oldest, suspended, review, staleAttempts }: Tallies): Promise<void> {
+    const byCountry = (counts: Map<string, number>) => [...counts].map(([country, value]) => ({ labels: { country }, value }));
+    const byPair = (counts: Map<string, number>, second: string) =>
+      [...counts].map(([key, value]) => {
+        const [country, other] = key.split('|');
+        return { labels: { country, [second]: other }, value };
+      });
+    return this.gauges.publish('fiscal-submissions', {
+      fiscal_submissions_backlog: byPair(backlog, 'status'),
+      fiscal_submissions_oldest_pending_seconds: byCountry(oldest).map((one) => ({ ...one, value: Math.round(one.value) })),
+      fiscal_authority_suspended_companies: byPair(suspended, 'environment'),
+      fiscal_submissions_review_required: byCountry(review),
+      fiscal_submission_attempts_stale_open: byCountry(staleAttempts),
+      fiscal_reconciliation_last_finished_timestamp_seconds: [{ labels: {}, value: Math.floor(Date.now() / 1000) }],
+    });
   }
 }
 
