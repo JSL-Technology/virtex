@@ -9,9 +9,9 @@
  *   - what it sends is still accepted: no operation, parameter or field is taken away, none becomes
  *     required, and no value, type or limit it was allowed is refused now;
  *   - what it reads is still there: no field disappears, stops being always present or changes type,
- *     and nothing that was never null becomes null.
+ *     and nothing that was never null becomes null. The same of the events its endpoints are sent.
  *
- * Adding an operation, an optional field, a field of an answer or a value of an enumeration in an
+ * Adding an operation, an event, an optional field, a field of an answer or a value of an enumeration in an
  * answer is compatible, and the contract tells integrators to expect it. What cannot be done
  * compatibly goes in `/v2`, beside this one.
  *
@@ -45,6 +45,19 @@ export function breakingChanges(before, after) {
       compareBody(where, was.requestBody, is.requestBody);
       compareAnswers(where, was.responses ?? {}, is.responses ?? {});
     }
+  }
+  // An event is the other way round: it is we who send, and they who read.
+  for (const [type, { post: was }] of Object.entries(before.webhooks ?? {})) {
+    const where = `event ${type}`;
+    const is = after.webhooks?.[type]?.post;
+    if (!is) {
+      report(where, 'is not sent any more');
+      continue;
+    }
+    for (const { name } of was.parameters ?? []) {
+      if (!(is.parameters ?? []).some((kept) => kept.name === name)) report(where, `the header ${name} is gone`);
+    }
+    compareRead(where, was.requestBody.content['application/json'].schema, is.requestBody?.content?.['application/json']?.schema, new Set());
   }
   return found;
 

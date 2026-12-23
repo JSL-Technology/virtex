@@ -1,8 +1,9 @@
 import { STATUS_CODES } from 'node:http';
 import { INestApplication, Type } from '@nestjs/common';
 import { ModulesContainer } from '@nestjs/core';
-import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
+import { DocumentBuilder, getSchemaPath, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import { API_KEY_SCHEME } from '../../common/public-api/public-api.decorators';
+import { describedIntegrationEvents, INTEGRATION_EVENTS_VERSION } from '../../contracts/integration-events/integration-events.contract';
 import { PUBLIC_API_ROUTE } from '../../security/decorators/public-api.decorator';
 import { PERMISSIONS_KEY } from '../../security/decorators/permissions.decorator';
 
@@ -31,6 +32,7 @@ export function buildPublicApiDocument(app: INestApplication): OpenAPIObject {
     include: [...new Set(controllers.map(({ module }) => module))],
     // The method's own name, unique across the public controllers: generated clients name their functions by it.
     operationIdFactory: (_controller, method) => method,
+    extraModels: [...new Set([...describedIntegrationEvents().values()].map(({ data }) => data))],
   });
 
   const scopes = new Map<string, string[]>();
@@ -49,17 +51,63 @@ export function buildPublicApiDocument(app: INestApplication): OpenAPIObject {
     }
   }
 
-  const used = schemasUsed(paths, document.components?.schemas ?? {});
+  const { webhooks, messages } = publicWebhooks();
+  const used = schemasUsed([paths, webhooks], { ...document.components?.schemas, ...messages });
   // What is sent is taken as described and nothing more: a field we do not know is refused, not ignored.
   const sent = schemasUsed(Object.values(paths).flatMap((item) => (Object.values(item) as Json[]).map((operation) => operation['requestBody'])), used);
   for (const schema of Object.values(sent) as Json[]) schema['additionalProperties'] = false;
   return toOpenApi31({
     ...document,
     paths,
+    webhooks,
     servers: [],
     components: { securitySchemes: document.components?.securitySchemes, schemas: used },
   }) as unknown as OpenAPIObject;
 }
+
+/**
+ * What a company's endpoints are sent, as the contract's `webhooks`: one operation per event, that
+ * the integrator implements. Written from the classes marked `@DescribesIntegrationEvent`.
+ */
+function publicWebhooks(): { webhooks: Json; messages: Json } {
+  const webhooks: Json = {};
+  const messages: Json = {};
+  for (const [type, { data, summary }] of [...describedIntegrationEvents()].sort(([a], [b]) => a.localeCompare(b))) {
+    const name = type.replace(/(?:^|[._])([a-z])/g, (_match, letter: string) => letter.toUpperCase());
+    messages[`${name}Event`] = {
+      type: 'object',
+      required: ['id', 'type', 'apiVersion', 'timestamp', 'organizationId', 'data'],
+      properties: {
+        id: { type: 'string', format: 'uuid', description: 'The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice.' },
+        type: { type: 'string', enum: [type] },
+        apiVersion: { type: 'string', enum: [INTEGRATION_EVENTS_VERSION] },
+        timestamp: { type: 'string', format: 'date-time', description: 'When it happened. Events may arrive out of order: this says which is newer.' },
+        organizationId: { type: 'string', format: 'uuid', description: 'The company it happened in.' },
+        data: { $ref: getSchemaPath(data) },
+      },
+    };
+    webhooks[type] = {
+      post: {
+        operationId: `on${name}`,
+        summary,
+        parameters: SIGNATURE_HEADERS.map(([header, description, schema]) => ({ name: header, in: 'header', required: true, description, schema })),
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: `#/components/schemas/${name}Event` } } } },
+        responses: {
+          '2XX': { description: 'Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards.' },
+          '410': { description: 'Send nothing more here: the endpoint is stopped until someone resumes it in Virtex.' },
+          default: { description: 'Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour.' },
+        },
+      },
+    };
+  }
+  return { webhooks, messages };
+}
+
+const SIGNATURE_HEADERS = [
+  ['webhook-id', 'The event’s identifier.', { type: 'string', format: 'uuid' }],
+  ['webhook-timestamp', 'When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.', { type: 'string' }],
+  ['webhook-signature', '`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.', { type: 'string' }],
+] as const;
 
 /** Every controller of the public API, with the module that declares it. */
 export function publicControllers(app: INestApplication): Array<{ controller: Type<unknown>; module: Type<unknown> }> {
@@ -122,4 +170,6 @@ const DESCRIPTION = `Create and read customers, products and invoices of a Virte
 
 **Limits.** \`X-RateLimit-Limit\`, \`X-RateLimit-Remaining\` and \`X-RateLimit-Reset\` come with every answer; a 429 says in \`Retry-After\` how many seconds to wait.
 
-**Compatibility.** Within this version fields, operations and values of an enumeration may be added, and never removed or changed: ignore what you do not know.`;
+**Webhooks.** An endpoint added in Settings › Integrations is sent a \`POST\` for each event it asked for, listed in \`webhooks\`. Verify it before reading it: \`webhook-signature\` is the base64 HMAC-SHA256 of \`{webhook-id}.{webhook-timestamp}.{body, byte for byte}\` with the endpoint’s secret (what follows \`whsec_\`, decoded from base64). It is [Standard Webhooks](https://www.standardwebhooks.com), whose libraries do it as they are. An event is sent at least once and in no fixed order.
+
+**Compatibility.** Within this version fields, operations, events and values of an enumeration may be added, and never removed or changed: ignore what you do not know.`;

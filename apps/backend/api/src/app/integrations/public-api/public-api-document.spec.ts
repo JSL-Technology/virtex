@@ -5,6 +5,7 @@ import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify
 import { OpenAPIObject } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import Ajv2020 from 'ajv/dist/2020';
+import { INTEGRATION_EVENT_TYPES, WEBHOOK_TEST_EVENT } from '../../contracts/integration-events/integration-events.contract';
 import { PUBLIC_API_SCOPES } from '../../shared/permissions/public-api-scopes';
 import { PUBLIC_API_ROUTE } from '../../security/decorators/public-api.decorator';
 import { buildPublicApiDocument, handlersOf } from './public-api-document';
@@ -20,11 +21,11 @@ interface Operation {
   responses: Record<string, { content?: Record<string, { schema: unknown }> }>;
 }
 
-function controllersUnder(dir: string): string[] {
+function sourcesUnder(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
     const full = join(dir, entry);
-    if (statSync(full).isDirectory()) return controllersUnder(full);
-    return entry.endsWith('.controller.ts') ? [full] : [];
+    if (statSync(full).isDirectory()) return sourcesUnder(full);
+    return entry.endsWith('.ts') && !entry.endsWith('.spec.ts') ? [full] : [];
   });
 }
 
@@ -38,13 +39,17 @@ const classesOf = (file: string) => (Object.values(require(file)) as Array<Type<
  * here, and one that would break an integration fails in `verify:public-api-compat`.
  */
 describe('the contract of the public API', () => {
-  const files = controllersUnder(APP_DIR);
+  const files = sourcesUnder(APP_DIR).filter((file) => file.endsWith('.controller.ts'));
   const publicFiles = files.filter((file) => file.endsWith('.public.controller.ts'));
+  const describing = sourcesUnder(APP_DIR).filter((file) => /@DescribesIntegrationEvent\(/.test(readFileSync(file, 'utf8')));
   let app: NestFastifyApplication;
   let document: OpenAPIObject;
   let operations: Array<[string, string, Operation]>;
 
   beforeAll(async () => {
+    // The running application loads these with the services that send them.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    describing.forEach((file) => require(file));
     const module = await Test.createTestingModule({ controllers: publicFiles.flatMap(classesOf) })
       .useMocker(() => ({}))
       .compile();
@@ -100,6 +105,16 @@ describe('the contract of the public API', () => {
       if (verb === 'post') {
         expect({ where, key: operation.parameters?.find(({ name }) => name === 'Idempotency-Key')?.required }).toEqual({ where, key: true });
       }
+    }
+  });
+
+  it('describes every event an endpoint may ask for, the test included, and no other', () => {
+    const webhooks = document.webhooks as Record<string, { post: Operation & { requestBody: { content: Record<string, { schema: { $ref: string } }> } } }>;
+    expect(Object.keys(webhooks).sort()).toEqual([...INTEGRATION_EVENT_TYPES, WEBHOOK_TEST_EVENT].sort());
+    for (const [type, { post }] of Object.entries(webhooks)) {
+      const message = document.components?.schemas?.[post.requestBody.content['application/json'].schema.$ref.split('/').pop() as string] as { properties: Record<string, { enum?: string[] }> };
+      expect(message.properties['type'].enum).toEqual([type]);
+      expect({ type, summary: !!post.summary }).toEqual({ type, summary: true });
     }
   });
 

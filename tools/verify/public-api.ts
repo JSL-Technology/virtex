@@ -24,7 +24,10 @@ import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoi
 import { PublicApiContract } from '../../apps/backend/api/src/app/integrations/public-api/openapi.controller';
 import { OrganizationsService } from '../../apps/backend/api/src/app/organizations/organizations.service';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { WebhookDispatcher } from '../../apps/backend/api/src/app/integrations/webhooks/webhook-dispatcher.service';
+import { WebhookTransport } from '../../apps/backend/api/src/app/integrations/webhooks/webhook-transport';
 import { makeTestCertificate } from './support/test-certificate';
+import { ReceivedMessage, WebhookReceiver } from './support/webhook-receiver';
 import { QA_OWNER_PASSWORD, bootApplication, qaCompanySession } from './support/qa-company-session';
 
 const failures: string[] = [];
@@ -39,6 +42,7 @@ interface Operation {
 }
 interface Contract {
   paths: Record<string, Record<string, Operation>>;
+  webhooks: Record<string, unknown>;
   components: Json;
 }
 interface Answer<T> {
@@ -90,8 +94,19 @@ function brokenPromise(method: string, url: string, status: number, mediaType: s
   return validate(body) ? null : ajv.errorsText(validate.errors);
 }
 
+/** What is wrong with a message by the contract; null when it is as described. */
+function brokenMessage(message: ReceivedMessage): string | null {
+  if (!contract.webhooks[message.type]) return `the contract has no event ${message.type}`;
+  const pointer = ['webhooks', message.type, 'post', 'requestBody', 'content', 'application~1json', 'schema'].map(encodeURIComponent).join('/');
+  const validate = validators.get(pointer) ?? ajv.compile({ $ref: `contract#/${pointer}` });
+  validators.set(pointer, validate);
+  return validate(message) ? null : ajv.errorsText(validate.errors);
+}
+
 async function main(): Promise<void> {
-  const app = await bootApplication();
+  const receiver = new WebhookReceiver();
+  await receiver.listen();
+  const app = await bootApplication([{ provide: WebhookTransport, useValue: receiver.transport }]);
   app.get(PublicApiContract, { strict: false }).serve(app);
   const ds = app.get(DataSource);
   const server = app.getHttpAdapter().getInstance();
@@ -152,6 +167,34 @@ async function main(): Promise<void> {
   const elsewhere = await call<Problem>(key, 'GET', '/me', { headers: { 'x-virtex-organization': randomUUID() } });
   check('la clave no puede nombrar otra empresa', elsewhere.status === 403, String(elsewhere.status));
 
+  // ── A webhook, before anything happens ───────────────────────────────────────
+  const eventTypes = Object.keys(contract.webhooks).filter((type) => type !== 'webhook.test');
+  const endpointRequest = { name: 'Tienda en línea', url: 'https://1.1.1.1/avisos?canal=virtex', events: eventTypes };
+  const proveIdentity = (scope = 'manage_integrations') => company.call('POST', '/api/v1/auth/step-up', { scope, password: QA_OWNER_PASSWORD });
+  const asOnce = () => ({ 'idempotency-key': randomUUID() });
+  await proveIdentity();
+  const inward = await company.call('POST', '/api/v1/integrations/webhooks', { ...endpointRequest, url: 'https://[::ffff:169.254.169.254]/latest/meta-data' });
+  check('un webhook no puede apuntar a la red interna, se escriba como se escriba', inward.statusCode === 400 && inward.json<{ messageKey: string }>().messageKey === 'integrations.webhook_url.private_address', `${inward.statusCode} ${inward.body.slice(0, 200)}`);
+  await proveIdentity();
+  const added = await company.call('POST', '/api/v1/integrations/webhooks', endpointRequest);
+  check('se crea un webhook, y su secreto se entrega una vez', added.statusCode === 201 && added.headers['cache-control'] === 'no-store', `${added.statusCode} ${added.body.slice(0, 300)}`);
+  const { endpoint, secret } = added.json<{ endpoint: { id: string }; secret: string }>();
+  receiver.secrets = [secret];
+  const webhook = `/api/v1/integrations/webhooks/${endpoint.id}`;
+  /** Everything that is due, sent now instead of within five seconds. */
+  const deliver = async () => {
+    // The application's own scheduler may have taken some a moment ago: wait until none is on its way.
+    for (let round = 0; round < 40; round++) {
+      await app.get(WebhookDispatcher, { strict: false }).run(organizationId);
+      const [{ due }] = await company.query<{ due: number }>(`SELECT count(*)::int AS due FROM webhook_deliveries WHERE organization_id = $1 AND status = 'PENDING' AND log = '[]'`, [organizationId]);
+      if (due === 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  };
+  const tried = await company.call('POST', `${webhook}/test`, {});
+  await deliver();
+  check('una prueba llega firmada al servidor del integrador', tried.statusCode === 202 && receiver.of('webhook.test').length === 1 && receiver.refused.length === 0, `${tried.statusCode} ${receiver.refused.join()}`);
+
   // ── Customers ────────────────────────────────────────────────────────────────
   const create = (path: string, body: unknown, idempotencyKey = randomUUID()) => call<Json>(key, 'POST', path, { body, headers: { 'idempotency-key': idempotencyKey } });
   const once = randomUUID();
@@ -175,6 +218,18 @@ async function main(): Promise<void> {
 
   const renamed = await call(key, 'PATCH', `/customers/${customer.body['id']}`, { body: { phone: '809-555-0100' } });
   check('se corrige un dato sin tocar los demás', renamed.status === 200 && renamed.body['phone'] === '809-555-0100' && renamed.body['email'] === buyer.email);
+
+  const limited = await company.call('PATCH', `/api/v1/customers/${customer.body['id']}`, { automaticReminders: false });
+  const passing = await create('/customers', { name: 'De paso', country: 'DO' });
+  const removed = await company.call('DELETE', `/api/v1/customers/${passing.body['id']}`);
+  await deliver();
+  const about = (type: string, id: unknown) => receiver.of(type).filter(({ data }) => data['id'] === id);
+  check(
+    'el integrador se entera del cliente creado, corregido y borrado, con lo mismo que lee en la API',
+    about('customer.created', customer.body['id']).length === 1 && about('customer.updated', customer.body['id'])[0]?.data['phone'] === '809-555-0100' && about('customer.deleted', passing.body['id']).length === 1,
+    `${limited.statusCode} ${removed.statusCode} ${JSON.stringify(receiver.received.map(({ type }) => type))}`,
+  );
+  check('y no de lo que solo importa a la empresa, como si le recuerda sus pagos', limited.statusCode === 200 && about('customer.updated', customer.body['id']).length === 1);
 
   for (let n = 0; n < 5; n++) await create('/customers', { name: `Cliente ${n}`, country: 'DO' });
   // The same instant to the microsecond, which is what a page boundary has to survive.
@@ -204,6 +259,7 @@ async function main(): Promise<void> {
   await runAsTenantJob(ds, organizationId, async () => {
     const ranges = app.get(FiscalRegimeSettingsService, { strict: false });
     await ranges.registerRange(organizationId, { documentType: 'E32', startsAt: 1, endsAt: 100, validUntil: `${new Date().getFullYear() + 1}-12-31` });
+    await ranges.registerRange(organizationId, { documentType: 'E34', startsAt: 1, endsAt: 100, validUntil: `${new Date().getFullYear() + 1}-12-31` });
     const certificate = makeTestCertificate('SONDA API PUBLICA', 30, taxId);
     await app.get(SigningCertificateService, { strict: false }).upload(organizationId, { pfx: certificate.pfx, password: certificate.password, alias: 'Sonda' });
   });
@@ -233,6 +289,74 @@ async function main(): Promise<void> {
   const priceless = await create('/invoices', { ...order, lines: [{ description: 'Sin precio', quantity: 1 }] });
   check('una línea sin artículo ni precio se rechaza con su motivo', [400, 422].includes(priceless.status), `${priceless.status} ${JSON.stringify(priceless.body)}`);
 
+  // ── What the integrator is told of them ───────────────────────────────────────
+  // Its preview issues it for real and undoes it, so it writes the event too, and undoes that as well.
+  const undecided = await create('/invoices', { ...order, externalReference: 'PEDIDO-1044' });
+  const preview = await company.call('POST', `/api/v1/invoices/${undecided.body['id']}/issue/preview`, { fiscalDocumentType: 'E32' });
+  await deliver();
+  const told = about('invoice.issued', draft.body.id);
+  check('la factura emitida llega una sola vez, con su e-NCF y la referencia del otro sistema', told.length === 1 && told[0].data['fiscalNumber'] === 'E320000000001' && told[0].data['externalReference'] === 'PEDIDO-1042', JSON.stringify(told));
+  check('el borrador y la vista previa no avisan de nada', preview.json<{ canExecute: boolean }>().canExecute && receiver.of('invoice.issued').length === 2, `${preview.body.slice(0, 300)} ${receiver.of('invoice.issued').length}`);
+
+  // The authority answers. No path of the product may change a standing in silence, so the change
+  // is made where every path ends.
+  await company.query(`UPDATE fiscal_submissions SET status = 'SENT', tracking_id = 'TRK-1' WHERE invoice_id = $1`, [draft.body.id]);
+  await company.query(`UPDATE fiscal_submissions SET status = 'ACCEPTED', messages = '["Aceptado"]' WHERE invoice_id = $1`, [draft.body.id]);
+  await deliver();
+  const standings = receiver.of('invoice.fiscal_status_changed').filter(({ data }) => data['invoiceId'] === draft.body.id);
+  const accepted = standings.find(({ data }) => data['status'] === 'ACCEPTED');
+  check(
+    'cada cambio ante la autoridad llega con el estado que publica la API y el anterior',
+    accepted?.data['previousStatus'] === 'SENT' && accepted.data['trackingId'] === 'TRK-1' && accepted.data['fiscalNumber'] === 'E320000000001' && JSON.stringify(accepted.data['authorityMessages']) === '["Aceptado"]',
+    JSON.stringify(standings),
+  );
+
+  const [{ id: bankLedgerId }] = await company.query<{ id: string }>(`SELECT id FROM accounts WHERE organization_id = $1 AND system_role = 'BANK' AND "isPostable" ORDER BY code LIMIT 1`, [organizationId]);
+  await proveIdentity('manage_bank_accounts');
+  const bank = await company.call('POST', '/api/v1/treasury/bank-accounts', { name: 'Banco de la sonda', currencyCode: 'DOP', glAccountId: bankLedgerId });
+  const receipt = await company.call('POST', '/api/v1/customer-payments', {
+    customerId: customer.body['id'], paymentDate: today, bankAccountId: bank.json<{ id: string }>().id, amountReceived: 1000, reference: 'TRF-77', lines: [{ invoiceId: draft.body.id, amount: 1000 }],
+  }, asOnce());
+  const paymentId = receipt.json<{ id: string }>().id;
+  const bounced = await company.call('POST', `/api/v1/customer-payments/${paymentId}/void`, { reason: 'Transferencia devuelta' }, asOnce());
+  await deliver();
+  const [payment, reversal] = [about('customer_payment.received', paymentId)[0]?.data, about('customer_payment.voided', paymentId)[0]?.data];
+  check(
+    'el cobro llega con lo que saldó de cada factura, y su anulación también',
+    payment?.['amount'] === 1000 && payment['reference'] === 'TRF-77' && JSON.stringify(payment['applications']) === JSON.stringify([{ amount: 1000, discount: 0, invoiceId: draft.body.id, taxWithheld: 0, incomeTaxWithheld: 0 }]) && reversal?.['status'] === 'VOID',
+    `${bank.statusCode} ${receipt.statusCode} ${bounced.statusCode} ${JSON.stringify(payment)} ${receipt.body.slice(0, 200)}`,
+  );
+
+  const credited = await company.call('POST', `/api/v1/invoices/${draft.body.id}/credit-note`, { reason: 'Devolución' }, asOnce());
+  await deliver();
+  const note = receiver.of('invoice.issued').find(({ data }) => data['type'] === 'CREDIT_NOTE');
+  check('una nota de crédito total avisa de la nota y de la factura que deja sin efecto', note?.data['originalInvoiceId'] === draft.body.id && about('invoice.voided', draft.body.id).length === 1, `${credited.statusCode} ${credited.body.slice(0, 300)}`);
+
+  // ── A server that fails, a secret that changes ───────────────────────────────
+  receiver.answerWith = 500;
+  await create('/customers', { name: 'Durante la avería', country: 'DO' });
+  await deliver();
+  type Delivery = { id: string; status: string; nextAttemptAt: string | null; lastAttempt: { httpStatus: number } | null };
+  const [stuck] = (await company.call('GET', `${webhook}/deliveries?status=PENDING`)).json<Page<Delivery>>().data;
+  check('si el servidor falla, el registro lo dice y cuándo se vuelve a intentar', stuck?.lastAttempt?.httpStatus === 500 && !!stuck.nextAttemptAt, JSON.stringify(stuck));
+  receiver.answerWith = 200;
+  await proveIdentity();
+  const rotated = await company.call('POST', `${webhook}/rotate-secret`, { overlapHours: 24 });
+  const resent = await company.call('POST', `${webhook}/deliveries/${stuck?.id}/resend`, {});
+  await app.get(WebhookDispatcher, { strict: false }).run(organizationId);
+  await deliver();
+  check('se reenvía a mano, y el secreto cambia sin que el integrador rechace nada', resent.statusCode === 202 && receiver.of('customer.created').some(({ data }) => data['name'] === 'Durante la avería') && receiver.refused.length === 0, `${resent.statusCode} ${receiver.refused.join()}`);
+  receiver.secrets = [rotated.json<{ secret: string }>().secret];
+  await company.call('POST', `${webhook}/test`, {});
+  await deliver();
+  check('y con solo el secreto nuevo también verifica', receiver.of('webhook.test').length === 2 && receiver.refused.length === 0, receiver.refused.join());
+
+  const broken = receiver.received.map((message) => ({ type: message.type, problem: brokenMessage(message) })).filter(({ problem }) => problem);
+  const kinds = new Set(receiver.received.map(({ type }) => type));
+  check('cada tipo de evento del contrato llegó, y ninguno se aparta de él', broken.length === 0 && Object.keys(contract.webhooks).every((type) => kinds.has(type)), JSON.stringify({ broken: broken.slice(0, 3), missing: Object.keys(contract.webhooks).filter((type) => !kinds.has(type)) }));
+  const ids = receiver.received.map(({ id }) => id);
+  check('ninguno se repitió', new Set(ids).size === ids.length, `${ids.length} mensajes, ${new Set(ids).size} distintos`);
+
   const [trail] = await company.query<{ api_key_id: string; user_id: string }>(
     `SELECT api_key_id, user_id FROM audit_logs WHERE organization_id = $1 AND entity = 'invoices' AND entity_id = $2 ORDER BY created_at LIMIT 1`,
     [organizationId, direct.body.id],
@@ -258,6 +382,7 @@ async function main(): Promise<void> {
   check('pasado el límite responde 429 y dice cuánto esperar', stopped?.status === 429 && Number(stopped.headers['retry-after']) > 0, JSON.stringify(stopped?.headers));
   check('y el de una clave no frena a las demás', (await call(key, 'GET', '/me')).status === 200);
 
+  await receiver.close();
   await ds.destroy().catch(() => undefined);
   await app.close().catch(() => undefined);
   if (failures.length > 0) {

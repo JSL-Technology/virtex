@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
 import { matchLanguage } from '@virtex/shared/types';
-import { API_KEY_EXPIRING, ApiKeyExpiringEvent } from '../../contracts/business-events/integration-health.events';
+import { API_KEY_EXPIRING, ApiKeyExpiringEvent, WEBHOOK_DISABLED, WEBHOOK_FAILING, WebhookTroubleEvent } from '../../contracts/business-events/integration-health.events';
 import { PERMISSIONS } from '../../shared/permissions';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { NotificationsService } from '../notifications.service';
@@ -29,6 +29,24 @@ export class IntegrationNotificationsListener {
       titleKey: 'notifications.api_key_expiring.title',
       bodyKey: 'notifications.api_key_expiring.body',
       params: { name: event.name, hint: event.hint, date: event.expiresAt },
+    });
+  }
+
+  @OnEvent(WEBHOOK_FAILING, { async: true })
+  onWebhookFailing(event: WebhookTroubleEvent): Promise<void> {
+    return this.tell(event.organizationId, {
+      titleKey: 'notifications.webhook_failing.title',
+      bodyKey: 'notifications.webhook_failing.body',
+      params: { name: event.name, date: event.since },
+    });
+  }
+
+  @OnEvent(WEBHOOK_DISABLED, { async: true })
+  onWebhookDisabled(event: WebhookTroubleEvent): Promise<void> {
+    return this.tell(event.organizationId, {
+      titleKey: 'notifications.webhook_disabled.title',
+      bodyKey: 'notifications.webhook_disabled.body',
+      params: { name: event.name, date: event.since },
     });
   }
 

@@ -8,6 +8,7 @@ import {
   CustomerPaymentStatus,
 } from './entities/customer-payment.entity';
 import { CustomerPaymentLine } from './entities/customer-payment-line.entity';
+import { publishPaymentEvent } from './public-api/customer-payment-events';
 import {
   CreateCustomerPaymentDto,
   VoidCustomerPaymentDto,
@@ -549,6 +550,7 @@ export class CustomerPaymentsService {
 
       payment.journalEntryId = entry.id;
       const saved = await manager.save(payment);
+      await publishPaymentEvent(manager, 'customer_payment.received', saved);
 
       this.logger.log(
         `Cobro ${saved.receiptNumber} contabilizado en ${entry.entryNumber}.`,
@@ -660,6 +662,7 @@ export class CustomerPaymentsService {
       payment.voidReason = dto.reason;
       payment.voidedAt = new Date();
       const saved = await manager.save(payment);
+      await publishPaymentEvent(manager, 'customer_payment.voided', saved);
 
       this.logger.log(`Cobro ${payment.receiptNumber} anulado: ${dto.reason}`);
       return saved;

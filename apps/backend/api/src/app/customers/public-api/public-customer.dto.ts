@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from 
 import { IsEmail, IsIn, IsInt, IsISO31661Alpha2, IsNotEmpty, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
+import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
 import { Customer, CustomerStatus } from '../entities/customer.entity';
 
 const text = (max: number) => ({ maxLength: max });
@@ -11,6 +12,8 @@ const nullableText = { type: String, nullable: true } as const;
  * A customer, as other programs see it. Its own shape, not the entity's: a column added or renamed
  * inside must not change what integrations read.
  */
+@DescribesIntegrationEvent('customer.created', 'A customer was created.')
+@DescribesIntegrationEvent('customer.updated', 'Something of what is shown here changed. It carries the customer as it is now.')
 export class PublicCustomer {
   @ApiProperty({ format: 'uuid' })
   id: string;
@@ -65,6 +68,12 @@ export class PublicCustomer {
 
   @ApiProperty({ type: String, format: 'date-time' })
   updatedAt: string;
+}
+
+@DescribesIntegrationEvent('customer.deleted', 'A customer without documents was deleted. One that has them is never deleted: it becomes `INACTIVE`.')
+export class DeletedPublicCustomer {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
 }
 
 export class PublicCustomerPage extends CursorPage {

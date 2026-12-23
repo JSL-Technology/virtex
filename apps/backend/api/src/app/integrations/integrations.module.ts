@@ -8,6 +8,14 @@ import { ApiKeysController } from './api-keys/api-keys.controller';
 import { ApiKeysService } from './api-keys/api-keys.service';
 import { MePublicController } from './public-api/me.public.controller';
 import { OpenApiController, PublicApiContract } from './public-api/openapi.controller';
+import { IntegrationEvent } from './webhooks/integration-event.entity';
+import { WebhookDeliveriesService } from './webhooks/webhook-deliveries.service';
+import { WebhookDelivery } from './webhooks/webhook-delivery.entity';
+import { WebhookDispatcher } from './webhooks/webhook-dispatcher.service';
+import { WebhookEndpoint } from './webhooks/webhook-endpoint.entity';
+import { WebhookEndpointsService } from './webhooks/webhook-endpoints.service';
+import { WebhookTransport } from './webhooks/webhook-transport';
+import { WebhooksController } from './webhooks/webhooks.controller';
 
 /**
  * How programs outside the product work with a company's data (ADR-0017): the keys they come in
@@ -19,12 +27,21 @@ import { OpenApiController, PublicApiContract } from './public-api/openapi.contr
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ApiKey]),
+    TypeOrmModule.forFeature([ApiKey, WebhookEndpoint, IntegrationEvent, WebhookDelivery]),
     // Who a key acts as, resolved the way a session is.
     AuthModule,
   ],
-  controllers: [ApiKeysController, MePublicController, OpenApiController],
-  providers: [ApiKeysService, { provide: ApiKeyAuthenticator, useExisting: ApiKeysService }, ApiKeyExpiryNotifier, PublicApiContract],
+  controllers: [ApiKeysController, WebhooksController, MePublicController, OpenApiController],
+  providers: [
+    ApiKeysService,
+    { provide: ApiKeyAuthenticator, useExisting: ApiKeysService },
+    ApiKeyExpiryNotifier,
+    PublicApiContract,
+    WebhookEndpointsService,
+    WebhookDeliveriesService,
+    WebhookDispatcher,
+    WebhookTransport,
+  ],
   exports: [ApiKeyAuthenticator],
 })
 export class IntegrationsModule {}

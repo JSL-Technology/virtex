@@ -14,6 +14,8 @@ import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
+import { publishIntegrationEvent } from '../shared/integration-events/publish-integration-event';
+import { toPublicCustomer } from './public-api/public-customer.dto';
 import { CursorQueryDto, cursorPage } from '../common/public-api/cursor-page';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
@@ -161,7 +163,9 @@ export class CustomersService {
         ...identity,
         organizationId,
       });
-      return manager.save(customer);
+      const saved = await manager.save(customer);
+      await publishIntegrationEvent(manager, organizationId, 'customer.created', () => toPublicCustomer(saved));
+      return saved;
     });
     // After the commit: a listener reacting to it must find the row.
     this.events?.emit(BUSINESS_EVENTS.CUSTOMER_CREATED, {
@@ -268,6 +272,7 @@ export class CustomersService {
       updateCustomerDto.identityDocumentCountry !== undefined;
 
     await this.assertTaxRegime(updateCustomerDto.taxRegime, organizationId);
+    const shownBefore = shownOf(customer);
     const updatedCustomer = this.customerRepository.merge(customer, updateCustomerDto);
     if (identityTouched) {
       Object.assign(
@@ -284,7 +289,14 @@ export class CustomersService {
         ),
       );
     }
-    return this.customerRepository.save(updatedCustomer);
+    return this.dataSource.transaction(async (manager) => {
+      const saved = await manager.save(updatedCustomer);
+      // Which prices they buy at, or whether they are reminded, is the company's own business.
+      if (shownOf(saved) !== shownBefore) {
+        await publishIntegrationEvent(manager, organizationId, 'customer.updated', () => toPublicCustomer(saved));
+      }
+      return saved;
+    });
   }
 
   /**
@@ -324,9 +336,16 @@ export class CustomersService {
       // refuses as well (ON DELETE RESTRICT); this check is what tells the reader why.
       await assertNoDependents(manager, customer.id, CUSTOMER_DEPENDENTS, 'customers.delete_blocked');
       await manager.remove(Customer, customer);
+      await publishIntegrationEvent(manager, organizationId, 'customer.deleted', () => ({ id }));
     });
   }
 }
+
+/** What other programs see of a customer, to tell whether an edit changed any of it. */
+function shownOf(customer: Customer): string {
+  return JSON.stringify({ ...toPublicCustomer(customer), updatedAt: null });
+}
+
 /** Who may change which price list a customer buys at. */
 export interface PriceListAccess {
   mayAssignPriceList: boolean;

@@ -28,6 +28,7 @@ test('what adds without taking away is compatible', () => {
       CreatePublicInvoice.properties.externalReference.maxLength = 128;
       CreatePublicInvoice.required = CreatePublicInvoice.required.filter((name) => name !== 'dueDate');
       PublicProduct.properties.sku.type = 'string';
+      document.webhooks['invoice.paid'] = { post: document.webhooks['invoice.issued'].post };
       document.paths['/api/v1/public/customers'].get.parameters.push({ name: 'city', in: 'query', required: false, schema: { type: 'string' } });
     }),
     [],
@@ -52,6 +53,9 @@ const BREAKS = {
   'a field of an answer that may be null': [(d) => (schemas(d).PublicInvoice.properties.total.type = ['number', 'null']), /total: may be null now/],
   'an object of an answer that may be null': [(d) => (schemas(d).PublicInvoice.properties.customer = { anyOf: [{ $ref: '#/components/schemas/PublicInvoiceCustomer' }, { type: 'null' }] }), /customer: may be null now/],
   'a change inside an object that may be null': [(d) => delete schemas(d).PublicFiscalStanding.properties.trackingId, /fiscal: the field trackingId is gone/],
+  'an event that is not sent any more': [(d) => delete d.webhooks['invoice.issued'], /event invoice\.issued: is not sent any more/],
+  'a field of an event taken away': [(d) => delete schemas(d).PublicCustomerPayment.properties.amount, /event customer_payment\.(received|voided)\.data: the field amount is gone/],
+  'an event without its signature': [(d) => d.webhooks['customer.created'].post.parameters.pop(), /the header webhook-signature is gone/],
   'a number of an answer that becomes text': [(d) => (schemas(d).PublicProduct.properties.price.type = 'string'), /(data\[\]|200)\.price: may be string now/],
 };
 

@@ -2,12 +2,14 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull, MoreThan } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { ChangeAuditPort } from '../../contracts/audit/access-audit.contract';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
+import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { ApiKeyAuthenticator } from '../../security/ports/api-key-authenticator.port';
 import { AuthenticatedUser } from '../../security/principal';
 import { PrincipalResolverPort } from '../../shared/tenancy/ports/active-tenant.ports';
 import { loadMemberAccess } from '../../roles/contracts/member-access.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { assertMayGrant } from '../granting';
+import { namesOf } from '../people';
 import { ApiKey } from './api-key.entity';
 import { mintApiKey, readApiKey } from './api-key-token';
 import { CreateApiKeyDto } from './api-keys.dto';
@@ -62,7 +64,7 @@ export class ApiKeysService extends ApiKeyAuthenticator {
   }
 
   async create(dto: CreateApiKeyDto, actor: AuthenticatedUser, ipAddress?: string): Promise<IssuedApiKey> {
-    this.assertMayGrant(actor, dto.scopes);
+    assertMayGrant(actor, dto.scopes);
     return this.dataSource.transaction((manager) =>
       this.issue(manager, actor, ipAddress, {
         name: dto.name,
@@ -81,7 +83,7 @@ export class ApiKeysService extends ApiKeyAuthenticator {
   async rotate(id: string, overlapHours: number, actor: AuthenticatedUser, ipAddress?: string): Promise<IssuedApiKey> {
     return this.dataSource.transaction(async (manager) => {
       const current = await this.lockActive(manager, id, actor.organizationId);
-      this.assertMayGrant(actor, current.scopes);
+      assertMayGrant(actor, current.scopes);
       const now = Date.now();
       const lifetime = current.expiresAt.getTime() - current.createdAt.getTime();
       const cutOff = new Date(Math.min(current.expiresAt.getTime(), now + overlapHours * HOUR_MS));
@@ -177,13 +179,6 @@ export class ApiKeysService extends ApiKeyAuthenticator {
     return { key: (await this.viewsOf(manager, [saved]))[0], token: minted.token };
   }
 
-  /** Nobody hands a program an access they do not have, nor one that would outlive them being someone else. */
-  private assertMayGrant(actor: AuthenticatedUser, scopes: readonly string[]): void {
-    if (actor.isImpersonating) throw new ForbiddenError('integrations.not_while_impersonating');
-    const missing = scopes.find((scope) => !hasPermission(actor.permissions, [scope]));
-    if (missing) throw new ForbiddenError('integrations.scope_not_held', { scope: missing });
-  }
-
   private async lockActive(manager: EntityManager, id: string, organizationId: string): Promise<ApiKey> {
     const key = await manager.findOne(ApiKey, { where: { id, organizationId }, lock: { mode: 'pessimistic_write' } });
     if (!key) throw new NotFoundError('integrations.api_key_not_found');
@@ -242,13 +237,4 @@ function summaryOf(key: ApiKey): object {
     revokedAt: key.revokedAt?.toISOString() ?? null,
     rotatedFromId: key.rotatedFromId ?? null,
   };
-}
-
-async function namesOf(manager: EntityManager, ids: string[]): Promise<Map<string, string>> {
-  if (!ids.length) return new Map();
-  const rows: Array<{ id: string; name: string }> = await manager.query(
-    `SELECT "id", btrim(concat_ws(' ', "firstName", "lastName")) AS name FROM "users" WHERE "id" = ANY($1::uuid[])`,
-    [[...new Set(ids)]],
-  );
-  return new Map(rows.map((row) => [row.id, row.name]));
 }

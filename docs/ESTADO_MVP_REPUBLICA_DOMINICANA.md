@@ -142,7 +142,7 @@ son borradores: traen las cifras casilla por casilla para completarlos en la Ofi
 | Nómina: AFP, SFS, SRL, INFOTEP e ISR | Hecho | `payroll/services/payroll-calculation.service.ts` | `payroll/services/payroll-calculation.service.spec.ts`, `markets/do/payroll/engine.spec.ts`, `payroll/services/dominican-statutory-data.spec.ts` | — |
 | Aislamiento entre empresas en la base de datos | Hecho | `shared/tenancy/tenant-table-classification.ts` | `tools/verify/rls-isolation.ts`, `tools/verify/rls-runtime.ts` | — |
 | Cobro con tarjeta en caja por Azul o CardNet | Falta | — | — | Stripe solo cobra la suscripción al producto |
-| Claves de API y webhooks para integradores | Falta | — | — | R-16 |
+| API pública, claves de API y webhooks firmados para integradores | Parcial | `integrations/public-api/public-api-document.ts`, `integrations/api-keys/api-keys.service.ts`, `integrations/webhooks/webhook-dispatcher.service.ts` | `tools/verify/public-api.ts`, `integrations/webhooks/webhooks.integration.spec.ts` | Sin pantalla: claves y webhooks se administran por la API. Clientes, productos y facturas |
 
 <!-- capacidades:fin -->
 

@@ -14,7 +14,7 @@ gobernado. Ninguna extensión accede libremente a la base de datos.
 | API pública | `/api/v1/public`: clientes, productos y facturas, en controladores aparte (`*.public.controller.ts`). Contrato OpenAPI 3.1 en [`docs/api/public-api-v1.openapi.json`](../api/public-api-v1.openapi.json), publicado por la propia API en `/api/v1/public/openapi.json`; errores Problem Details; listas por cursor. `verify:public-api-compat` rechaza un cambio que rompa integraciones y `verify:public-api` recorre el caso completo contra el contrato |
 | Claves de API | `integrations/api-keys`: de una empresa, con permisos elegidos, caducidad obligatoria, rotación con solape y revocación inmediata. Se muestran una vez y se guardan con hash. Solo abren la API pública, y nunca pueden más que quien las emitió |
 | Clientes OAuth | No los hay para terceros. El servidor OAuth existente (con PKCE y descubrimiento RFC 8414/9728) sirve solo a agentes MCP (`ai/mcp`) |
-| Webhooks salientes | No existen (la tabla del esquema base se retiró sin uso) |
+| Webhooks salientes | `integrations/webhooks`: cada empresa registra hasta diez direcciones HTTPS y elige qué eventos recibe cada una. El evento se escribe en la transacción que lo produce y se entrega después, firmado, con diez intentos en unas 72 horas, registro de 30 días y reenvío. Los eventos están en el mismo contrato OpenAPI (`webhooks`) |
 | Extensiones | Marketplace con admisión (SBOM, OPA, SAST, SCA), firma, sandbox `isolated-vm`, consentimiento por empresa y medición (`docs/extensions.md`) |
 
 ## 2. API pública
@@ -45,13 +45,14 @@ corta, refresh tokens rotados y ligados al cliente, redirecciones exactas.
 
 | Propiedad | Cómo |
 |---|---|
-| Origen | Eventos de integración del outbox (ADR-0009); nunca desde el código de un servicio |
-| Firma | HMAC-SHA256 del cuerpo con marca de tiempo, en una cabecera; secreto por suscripción, rotable con dos secretos vigentes durante la transición |
-| Protección contra repetición | Ventana de tiempo en la verificación y un identificador de entrega único |
-| Reintentos | Espera exponencial con tope durante 72 horas; después, suscripción marcada y aviso al administrador |
-| Idempotencia | El mismo identificador de entrega en cada reintento |
-| Destinos | Solo HTTPS; resolución y conexión protegidas contra SSRF (sin direcciones privadas ni metadatos de la nube) |
-| Registro | Cada entrega con su respuesta, visible para la organización y reenviable |
+| Origen | Eventos de integración del outbox (ADR-0009), escritos en la transacción que los produce (`publishIntegrationEvent`); nunca una llamada HTTP desde el código de un servicio. El estado ante la autoridad lo publica la propia base de datos, en el único punto por el que pasan todos sus cambios |
+| Firma | [Standard Webhooks](https://www.standardwebhooks.com): HMAC-SHA256 de `id.timestamp.cuerpo` en `webhook-signature`; secreto por dirección, rotable con dos secretos vigentes durante la transición |
+| Protección contra repetición | `webhook-timestamp` en lo firmado, y `webhook-id` único por evento |
+| Reintentos | A 1 min, 5 min, 30 min, 2 h, 5 h, 10 h, 14 h, 20 h y 20 h (±10 %): diez intentos en unas 72 horas. A las 24 horas de fallos se avisa a los administradores; agotados los intentos sin que nada haya llegado, o si el servidor responde 410, la dirección se detiene y se avisa |
+| Idempotencia | El mismo `webhook-id` en cada reintento y en cada reenvío; se entrega al menos una vez y sin orden garantizado |
+| Destinos | Solo HTTPS por el puerto 443; el nombre se resuelve una sola vez, al conectar, y se rechaza cualquier dirección que no sea pública (`common/net`). No se siguen redirecciones |
+| Registro | Cada entrega con todos sus intentos y la respuesta, visible para la organización y reenviable durante 30 días |
+| Permisos | Quien la crea solo puede suscribirla a eventos de lo que esa persona puede consultar; crear, editar y rotar exigen verificar la identidad |
 
 ## 5. SDK y portal de desarrolladores
 

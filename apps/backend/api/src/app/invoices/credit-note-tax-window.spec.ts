@@ -71,6 +71,8 @@ describe('credit note: the tax-refund window of the market', () => {
           : { findOne: async () => ({ id: 'org-1', country }) },
       // The books' currency (`organizationBaseCurrency`); no electronic submission behind the invoice.
       findOne: async (entity: unknown) => (entity === FiscalSubmission ? null : { organizationId: 'org-1', baseCurrency: 'DOP' }),
+      // No program of the company listens for its events (`publishIntegrationEvent`).
+      query: async () => [],
       create: (_entity: unknown, values: object) => ({ ...values }),
       save: async (value: unknown) => {
         saved.push(value);

@@ -25,13 +25,73 @@
     "pt": "As chaves de API só funcionam na API pública (/api/v1/public)."
   },
   "integrations.scope_not_held": {
-    "es": "No puedes dar a una clave un permiso que tú no tienes ({{scope}}).",
-    "en": "You cannot give a key a permission you do not hold yourself ({{scope}}).",
-    "pt": "Você não pode dar a uma chave uma permissão que você mesmo não tem ({{scope}})."
+    "es": "No puedes dar a una integración un permiso que tú no tienes ({{scope}}).",
+    "en": "You cannot give an integration a permission you do not hold yourself ({{scope}}).",
+    "pt": "Você não pode dar a uma integração uma permissão que você mesmo não tem ({{scope}})."
   },
   "integrations.too_many_api_keys": {
     "es": "La empresa ya tiene {{max}} claves activas. Revoca las que no uses antes de emitir otra.",
     "en": "The company already has {{max}} active keys. Revoke the ones you do not use before issuing another.",
     "pt": "A empresa já tem {{max}} chaves ativas. Revogue as que não usa antes de emitir outra."
+  },
+  "integrations.too_many_webhooks": {
+    "es": "La empresa ya tiene {{max}} webhooks. Elimina los que no uses antes de crear otro.",
+    "en": "The company already has {{max}} webhooks. Remove the ones you do not use before adding another.",
+    "pt": "A empresa já tem {{max}} webhooks. Exclua os que não usa antes de criar outro."
+  },
+  "integrations.webhook_already_active": {
+    "es": "Este webhook ya está activo.",
+    "en": "This webhook is already active.",
+    "pt": "Este webhook já está ativo."
+  },
+  "integrations.webhook_delivery_not_found": {
+    "es": "Ese mensaje ya no está en el registro: se conservan 30 días.",
+    "en": "That message is no longer in the log: it is kept for 30 days.",
+    "pt": "Essa mensagem não está mais no registro: ele é mantido por 30 dias."
+  },
+  "integrations.webhook_not_active": {
+    "es": "Este webhook está detenido. Reanúdalo primero.",
+    "en": "This webhook is stopped. Resume it first.",
+    "pt": "Este webhook está parado. Retome-o primeiro."
+  },
+  "integrations.webhook_not_found": {
+    "es": "No existe ese webhook en esta empresa.",
+    "en": "That webhook does not exist in this company.",
+    "pt": "Esse webhook não existe nesta empresa."
+  },
+  "integrations.webhook_url.credentials_in_url": {
+    "es": "La dirección no puede llevar usuario ni contraseña: los mensajes ya van firmados.",
+    "en": "The address cannot carry a username or password: messages are already signed.",
+    "pt": "O endereço não pode conter usuário nem senha: as mensagens já são assinadas."
+  },
+  "integrations.webhook_url.host_unresolvable": {
+    "es": "No se encuentra ese servidor en internet. Revisa que la dirección esté bien escrita.",
+    "en": "That server cannot be found on the internet. Check that the address is spelled correctly.",
+    "pt": "Esse servidor não foi encontrado na internet. Confira se o endereço está escrito corretamente."
+  },
+  "integrations.webhook_url.invalid_url": {
+    "es": "Escribe una dirección completa, como https://tutienda.com/avisos.",
+    "en": "Enter a complete address, such as https://yourstore.com/notices.",
+    "pt": "Digite um endereço completo, como https://sualoja.com/avisos."
+  },
+  "integrations.webhook_url.port_not_allowed": {
+    "es": "El puerto tiene que ser el 443 o el 8443.",
+    "en": "The port must be 443 or 8443.",
+    "pt": "A porta tem que ser 443 ou 8443."
+  },
+  "integrations.webhook_url.private_address": {
+    "es": "Esa dirección es de una red privada: el servidor tiene que ser accesible desde internet.",
+    "en": "That address belongs to a private network: the server must be reachable from the internet.",
+    "pt": "Esse endereço é de uma rede privada: o servidor tem que ser acessível pela internet."
+  },
+  "integrations.webhook_url.scheme_not_allowed": {
+    "es": "La dirección tiene que empezar por https://.",
+    "en": "The address must start with https://.",
+    "pt": "O endereço tem que começar com https://."
+  },
+  "integrations.webhook_url.too_long": {
+    "es": "La dirección es demasiado larga: caben 512 caracteres.",
+    "en": "The address is too long: it can have up to 512 characters.",
+    "pt": "O endereço é longo demais: cabem 512 caracteres."
   }
 }

@@ -824,6 +824,15 @@
       "POSTED",
       "REVERSED"
     ],
+    "integrations.webhook_url": [
+      "invalid_url",
+      "scheme_not_allowed",
+      "credentials_in_url",
+      "port_not_allowed",
+      "too_long",
+      "host_unresolvable",
+      "private_address"
+    ],
     "inventory.common.status": [
       "DRAFT",
       "POSTED",

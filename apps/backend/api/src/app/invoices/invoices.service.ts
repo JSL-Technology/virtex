@@ -58,6 +58,7 @@ import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { InvoicePostingService } from './services/invoice-posting.service';
+import { publishInvoiceEvent } from './public-api/invoice-events';
 import { PriceResolver, type ResolvedPrice } from '../price-lists/price-resolver.service';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
@@ -658,6 +659,7 @@ export class InvoicesService {
       await this.fiscalSubmissions.assertIssuable(saved, manager);
       this.regimeSubmissionsToSend.add(saved.id);
     }
+    await publishInvoiceEvent(manager, 'invoice.issued', saved);
 
     this.logger.log(
       `Documento ${saved.invoiceNumber}${saved.fiscalNumber ? ` / ${saved.fiscalNumber}` : ''} emitido ` +
@@ -2001,6 +2003,7 @@ export class InvoicesService {
         original.balance = 0;
       }
       await manager.save(original);
+      if (original.status === InvoiceStatus.VOID) await publishInvoiceEvent(manager, 'invoice.voided', original);
 
       this.eventEmitter.emit('invoice.credit-note-created', {
         originalInvoice: original,
@@ -2241,6 +2244,7 @@ export class InvoicesService {
       invoice.cancellationCostJournalEntryId = entries.costEntryId;
       invoice.balance = 0;
       const saved = await manager.save(invoice);
+      await publishInvoiceEvent(manager, 'invoice.voided', saved);
       this.eventEmitter.emit('invoice.cancelled', { invoice: saved, actorUserId });
       this.logger.log(`Factura ${saved.invoiceNumber}${saved.fiscalNumber ? ` / ${saved.fiscalNumber}` : ''} anulada (${route.kind}).`);
       return saved;

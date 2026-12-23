@@ -1286,7 +1286,7 @@
   },
   "info": {
     "title": "Virtex public API",
-    "description": "Create and read customers, products and invoices of a Virtex company from another program.\n\n**Authentication.** Send an API key as `Authorization: Bearer vtxk_…`. A key belongs to one company, carries the permissions it was given and never more than the person who issued it has. Each operation states the one it needs in `x-required-scopes`.\n\n**Repeating safely.** Every `POST` takes an `Idempotency-Key`: repeat it with the same value and body, and it is carried out once.\n\n**Lists** are read with `limit` and `cursor`: ask again with the `nextCursor` you got until it is null.\n\n**Errors** are `application/problem+json` (RFC 9457). Decide on `code`; `detail` is for people.\n\n**Limits.** `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` come with every answer; a 429 says in `Retry-After` how many seconds to wait.\n\n**Compatibility.** Within this version fields, operations and values of an enumeration may be added, and never removed or changed: ignore what you do not know.",
+    "description": "Create and read customers, products and invoices of a Virtex company from another program.\n\n**Authentication.** Send an API key as `Authorization: Bearer vtxk_…`. A key belongs to one company, carries the permissions it was given and never more than the person who issued it has. Each operation states the one it needs in `x-required-scopes`.\n\n**Repeating safely.** Every `POST` takes an `Idempotency-Key`: repeat it with the same value and body, and it is carried out once.\n\n**Lists** are read with `limit` and `cursor`: ask again with the `nextCursor` you got until it is null.\n\n**Errors** are `application/problem+json` (RFC 9457). Decide on `code`; `detail` is for people.\n\n**Limits.** `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` come with every answer; a 429 says in `Retry-After` how many seconds to wait.\n\n**Webhooks.** An endpoint added in Settings › Integrations is sent a `POST` for each event it asked for, listed in `webhooks`. Verify it before reading it: `webhook-signature` is the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body, byte for byte}` with the endpoint’s secret (what follows `whsec_`, decoded from base64). It is [Standard Webhooks](https://www.standardwebhooks.com), whose libraries do it as they are. An event is sent at least once and in no fixed order.\n\n**Compatibility.** Within this version fields, operations, events and values of an enumeration may be added, and never removed or changed: ignore what you do not know.",
     "version": "1.0.0",
     "contact": {}
   },
@@ -1505,6 +1505,195 @@
         ],
         "additionalProperties": false
       },
+      "CustomerCreatedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer.created"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicCustomer"
+          }
+        }
+      },
+      "CustomerDeletedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer.deleted"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/DeletedPublicCustomer"
+          }
+        }
+      },
+      "CustomerPaymentMethod": {
+        "type": "string",
+        "enum": [
+          "CASH",
+          "BANK_TRANSFER",
+          "CHEQUE",
+          "CARD",
+          "OTHER"
+        ]
+      },
+      "CustomerPaymentReceivedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer_payment.received"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicCustomerPayment"
+          }
+        }
+      },
+      "CustomerPaymentStatus": {
+        "type": "string",
+        "enum": [
+          "POSTED",
+          "VOID"
+        ]
+      },
+      "CustomerPaymentVoidedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer_payment.voided"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicCustomerPayment"
+          }
+        }
+      },
       "CustomerStatus": {
         "type": "string",
         "enum": [
@@ -1512,6 +1701,61 @@
           "ACTIVE",
           "INACTIVE",
           "ON_HOLD"
+        ]
+      },
+      "CustomerUpdatedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer.updated"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicCustomer"
+          }
+        }
+      },
+      "DeletedPublicCustomer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "FieldProblem": {
@@ -1531,6 +1775,135 @@
           "field",
           "detail"
         ]
+      },
+      "InvoiceFiscalStatusChangedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "invoice.fiscal_status_changed"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicInvoiceFiscalStatusChange"
+          }
+        }
+      },
+      "InvoiceIssuedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "invoice.issued"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicInvoiceSummary"
+          }
+        }
+      },
+      "InvoiceVoidedEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "invoice.voided"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicInvoiceSummary"
+          }
+        }
       },
       "IssuePublicInvoice": {
         "type": "object",
@@ -1835,6 +2208,89 @@
           "data"
         ]
       },
+      "PublicCustomerPayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentStatus"
+              }
+            ]
+          },
+          "receiptNumber": {
+            "description": "The receipt’s number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-15"
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMethod"
+              }
+            ]
+          },
+          "reference": {
+            "description": "The transfer’s or cheque’s own number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "DOP",
+            "description": "ISO 4217. Every amount of the payment is in it."
+          },
+          "amount": {
+            "type": "number",
+            "description": "What was received."
+          },
+          "unappliedAmount": {
+            "type": "number",
+            "description": "Of it, what settles no invoice yet and stays on the customer’s account."
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicPaymentApplication"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "receiptNumber",
+          "customerId",
+          "paymentDate",
+          "method",
+          "reference",
+          "currency",
+          "amount",
+          "unappliedAmount",
+          "applications",
+          "createdAt"
+        ]
+      },
       "PublicFiscalStanding": {
         "type": "object",
         "properties": {
@@ -2074,6 +2530,83 @@
           "id",
           "name",
           "taxId"
+        ]
+      },
+      "PublicInvoiceFiscalStatusChange": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "description": "The company’s own number."
+          },
+          "fiscalNumber": {
+            "description": "The number it was sent with. A rejected document may be sent again with another.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "externalReference": {
+            "description": "The reference your system gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "CONTINGENCY",
+              "ACCEPTED",
+              "ACCEPTED_WITH_OBSERVATIONS",
+              "REJECTED",
+              "NEEDS_ATTENTION",
+              "WITHDRAWN"
+            ]
+          },
+          "previousStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "CONTINGENCY",
+              "ACCEPTED",
+              "ACCEPTED_WITH_OBSERVATIONS",
+              "REJECTED",
+              "NEEDS_ATTENTION",
+              "WITHDRAWN"
+            ]
+          },
+          "trackingId": {
+            "description": "The authority’s receipt.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorityMessages": {
+            "description": "What the authority said of it, in its own words.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "invoiceId",
+          "number",
+          "fiscalNumber",
+          "externalReference",
+          "status",
+          "previousStatus",
+          "trackingId",
+          "authorityMessages"
         ]
       },
       "PublicInvoiceLine": {
@@ -2316,6 +2849,38 @@
           "updatedAt"
         ]
       },
+      "PublicPaymentApplication": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "description": "How much the invoice’s balance went down."
+          },
+          "taxWithheld": {
+            "type": "number",
+            "description": "Of it, the sales tax the customer withheld."
+          },
+          "incomeTaxWithheld": {
+            "type": "number",
+            "description": "Of it, the income tax the customer withheld."
+          },
+          "discount": {
+            "type": "number",
+            "description": "Of it, the discount for paying early."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "amount",
+          "taxWithheld",
+          "incomeTaxWithheld",
+          "discount"
+        ]
+      },
       "PublicProduct": {
         "type": "object",
         "properties": {
@@ -2505,6 +3070,577 @@
           }
         },
         "additionalProperties": false
+      },
+      "WebhookTestData": {
+        "type": "object",
+        "properties": {
+          "endpointId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The endpoint being tried."
+          }
+        },
+        "required": [
+          "endpointId"
+        ]
+      },
+      "WebhookTestEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "apiVersion",
+          "timestamp",
+          "organizationId",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event’s, and the `webhook-id` header. The same each time it is sent: keep it, and do not carry out the same one twice."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "webhook.test"
+            ]
+          },
+          "apiVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened. Events may arrive out of order: this says which is newer."
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company it happened in."
+          },
+          "data": {
+            "$ref": "#/components/schemas/WebhookTestData"
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "customer_payment.received": {
+      "post": {
+        "operationId": "onCustomerPaymentReceived",
+        "summary": "A payment was recorded and posted.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPaymentReceivedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "customer_payment.voided": {
+      "post": {
+        "operationId": "onCustomerPaymentVoided",
+        "summary": "A payment was reversed: its invoices owe again what it had settled.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPaymentVoidedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "customer.created": {
+      "post": {
+        "operationId": "onCustomerCreated",
+        "summary": "A customer was created.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerCreatedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "customer.deleted": {
+      "post": {
+        "operationId": "onCustomerDeleted",
+        "summary": "A customer without documents was deleted. One that has them is never deleted: it becomes `INACTIVE`.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerDeletedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "customer.updated": {
+      "post": {
+        "operationId": "onCustomerUpdated",
+        "summary": "Something of what is shown here changed. It carries the customer as it is now.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerUpdatedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "invoice.fiscal_status_changed": {
+      "post": {
+        "operationId": "onInvoiceFiscalStatusChanged",
+        "summary": "The electronic document moved with the tax authority: it was received, accepted, rejected, or needs attention.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceFiscalStatusChangedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "invoice.issued": {
+      "post": {
+        "operationId": "onInvoiceIssued",
+        "summary": "An invoice, credit note or debit note was issued. Its lines are read with `getInvoice`.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceIssuedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "invoice.voided": {
+      "post": {
+        "operationId": "onInvoiceVoided",
+        "summary": "It no longer has effect: cancelled, or credited in full. When it is a credit note, the invoice it modified (`originalInvoiceId`) is owed again.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceVoidedEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
+      }
+    },
+    "webhook.test": {
+      "post": {
+        "operationId": "onWebhookTest",
+        "summary": "Someone pressed «Send a test» in Virtex. Answer it like any other and do nothing with it.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "The event’s identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "When it was sent, in seconds since 1970. Refuse one more than five minutes away from your clock.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "`v1,` and the signature. While a secret is being replaced, two of them separated by a space: either will do.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookTestEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "410": {
+            "description": "Send nothing more here: the endpoint is stopped until someone resumes it in Virtex."
+          },
+          "2XX": {
+            "description": "Taken. Answer as soon as it is stored, within 10 seconds, and do the work afterwards."
+          },
+          "default": {
+            "description": "Not taken: it is sent again, for some 72 hours. A redirection is not followed, and counts as this. `Retry-After` is honoured up to an hour."
+          }
+        }
       }
     }
   }

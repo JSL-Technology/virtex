@@ -21,6 +21,7 @@ import {
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
 import { BlankToUndefined } from '../../common/transformers/blank-to-undefined.transformer';
 import { FiscalStanding, PUBLIC_FISCAL_STATUSES, PublicFiscalStatus } from '../../einvoicing/contracts/fiscal-standing.contract';
+import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
 import { CreateInvoiceDto } from '../dto/create-invoice.dto';
 import { InvoiceLineItem, TaxTreatment } from '../entities/invoice-line-item.entity';
 import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
@@ -74,6 +75,11 @@ export class PublicFiscalStanding {
 }
 
 /** An invoice, credit note or debit note, as other programs see it. */
+@DescribesIntegrationEvent('invoice.issued', 'An invoice, credit note or debit note was issued. Its lines are read with `getInvoice`.')
+@DescribesIntegrationEvent(
+  'invoice.voided',
+  'It no longer has effect: cancelled, or credited in full. When it is a credit note, the invoice it modified (`originalInvoiceId`) is owed again.',
+)
 export class PublicInvoiceSummary {
   @ApiProperty({ format: 'uuid' })
   id: string;
@@ -140,6 +146,33 @@ export class PublicInvoiceSummary {
 
   @ApiProperty({ type: String, format: 'date-time' })
   updatedAt: string;
+}
+
+@DescribesIntegrationEvent('invoice.fiscal_status_changed', 'The electronic document moved with the tax authority: it was received, accepted, rejected, or needs attention.')
+export class PublicInvoiceFiscalStatusChange {
+  @ApiProperty({ format: 'uuid' })
+  invoiceId: string;
+
+  @ApiProperty({ description: 'The company’s own number.' })
+  number: string;
+
+  @ApiProperty({ ...nullableText, description: 'The number it was sent with. A rejected document may be sent again with another.' })
+  fiscalNumber: string | null;
+
+  @ApiProperty({ ...nullableText, description: 'The reference your system gave it.' })
+  externalReference: string | null;
+
+  @ApiProperty({ enum: PUBLIC_FISCAL_STATUSES })
+  status: PublicFiscalStatus;
+
+  @ApiProperty({ enum: PUBLIC_FISCAL_STATUSES })
+  previousStatus: PublicFiscalStatus;
+
+  @ApiProperty({ ...nullableText, description: 'The authority’s receipt.' })
+  trackingId: string | null;
+
+  @ApiProperty({ type: [String], description: 'What the authority said of it, in its own words.' })
+  authorityMessages: string[];
 }
 
 export class PublicInvoiceLine {

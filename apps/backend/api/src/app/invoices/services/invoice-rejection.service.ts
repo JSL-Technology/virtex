@@ -5,6 +5,7 @@ import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../entiti
 import { InvoiceLineItem } from '../entities/invoice-line-item.entity';
 import { InvoicesService } from '../invoices.service';
 import { InvoicePostingService } from './invoice-posting.service';
+import { publishInvoiceEvent } from '../public-api/invoice-events';
 import { FiscalRejectionService, LockedUnreceived, UnreceivedCause, VisibleRejection } from '../../einvoicing/services/fiscal-rejection.service';
 import { FiscalRefusal, FiscalSubmission } from '../../einvoicing/entities/fiscal-submission.entity';
 import { FiscalSubmissionService } from '../../einvoicing/services/fiscal-submission.service';
@@ -215,6 +216,7 @@ export class InvoiceRejectionService {
         organizationId,
         reason: dto.reason,
       });
+      await publishInvoiceEvent(manager, 'invoice.voided', saved);
 
       this.eventEmitter.emit('invoice.cancelled', { invoice: saved, actorUserId });
       this.logger.log(

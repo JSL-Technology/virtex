@@ -12,3 +12,16 @@ export interface ApiKeyExpiringEvent {
   /** ISO timestamp. */
   expiresAt: string;
 }
+
+/** An endpoint has not taken a message for a day. */
+export const WEBHOOK_FAILING = 'integrations.webhook.failing';
+/** Nothing more is sent to an endpoint until someone looks at it. */
+export const WEBHOOK_DISABLED = 'integrations.webhook.disabled';
+
+export interface WebhookTroubleEvent {
+  organizationId: string;
+  endpointId: string;
+  name: string;
+  /** ISO timestamp of the first message it did not take. */
+  since: string;
+}
