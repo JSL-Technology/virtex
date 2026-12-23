@@ -67,7 +67,7 @@ describe('Payroll fiscal records', () => {
           id: 'emp-1',
           firstName: ' Ana ',
           lastName: 'Pérez Gómez',
-          identityDocument: '00100000017',
+          identityDocument: '99900900012',
           identityDocumentTypeCode: 'CEDULA',
           identityDocumentCountry: 'DO',
           hireDate: '2026-12-10',
@@ -78,7 +78,7 @@ describe('Payroll fiscal records', () => {
     const [record] = await provider.payslips(query);
     expect(record).toMatchObject({
       employeeId: 'emp-1',
-      identity: { documentType: 'CEDULA', documentCountry: 'DO', number: '00100000017' },
+      identity: { documentType: 'CEDULA', documentCountry: 'DO', number: '99900900012' },
       givenNames: 'Ana',
       familyNames: 'Pérez Gómez',
       hiredOn: '2026-12-10',

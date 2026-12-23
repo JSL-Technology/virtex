@@ -86,7 +86,7 @@ describe('issuable types under the e-CF contingency rule (DO)', () => {
       requireOriginal: async () => ({ fiscalNumber: 'E310000000001' }),
     });
     (service as any).contingencies.assertPaperAllowed = async () => undefined;
-    const manager = { getRepository: () => ({ findOne: async () => ({ id: 'org-1', country: 'DO', taxId: '131234569' }) }) };
+    const manager = { getRepository: () => ({ findOne: async () => ({ id: 'org-1', country: 'DO', taxId: '199234571' }) }) };
     await service.assignFiscalNumber({ type: InvoiceType.CREDIT_NOTE, branchId: 'branch-1' } as Invoice, null, 'org-1', manager as never);
 
     const { emissionKind, preferTraditional } = assignCreditNoteNumber.mock.calls[0][0];

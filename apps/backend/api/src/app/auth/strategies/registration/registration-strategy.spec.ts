@@ -21,7 +21,7 @@ describe('Registration strategy', () => {
     ({
       organizationName: 'Acme',
       countryCode: 'DO',
-      taxId: '131-12345-7',
+      taxId: '199-12345-1',
       firstName: 'A',
       lastName: 'B',
       email: 'a@b.com',

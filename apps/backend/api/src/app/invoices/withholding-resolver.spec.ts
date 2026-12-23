@@ -177,7 +177,7 @@ describeWithDb('withholding resolution', () => {
       resolver.resolveForPurchase(
         dataSource.manager,
         organizationId,
-        { id: '00000000-0000-4000-8000-000000000002', country: 'DO', taxId: '131246753', taxpayerType: TaxpayerType.COMPANY, ...supplier },
+        { id: '00000000-0000-4000-8000-000000000002', country: 'DO', taxId: '199246756', taxpayerType: TaxpayerType.COMPANY, ...supplier },
         scope,
         { documentDate: '2026-08-01' },
       );

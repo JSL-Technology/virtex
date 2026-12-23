@@ -202,7 +202,7 @@ describe('PosService', () => {
       claim: jest.fn(async () => reservedRow),
       markSpent: jest.fn(async () => undefined),
     });
-    const DOMINICAN = { id: 'org-1', country: 'DO', taxId: '131246753', fiscalProfile: { tipoIngreso: '01' } };
+    const DOMINICAN = { id: 'org-1', country: 'DO', taxId: '199246756', fiscalProfile: { tipoIngreso: '01' } };
     // The catalogue now says 10.00; the customer paid 9.00, as the till showed it before it lost the server.
     const offlineSale = (over: Record<string, unknown> = {}) => ({
       terminalId: 'main',
@@ -251,7 +251,7 @@ describe('PosService', () => {
       ).rejects.toMatchObject({ messageKey: 'pos.offline_moment_invalid' });
       await expect(
         service.processSale('org-1', cashier, offlineSale({
-          customerName: 'Comprador SRL', customerTaxId: '131246753',
+          customerName: 'Comprador SRL', customerTaxId: '199246756',
           offline: { fiscalNumber: 'B0200000051', issuedAt: new Date(Date.now() - 60 * 1000) },
         }) as never),
       ).rejects.toMatchObject({ messageKey: 'pos.offline_buyer_tax_id' });
@@ -276,7 +276,7 @@ describe('PosService', () => {
       const { service, inventory } = makeService({
         activeShift: openShift(),
         numbering,
-        organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
+        organization: { id: 'org-1', country: 'DO', taxId: '199456785', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
       });
 
       const sale = await sell(service);
@@ -292,7 +292,7 @@ describe('PosService', () => {
     });
 
     describe('to a buyer who names a tax identifier (crédito fiscal at the till)', () => {
-      const organization = { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
+      const organization = { id: 'org-1', country: 'DO', taxId: '199456785', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
       const sellTo = (service: PosService, buyer: { customerName?: string; customerTaxId?: string }) =>
         service.processSale('org-1', cashier, {
           terminalId: 'main',
@@ -313,18 +313,18 @@ describe('PosService', () => {
           organization,
         });
 
-        const sale = await sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '1-01-23456-3' });
+        const sale = await sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '1-99-23456-1' });
 
-        expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ buyerTaxId: '101234563' }));
-        expect(sale).toMatchObject({ customerTaxId: '101234563', fiscalDocumentType: 'E31' });
+        expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ buyerTaxId: '199234561' }));
+        expect(sale).toMatchObject({ customerTaxId: '199234561', fiscalDocumentType: 'E31' });
       });
 
       it('keeps what the registry said of the buyer, and asks nothing of a consumer', async () => {
         const assignTillReceiptNumber = jest.fn().mockResolvedValue({ fiscalNumber: 'E310000000001', documentType: 'E31', expiresAt: '2027-12-31', sequence: 1, series: '' });
         const till = () => makeService({ activeShift: openShift(), numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) }, organization });
         const named = till();
-        await sellTo(named.service, { customerName: 'Comprador SRL', customerTaxId: '1-01-23456-3' });
-        expect(named.taxpayers.record.mock.calls).toEqual([[expect.objectContaining({ organizationId: 'org-1', subjectType: 'SALES_DOCUMENT', occasion: 'ISSUED', countryCode: null, taxId: '101234563' })]]);
+        await sellTo(named.service, { customerName: 'Comprador SRL', customerTaxId: '1-99-23456-1' });
+        expect(named.taxpayers.record.mock.calls).toEqual([[expect.objectContaining({ organizationId: 'org-1', subjectType: 'SALES_DOCUMENT', occasion: 'ISSUED', countryCode: null, taxId: '199234561' })]]);
         const consumer = till();
         await sellTo(consumer.service, {});
         expect(consumer.taxpayers.record).not.toHaveBeenCalled();
@@ -338,7 +338,7 @@ describe('PosService', () => {
           organization,
         });
 
-        await expect(sellTo(service, { customerTaxId: '101234563' })).rejects.toMatchObject({ message: 'pos.buyer_name_required' });
+        await expect(sellTo(service, { customerTaxId: '199234561' })).rejects.toMatchObject({ message: 'pos.buyer_name_required' });
         expect(assignTillReceiptNumber).not.toHaveBeenCalled();
       });
 
@@ -349,7 +349,7 @@ describe('PosService', () => {
           organization,
         });
 
-        await expect(sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '101234563' }))
+        await expect(sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '199234561' }))
           .rejects.toMatchObject({ message: 'pos.taxpayer_receipt_unavailable' });
       });
     });
@@ -357,7 +357,7 @@ describe('PosService', () => {
     describe('under a declared contingency (Decreto 587-24, art. 40.2)', () => {
       const paperReceipt = () =>
         jest.fn().mockResolvedValue({ fiscalNumber: 'B0200000007', documentType: 'B02', expiresAt: '2027-12-31', sequence: 7, series: '' });
-      const organization = { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
+      const organization = { id: 'org-1', country: 'DO', taxId: '199456785', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
 
       it('asks for the pre-printed receipt first while a declared contingency covers the till', async () => {
         const assignTillReceiptNumber = paperReceipt();
@@ -408,7 +408,7 @@ describe('PosService', () => {
             }),
           }),
         },
-        organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
+        organization: { id: 'org-1', country: 'DO', taxId: '199456785', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
         submissions: {
           handles: jest.fn(() => true),
           sealsAhead: jest.fn(() => true),

@@ -41,7 +41,7 @@ describe('DGII periodic returns', () => {
     } = {},
   ): ReturnDataset => ({
     filer: {
-      taxId: parts.filerTaxId ?? '131-19031-6',
+      taxId: parts.filerTaxId ?? '199-19031-9',
       legalName: 'Mi Empresa SRL',
       country: 'DO',
       fiscalProfile: parts.fiscalProfile ?? { tipoIngreso: '01' },
@@ -63,7 +63,7 @@ describe('DGII periodic returns', () => {
     fiscalNumber: 'E310000000001',
     documentType: 'E31',
     issueDate: '2026-08-15',
-    counterpartyTaxId: '101234563',
+    counterpartyTaxId: '199234561',
     counterpartyDocumentType: null,
     counterpartyDocumentCountry: null,
     counterpartyName: 'Cliente SRL',
@@ -90,7 +90,7 @@ describe('DGII periodic returns', () => {
     kind: 'bill',
     reference: 'B0100000001',
     supplierName: 'Suplidor SRL',
-    supplierTaxId: '130862346',
+    supplierTaxId: '199862341',
     supplierCountry: 'DO',
     fiscalNumber: 'B0100000001',
     withoutValidDocument: false,
@@ -159,13 +159,13 @@ describe('DGII periodic returns', () => {
       const [header, row] = body.split('\r\n');
 
       // 607 | RNC | período | cantidad de registros
-      expect(header).toBe('607|131190316|202608|1');
+      expect(header).toBe('607|199190319|202608|1');
       //           1         2 3             4 5  6        7 8    9  10-16    17   18-23
       // 5 — tipo de ingreso: one digit, as the DGII's tool writes it (`Mid(campo, 2, 1)` of `01`).
       // Amounts as the tool writes each cell (`Trim(.Cells(...))`, VBA's `CStr`; R-10): no trailing
       // zeros, and the columns its validation lets stay empty are blank without an amount. The bytes
       // the official tool produces from the same sale.
-      expect(row).toBe('101234563|1|E310000000001||1|20260815||1000|180||||||||1180||||||');
+      expect(row).toBe('199234561|1|E310000000001||1|20260815||1000|180||||||||1180||||||');
     });
 
     it('reports what the customer withheld, and when, from the receipts that carried it', async () => {
@@ -229,8 +229,8 @@ describe('DGII periodic returns', () => {
       });
 
       it('an RNC or a cédula the document named is filed as that kind', async () => {
-        const rnc = await firstBoxes(sale({ counterpartyTaxId: '101-23456-3', counterpartyDocumentType: 'RNC', counterpartyDocumentCountry: 'DO' }));
-        expect(rnc.slice(0, 2)).toEqual(['101234563', '1']);
+        const rnc = await firstBoxes(sale({ counterpartyTaxId: '199-23456-1', counterpartyDocumentType: 'RNC', counterpartyDocumentCountry: 'DO' }));
+        expect(rnc.slice(0, 2)).toEqual(['199234561', '1']);
         const cedula = await firstBoxes(sale({ counterpartyTaxId: '001-1234567-8', counterpartyDocumentType: 'CEDULA', counterpartyDocumentCountry: 'DO' }));
         expect(cedula.slice(0, 2)).toEqual(['00112345678', '2']);
       });
@@ -353,12 +353,12 @@ describe('DGII periodic returns', () => {
         dataset({ sales: [sale(), sale({ fiscalNumber: 'E310000000002', annulled: true })] }),
       );
       expect(body.split('\r\n')).toHaveLength(2);
-      expect(body).toContain('607|131190316|202608|1');
+      expect(body).toContain('607|199190319|202608|1');
       expect(body).not.toContain('E310000000002');
     });
 
     it('counts no records when the period is empty', async () => {
-      expect(await fileOf(sales607, dataset())).toBe('607|131190316|202608|0');
+      expect(await fileOf(sales607, dataset())).toBe('607|199190319|202608|0');
     });
 
     it('ends lines in CRLF with no break after the last, as the DGII tool writes the file', async () => {
@@ -373,7 +373,7 @@ describe('DGII periodic returns', () => {
     const facts = (emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null, sales?: ReturnSalesRecord[], fiscalProfile: Record<string, string> = {}) => ({
       emissionMode,
       sales,
-      filer: { taxId: '131190316', legalName: 'QA', country: 'DO', fiscalProfile },
+      filer: { taxId: '199190319', legalName: 'QA', country: 'DO', fiscalProfile },
     });
 
     it('dispenses both when every comprobante of the period is an e-NCF, citing the rule', () => {
@@ -490,7 +490,7 @@ describe('DGII periodic returns', () => {
     it('emits a header and the full column set', async () => {
       const body = await fileOf(purchases606, dataset({ purchases: [purchase()] }));
       const [header, row] = body.split('\r\n');
-      expect(header).toBe('606|131190316|202608|1');
+      expect(header).toBe('606|199190319|202608|1');
       expect(row.split('|')).toHaveLength(23);
     });
 
@@ -571,7 +571,7 @@ describe('DGII periodic returns', () => {
         purchases606,
         dataset({
           // A valid RNC: the line is checked like any other, and the DGII rejects a wrong one.
-          filerTaxId: '131190316',
+          filerTaxId: '199190319',
           purchases: [
             purchase({ fiscalNumber: 'B1300000001', supplierTaxId: null, supplierName: 'Caja chica' }),
             purchase({ fiscalNumber: 'E470000000001', supplierTaxId: null, supplierName: 'Cloud Inc.', supplierCountry: 'US' }),
@@ -579,8 +579,8 @@ describe('DGII periodic returns', () => {
         }),
       );
       const [, minor, abroad] = body.split('\r\n');
-      expect(minor.split('|').slice(0, 2)).toEqual(['131190316', '1']);
-      expect(abroad.split('|').slice(0, 2)).toEqual(['131190316', '1']);
+      expect(minor.split('|').slice(0, 2)).toEqual(['199190319', '1']);
+      expect(abroad.split('|').slice(0, 2)).toEqual(['199190319', '1']);
     });
 
     it('refuses the lines the DGII tool rejects, naming each with the fields to correct', async () => {
@@ -588,7 +588,7 @@ describe('DGII periodic returns', () => {
         dataset({
           purchases: [
             // A comprobante de compras is issued to a person: a cédula, not an RNC.
-            purchase({ fiscalNumber: 'B1100000001', supplierTaxId: '130862346' }),
+            purchase({ fiscalNumber: 'B1100000001', supplierTaxId: '199862341' }),
             // An ISR withholding without its type.
             purchase({ fiscalNumber: 'B0100000003', paidOn: '2026-08-20', incomeTaxWithheld: 100 }),
             // Nothing billed.
@@ -635,7 +635,7 @@ describe('DGII periodic returns', () => {
     });
 
     it('refuses to file while the DGII has rejected a comprobante the company issued itself, naming it (QA-01)', async () => {
-      const informal = purchase({ fiscalNumber: 'E410000000001', supplierTaxId: '00113918205', supplierName: 'José Ramírez' });
+      const informal = purchase({ fiscalNumber: 'E410000000001', supplierTaxId: '99913918209', supplierName: 'José Ramírez' });
       const accepted = await purchases606.build(dataset({ purchases: [informal] }), {});
       expect(accepted.refusal).toBeUndefined();
       expect(accepted.file).toContain('E410000000001');
@@ -650,10 +650,10 @@ describe('DGII periodic returns', () => {
 
     it('takes a comprobante de compras issued to a foreign person, whose RNC starts with 5, as the DGII tool does (QA-01)', async () => {
       const foreigner = (taxId: string) => purchase({ fiscalNumber: 'E410000000002', supplierTaxId: taxId });
-      const body = await fileOf(purchases606, dataset({ purchases: [foreigner('501234568')] }));
-      expect(body.split('\r\n')[1].split('|').slice(0, 2)).toEqual(['501234568', '1']);
+      const body = await fileOf(purchases606, dataset({ purchases: [foreigner('599234566')] }));
+      expect(body.split('\r\n')[1].split('|').slice(0, 2)).toEqual(['599234566', '1']);
       // A company's RNC is not one: a company issues its own comprobante.
-      const company = await purchases606.build(dataset({ purchases: [foreigner('130862346')] }), {});
+      const company = await purchases606.build(dataset({ purchases: [foreigner('199862341')] }), {});
       expect(company.refusal?.messageKey).toBe('compliance.report_606_record_incomplete');
     });
 
@@ -661,11 +661,11 @@ describe('DGII periodic returns', () => {
       it('reports the note as its own record, paired with the bill it modifies', async () => {
         const body = await fileOf(purchases606, dataset({ purchases: [purchase(), creditNote()] }));
         const [header, , noteRow] = body.split('\r\n');
-        expect(header).toBe('606|131190316|202608|2');
+        expect(header).toBe('606|199190319|202608|2');
 
         const columns = noteRow.split('|');
         expect(columns).toHaveLength(23);
-        expect(columns[0]).toBe('130862346');
+        expect(columns[0]).toBe('199862341');
         expect(columns[3]).toBe('B0400000007'); // the note's own NCF
         expect(columns[4]).toBe('B0100000001'); // NCF modificado: the bill's
         expect(columns[5]).toBe('20260812');
@@ -696,13 +696,13 @@ describe('DGII periodic returns', () => {
         dataset({ sales: [sale({ fiscalNumber: 'B0100000001', annulled: true, annulmentCode: '02', annulmentReason: 'Error de impresión' })] }),
       );
       const [header, row] = body.split('\r\n');
-      expect(header).toBe('608|131190316|202608|1');
+      expect(header).toBe('608|199190319|202608|1');
       expect(row).toBe('B0100000001|20260815|02');
     });
 
     it('leaves an e-NCF out: the 608 tool takes paper NCFs only, and an e-NCF is annulled by ANECF', async () => {
       const body = await fileOf(annulled608, dataset({ sales: [sale({ annulled: true, annulmentCode: '04' })] }));
-      expect(body).toBe('608|131190316|202608|0');
+      expect(body).toBe('608|199190319|202608|0');
     });
 
     it('derives the code from the words only where they are the DGII catalogue\'s own', async () => {
@@ -732,7 +732,7 @@ describe('DGII periodic returns', () => {
 
     it('reports nothing for a comprobante a credit note reversed', async () => {
       // It stays a sale of its period (607) and its note is the record of the reversal.
-      expect(await fileOf(annulled608, dataset({ sales: [sale()] }))).toBe('608|131190316|202608|0');
+      expect(await fileOf(annulled608, dataset({ sales: [sale()] }))).toBe('608|199190319|202608|0');
     });
   });
 
@@ -765,7 +765,7 @@ describe('DGII periodic returns', () => {
     it('writes the thirteen fields of the DGII tool', async () => {
       const body = await fileOf(foreign609, dataset({ foreign: [foreign()] }));
       const [header, row] = body.split('\r\n');
-      expect(header).toBe('609|131190316|202608|1');
+      expect(header).toBe('609|199190319|202608|1');
       // name | 2 company (fees to companies) | NIT | 840 USA | 2 | 21 | not related | number | date | billed | paid | base | ISR
       expect(row).toBe('Global Services LLC|2|123456789|840|2|21|0|INV20260815|20260820|5000|20260825|5000|1350');
     });
@@ -842,7 +842,7 @@ describe('DGII periodic returns', () => {
       employeeId: 'emp-ana',
       employeeName: 'Ana Pérez',
       socialSecurityNumber: '12345678901',
-      identity: { documentType: 'CEDULA', documentCountry: 'DO', number: '001-0000001-7' },
+      identity: { documentType: 'CEDULA', documentCountry: 'DO', number: '999-0090001-2' },
       contributoryBase: 50_000,
       taxableEarnings: 50_000,
       yearEndBonus: 0,
@@ -871,7 +871,7 @@ describe('DGII periodic returns', () => {
       const lines = linesOf(await fileOf(suir, dataset({ payslips: [payslip(), luis()] })));
       expect(lines).toHaveLength(4);
       // E + AM + the RNC right-justified in 11 + MMAAAA.
-      expect(lines[0]).toBe('EAM  131190316082026');
+      expect(lines[0]).toBe('EAM  199190319082026');
       // S + header, two details and summary.
       expect(lines[3]).toBe('S000004');
 
@@ -880,7 +880,7 @@ describe('DGII periodic returns', () => {
       expect(field(ana, 1, 1)).toBe('D');
       expect(field(ana, 2, 4)).toBe('001');
       expect(field(ana, 5, 5)).toBe('C');
-      expect(field(ana, 6, 30)).toBe('00100000017'.padEnd(25, ' '));
+      expect(field(ana, 6, 30)).toBe('99900900012'.padEnd(25, ' '));
       // Names, sex and birth date only for a worker without cédula or NSS.
       expect(field(ana, 31, 169).trim()).toBe('');
       expect(field(ana, 170, 185)).toBe(money16('50000.00'));
@@ -940,12 +940,12 @@ describe('DGII periodic returns', () => {
 
     it('builds a retroactive one and names the file as the TSS template does', async () => {
       const result = await suir.build(dataset({ payslips: [payslip()] }), { proceso: 'AR', claveNomina: '2' });
-      expect(result.file?.startsWith('EAR  131190316082026\r\nD002C')).toBe(true);
+      expect(result.file?.startsWith('EAR  199190319082026\r\nD002C')).toBe(true);
       const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
-      const filer = { taxId: '131-19031-6', legalName: 'X', country: 'DO', fiscalProfile: {} };
-      expect(suir.fileName(period, { filer, options: { proceso: 'AR' } })).toBe('AR_131190316_082026.txt');
-      expect(suir.fileName(period, { filer, options: {} })).toBe('AM_131190316_082026.txt');
-      expect(novedades.fileName(period, { filer, options: {} })).toBe('NV_131190316_082026.txt');
+      const filer = { taxId: '199-19031-9', legalName: 'X', country: 'DO', fiscalProfile: {} };
+      expect(suir.fileName(period, { filer, options: { proceso: 'AR' } })).toBe('AR_199190319_082026.txt');
+      expect(suir.fileName(period, { filer, options: {} })).toBe('AM_199190319_082026.txt');
+      expect(novedades.fileName(period, { filer, options: {} })).toBe('NV_199190319_082026.txt');
     });
 
     it('refuses a payroll key that is not three digits', async () => {
@@ -996,7 +996,7 @@ describe('DGII periodic returns', () => {
           }),
         ),
       );
-      expect(lines[0]).toBe('ENV  131190316082026');
+      expect(lines[0]).toBe('ENV  199190319082026');
       expect(lines[3]).toBe('S000004');
       const [ana, luisLine] = [lines[1], lines[2]];
       expect(ana).toHaveLength(330);
@@ -1004,7 +1004,7 @@ describe('DGII periodic returns', () => {
       expect(field(ana, 5, 6)).toBe('IN');
       expect(field(ana, 7, 14)).toBe('03082026');
       expect(field(ana, 15, 22)).toBe(' '.repeat(8));
-      expect(field(ana, 23, 48)).toBe('C' + '00100000017'.padEnd(25, ' '));
+      expect(field(ana, 23, 48)).toBe('C' + '99900900012'.padEnd(25, ' '));
       expect(field(ana, 188, 203)).toBe(money16('47000.00'));
       expect(field(ana, 279, 294)).toBe('0000000000000.00');
       expect(field(ana, 327, 330)).toBe('0009');
@@ -1061,8 +1061,8 @@ describe('DGII periodic returns', () => {
       expect(filing.mediaType).toContain('text/plain');
       // The name the DGII's tool gives the file: `DGII_F_<formato>_<RNC>_<AAAAMM>` (R-10).
       const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
-      const filer = { taxId: '131-19031-6', legalName: 'QA', country: 'DO', fiscalProfile: {} };
-      expect(filing.fileName(period, { filer, options: {} })).toBe(`DGII_F_${filing.code}_131190316_202608.txt`);
+      const filer = { taxId: '199-19031-9', legalName: 'QA', country: 'DO', fiscalProfile: {} };
+      expect(filing.fileName(period, { filer, options: {} })).toBe(`DGII_F_${filing.code}_199190319_202608.txt`);
     }
   });
 });

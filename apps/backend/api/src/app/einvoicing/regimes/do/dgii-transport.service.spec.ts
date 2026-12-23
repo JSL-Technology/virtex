@@ -37,39 +37,39 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
 
   it('posts the e-CF as the multipart field «xml», named RNCEmisor + e-NCF, through the DGII agent', async () => {
     mocked.post.mockResolvedValue({ data: { trackId: 'f0e1', mensajes: [] } });
-    const result = await transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001');
+    const result = await transport.sendEcf('org', 'tok', '<ECF/>', '199190319', 'E310000000001');
     expect(result.trackId).toBe('f0e1');
     const [url, form, options] = mocked.post.mock.calls[0];
     expect(url).toBe(endpoints.reception);
-    expect(form.getBuffer().toString()).toContain('name="xml"; filename="131190316E310000000001.xml"');
+    expect(form.getBuffer().toString()).toContain('name="xml"; filename="199190319E310000000001.xml"');
     expect(options.headers.Authorization).toBe('Bearer tok');
     expect(options.httpsAgent).toBe(DGII_HTTPS_AGENT);
   });
 
   it('records the DGII’s own refusal of a document as «Rechazado», with its words', async () => {
     mocked.post.mockRejectedValue(httpError(400, { trackId: null, mensajes: [{ valor: 'La firma del XML no es válida', codigo: 1 }] }));
-    const result = await transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001');
+    const result = await transport.sendEcf('org', 'tok', '<ECF/>', '199190319', 'E310000000001');
     expect(result.estado).toBe('Rechazado');
     expect(result.mensajes).toEqual(['La firma del XML no es válida']);
   });
 
   it('never takes a refusal of the credentials for a verdict on the document', async () => {
-    mocked.post.mockRejectedValue(httpError(400, 'El RNC 131190316 del certificado no está delegado para realizar transacciones.'));
-    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(
+    mocked.post.mockRejectedValue(httpError(400, 'El RNC 199190319 del certificado no está delegado para realizar transacciones.'));
+    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '199190319', 'E310000000001')).rejects.toBeInstanceOf(
       DgiiCredentialsRefusedError,
     );
   });
 
   it('retries, rather than records as rejected, a 4xx that carries no word from the DGII', async () => {
     mocked.post.mockRejectedValue(httpError(400, '<!DOCTYPE html><html><head><title>400 Bad Request</title></head></html>'));
-    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
+    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '199190319', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
     mocked.post.mockRejectedValue(httpError(400, ''));
-    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
+    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '199190319', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
   });
 
   it('reports a 401 as the token refused, never as the document rejected: the session renews it', async () => {
     mocked.post.mockRejectedValue(httpError(401, ''));
-    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toMatchObject({
+    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '199190319', 'E310000000001')).rejects.toMatchObject({
       messageKey: 'einvoicing.transport.authority_token_rejected',
       httpStatus: 401,
     });
@@ -77,16 +77,16 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
 
   it('reads «TrackId no encontrado.» (HTTP 400) as nothing received, not as an outage', async () => {
     mocked.get.mockRejectedValue(httpError(400, { codigo: 0, estado: 'TrackId no encontrado.' }));
-    await expect(transport.queryTrackIds('org', 'tok', '131190316', 'E310000000001')).resolves.toEqual([]);
+    await expect(transport.queryTrackIds('org', 'tok', '199190319', 'E310000000001')).resolves.toEqual([]);
     mocked.get.mockRejectedValue(httpError(500, ''));
-    await expect(transport.queryTrackIds('org', 'tok', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
+    await expect(transport.queryTrackIds('org', 'tok', '199190319', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
   });
 
   it('says «nobody to ask» where the environment publishes no trackId lookup, without calling anything', async () => {
     const certification = new DgiiTransportService(
       { httpTimeoutMs: 1_000, transmissionEndpointsFor: async () => ({ ...endpoints, trackIds: null }) } as never,
     );
-    await expect(certification.queryTrackIds('org', 'tok', '131190316', 'E310000000001')).resolves.toBeNull();
+    await expect(certification.queryTrackIds('org', 'tok', '199190319', 'E310000000001')).resolves.toBeNull();
     expect(mocked.get).not.toHaveBeenCalled();
   });
 
@@ -96,7 +96,7 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
       transmissionEndpointsFor: async () => ({ ...endpoints, environment: 'CerteCF', ecfValidity: null, voidRange: null }),
       endpointsFor: async () => ({ ...endpoints, environment: 'CerteCF', ecfValidity: null, voidRange: null }),
     } as never);
-    const validity = certification.queryEcfValidity('org', 'tok', { rncEmisor: '131190316', eNcf: 'E310000000001' });
+    const validity = certification.queryEcfValidity('org', 'tok', { rncEmisor: '199190319', eNcf: 'E310000000001' });
     await expect(validity).rejects.toBeInstanceOf(AuthorityServiceNotOfferedError);
     await expect(validity).rejects.toMatchObject({ messageKey: ECF_VALIDITY_NOT_OFFERED, params: { environment: 'CerteCF' } });
     const annulment = certification.voidSequenceRange('org', 'tok', '<ANECF/>');
@@ -110,11 +110,11 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
 
   it('names a commercial approval RNCComprador + e-NCF, as the standard asks', async () => {
     mocked.post.mockResolvedValue({ data: { estado: 'Aceptado' } });
-    await transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001');
+    await transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '199672917', 'E310000000001');
     const [url, form] = mocked.post.mock.calls[0];
     expect(url).toBe(endpoints.commercialApproval);
     const body = form.getBuffer().toString();
-    expect(body).toContain('filename="101672919E310000000001.xml"');
+    expect(body).toContain('filename="199672917E310000000001.xml"');
     expect(body).toContain('Content-Type: text/xml');
   });
 
@@ -131,14 +131,14 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
     [{ mensaje: ['Certificado y/o firma inválida.'], estado: '', codigo: 2 }, 'Rechazado', ['Certificado y/o firma inválida.']],
   ])('reads the DGII’s own answer to an approval: %j', async (data, estado, mensajes) => {
     mocked.post.mockResolvedValue({ data });
-    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001')).resolves.toMatchObject({ estado, mensajes });
+    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '199672917', 'E310000000001')).resolves.toMatchObject({ estado, mensajes });
   });
 
   it('retries an approval the DGII could not process and asks for again', async () => {
     mocked.post.mockResolvedValue({
       data: { mensaje: ['No fue posible procesar la Aprobación Comercial. Favor intentar nuevamente'], estado: 'Aprobación comercial rechazada', codigo: '2' },
     });
-    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001')).rejects.toMatchObject({
+    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '199672917', 'E310000000001')).rejects.toMatchObject({
       messageKey: 'einvoicing.do.authority_asks_to_send_again',
       delivery: 'NOT_DELIVERED',
     });
@@ -150,22 +150,22 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
     [['Las secuencias fueron anuladas correctamente con excepción de las secuencias del detalle'], 'Aceptado Condicional'],
     [['No fue posible anular las secuencias'], 'Rechazado'],
   ])('reads the DGII’s own answer to an annulment: %j', async (mensajes, estado) => {
-    mocked.post.mockResolvedValue({ data: { rnc: '101672919', codigo: '01', nombre: 'Anulación', mensajes } });
+    mocked.post.mockResolvedValue({ data: { rnc: '199672917', codigo: '01', nombre: 'Anulación', mensajes } });
     await expect(transport.voidSequenceRange('org', 'tok', '<ANECF/>')).resolves.toMatchObject({ estado, mensajes });
   });
 
   it.each(['sendCommercialApproval', 'voidSequenceRange'] as const)('reads a 4xx of %s as the DGII’s refusal, not as an outage to retry', async (service) => {
     mocked.post.mockRejectedValue(httpError(400, { mensajes: ['El archivo XML no cumple con la especificación técnica'] }));
-    await expect(transport[service]('org', 'tok', '<X/>', '101672919', 'E310000000001')).resolves.toMatchObject({
+    await expect(transport[service]('org', 'tok', '<X/>', '199672917', 'E310000000001')).resolves.toMatchObject({
       estado: 'Rechazado',
       mensajes: ['El archivo XML no cumple con la especificación técnica'],
     });
   });
 
   it('keeps the DGII’s message when it refuses an approval', async () => {
-    mocked.post.mockRejectedValue(httpError(400, 'El RNC del certificado no está delegado para realizar transacciones para el RNC: 101672919'));
-    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001')).rejects.toMatchObject({
-      authorityMessages: ['El RNC del certificado no está delegado para realizar transacciones para el RNC: 101672919'],
+    mocked.post.mockRejectedValue(httpError(400, 'El RNC del certificado no está delegado para realizar transacciones para el RNC: 199672917'));
+    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '199672917', 'E310000000001')).rejects.toMatchObject({
+      authorityMessages: ['El RNC del certificado no está delegado para realizar transacciones para el RNC: 199672917'],
     });
   });
 });

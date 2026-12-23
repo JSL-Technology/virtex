@@ -11,7 +11,7 @@ import { NotificationService } from '../../../core/services/notification';
 
 /**
  * QA A-02: what signup collected was saved but not shown, the country was free text, and the
- * EIN read `129007988`.
+ * EIN read `129007989`.
  */
 describe('CompanyProfilePage', () => {
   let component: CompanyProfilePage;
@@ -29,7 +29,7 @@ describe('CompanyProfilePage', () => {
       of({
         id: 'org-1',
         legalName: 'QA LLC',
-        taxId: '129007988',
+        taxId: '129007989',
         address: '1600 Pennsylvania Ave NW',
         city: 'Washington',
         state: 'DC',
@@ -39,7 +39,7 @@ describe('CompanyProfilePage', () => {
         countryLocked: true,
       }),
     );
-    organizations.updateProfile.mockReturnValue(of({ taxId: '129007988' }));
+    organizations.updateProfile.mockReturnValue(of({ taxId: '129007989' }));
     countries.getCountryConfig.mockReturnValue(
       of({
         countryCode: 'US',
@@ -77,7 +77,7 @@ describe('CompanyProfilePage', () => {
   });
 
   it('writes the tax id in the country\'s format', () => {
-    expect(component.profileForm.get('taxId')?.value).toBe('12-9007988');
+    expect(component.profileForm.get('taxId')?.value).toBe('12-9007989');
     expect(component.taxIdLabel()).toBe('EIN');
   });
 

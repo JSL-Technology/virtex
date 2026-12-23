@@ -38,7 +38,7 @@ describe('InvoiceRendererService', () => {
   const organization = {
     id: 'org-1',
     legalName: 'Ferretería Demo SRL',
-    taxId: '131234569',
+    taxId: '199234571',
     country: 'DO',
     address: 'Av. 27 de Febrero #345',
     city: 'Santo Domingo',
@@ -63,11 +63,11 @@ describe('InvoiceRendererService', () => {
     total: 7080,
     netReceivable: 7080,
     customerName: 'Constructora Los Pinos SRL',
-    customerTaxId: '101123451',
+    customerTaxId: '199123468',
     customerAddress: 'Calle El Sol #12',
     customer: {
       companyName: 'Constructora Los Pinos SRL',
-      taxId: '101123451',
+      taxId: '199123468',
       country: 'DO',
       address: 'Calle El Sol #12',
     },
@@ -93,8 +93,8 @@ describe('InvoiceRendererService', () => {
 
     expect(html).toContain('Ferretería Demo SRL');
     expect(html).toContain('Constructora Los Pinos SRL');
-    expect(html).toContain('101123451');
-    expect(html).toContain('131234569');
+    expect(html).toContain('199123468');
+    expect(html).toContain('199234571');
     expect(html).toContain('E310000000001');
     expect(html).toContain('Cemento Gris Portland 42.5 kg');
     expect(html).toContain('7,080.00');

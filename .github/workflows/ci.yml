@@ -482,6 +482,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:product-name
 
+      # No test, example or fixture carries a real RNC or cédula: fourteen registered companies were
+      # in a hundred and thirty-four files, and the registry of taxpayers can now say whose each
+      # number is. They come from ranges the DGII has not issued, and its published file, which names
+      # three hundred thousand people, never enters the repository.
+      - name: npm run verify:test-identities
+        if: ${{ !cancelled() }}
+        run: npm run verify:test-identities
+
       # `docs/arquitectura/` is the mandatory reference for every change (ADR-0001). It stops being
       # one quietly: a link that leads nowhere, an ADR left out of the register, or a country matrix
       # that claims more than the market packages declare — a promise without evidence, which the

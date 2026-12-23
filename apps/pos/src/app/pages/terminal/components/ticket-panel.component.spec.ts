@@ -51,7 +51,7 @@ describe('TicketPanelComponent, with a buyer’s tax ID and no server', () => {
     fixture.detectChanges();
     expect(error()).toBeNull();
 
-    customerTaxId.set('101123451');
+    customerTaxId.set('199123468');
     fixture.detectChanges();
     expect(error()?.textContent).toContain('esta venta necesita conexión');
     expect(field()?.getAttribute('aria-describedby')).toBe('pos-customer-tax-id-error');

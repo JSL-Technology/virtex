@@ -126,7 +126,7 @@ describeWithDb('an issued invoice is an immutable snapshot', () => {
     const line = await lineOf(id);
     await ds.query(
       `UPDATE invoices SET balance = 0, status = 'Paid', credited_total = 100, cost_of_sale = 500,
-         notes = 'Reemitido', fiscal_number = 'E310000009999', customer_tax_id = '101234563', "customerName" = 'QA Corregido'
+         notes = 'Reemitido', fiscal_number = 'E310000009999', customer_tax_id = '199234561', "customerName" = 'QA Corregido'
        WHERE id = $1`,
       [id],
     );

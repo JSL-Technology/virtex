@@ -19,7 +19,7 @@ export type CompanyKey = ReturnType<typeof companyKey>;
 
 export const PROFILE: EcfOfflineProfile = {
   emisor: {
-    rnc: '131246753',
+    rnc: '199246756',
     razonSocial: 'Comercial Brisa SRL',
     direccion: 'C/ Duarte 101',
   } as EcfOfflineProfile['emisor'],

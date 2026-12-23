@@ -30,7 +30,7 @@ import { TAX_ID_VALIDATORS, canonicalizeTaxId, isSupportedFiscalCountry, validat
  */
 describe('Tax identifier validation', () => {
   describe('Dominican Republic — RNC and cédula (DGII)', () => {
-    it.each(['131-12345-7', '101010101', '401007551'])('accepts the valid RNC %s', (rnc) => {
+    it.each(['199-12345-1', '199910109', '499907559'])('accepts the valid RNC %s', (rnc) => {
       expect(isValidDominicanTaxId(rnc)).toBe(true);
     });
 
@@ -39,7 +39,7 @@ describe('Tax identifier validation', () => {
     });
 
     it('accepts an 11-digit cédula with a correct Luhn digit', () => {
-      expect(isValidDominicanTaxId('00113918205')).toBe(true);
+      expect(isValidDominicanTaxId('99913918209')).toBe(true);
     });
 
     it('rejects the wrong length outright', () => {
@@ -167,7 +167,7 @@ describe('Tax identifier validation', () => {
     });
 
     it('rejects an unissuable taxpayer-type prefix', () => {
-      expect(isValidPeruvianRuc('99100070970')).toBe(false);
+      expect(isValidPeruvianRuc('99100070970')).toBe(false); // test-identities-allow: a Peruvian RUC
     });
   });
 
@@ -388,8 +388,8 @@ describe('tax-id validators — defects the previous suite could not see', () =>
       ['AR', '30-71234567-1', TaxpayerKind.INDIVIDUAL, false, 'that CUIT declared a person'],
       ['PE', '20123456786', TaxpayerKind.COMPANY, true, 'a 20- RUC as a company'],
       ['PE', '20123456786', TaxpayerKind.INDIVIDUAL, false, 'that RUC declared a person'],
-      ['DO', '131-12345-7', TaxpayerKind.COMPANY, true, 'a 9-digit RNC as a company'],
-      ['DO', '131-12345-7', TaxpayerKind.INDIVIDUAL, false, 'that RNC declared a cédula'],
+      ['DO', '199-12345-1', TaxpayerKind.COMPANY, true, 'a 9-digit RNC as a company'],
+      ['DO', '199-12345-1', TaxpayerKind.INDIVIDUAL, false, 'that RNC declared a cédula'],
       ['VE', 'J-00123072-6', TaxpayerKind.COMPANY, true, 'a J- RIF as a company'],
       ['VE', 'J-00123072-6', TaxpayerKind.INDIVIDUAL, false, 'that RIF declared a person'],
       ['EC', '1710034065001', TaxpayerKind.INDIVIDUAL, true, 'a natural-person RUC'],
@@ -434,7 +434,7 @@ describe('tax-id validators — defects the previous suite could not see', () =>
     });
 
     it('strips only formatting for the numeric countries', () => {
-      expect(canonicalizeTaxId('DO', '131-12345-7')).toBe('131123457');
+      expect(canonicalizeTaxId('DO', '199-12345-1')).toBe('199123451');
       expect(canonicalizeTaxId('US', '12-3456789')).toBe('123456789');
       expect(canonicalizeTaxId('BR', '11.222.333/0001-81')).toBe('11222333000181');
     });
@@ -442,7 +442,7 @@ describe('tax-id validators — defects the previous suite could not see', () =>
     it('is idempotent — canonicalising a canonical value changes nothing', () => {
       for (const [country, value] of [
         ['MX', 'DEM010203AB5'], ['CL', '76.086.428-K'], ['VE', 'J-30599168-5'],
-        ['PA', '15512345-2-2018'], ['DO', '131-12345-7'],
+        ['PA', '15512345-2-2018'], ['DO', '199-12345-1'],
       ] as const) {
         const once = canonicalizeTaxId(country, value);
         expect(canonicalizeTaxId(country, once)).toBe(once);

@@ -81,6 +81,7 @@
     "verify:package-families": "node tools/verify/package-families.mjs",
     "verify:governance": "node --test tools/ci/verify-governance.test.mjs tools/ci/release-check.test.mjs && node tools/ci/verify-governance.mjs",
     "verify:product-name": "node tools/verify/product-name.mjs",
+    "verify:test-identities": "node --test tools/verify/test-identities.test.mjs && node tools/verify/test-identities.mjs",
     "architecture:localization-matrix": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/architecture/localization-matrix.ts",
     "verify:product-scope": "node tools/verify/product-scope.mjs",
     "architecture:vertical-matrix": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/architecture/vertical-matrix.ts",

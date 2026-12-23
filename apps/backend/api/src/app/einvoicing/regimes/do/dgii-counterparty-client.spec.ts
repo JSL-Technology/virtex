@@ -34,7 +34,7 @@ describe('DgiiCounterpartyClient', () => {
 
   it('posts the e-CF to the standard reception resource, without a token where none is declared', async () => {
     request.mockResolvedValueOnce({ status: 200, data: '<ARECF/>' });
-    const answer = await client.deliver('org', { receptionUrl: host, authenticationUrl: null }, '<ECF/>', '130862346E310000000001.xml', certificate);
+    const answer = await client.deliver('org', { receptionUrl: host, authenticationUrl: null }, '<ECF/>', '199862341E310000000001.xml', certificate);
     expect(answer).toEqual({ status: 200, body: '<ARECF/>', endpoint: `${host}/fe/recepcion/api/ecf` });
     const options = request.mock.calls[0][0];
     expect(options).toMatchObject({ method: 'POST', url: `${host}/fe/recepcion/api/ecf`, maxRedirects: 0, proxy: false });
@@ -133,19 +133,19 @@ describe('receptor helpers', () => {
 describe('DGII directory', () => {
   it('takes the entry of the RNC asked about, in any letter case, and nobody else’s', () => {
     const answer = [
-      { nombre: 'Otro', rnc: '101010101', urlRecepcion: 'https://otro' },
-      { Nombre: 'Cliente SRL', RNC: '131246753', UrlRecepcion: 'https://cliente/ecf', UrlAceptacion: 'https://cliente/ecf', UrlOpcional: '' },
+      { nombre: 'Otro', rnc: '199910109', urlRecepcion: 'https://otro' },
+      { Nombre: 'Cliente SRL', RNC: '199246756', UrlRecepcion: 'https://cliente/ecf', UrlAceptacion: 'https://cliente/ecf', UrlOpcional: '' },
     ];
-    expect(entryOf(answer, '131246753')).toEqual({
-      rnc: '131246753',
+    expect(entryOf(answer, '199246756')).toEqual({
+      rnc: '199246756',
       name: 'Cliente SRL',
       receptionUrl: 'https://cliente/ecf',
       approvalUrl: 'https://cliente/ecf',
       authenticationUrl: null,
     });
     expect(entryOf(answer, '999999999')).toBeNull();
-    expect(entryOf([], '131246753')).toBeNull();
-    expect(entryOf([{ rnc: '131246753', urlRecepcion: '' }], '131246753')).toBeNull();
+    expect(entryOf([], '199246756')).toBeNull();
+    expect(entryOf([{ rnc: '199246756', urlRecepcion: '' }], '199246756')).toBeNull();
   });
 
   describe('lookup', () => {
@@ -167,34 +167,34 @@ describe('DGII directory', () => {
     afterEach(() => get.mockRestore());
 
     it('asks with the issuer’s bearer token, and answers from the cache afterwards', async () => {
-      get.mockResolvedValueOnce({ data: [{ nombre: 'C', rnc: '131246753', urlRecepcion: 'https://c' }] });
-      await expect(directory.lookup('org', '131246753', {} as never)).resolves.toMatchObject({ receptionUrl: 'https://c' });
-      await expect(directory.lookup('org', '131246753', {} as never)).resolves.toMatchObject({ receptionUrl: 'https://c' });
+      get.mockResolvedValueOnce({ data: [{ nombre: 'C', rnc: '199246756', urlRecepcion: 'https://c' }] });
+      await expect(directory.lookup('org', '199246756', {} as never)).resolves.toMatchObject({ receptionUrl: 'https://c' });
+      await expect(directory.lookup('org', '199246756', {} as never)).resolves.toMatchObject({ receptionUrl: 'https://c' });
       expect(get).toHaveBeenCalledTimes(1);
-      expect(get.mock.calls[0][1]).toMatchObject({ params: { RNC: '131246753' }, headers: { Authorization: 'Bearer dgii-token' } });
+      expect(get.mock.calls[0][1]).toMatchObject({ params: { RNC: '199246756' }, headers: { Authorization: 'Bearer dgii-token' } });
     });
 
     it('reads a 404 as «not a receptor», and caches that too', async () => {
       get.mockRejectedValueOnce({ response: { status: 404 } });
-      await expect(directory.lookup('org', '131246753', {} as never)).resolves.toBeNull();
-      await expect(directory.lookup('org', '131246753', {} as never)).resolves.toBeNull();
+      await expect(directory.lookup('org', '199246756', {} as never)).resolves.toBeNull();
+      await expect(directory.lookup('org', '199246756', {} as never)).resolves.toBeNull();
       expect(get).toHaveBeenCalledTimes(1);
       expect(cache.set).toHaveBeenLastCalledWith(expect.any(String), 'null', DgiiDirectoryService.NOT_FOUND_TTL_MS);
     });
 
     it('shakes hands again once when the token is refused, and reports an outage as one', async () => {
       get.mockRejectedValueOnce({ response: { status: 401 } }).mockResolvedValueOnce({ data: [] });
-      await expect(directory.lookup('org', '131246753', {} as never)).resolves.toBeNull();
+      await expect(directory.lookup('org', '199246756', {} as never)).resolves.toBeNull();
       expect(auth.invalidate).toHaveBeenCalledWith('org');
       expect(auth.getToken).toHaveBeenLastCalledWith('org', {}, true);
 
       get.mockRejectedValueOnce({ code: 'ECONNRESET' });
-      await expect(directory.lookup('org', '101010101', {} as never)).rejects.toMatchObject({ messageKey: 'einvoicing.transport.authority_unreachable' });
+      await expect(directory.lookup('org', '199910109', {} as never)).rejects.toMatchObject({ messageKey: 'einvoicing.transport.authority_unreachable' });
     });
 
     it('says when the environment publishes no directory, and never asks about a malformed RNC', async () => {
       config.transmissionEndpointsFor.mockResolvedValueOnce({ environment: 'CerteCF', directory: null } as never);
-      await expect(directory.lookup('org', '131246753', {} as never)).rejects.toBeInstanceOf(DirectoryUnavailableError);
+      await expect(directory.lookup('org', '199246756', {} as never)).rejects.toBeInstanceOf(DirectoryUnavailableError);
       await expect(directory.lookup('org', '13124', {} as never)).resolves.toBeNull();
       expect(get).not.toHaveBeenCalled();
     });

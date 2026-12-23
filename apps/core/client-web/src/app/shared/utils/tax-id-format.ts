@@ -1,9 +1,9 @@
 /**
  * A stored tax identifier written the way its country writes it (QA A-02).
  *
- * Identifiers are stored canonical — `129007988` — because the uniqueness check compares that
- * form. People read them with their separators: a US EIN is `12-9007988`, a Dominican cédula
- * `001-1234567-3`. The country's published example is the mask: when the stored value has as many
+ * Identifiers are stored canonical — `129007989` — because the uniqueness check compares that
+ * form. People read them with their separators: a US EIN is `12-9007989`, a Dominican cédula
+ * `999-1234567-7`. The country's published example is the mask: when the stored value has as many
  * letters and digits as the example, the example's separators are put back in the same places.
  * Anything else is returned as stored, never guessed at.
  */

@@ -11,7 +11,7 @@ const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCapture
     attachment: { id: 'att-1', fileName: 'f.pdf', mimeType: 'application/pdf' },
     documentKind: 'invoice',
     market: { countryCode: 'DO', generic: false, documentKind: 'NCF' },
-    supplier: { match: { id: 'sup-1', name: 'Distribuidora', taxId: '131246753' }, name: 'Distribuidora', taxId: '131246753', taxIdValid: true, registry: null, contact: null },
+    supplier: { match: { id: 'sup-1', name: 'Distribuidora', taxId: '199246756' }, name: 'Distribuidora', taxId: '199246756', taxIdValid: true, registry: null, contact: null },
     bill: {
       supplierFiscalNumber: 'B0100000123',
       modifiedSupplierFiscalNumber: null,
@@ -89,7 +89,7 @@ describe('BillMailHandler', () => {
   });
 
   it('leaves anything in doubt for a person, with what was read', async () => {
-    const { handler, bills } = build(suggestion({ supplier: { match: null, name: 'Nuevo', taxId: '131246753', taxIdValid: true, registry: null, contact: null } }));
+    const { handler, bills } = build(suggestion({ supplier: { match: null, name: 'Nuevo', taxId: '199246756', taxIdValid: true, registry: null, contact: null } }));
     const outcome = await handler.handle(message);
     expect(bills.create).not.toHaveBeenCalled();
     expect(outcome.status).toBe('NEEDS_REVIEW');

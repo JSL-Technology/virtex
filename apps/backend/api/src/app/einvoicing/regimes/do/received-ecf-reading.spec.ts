@@ -24,13 +24,13 @@ describe('Received e-CF → purchase reading (DO)', () => {
     fechaEmision: '05-09-2026',
     fechaHoraFirma: '05-09-2026 10:15:00',
     emisor: {
-      rnc: '130862346',
+      rnc: '199862341',
       razonSocial: 'Suplidor & Hijos SRL',
       direccion: 'Calle 1',
       municipio: '320100',
       provincia: '320000',
     },
-    comprador: { rnc: '131246753', razonSocial: 'Empresa SRL' },
+    comprador: { rnc: '199246756', razonSocial: 'Empresa SRL' },
     items: [
       {
         nombre: 'Resma de papel',
@@ -56,7 +56,7 @@ describe('Received e-CF → purchase reading (DO)', () => {
     expect(reading).toEqual({
       documentKind: 'invoice',
       supplierName: 'Suplidor & Hijos SRL',
-      supplierTaxId: '130862346',
+      supplierTaxId: '199862341',
       supplierContact: { address: 'Calle 1', email: null, phone: null },
       supplierFiscalNumber: 'E310000000123',
       modifiedSupplierFiscalNumber: null,

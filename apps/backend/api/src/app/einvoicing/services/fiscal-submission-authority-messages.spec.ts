@@ -56,7 +56,7 @@ describeWithDb('FiscalSubmissionService: the DGII\'s messages, for a reader of a
 
   const SIGNATURE = 'Certificado y/o firma inválida.';
   const UNKNOWN = 'El campo FechaVencimientoSecuencia no corresponde a la secuencia.';
-  const NOT_DELEGATED = 'El RNC del certificado no está delegado para realizar transacciones para el RNC: 131880738';
+  const NOT_DELEGATED = 'El RNC del certificado no está delegado para realizar transacciones para el RNC: 199880732';
 
   beforeAll(async () => {
     ds = await openTestDataSource();
@@ -157,7 +157,7 @@ describeWithDb('FiscalSubmissionService: the DGII\'s messages, for a reader of a
         code: null,
         language: 'es',
         messageKey: 'einvoicing.do.authority_message.certificate_not_delegated_for',
-        params: { rnc: '131880738' },
+        params: { rnc: '199880732' },
       },
     ]);
   });
@@ -188,7 +188,7 @@ describeWithDb('FiscalSubmissionService: the DGII\'s messages, for a reader of a
       messageKey: 'einvoicing.do.authority_refused_credentials',
       params: {
         detail: [
-          { messageKey: 'einvoicing.do.authority_message.certificate_not_delegated_for', params: { rnc: '131880738' } },
+          { messageKey: 'einvoicing.do.authority_message.certificate_not_delegated_for', params: { rnc: '199880732' } },
           { messageKey: 'einvoicing.authority_said_verbatim', params: { text: UNKNOWN } },
         ],
       },

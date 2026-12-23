@@ -72,7 +72,7 @@ export class RegisterUserDto {
      * whose tenants have no verifiable tax identity cannot issue a compliant document for any of
      * these markets.
      */
-    @ApiProperty({ example: '131-12345-7', description: 'Tax ID (RNC, RFC, EIN, NIT, RUT…)' })
+    @ApiProperty({ example: '199-12345-1', description: 'Tax ID (RNC, RFC, EIN, NIT, RUT…)' })
     @IsNotEmpty({ message: 'validation.register_user.tax_id_required' })
     @IsString({ message: 'validation.register_user.tax_id_must_text' })
     @IsTaxIdValidForCountry()

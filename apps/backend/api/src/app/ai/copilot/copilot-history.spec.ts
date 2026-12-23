@@ -54,11 +54,11 @@ describe('maskIdentifiers', () => {
   it('masks identifiers, e-mails and bank numbers at any depth, keeping the last four', () => {
     expect(
       maskIdentifiers({
-        items: [{ id: 'c-1', name: 'Caribe SRL', taxId: '131246753', email: 'pagos@caribe.com.do', total: 1500 }],
+        items: [{ id: 'c-1', name: 'Caribe SRL', taxId: '199246756', email: 'pagos@caribe.com.do', total: 1500 }],
         bank: { accountNumber: '9600-1234-5678' },
       }),
     ).toEqual({
-      items: [{ id: 'c-1', name: 'Caribe SRL', taxId: '•••6753', email: 'p•••@•••.do', total: 1500 }],
+      items: [{ id: 'c-1', name: 'Caribe SRL', taxId: '•••6756', email: 'p•••@•••.do', total: 1500 }],
       bank: { accountNumber: '•••5678' },
     });
   });

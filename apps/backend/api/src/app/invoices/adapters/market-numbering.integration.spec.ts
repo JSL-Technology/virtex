@@ -318,7 +318,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
 
     it('closes a declared stretch from the next unissued number, never one already issued, and skips none', async () => {
       await register({ countryCode: 'DO', documentType: 'E31', startsAt: 1, endsAt: 100, validUntil: '2027-12-31' });
-      await issue('DO', { currencyCode: 'DOP', customerTaxId: '130456781' }); // E310000000001 is issued.
+      await issue('DO', { currencyCode: 'DOP', customerTaxId: '199456785' }); // E310000000001 is issued.
 
       await dataSource.transaction(async (manager) => {
         const range = await lockedRange(manager, 'DO', 'E31');
@@ -330,7 +330,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       });
 
       // The numbers declared void are never drawn, and the first one after them is not skipped.
-      expect((await issue('DO', { currencyCode: 'DOP', customerTaxId: '130456781' })).fiscalNumber).toBe('E310000000011');
+      expect((await issue('DO', { currencyCode: 'DOP', customerTaxId: '199456785' })).fiscalNumber).toBe('E310000000011');
 
       await dataSource.transaction(async (manager) => {
         const range = await lockedRange(manager, 'DO', 'E31');

@@ -56,8 +56,8 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
   jest.setTimeout(120_000);
 
   /** Two people with a valid cédula and one with none; the second is the first corrected. */
-  const CEDULA = '00100000017';
-  const RNC = '131234569';
+  const CEDULA = '99900900012';
+  const RNC = '199234571';
 
   let ds: DataSource;
   let payables: AccountsPayableService;
@@ -223,7 +223,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
     };
     informal = await supplier('Juana Pérez', CEDULA, 'INDIVIDUAL', 'DO', 'CEDULA');
     abroad = await supplier('Cloud Inc.', '98-7654321', null, 'US', null);
-    company = await supplier('Suplidora SRL', '130862346', 'COMPANY', 'DO', 'RNC');
+    company = await supplier('Suplidora SRL', '199862341', 'COMPANY', 'DO', 'RNC');
   });
 
   afterEach(async () => {

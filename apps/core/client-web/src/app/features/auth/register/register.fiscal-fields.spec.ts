@@ -27,7 +27,7 @@ const DO_WITH_FISCAL: CountryConfig = {
   phoneCode: '+1',
   fiscalAuthority: 'DGII',
   taxIdLabel: 'RNC / Cédula',
-  taxIdExample: '131-12345-7',
+  taxIdExample: '199-12345-1',
   taxIdPattern: '^\\d{3}-?\\d{5}-?\\d$|^\\d{11}$',
   taxIdHasCheckDigit: true,
   individualDocument: { code: 'CEDULA', label: 'Cédula', pattern: '^\\d{11}$' },
@@ -137,7 +137,7 @@ describe('RegisterPage — DO fiscal field (production-shaped config)', () => {
 
   it('is invalid (and therefore blocks step 4) while tipoIngreso is empty', () => {
     component.configuration.patchValue({
-      taxId: '131-12345-7',
+      taxId: '199-12345-1',
       address: 'Av. Churchill 1099',
       city: 'Santo Domingo',
       state: '01',
@@ -171,7 +171,7 @@ describe('RegisterPage — DO fiscal field (production-shaped config)', () => {
 
   it('sends tipoIngreso in the register-checkout payload once chosen', () => {
     component.configuration.patchValue({
-      taxId: '131-12345-7',
+      taxId: '199-12345-1',
       address: 'Av. Churchill 1099',
       city: 'Santo Domingo',
       state: '01',

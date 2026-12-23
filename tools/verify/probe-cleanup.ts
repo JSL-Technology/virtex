@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
  * Release the fiscal identities a previous verification run is still holding.
  *
  * A verification script that only passes against a virgin database is not a verification script.
- * These probes register real, well-formed fiscal identities — `130862346` is a valid Dominican
+ * These probes register real, well-formed fiscal identities — `199862341` is a valid Dominican
  * RNC, `DEM010203AB5` a valid Mexican RFC — and `organizations` carries a unique index on
  * `(tax_id, fiscal_region_id)`. So the first run succeeded and every run after it failed on a
  * duplicate, which from the operator's chair is indistinguishable from the product being broken.

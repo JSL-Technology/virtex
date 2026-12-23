@@ -10,7 +10,7 @@ describe('decrypted certificates are kept, and the receptor has a global ceiling
   const settings: Record<string, string | undefined> = { SIGNING_CERT_ENCRYPTION_KEY: 'clave-de-prueba-para-certificados' };
   const vault = new CertificateVaultService({ get: (key: string) => settings[key] } as never);
   const stored = async (): Promise<Pick<SigningCertificate, 'encryptedPfx' | 'encryptedPassword'>> => ({
-    encryptedPfx: await vault.encrypt(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12'))),
+    encryptedPfx: await vault.encrypt(readFileSync(join(FIXTURES, 'test-ecf-do-199190319.p12'))),
     encryptedPassword: await vault.encrypt('virtex-pruebas'),
   });
 

@@ -16,17 +16,17 @@ describe('authority messages', () => {
   } as unknown as TranslateService;
 
   const known: AuthorityMessageView = {
-    text: 'El RNC del certificado no está delegado para el RNC: 131880738',
+    text: 'El RNC del certificado no está delegado para el RNC: 199880732',
     code: '3',
     language: 'es',
     messageKey: 'einvoicing.do.authority_message.certificate_not_delegated_for',
-    params: { rnc: '131880738' },
+    params: { rnc: '199880732' },
   };
   const unknown: AuthorityMessageView = { text: 'Algo que la DGII no publicó', code: null, language: 'es', messageKey: null, params: {} };
 
   it('gives a reader of another language the translation first and the authority’s words beside it', () => {
     expect(wordAuthorityMessage(translate, known, 'en')).toEqual({
-      text: "The certificate's RNC is not delegated for RNC 131880738.",
+      text: "The certificate's RNC is not delegated for RNC 199880732.",
       lang: 'en',
       original: known.text,
       originalLang: 'es',

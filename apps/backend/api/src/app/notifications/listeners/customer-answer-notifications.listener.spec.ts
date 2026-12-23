@@ -11,7 +11,7 @@ describe('CustomerAnswerNotificationsListener', () => {
   const event: CustomerRefusedDocumentEvent = {
     organizationId: 'org-1',
     documentNumber: 'E310000000077',
-    customerTaxId: '131190316',
+    customerTaxId: '199190319',
     customerName: 'Colmado Pérez & Hijos',
     reason: 'Mercancía no recibida',
     invoiceId: 'inv-1',
@@ -58,7 +58,7 @@ describe('CustomerAnswerNotificationsListener', () => {
     await listener.onRefused({ ...event, customerName: null, reason: null, invoiceId: null });
     expect(create.mock.calls[0][2]).toMatchObject({
       bodyKey: 'notifications.customer_refused_document.body',
-      params: { customer: '131190316' },
+      params: { customer: '199190319' },
       link: '/invoices',
     });
   });

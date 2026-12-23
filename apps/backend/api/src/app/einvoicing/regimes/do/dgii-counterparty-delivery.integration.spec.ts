@@ -12,8 +12,8 @@ import { DgiiCounterpartyDeliveryService, MAX_DELIVERY_ATTEMPTS } from './dgii-c
 import { DirectoryUnavailableError } from './dgii-directory.service';
 import { CounterpartyServiceError } from './dgii-counterparty-client';
 
-const ISSUER = '130862346';
-const BUYER = '131246753';
+const ISSUER = '199862341';
+const BUYER = '199246756';
 
 const ecf = (eNcf: string, buyer: string | null = BUYER) =>
   `<ECF><Encabezado><IdDoc><TipoeCF>31</TipoeCF><eNCF>${eNcf}</eNCF></IdDoc><Emisor><RNCEmisor>${ISSUER}</RNCEmisor></Emisor>` +

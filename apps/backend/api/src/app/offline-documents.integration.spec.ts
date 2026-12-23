@@ -56,7 +56,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   jest.setTimeout(120_000);
 
   const FIXTURES = join(__dirname, '../../../../../tools/fixtures/signing-certificates');
-  const RNC = '131190316';
+  const RNC = '199190319';
   const TILL = 'CAJA-1';
   const HOUR = 3_600_000;
   const CASHIER = randomUUID();
@@ -83,7 +83,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   let audited: Array<{ entity: string; after: Record<string, unknown> }> = [];
 
   const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService);
-  const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
+  const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-199190319.p12')), 'virtex-pruebas');
   const signer = new EcfSignerService();
   const schema = new DgiiSchemaValidatorService();
 
@@ -314,7 +314,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   it('writes the e-CF the server writes for the same sale, for a consumer and for a taxpayer', async () => {
     const device = await authorisedTill();
     const unsigned = (xml: string) => xml.replace(/<Signature[\s\S]*<\/Signature>/, '').replace(/<FechaHoraFirma>[^<]*<\/FechaHoraFirma>/, '');
-    for (const buyer of [null, { customerName: 'Comprador «QA» SRL', customerTaxId: '101234563' }]) {
+    for (const buyer of [null, { customerName: 'Comprador «QA» SRL', customerTaxId: '199234561' }]) {
       sent = [];
       const sale = await till.processSale(organizationId, operator(CASHIER), {
         terminalId: TILL,
@@ -336,10 +336,10 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
 
   it('takes the document that credits a taxpayer, whoever hands it over', async () => {
     const device = await authorisedTill();
-    const rung = await ringOffline(device, { type: 'E31', buyer: { taxId: '101234563', name: 'Comprador SRL' }, payments: [{ method: 'card', amount: 149.27 }] });
+    const rung = await ringOffline(device, { type: 'E31', buyer: { taxId: '199234561', name: 'Comprador SRL' }, payments: [{ method: 'card', amount: 149.27 }] });
     // The cashier who rang it has left: the document proves it was rung on that till, and by whom.
     const sale = await handOver(rung.dto, operator(OTHER_CASHIER));
-    expect(sale).toMatchObject({ fiscalDocumentType: 'E31', customerTaxId: '101234563', cashierId: CASHIER, paymentMethod: 'card' });
+    expect(sale).toMatchObject({ fiscalDocumentType: 'E31', customerTaxId: '199234561', cashierId: CASHIER, paymentMethod: 'card' });
     await until(rung.saleId, 'ACCEPTED');
     expect(sent).toEqual([rung.xml]);
 
@@ -385,7 +385,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     };
     const profile = device.kit.profile as unknown as EcfOfflineProfile;
     await refused(withDocument((await signTillEcf(profile, sale, signingKey(device.kit, forged.privateKey))).xml), 'einvoicing.do.offline_document_signature_invalid');
-    const stranger = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-101010632.p12')), 'virtex-pruebas');
+    const stranger = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-199910631.p12')), 'virtex-pruebas');
     const der = stranger.certificatePem.replace(/-----[^-]+-----|\s/g, '');
     await refused(
       withDocument((await signTillEcf(profile, sale, { ...signingKey(device.kit, forged.privateKey), certificate: der })).xml),

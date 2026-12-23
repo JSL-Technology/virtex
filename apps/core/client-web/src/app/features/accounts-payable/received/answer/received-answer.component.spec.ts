@@ -18,7 +18,7 @@ describe('ReceivedAnswerComponent', () => {
   const answered = jest.fn();
 
   const document: ReceivedPurchaseDocument = {
-    id: 'r1', countryCode: 'DO', issuerTaxId: '131190316', issuerName: 'Ferretería Pérez', documentNumber: 'E310000000123', documentType: '31',
+    id: 'r1', countryCode: 'DO', issuerTaxId: '199190319', issuerName: 'Ferretería Pérez', documentNumber: 'E310000000123', documentType: '31',
     issueDate: '2026-09-05', total: '1180.00', receivedAt: '2026-09-05T14:00:00Z', supplier: null, billId: null, takesAnswer: true, answer: null,
   };
   const answer = (overrides: Partial<ReceivedDocumentAnswer> = {}): ReceivedDocumentAnswer => ({

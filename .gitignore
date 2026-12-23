@@ -77,3 +77,8 @@ __pycache__/
 
 # Desktop shell: written at build time by tools/desktop/write-app-config.mjs (never committed)
 apps/desktop/config/
+
+# The DGII's published registry of taxpayers names three hundred thousand people: it is uploaded to
+# the product and never kept in the repository (`verify:test-identities`).
+*RNC_CONTRIBUYENTES*
+DGII_RNC*

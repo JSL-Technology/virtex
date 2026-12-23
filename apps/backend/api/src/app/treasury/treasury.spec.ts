@@ -256,7 +256,7 @@ describeWithDb('treasury', () => {
         kind: 'multiple_bank',
         swiftBic: 'BPDODOSX',
         localCode: 'BPDODOSXXXX',
-        taxId: '101010632',
+        taxId: '101010632', // test-identities-allow: a bank of the published catalogue
         countryCode: 'DO',
         isActive: true,
       });
@@ -265,7 +265,7 @@ describeWithDb('treasury', () => {
       // A passive BIC is not a SWIFT address; the BCRD participant code is kept.
       expect(byName.get('Asociación Duarte')).toMatchObject({ swiftBic: null, localCode: 'ADUADOS1XXX' });
       // Directories disagree and nothing official settles it.
-      expect(byName.get('Banco Adopem')).toMatchObject({ swiftBic: null, localCode: null, taxId: '103003109' });
+      expect(byName.get('Banco Adopem')).toMatchObject({ swiftBic: null, localCode: null, taxId: '103003109' }); // test-identities-allow: a bank of the published catalogue
 
       // Idempotent: a second run adds nothing.
       await expect(banks.importReference(organizationId)).resolves.toEqual({ country: 'DO', added: 0, skipped: 43 });
@@ -279,7 +279,7 @@ describeWithDb('treasury', () => {
       // and one known only by its RNC.
       const mine = await banks.create({ name: 'BANCO POPULAR DOMINICANO, S.A. - BANCO MULTIPLE', localCode: 'MINE' }, organizationId);
       const bic = await banks.create({ name: 'Mi banco de nómina', swiftBic: 'BRRDDOSDXXX' }, organizationId);
-      const rnc = await banks.create({ name: 'Cooperativa X', taxId: '1-01-74527-4' }, organizationId);
+      const rnc = await banks.create({ name: 'Cooperativa X', taxId: '1-01-74527-4' }, organizationId); // test-identities-allow: a bank of the published catalogue
 
       await expect(banks.importReference(organizationId)).resolves.toEqual({ country: 'DO', added: 40, skipped: 3 });
 

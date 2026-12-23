@@ -82,7 +82,7 @@ describeWithDb('vendor bills import', () => {
     } as unknown as AccountsPayableService;
     const suppliers = {
       findByTaxId: async (_org: string, taxId: string) =>
-        taxId.replace(/\D/g, '') === '131123457' ? { id: '44444444-4444-4444-8444-444444444444' } : null,
+        taxId.replace(/\D/g, '') === '199123451' ? { id: '44444444-4444-4444-8444-444444444444' } : null,
     } as unknown as SuppliersService;
 
     provider = new VendorBillsDataTransferProvider(
@@ -102,7 +102,7 @@ describeWithDb('vendor bills import', () => {
   afterAll(() => dropTestOrganization(dataSource, organizationId));
 
   it('creates each row as the one-line bill the form would send, by the person who imported it', async () => {
-    const [row] = rows('131-12345-7,B0100000123,2026-01-15,2026-02-14,Mantenimiento enero,6105,10000,1800,11800');
+    const [row] = rows('199-12345-1,B0100000123,2026-01-15,2026-02-14,Mantenimiento enero,6105,10000,1800,11800');
     expect(await refusalOf(row)).toBeNull();
 
     await provider.import.create(row, context);
@@ -126,11 +126,11 @@ describeWithDb('vendor bills import', () => {
     const refusals = await Promise.all(
       rows(
         '000-00000-0,B0100000201,2026-01-15,2026-02-14,Sin proveedor,6105,100,,',
-        '131-12345-7,B0100000202,2026-01-15,2026-02-14,Total mal,6105,100,18,120',
-        '131-12345-7,B0100000203,2026-01-15,2026-02-14,Cuenta por pagar,2101,100,,',
-        '131-12345-7,B0100000999,2026-01-15,2026-02-14,Ya registrada,6105,100,,',
-        '131-12345-7,B0100000204,2026-02-15,2026-01-14,Vence antes,6105,100,,',
-        '131-12345-7,B0100000205,2026-01-15,2026-02-14,Correcta,6105,100,,',
+        '199-12345-1,B0100000202,2026-01-15,2026-02-14,Total mal,6105,100,18,120',
+        '199-12345-1,B0100000203,2026-01-15,2026-02-14,Cuenta por pagar,2101,100,,',
+        '199-12345-1,B0100000999,2026-01-15,2026-02-14,Ya registrada,6105,100,,',
+        '199-12345-1,B0100000204,2026-02-15,2026-01-14,Vence antes,6105,100,,',
+        '199-12345-1,B0100000205,2026-01-15,2026-02-14,Correcta,6105,100,,',
       ).map(refusalOf),
     );
 
@@ -148,9 +148,9 @@ describeWithDb('vendor bills import', () => {
   it('refuses the same supplier\'s same document twice in one file, however it is written', async () => {
     const problems = await provider.import.checkFile(
       rows(
-        '131-12345-7,B0100000301,2026-01-15,2026-02-14,Primera,6105,100,,',
-        '131 12345 7,b01-00000301,2026-01-15,2026-02-14,Repetida,6105,100,,',
-        '131-12345-7,B0100000302,2026-01-15,2026-02-14,Otra,6105,100,,',
+        '199-12345-1,B0100000301,2026-01-15,2026-02-14,Primera,6105,100,,',
+        '199 12345 1,b01-00000301,2026-01-15,2026-02-14,Repetida,6105,100,,',
+        '199-12345-1,B0100000302,2026-01-15,2026-02-14,Otra,6105,100,,',
       ),
     );
 

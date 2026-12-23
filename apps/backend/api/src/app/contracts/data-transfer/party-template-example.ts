@@ -6,7 +6,7 @@ import { fiscalIdentifierFor, knownMarket } from '../../markets';
  *
  * A template is the first thing a person sees of the import, and it teaches by example: whatever
  * is in the sample row is what they copy their file's shape from. The columns were constants, so
- * every market downloaded the same Dominican one — `RNC` as the document type, a `131-12345-7`
+ * every market downloaded the same Dominican one — `RNC` as the document type, a `199-12345-1`
  * tax id, `DO` as the country and a Santo Domingo address — and a Mexican company was being shown
  * an identifier its own authority does not issue, for a country it does not operate in.
  *

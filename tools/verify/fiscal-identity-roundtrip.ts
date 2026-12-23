@@ -86,7 +86,7 @@ async function main() {
       ['GT', '1234567-9'],
       ['NI', 'J0310000012345'],
       ['PA', '15512345-2-2018'],
-      ['DO', '131-12345-7'],
+      ['DO', '199-12345-1'],
     ] as const) {
       const region = await regions.findOne({ where: { countryCode: country } });
       if (!region) {

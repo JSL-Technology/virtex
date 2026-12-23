@@ -91,10 +91,10 @@ const FALLBACK_ATTRIBUTES = ['OU', 'CN'];
 /**
  * ETSI EN 319 412-1 semantics identifiers: `VAT` (tax), `NTR` (trade register), `IDC` (identity
  * card), `PAS` (passport), `PNO` (national personal number), `TIN`, `CPI`, then the country and a
- * hyphen. `VATDO-130456781` names RNC 130456781.
+ * hyphen. `VATDO-199456785` names RNC 199456785.
  */
 const ETSI_PREFIX = /^(?:VAT|NTR|IDC|PAS|PNO|TIN|CPI|LEI)[A-Z]{2}[-:]/;
-/** A national label written before the number: `RNC 130456781`, `RFC:EKU9003173C9`, `CUIT 20-…`. */
+/** A national label written before the number: `RNC 199456785`, `RFC:EKU9003173C9`, `CUIT 20-…`. */
 const LABEL_PREFIX = /^(?:RNC|RFC|RUC|RUT|NIT|CUIT|CUIL|CNPJ|CPF|CI|DNI|CC|CEDULA)[\s:.#-]*/;
 
 const compact = (value: string): string => value.toUpperCase().replace(/[^0-9A-ZÑ&]/g, '');
@@ -108,7 +108,7 @@ function identifierCandidates(raw: string): string[] {
   // `EKU9003173C9 / VADA800927HSRSRL05` — the SAT writes the RFC and the representative's CURP in
   // one attribute; each part is a candidate of its own.
   for (const part of unprefixed.split(/[\s/,;|]+/)) out.push(compact(part.replace(LABEL_PREFIX, '')));
-  // A number written after letters with no separator: `RNC130456781`, `IDCDO00112345673`.
+  // A number written after letters with no separator: `RNC199456785`, `IDCDO99912345677`.
   const trailingDigits = compact(unprefixed).match(/\d[\dK]*$/);
   if (trailingDigits) out.push(trailingDigits[0]);
   return out.filter((candidate) => candidate.length >= 5);

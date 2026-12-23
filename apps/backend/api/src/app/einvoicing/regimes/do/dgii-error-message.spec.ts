@@ -1,7 +1,7 @@
 import { DgiiCredentialsRefusedError, dgiiMessageCodes, dgiiMessages, isCredentialRefusal, isHtmlBody } from './dgii-error-message';
 
 describe('dgiiMessages: what the DGII said, whatever shape it said it in', () => {
-  const DELEGATION = 'El RNC 131190316 del certificado no está delegado para realizar transacciones.';
+  const DELEGATION = 'El RNC 199190319 del certificado no está delegado para realizar transacciones.';
 
   it.each([
     ['a bare string', DELEGATION, [DELEGATION]],
@@ -75,12 +75,12 @@ describe('dgiiMessageCodes: the code the DGII sent beside each message', () => {
 
 describe('DgiiCredentialsRefusedError', () => {
   it('cites the DGII\'s words in its parameters, so each is worded in the reader\'s language', () => {
-    const error = new DgiiCredentialsRefusedError(['El RNC del certificado no está delegado para realizar transacciones para el RNC: 131880738', 'Otra cosa']);
-    expect(error.authorityMessages).toEqual(['El RNC del certificado no está delegado para realizar transacciones para el RNC: 131880738', 'Otra cosa']);
+    const error = new DgiiCredentialsRefusedError(['El RNC del certificado no está delegado para realizar transacciones para el RNC: 199880732', 'Otra cosa']);
+    expect(error.authorityMessages).toEqual(['El RNC del certificado no está delegado para realizar transacciones para el RNC: 199880732', 'Otra cosa']);
     expect(error.countryCode).toBe('DO');
     expect(error.params).toEqual({
       detail: [
-        { messageKey: 'einvoicing.do.authority_message.certificate_not_delegated_for', params: { rnc: '131880738' } },
+        { messageKey: 'einvoicing.do.authority_message.certificate_not_delegated_for', params: { rnc: '199880732' } },
         { messageKey: 'einvoicing.authority_said_verbatim', params: { text: 'Otra cosa' } },
       ],
     });

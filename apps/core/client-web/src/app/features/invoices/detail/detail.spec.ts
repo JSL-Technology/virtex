@@ -289,7 +289,7 @@ describe('InvoiceDetailPage', () => {
   // Audit 2026-12-12, N-01: the accepted e-CF is delivered to the buyer's receptor, retried on demand.
   it('shows where the delivery to the buyer stands and asks for another attempt', () => {
     const einvoicing = TestBed.inject(EinvoicingService);
-    const failed = { id: 'd1', submissionId: 's1', fiscalNumber: 'E310000000001', counterpartyTaxId: '131246753', counterpartyName: 'Cliente SRL', status: 'FAILED', endpointHost: 'receptor.example.do', reasonCode: null, acknowledgementVerified: null, acknowledgedAt: null, attempts: 10, nextAttemptAt: null, lastError: 'einvoicing.delivery.unreachable (ECONNREFUSED)', messages: [], deliveredAt: null, hasAcknowledgement: false } as CounterpartyDeliveryView;
+    const failed = { id: 'd1', submissionId: 's1', fiscalNumber: 'E310000000001', counterpartyTaxId: '199246756', counterpartyName: 'Cliente SRL', status: 'FAILED', endpointHost: 'receptor.example.do', reasonCode: null, acknowledgementVerified: null, acknowledgedAt: null, attempts: 10, nextAttemptAt: null, lastError: 'einvoicing.delivery.unreachable (ECONNREFUSED)', messages: [], deliveredAt: null, hasAcknowledgement: false } as CounterpartyDeliveryView;
     jest.spyOn(einvoicing, 'getDelivery').mockReturnValue(of(failed));
     const retry = jest.spyOn(einvoicing, 'retryDelivery').mockReturnValue(of({ ...failed, status: 'DELIVERED', attempts: 1, hasAcknowledgement: true }));
     mockNotificationService.showSuccess = jest.fn();
@@ -309,7 +309,7 @@ describe('InvoiceDetailPage', () => {
   // QA-16: a customer's formal refusal was kept and no screen showed it.
   it('shows that the buyer refused the document, why, and what corrects it', () => {
     const einvoicing = TestBed.inject(EinvoicingService);
-    const refused: CustomerAnswerView = { verdict: 'REJECTED', reason: 'Mercancía no recibida', customerTaxId: '131246753', verified: false, receivedAt: '2026-12-20T14:00:00Z' };
+    const refused: CustomerAnswerView = { verdict: 'REJECTED', reason: 'Mercancía no recibida', customerTaxId: '199246756', verified: false, receivedAt: '2026-12-20T14:00:00Z' };
     jest.spyOn(einvoicing, 'getCustomerAnswer').mockReturnValue(of(refused));
     component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
     component.submission.set({ id: 's1', status: 'ACCEPTED', messages: [], lastError: null, reviewRequiredAt: null, nextAttemptAt: null } as never);

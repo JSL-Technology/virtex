@@ -46,11 +46,11 @@ describe('the supplier’s document, by its market’s rule', () => {
   });
 
   it('accepts a valid identifier and returns the number in the market’s canonical form', async () => {
-    await expect(check('DO', 'b01-0000-0001', { name: 'X', taxId: '130-86234-6' })).resolves.toBe('B0100000001');
+    await expect(check('DO', 'b01-0000-0001', { name: 'X', taxId: '199-86234-1' })).resolves.toBe('B0100000001');
   });
 
   it('says what the authority refused and why, in that authority’s name', async () => {
-    await expect(check('DO', 'B01-123', { name: 'X', taxId: '130862346' })).rejects.toMatchObject({
+    await expect(check('DO', 'B01-123', { name: 'X', taxId: '199862341' })).rejects.toMatchObject({
       messageKey: 'accounts_payable.supplier_document_refused',
       params: {
         document: 'B01-123',
@@ -58,7 +58,7 @@ describe('the supplier’s document, by its market’s rule', () => {
         reason: { messageKey: 'accounts_payable.supplier_document_reason.format', params: { example: exampleDocumentNumber('DO') } },
       },
     });
-    await expect(check('DO', 'B9900000001', { name: 'X', taxId: '130862346' })).rejects.toMatchObject({
+    await expect(check('DO', 'B9900000001', { name: 'X', taxId: '199862341' })).rejects.toMatchObject({
       messageKey: 'accounts_payable.supplier_document_refused',
       params: { reason: { messageKey: 'accounts_payable.supplier_document_reason.unknown_type' } },
     });
@@ -97,7 +97,7 @@ describe('the supplier’s document, by its market’s rule', () => {
   it('refuses the same document from the same supplier on a second live bill, in any market', async () => {
     const duplicate = { messageKey: 'accounts_payable.supplier_document_already_recorded' };
     await expect(
-      check('DO', 'B0100000001', { id: 'sup-1', name: 'X', taxId: '130862346' }, [{ id: 'bill-1' }]),
+      check('DO', 'B0100000001', { id: 'sup-1', name: 'X', taxId: '199862341' }, [{ id: 'bill-1' }]),
     ).rejects.toMatchObject(duplicate);
     // The rule ran in one market only: elsewhere the same invoice could be entered and paid twice.
     await expect(

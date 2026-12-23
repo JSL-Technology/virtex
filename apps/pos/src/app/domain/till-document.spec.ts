@@ -71,15 +71,15 @@ describe('the documents a till signs', () => {
       signedAt: '22-12-2026 17:04:05',
       contingencyLegendKey: 'invoice.pdf.contingency_legend_do',
     });
-    expect(document?.stamp.verificationUrl).toContain('ConsultaTimbreFC?RncEmisor=131246753&ENCF=E320000000051&MontoTotal=31.27');
+    expect(document?.stamp.verificationUrl).toContain('ConsultaTimbreFC?RncEmisor=199246756&ENCF=E320000000051&MontoTotal=31.27');
     expect(document?.stamp.qrDataUri).toMatch(/^data:image\/png;base64,/);
   });
 
   it('issues a crédito fiscal to a buyer who gives an RNC and a name', async () => {
     const document = await (await issuer())?.issue(
-      sale({ fiscalNumber: 'E310000000007', numberExpiresOn: '2027-12-31', buyerTaxId: '101-12345-1', buyerName: 'Ferretería Sol SRL' }),
+      sale({ fiscalNumber: 'E310000000007', numberExpiresOn: '2027-12-31', buyerTaxId: '199-12346-8', buyerName: 'Ferretería Sol SRL' }),
     );
-    expect(field(document?.payload ?? '', 'RNCComprador')).toBe('101123451');
+    expect(field(document?.payload ?? '', 'RNCComprador')).toBe('199123468');
     expect(field(document?.payload ?? '', 'FechaVencimientoSecuencia')).toBe('31-12-2027');
     expect(document?.stamp.verificationUrl).toContain('/ConsultaTimbre?');
   });

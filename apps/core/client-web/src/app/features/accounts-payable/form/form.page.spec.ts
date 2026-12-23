@@ -672,7 +672,7 @@ describe('VendorBillFormPage', () => {
       attachment: { id: 'att-1', fileName: 'factura.jpg', mimeType: 'image/jpeg' },
       market: { countryCode: 'DO', generic: false, documentKind: 'NCF' },
       documentKind: 'invoice',
-      supplier: { match: { id: 's1', name: 'Suplidora del Caribe', taxId: '131246753' }, name: 'Suplidora', taxId: '131246753', taxIdValid: true, registry: null },
+      supplier: { match: { id: 's1', name: 'Suplidora del Caribe', taxId: '199246756' }, name: 'Suplidora', taxId: '199246756', taxIdValid: true, registry: null },
       bill: {
         supplierFiscalNumber: 'B01-123',
         modifiedSupplierFiscalNumber: null,
@@ -735,7 +735,7 @@ describe('VendorBillFormPage', () => {
       attachment: { id: 'att-x', fileName: 'E310000000124.xml', mimeType: 'application/xml' },
       market: { countryCode: 'DO', generic: false, documentKind: 'NCF' },
       documentKind: 'invoice',
-      supplier: { match: { id: 's1', name: 'Suplidora del Caribe', taxId: '130862346' }, name: 'Suplidora', taxId: '130862346', taxIdValid: true, registry: null },
+      supplier: { match: { id: 's1', name: 'Suplidora del Caribe', taxId: '199862341' }, name: 'Suplidora', taxId: '199862341', taxIdValid: true, registry: null },
       bill: {
         supplierFiscalNumber: 'E310000000124',
         modifiedSupplierFiscalNumber: null,
@@ -773,7 +773,7 @@ describe('VendorBillFormPage', () => {
       supplier: {
         match: null,
         name: 'Otra Empresa SRL',
-        taxId: '101010632',
+        taxId: '199910631',
         taxIdValid: true,
         registry: null,
         contact: { address: 'Av. Lincoln 500', email: 'fe@otra.example', phone: null },
@@ -829,8 +829,8 @@ describe('VendorBillFormPage', () => {
       receive();
       createButton()?.click();
       const request = httpMock.expectOne((r) => r.url === `${API}/suppliers` && r.method === 'POST');
-      expect(request.request.body).toEqual({ name: 'Otra Empresa SRL', taxId: '101010632', address: 'Av. Lincoln 500', email: 'fe@otra.example' });
-      const created = { id: 's9', name: 'Otra Empresa SRL', taxId: '101010632' };
+      expect(request.request.body).toEqual({ name: 'Otra Empresa SRL', taxId: '199910631', address: 'Av. Lincoln 500', email: 'fe@otra.example' });
+      const created = { id: 's9', name: 'Otra Empresa SRL', taxId: '199910631' };
       request.flush(created);
       fixture.detectChanges();
       httpMock.expectOne(`${API}/suppliers/s9`).flush(created);

@@ -38,7 +38,7 @@ describe('e-CF ↔ DGII XSD conformance', () => {
     fechaEmision: '31-08-2026',
     fechaHoraFirma: '31-08-2026 10:15:00',
     emisor: {
-      rnc: '131190316',
+      rnc: '199190319',
       razonSocial: 'Sonda Comercial SRL',
       nombreComercial: 'Sonda',
       direccion: 'Av. Winston Churchill 1099',
@@ -50,7 +50,7 @@ describe('e-CF ↔ DGII XSD conformance', () => {
       actividadEconomica: 'Comercio al por mayor',
       numeroFacturaInterna: 'FAC-000001',
     },
-    comprador: { rnc: '101234563', razonSocial: 'Cliente Ejemplo SRL', correo: 'ap@cliente.do', direccion: 'Calle 1 #2' },
+    comprador: { rnc: '199234561', razonSocial: 'Cliente Ejemplo SRL', correo: 'ap@cliente.do', direccion: 'Calle 1 #2' },
     items: [{ nombre: 'Mercancía', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1000, itbisTasa: 0.18, unidadMedida: '43' }],
     ...overrides,
   });
@@ -135,7 +135,7 @@ describe('e-CF ↔ DGII XSD conformance', () => {
       base({
         tipoECF: '41',
         eNCF: 'E410000000001',
-        comprador: { rnc: '00114567894', razonSocial: 'Proveedor Informal' },
+        comprador: { rnc: '99914567898', razonSocial: 'Proveedor Informal' },
         items: [
           { nombre: 'Servicio de reparación', indicadorBienoServicio: '2', cantidad: 1, precioUnitario: 1000, itbisTasa: 0.18 },
           { nombre: 'Material', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 500, itbisTasa: 0, exento: true },

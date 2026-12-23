@@ -151,7 +151,7 @@ async function main() {
       phoneVerified: false,
       passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
       organizationName: 'Contract Probe SRL',
-      taxId: '130862346',
+      taxId: '199862341',
       taxpayerKind: 'company',
       fiscalProfile: {},
       fiscalRegionId: region!.id,
@@ -252,7 +252,7 @@ async function main() {
       organizationName: 'Probe',
       countryCode: 'DO',
       taxpayerKind: 'company',
-      taxId: '131190316',
+      taxId: '199190319',
       firstName: 'A',
       lastName: 'B',
       email: 'do-probe@example.test',
@@ -282,7 +282,7 @@ async function main() {
     organizationName: 'Otra Empresa',
     countryCode: 'DO',
     taxpayerKind: 'company',
-    taxId: '130862346', // the identity registered above
+    taxId: '199862341', // the identity registered above
     firstName: 'A',
     lastName: 'B',
     password,

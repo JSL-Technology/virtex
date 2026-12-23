@@ -19,7 +19,7 @@ export const DOMINICAN_CONFIG: CountryConfig = {
   phoneCode: '+1',
   fiscalAuthority: 'DGII',
   taxIdLabel: 'RNC / Cédula',
-  taxIdExample: '131-12345-7',
+  taxIdExample: '199-12345-1',
   taxIdPattern: '^\\d{3}-?\\d{5}-?\\d$|^\\d{11}$',
   taxIdHasCheckDigit: true,
   individualDocument: { code: 'CEDULA', label: 'Cédula', pattern: '^\\d{11}$' },

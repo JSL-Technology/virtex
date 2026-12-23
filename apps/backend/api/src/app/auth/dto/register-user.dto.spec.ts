@@ -18,7 +18,7 @@ describe('RegisterUserDto', () => {
     taxpayerKind: 'company',
     // The Dominican Republic asks for the DGII income type on top of the identifier.
     fiscalProfile: { tipoIngreso: '01' },
-    taxId: '131-12345-7',
+    taxId: '199-12345-1',
     firstName: 'Ana',
     lastName: 'Pérez',
     email: 'ana@acme.do',
@@ -193,7 +193,7 @@ describe('RegisterUserDto — fiscal identity', () => {
     countryCode: 'DO',
     taxpayerKind: 'company',
     fiscalProfile: { tipoIngreso: '01' },
-    taxId: '131-12345-7',
+    taxId: '199-12345-1',
     firstName: 'Ana',
     lastName: 'Pérez',
     email: 'ana@acme.do',

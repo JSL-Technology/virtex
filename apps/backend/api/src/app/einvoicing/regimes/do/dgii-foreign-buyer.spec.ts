@@ -20,7 +20,7 @@ describe('a foreign buyer on the e-CF (QA-04)', () => {
   const organization = {
     id: 'org-1',
     legalName: 'Exportadora Caribe SRL',
-    taxId: '131190316',
+    taxId: '199190319',
     address: 'Av. 27 de Febrero 100',
     timezone: 'America/Santo_Domingo',
     country: 'DO',
@@ -144,9 +144,9 @@ describe('a foreign buyer on the e-CF (QA-04)', () => {
 
   it('a Dominican buyer is still an RNC, in digits', async () => {
     const xml = await xmlOf(
-      exportTo({ customerName: 'Zona Franca SRL', customerTaxId: '101234563', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO', customerCountry: 'DO' }),
+      exportTo({ customerName: 'Zona Franca SRL', customerTaxId: '199234561', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO', customerCountry: 'DO' }),
     );
-    expect(tag(xml, 'RNCComprador')).toBe('101234563');
+    expect(tag(xml, 'RNCComprador')).toBe('199234561');
     expect(xml).not.toContain('<IdentificadorExtranjero>');
   });
 
@@ -174,7 +174,7 @@ describe('a foreign buyer on the e-CF (QA-04)', () => {
       expect(dgiiBuyerIdentification({ taxId: '001-1234567-8', documentType: 'CEDULA', documentCountry: 'DO' })).toEqual({ rnc: '00112345678' });
       expect(dgiiBuyerIdentification({ taxId: '123456789', documentType: 'PASSPORT', documentCountry: 'XX' })).toEqual({ identificadorExtranjero: '123456789' });
       expect(dgiiBuyerIdentification({ taxId: 'x-123 456', documentType: null, documentCountry: null })).toEqual({ identificadorExtranjero: 'X123456' });
-      expect(dgiiBuyerIdentification({ taxId: '131-19031-6', documentType: null, documentCountry: null })).toEqual({ rnc: '131190316' });
+      expect(dgiiBuyerIdentification({ taxId: '199-19031-9', documentType: null, documentCountry: null })).toEqual({ rnc: '199190319' });
       expect(dgiiBuyerIdentification({ taxId: '  ', documentType: null, documentCountry: null })).toEqual({});
     });
 

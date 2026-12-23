@@ -15,7 +15,7 @@ import { EcfBuildContext, EcfBuildError, EcfXmlBuilderService } from './ecf-xml-
 describe('the e-CF a till writes and signs is the server’s', () => {
   const FIXTURES = join(__dirname, '../../../../../../../../tools/fixtures/signing-certificates');
   const vault = new CertificateVaultService({ get: () => undefined } as never);
-  const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
+  const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-199190319.p12')), 'virtex-pruebas');
   const server = new EcfSignerService();
   const builder = new EcfXmlBuilderService();
   const der = certificate.certificatePem.replace(/-----[^-]+-----|\s/g, '');
@@ -70,7 +70,7 @@ describe('the e-CF a till writes and signs is the server’s', () => {
     formasPago: [{ forma: '1', monto: 15.64 }],
     fechaEmision: '22-12-2026',
     fechaHoraFirma: '22-12-2026 13:05:09',
-    emisor: { rnc: '131190316', razonSocial: 'Empresa de pruebas & Cía', direccion: 'Av. 27 de Febrero 100' },
+    emisor: { rnc: '199190319', razonSocial: 'Empresa de pruebas & Cía', direccion: 'Av. 27 de Febrero 100' },
     items: [{ nombre, indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 13.25, itbisTasa: 0.18 }],
     ...overrides,
   });
@@ -94,13 +94,13 @@ describe('the e-CF a till writes and signs is the server’s', () => {
   it('points the QR at the consumo host with four fields below the summary threshold, and with seven elsewhere', () => {
     const endpoints = { timbre: 'https://ecf.example/ConsultaTimbre', timbreConsumo: 'https://fc.example/ConsultaTimbreFC' };
     expect(ecfStampUrl(builder.build(context('Pan')), 'Ab+/1=', endpoints)).toBe(
-      'https://fc.example/ConsultaTimbreFC?RncEmisor=131190316&ENCF=E320000000007&MontoTotal=15.64&CodigoSeguridad=Ab%2B%2F1%3D',
+      'https://fc.example/ConsultaTimbreFC?RncEmisor=199190319&ENCF=E320000000007&MontoTotal=15.64&CodigoSeguridad=Ab%2B%2F1%3D',
     );
     const invoice = builder.build(
-      context('Pan', { tipoECF: '31', eNCF: 'E310000000001', fechaVencimientoSecuencia: '31-12-2027', comprador: { rnc: '101234563', razonSocial: 'Cliente' } }),
+      context('Pan', { tipoECF: '31', eNCF: 'E310000000001', fechaVencimientoSecuencia: '31-12-2027', comprador: { rnc: '199234561', razonSocial: 'Cliente' } }),
     );
     expect(ecfStampUrl(invoice, 'abcdef', endpoints)).toBe(
-      'https://ecf.example/ConsultaTimbre?RncEmisor=131190316&RncComprador=101234563&ENCF=E310000000001&FechaEmision=22-12-2026' +
+      'https://ecf.example/ConsultaTimbre?RncEmisor=199190319&RncComprador=199234561&ENCF=E310000000001&FechaEmision=22-12-2026' +
         '&MontoTotal=15.64&FechaFirma=22-12-2026%2013%3A05%3A09&CodigoSeguridad=abcdef',
     );
   });

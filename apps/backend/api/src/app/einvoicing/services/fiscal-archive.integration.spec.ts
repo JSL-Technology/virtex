@@ -30,7 +30,7 @@ describeWithDb('the electronic fiscal archive', () => {
     await ds.query(`INSERT INTO customers (id, organization_id, "companyName") VALUES ($1, $2, 'Cliente, S.R.L.')`, [customerId, org]);
     await ds.query(
       `INSERT INTO invoices (id, organization_id, "invoiceNumber", fiscal_number, fiscal_document_type, "customerName", customer_tax_id, "issueDate", "dueDate", subtotal, tax, total, total_in_base_currency, balance, status, currency_code, version, customer_id)
-       VALUES ($1, $2, $3, $4, $5, 'Cliente, S.R.L.', '101010632', $6::date, $6::date, 100, 18, 118, 118, 118, 'Pending', 'DOP', 1, $7)`,
+       VALUES ($1, $2, $3, $4, $5, 'Cliente, S.R.L.', '199910631', $6::date, $6::date, 100, 18, 118, 118, 118, 'Pending', 'DOP', 1, $7)`,
       [invoiceId, org, `F-${invoiceId.slice(0, 8)}`, fields.number, fields.type ?? 'E31', fields.createdAt.slice(0, 10), customerId],
     );
     await ds.query(
@@ -68,20 +68,20 @@ describeWithDb('the electronic fiscal archive', () => {
     service = new FiscalArchiveService(ds, new I18nService());
     organizationId = await createTestOrganization(ds, 'QA-ARCHIVO');
     otherOrganizationId = await createTestOrganization(ds, 'QA-ARCHIVO-OTRA');
-    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '130456781' WHERE id = $1`, [organizationId]);
+    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '199456785' WHERE id = $1`, [organizationId]);
 
     const accepted = await submission(organizationId, { number: 'E310000000001', createdAt: '2026-11-30T15:00:00Z', payload: SIGNED });
     await ds.query(
       `INSERT INTO fiscal_counterparty_deliveries (id, organization_id, submission_id, country_code, fiscal_number, document_type, counterparty_tax_id, status, acknowledgement, acknowledged_at, delivered_at)
-       VALUES ($1, $2, $3, 'DO', 'E310000000001', 'E31', '101010632', 'DELIVERED', '<ARECF>firmado</ARECF>', now(), now())`,
+       VALUES ($1, $2, $3, 'DO', 'E310000000001', 'E31', '199910631', 'DELIVERED', '<ARECF>firmado</ARECF>', now(), now())`,
       [await newId(ds), organizationId, accepted],
     );
     await submission(organizationId, { number: 'E310000000002', createdAt: '2026-12-05T15:00:00Z', payload: '<ECF>2</ECF>', status: 'REJECTED' });
     // Never signed: there is nothing electronic to keep of it.
     await submission(organizationId, { number: null, createdAt: '2026-12-06T15:00:00Z', payload: null, status: 'ERROR' });
     // Two suppliers may use the same number.
-    await received(organizationId, 'E310000000001', '131190316', '2026-12-07T15:00:00Z');
-    await received(organizationId, 'E310000000001', '101010632', '2026-12-08T15:00:00Z');
+    await received(organizationId, 'E310000000001', '199190319', '2026-12-07T15:00:00Z');
+    await received(organizationId, 'E310000000001', '199910631', '2026-12-08T15:00:00Z');
     await ds.query(
       `INSERT INTO fiscal_document_events (id, organization_id, country_code, regime, kind, document_type, sequence_from, sequence_to, payload, status, created_at)
        VALUES ($1, $2, 'DO', 'ECF', 'NUMBER_RANGE_VOID', 'E31', 7, 9, '<ANECF/>', 'ACCEPTED', '2027-01-01T02:00:00Z')`,
@@ -110,7 +110,7 @@ describeWithDb('the electronic fiscal archive', () => {
 
   it('hands over a year whole: each signed document as it was, its answers and its record', async () => {
     const archive = await open('2026');
-    expect(archive.fileName).toBe('130456781_archivo-fiscal_2026.zip');
+    expect(archive.fileName).toBe('199456785_archivo-fiscal_2026.zip');
     expect(archive.files).toEqual([
       'LEEME.txt',
       'SHA256SUMS.txt',
@@ -122,12 +122,12 @@ describeWithDb('the electronic fiscal archive', () => {
       'emitidos/2026-12/E310000000002.registro.json',
       'emitidos/2026-12/E310000000002.xml',
       'indice.csv',
-      'recibidos/2026-12/101010632-E310000000001.acuse.xml',
-      'recibidos/2026-12/101010632-E310000000001.registro.json',
-      'recibidos/2026-12/101010632-E310000000001.xml',
-      'recibidos/2026-12/131190316-E310000000001.acuse.xml',
-      'recibidos/2026-12/131190316-E310000000001.registro.json',
-      'recibidos/2026-12/131190316-E310000000001.xml',
+      'recibidos/2026-12/199190319-E310000000001.acuse.xml',
+      'recibidos/2026-12/199190319-E310000000001.registro.json',
+      'recibidos/2026-12/199190319-E310000000001.xml',
+      'recibidos/2026-12/199910631-E310000000001.acuse.xml',
+      'recibidos/2026-12/199910631-E310000000001.registro.json',
+      'recibidos/2026-12/199910631-E310000000001.xml',
     ]);
     expect(archive.text('emitidos/2026-11/E310000000001.xml')).toBe(SIGNED);
     expect(archive.text('emitidos/2026-11/E310000000001.acuse.xml')).toBe('<ARECF>firmado</ARECF>');
@@ -135,7 +135,7 @@ describeWithDb('the electronic fiscal archive', () => {
     expect(record.submission).toMatchObject({ fiscal_number: 'E310000000001', status: 'ACCEPTED', tracking_id: 'TRACK-1', response: { estado: 'Aceptado' } });
     expect(record.submission).not.toHaveProperty('payload');
     expect(record.history).toEqual(expect.any(Array));
-    expect(archive.text('LEEME.txt')).toContain('Identificación fiscal: 130456781');
+    expect(archive.text('LEEME.txt')).toContain('Identificación fiscal: 199456785');
   });
 
   it('proves itself: every file is in SHA256SUMS.txt with its digest, and the index points at real files', async () => {
@@ -146,8 +146,8 @@ describeWithDb('the electronic fiscal archive', () => {
     expect(header.split(';').slice(0, 4)).toEqual(['Clase', 'Tipo de comprobante', 'Número', 'Fecha']);
     expect(rows).toHaveLength(5);
     for (const row of rows) expect(existsSync(join(archive.into, row.split(';')[12]))).toBe(true);
-    expect(rows[0]).toContain('Emitido;E31;E310000000001;2026-11-30;101010632;Cliente, S.R.L.;DOP;118.00;Aceptado;TRACK-1;');
-    expect(rows[2]).toContain('Recibido;E31;E310000000001;2026-12-07;131190316;Suplidora;;50.00;Recibido;');
+    expect(rows[0]).toContain('Emitido;E31;E310000000001;2026-11-30;199910631;Cliente, S.R.L.;DOP;118.00;Aceptado;TRACK-1;');
+    expect(rows[2]).toContain('Recibido;E31;E310000000001;2026-12-07;199190319;Suplidora;;50.00;Recibido;');
   });
 
   it('lists them by date and number, with a till’s sale in the currency of the books', async () => {
@@ -180,10 +180,10 @@ describeWithDb('the electronic fiscal archive', () => {
 
   it('gives one month alone, in the language of whoever asks, and never another company’s', async () => {
     const archive = await open('2026-11', 'en');
-    expect(archive.fileName).toBe('130456781_fiscal-archive_2026-11.zip');
+    expect(archive.fileName).toBe('199456785_fiscal-archive_2026-11.zip');
     expect(archive.files).toContain('issued/2026-11/E310000000001.xml');
     expect(archive.files.some((path) => path.includes('2026-12'))).toBe(false);
-    expect(archive.text('index.csv')).toContain('Issued,E31,E310000000001,2026-11-30,101010632,"Cliente, S.R.L."');
+    expect(archive.text('index.csv')).toContain('Issued,E31,E310000000001,2026-11-30,199910631,"Cliente, S.R.L."');
     const year = await open('2026');
     for (const path of year.files) expect(year.text(path)).not.toContain('ajeno');
   });

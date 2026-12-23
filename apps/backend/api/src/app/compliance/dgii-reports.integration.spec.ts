@@ -25,13 +25,13 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
   let ds: DataSource;
   let organizationId: string;
   let returns: ReturnsService;
-  const CUSTOMER_RNC = '131246753';
+  const CUSTOMER_RNC = '199246756';
   let report: (kind: '607' | '608') => Promise<string[]>;
 
   beforeAll(async () => {
     ds = await openTestDataSource();
     organizationId = await createTestOrganization(ds, 'dgii-reports');
-    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '130000001', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`, [organizationId]);
+    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '199900006', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`, [organizationId]);
     const org = organizationId;
     const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
 
@@ -94,7 +94,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
 
   it('607: issued invoices and notes of the month, the note paired with its invoice, the withholding on its line', async () => {
     const [header, ...rows] = await report('607');
-    expect(header).toBe('607|130000001|202610|4');
+    expect(header).toBe('607|199900006|202610|4');
     const byNcf = new Map(rows.map((row) => [row.split('|')[2], row.split('|')]));
     // The invoice a credit note reversed is still declared, beside its note (FAC-INV-05): leaving
     // it out subtracted the sale twice. Not the annulled ones (608), not the draft, not September's.
@@ -112,7 +112,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
 
   it('608: only the annulled comprobantes of the month — never one a credit note reversed', async () => {
     const [header, ...rows] = await report('608');
-    expect(header.startsWith('608|130000001|202610')).toBe(true);
+    expect(header.startsWith('608|199900006|202610')).toBe(true);
     const byNcf = new Map(rows.map((row) => [row.split('|')[0], row.split('|')]));
     expect([...byNcf.keys()].sort()).toEqual(['B0100000012', 'B0100000014']);
     expect(byNcf.get('B0100000012')![1]).toBe('20261006');
@@ -313,7 +313,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
   });
 
   describe('623: what the State withheld, read from the receipts of the fiscal year', () => {
-    const STATE_RNC = '401007551';
+    const STATE_RNC = '499907559';
     beforeAll(async () => {
       const org = organizationId;
       const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
@@ -355,7 +355,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
       expect(generated.fileName).toMatch(/^DGII_623_\d{9,11}_202612\.txt$/);
       expect(generated.records).toBe(1);
       const [header, line, end] = generated.body.split('\r\n');
-      expect(header).toBe('623' + '130000001  ' + '2026' + '3112' + '000000000001' + '0000000000500.00');
+      expect(header).toBe('623' + '199900006  ' + '2026' + '3112' + '000000000001' + '0000000000500.00');
       expect(line).toBe(
         STATE_RNC + '202612' + '20261202' + '0000000000000500.00' + '0000000000TRF778899' + '      Transferencia' + ' '.repeat(23) + 'BANCO DE RESERVAS',
       );

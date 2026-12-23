@@ -67,7 +67,7 @@ describe('a till sale as its e-CF', () => {
     const organization = {
       id: 'org-1',
       legalName: 'Colmado La Esquina SRL',
-      taxId: '131190316',
+      taxId: '199190319',
       address: 'Calle Duarte 12',
       timezone: 'America/Santo_Domingo',
       country: 'DO',
@@ -123,7 +123,7 @@ describe('a till sale as its e-CF', () => {
    */
   it('builds the E31 a taxpayer asks for at the till, declaring when its number expires', async () => {
     const organization = {
-      id: 'org-1', legalName: 'Colmado La Esquina SRL', taxId: '131190316', address: 'Calle Duarte 12',
+      id: 'org-1', legalName: 'Colmado La Esquina SRL', taxId: '199190319', address: 'Calle Duarte 12',
       timezone: 'America/Santo_Domingo', country: 'DO', fiscalProfile: { tipoIngreso: '01' },
     };
     const manager = {
@@ -144,7 +144,7 @@ describe('a till sale as its e-CF', () => {
       fiscalDocumentType: 'E31',
       fiscalSequence: 3,
       customerName: 'Comercial Alfa SRL',
-      customerTaxId: '101010632',
+      customerTaxId: '199910631',
       fiscalNumberExpiresAt: '2027-12-31',
     } as Partial<PosSale>);
 
@@ -158,14 +158,14 @@ describe('a till sale as its e-CF', () => {
 
     expect(built.payload).toContain('<TipoeCF>31</TipoeCF>');
     expect(built.payload).toContain('<FechaVencimientoSecuencia>31-12-2027</FechaVencimientoSecuencia>');
-    expect(built.payload).toContain('<RNCComprador>101010632</RNCComprador>');
+    expect(built.payload).toContain('<RNCComprador>199910631</RNCComprador>');
   });
 
   describe('a till return as its credit note (E34)', () => {
     const organization = {
       id: 'org-1',
       legalName: 'Colmado La Esquina SRL',
-      taxId: '131190316',
+      taxId: '199190319',
       address: 'Calle Duarte 12',
       timezone: 'America/Santo_Domingo',
       country: 'DO',

@@ -17,7 +17,7 @@ describe('PurchaseFiscalRecordsProvider', () => {
       supplierFiscalNumber: 'B0100000001',
       date: '2026-08-10',
       status: VendorBillStatus.OPEN,
-      vendor: { taxId: '130862346', name: 'Suplidor SRL', country: 'DO' },
+      vendor: { taxId: '199862341', name: 'Suplidor SRL', country: 'DO' },
       servicesAmount: 250,
       goodsAmount: 750,
       taxAmount: 180,
@@ -121,7 +121,7 @@ describe('PurchaseFiscalRecordsProvider', () => {
       reference: 'ND-2026-000001',
       fiscalNumber: 'B0400000007',
       modifiedFiscalNumber: 'B0100000001',
-      supplierTaxId: '130862346',
+      supplierTaxId: '199862341',
       fiscalAttributes: { purchaseCategory: '02' },
       // Not what the note says: a return that codes a note on that column codes it itself.
       paymentFiscalCode: null,

@@ -9,15 +9,15 @@ import { personScale, simplifiedRegimeForm } from './simplified-regime-return';
  * computed by hand, beside each figure.
  */
 describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', () => {
-  const COMPANY = '131246753';
-  const PERSON = '00100000017';
+  const COMPANY = '199246756';
+  const PERSON = '99900900012';
 
   const sale = (overrides: Partial<ReturnSalesRecord> = {}): ReturnSalesRecord => ({
     fiscalAttributes: { tipoIngreso: '01' },
     fiscalNumber: 'B0100000001',
     documentType: 'B01',
     issueDate: '2026-05-10',
-    counterpartyTaxId: '101234563',
+    counterpartyTaxId: '199234561',
     counterpartyName: 'Cliente SRL',
     counterpartyDocumentType: null,
     counterpartyDocumentCountry: null,
@@ -47,7 +47,7 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
     kind: 'bill',
     reference: 'CXP-1',
     supplierName: 'Suplidor SRL',
-    supplierTaxId: '130862346',
+    supplierTaxId: '199862341',
     supplierCountry: 'DO',
     fiscalNumber: 'B0100000101',
     withoutValidDocument: false,

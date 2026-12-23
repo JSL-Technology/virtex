@@ -16,7 +16,7 @@ describe('OrganizationsService.update — the fiscal profile', () => {
     const service = new OrganizationsService(repository as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, { record: async () => null } as never);
     return { service, repository };
   };
-  const DOMINICAN = { id: 'org-1', country: 'DO', taxId: '131246753', taxpayerKind: 'company', fiscalProfile: { tipoIngreso: '01' } } as Partial<Organization>;
+  const DOMINICAN = { id: 'org-1', country: 'DO', taxId: '199246756', taxpayerKind: 'company', fiscalProfile: { tipoIngreso: '01' } } as Partial<Organization>;
 
   it('stores a published answer, trimmed, and nothing the market does not ask for', async () => {
     const { service, repository } = serviceFor(DOMINICAN);

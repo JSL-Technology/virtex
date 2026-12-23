@@ -586,13 +586,13 @@ describeWithDb('accounts payable', () => {
     });
 
     it('does not record as a purchase a document the company told its supplier it refuses (QA-16)', async () => {
-      await dataSource.query(`UPDATE suppliers SET "taxId" = '130-86234-6' WHERE id = $1`, [vendorId]);
+      await dataSource.query(`UPDATE suppliers SET "taxId" = '199-86234-1' WHERE id = $1`, [vendorId]);
       refused.mockResolvedValueOnce(true);
       await expect(bill({ supplierFiscalNumber: 'E310000000555' })).rejects.toMatchObject({
         messageKey: 'accounts_payable.supplier_document_refused_by_company',
         params: { document: 'E310000000555', authority: 'DGII' },
       });
-      expect(refused).toHaveBeenLastCalledWith(expect.anything(), organizationId, { issuerTaxId: '130862346', documentNumber: 'E310000000555' });
+      expect(refused).toHaveBeenLastCalledWith(expect.anything(), organizationId, { issuerTaxId: '199862341', documentNumber: 'E310000000555' });
       await expect(bill({ supplierFiscalNumber: 'E310000000555' })).resolves.toBeDefined();
     });
 
@@ -795,7 +795,7 @@ describeWithDb('accounts payable', () => {
           organizationId,
           name: 'Consultores Asociados SRL',
           country: 'DO',
-          taxId: '130862346',
+          taxId: '199862341',
           taxpayerType: TaxpayerType.COMPANY,
         }),
       );
@@ -933,7 +933,7 @@ describeWithDb('accounts payable', () => {
 
     it('withholds the whole ITBIS from a supplier under the RST, on goods too (R-11)', async () => {
       const simplified = await dataSource.getRepository(Supplier).save(
-        dataSource.getRepository(Supplier).create({ organizationId, name: 'Taller RST SRL', country: 'DO', taxId: '131246753', taxpayerType: TaxpayerType.COMPANY, taxRegime: 'RST' }),
+        dataSource.getRepository(Supplier).create({ organizationId, name: 'Taller RST SRL', country: 'DO', taxId: '199246756', taxpayerType: TaxpayerType.COMPANY, taxRegime: 'RST' }),
       );
       const goods = { vendorId: simplified.id, lines: [{ product: 'Mesa', quantity: 1, unitPrice: 1_000, taxRate: 0.18, nature: 'GOODS', expenseAccountId: account['expense'] }] };
       expect(await quote(goods)).toMatchObject({ taxWithheld: 180, incomeTaxWithheld: 0, taxToCost: 0, creditsPurchaseTax: true });
@@ -972,7 +972,7 @@ describeWithDb('accounts payable', () => {
 
     it('says the supplier has to be classified, instead of proposing zero without a word', async () => {
       const unknown = await dataSource.getRepository(Supplier).save(
-        dataSource.getRepository(Supplier).create({ organizationId, name: 'Sin clasificar', country: 'DO', taxId: '00113918205' }),
+        dataSource.getRepository(Supplier).create({ organizationId, name: 'Sin clasificar', country: 'DO', taxId: '99913918209' }),
       );
       expect(await quote({ vendorId: unknown.id })).toMatchObject({ taxWithheld: 0, incomeTaxWithheld: 0, regimes: [], openQuestion: 'SUPPLIER_NOT_CLASSIFIED' });
       // The document for a supplier who is not registered already says what they are (NG 05-19).

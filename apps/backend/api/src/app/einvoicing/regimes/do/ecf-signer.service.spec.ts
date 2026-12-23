@@ -12,7 +12,7 @@ import { compactXml } from './xml-whitespace';
 describe('EcfSignerService', () => {
   const FIXTURES = join(__dirname, '../../../../../../../../tools/fixtures/signing-certificates');
   const vault = new CertificateVaultService({ get: () => undefined } as never);
-  const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
+  const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-199190319.p12')), 'virtex-pruebas');
   const signer = new EcfSignerService();
 
   /** The seed as the DGII's service serves it: indented, `xmlns:xsi` before `xmlns:xsd`. */

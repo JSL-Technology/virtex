@@ -19,7 +19,7 @@ import {
  * refused, naming the line and the column.
  *
  * Unquoted fields are refused on purpose. The authority quotes them all; the file that has none is
- * one a spreadsheet saved, and a spreadsheet takes `00112345673` for a number and drops its zeros,
+ * one a spreadsheet saved, and a spreadsheet takes `99912345677` for a number and drops its zeros,
  * which turns a person's cédula into some company's RNC without a word.
  */
 

@@ -25,9 +25,9 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0].id as string;
     const supplier = (name: string, taxId: string | null, country: string | null) =>
       one(`INSERT INTO suppliers (organization_id, name, "taxId", country) VALUES ($1, $2, $3, $4) RETURNING id`, [org, name, taxId, country]);
-    const local = await supplier('QA Suplidor Local', '101010632', 'DO');
+    const local = await supplier('QA Suplidor Local', '199910631', 'DO');
     const foreign = await supplier('QA Supplier Inc', null, 'US');
-    const unknownCountry = await supplier('QA Suplidor Sin País', '130862346', null);
+    const unknownCountry = await supplier('QA Suplidor Sin País', '199862341', null);
     // How the purchase was paid is the company's own payment method; what the authority calls that
     // method is the method's own (`payment_methods.fiscal_code`), not a column of every purchase.
     await ds.query(
@@ -86,7 +86,7 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     ]);
     expect(documents[0]).toMatchObject({ date: '2026-08-20', paidOn: '2026-10-05', taxWithheld: 54 });
     expect(documents[1]).toMatchObject({
-      supplierTaxId: '101010632',
+      supplierTaxId: '199910631',
       goodsAmount: 1000,
       taxAmount: 180,
       // What the market's authority asked about the purchase, by the keys that market declares.
@@ -96,7 +96,7 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     });
     expect(documents[3]).toMatchObject({
       modifiedFiscalNumber: 'B0100000501',
-      supplierTaxId: '101010632',
+      supplierTaxId: '199910631',
       taxAmount: 18,
       // A note is classified as the purchase it corrects; how that purchase was paid is not what
       // the note says, so a return that codes that column codes it itself.

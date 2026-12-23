@@ -33,7 +33,7 @@ describe('the DGII regime, as an adapter', () => {
   const ORGANIZATION = {
     id: 'org-1',
     legalName: 'QA Emisora SRL',
-    taxId: '131246753',
+    taxId: '199246756',
     timezone: 'America/Santo_Domingo',
     country: 'DO',
     fiscalProfile: {},
@@ -42,8 +42,8 @@ describe('the DGII regime, as an adapter', () => {
   /** The comprobante as the builder serialises it: the fields the QR quotes, and no signature. */
   const UNSIGNED_XML = [
     '<ECF><Encabezado><IdDoc><TipoeCF>31</TipoeCF><eNCF>E310000000007</eNCF></IdDoc>',
-    '<Emisor><RNCEmisor>131246753</RNCEmisor></Emisor>',
-    '<Comprador><RNCComprador>101010632</RNCComprador></Comprador>',
+    '<Emisor><RNCEmisor>199246756</RNCEmisor></Emisor>',
+    '<Comprador><RNCComprador>199910631</RNCComprador></Comprador>',
     '<FechaEmision>09-11-2026</FechaEmision>',
     '<Totales><MontoTotal>1180.00</MontoTotal></Totales></Encabezado>',
     '<FechaHoraFirma>09-11-2026 14:05:31</FechaHoraFirma></ECF>',
@@ -180,7 +180,7 @@ describe('the DGII regime, as an adapter', () => {
     const getToken = jest.fn(async () => 'token');
     const { adapter, context, transport } = build({ token: getToken });
 
-    const asked = adapter.verifyReceived('org-1', context.manager, { issuerTaxId: '130862346', documentNumber: 'E310000000124' } as never);
+    const asked = adapter.verifyReceived('org-1', context.manager, { issuerTaxId: '199862341', documentNumber: 'E310000000124' } as never);
 
     await expect(asked).rejects.toBeInstanceOf(AuthorityServiceNotOfferedError);
     await expect(asked).rejects.toMatchObject({ messageKey: 'einvoicing.do.ecf_validity_not_offered_in_environment', environment: 'CerteCF' });
@@ -316,7 +316,7 @@ describe('the DGII regime, as an adapter', () => {
     // Every QR parameter is read back out of the signed document, so the portal resolves what was
     // transmitted — including the total and the signing timestamp, percent-encoded.
     expect(sealed.verificationUrl).toBe(
-      'https://ecf.dgii.gov.do/certecf/consultatimbre?RncEmisor=131246753&RncComprador=101010632' +
+      'https://ecf.dgii.gov.do/certecf/consultatimbre?RncEmisor=199246756&RncComprador=199910631' +
         '&ENCF=E310000000007&FechaEmision=09-11-2026&MontoTotal=1180.00' +
         '&FechaFirma=09-11-2026%2014%3A05%3A31&CodigoSeguridad=A1B2C3',
     );
@@ -496,7 +496,7 @@ describe('the DGII regime, as an adapter', () => {
   });
 
   it('reports credentials the DGII refused as configuration, with its words, not as an outage', async () => {
-    const said = 'El RNC 131190316 del certificado no está delegado para realizar transacciones.';
+    const said = 'El RNC 199190319 del certificado no está delegado para realizar transacciones.';
     const { adapter, context } = build({
       token: jest.fn(async () => {
         throw new DgiiCredentialsRefusedError([said]);
@@ -730,7 +730,7 @@ describe('the DGII regime, as an adapter', () => {
         consumer(context),
       );
       expect(sealed.verificationUrl).toBe(
-        'https://fc.dgii.gov.do/certecf/consultatimbrefc?RncEmisor=131246753&ENCF=E320000000001&MontoTotal=1180.00&CodigoSeguridad=A1B2C3',
+        'https://fc.dgii.gov.do/certecf/consultatimbrefc?RncEmisor=199246756&ENCF=E320000000001&MontoTotal=1180.00&CodigoSeguridad=A1B2C3',
       );
     });
 
@@ -745,7 +745,7 @@ describe('the DGII regime, as an adapter', () => {
       expect(sealed.verificationUrl).toContain('FechaFirma=');
 
       await adapter.transmit({ payload: E32_SIGNED('250000.00'), contentType: 'application/xml', documentKey: 'A1B2C3' }, consumer(context));
-      expect(transport.sendEcf).toHaveBeenCalledWith('org-1', 'token', expect.any(String), '131246753', 'E320000000001');
+      expect(transport.sendEcf).toHaveBeenCalledWith('org-1', 'token', expect.any(String), '199246756', 'E320000000001');
       expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
     });
 
@@ -755,7 +755,7 @@ describe('the DGII regime, as an adapter', () => {
         { payload: E32_SIGNED('1180.00'), contentType: 'application/xml', documentKey: 'A1B2C3' },
         { ...consumer(context), replaces: { fiscalNumber: 'B0200000077', issuedOn: '2026-10-01', referenceCode: '4' } },
       );
-      expect(transport.sendEcf).toHaveBeenCalledWith('org-1', 'token', expect.any(String), '131246753', 'E320000000001');
+      expect(transport.sendEcf).toHaveBeenCalledWith('org-1', 'token', expect.any(String), '199246756', 'E320000000001');
       expect(transport.sendConsumoSummary).not.toHaveBeenCalled();
     });
 
@@ -770,7 +770,7 @@ describe('the DGII regime, as an adapter', () => {
       expect(schema.assertValidUnsigned).toHaveBeenCalledWith(expect.stringContaining('<RFCE>'), 'RFCE 32 v.1.0.xsd', 'RFCE');
       expect(signer.sign).toHaveBeenCalledWith(expect.stringContaining('<RFCE>'), expect.anything(), 'RFCE');
       expect(transport.sendConsumoSummary).toHaveBeenCalledWith(
-        'org-1', 'token', expect.stringContaining('<Signature/></RFCE>'), '131246753', 'E320000000001',
+        'org-1', 'token', expect.stringContaining('<Signature/></RFCE>'), '199246756', 'E320000000001',
       );
       expect(transport.sendEcf).not.toHaveBeenCalled();
       expect(result).toMatchObject({ status: 'ACCEPTED', trackingId: null });
@@ -800,7 +800,7 @@ describe('the DGII regime, as an adapter', () => {
         status: 'ACCEPTED_WITH_OBSERVATIONS',
         messages: ['obs'],
       });
-      expect(transport.queryConsumoSummary).toHaveBeenCalledWith('org-1', 'token', '131246753', 'E320000000001', 'A1B2C3');
+      expect(transport.queryConsumoSummary).toHaveBeenCalledWith('org-1', 'token', '199246756', 'E320000000001', 'A1B2C3');
       expect(transport.queryStatus).not.toHaveBeenCalled();
     });
   });

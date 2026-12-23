@@ -66,8 +66,8 @@ describe('ISC, product to e-CF', () => {
       formasPago: [{ forma: '01', monto: document.total }],
       fechaEmision: '31-08-2026',
       fechaHoraFirma: '31-08-2026 10:15:00',
-      emisor: { rnc: '131190316', razonSocial: 'Destilería Ejemplo SRL', direccion: 'Av. 27 de Febrero 1', numeroFacturaInterna: 'FAC-1' },
-      comprador: { rnc: '101234563', razonSocial: 'Colmado Ejemplo SRL' },
+      emisor: { rnc: '199190319', razonSocial: 'Destilería Ejemplo SRL', direccion: 'Av. 27 de Febrero 1', numeroFacturaInterna: 'FAC-1' },
+      comprador: { rnc: '199234561', razonSocial: 'Colmado Ejemplo SRL' },
       items: [
         {
           nombre: 'Cerveza',

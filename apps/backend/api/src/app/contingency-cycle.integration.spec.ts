@@ -44,7 +44,7 @@ import { PosService } from './pos/pos.service';
 describeWithDb('a contingency, from the first paper sale to its last replacement (R-03, T1.4)', () => {
   jest.setTimeout(120_000);
 
-  const RNC = '131234569';
+  const RNC = '199234571';
   const TILL = 'CAJA-1';
   const HOUR = 3_600_000;
 
@@ -231,7 +231,7 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
 
     // While it lasts the till hands paper: a ticket, one that credits the tax, and a credit note.
     const ticket = await ring();
-    const credit = await ring({ customerTaxId: '101234563', customerName: 'Comprador SRL' });
+    const credit = await ring({ customerTaxId: '199234561', customerName: 'Comprador SRL' });
     expect([ticket.fiscalDocumentType, credit.fiscalDocumentType]).toEqual(['B02', 'B01']);
     // The note too, of what it sold on paper and of what it sold with an e-CF: it cannot issue one.
     const refund = (saleId: string) =>

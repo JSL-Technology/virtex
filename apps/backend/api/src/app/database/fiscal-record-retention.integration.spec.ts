@@ -30,7 +30,7 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
     const id = await newId(ds);
     await ds.query(
       `INSERT INTO received_fiscal_documents (id, organization_id, country_code, kind, issuer_tax_id, document_number, status, payload, received_at)
-       VALUES ($1, $2, 'DO', 'FISCAL_DOCUMENT', '131190316', $3, 'RECEIVED', '<ECF/>', $4)`,
+       VALUES ($1, $2, 'DO', 'FISCAL_DOCUMENT', '199190319', $3, 'RECEIVED', '<ECF/>', $4)`,
       [id, organizationId, `E31${String(Math.floor(Math.random() * 1e10)).padStart(10, '0')}`, receivedAt],
     );
     return id;
@@ -63,7 +63,7 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
       received_fiscal_documents: async (org) =>
         ds.query(
           `INSERT INTO received_fiscal_documents (id, organization_id, country_code, kind, issuer_tax_id, document_number, status, payload, received_at)
-           VALUES ($1, $2, 'DO', 'FISCAL_DOCUMENT', '131190316', 'E310000000001', 'RECEIVED', '<ECF/>', now())`,
+           VALUES ($1, $2, 'DO', 'FISCAL_DOCUMENT', '199190319', 'E310000000001', 'RECEIVED', '<ECF/>', now())`,
           [await newId(ds), org],
         ),
       fiscal_report_filings: async (org) =>
@@ -75,7 +75,7 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
 
     const company = async (label: string) => {
       const id = await createTestOrganization(ds, label);
-      await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '130456781' WHERE id = $1`, [id]);
+      await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '199456785' WHERE id = $1`, [id]);
       return id;
     };
 
@@ -122,7 +122,7 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
       expect(await ds.query(`SELECT 1 FROM pos_sales WHERE organization_id = $1`, [id])).toHaveLength(0);
       const [record, ...others] = await closures(id);
       expect(others).toHaveLength(0);
-      expect(record).toMatchObject({ tax_id: '130456781', held_records: { pos_sales: 1 }, kept: true, reason: 'Baja pedida por el cliente; archivo entregado' });
+      expect(record).toMatchObject({ tax_id: '199456785', held_records: { pos_sales: 1 }, kept: true, reason: 'Baja pedida por el cliente; archivo entregado' });
 
       await expect(ds.query(`DELETE FROM fiscal_retention_closures WHERE closed_organization_id = $1`, [id])).rejects.toMatchObject({
         message: expect.stringContaining('no se modifica ni se borra'),
@@ -136,7 +136,7 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
       const old = await company('QA-BAJA-ANTIGUA');
       await ds.query(
         `INSERT INTO received_fiscal_documents (id, organization_id, country_code, kind, issuer_tax_id, document_number, status, payload, received_at)
-         VALUES ($1, $2, 'DO', 'FISCAL_DOCUMENT', '131190316', 'E310000000002', 'RECEIVED', '<ECF/>', '2014-01-15')`,
+         VALUES ($1, $2, 'DO', 'FISCAL_DOCUMENT', '199190319', 'E310000000002', 'RECEIVED', '<ECF/>', '2014-01-15')`,
         [await newId(ds), old],
       );
       await ds.query(`DELETE FROM organizations WHERE id = $1`, [old]);

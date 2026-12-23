@@ -99,7 +99,7 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
           organizationId,
           customerId,
           customerName: 'Comprador QA SRL',
-          customerTaxId: '101123451',
+          customerTaxId: '199123468',
           invoiceNumber: `QA-PRE-${documentType}-${drawn.number}`,
           type: InvoiceType.INVOICE,
           status: InvoiceStatus.PENDING,
@@ -165,12 +165,12 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
   beforeEach(async () => {
     organizationId = await createTestOrganization(ds, 'QA-Prevalidacion');
     await ds.query(
-      `UPDATE organizations SET country = 'DO', tax_id = '131234569', legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1' WHERE id = $1`,
+      `UPDATE organizations SET country = 'DO', tax_id = '199234571', legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1' WHERE id = $1`,
       [organizationId],
     );
     await ds.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
     [{ id: customerId }] = await ds.query(
-      `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Comprador QA SRL', $1, '101123451') RETURNING id`,
+      `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Comprador QA SRL', $1, '199123468') RETURNING id`,
       [organizationId],
     );
   });
@@ -231,7 +231,7 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
       const saved = await manager.save(
         Invoice,
         manager.create(Invoice, {
-          organizationId, customerId, customerName: 'Comprador QA SRL', customerTaxId: '101123451',
+          organizationId, customerId, customerName: 'Comprador QA SRL', customerTaxId: '199123468',
           invoiceNumber: `QA-OLD-${drawn.number}`, type: InvoiceType.INVOICE, status: InvoiceStatus.PENDING,
           issueDate: '2026-12-18', dueDate: '2027-01-17', currencyCode: 'DOP', exchangeRate: 1,
           subtotal: 1000, tax: 180, total: 1180, totalInBaseCurrency: 1180, balance: 1180,

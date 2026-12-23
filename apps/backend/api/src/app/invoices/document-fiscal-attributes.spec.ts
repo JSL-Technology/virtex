@@ -10,7 +10,7 @@ import { InvoicesService } from './invoices.service';
 describe('InvoicesService: the fiscal attributes a document is issued with', () => {
   const companyAnswering = (fiscalProfile: Record<string, string>, original?: Partial<Invoice>) =>
     ({
-      findOne: async () => ({ id: 'org-1', country: 'DO', taxId: '131246753', fiscalProfile, timezone: 'America/Santo_Domingo' }),
+      findOne: async () => ({ id: 'org-1', country: 'DO', taxId: '199246756', fiscalProfile, timezone: 'America/Santo_Domingo' }),
       getRepository: () => ({ findOne: async () => original ?? null }),
     }) as unknown as EntityManager;
   // The two rules are private steps of issuing and of saving a draft; reached as such.

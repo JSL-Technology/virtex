@@ -119,7 +119,7 @@ describe('every market declares a numbering its own catalogue can honour', () =>
 });
 
 describe('the rules each market declares', () => {
-  const RNC = '130456781';
+  const RNC = '199456785';
 
   it('DO: crédito fiscal to a taxpayer, consumo to anybody else, in the kind the company issues', () => {
     expect(typeOf('DO', { buyer: { ...document().buyer, taxId: RNC } })).toBe('E31');
@@ -127,7 +127,7 @@ describe('the rules each market declares', () => {
     expect(typeOf('DO', { emissionKind: 'TRADITIONAL', buyer: { ...document().buyer, taxId: RNC } })).toBe('B01');
     expect(typeOf('DO', { emissionKind: 'TRADITIONAL' })).toBe('B02');
     // A passport or a foreign tax number is no RNC, whatever its digits happen to be (QA-04):
-    // `130456781` passes the RNC's check digit, but the document is foreign.
+    // `199456785` passes the RNC's check digit, but the document is foreign.
     expect(typeOf('DO', { buyer: { ...document().buyer, taxId: RNC, documentCode: 'PASSPORT', documentCountry: 'XX' } })).toBe('E32');
     expect(typeOf('DO', { buyer: { ...document().buyer, taxId: RNC, documentCode: 'RNC', documentCountry: 'DO' } })).toBe('E31');
     // A note follows the series of the document it modifies, not the company's current mode.
@@ -220,7 +220,7 @@ describe('MarketFiscalAdapter — the one engine', () => {
 
   /** The company as its fiscal-identity contract reads it; nothing else is looked up for these documents. */
   const organization = (fiscalProfile: Record<string, string> = {}) =>
-    ({ id: 'org', country: 'DO', timezone: 'America/Santo_Domingo', fiscalProfile, taxId: '130456781' });
+    ({ id: 'org', country: 'DO', timezone: 'America/Santo_Domingo', fiscalProfile, taxId: '199456785' });
   const managerWith = (org: ReturnType<typeof organization> | null = organization()) =>
     ({
       // The company by its id; the e-invoicing settings (an emission point) by tenant and market — none.
@@ -272,11 +272,11 @@ describe('MarketFiscalAdapter — the one engine', () => {
       adapter('DO').assignSalesNumber({ invoice: invoice({ customerTaxId: taxId }), organizationId: 'org', manager: managerWith(), requestedType });
     await expect(assign('123456789', 'B01')).rejects.toMatchObject({ messageKey: 'invoices.document_type_requires_buyer_tax_id' });
     await expect(assign(null, 'E31')).rejects.toBeInstanceOf(BadRequestError);
-    await expect(assign('130456781', 'E31')).resolves.toMatchObject({ documentType: 'E31' });
+    await expect(assign('199456785', 'E31')).resolves.toMatchObject({ documentType: 'E31' });
   });
 
   it('never qualifies a foreign document for a crédito fiscal, even one shaped like an RNC (QA-04)', async () => {
-    const foreign = invoice({ customerTaxId: '130456781', customerTaxIdType: 'FOREIGN_TAX_ID', customerTaxIdCountry: 'XX' });
+    const foreign = invoice({ customerTaxId: '199456785', customerTaxIdType: 'FOREIGN_TAX_ID', customerTaxIdCountry: 'XX' });
     await expect(
       adapter('DO').assignSalesNumber({ invoice: foreign, organizationId: 'org', manager: managerWith(), requestedType: 'E31' }),
     ).rejects.toMatchObject({ messageKey: 'invoices.document_type_requires_buyer_tax_id' });
@@ -378,16 +378,16 @@ describe('MarketFiscalAdapter — a taxpayer buyer at the till (audit 2026-12-10
 
   it('draws the electronic crédito fiscal for a buyer with a valid RNC or cédula', async () => {
     liveDocumentTypes.mockResolvedValueOnce(new Set(['E31']));
-    expect(await till('DO')(context('101-67291-9'))).toMatchObject({ fiscalNumber: 'E310000000009', documentType: 'E31' });
+    expect(await till('DO')(context('199-67291-7'))).toMatchObject({ fiscalNumber: 'E310000000009', documentType: 'E31' });
     liveDocumentTypes.mockResolvedValueOnce(new Set(['E31']));
-    expect(await till('DO')(context('00114272362'))).toMatchObject({ documentType: 'E31' });
+    expect(await till('DO')(context('99914272366'))).toMatchObject({ documentType: 'E31' });
   });
 
   it('draws the pre-printed B01 under a declared contingency, or where there is no e-NCF range', async () => {
     liveDocumentTypes.mockResolvedValueOnce(new Set(['B01']));
-    expect(await till('DO')(context('101672919', true))).toMatchObject({ documentType: 'B01', fiscalNumber: 'B0100000009' });
+    expect(await till('DO')(context('199672917', true))).toMatchObject({ documentType: 'B01', fiscalNumber: 'B0100000009' });
     liveDocumentTypes.mockResolvedValueOnce(new Set()).mockResolvedValueOnce(new Set(['B01']));
-    expect(await till('DO')(context('101672919'))).toMatchObject({ documentType: 'B01' });
+    expect(await till('DO')(context('199672917'))).toMatchObject({ documentType: 'B01' });
   });
 
   it('refuses an identifier that fails the check digit, instead of issuing a consumo', async () => {
@@ -397,7 +397,7 @@ describe('MarketFiscalAdapter — a taxpayer buyer at the till (audit 2026-12-10
 
   it('refuses when no taxpayer range is in force, rather than hand the buyer a consumo', async () => {
     liveDocumentTypes.mockResolvedValue(new Set(['E32', 'B02']));
-    await expect(till('DO')(context('101672919'))).rejects.toMatchObject({ messageKey: 'pos.taxpayer_receipt_unavailable' });
+    await expect(till('DO')(context('199672917'))).rejects.toMatchObject({ messageKey: 'pos.taxpayer_receipt_unavailable' });
     expect(drawNext).not.toHaveBeenCalled();
   });
 

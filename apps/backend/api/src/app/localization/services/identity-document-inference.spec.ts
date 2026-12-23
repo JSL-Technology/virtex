@@ -25,7 +25,7 @@ describeWithDb('IdentityDocumentService type inference', () => {
     service.resolveParty({ value, typeCode, documentCountry: 'DO', fallbackCountry: 'DO', appliesTo: 'both', usedFor: 'invoicing' });
 
   it('reads nine digits with a valid check digit as an RNC', async () => {
-    expect(await resolve('131246796')).toMatchObject({ ok: true, typeCode: 'RNC', value: '131246796' });
+    expect(await resolve('199246799')).toMatchObject({ ok: true, typeCode: 'RNC', value: '199246799' });
   });
 
   it('reads eleven digits with a valid check digit as a cédula', async () => {
@@ -45,6 +45,6 @@ describeWithDb('IdentityDocumentService type inference', () => {
   });
 
   it('honours an explicit type over the inference', async () => {
-    expect(await resolve('131246796', 'CEDULA')).toMatchObject({ ok: false, reason: 'invalid', code: 'CEDULA' });
+    expect(await resolve('199246799', 'CEDULA')).toMatchObject({ ok: false, reason: 'invalid', code: 'CEDULA' });
   });
 });

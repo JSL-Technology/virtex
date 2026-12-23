@@ -7,9 +7,9 @@ import { stateWithholdings623 } from './state-withholdings-623';
  * of the generator: `Rpad`/`Lpad` widths, no separator, every line ended by `Print #`.
  */
 describe('DGII 623 — Retenciones del Estado', () => {
-  const STATE = '401007551';
-  const OTHER_STATE = '430102182';
-  const FILER = '131246753';
+  const STATE = '499907559';
+  const OTHER_STATE = '499102186';
+  const FILER = '199246756';
 
   const withholding = (overrides: Partial<ReturnWithholdingSuffered> = {}): ReturnWithholdingSuffered => ({
     payerTaxId: STATE,
@@ -50,7 +50,7 @@ describe('DGII 623 — Retenciones del Estado', () => {
       dataset([
         withholding(),
         withholding({
-          payerTaxId: '430-10218-2',
+          payerTaxId: '499-10218-6',
           payerName: 'Ayuntamiento',
           withheldOn: '2027-01-08',
           fiscalNumber: 'E450000000002',
@@ -65,7 +65,7 @@ describe('DGII 623 — Retenciones del Estado', () => {
     expect(result.refusal).toBeUndefined();
     expect('records' in result && result.records).toBe(2);
     expect(result.file).toBe(
-      '623' + '131246753  ' + '2026' + '3112' + '000000000002' + '0'.repeat(10) + '750.50' + '\r\n' +
+      '623' + '199246756  ' + '2026' + '3112' + '000000000002' + '0'.repeat(10) + '750.50' + '\r\n' +
         STATE + '202603' + '20260315' + '0'.repeat(13) + '500.00' + '0'.repeat(11) + 'TRF12345' +
         ' '.repeat(6) + 'Transferencia' + ' '.repeat(23) + 'BANCO DE RESERVAS' + '\r\n' +
         OTHER_STATE + '202701' + '20270108' + '0'.repeat(13) + '250.50' + '0'.repeat(13) + '000123' +
@@ -125,8 +125,8 @@ describe('DGII 623 — Retenciones del Estado', () => {
 
   it('is named as the DGII\'s tool names it, by the filer\'s RNC, then by the closing month', () => {
     const period = { year: 2026, month: 12, from: '2026-01-01', to: '2026-12-31', months: 12 };
-    const filer = { taxId: '131190316', legalName: 'QA', country: 'DO', fiscalProfile: {} };
-    expect(stateWithholdings623.fileName(period, { filer, options: {} })).toBe('DGII_623_131190316_202612.txt');
+    const filer = { taxId: '199190319', legalName: 'QA', country: 'DO', fiscalProfile: {} };
+    expect(stateWithholdings623.fileName(period, { filer, options: {} })).toBe('DGII_623_199190319_202612.txt');
     expect(stateWithholdings623.fileName(period)).toBe('DGII_623_202612.txt');
   });
 });

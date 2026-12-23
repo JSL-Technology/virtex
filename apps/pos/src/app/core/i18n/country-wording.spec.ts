@@ -23,13 +23,13 @@ describe('the country’s own words at the till', () => {
     locale.setLanguage('es');
     translate.use('es');
     await settle();
-    expect(translate.instant('pos.ticket.tax_id', { taxId: '130456781' })).not.toContain('RNC');
+    expect(translate.instant('pos.ticket.tax_id', { taxId: '199456785' })).not.toContain('RNC');
 
     locale.setTenantContext({
       language: 'es', locale: 'es-DO', countryCode: 'DO', timezone: 'America/Santo_Domingo', currency: 'DOP',
     } as never);
     await settle();
-    expect(translate.instant('pos.ticket.tax_id', { taxId: '130456781' })).toBe('RNC: 130456781');
+    expect(translate.instant('pos.ticket.tax_id', { taxId: '199456785' })).toBe('RNC: 199456785');
     expect(translate.instant('pos.contingency.missing_help')).toContain('Oficina Virtual de la DGII');
   });
 });

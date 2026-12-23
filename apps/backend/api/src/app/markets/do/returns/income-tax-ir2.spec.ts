@@ -2,7 +2,7 @@ import type { ReturnAccountRecord, ReturnDataset, ReturnWithholdingSuffered } fr
 import { booksOf, incomeTaxIr2 } from './income-tax-ir2';
 
 describe('DGII IR-2 — borrador de la declaración anual de sociedades', () => {
-  const FILER = '131246753';
+  const FILER = '199246756';
 
   const account = (
     code: string,
@@ -44,7 +44,7 @@ describe('DGII IR-2 — borrador de la declaración anual de sociedades', () => 
   ];
 
   const stateWithholding: ReturnWithholdingSuffered = {
-    payerTaxId: '401007551',
+    payerTaxId: '499907559',
     payerName: 'Ministerio de Prueba',
     payerType: 'GOVERNMENT',
     fiscalNumber: 'E450000000001',

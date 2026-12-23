@@ -20,7 +20,7 @@ describe('DGII IR-3 — conciliación de retenciones de asalariados', () => {
     payslips: readonly ReturnPayslipRecord[],
   ): ReturnDataset => ({
     filer: {
-      taxId: '131246753',
+      taxId: '199246756',
       legalName: 'Empresa SRL',
       country: 'DO',
       fiscalProfile: {},
@@ -68,7 +68,7 @@ describe('DGII IR-3 — conciliación de retenciones de asalariados', () => {
     if (!('file' in result)) throw new Error('refused');
     const lines = (result.file as string).split('\r\n');
     expect('records' in result && result.records).toBe(2);
-    expect(lines[0]).toBe('BORRADOR IR-3 — RNC 131246753 — período 202609');
+    expect(lines[0]).toBe('BORRADOR IR-3 — RNC 199246756 — período 202609');
     expect(lines).toContain('—|Asalariados|2');
     expect(lines).toContain('—|Asalariados con ISR retenido|1');
     expect(lines).toContain('—|Total pagado (bruto)|130000.00');

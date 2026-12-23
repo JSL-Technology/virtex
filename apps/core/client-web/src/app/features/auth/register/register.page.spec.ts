@@ -168,7 +168,7 @@ describe('RegisterPage', () => {
   describe('fiscal configuration', () => {
     const fillConfiguration = (over: Record<string, unknown> = {}) =>
       component.configuration.patchValue({
-        taxId: '131-12345-7',
+        taxId: '199-12345-1',
         address: 'Av. Winston Churchill 1099',
         city: 'Santo Domingo',
         state: '01',
@@ -281,7 +281,7 @@ describe('RegisterPage', () => {
       // `error.message` meant a rejected RNC/RFC/NIT always produced «unknown error», so the
       // customer was never told which field to fix.
       const rejection =
-        'El RNC / Cédula no es válido para una empresa. Verifica el dígito verificador (ejemplo: 131-12345-7).';
+        'El RNC / Cédula no es válido para una empresa. Verifica el dígito verificador (ejemplo: 199-12345-1).';
       useCatalogue({ 'register.tax_id_invalid_for_company': rejection });
       const authService = TestBed.inject(AuthService) as unknown as {
         registerCheckout: jest.Mock;

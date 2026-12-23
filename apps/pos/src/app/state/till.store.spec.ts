@@ -236,7 +236,7 @@ describe('TillStore', () => {
       till.context.set({ buyerTaxIdAccepted: true } as never);
       till.add(coffee);
       till.customer.set('Comprador SRL');
-      till.customerTaxId.set('131246753');
+      till.customerTaxId.set('199246756');
       till.charge(startTender(118)).subscribe({ error: () => void 0 });
       http.expectOne(`${POS}/sales`).error(new ProgressEvent('error'), unreachable);
       await settle();
@@ -331,7 +331,7 @@ describe('TillStore', () => {
   describe('the buyer’s tax ID (crédito fiscal at the till)', () => {
     const context = (buyerTaxIdAccepted: boolean) =>
       till.context.set({
-        organization: { legalName: 'Tienda', taxId: '130456781', country: 'DO' },
+        organization: { legalName: 'Tienda', taxId: '199456785', country: 'DO' },
         currency: 'DOP',
         standardTaxRate: 0.18,
         taxRequiresConfiguration: false,
@@ -342,10 +342,10 @@ describe('TillStore', () => {
       context(true);
       till.add(coffee);
       till.customer.set('Comprador SRL');
-      till.customerTaxId.set(' 101-23456-3 ');
+      till.customerTaxId.set(' 199-23456-1 ');
       till.charge(startTender(118)).subscribe();
       const sale = http.expectOne(`${POS}/sales`);
-      expect(sale.request.body).toMatchObject({ customerName: 'Comprador SRL', customerTaxId: '101-23456-3' });
+      expect(sale.request.body).toMatchObject({ customerName: 'Comprador SRL', customerTaxId: '199-23456-1' });
       sale.flush({ id: 'sale-1', total: 118, items: [], payments: [], changeDue: 0, status: 'PAID', createdAt: '' });
       http.expectOne(`${POS}/catalog`).flush([coffee]);
       expect(till.customerTaxId()).toBe('');
@@ -354,7 +354,7 @@ describe('TillStore', () => {
     it('is never sent where the market takes none', () => {
       context(false);
       till.add(coffee);
-      till.customerTaxId.set('101234563');
+      till.customerTaxId.set('199234561');
       till.charge(startTender(118)).subscribe({ error: () => void 0 });
       const sale = http.expectOne(`${POS}/sales`);
       expect(sale.request.body.customerTaxId).toBeUndefined();
@@ -364,11 +364,11 @@ describe('TillStore', () => {
     it('travels with a parked ticket', () => {
       till.add(coffee);
       till.customer.set('Comprador SRL');
-      till.customerTaxId.set('101234563');
+      till.customerTaxId.set('199234561');
       expect(till.park()).toBe(true);
       expect(till.customerTaxId()).toBe('');
       till.recall(till.parked()[0].id);
-      expect(till.customerTaxId()).toBe('101234563');
+      expect(till.customerTaxId()).toBe('199234561');
     });
   });
 

@@ -54,7 +54,7 @@ describe('ReturnsService — one door for every market', () => {
     fiscalNumber: 'E310000000001',
     documentType: 'E31',
     issueDate: '2026-08-15',
-    counterpartyTaxId: '101234563',
+    counterpartyTaxId: '199234561',
     counterpartyDocumentType: null,
     counterpartyDocumentCountry: null,
     counterpartyName: 'Cliente SRL',
@@ -120,19 +120,19 @@ describe('ReturnsService — one door for every market', () => {
     };
     beforeEach(() => {
       lookupMany.mockClear();
-      lookupMany.mockImplementation(async (_country, taxIds) => new Map(taxIds.map((taxId) => [taxId, { outcome: taxId === '101234563' ? 'NOT_LISTED' : 'REGISTERED', source }])));
+      lookupMany.mockImplementation(async (_country, taxIds) => new Map(taxIds.map((taxId) => [taxId, { outcome: taxId === '199234561' ? 'NOT_LISTED' : 'REGISTERED', source }])));
     });
     afterEach(() => void lookupMany.mockImplementation(async () => new Map()));
 
     it('are named beside the file, which is produced all the same', async () => {
       expect(await generating('607', [acceptedSale(), acceptedSale({ fiscalNumber: 'E310000000002', counterpartyTaxId: '199000013', counterpartyName: 'QA-Listado SRL' })])).toEqual([
-        { code: 'RETURN_NUMBERS_NOT_LISTED', messageKey: 'compliance.return_numbers_not_listed', messageParams: { count: 1, numbers: '101234563 (Cliente SRL)', authority: 'DGII', date: '2026-12-19' } },
+        { code: 'RETURN_NUMBERS_NOT_LISTED', messageKey: 'compliance.return_numbers_not_listed', messageParams: { count: 1, numbers: '199234561 (Cliente SRL)', authority: 'DGII', date: '2026-12-19' } },
       ]);
     });
 
     it('are asked about once each, and never a buyer abroad', async () => {
       await generating('607', [acceptedSale(), acceptedSale({ fiscalNumber: 'E310000000002' })]);
-      expect(lookupMany.mock.calls).toEqual([['DO', ['101234563']]]);
+      expect(lookupMany.mock.calls).toEqual([['DO', ['199234561']]]);
     });
 
     it('are not asked about for a file that names nobody', async () => {
@@ -170,7 +170,7 @@ describe('ReturnsService — one door for every market', () => {
   describe('a company under a tax regime of its own (R-11)', () => {
     const PROFILE = { regimenTributario: 'RST_COMPRAS' };
     const underRst = () => {
-      const data = { of: jest.fn((scope: { year: number }) => ({ ...datasetOf().of(), filer: { taxId: '131246753', legalName: 'QA', country: 'DO', fiscalProfile: PROFILE }, period: { year: scope.year, month: 12, from: `${scope.year}-01-01`, to: `${scope.year}-12-31` } })) };
+      const data = { of: jest.fn((scope: { year: number }) => ({ ...datasetOf().of(), filer: { taxId: '199246756', legalName: 'QA', country: 'DO', fiscalProfile: PROFILE }, period: { year: scope.year, month: 12, from: `${scope.year}-01-01`, to: `${scope.year}-12-31` } })) };
       return new ReturnsService(organizationOf('DO', 'BOTH', null, PROFILE), data as never, taxpayers);
     };
 

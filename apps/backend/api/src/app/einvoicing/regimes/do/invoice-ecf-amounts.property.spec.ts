@@ -25,7 +25,7 @@ describe('the e-CF declares exactly what the invoice engine recorded', () => {
   const organization = {
     id: 'org-1',
     legalName: 'ACME SRL',
-    taxId: '131190316',
+    taxId: '199190319',
     address: 'Av. 27 de Febrero 100',
     timezone: 'America/Santo_Domingo',
     country: 'DO',
@@ -124,7 +124,7 @@ describe('the e-CF declares exactly what the invoice engine recorded', () => {
       fiscalNumberExpiresAt: '2027-12-31',
       fiscalAttributes: { tipoIngreso: '01' },
       customerName: 'Cliente SRL',
-      customerTaxId: '101234563',
+      customerTaxId: '199234561',
       issueDate: '2026-12-13',
       dueDate: '2026-12-13',
       paymentMethod: PaymentMethod.CASH,

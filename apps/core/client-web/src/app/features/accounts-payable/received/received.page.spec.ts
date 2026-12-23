@@ -14,8 +14,8 @@ describe('ReceivedPurchaseDocumentsPage', () => {
   const API = environment.apiUrl;
 
   const rows = [
-    { id: 'r1', countryCode: 'DO', issuerTaxId: '130862346', documentNumber: 'E310000000123', documentType: '31', issueDate: '2026-09-05', total: '1180.00', receivedAt: '2026-09-05T14:00:00Z', supplier: { id: 's1', name: 'Suplidor SRL' }, issuerName: 'Suplidor SRL', billId: 'b1', takesAnswer: true, answer: null },
-    { id: 'r2', countryCode: 'DO', issuerTaxId: '101234563', documentNumber: 'E310000000124', documentType: '31', issueDate: '2026-09-06', total: '590.00', receivedAt: '2026-09-06T14:00:00Z', supplier: null, issuerName: 'Colmado La Fe', billId: null, takesAnswer: true, answer: null },
+    { id: 'r1', countryCode: 'DO', issuerTaxId: '199862341', documentNumber: 'E310000000123', documentType: '31', issueDate: '2026-09-05', total: '1180.00', receivedAt: '2026-09-05T14:00:00Z', supplier: { id: 's1', name: 'Suplidor SRL' }, issuerName: 'Suplidor SRL', billId: 'b1', takesAnswer: true, answer: null },
+    { id: 'r2', countryCode: 'DO', issuerTaxId: '199234561', documentNumber: 'E310000000124', documentType: '31', issueDate: '2026-09-06', total: '590.00', receivedAt: '2026-09-06T14:00:00Z', supplier: null, issuerName: 'Colmado La Fe', billId: null, takesAnswer: true, answer: null },
   ];
 
   beforeEach(async () => {
@@ -49,7 +49,7 @@ describe('ReceivedPurchaseDocumentsPage', () => {
   it('names a supplier not recorded yet as its document does, with its identifier (QA-16)', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Colmado La Fe');
-    expect(text).toContain('101234563');
+    expect(text).toContain('199234561');
   });
 
   it('offers to answer each document, and takes a rejected one out of the purchases to enter (QA-16)', () => {

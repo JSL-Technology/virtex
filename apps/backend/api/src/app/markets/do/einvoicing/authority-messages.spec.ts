@@ -47,7 +47,7 @@ const PUBLISHED: ReadonlyArray<readonly [string, string, Record<string, string>?
     { detail: "The element 'Encabezado' has invalid child element 'Versión'" },
   ],
   ['“La firma del XML no es válida”', 'xml_signature_invalid'],
-  ['“El RNC del certificado no está delegado para realizar transacciones para el RNC: 131880738".', 'certificate_not_delegated_for', { rnc: '131880738' }],
+  ['“El RNC del certificado no está delegado para realizar transacciones para el RNC: 199880732".', 'certificate_not_delegated_for', { rnc: '199880732' }],
   ['“Factura no encontrada para esta Aprobación comercial."', 'approval_invoice_not_found'],
   ['" Aprobación Comercial no es requerida para este tipo de e‐CF"', 'approval_not_required_for_type'],
   ['" Aprobación Comercial no es requerida para el e‐CF Referenciado"', 'approval_not_required_for_referenced'],
@@ -66,7 +66,7 @@ const PUBLISHED: ReadonlyArray<readonly [string, string, Record<string, string>?
   ['No fue posible anular las siguientes secuencias: E310000000001, E310000000002', 'annulment_failed_detail', { detail: 'E310000000001, E310000000002' }],
   ['"El RNC del certificado no está delegado para realizar transacciones para el RNC"', 'certificate_not_delegated'],
   // Seen in the answers of its authentication service, not published.
-  ['El RNC 131880738 del certificado no está delegado para realizar transacciones.', 'certificate_rnc_not_delegated', { rnc: '131880738' }],
+  ['El RNC 199880732 del certificado no está delegado para realizar transacciones.', 'certificate_rnc_not_delegated', { rnc: '199880732' }],
   // Informe Técnico e-CF v1.0, §5.1.
   ['Número de Comprobante Fiscal ingresado no es correcto o no corresponde a este RNC', 'number_not_for_rnc'],
   ['e-CF no encontrado', 'document_not_found'],
@@ -130,13 +130,13 @@ describe('the DGII\'s messages (DO authority catalogue)', () => {
 
   it('words a refusal of the credentials in one language: no Spanish pasted into an English sentence', () => {
     const i18n = new I18nService();
-    const detail = citedAuthorityMessages('DO', ['El RNC del certificado no está delegado para realizar transacciones para el RNC: 131880738']);
+    const detail = citedAuthorityMessages('DO', ['El RNC del certificado no está delegado para realizar transacciones para el RNC: 199880732']);
     const word = (language: 'es' | 'en' | 'pt') => i18n.translate('einvoicing.do.authority_refused_credentials', language, { detail });
-    expect(word('en')).toContain("The certificate's RNC is not delegated to carry out transactions for RNC 131880738");
+    expect(word('en')).toContain("The certificate's RNC is not delegated to carry out transactions for RNC 199880732");
     expect(word('en')).not.toContain('no está delegado');
-    expect(word('pt')).toContain('O RNC do certificado não está delegado para realizar transações para o RNC 131880738');
+    expect(word('pt')).toContain('O RNC do certificado não está delegado para realizar transações para o RNC 199880732');
     // A Spanish reader reads the DGII's own sentence.
-    expect(word('es')).toContain('El RNC del certificado no está delegado para realizar transacciones para el RNC: 131880738');
+    expect(word('es')).toContain('El RNC del certificado no está delegado para realizar transacciones para el RNC: 199880732');
 
     // One the catalogue does not know is quoted, and said to be untranslated outside Spanish.
     const unknown = citedAuthorityMessages('DO', ['Tipo de certificado no admitido']);

@@ -228,12 +228,12 @@ describe('receipt', () => {
   describe('a buyer who asked for crédito fiscal', () => {
     it('prints the buyer’s RNC under their name on a Dominican E31', () => {
       const html = receiptHtml(
-        sale({ customerName: 'Comprador SRL', customerTaxId: '101234563', fiscalNumber: 'E310000000001', fiscalDocumentType: 'E31' }),
+        sale({ customerName: 'Comprador SRL', customerTaxId: '199234561', fiscalNumber: 'E310000000001', fiscalDocumentType: 'E31' }),
         header,
         f,
       );
       expect(html).toContain('pos.ticket.document_type.e31');
-      expect(html).toContain(escapeHtml('pos.ticket.buyer_rnc:{"taxId":"101234563"}'));
+      expect(html).toContain(escapeHtml('pos.ticket.buyer_rnc:{"taxId":"199234561"}'));
       expect(html.indexOf('Comprador SRL')).toBeLessThan(html.indexOf('pos.ticket.buyer_rnc'));
     });
 

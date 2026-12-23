@@ -12,11 +12,11 @@ import { EcfSignerService } from './ecf-signer.service';
  */
 describe('DgiiReceptorAuthService', () => {
   const FIXTURES = join(__dirname, '../../../../../../../../tools/fixtures/signing-certificates');
-  const RECEPTOR = '101010632';
+  const RECEPTOR = '199910631';
   const vault = new CertificateVaultService({ get: () => undefined } as never);
   const signer = new EcfSignerService();
-  const caller = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
-  const other = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-130456781.p12')), 'virtex-pruebas');
+  const caller = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-199190319.p12')), 'virtex-pruebas');
+  const other = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-199456785.p12')), 'virtex-pruebas');
 
   const make = (settings: Record<string, string> = {}) => {
     const claimed = new Set<string>();
@@ -76,7 +76,7 @@ describe('DgiiReceptorAuthService', () => {
     const { token } = await auth.exchange(RECEPTOR, signer.sign(auth.seed(RECEPTOR), caller, 'SemillaModel'));
     await expect(auth.assertAuthorized(RECEPTOR, `Bearer ${token}`)).resolves.toBeUndefined();
     await expect(auth.assertAuthorized(RECEPTOR, `bearer ${token}`)).resolves.toBeUndefined();
-    await expect(auth.assertAuthorized('130456781', `Bearer ${token}`)).rejects.toMatchObject({
+    await expect(auth.assertAuthorized('199456785', `Bearer ${token}`)).rejects.toMatchObject({
       messageKey: 'einvoicing.do.receptor_token_invalid',
     });
     await expect(auth.assertAuthorized(RECEPTOR, token)).rejects.toMatchObject({ messageKey: 'einvoicing.do.receptor_token_required' });

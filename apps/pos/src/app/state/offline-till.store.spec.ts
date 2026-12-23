@@ -163,9 +163,9 @@ describe('OfflineTillStore', () => {
     it('hands a taxpayer their own document, and none once those run out', async () => {
       await authorised();
       connectivity.online.set(false);
-      const buyer = order({ customerName: 'Ferretería Sol SRL', customerTaxId: '101123451' });
+      const buyer = order({ customerName: 'Ferretería Sol SRL', customerTaxId: '199123468' });
       const { sale } = await store.ring(buyer);
-      expect(sale).toMatchObject({ fiscalNumber: 'E310000000011', customerTaxId: '101123451' });
+      expect(sale).toMatchObject({ fiscalNumber: 'E310000000011', customerTaxId: '199123468' });
       expect(store.buyerOutlook().refusal).toBe('pos.offline_sale.no_taxpayer_numbers');
       await expect(store.ring(buyer)).rejects.toMatchObject({ messageKey: 'pos.offline_sale.no_taxpayer_numbers' });
       expect(store.outlook().route).toBe('ELECTRONIC');

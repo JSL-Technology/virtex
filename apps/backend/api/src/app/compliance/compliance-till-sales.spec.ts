@@ -17,7 +17,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
   beforeAll(async () => {
     ds = await openTestDataSource();
     organizationId = await createTestOrganization(ds, 'dgii-till');
-    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '131246753', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`, [organizationId]);
+    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '199246756', fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`, [organizationId]);
     const sale = (ncf: string, status: string, voidReason: string | null) =>
       ds.query(
         `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
@@ -98,7 +98,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
         `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
                                 payments, amount_tendered, change_due, fiscal_number, fiscal_document_type, "customerName", customer_tax_id)
          VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', $2, 100, 18, 118, 'cash', 'PAID', '2026-09-10T15:00:00Z', $3, 118, 0, 'B0100000001', 'B01',
-                 'Comprador SRL', '101234563')`,
+                 'Comprador SRL', '199234561')`,
         [organizationId, JSON.stringify([{ lineSubtotal: 100, isService: false }]), JSON.stringify([{ method: 'cash', amount: 118 }])],
       );
     });
@@ -106,7 +106,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
     it('is a 607 line of its own that names the buyer, whatever its amount', async () => {
       const report = (await returns.generate(organizationId, '607', { year: 2026, month: 9 })).body;
       const line = report.split('\r\n').find((record) => record.includes('B0100000001'));
-      expect(line?.split('|').slice(0, 9)).toEqual(['101234563', '1', 'B0100000001', '', '1', '20260910', '', '100', '18']);
+      expect(line?.split('|').slice(0, 9)).toEqual(['199234561', '1', 'B0100000001', '', '1', '20260910', '', '100', '18']);
     });
 
     it('the table refuses a tax ID with no buyer named', async () => {
@@ -114,7 +114,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
         ds.query(
           `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, payments,
                                   amount_tendered, change_due, customer_tax_id)
-           VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', '[]', 0, 0, 0, 'cash', 'PAID', '[]', 0, 0, '101234563')`,
+           VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', '[]', 0, 0, 0, 'cash', 'PAID', '[]', 0, 0, '199234561')`,
           [organizationId],
         ),
       ).rejects.toThrow(/CHK_pos_sales_buyer_named/);
@@ -139,7 +139,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
         `INSERT INTO pos_sales (fiscal_attributes, organization_id, "terminalId", items, subtotal, tax, total, "paymentMethod", status, "createdAt",
                                 payments, amount_tendered, change_due, fiscal_number, fiscal_document_type, "customerName", customer_tax_id)
          VALUES ('{"tipoIngreso": "01"}', $1, 'QA-T1', $2, 100, 18, 118, 'cash', 'PAID', '2026-08-02T15:00:00Z', $3, 118, 0, 'B0100000301', 'B01',
-                 'Comprador SRL', '101234563') RETURNING id`,
+                 'Comprador SRL', '199234561') RETURNING id`,
         [organizationId, JSON.stringify([{ lineSubtotal: 100, isService: false }]), JSON.stringify([{ method: 'cash', amount: 118 }])],
       );
       await rejected('pos_sale_id', sale.id, 'B0100000301', 'E310000000301');
@@ -156,13 +156,13 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
       );
       await rejected('pos_sale_return_id', note.id, 'B0400000301', 'E340000000301');
       const [customer] = await ds.query(
-        `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Cliente SRL', $1, '101234563') RETURNING id`,
+        `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Cliente SRL', $1, '199234561') RETURNING id`,
         [organizationId],
       );
       const [invoice] = await ds.query(
         `INSERT INTO invoices (fiscal_attributes, organization_id, "invoiceNumber", "customerName", customer_tax_id, "issueDate", "dueDate", subtotal, tax, total,
                                total_in_base_currency, version, customer_id, status, fiscal_number, fiscal_document_type, issued_at, currency_code)
-         VALUES ('{"tipoIngreso": "01"}', $1, 'QA-0301', 'Cliente SRL', '101234563', '2026-08-02', '2026-08-02', 1000, 180, 1180, 1180, 1, $2, 'Pending',
+         VALUES ('{"tipoIngreso": "01"}', $1, 'QA-0301', 'Cliente SRL', '199234561', '2026-08-02', '2026-08-02', 1000, 180, 1180, 1180, 1, $2, 'Pending',
                  'B0100000302', 'B01', '2026-08-02T16:00:00Z', 'DOP') RETURNING id`,
         [organizationId, customer.id],
       );

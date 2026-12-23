@@ -14,7 +14,7 @@ describe('ReceptorServicesCardComponent', () => {
   let httpMock: HttpTestingController;
   const servicesUrl = `${environment.apiUrl}/einvoicing/received/services`;
   const settingsUrl = `${environment.apiUrl}/einvoicing/regime/settings`;
-  const base = 'https://erp.example.do/api/v1/einvoicing/do/receptor/101010632';
+  const base = 'https://erp.example.do/api/v1/einvoicing/do/receptor/199910631';
   const services: ReceptorServices = {
     ready: true,
     inboundAuthentication: false,

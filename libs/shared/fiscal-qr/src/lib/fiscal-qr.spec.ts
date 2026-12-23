@@ -5,9 +5,9 @@ import { fiscalQrDataUri, fiscalQrLayout } from './fiscal-qr';
 /** The printed QR at the version the DGII names, where the URL fits it (audit 2026-12-13, F-05). */
 describe('fiscalQrLayout', () => {
   const consumo =
-    'https://fc.dgii.gov.do/certecf/consultatimbrefc?RncEmisor=131246753&ENCF=E320000000123&MontoTotal=1180.00&CodigoSeguridad=A1B2C3';
+    'https://fc.dgii.gov.do/certecf/consultatimbrefc?RncEmisor=199246756&ENCF=E320000000123&MontoTotal=1180.00&CodigoSeguridad=A1B2C3';
   const ecf =
-    'https://ecf.dgii.gov.do/certecf/ConsultaTimbre?RncEmisor=131246753&RncComprador=101123451&ENCF=E310000000007' +
+    'https://ecf.dgii.gov.do/certecf/ConsultaTimbre?RncEmisor=199246756&RncComprador=199123468&ENCF=E310000000007' +
     '&FechaEmision=10-10-2026&MontoTotal=7080.00&FechaFirma=10-10-2026%2010:15:42&CodigoSeguridad=A1B2C3';
 
   it('the DGII prescribes version 8; an authority that prescribes none gets the smallest that fits', () => {
@@ -26,7 +26,7 @@ describe('fiscalQrLayout', () => {
 
   it('fits a short production e-CF into version 8 only at level L', () => {
     const production =
-      'https://ecf.dgii.gov.do/ecf/ConsultaTimbre?RncEmisor=131246753&RncComprador=101123451&ENCF=E310000000007' +
+      'https://ecf.dgii.gov.do/ecf/ConsultaTimbre?RncEmisor=199246756&RncComprador=199123468&ENCF=E310000000007' +
       '&FechaEmision=10-10-2026&MontoTotal=7080.00&FechaFirma=10-10-2026%2010:15:42&CodigoSeguridad=A1B2C3';
     expect(fiscalQrLayout(production, 'M', DGII_QR_VERSION)).toEqual({ version: DGII_QR_VERSION, errorCorrectionLevel: 'L' });
   });

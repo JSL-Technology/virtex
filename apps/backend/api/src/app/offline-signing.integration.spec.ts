@@ -53,7 +53,7 @@ describeWithDb('a till authorised to sign without the server (R-05)', () => {
   let devices: PosSigningDevicesService;
   let audited: Array<{ entity: string; after: Record<string, unknown> }> = [];
   const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as never);
-  const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
+  const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-199190319.p12')), 'virtex-pruebas');
 
   beforeAll(async () => {
     ds = await openTestDataSource();
@@ -87,7 +87,7 @@ describeWithDb('a till authorised to sign without the server (R-05)', () => {
     audited = [];
     organizationId = await createTestOrganization(ds, 'QA-Firma-Caja');
     await ds.query(
-      `UPDATE organizations SET country = 'DO', tax_id = '131190316', legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1',
+      `UPDATE organizations SET country = 'DO', tax_id = '199190319', legal_name = 'Emisor QA SRL', address = 'Av. Winston Churchill 1',
               fiscal_profile = '{"tipoIngreso": "01"}' WHERE id = $1`,
       [organizationId],
     );
@@ -194,7 +194,7 @@ describeWithDb('a till authorised to sign without the server (R-05)', () => {
     const [lease] = await ds.query(`SELECT * FROM pos_signing_leases WHERE organization_id = $1`, [organizationId]);
     expect(lease).toMatchObject({ id: kit.leaseId, device_id: device.id, certificate_thumbprint: kit.certificate.thumbprint, issued_to: SUPERVISOR });
     expect(JSON.stringify(lease)).not.toContain(kit.key.ciphertext.slice(0, 40));
-    expect(lease.issuer).toMatchObject({ emisor: { rnc: '131190316', razonSocial: 'Emisor QA SRL' }, tipoIngresos: '01' });
+    expect(lease.issuer).toMatchObject({ emisor: { rnc: '199190319', razonSocial: 'Emisor QA SRL' }, tipoIngresos: '01' });
     expect(lease.issuer).not.toHaveProperty('layouts');
 
     const key = await openSigningKey(webcrypto as never, kit, device.pair.privateKey);

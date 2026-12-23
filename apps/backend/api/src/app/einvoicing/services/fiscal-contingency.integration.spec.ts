@@ -170,10 +170,10 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     refused = () => false;
     ready = async () => undefined;
     organizationId = await createTestOrganization(ds, 'QA-Contingencia');
-    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '131234569' WHERE id = $1`, [organizationId]);
+    await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '199234571' WHERE id = $1`, [organizationId]);
     await ds.query(`INSERT INTO organization_settings (organization_id, base_currency) VALUES ($1, 'DOP')`, [organizationId]);
     [{ id: customerId }] = await ds.query(
-      `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Cliente QA', $1, '101123451') RETURNING id`,
+      `INSERT INTO customers ("companyName", organization_id, "taxId") VALUES ('Cliente QA', $1, '199123468') RETURNING id`,
       [organizationId],
     );
   });

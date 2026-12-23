@@ -59,7 +59,7 @@ function baseContext(): EcfBuildContext {
     fechaEmision: '31-08-2026',
     fechaHoraFirma: '31-08-2026 10:15:00',
     emisor: {
-      rnc: '131190316',
+      rnc: '199190319',
       razonSocial: 'Sonda Comercial SRL',
       nombreComercial: 'Sonda',
       direccion: 'Av. Winston Churchill 1099',
@@ -69,7 +69,7 @@ function baseContext(): EcfBuildContext {
       correo: 'facturacion@sonda.example',
       numeroFacturaInterna: 'FAC-00000001',
     },
-    comprador: { rnc: '101234563', razonSocial: 'Cliente Crédito Fiscal SRL' },
+    comprador: { rnc: '199234561', razonSocial: 'Cliente Crédito Fiscal SRL' },
     items: [
       {
         nombre: 'Mercancía gravada', indicadorBienoServicio: '1', cantidad: 2,
@@ -123,7 +123,7 @@ async function main(): Promise<void> {
   check('la provincia es el código de seis dígitos del catálogo', text('Provincia') === '320000',
     text('Provincia') ?? 'ausente');
   check('el emisor declara su nombre comercial', text('NombreComercial') === 'Sonda');
-  check('el comprador queda identificado', text('RNCComprador') === '101234563');
+  check('el comprador queda identificado', text('RNCComprador') === '199234561');
 
   // ── Tax buckets ─────────────────────────────────────────────────────────────
   check('separa el monto gravado del exento',
@@ -225,8 +225,8 @@ async function main(): Promise<void> {
     const lifecycle = new DgiiEventXmlBuilder();
 
     const approval = lifecycle.buildCommercialApproval({
-      rncEmisor: '130862346',
-      rncComprador: '101010101',
+      rncEmisor: '199862341',
+      rncComprador: '199910109',
       eNCF: 'E310000000042',
       fechaEmision: '15-08-2026',
       montoTotal: 1180,
@@ -235,8 +235,8 @@ async function main(): Promise<void> {
       fechaHoraAprobacion: dayFirstTimestamp('America/Santo_Domingo'),
     });
     check('la aprobación comercial identifica a ambas partes',
-      approval.includes('<RNCEmisor>130862346</RNCEmisor>') &&
-      approval.includes('<RNCComprador>101010101</RNCComprador>'));
+      approval.includes('<RNCEmisor>199862341</RNCEmisor>') &&
+      approval.includes('<RNCComprador>199910109</RNCComprador>'));
     check('un rechazo comercial lleva su motivo',
       approval.includes('<Estado>2</Estado>') && approval.includes('<DetalleMotivoRechazo>'));
 
@@ -250,7 +250,7 @@ async function main(): Promise<void> {
       approvalViolations.map((v) => v.message).join(' | '));
 
     const annulment = lifecycle.buildSequenceVoid({
-      rnc: '130862346',
+      rnc: '199862341',
       fechaHoraAnulacion: dayFirstTimestamp('America/Santo_Domingo'),
       ranges: [
         { tipoECF: '31', desde: 'E310000000042', hasta: 'E310000000050' },
@@ -261,7 +261,7 @@ async function main(): Promise<void> {
     // expects to receive.
     check('la anulación cuenta los e-NCF de extremo a extremo',
       annulment.includes('<CantidadeNCFAnulados>9</CantidadeNCFAnulados></Anulacion>') &&
-      annulment.includes('<RncEmisor>130862346</RncEmisor><CantidadeNCFAnulados>10</CantidadeNCFAnulados>'));
+      annulment.includes('<RncEmisor>199862341</RncEmisor><CantidadeNCFAnulados>10</CantidadeNCFAnulados>'));
 
     const signedAnnulment = signer.sign(annulment, loaded, 'ANECF');
     const annulmentDoc = new DOMParser().parseFromString(signedAnnulment, 'text/xml');

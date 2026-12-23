@@ -12,7 +12,7 @@ describe('DGII IR-17 — borrador de otras retenciones', () => {
     kind: 'bill',
     reference: 'CXP-1',
     supplierName: 'Suplidor SRL',
-    supplierTaxId: '130862346',
+    supplierTaxId: '199862341',
     supplierCountry: 'DO',
     fiscalNumber: 'E310000000101',
     withoutValidDocument: false,
@@ -43,7 +43,7 @@ describe('DGII IR-17 — borrador de otras retenciones', () => {
     month = 8,
   ): ReturnDataset => ({
     filer: {
-      taxId: '131-24675-3',
+      taxId: '199-24675-6',
       legalName: 'Empresa SRL',
       country: 'DO',
       fiscalProfile: {},
@@ -123,7 +123,7 @@ describe('DGII IR-17 — borrador de otras retenciones', () => {
       ]),
     );
     expect(records).toBe(3);
-    expect(lines[0]).toBe('BORRADOR IR-17 — RNC 131246753 — período 202608');
+    expect(lines[0]).toBe('BORRADOR IR-17 — RNC 199246756 — período 202608');
     expect(lines).toContain('2|Honorarios por servicios independientes|30000.00|15 %|4500.00|4500.00|2');
     expect(lines).toContain('17|Otras rentas (Decreto 139-98, art. 70 lit. a y b)|50000.00|3 %|1500.00|1500.00|1');
     // Every box of section II is listed, the empty ones at zero, as the form shows them.

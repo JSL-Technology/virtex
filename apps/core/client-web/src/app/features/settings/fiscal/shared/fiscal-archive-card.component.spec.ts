@@ -79,9 +79,9 @@ describe('FiscalArchiveCardComponent', () => {
     press(root().querySelectorAll('.actions button')[1]);
     expect([...root().querySelectorAll<HTMLButtonElement>('.actions button')].every((button) => button.disabled)).toBe(true);
     const request = http.expectOne((sent) => sent.url === `${url}/download` && sent.params.get('period') === '2026');
-    request.flush(new Blob(['PK']), { headers: { 'Content-Disposition': `attachment; filename="130456781_archivo-fiscal_2026.zip"` } });
+    request.flush(new Blob(['PK']), { headers: { 'Content-Disposition': `attachment; filename="199456785_archivo-fiscal_2026.zip"` } });
     fixture.detectChanges();
-    expect(saved).toHaveBeenCalledWith(expect.objectContaining({ fileName: '130456781_archivo-fiscal_2026.zip' }));
+    expect(saved).toHaveBeenCalledWith(expect.objectContaining({ fileName: '199456785_archivo-fiscal_2026.zip' }));
     expect(root().querySelector<HTMLButtonElement>('.actions button')?.disabled).toBe(false);
   });
 

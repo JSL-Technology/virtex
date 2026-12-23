@@ -47,13 +47,13 @@ const dominicanOfLength = (length: number): ChecksumAlgorithm =>
 const DOCUMENTS: readonly MarketIdentityDocument[] = [
   {
     code: 'CEDULA', labelKey: 'identity_document.do.cedula', labelVerbatim: 'Cédula',
-    example: '001-1234567-3', pattern: '^\\d{3}-?\\d{7}-?\\d$|^\\d{11}$', checksum: 'do_cedula_luhn10',
+    example: '999-1234567-7', pattern: '^\\d{3}-?\\d{7}-?\\d$|^\\d{11}$', checksum: 'do_cedula_luhn10',
     canonicalForm: 'digits', appliesTo: 'individual', requirement: 'required',
     usedFor: ['payroll', 'invoicing', 'registration'], isDefault: true, issuingAuthority: 'JCE', sortOrder: 10,
   },
   {
     code: 'RNC', labelKey: 'identity_document.do.rnc', labelVerbatim: 'RNC',
-    example: '131-12345-7', pattern: '^\\d{3}-?\\d{5}-?\\d$|^\\d{9}$', checksum: 'do_rnc_mod11',
+    example: '199-12345-1', pattern: '^\\d{3}-?\\d{5}-?\\d$|^\\d{9}$', checksum: 'do_rnc_mod11',
     canonicalForm: 'digits', appliesTo: 'company', requirement: 'required',
     usedFor: ['invoicing', 'registration'], isDefault: true, issuingAuthority: 'DGII', sortOrder: 20,
   },

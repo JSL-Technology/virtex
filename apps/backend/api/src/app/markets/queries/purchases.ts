@@ -122,7 +122,7 @@ export interface PurchaseCaptureProfile {
   countryCode: string | null;
   generic: boolean;
   fiscalAuthority: string | null;
-  /** The issuer identifiers the market prints, e.g. `RNC (131-12345-7)`, `EIN (12-3456789)`. */
+  /** The issuer identifiers the market prints, e.g. `RNC (199-12345-1)`, `EIN (12-3456789)`. */
   issuerIdentifiers: Array<{ label: string; example: string | null }>;
   documentKind: string;
   /** What the supplier's document number is, in English, for a reader of the document. */
@@ -208,7 +208,7 @@ export function checkSupplierTaxId(countryCode: string | null | undefined, raw: 
   const spec = code ? fiscalIdentifierFor(code) : null;
   if (!spec) return { canonical: text.slice(0, 32), valid: null };
   const canonical = canonicalize(spec.canonicalForm, text).slice(0, 32);
-  // Printed identifiers carry decoration the pattern does not expect ("1-31-24675-3"): the canonical
+  // Printed identifiers carry decoration the pattern does not expect ("1-99-24675-6"): the canonical
   // form is checked too, so only the digits and letters that carry meaning decide.
   return { canonical, valid: validateTaxId(code, text) || validateTaxId(code, canonical) };
 }

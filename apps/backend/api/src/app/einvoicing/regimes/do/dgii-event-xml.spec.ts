@@ -11,8 +11,8 @@ describe('DgiiEventXmlBuilder', () => {
 
   describe('aprobación comercial (ACECF)', () => {
     const base = {
-      rncEmisor: '130862346',
-      rncComprador: '101010101',
+      rncEmisor: '199862341',
+      rncComprador: '199910109',
       eNCF: 'E310000000042',
       fechaEmision: '15-08-2026',
       montoTotal: 1180,
@@ -27,8 +27,8 @@ describe('DgiiEventXmlBuilder', () => {
 
     it('names both parties and the comprobante being answered', () => {
       const xml = builder.buildCommercialApproval({ ...base, estado: '1' });
-      expect(xml).toContain('<RNCEmisor>130862346</RNCEmisor>');
-      expect(xml).toContain('<RNCComprador>101010101</RNCComprador>');
+      expect(xml).toContain('<RNCEmisor>199862341</RNCEmisor>');
+      expect(xml).toContain('<RNCComprador>199910109</RNCComprador>');
       expect(xml).toContain('<eNCF>E310000000042</eNCF>');
       expect(xml).toContain('<FechaEmision>15-08-2026</FechaEmision>');
     });
@@ -62,8 +62,8 @@ describe('DgiiEventXmlBuilder', () => {
 
   describe('aprobación comercial against ACECF v.1.0.xsd', () => {
     const base = {
-      rncEmisor: '130862346',
-      rncComprador: '101010101',
+      rncEmisor: '199862341',
+      rncComprador: '199910109',
       eNCF: 'E310000000042',
       fechaEmision: '15-08-2026',
       montoTotal: 1180,
@@ -80,7 +80,7 @@ describe('DgiiEventXmlBuilder', () => {
 
   describe('anulación de e-NCF (ANECF)', () => {
     const ctx = {
-      rnc: '130862346',
+      rnc: '199862341',
       fechaHoraAnulacion: '31-08-2026 20:30:00',
       ranges: [{ tipoECF: '31', desde: 'E310000000042', hasta: 'E310000000050' }],
     };
@@ -117,7 +117,7 @@ describe('DgiiEventXmlBuilder', () => {
           { tipoECF: '32', desde: 'E320000000001', hasta: 'E320000000010' },
         ],
       });
-      expect(xml).toContain('<Encabezado><Version>1.0</Version><RncEmisor>130862346</RncEmisor><CantidadeNCFAnulados>19</CantidadeNCFAnulados>');
+      expect(xml).toContain('<Encabezado><Version>1.0</Version><RncEmisor>199862341</RncEmisor><CantidadeNCFAnulados>19</CantidadeNCFAnulados>');
       expect(xml).toContain('<NoLinea>1</NoLinea><TipoeCF>31</TipoeCF>');
       expect(xml).toContain('<NoLinea>2</NoLinea><TipoeCF>32</TipoeCF>');
     });
@@ -155,7 +155,7 @@ describe('DgiiEventXmlBuilder', () => {
   });
 
   describe('acuse de recibo (ARECF)', () => {
-    const base = { rncEmisor: '131190316', rncComprador: '101010632', eNCF: 'E310000000042', fechaHoraAcuseRecibo: '09-11-2026 10:15:00' };
+    const base = { rncEmisor: '199190319', rncComprador: '199910631', eNCF: 'E310000000042', fechaHoraAcuseRecibo: '09-11-2026 10:15:00' };
 
     it('validates against ARECF v1.0.xsd, received and not received', async () => {
       for (const ctx of [

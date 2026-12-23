@@ -115,9 +115,9 @@ describe('LocalizationService — public country configuration', () => {
   describe('isValidTaxId', () => {
     it('is offline, total and never permissive for an unknown country', () => {
       const service = makeService();
-      expect(service.isValidTaxId('DO', '101010101')).toBe(true);
+      expect(service.isValidTaxId('DO', '199910109')).toBe(true);
       expect(service.isValidTaxId('DO', '101010102')).toBe(false);
-      expect(service.isValidTaxId('FR', '101010101')).toBe(false);
+      expect(service.isValidTaxId('FR', '199910109')).toBe(false);
       expect(service.isSupportedCountry('FR')).toBe(false);
       expect(service.isSupportedCountry('MX')).toBe(true);
     });

@@ -60,12 +60,12 @@ function build({ supplier = null as null | { id: string; name: string; taxId: st
 }
 
 describe('BillCaptureService.review', () => {
-  // 101012345 is not a valid RNC; 131246753 is (check digit 4).
+  // 101012345 is not a valid RNC; 199246756 is (check digit 4).
   it('finds the supplier by RNC and normalises what was read', async () => {
-    const { service, attachment, suppliers } = build({ supplier: { id: 'sup-1', name: 'Caribe', taxId: '131246753' } });
-    const result = await service.review('org-1', attachment, read({ supplierTaxId: '1-31-24675-3' }), DO, 'AI_READING');
-    expect(suppliers.findByTaxId).toHaveBeenCalledWith('org-1', '131246753');
-    expect(result.supplier.match).toEqual({ id: 'sup-1', name: 'Caribe', taxId: '131246753' });
+    const { service, attachment, suppliers } = build({ supplier: { id: 'sup-1', name: 'Caribe', taxId: '199246756' } });
+    const result = await service.review('org-1', attachment, read({ supplierTaxId: '1-99-24675-6' }), DO, 'AI_READING');
+    expect(suppliers.findByTaxId).toHaveBeenCalledWith('org-1', '199246756');
+    expect(result.supplier.match).toEqual({ id: 'sup-1', name: 'Caribe', taxId: '199246756' });
     expect(result.bill).toMatchObject({
       supplierFiscalNumber: 'B0100000123',
       currencyCode: 'DOP',
@@ -85,19 +85,19 @@ describe('BillCaptureService.review', () => {
   });
 
   it('says what the registry has of a valid number, also of a supplier already known', async () => {
-    const known = build({ registryName: 'CARIBE SRL', supplier: { id: 'sup-1', name: 'Caribe', taxId: '131246753' } });
-    const bill = await known.service.review('org-1', known.attachment, read({ supplierTaxId: '131246753' }), DO, 'AI_READING');
+    const known = build({ registryName: 'CARIBE SRL', supplier: { id: 'sup-1', name: 'Caribe', taxId: '199246756' } });
+    const bill = await known.service.review('org-1', known.attachment, read({ supplierTaxId: '199246756' }), DO, 'AI_READING');
     expect(bill.supplier).toMatchObject({ match: { id: 'sup-1' }, registry: { outcome: 'REGISTERED', concern: 'notice', taxpayer: { status: 'SUSPENDED' } } });
 
     const { service, attachment } = build({ registryName: 'DISTRIBUIDORA CARIBE SRL' });
-    const result = await service.review('org-1', attachment, read({ supplierTaxId: '131246753' }), DO, 'AI_READING');
+    const result = await service.review('org-1', attachment, read({ supplierTaxId: '199246756' }), DO, 'AI_READING');
     expect(result.supplier.match).toBeNull();
     expect(result.supplier.registry?.taxpayer?.legalName).toBe('DISTRIBUIDORA CARIBE SRL');
   });
 
   it('flags a bill already entered with the same document number', async () => {
-    const { service, attachment } = build({ supplier: { id: 'sup-1', name: 'Caribe', taxId: '131246753' }, duplicate: true });
-    const result = await service.review('org-1', attachment, read({ supplierTaxId: '131246753' }), DO, 'AI_READING');
+    const { service, attachment } = build({ supplier: { id: 'sup-1', name: 'Caribe', taxId: '199246756' }, duplicate: true });
+    const result = await service.review('org-1', attachment, read({ supplierTaxId: '199246756' }), DO, 'AI_READING');
     expect(result.checks.duplicateBillId).toBe('bill-old');
   });
 
@@ -108,8 +108,8 @@ describe('BillCaptureService.review', () => {
   });
 
   it('matches lines from what was booked before, then by item code', async () => {
-    const { service, attachment } = build({ supplier: { id: 'sup-1', name: 'Caribe', taxId: '131246753' } });
-    const result = await service.review('org-1', attachment, read({ supplierTaxId: '131246753' }), DO, 'AI_READING');
+    const { service, attachment } = build({ supplier: { id: 'sup-1', name: 'Caribe', taxId: '199246756' } });
+    const result = await service.review('org-1', attachment, read({ supplierTaxId: '199246756' }), DO, 'AI_READING');
     expect(result.lines[0]).toMatchObject({ productId: 'prod-coffee', matchedBy: 'code', total: 2500 });
     expect(result.lines[1]).toMatchObject({ productId: null, expenseAccountId: 'acc-supplies', matchedBy: 'history' });
   });
@@ -122,7 +122,7 @@ describe('BillCaptureService.review', () => {
 describe('a supplier’s electronic document (QA-17)', () => {
   const xml = (item: string, totals: string) =>
     `<ECF><Encabezado><Version>1.0</Version><IdDoc><TipoeCF>31</TipoeCF><eNCF>E310000000101</eNCF><IndicadorMontoGravado>0</IndicadorMontoGravado><TipoPago>2</TipoPago></IdDoc>` +
-    `<Emisor><RNCEmisor>131246753</RNCEmisor><RazonSocialEmisor>Otra Empresa SRL</RazonSocialEmisor><DireccionEmisor>Av. Lincoln 500</DireccionEmisor>` +
+    `<Emisor><RNCEmisor>199246756</RNCEmisor><RazonSocialEmisor>Otra Empresa SRL</RazonSocialEmisor><DireccionEmisor>Av. Lincoln 500</DireccionEmisor>` +
     `<TablaTelefonoEmisor><TelefonoEmisor>809-555-0101</TelefonoEmisor></TablaTelefonoEmisor><CorreoEmisor>fe@otra.example</CorreoEmisor><FechaEmision>19-12-2026</FechaEmision></Emisor>` +
     `<Totales>${totals}</Totales></Encabezado><DetallesItems>${item}</DetallesItems></ECF>`;
   const discounted = xml(

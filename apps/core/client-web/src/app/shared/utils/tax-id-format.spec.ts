@@ -1,11 +1,11 @@
 import { formatTaxId } from './tax-id-format';
 import { relativeWait } from './relative-wait';
 
-/** QA A-02: the profile showed the stored EIN `129007988` instead of `12-9007988`. */
+/** QA A-02: the profile showed the stored EIN `129007989` instead of `12-9007989`. */
 describe('formatTaxId', () => {
   it('writes a stored identifier with its country\'s separators', () => {
-    expect(formatTaxId('129007988', '12-3456789')).toBe('12-9007988');
-    expect(formatTaxId('00112345673', '001-1234567-3')).toBe('001-1234567-3');
+    expect(formatTaxId('129007989', '12-3456789')).toBe('12-9007989');
+    expect(formatTaxId('99912345677', '999-1234567-7')).toBe('999-1234567-7');
   });
 
   it('leaves an identifier that does not fit the mask exactly as stored', () => {

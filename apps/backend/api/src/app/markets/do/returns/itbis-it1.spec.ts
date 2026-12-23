@@ -10,7 +10,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
   const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
 
   const dataset = (sales: readonly ReturnSalesRecord[], purchases: readonly ReturnPurchaseRecord[] = []): ReturnDataset => ({
-    filer: { taxId: '131-19031-6', legalName: 'Mi Empresa SRL', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
+    filer: { taxId: '199-19031-9', legalName: 'Mi Empresa SRL', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
     period,
     sales: async () => sales,
     purchases: async () => purchases,
@@ -38,7 +38,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     fiscalNumber: 'E310000000001',
     documentType: 'E31',
     issueDate: '2026-08-15',
-    counterpartyTaxId: '101234563',
+    counterpartyTaxId: '199234561',
     counterpartyDocumentType: null,
     counterpartyDocumentCountry: null,
     counterpartyName: 'Cliente SRL',
@@ -67,7 +67,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     kind: 'bill',
     reference: 'CXP-1',
     supplierName: 'Suplidor SRL',
-    supplierTaxId: '130862346',
+    supplierTaxId: '199862341',
     supplierCountry: 'DO',
     fiscalNumber: 'E310000000101',
     withoutValidDocument: false,

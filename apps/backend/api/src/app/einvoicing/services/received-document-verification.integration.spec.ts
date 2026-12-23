@@ -38,7 +38,7 @@ describeWithDb('received document verification, against the real schema', () => 
         await ds.query(
           `INSERT INTO received_fiscal_documents (organization_id, country_code, kind, issuer_tax_id, buyer_tax_id, document_number,
                                                   document_type, issue_date, total, status, payload)
-           VALUES ($1, 'DO', $2, '130862346', '131246753', $3, '31', '2026-09-05', 1180, $4, '<ECF/>') RETURNING id`,
+           VALUES ($1, 'DO', $2, '199862341', '199246756', $3, '31', '2026-09-05', 1180, $4, '<ECF/>') RETURNING id`,
           [organizationId, kind, number, status],
         )
       )[0].id as string;
@@ -80,7 +80,7 @@ describeWithDb('received document verification, against the real schema', () => 
     await service.verify(organizationId, ids.document);
     await service.verify(organizationId, ids.document);
     expect(verifyReceived).toHaveBeenCalledTimes(1);
-    expect(verifyReceived.mock.calls[0][2]).toMatchObject({ issuerTaxId: '130862346', documentNumber: 'E310000000124' });
+    expect(verifyReceived.mock.calls[0][2]).toMatchObject({ issuerTaxId: '199862341', documentNumber: 'E310000000124' });
     expect(await stored()).toMatchObject({
       authority_status: 'ACCEPTED',
       authority_checked_at: expect.any(Date),

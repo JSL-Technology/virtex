@@ -44,8 +44,8 @@ import { ReceivedDocumentAnswersService } from './einvoicing/services/received-d
 describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy to the DGII', () => {
   jest.setTimeout(120_000);
 
-  const COMPANY = '101010632';
-  const SUPPLIER = '131190316';
+  const COMPANY = '199910631';
+  const SUPPLIER = '199190319';
   const PASSWORD = 'virtex-pruebas';
   const FIXTURES = join(__dirname, '../../../../../tools/fixtures/signing-certificates');
   const APPROVED: DgiiReceptionResult = { estado: 'Aceptado', mensajes: [], raw: { estado: 'Aprobación comercial aprobada', codigo: '1', mensaje: [] } };
@@ -320,7 +320,7 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
   });
 
   it('answers only a valid document, addressed to this company, of a type that takes one', async () => {
-    const another = await received({ buyer: '130456781' });
+    const another = await received({ buyer: '199456785' });
     await expect(accept(another.id)).rejects.toMatchObject({ messageKey: 'einvoicing.received.addressed_to_another' });
 
     const consumo = await received({ type: '32' });

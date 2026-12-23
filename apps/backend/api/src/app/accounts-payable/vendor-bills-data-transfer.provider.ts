@@ -49,7 +49,7 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
     { key: 'numero_fiscal', property: 'supplierFiscalNumber' },
     { key: 'numero_proveedor', property: 'supplierInvoiceNumber', example: 'FAC-000123' },
     { key: 'proveedor', property: 'vendorName' },
-    { key: 'tax_id_proveedor', property: 'vendorTaxId', required: true, example: '131-12345-7' },
+    { key: 'tax_id_proveedor', property: 'vendorTaxId', required: true, example: '199-12345-1' },
     { key: 'fecha', property: 'date', required: true, example: '2026-01-15' },
     { key: 'vencimiento', property: 'dueDate', required: true, example: '2026-02-14' },
     { key: 'moneda', property: 'currencyCode', example: 'DOP' },

@@ -15,7 +15,7 @@ describe('the parties an e-CF names', () => {
   const organizationWith = (overrides: Record<string, unknown> = {}) => ({
     id: 'org-1',
     legalName: 'ACME SRL',
-    taxId: '131190316',
+    taxId: '199190319',
     address: 'Av. 27 de Febrero 100',
     timezone: 'America/Santo_Domingo',
     country: 'DO',
@@ -65,7 +65,7 @@ describe('the parties an e-CF names', () => {
       fiscalNumberExpiresAt: '2027-12-31',
       fiscalAttributes: { tipoIngreso: '01' },
       customerName: 'Cliente SRL',
-      customerTaxId: '101234563',
+      customerTaxId: '199234561',
       customer,
       issueDate: '2026-12-13',
       dueDate: '2026-12-13',

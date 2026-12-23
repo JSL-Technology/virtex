@@ -161,8 +161,8 @@ describe('checksum registry', () => {
   it('separates the Dominican identifiers by length', () => {
     // `isValidDominicanTaxId` accepts both; the catalogue needs them apart, because a cédula in
     // the RNC field is an error even though the combined function accepts it.
-    expect(CHECKSUM_ALGORITHMS['do_rnc_mod11']('131-12345-7')).toBe(true);
-    expect(CHECKSUM_ALGORITHMS['do_cedula_luhn10']('131-12345-7')).toBe(false);
+    expect(CHECKSUM_ALGORITHMS['do_rnc_mod11']('199-12345-1')).toBe(true);
+    expect(CHECKSUM_ALGORITHMS['do_cedula_luhn10']('199-12345-1')).toBe(false);
   });
 });
 

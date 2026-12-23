@@ -62,8 +62,8 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
     `<ECF><Encabezado><Version>1.0</Version><IdDoc><TipoeCF>${type}</TipoeCF><eNCF>${number}</eNCF>` +
     `<IndicadorMontoGravado>0</IndicadorMontoGravado><TipoIngresos>01</TipoIngresos><TipoPago>1</TipoPago>` +
     `<TablaFormasPago><FormaDePago><FormaPago>1</FormaPago><MontoPago>1180.00</MontoPago></FormaDePago></TablaFormasPago></IdDoc>` +
-    `<Emisor><RNCEmisor>130862346</RNCEmisor><RazonSocialEmisor>Suplidor SRL</RazonSocialEmisor><FechaEmision>05-09-2026</FechaEmision></Emisor>` +
-    `<Comprador><RNCComprador>131246753</RNCComprador></Comprador>` +
+    `<Emisor><RNCEmisor>199862341</RNCEmisor><RazonSocialEmisor>Suplidor SRL</RazonSocialEmisor><FechaEmision>05-09-2026</FechaEmision></Emisor>` +
+    `<Comprador><RNCComprador>199246756</RNCComprador></Comprador>` +
     `<Totales><MontoGravadoTotal>1000.00</MontoGravadoTotal><MontoGravadoI1>1000.00</MontoGravadoI1><ITBIS1>18</ITBIS1>` +
     `<TotalITBIS>180.00</TotalITBIS><TotalITBIS1>180.00</TotalITBIS1><MontoTotal>1180.00</MontoTotal></Totales></Encabezado>` +
     `<DetallesItems><Item><NumeroLinea>1</NumeroLinea><IndicadorFacturacion>1</IndicadorFacturacion><NombreItem>Resma de papel</NombreItem>` +
@@ -77,7 +77,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
     const one = async (sql: string, params: unknown[]) =>
       (await ds.query(sql, params))[0].id as string;
     const supplier = await one(
-      `INSERT INTO suppliers (organization_id, name, "taxId", country) VALUES ($1, 'Suplidor SRL', '130-86234-6', 'DO') RETURNING id`,
+      `INSERT INTO suppliers (organization_id, name, "taxId", country) VALUES ($1, 'Suplidor SRL', '199-86234-1', 'DO') RETURNING id`,
       [org],
     );
     const received = (
@@ -90,48 +90,48 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       one(
         `INSERT INTO received_fiscal_documents (organization_id, country_code, kind, issuer_tax_id, buyer_tax_id, document_number,
                                                 document_type, issue_date, total, status, payload, issuer_name)
-         VALUES ($1, 'DO', $2, $3, '131246753', $4, $7, '2026-09-05', 1180, $5, $6, $8) RETURNING id`,
-        [org, kind, issuer, number, status, payload, number.slice(1, 3), issuer === '101234563' ? 'Colmado La Fe' : 'Suplidor SRL'],
+         VALUES ($1, 'DO', $2, $3, '199246756', $4, $7, '2026-09-05', 1180, $5, $6, $8) RETURNING id`,
+        [org, kind, issuer, number, status, payload, number.slice(1, 3), issuer === '199234561' ? 'Colmado La Fe' : 'Suplidor SRL'],
       );
     ids.entered = await received(
       'FISCAL_DOCUMENT',
       'RECEIVED',
-      '130862346',
+      '199862341',
       'E310000000123',
       ecf(),
     );
     ids.pending = await received(
       'FISCAL_DOCUMENT',
       'RECEIVED',
-      '130862346',
+      '199862341',
       'E310000000124',
       ecf({ number: 'E310000000124' }),
     );
     ids.unknownSupplier = await received(
       'FISCAL_DOCUMENT',
       'RECEIVED',
-      '101234563',
+      '199234561',
       'E310000000001',
       ecf({ number: 'E310000000001' }),
     );
     ids.refused = await received(
       'FISCAL_DOCUMENT',
       'NOT_RECEIVED',
-      '130862346',
+      '199862341',
       'E310000000125',
       ecf({ number: 'E310000000125' }),
     );
     ids.approval = await received(
       'COMMERCIAL_APPROVAL',
       'ACCEPTED',
-      '131246753',
+      '199246756',
       'E310000000009',
       '<ACECF/>',
     );
     ids.purchase = await received(
       'FISCAL_DOCUMENT',
       'RECEIVED',
-      '131246753',
+      '199246756',
       'E410000000001',
       ecf({ type: '41', number: 'E410000000001' }),
     );
@@ -185,15 +185,15 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
 
   it('names an issuer the company has not recorded as its document does (QA-16)', async () => {
     const row = (await service.list(organizationId)).find((one) => one.id === ids.unknownSupplier);
-    expect(row).toMatchObject({ supplier: null, issuerName: 'Colmado La Fe', issuerTaxId: '101234563' });
+    expect(row).toMatchObject({ supplier: null, issuerName: 'Colmado La Fe', issuerTaxId: '199234561' });
   });
 
   it('knows the live purchase recorded from a document, whatever way its number was written', async () => {
-    const purchase = (documentNumber: string, issuerTaxId = '130-86234-6') =>
+    const purchase = (documentNumber: string, issuerTaxId = '199-86234-1') =>
       answers.purchaseOf(ds.manager, organizationId, { issuerTaxId, documentNumber });
     expect(await purchase('E310000000123')).toEqual({ id: expect.any(String) });
     expect(await purchase('E310000000124')).toBeNull();
-    expect(await purchase('E310000000123', '101234563')).toBeNull();
+    expect(await purchase('E310000000123', '199234561')).toBeNull();
   });
 
   it('reads a received e-CF into a suggested bill, staging its XML as the evidence', async () => {
@@ -209,7 +209,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
     >;
     expect(read).toMatchObject({
       documentKind: 'invoice',
-      supplierTaxId: '130862346',
+      supplierTaxId: '199862341',
       supplierFiscalNumber: 'E310000000124',
       issueDate: '2026-09-05',
       paymentMethodCode: '01',

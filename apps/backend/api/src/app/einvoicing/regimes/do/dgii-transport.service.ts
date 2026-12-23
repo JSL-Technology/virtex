@@ -99,7 +99,7 @@ export interface DgiiTrackIdEntry {
  * which answers with its verdict at once. Choosing between them is the adapter's business: it is
  * the one that knows the document's total.
  *
- * Files are named as the service description asks, RNC + e-NCF (`101672919E320000000001.xml`).
+ * Files are named as the service description asks, RNC + e-NCF (`199672917E320000000001.xml`).
  *
  * All calls carry the bearer token the caller's `DgiiSession` presents; a 401 comes back as a
  * `DgiiTransportError` with `httpStatus` 401, which the session answers by renewing the token and

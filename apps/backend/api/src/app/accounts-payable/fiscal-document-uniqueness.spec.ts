@@ -30,7 +30,7 @@ describeWithDb('supplier and fiscal-document uniqueness', () => {
     ds = await openTestDataSource();
     org = await createTestOrganization(ds, 'QA-cmp03');
     [{ id: supplierId }] = await ds.query(
-      `INSERT INTO suppliers (organization_id, name, "taxId") VALUES ($1, 'QA Proveedor', '131246753') RETURNING id`,
+      `INSERT INTO suppliers (organization_id, name, "taxId") VALUES ($1, 'QA Proveedor', '199246756') RETURNING id`,
       [org],
     );
   });
@@ -38,7 +38,7 @@ describeWithDb('supplier and fiscal-document uniqueness', () => {
 
   it('refuses a second supplier with the same tax id, however it is typed', async () => {
     await expect(
-      ds.query(`INSERT INTO suppliers (organization_id, name, "taxId") VALUES ($1, 'QA Duplicado', '1-3124-6753')`, [org]),
+      ds.query(`INSERT INTO suppliers (organization_id, name, "taxId") VALUES ($1, 'QA Duplicado', '1-9924-6756')`, [org]),
     ).rejects.toThrow(/UQ_suppliers_org_tax_id_key/);
   });
 
@@ -51,10 +51,10 @@ describeWithDb('supplier and fiscal-document uniqueness', () => {
 
   it('keeps the issuer key a bill was recorded with when the supplier record is later corrected', async () => {
     const [{ id }] = await bill(supplierId, 'B0100000077');
-    await ds.query(`UPDATE suppliers SET "taxId" = '101010632' WHERE id = $1`, [supplierId]);
+    await ds.query(`UPDATE suppliers SET "taxId" = '199910631' WHERE id = $1`, [supplierId]);
     const [row] = await ds.query(`SELECT issuer_tax_key, supplier_fiscal_key FROM vendor_bills WHERE id = $1`, [id]);
-    expect(row).toEqual({ issuer_tax_key: '131246753', supplier_fiscal_key: 'B0100000077' });
-    await ds.query(`UPDATE suppliers SET "taxId" = '131246753' WHERE id = $1`, [supplierId]);
+    expect(row).toEqual({ issuer_tax_key: '199246756', supplier_fiscal_key: 'B0100000077' });
+    await ds.query(`UPDATE suppliers SET "taxId" = '199246756' WHERE id = $1`, [supplierId]);
   });
 
   it('holds the longest document number any market issues, and keys it', async () => {

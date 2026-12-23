@@ -381,7 +381,7 @@ describe('RegistrationService', () => {
       phone: '+18095551234',
       recaptchaToken: 'token',
       countryCode: 'DO',
-      taxId: '131234569',
+      taxId: '199234571',
     } as unknown as RegisterUserDto;
     const validate = (input: RegisterUserDto) =>
       (service as unknown as { validateRegistration(d: RegisterUserDto): Promise<void> }).validateRegistration(input);
@@ -410,7 +410,7 @@ describe('RegistrationService', () => {
       recaptchaToken: 'token',
       countryCode: 'DO',
       taxpayerKind: 'company',
-      taxId: '131234569',
+      taxId: '199234571',
       password: 'Sup3r-Segura-2026!',
       firstName: 'Ana',
       lastName: 'Pérez',

@@ -6,7 +6,7 @@ import { incomeTaxIr1, ir1LiquidatedTax, IR1_EXEMPTION_2017_2026 } from './incom
  * (sheet IR-1, cells V22, AC26, AC28; sheet Anticipos, F15–F23), archived as DEC-09a.
  */
 describe('DGII IR-1 — borrador de la declaración anual de personas físicas', () => {
-  const CEDULA = '00100000017';
+  const CEDULA = '99900900012';
 
   const account = (code: string, type: ReturnAccountRecord['type'], category: ReturnAccountRecord['category'], closingBalance: number, resultMovement = 0): ReturnAccountRecord => ({
     code,
@@ -39,7 +39,7 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
   ];
 
   const withholding = (payerType: ReturnWithholdingSuffered['payerType'], incomeTaxWithheld: number): ReturnWithholdingSuffered => ({
-    payerTaxId: '401007551',
+    payerTaxId: '499907559',
     payerName: 'Cliente',
     payerType,
     fiscalNumber: 'E310000000001',
@@ -190,7 +190,7 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
   });
 
   it('refuses a company: the IR-1 is a persona física’s, filed under its cédula', async () => {
-    const result = await incomeTaxIr1.build(dataset(FEES_ONLY, [], 2026, '131246753'), {});
+    const result = await incomeTaxIr1.build(dataset(FEES_ONLY, [], 2026, '199246756'), {});
     expect(result.refusal?.messageKey).toBe('returns.do.ir1_filer_not_individual');
   });
 

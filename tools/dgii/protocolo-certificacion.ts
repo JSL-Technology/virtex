@@ -269,7 +269,7 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
   const service = await productRepo.save(
     productRepo.create({ name: `Servicio certificación ${stamp}`, price: 1000, cost: 0, stock: 0, organizationId: orgId, kind: ProductKind.SERVICE, taxTreatment: TaxTreatment.TAXED, taxRate: 0.18, unitOfMeasure: 'UND' } as Partial<Product>),
   );
-  const buyerRnc = env['DGII_BUYER_RNC'] ?? '101010632';
+  const buyerRnc = env['DGII_BUYER_RNC'] ?? '199910631';
   const customer: { id: string } = await customers.create(
     { companyName: 'Comprador de prueba', email: `comprador${stamp}@example.invalid`, phone: '8095550101', taxId: buyerRnc, identityDocumentTypeCode: 'RNC', address: 'Calle 1', country: 'DO' } as never,
     orgId,

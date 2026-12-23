@@ -27,7 +27,7 @@ import { DgiiReceptorAuthService } from './dgii-receptor-auth.service';
  * The company as an electronic receptor (audit 2026-12-10, C-04), against a real PostgreSQL, the
  * DGII's own XSD and real signatures made with the PKCS#12 fixtures a developer uploads.
  *
- * A supplier (RNC 131190316) sends the tenant (RNC 101010632) an e-CF; the tenant must answer
+ * A supplier (RNC 199190319) sends the tenant (RNC 199910631) an e-CF; the tenant must answer
  * with a signed ARECF whose Estado and motive say what happened, and keep what it received.
  */
 describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => {
@@ -35,8 +35,8 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
 
   const FIXTURES = join(__dirname, '../../../../../../../../tools/fixtures/signing-certificates');
   const PASSWORD = 'virtex-pruebas';
-  const RECEPTOR = '101010632';
-  const SUPPLIER = '131190316';
+  const RECEPTOR = '199910631';
+  const SUPPLIER = '199190319';
 
   const vault = new CertificateVaultService({
     get: (key: string) => (key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-prueba-para-certificados' : undefined),
@@ -206,7 +206,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
   });
 
   it('refuses an e-CF addressed to another buyer (motive 4)', async () => {
-    const ack = await service.receiveEcf(RECEPTOR, supplierEcf('130456781'));
+    const ack = await service.receiveEcf(RECEPTOR, supplierEcf('199456785'));
     expect([tag(ack, 'Estado'), tag(ack, 'CodigoMotivoNoRecibido')]).toEqual(['1', '4']);
   });
 
@@ -232,17 +232,17 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
     };
 
     it('refuses an e-CF «from» the supplier signed with another company’s certificate (motive 2)', async () => {
-      const impostor = signedWith('130456781');
+      const impostor = signedWith('199456785');
       expect(signer.verify(impostor)).toBe(true); // the signature itself holds…
       const ack = await service.receiveEcf(RECEPTOR, impostor);
       expect([tag(ack, 'Estado'), tag(ack, 'CodigoMotivoNoRecibido')]).toEqual(['1', '2']); // …the signer does not
     });
 
     it('accepts one signed by a natural person, the representative the DGII allows, and says who signed', async () => {
-      const ack = await service.receiveEcf(RECEPTOR, signedWith('persona-00112345673'));
+      const ack = await service.receiveEcf(RECEPTOR, signedWith('persona-99912345677'));
       expect(tag(ack, 'Estado')).toBe('0');
       // The certificate does not prove the delegation; the authority is asked before a purchase (H-04).
-      expect(await rows()).toEqual([expect.objectContaining({ signerTaxId: '00112345673', signerVerified: false })]);
+      expect(await rows()).toEqual([expect.objectContaining({ signerTaxId: '99912345677', signerVerified: false })]);
     });
 
     it('records the issuer as the verified signer of one signed with its own certificate', async () => {
@@ -276,7 +276,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
   });
 
   it('is not found for an RNC with no active receptor', async () => {
-    await expect(service.receiveEcf('130000001', supplierEcf())).rejects.toMatchObject({ messageKey: 'einvoicing.do.receptor_not_found' });
+    await expect(service.receiveEcf('199900006', supplierEcf())).rejects.toMatchObject({ messageKey: 'einvoicing.do.receptor_not_found' });
   });
 
   describe('Aprobación comercial', () => {
@@ -295,7 +295,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
     };
 
     it('refuses a verdict on another issuer’s document', async () => {
-      await expect(service.receiveCommercialApproval(RECEPTOR, approval('130456781'))).rejects.toMatchObject({
+      await expect(service.receiveCommercialApproval(RECEPTOR, approval('199456785'))).rejects.toMatchObject({
         messageKey: 'einvoicing.do.commercial_approval_not_for_this_issuer',
       });
     });
@@ -316,7 +316,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
         estado: '1',
         fechaHoraAprobacion: '10-11-2026 09:00:00',
       });
-      const other = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-130456781.p12')), PASSWORD);
+      const other = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-199456785.p12')), PASSWORD);
       await expect(service.receiveCommercialApproval(RECEPTOR, signer.sign(xml, other, 'ACECF'))).rejects.toMatchObject({
         messageKey: 'einvoicing.do.received_document_signer_not_counterparty',
       });
@@ -349,7 +349,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
           key,
           'ACECF',
         );
-      const stranger = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-persona-00112345673.p12')), PASSWORD);
+      const stranger = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-persona-99912345677.p12')), PASSWORD);
 
       // Anyone holding a person's certificate can sign; that alone does not speak for the buyer.
       await service.receiveCommercialApproval(RECEPTOR, verdict('2', stranger));
@@ -360,7 +360,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
 
       const approvals = (await rows()).filter((row) => row.kind === ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL);
       expect(approvals).toEqual([
-        expect.objectContaining({ status: 'REJECTED', signerTaxId: '00112345673', signerVerified: false }),
+        expect.objectContaining({ status: 'REJECTED', signerTaxId: '99912345677', signerVerified: false }),
         expect.objectContaining({ status: 'ACCEPTED', signerTaxId: SUPPLIER, signerVerified: true }),
       ]);
     });
@@ -410,7 +410,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
     });
 
     it.each([
-      ['issued to another buyer', { buyer: '130456781' }],
+      ['issued to another buyer', { buyer: '199456785' }],
       ['of another total', { total: '2360.00' }],
     ])('refuses a verdict on an e-CF %s: anybody with a certificate could answer for the buyer', async (_case, filed) => {
       await soldAtTill('E310000000077', filed);
@@ -458,7 +458,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       const forged = seed.replace(/<valor>(.)/, (_m, c: string) => `<valor>${c === 'A' ? 'B' : 'A'}`);
       await expect(service.authenticate(RECEPTOR, forged)).rejects.toMatchObject({ messageKey: 'einvoicing.do.receptor_auth_seed_unknown' });
 
-      const foreign = signer.sign(authentication.seed('130456781'), supplierKey, 'SemillaModel');
+      const foreign = signer.sign(authentication.seed('199456785'), supplierKey, 'SemillaModel');
       await expect(service.authenticate(RECEPTOR, foreign)).rejects.toMatchObject({ messageKey: 'einvoicing.do.receptor_auth_seed_unknown' });
     });
 
@@ -484,7 +484,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       });
 
       // A token another receptor handed out opens nothing here.
-      const elsewhere = await authentication.exchange('130456781', signer.sign(authentication.seed('130456781'), supplierKey, 'SemillaModel'));
+      const elsewhere = await authentication.exchange('199456785', signer.sign(authentication.seed('199456785'), supplierKey, 'SemillaModel'));
       await expect(service.receiveEcf(RECEPTOR, supplierEcf(), `Bearer ${elsewhere.token}`)).rejects.toMatchObject({
         messageKey: 'einvoicing.do.receptor_token_invalid',
       });

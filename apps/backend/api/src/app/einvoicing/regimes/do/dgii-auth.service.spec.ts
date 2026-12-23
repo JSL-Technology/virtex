@@ -68,7 +68,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
   };
 
   it('reports a certificate the DGII says is not delegated as a configuration to fix, with its words', async () => {
-    const said = 'El RNC 131190316 del certificado no está delegado para realizar transacciones.';
+    const said = 'El RNC 199190319 del certificado no está delegado para realizar transacciones.';
     mockedAxios.post.mockRejectedValueOnce(refusal(400, said));
     const failure = instance(sharedStore()).getToken('org-1', certificate);
     await expect(failure).rejects.toBeInstanceOf(DgiiCredentialsRefusedError);
@@ -76,7 +76,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
   });
 
   it('remembers refused credentials per certificate, on every instance, until told they were fixed (F-02)', async () => {
-    const said = 'El RNC 131190316 del certificado no está delegado para realizar transacciones.';
+    const said = 'El RNC 199190319 del certificado no está delegado para realizar transacciones.';
     const store = sharedStore();
     const refused = { certificatePem: 'CERT-A' } as LoadedCertificate;
     mockedAxios.post.mockRejectedValueOnce(refusal(400, said));
@@ -172,7 +172,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
     it('is not a verdict on the document: it is reported as the token refused, for the session to renew', async () => {
       const transport = new DgiiTransportService(config);
       mockedAxios.post.mockRejectedValueOnce({ response: { status: 401, data: {} } });
-      await expect(transport.sendEcf('org-1', 'old-token', '<ECF/>', '131190316', 'E310000000001')).rejects.toMatchObject({
+      await expect(transport.sendEcf('org-1', 'old-token', '<ECF/>', '199190319', 'E310000000001')).rejects.toMatchObject({
         messageKey: 'einvoicing.transport.authority_token_rejected',
         httpStatus: 401,
       });
@@ -181,7 +181,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
     it('while any other 4xx is still the DGII’s rejection of the document', async () => {
       const transport = new DgiiTransportService(config);
       mockedAxios.post.mockRejectedValueOnce({ response: { status: 400, data: { mensajes: ['XML inválido'] } } });
-      const result = await transport.sendEcf('org-1', 'token', '<ECF/>', '131190316', 'E310000000001');
+      const result = await transport.sendEcf('org-1', 'token', '<ECF/>', '199190319', 'E310000000001');
       expect(result.estado).toBe('Rechazado');
     });
   });

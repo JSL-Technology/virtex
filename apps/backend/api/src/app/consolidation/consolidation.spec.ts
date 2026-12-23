@@ -627,7 +627,7 @@ describeWithDb('group consolidation', () => {
 
   it('eliminates a sale from the parent to the subsidiary: revenue, cost and the open balances', async () => {
     await tradeBothCompanies();
-    await dataSource.query(`UPDATE organizations SET tax_id = CASE id WHEN $1 THEN '101010101' WHEN $2 THEN '76.123.456-7' END WHERE id IN ($1, $2)`, [parentId, subsidiaryId]);
+    await dataSource.query(`UPDATE organizations SET tax_id = CASE id WHEN $1 THEN '199910109' WHEN $2 THEN '76.123.456-7' END WHERE id IN ($1, $2)`, [parentId, subsidiaryId]);
     await dataSource.query(`UPDATE organization_settings SET default_accounts_receivable_id = $2, default_sales_revenue_id = $3 WHERE organization_id = $1`, [parentId, parentAccount['receivable'], parentAccount['revenue']]);
     await dataSource.query(`UPDATE organization_settings SET default_accounts_payable_id = $2 WHERE organization_id = $1`, [subsidiaryId, subAccount['payable']]);
 
@@ -648,7 +648,7 @@ describeWithDb('group consolidation', () => {
       { accountId: subAccount['expense'], debit: 30_000 },
       { accountId: subAccount['payable'], credit: 30_000 },
     ]);
-    const [{ id: supplierId }] = await dataSource.query(`INSERT INTO suppliers (name, "taxId", organization_id) VALUES ('QA Matriz', '101-01010-1', $1) RETURNING id`, [subsidiaryId]);
+    const [{ id: supplierId }] = await dataSource.query(`INSERT INTO suppliers (name, "taxId", organization_id) VALUES ('QA Matriz', '199-91010-9', $1) RETURNING id`, [subsidiaryId]);
     await dataSource.query(
       `INSERT INTO vendor_bills (organization_id, vendor_id, date, "dueDate", total, balance, status, currency_code, exchange_rate, total_in_base_currency,
                                  version, services_amount, goods_amount, tax_amount, tax_withheld, income_tax_withheld, tax_to_cost, tax_proportional,

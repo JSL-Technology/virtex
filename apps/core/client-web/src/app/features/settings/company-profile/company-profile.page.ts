@@ -39,7 +39,7 @@ const OPTIONAL_FIELDS = ['industry', 'address', 'city', 'state', 'postalCode', '
  * and LOCKED, with the reason, once the company's fiscal pack (chart of accounts, taxes, document
  * sequences) has been provisioned for it: the server refuses the change, so offering it was a
  * trap. The country's configuration then supplies the labels and the examples: the tax id's name
- * and format (a US EIN shows as `12-9007988`, not the stored `129007988`), the first-level
+ * and format (a US EIN shows as `12-9007989`, not the stored `129007989`), the first-level
  * division's name and its catalogue, the postal code's name, and an example phone number of that
  * country. Nothing on this form assumes one market — it used to suggest «Santo Domingo» and «+1
  * (809)» to a company in Texas.

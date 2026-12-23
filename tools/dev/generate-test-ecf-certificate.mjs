@@ -2,9 +2,9 @@
 /**
  * Generates a SELF-SIGNED PKCS#12 to exercise electronic invoicing in development, in any market.
  *
- *   node tools/dev/generate-test-ecf-certificate.mjs --country DO --tax-id 130456781 --name "Colmado La Esquina SRL"
+ *   node tools/dev/generate-test-ecf-certificate.mjs --country DO --tax-id 199456785 --name "Colmado La Esquina SRL"
  *   node tools/dev/generate-test-ecf-certificate.mjs --country MX --tax-id EKU9003173C9 --name "Escuela Kemper Urgate"
- *   node tools/dev/generate-test-ecf-certificate.mjs --country DO --tax-id 00112345673 --name "Laura Martínez" --person
+ *   node tools/dev/generate-test-ecf-certificate.mjs --country DO --tax-id 99912345677 --name "Laura Martínez" --person
  *
  * What it is for: uploading a certificate in the company's electronic-invoicing settings and
  * issuing electronic documents end to end on a local machine — numbering, signature, ledger, PDF,

@@ -100,7 +100,7 @@ describe('StepConfiguration', () => {
       // These came from `formSchema`, a field no backend endpoint ever populated, so every country
       // showed the generic "Tax ID" label and an empty placeholder.
       expect(component.taxIdLabel()).toBe('RNC / Cédula');
-      expect(component.taxIdPlaceholder()).toBe('131-12345-7');
+      expect(component.taxIdPlaceholder()).toBe('199-12345-1');
       expect(component.divisionLabel()).toBe('Provincia');
     });
 

@@ -29,7 +29,7 @@ class CorsProbeController {
   @Get('file')
   file(@Res({ passthrough: true }) reply: HttpResponse): StreamableFile {
     reply.header(NOTICES_HEADER, '[]');
-    return generatedFileResponse(reply, { body: '607|138518932|202611|0', fileName: 'DGII_607_202611.txt', contentType: 'text/plain; charset=utf-8' });
+    return generatedFileResponse(reply, { body: '607|199518934|202611|0', fileName: 'DGII_607_202611.txt', contentType: 'text/plain; charset=utf-8' });
   }
 }
 

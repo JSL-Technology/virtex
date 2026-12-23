@@ -76,7 +76,7 @@ describe('DGII receptor over HTTP', () => {
     app.getHttpAdapter().getInstance().inject(options as never);
 
   it('serves the seed however the path is capitalised, uncached', async () => {
-    const response = await inject({ method: 'GET', url: '/einvoicing/do/receptor/101010632/FE/Autenticacion/API/Semilla' });
+    const response = await inject({ method: 'GET', url: '/einvoicing/do/receptor/199910631/FE/Autenticacion/API/Semilla' });
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toContain('application/xml');
     expect(response.headers['cache-control']).toBe('no-store');
@@ -84,7 +84,7 @@ describe('DGII receptor over HTTP', () => {
   });
 
   it('answers the token in JSON by default and in XML when asked', async () => {
-    const json = await inject({ method: 'POST', url: '/einvoicing/do/receptor/101010632/fe/autenticacion/api/validacioncertificado', ...xmlForm('<SemillaModel/>') });
+    const json = await inject({ method: 'POST', url: '/einvoicing/do/receptor/199910631/fe/autenticacion/api/validacioncertificado', ...xmlForm('<SemillaModel/>') });
     expect(json.statusCode).toBe(200);
     expect(JSON.parse(json.body)).toEqual(TOKEN);
     expect(json.headers['cache-control']).toBe('no-store');
@@ -92,7 +92,7 @@ describe('DGII receptor over HTTP', () => {
     const form = xmlForm('<SemillaModel/>');
     const xml = await inject({
       method: 'POST',
-      url: '/einvoicing/do/receptor/101010632/fe/autenticacion/api/validacioncertificado',
+      url: '/einvoicing/do/receptor/199910631/fe/autenticacion/api/validacioncertificado',
       payload: form.payload,
       headers: { ...form.headers, accept: 'application/xml' },
     });
@@ -104,14 +104,14 @@ describe('DGII receptor over HTTP', () => {
   });
 
   it('challenges a request without a token, and names an invalid one', async () => {
-    const missing = await inject({ method: 'POST', url: '/einvoicing/do/receptor/101010632/fe/recepcion/api/ecf', ...xmlForm('<ECF/>') });
+    const missing = await inject({ method: 'POST', url: '/einvoicing/do/receptor/199910631/fe/recepcion/api/ecf', ...xmlForm('<ECF/>') });
     expect(missing.statusCode).toBe(401);
     expect(missing.headers['www-authenticate']).toBe('Bearer realm="fe"');
 
     const form = xmlForm('<ECF/>');
     const invalid = await inject({
       method: 'POST',
-      url: '/einvoicing/do/receptor/101010632/FE/Recepcion/api/ECF',
+      url: '/einvoicing/do/receptor/199910631/FE/Recepcion/api/ECF',
       payload: form.payload,
       headers: { ...form.headers, authorization: 'Bearer x.y.z' },
     });
@@ -120,7 +120,7 @@ describe('DGII receptor over HTTP', () => {
 
     const ok = await inject({
       method: 'POST',
-      url: '/einvoicing/do/receptor/101010632/fe/recepcion/api/ecf',
+      url: '/einvoicing/do/receptor/199910631/fe/recepcion/api/ecf',
       payload: form.payload,
       headers: { ...form.headers, authorization: 'Bearer h.p.s' },
     });
