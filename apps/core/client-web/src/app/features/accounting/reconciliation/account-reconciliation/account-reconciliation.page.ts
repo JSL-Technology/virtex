@@ -16,7 +16,7 @@ import {
   XCircle,
 } from 'lucide-angular';
 
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, FormatService } from '@virtex/shared/ui-i18n';
 import { BankAccount, TreasuryService } from '../../../../core/api/treasury.service';
 import {
   AccountReconciliationSettings,
@@ -33,6 +33,7 @@ import {
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxAmountComponent } from '../../../../shared/components/amount';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { MenuBlock, MenuItem } from '../../../../shared/components/context-menu';
 import { ActionBarComponent } from '../../../../shared/components/action-bar';
@@ -85,6 +86,8 @@ import { injectScreenAccess } from '../../../../core/modules/screen-access';
 export class AccountReconciliationPage {
   protected readonly access = injectScreenAccess();
   /** Turns the API's error contract (`code`, `messageKey`, `params`) into the reader's sentence. */
+  private readonly consequences = inject(ConsequencesService);
+  private readonly format = inject(FormatService);
   private readonly errorText = inject(NotificationService);
   private readonly treasury = inject(TreasuryService);
   private readonly api = inject(ReconciliationApiService);
@@ -110,8 +113,6 @@ export class AccountReconciliationPage {
   /** The assistant's answer for a movement, kept until the movement is matched or reloaded. */
   readonly resolutions = signal<Map<string, AmbiguityResolution>>(new Map());
   readonly resolvingId = signal<string | null>(null);
-  /** Movements the server confirmed in the last "apply safe", for the message that says so. */
-  readonly lastApplied = signal<number | null>(null);
 
   /** Suggestions by movement, so the table can show each one's confidence without a search. */
   readonly suggestionByTransaction = computed(
@@ -290,7 +291,6 @@ export class AccountReconciliationPage {
     this.openTransactionId.set(null);
     this.selectedLineIds.set(new Set());
     this.resolutions.set(new Map());
-    this.lastApplied.set(null);
     this.refreshStatement();
   }
 
@@ -397,10 +397,12 @@ export class AccountReconciliationPage {
       });
   }
 
-  unmatch(matchId: string): void {
+  async unmatch(matchId: string): Promise<void> {
+    const consent = await this.consequences.ask('unmatch_transaction');
+    if (!consent) return;
     this.working.set(true);
     this.errorMessage.set(null);
-    this.api.unmatch(matchId).subscribe({
+    this.api.unmatch(matchId, consent).subscribe({
       next: () => this.refreshStatement(),
       error: (error) => this.reportFailure(error),
     });
@@ -417,27 +419,31 @@ export class AccountReconciliationPage {
   }
 
   /** Confirm every suggestion the server calls safe. Each one is undone like any other match. */
-  applySafe(): void {
+  async applySafe(): Promise<void> {
     const statementId = this.selectedStatementId();
     if (!statementId) return;
     this.working.set(true);
     this.errorMessage.set(null);
-    this.api.applySafe(statementId).subscribe({
-      next: ({ applied }) => {
-        this.lastApplied.set(applied);
-        this.refreshStatement();
-      },
-      error: (error) => this.reportFailure(error),
+    const done = await this.consequences.undoable('match_safe_suggestions', {
+      run: (consent) => this.api.applySafe(statementId, consent),
+      undo: ({ matchIds }) => this.api.unmatchMany(statementId, matchIds),
+      says: ({ applied }) => ({ count: applied }),
+      changed: () => this.matchesChanged(statementId),
+      failed: 'errors.unexpected',
     });
+    // Done, the statement being read again says when it is over.
+    if (!done) this.working.set(false);
   }
 
   /** Undo every match the system confirmed on its own in this statement; the account learns from it. */
-  undoAutomatic(): void {
+  async undoAutomatic(): Promise<void> {
     const statementId = this.selectedStatementId();
     if (!statementId) return;
+    const consent = await this.consequences.ask('undo_automatic_matches');
+    if (!consent) return;
     this.working.set(true);
     this.errorMessage.set(null);
-    this.api.undoAutomatic(statementId).subscribe({
+    this.api.undoAutomatic(statementId, consent).subscribe({
       next: ({ undone }) => {
         this.lastUndone.set(undone);
         this.reloadAccountSettings();
@@ -519,23 +525,38 @@ export class AccountReconciliationPage {
     return suggestion.confidence === 'review' && suggestion.candidates.length >= 2;
   }
 
-  applyRules(): void {
+  async applyRules(): Promise<void> {
     const statementId = this.selectedStatementId();
     if (!statementId) return;
     this.working.set(true);
     this.errorMessage.set(null);
-    this.api.applyRules(statementId).subscribe({
-      next: () => this.refreshStatement(),
-      error: (error) => this.reportFailure(error),
+    const done = await this.consequences.undoable('apply_reconciliation_rules', {
+      run: (consent) => this.api.applyRules(statementId, consent),
+      undo: ({ matchIds }) => this.api.unmatchMany(statementId, matchIds),
+      says: ({ matched, created }) => ({ count: matched + created }),
+      changed: () => this.matchesChanged(statementId),
+      failed: 'errors.unexpected',
     });
+    // Done, the statement being read again says when it is over.
+    if (!done) this.working.set(false);
   }
 
-  close(): void {
+  /** The notice outlives the screen: by the time it is undone they may be on another statement. */
+  private matchesChanged(statementId: string): void {
+    if (this.selectedStatementId() !== statementId) return;
+    this.reloadAccountSettings();
+    this.refreshStatement();
+  }
+
+  async close(): Promise<void> {
     const statementId = this.selectedStatementId();
-    if (!statementId) return;
+    const statement = this.statement();
+    if (!statementId || !statement) return;
+    const consent = await this.consequences.ask('close_reconciliation', { from: this.format.date(statement.startDate), to: this.format.date(statement.endDate) });
+    if (!consent) return;
     this.working.set(true);
     this.errorMessage.set(null);
-    this.api.close(statementId).subscribe({
+    this.api.close(statementId, consent).subscribe({
       next: () => {
         this.reloadStatements();
         this.refreshStatement();
@@ -544,12 +565,14 @@ export class AccountReconciliationPage {
     });
   }
 
-  reopen(): void {
+  async reopen(): Promise<void> {
     const statementId = this.selectedStatementId();
     if (!statementId) return;
+    const consent = await this.consequences.ask('reopen_reconciliation');
+    if (!consent) return;
     this.working.set(true);
     this.errorMessage.set(null);
-    this.api.reopen(statementId).subscribe({
+    this.api.reopen(statementId, consent).subscribe({
       next: () => {
         this.reloadStatements();
         this.refreshStatement();

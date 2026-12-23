@@ -752,21 +752,6 @@
     "en": "The document could not be annulled.",
     "pt": "Não foi possível anular o comprovante."
   },
-  "invoices.detail.rejection.annul_message": {
-    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. El documento sale de los reportes fiscales.",
-    "en": "The entries of {{number}} are reversed and the goods return to stock. The document leaves the tax reports.",
-    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. O documento sai dos relatórios fiscais."
-  },
-  "invoices.detail.rejection.annul_message_reusable": {
-    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. Como la autoridad no consumió el número, lo llevará el próximo comprobante.",
-    "en": "The entries of {{number}} are reversed and the goods return to stock. Since the authority did not consume the number, the next document will carry it.",
-    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. Como a autoridade não consumiu o número, o próximo comprovante o usará."
-  },
-  "invoices.detail.rejection.annul_title": {
-    "es": "Anular el comprobante rechazado",
-    "en": "Annul the rejected document",
-    "pt": "Anular o comprovante rejeitado"
-  },
   "invoices.detail.rejection.annulled": {
     "es": "Comprobante {{number}} anulado por rechazo.",
     "en": "Document {{number}} annulled for rejection.",
@@ -937,16 +922,6 @@
     "es": "Anular",
     "en": "Void",
     "pt": "Anular"
-  },
-  "invoices.detail.void_title": {
-    "es": "Anular el comprobante",
-    "en": "Void the document",
-    "pt": "Anular o documento"
-  },
-  "invoices.detail.void_with_credit_note": {
-    "es": "Emitir nota de crédito total",
-    "en": "Issue a full credit note",
-    "pt": "Emitir nota de crédito total"
   },
   "invoices.document_discount_must_between_100_exclusive": {
     "es": "El descuento del documento debe estar entre 0 % y 100 % (exclusivo).",
@@ -2559,16 +2534,6 @@
     "en": "Authorize resend",
     "pt": "Autorizar reenvio"
   },
-  "invoices.detail.reconcile.authorize_title": {
-    "es": "Autorizar el reenvío",
-    "en": "Authorize resending",
-    "pt": "Autorizar o reenvio"
-  },
-  "invoices.detail.reconcile.authorize_message": {
-    "es": "Solo si comprobaste en el portal de {{authority}} que este documento NO consta recibido. Si ya lo tenía, el reenvío quedaría como duplicado. Indica qué comprobaste: queda registrado con tu nombre.",
-    "en": "Only if you checked {{authority}}'s portal and this document is NOT on record as received. If it was, the resend would be a duplicate. Say what you checked: it is recorded under your name.",
-    "pt": "Somente se verificou no portal de {{authority}} que este documento NÃO consta como recebido. Se já o tinha, o reenvio ficaria como duplicado. Indique o que verificou: fica registrado com o seu nome."
-  },
   "invoices.detail.reconcile.handle_title": {
     "es": "Registrar el identificador de la autoridad",
     "en": "Record the authority's handle",
@@ -2584,25 +2549,10 @@
     "en": "e.g. 1c6a7f3e-…",
     "pt": "ex. 1c6a7f3e-…"
   },
-  "invoices.detail.reconcile.handle_reason_message": {
-    "es": "¿Dónde encontraste {{trackingId}}? Queda registrado con tu nombre.",
-    "en": "Where did you find {{trackingId}}? It is recorded under your name.",
-    "pt": "Onde encontrou {{trackingId}}? Fica registrado com o seu nome."
-  },
   "invoices.detail.reconcile.record_handle": {
     "es": "Registrar Track ID",
     "en": "Record Track ID",
     "pt": "Registrar Track ID"
-  },
-  "invoices.detail.reconcile.reason_placeholder": {
-    "es": "Qué comprobaste y dónde",
-    "en": "What you checked, and where",
-    "pt": "O que verificou e onde"
-  },
-  "invoices.detail.reconcile.reason_too_short": {
-    "es": "Explica la decisión en al menos 10 caracteres.",
-    "en": "Explain the decision in at least 10 characters.",
-    "pt": "Explique a decisão em pelo menos 10 caracteres."
   },
   "invoices.detail.reconcile.done": {
     "es": "Conciliación registrada.",

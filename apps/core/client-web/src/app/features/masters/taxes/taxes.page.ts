@@ -1,10 +1,10 @@
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit, computed } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DialogService } from '../../../core/services/dialog.service';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, PlusCircle, Trash2 } from 'lucide-angular';
 import { Tax, taxTypeLabel } from '../../../core/models/tax.model';
 import { TaxesService } from '../../../core/api/taxes.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { TranslateService } from '@ngx-translate/core';
@@ -47,7 +47,7 @@ export class TaxesPage implements OnInit {
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.taxes(), { type: (tax) => this.translate.instant(taxTypeLabel(tax.type)) });
   readonly taxTypeLabel = taxTypeLabel;
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly TrashIcon = Trash2;
 
@@ -184,15 +184,9 @@ export class TaxesPage implements OnInit {
   }
 
   async deleteTax(tax: Tax): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_tax.title',
-      message: 'dialog.delete_tax.message',
-      messageParams: { name: tax.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (confirmed) {
-      this.taxesService.deleteTax(tax.id).subscribe({
+    const consent = await this.consequences.ask('delete_tax', { name: tax.name });
+    if (consent) {
+      this.taxesService.deleteTax(tax.id, consent).subscribe({
         next: () => {
           this.notificationService.showSuccess('masters.taxes.tax_deleted');
           this.loadTaxes();

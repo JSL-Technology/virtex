@@ -20,8 +20,8 @@ import {
 } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
-import { DialogService } from '../../../core/services/dialog.service';
 import { LucideAngularModule, UserPlus, User, Trash2, Key, Search, MoreHorizontal, FilePenLine, Ban, UserCog, Mail, Plus, RefreshCw, PowerOff, MapPin } from 'lucide-angular';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { UserBranchAccessDialogComponent } from './branch-access/branch-access.dialog';
 import {
@@ -38,7 +38,6 @@ import { WebSocketService } from '../../../core/services/websocket.service';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { debounceTime, distinctUntilChanged, Subject, Subscription } from 'rxjs';
 import { StepUpService } from '../../../core/services/step-up.service';
-import { composeKey } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxSpinnerComponent } from '../../../shared/components/feedback';
 import { VxPagerComponent } from '../../../shared/components/pager';
@@ -69,7 +68,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
   /** Sortable by its headers (QA B-01). */
   readonly invitationsTable = sortable(() => this.sentInvitations(), { name: (invitation) => `${invitation.firstName} ${invitation.lastName}`, role: (invitation) => roleLabel(this.translate, invitation.roleName) });
   private readonly translate = inject(TranslateService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   // Servicios
   private fb = inject(FormBuilder);
   private usersService = inject(UsersService);
@@ -240,13 +239,15 @@ export class UserManagementPage implements OnInit, OnDestroy {
     });
   }
 
-  revokeInvitation(invitation: SentInvitation): void {
-    this.usersService.revokeInvitation(invitation.id).subscribe({
+  async revokeInvitation(invitation: SentInvitation): Promise<void> {
+    const consent = await this.consequences.ask('withdraw_invitation', { name: `${invitation.firstName} ${invitation.lastName}`.trim() || invitation.email });
+    if (!consent) return;
+    this.usersService.revokeInvitation(invitation.id, consent).subscribe({
       next: () => {
         this.sentInvitations.update((list) => list.filter((item) => item.id !== invitation.id));
         this.notificationService.showSuccess('settings.user_management.invitation_revoked');
       },
-      error: () => this.notificationService.showError('settings.user_management.invitation_revoke_failed'),
+      error: (error: unknown) => this.notificationService.showHttpError(error, 'settings.user_management.invitation_revoke_failed'),
     });
   }
 
@@ -410,9 +411,10 @@ export class UserManagementPage implements OnInit, OnDestroy {
   }
 
   async deleteUser(user: ApiUser): Promise<void> {
-    if (!(await this.ask('DELETE_USER', user, 'danger', 'settings.user_management.delete_user'))) return;
+    const consent = await this.consequences.ask('delete_user', { name: nameOf(user) });
+    if (!consent) return;
     this.stepUp
-      .requireStepUp(authorization('delete_user', { person: nameOf(user) }), this.viewContainerRef, () => this.usersService.deleteUser(user.id))
+      .requireStepUp(authorization('delete_user', { person: nameOf(user) }), this.viewContainerRef, () => this.usersService.deleteUser(user.id, consent))
       .subscribe({
         next: () => {
           this.notificationService.showSuccess('settings.user_management.user_deleted_successfully');
@@ -423,88 +425,73 @@ export class UserManagementPage implements OnInit, OnDestroy {
   }
 
   /** A pending member gets a new link; the previous one stops working (QA B-02). */
-  resendInvitation(user: ApiUser): void {
+  async resendInvitation(user: ApiUser): Promise<void> {
+    const consent = await this.consequences.ask('resend_invitation', { name: nameOf(user) });
+    if (!consent) return;
     this.stepUp
-      .requireStepUp(authorization('resend_invitation', { person: nameOf(user) }), this.viewContainerRef, () => this.usersService.resendInvitation(user.id))
+      .requireStepUp(authorization('resend_invitation', { person: nameOf(user) }), this.viewContainerRef, () => this.usersService.resendInvitation(user.id, consent))
       .subscribe({
         next: ({ email }) => this.notificationService.showSuccess('settings.user_management.invitation_resent', { email }),
         error: (err) => this.notificationService.showHttpError(err, 'errors.send_mail'),
       });
   }
 
-  /**
-   * Ask before an action that affects somebody else's account.
-   *
-   * These four were `window.confirm` with the sentence written in Spanish in the call, so an
-   * English-speaking administrator was asked, in Spanish, whether to block a user. The dialog is
-   * the product's own, and the sentence names the person it concerns.
-   */
-  private ask(section: string, user: ApiUser, variant: 'primary' | 'warning' | 'danger', confirmText?: string): Promise<boolean> {
-    return this.dialog.confirm({
-      title: composeKey('dialog', section, 'title'),
-      message: composeKey('dialog', section, 'message'),
-      messageParams: { name: nameOf(user) },
-      variant,
-      confirmText,
-    });
-  }
-
   async resetPassword(user: ApiUser): Promise<void> {
-    if (await this.ask('RESET_PASSWORD', user, 'primary')) {
-      this.stepUp
-        .requireStepUp(authorization('reset_user_password', { person: nameOf(user) }), this.viewContainerRef, () =>
-          this.usersService.sendPasswordReset(user.id),
-        )
-        .subscribe({
-          next: (res) => this.notificationService.showSuccess(res.message),
-          error: (err) =>
-            this.notificationService.showHttpError(err, 'errors.send_mail'),
-        });
-    }
+    const consent = await this.consequences.ask('reset_user_password', { name: nameOf(user) });
+    if (!consent) return;
+    this.stepUp
+      .requireStepUp(authorization('reset_user_password', { person: nameOf(user) }), this.viewContainerRef, () =>
+        this.usersService.sendPasswordReset(user.id, consent),
+      )
+      .subscribe({
+        next: (res) => this.notificationService.showSuccess(res.message),
+        error: (err) =>
+          this.notificationService.showHttpError(err, 'errors.send_mail'),
+      });
   }
 
   async forceLogout(user: ApiUser): Promise<void> {
-    if (await this.ask('REVOKE_SESSION', user, 'warning')) {
-      this.stepUp
-        .requireStepUp(authorization('force_logout', { person: nameOf(user) }), this.viewContainerRef, () =>
-          this.usersService.forceLogout(user.id),
-        )
-        .subscribe({
-          next: () => this.notificationService.showSuccess('settings.user_management.user_session_has_closed'),
-          error: (err) =>
-            this.notificationService.showHttpError(err, 'errors.revoke_session'),
-        });
-    }
+    const consent = await this.consequences.ask('force_logout', { name: nameOf(user) });
+    if (!consent) return;
+    this.stepUp
+      .requireStepUp(authorization('force_logout', { person: nameOf(user) }), this.viewContainerRef, () =>
+        this.usersService.forceLogout(user.id, consent),
+      )
+      .subscribe({
+        next: () => this.notificationService.showSuccess('settings.user_management.user_session_has_closed'),
+        error: (err) =>
+          this.notificationService.showHttpError(err, 'errors.revoke_session'),
+      });
   }
 
   async blockAndLogout(user: ApiUser): Promise<void> {
-    if (await this.ask('BLOCK_USER', user, 'danger')) {
-      this.stepUp
-        .requireStepUp(authorization('block_user', { person: nameOf(user) }), this.viewContainerRef, () =>
-          this.usersService.blockAndLogout(user.id),
-        )
-        .subscribe({
-          next: () => {
-            this.notificationService.showSuccess('settings.user_management.user_has_blocked_their_session_closed');
-            this.loadUsers();
-          },
-          error: (err) =>
-            this.notificationService.showHttpError(err, 'errors.block_user'),
-        });
-    }
+    const consent = await this.consequences.ask('block_user', { name: nameOf(user) });
+    if (!consent) return;
+    this.stepUp
+      .requireStepUp(authorization('block_user', { person: nameOf(user) }), this.viewContainerRef, () =>
+        this.usersService.blockAndLogout(user.id, consent),
+      )
+      .subscribe({
+        next: () => {
+          this.notificationService.showSuccess('settings.user_management.user_has_blocked_their_session_closed');
+          this.loadUsers();
+        },
+        error: (err) =>
+          this.notificationService.showHttpError(err, 'errors.block_user'),
+      });
   }
 
   async impersonateUser(user: ApiUser): Promise<void> {
-    if (await this.ask('IMPERSONATE_USER', user, 'warning')) {
-      this.stepUp
-        .requireStepUp(authorization('impersonate', { person: nameOf(user) }), this.viewContainerRef, () =>
-          this.authService.impersonate(user.id),
-        )
-        .subscribe({
-          error: (err) =>
-            this.notificationService.showHttpError(err, 'errors.impersonate'),
-        });
-    }
+    const consent = await this.consequences.ask('impersonate_user', { name: nameOf(user) });
+    if (!consent) return;
+    this.stepUp
+      .requireStepUp(authorization('impersonate', { person: nameOf(user) }), this.viewContainerRef, () =>
+        this.authService.impersonate(user.id, consent),
+      )
+      .subscribe({
+        error: (err) =>
+          this.notificationService.showHttpError(err, 'errors.impersonate'),
+      });
   }
 
   onSearch(event: Event): void {

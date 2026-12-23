@@ -94,6 +94,7 @@ export const STEP_UP_ACTIONS = {
   resume_fiscal_sending: { route: 'POST einvoicing/regime/authority/resume', scope: StepUpScope.MANAGE_FISCAL_CREDENTIALS, shows: [] },
   authorize_retransmission: { route: 'POST einvoicing/regime/submissions/:id/authorize-retransmission', scope: StepUpScope.RECONCILE_FISCAL_DOCUMENT, shows: ['document'] },
   record_authority_handle: { route: 'POST einvoicing/regime/submissions/:id/authority-handle', scope: StepUpScope.RECONCILE_FISCAL_DOCUMENT, shows: ['document', 'tracking'] },
+  deactivate_certificate: { route: 'DELETE einvoicing/certificates/:id', scope: StepUpScope.MANAGE_FISCAL_CREDENTIALS, shows: ['certificate'] },
   // The platform
   register_extension: { route: 'POST extensions', scope: StepUpScope.PUBLISH_EXTENSION, shows: ['extension'] },
   revoke_extension: { route: 'POST extensions/:name/revoke', scope: StepUpScope.PUBLISH_EXTENSION, shows: ['extension'] },

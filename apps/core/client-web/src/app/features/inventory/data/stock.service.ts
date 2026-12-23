@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export type StockDocumentStatus = 'DRAFT' | 'POSTED' | 'CANCELLED';
@@ -454,16 +455,16 @@ export class StockService {
     return this.http.get<StockLotTrace>(`${this.url}/lots/${id}`);
   }
 
-  quarantineLot(id: string, reason: string): Observable<StockLotTrace> {
-    return this.http.post<StockLotTrace>(`${this.url}/lots/${id}/quarantine`, { reason });
+  quarantineLot(id: string, consent: Consent<'quarantine_lot'>): Observable<StockLotTrace> {
+    return this.http.post<StockLotTrace>(`${this.url}/lots/${id}/quarantine`, { reason: consent.reason });
   }
 
-  releaseLot(id: string, reason: string): Observable<StockLotTrace> {
-    return this.http.post<StockLotTrace>(`${this.url}/lots/${id}/release`, { reason });
+  releaseLot(id: string, consent: Consent<'release_lot'>): Observable<StockLotTrace> {
+    return this.http.post<StockLotTrace>(`${this.url}/lots/${id}/release`, { reason: consent.reason });
   }
 
-  recallLot(id: string, reason: string): Observable<StockLotTrace> {
-    return this.http.post<StockLotTrace>(`${this.url}/lots/${id}/recall`, { reason });
+  recallLot(id: string, consent: Consent<'recall_lot'>): Observable<StockLotTrace> {
+    return this.http.post<StockLotTrace>(`${this.url}/lots/${id}/recall`, { reason: consent.reason });
   }
 
   correctLot(id: string, body: { reason: string; expiryDate?: string | null; manufacturedOn?: string | null }): Observable<StockLotTrace> {
@@ -492,19 +493,19 @@ export class StockService {
     return this.http.patch<InventoryAdjustment>(`${this.url}/adjustments/${id}`, body);
   }
 
-  postAdjustment(id: string, onBalanceChange?: BalanceChangeDecision): Observable<InventoryAdjustment> {
+  postAdjustment(id: string, consent: Consent<'post_adjustment'>, onBalanceChange?: BalanceChangeDecision): Observable<InventoryAdjustment> {
     return this.http.post<InventoryAdjustment>(`${this.url}/adjustments/${id}/post`, onBalanceChange ? { onBalanceChange } : {});
   }
 
-  reverseAdjustment(id: string, body: { reason: string; date?: string }): Observable<InventoryAdjustment> {
-    return this.http.post<InventoryAdjustment>(`${this.url}/adjustments/${id}/reverse`, body);
+  reverseAdjustment(id: string, consent: Consent<'reverse_adjustment'>, date?: string): Observable<InventoryAdjustment> {
+    return this.http.post<InventoryAdjustment>(`${this.url}/adjustments/${id}/reverse`, { reason: consent.reason, ...(date ? { date } : {}) });
   }
 
   adjustmentDateReadiness(date: string): Observable<AdjustmentDateReadiness> {
     return this.http.get<AdjustmentDateReadiness>(`${this.url}/adjustments/date-readiness`, { params: toParams({ date }) });
   }
 
-  cancelAdjustment(id: string): Observable<InventoryAdjustment> {
+  cancelAdjustment(id: string, consent: Consent<'cancel_adjustment'>): Observable<InventoryAdjustment> {
     return this.http.post<InventoryAdjustment>(`${this.url}/adjustments/${id}/cancel`, {});
   }
 
@@ -524,11 +525,11 @@ export class StockService {
     return this.http.patch<StockTransfer>(`${this.url}/transfers/${id}`, body);
   }
 
-  postTransfer(id: string): Observable<StockTransfer> {
+  postTransfer(id: string, consent: Consent<'post_transfer'>): Observable<StockTransfer> {
     return this.http.post<StockTransfer>(`${this.url}/transfers/${id}/post`, {});
   }
 
-  cancelTransfer(id: string): Observable<StockTransfer> {
+  cancelTransfer(id: string, consent: Consent<'cancel_transfer'>): Observable<StockTransfer> {
     return this.http.post<StockTransfer>(`${this.url}/transfers/${id}/cancel`, {});
   }
 }

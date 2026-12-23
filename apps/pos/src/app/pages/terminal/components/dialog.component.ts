@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { LucideAngularModule, X } from 'lucide-angular';
+import { CONSENT_WINDOW } from '@virtex/shared/ui-consent';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 
 let nextId = 0;
@@ -18,6 +19,8 @@ let nextId = 0;
 @Component({
   selector: 'pos-dialog',
   standalone: true,
+  // Its buttons may give the consent of an action with consequences (`vxConsent`).
+  providers: [{ provide: CONSENT_WINDOW, useValue: true }],
   imports: [A11yModule, LucideAngularModule, TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

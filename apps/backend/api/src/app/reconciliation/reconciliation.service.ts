@@ -524,10 +524,10 @@ export class ReconciliationService {
     organizationId: string,
     actorUserId: string | null,
     origin: MatchOrigin.MANUAL | MatchOrigin.AUTOMATIC,
-  ): Promise<{ applied: number }> {
+  ): Promise<{ applied: number; matchIds: string[] }> {
     const suggestions = await this.suggestMatches(statementId, organizationId);
     const safe = suggestions.filter((suggestion) => suggestion.confidence === 'safe');
-    let applied = 0;
+    const matchIds: string[] = [];
     for (const suggestion of safe) {
       await this.dataSource.transaction(async (manager) => {
         await this.lockStatement(manager, statementId, organizationId);
@@ -546,10 +546,10 @@ export class ReconciliationService {
         if (origin === MatchOrigin.AUTOMATIC) {
           await this.recordAutomatic(manager, organizationId, statement, match.id, suggestion.candidates[0].score, suggestion.bankTransactionId, suggestion.candidates[0].reasons);
         }
-        applied++;
+        matchIds.push(match.id);
       });
     }
-    return { applied };
+    return { applied: matchIds.length, matchIds };
   }
 
   async settings(organizationId: string): Promise<{ autoConfirm: boolean; minScore: number }> {
@@ -670,14 +670,7 @@ export class ReconciliationService {
     const outcomes = await this.dataSource.manager.find(ReconciliationAutoOutcome, {
       where: { organizationId, statementId: statement.id, undoneAt: IsNull() },
     });
-    let undone = 0;
-    for (const outcome of outcomes) {
-      const exists = await this.dataSource.manager.count(ReconciliationMatch, { where: { id: outcome.matchId, organizationId } });
-      if (!exists) continue;
-      await this.unmatch(outcome.matchId, organizationId, actorUserId);
-      undone++;
-    }
-    return { undone };
+    return this.unmatchMany(statement.id, outcomes.map((outcome) => outcome.matchId), organizationId, actorUserId);
   }
 
   /**
@@ -987,84 +980,96 @@ export class ReconciliationService {
 
   /** Undo a match. Both sides go back to being outstanding items. */
   async unmatch(matchId: string, organizationId: string, actorUserId: string | null = null): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
-      const [owner] = await manager.query(
-        `SELECT "statement_id" FROM "reconciliation_matches" WHERE "id" = $1 AND "organization_id" = $2`,
-        [matchId, organizationId],
-      );
-      if (owner?.statement_id) await this.lockStatement(manager, owner.statement_id, organizationId);
-      const match = await manager.findOne(ReconciliationMatch, {
-        where: { id: matchId, organizationId },
-        relations: ['lines', 'statement'],
-      });
-      if (!match) throw new NotFoundError('reconciliation.match_does_not_exist_does_not');
-      if (match.statement.status === StatementStatus.RECONCILED) {
+    const owner = await this.dataSource.manager.findOne(ReconciliationMatch, { where: { id: matchId, organizationId }, select: ['id', 'statementId'] });
+    const { undone } = owner ? await this.unmatchMany(owner.statementId, [matchId], organizationId, actorUserId) : { undone: 0 };
+    if (!undone) throw new NotFoundError('reconciliation.match_does_not_exist_does_not');
+  }
+
+  /**
+   * Undo these matches of a statement, all of them or none: what one action made, taken back by the
+   * notice that announced it. «Undo what was automatic» was the only way back, and it is another
+   * thing: it leaves what a person confirmed together, and takes what an earlier import had matched
+   * (auditoría V-31). One already undone on its own is not an obstacle to undoing the rest.
+   */
+  async unmatchMany(statementId: string, matchIds: string[], organizationId: string, actorUserId: string | null): Promise<{ undone: number }> {
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockStatement(manager, statementId, organizationId);
+      const statement = await manager.findOne(BankStatement, { where: { id: statementId, organizationId } });
+      if (!statement) throw new NotFoundError('reconciliation.statement_not_found');
+      if (statement.status === StatementStatus.RECONCILED) {
         throw new BadRequestError('reconciliation.statement_already_reconciled_reopen_before_changing');
       }
-
-      const lineIds = match.lines.map((line) => line.journalEntryLineId);
-      await this.journalQuery.unmarkLinesReconciled(lineIds, manager);
-
-      // A match created by categorising a bank line (or by a rule) POSTED its own entry — the bank
-      // fee, the interest. Undoing the match without undoing that entry left the expense booked
-      // with nothing behind it; categorising again booked it twice (audit 2026-10-31, REC-05).
-      // The entries this reconciliation generated are reversed with the match.
-      const generated: Array<{ id: string }> = lineIds.length
-        ? await manager.query(
-            `SELECT DISTINCT e."id"
-               FROM "journal_entry_lines" l
-               JOIN "journal_entries" e ON e."id" = l."journal_entry_id"
-              WHERE l."id" = ANY($1::uuid[])
-                AND e."organization_id" = $2
-                AND e."system_reason" LIKE 'bank-reconciliation:%'
-                AND e."status" = 'Posted'
-                AND NOT e."is_reversed"`,
-            [lineIds, organizationId],
-          )
+      const matches = matchIds.length
+        ? await manager.find(ReconciliationMatch, { where: { id: In(matchIds), statementId, organizationId }, relations: ['lines'] })
         : [];
-      for (const entry of generated) {
-        await this.posting.createSystemReversal(
-          entry.id,
-          organizationId,
-          {
-            reversalDate: toIsoDate(new Date()),
-            reason: 'Conciliación deshecha: se revierte el asiento que generó',
-          },
-          manager,
-          { actorUserId, module: ModuleSlug.GL, systemReason: 'bank-reconciliation-undo' },
-        );
-      }
-      await manager.update(
-        BankTransaction,
-        { matchId: match.id },
-        { status: TransactionStatus.UNMATCHED, matchId: null },
-      );
-      await manager.delete(ReconciliationMatchLine, { matchId: match.id });
-      await manager.delete(ReconciliationMatch, { id: match.id });
-
-      // A match confirmed without a person and undone by one: the account learns from it, and
-      // stops confirming on its own if that keeps happening.
-      const outcome = await manager.findOne(ReconciliationAutoOutcome, { where: { organizationId, matchId: match.id } });
-      if (outcome && !outcome.undoneAt) {
-        outcome.undoneAt = new Date();
-        outcome.undoneByUserId = actorUserId;
-        await manager.save(outcome);
-        const rows: Array<{ score: number; undone: boolean }> = await manager.query(
-          `SELECT "score", ("undone_at" IS NOT NULL) AS "undone" FROM "reconciliation_auto_outcomes"
-            WHERE "organization_id" = $1 AND "bank_account_id" = $2 AND "created_at" >= now() - ($3::int * interval '1 day')`,
-          [organizationId, outcome.bankAccountId, CALIBRATION_DAYS],
-        );
-        if (calibrate(rows.map((row) => ({ score: Number(row.score), undone: !!row.undone })), DEFAULT_SAFE_SCORE).pause) {
-          await manager.query(
-            `INSERT INTO "reconciliation_account_settings" ("organization_id", "bank_account_id", "paused_at", "paused_reason", "updated_at")
-             VALUES ($1, $2, now(), 'undo_rate', now())
-             ON CONFLICT ("organization_id", "bank_account_id")
-             DO UPDATE SET "paused_at" = COALESCE("reconciliation_account_settings"."paused_at", now()), "paused_reason" = 'undo_rate', "updated_at" = now()`,
-            [organizationId, outcome.bankAccountId],
-          );
-        }
-      }
+      for (const match of matches) await this.unmatchIn(manager, match, organizationId, actorUserId);
+      return { undone: matches.length };
     });
+  }
+
+  private async unmatchIn(manager: EntityManager, match: ReconciliationMatch, organizationId: string, actorUserId: string | null): Promise<void> {
+    const lineIds = match.lines.map((line) => line.journalEntryLineId);
+    await this.journalQuery.unmarkLinesReconciled(lineIds, manager);
+
+    // A match created by categorising a bank line (or by a rule) POSTED its own entry — the bank
+    // fee, the interest. Undoing the match without undoing that entry left the expense booked
+    // with nothing behind it; categorising again booked it twice (audit 2026-10-31, REC-05).
+    // The entries this reconciliation generated are reversed with the match.
+    const generated: Array<{ id: string }> = lineIds.length
+      ? await manager.query(
+          `SELECT DISTINCT e."id"
+             FROM "journal_entry_lines" l
+             JOIN "journal_entries" e ON e."id" = l."journal_entry_id"
+            WHERE l."id" = ANY($1::uuid[])
+              AND e."organization_id" = $2
+              AND e."system_reason" LIKE 'bank-reconciliation:%'
+              AND e."status" = 'Posted'
+              AND NOT e."is_reversed"`,
+          [lineIds, organizationId],
+        )
+      : [];
+    for (const entry of generated) {
+      await this.posting.createSystemReversal(
+        entry.id,
+        organizationId,
+        {
+          reversalDate: toIsoDate(new Date()),
+          reason: 'Conciliación deshecha: se revierte el asiento que generó',
+        },
+        manager,
+        { actorUserId, module: ModuleSlug.GL, systemReason: 'bank-reconciliation-undo' },
+      );
+    }
+    await manager.update(
+      BankTransaction,
+      { matchId: match.id },
+      { status: TransactionStatus.UNMATCHED, matchId: null },
+    );
+    await manager.delete(ReconciliationMatchLine, { matchId: match.id });
+    await manager.delete(ReconciliationMatch, { id: match.id });
+
+    // A match confirmed without a person and undone by one: the account learns from it, and
+    // stops confirming on its own if that keeps happening.
+    const outcome = await manager.findOne(ReconciliationAutoOutcome, { where: { organizationId, matchId: match.id } });
+    if (outcome && !outcome.undoneAt) {
+      outcome.undoneAt = new Date();
+      outcome.undoneByUserId = actorUserId;
+      await manager.save(outcome);
+      const rows: Array<{ score: number; undone: boolean }> = await manager.query(
+        `SELECT "score", ("undone_at" IS NOT NULL) AS "undone" FROM "reconciliation_auto_outcomes"
+          WHERE "organization_id" = $1 AND "bank_account_id" = $2 AND "created_at" >= now() - ($3::int * interval '1 day')`,
+        [organizationId, outcome.bankAccountId, CALIBRATION_DAYS],
+      );
+      if (calibrate(rows.map((row) => ({ score: Number(row.score), undone: !!row.undone })), DEFAULT_SAFE_SCORE).pause) {
+        await manager.query(
+          `INSERT INTO "reconciliation_account_settings" ("organization_id", "bank_account_id", "paused_at", "paused_reason", "updated_at")
+           VALUES ($1, $2, now(), 'undo_rate', now())
+           ON CONFLICT ("organization_id", "bank_account_id")
+           DO UPDATE SET "paused_at" = COALESCE("reconciliation_account_settings"."paused_at", now()), "paused_reason" = 'undo_rate', "updated_at" = now()`,
+          [organizationId, outcome.bankAccountId],
+        );
+      }
+    }
   }
 
   /**
@@ -1292,7 +1297,7 @@ export class ReconciliationService {
     statementId: string,
     organizationId: string,
     actorUserId: string,
-  ): Promise<{ matched: number; created: number }> {
+  ): Promise<{ matched: number; created: number; matchIds: string[] }> {
     return this.dataSource.transaction(async (manager) => {
       await this.lockStatement(manager, statementId, organizationId);
       const statement = await manager.findOne(BankStatement, {
@@ -1314,6 +1319,7 @@ export class ReconciliationService {
 
       let matched = 0;
       let created = 0;
+      const matchIds: string[] = [];
 
       for (const transaction of statement.transactions) {
         if (transaction.status !== TransactionStatus.UNMATCHED) continue;
@@ -1342,6 +1348,7 @@ export class ReconciliationService {
             notes: null,
           });
           await this.recordAutomatic(manager, organizationId, statement, match.id, 100, transaction.id);
+          matchIds.push(match.id);
           matched += 1;
           continue;
         }
@@ -1352,7 +1359,7 @@ export class ReconciliationService {
         if (rule.action === RuleAction.MATCH_EXISTING) {
           const byRule = exact.length === 1 ? exact : [];
           if (byRule.length === 1) {
-            await this.writeMatch(manager, {
+            const match = await this.writeMatch(manager, {
               statement,
               organizationId,
               bankTransactionIds: [transaction.id],
@@ -1362,6 +1369,7 @@ export class ReconciliationService {
               actorUserId,
               notes: null,
             });
+            matchIds.push(match.id);
             matched += 1;
           }
           continue;
@@ -1385,7 +1393,7 @@ export class ReconciliationService {
           organizationId,
           actorUserId,
         );
-        await this.writeMatch(manager, {
+        const match = await this.writeMatch(manager, {
           statement,
           organizationId,
           bankTransactionIds: [transaction.id],
@@ -1395,10 +1403,11 @@ export class ReconciliationService {
           actorUserId,
           notes: null,
         });
+        matchIds.push(match.id);
         created += 1;
       }
 
-      return { matched, created };
+      return { matched, created, matchIds };
     });
   }
 

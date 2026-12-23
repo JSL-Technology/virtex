@@ -18,6 +18,7 @@ import {
   FiscalSettingsService,
   TaxJurisdiction,
 } from '../../../../core/api/fiscal-settings.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -53,6 +54,7 @@ export class TaxJurisdictionsPage implements OnInit {
 
   private readonly api = inject(FiscalSettingsService);
   private readonly fb = inject(FormBuilder);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -185,14 +187,15 @@ export class TaxJurisdictionsPage implements OnInit {
       });
   }
 
-  remove(row: TaxJurisdiction): void {
+  async remove(row: TaxJurisdiction): Promise<void> {
+    const consent = await this.consequences.ask('delete_tax_jurisdiction', { name: row.name });
+    if (!consent) return;
     this.api
-      .deleteJurisdiction(row.id)
+      .deleteJurisdiction(row.id, consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.load(),
-        error: () =>
-          this.notifications.showError('settings.pages.tax_jurisdictions.delete_failed'),
+        error: (error: unknown) => this.notifications.showHttpError(error, 'settings.pages.tax_jurisdictions.delete_failed'),
       });
   }
 

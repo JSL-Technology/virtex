@@ -10,7 +10,7 @@ especializadas, no una interfaz genérica que oculta menús según la licencia.
 | client-web | El ERP completo: todos los módulos, un menú filtrado por plan y permisos | `apps/core/client-web` |
 | pos | Punto de venta, servido en `/pos/` del mismo origen para compartir la sesión | `apps/pos` |
 | desktop | Electron que empaqueta el POS, con política de seguridad y cadena de suministro verificadas | `apps/desktop` |
-| Bibliotecas compartidas | Tipos, catálogos de idioma, accesibilidad, internacionalización, permisos | `libs/shared/{types,locales,ui-a11y,ui-i18n,util-auth}` |
+| Bibliotecas compartidas | Tipos, catálogos de idioma, accesibilidad, avisos antes de actuar, internacionalización, permisos | `libs/shared/{types,locales,ui-a11y,ui-consent,ui-i18n,util-auth}` |
 
 Hay un sistema de diseño con fichas y contraste verificados (`docs/design-system.md`,
 `lint:design-system`, `lint:tokens`, `lint:contrast`) y accesibilidad de formularios

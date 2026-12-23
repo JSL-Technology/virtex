@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import { NotificationService } from '../../core/services/notification';
 import { InboundMailInboxComponent } from './inbound-mail-inbox.component';
 import { InboundMailService, InboundMessage } from './inbound-mail.service';
+import { agreedTo, answered } from '../../../testing/consequences';
 
 const message = (overrides: Partial<InboundMessage> = {}): InboundMessage => ({
   id: 'm1',
@@ -20,9 +22,11 @@ const message = (overrides: Partial<InboundMessage> = {}): InboundMessage => ({
 });
 
 describe('InboundMailInboxComponent', () => {
+  const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn() };
+
   function render(messages: InboundMessage[]) {
-    const api = { messages: jest.fn(() => of(messages)), dismiss: jest.fn(() => of({ id: 'm1', status: 'DISMISSED' })), retry: jest.fn(() => of({})) };
-    TestBed.configureTestingModule({ imports: [InboundMailInboxComponent], providers: [provideRouter([]), { provide: InboundMailService, useValue: api }] });
+    const api = { messages: jest.fn((..._: unknown[]) => of(messages)), dismiss: jest.fn(() => of({ id: 'm1', status: 'DISMISSED' })), restore: jest.fn(() => of({ id: 'm1', status: 'PROCESSED' })), retry: jest.fn(() => of({})) };
+    TestBed.configureTestingModule({ imports: [InboundMailInboxComponent], providers: [provideRouter([]), { provide: InboundMailService, useValue: api }, { provide: NotificationService, useValue: notifications }] });
     const fixture = TestBed.createComponent(InboundMailInboxComponent);
     fixture.componentRef.setInput('purpose', 'BILLS');
     fixture.detectChanges();
@@ -36,13 +40,21 @@ describe('InboundMailInboxComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('inbound_mail.bill_reason.unknown_supplier');
   });
 
-  it('links the drafts it made, and lets a message be archived', () => {
+  it('links the drafts it made, and lets a message be archived and brought back', async () => {
     const { fixture, api } = render([message({ status: 'PROCESSED', review: null, records: [{ type: 'vendor_bill', id: 'b1', label: 'B01', link: '/accounts-payable/b1' }] })]);
     expect(fixture.nativeElement.querySelector('.mail-inbox__record').getAttribute('href')).toBe('/accounts-payable/b1');
-    fixture.componentInstance.dismiss(fixture.componentInstance.messages()[0]);
-    expect(api.dismiss).toHaveBeenCalledWith('BILLS', 'm1');
+    api.messages.mockReturnValue(of([]));
+    await fixture.componentInstance.dismiss(fixture.componentInstance.messages()[0]);
+    expect(api.dismiss).toHaveBeenCalledWith('BILLS', 'm1', agreedTo('dismiss_inbound_message'));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.mail-inbox')).toBeNull();
+
+    api.messages.mockReturnValue(of([message()]));
+    notifications.showSuccess.mock.lastCall[2].handler();
+    await answered();
+    expect(api.restore).toHaveBeenCalledWith('BILLS', 'm1');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.mail-inbox')).not.toBeNull();
   });
 
   it('names every attachment that came to nothing, and why: refused by the mailbox, or kept and not read', () => {

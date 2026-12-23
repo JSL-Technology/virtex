@@ -1,4 +1,4 @@
-import type { LocalizedName } from '@virtex/shared/types';
+import type { Consent, LocalizedName } from '@virtex/shared/types';
 import type { FiscalFieldSpec } from './country.service';
 import type { DocumentLot } from '../../features/inventory/data/stock.service';
 import { inject, Injectable } from '@angular/core';
@@ -220,8 +220,6 @@ export interface CreateInvoiceDto {
   fiscalDocumentType?: string;
   /** The issuing branch. Omitted: the person's default branch, else the headquarters. */
   branchId?: string;
-  /** False leaves the document as a draft, consuming no fiscal numbering. */
-  issue?: boolean;
   lineItems: CreateInvoiceLine[];
 }
 
@@ -431,17 +429,19 @@ export class InvoicesService {
   }
 
   /**
-   * Create (and, by default, issue) an invoice.
+   * Save a new invoice as a draft.
    *
    * `draftKey` identifies the FORM the invoice is being composed in, not the request: two clicks
-   * on «Emitir», or a retry after a dropped connection, carry one idempotency key, and the server
-   * replays its first answer instead of creating a second invoice with a second fiscal number
+   * on «Guardar», or a retry after a dropped connection, carry one idempotency key, and the server
+   * replays its first answer instead of creating a second invoice
    * (audit 2026-10-31, FLOW-03). The key is released once the creation succeeds.
    */
   createInvoice(invoice: CreateInvoiceDto, draftKey: string): Observable<Invoice> {
     const operation = `invoice:create:${draftKey}`;
     return this.http
-      .post<Invoice>(this.apiUrl, invoice, {
+      // Always as a draft: left out, the server issues on creation. Issuing is `issue()`, which asks
+      // for the consent of whoever read what it does (audit V-31).
+      .post<Invoice>(this.apiUrl, { ...invoice, issue: false }, {
         headers: { 'Idempotency-Key': this.idempotency.keyFor(operation) },
       })
       .pipe(tap(() => this.idempotency.settle(operation)));
@@ -462,7 +462,7 @@ export class InvoicesService {
     return this.http.put<Invoice>(`${this.apiUrl}/${id}`, invoice);
   }
 
-  discardDraft(id: string): Observable<void> {
+  discardDraft(id: string, consent: Consent<'discard_invoice_draft'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 
@@ -475,7 +475,7 @@ export class InvoicesService {
    * sale. A key minted inside the HTTP layer could not do this — it would be a different key each
    * time, which is exactly the case idempotency exists to cover.
    */
-  issue(id: string, fiscalDocumentType?: string): Observable<Invoice> {
+  issue(id: string, consent: Consent<'issue_invoice'>, fiscalDocumentType?: string): Observable<Invoice> {
     const operation = `invoice:issue:${id}`;
     return this.http
       .post<Invoice>(
@@ -499,7 +499,7 @@ export class InvoicesService {
     );
   }
 
-  createCreditNote(invoiceId: string, request: CreditNoteRequest = {}): Observable<Invoice> {
+  createCreditNote(invoiceId: string, consent: Consent<'issue_credit_note' | 'void_with_credit_note'>, request: CreditNoteRequest = {}): Observable<Invoice> {
     // Keyed by the invoice being credited AND the amount, so correcting the figure after a mistake
     // is a new intention rather than a replay of the previous answer.
     const operation = `invoice:credit-note:${invoiceId}:${JSON.stringify(request)}`;
@@ -511,7 +511,7 @@ export class InvoicesService {
   }
 
   /** A charge added to an issued invoice (FAC-INV-05). */
-  createDebitNote(invoiceId: string, request: DebitNoteRequest): Observable<Invoice> {
+  createDebitNote(invoiceId: string, request: DebitNoteRequest, consent: Consent<'issue_debit_note'>): Observable<Invoice> {
     const operation = `invoice:debit-note:${invoiceId}:${JSON.stringify(request)}`;
     return this.http
       .post<Invoice>(`${this.apiUrl}/${invoiceId}/debit-note`, request, {
@@ -529,7 +529,7 @@ export class InvoicesService {
   }
 
   /** Send a rejected document again, corrected: the same sale, a new electronic document. */
-  reissueRejected(invoiceId: string, request: ReissueRejectedRequest): Observable<Invoice> {
+  reissueRejected(invoiceId: string, request: ReissueRejectedRequest, consent: Consent<'reissue_rejected_invoice'>): Observable<Invoice> {
     const operation = `invoice:reissue-rejected:${invoiceId}:${JSON.stringify(request)}`;
     return this.http
       .post<Invoice>(`${this.apiUrl}/${invoiceId}/rejection/reissue`, request, {
@@ -539,7 +539,8 @@ export class InvoicesService {
   }
 
   /** Annul a rejected document: entries reversed, goods returned, its number given back if unspent. */
-  annulRejected(invoiceId: string, request: { reason: string }): Observable<Invoice> {
+  annulRejected(invoiceId: string, consent: Consent<'annul_rejected_invoice'>): Observable<Invoice> {
+    const request = { reason: consent.reason };
     const operation = `invoice:annul-rejected:${invoiceId}:${JSON.stringify(request)}`;
     return this.http
       .post<Invoice>(`${this.apiUrl}/${invoiceId}/rejection/annul`, request, {
@@ -548,7 +549,7 @@ export class InvoicesService {
       .pipe(tap(() => this.idempotency.settle(operation)));
   }
 
-  cancelInvoice(invoiceId: string, request: { reason: string; reasonCode?: string }): Observable<Invoice> {
+  cancelInvoice(invoiceId: string, request: { reason: string; reasonCode?: string }, consent: Consent<'void_invoice'>): Observable<Invoice> {
     const operation = `invoice:cancel:${invoiceId}:${JSON.stringify(request)}`;
     return this.http
       .post<Invoice>(`${this.apiUrl}/${invoiceId}/cancel`, request, {
@@ -567,7 +568,7 @@ export class InvoicesService {
   }
 
   /** E-mail the document to the customer (or `to`), with its PDF attached. */
-  sendInvoice(id: string, body: { to?: string; message?: string }): Observable<{ queued: boolean; to: string }> {
+  sendInvoice(id: string, body: { to?: string; message?: string }, consent: Consent<'email_invoice'>): Observable<{ queued: boolean; to: string }> {
     return this.http.post<{ queued: boolean; to: string }>(`${this.apiUrl}/${id}/send`, body);
   }
 

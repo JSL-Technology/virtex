@@ -116,9 +116,14 @@ export class PurchaseOrdersController {
     return this.forViewer(this.orders.reject(id, user.organizationId, user.id, dto.reason), user);
   }
 
+  /**
+   * Take a request for approval back to draft. Whoever prepares orders withdraws their own request:
+   * it asked for the approver's permission, whose own answer — to refuse it, with a reason — is
+   * another route, and no screen ever offered it to anybody (auditoría V-31).
+   */
   @Post(':id/reopen')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
+  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
   reopen(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.forViewer(this.orders.reopen(id, user.organizationId), user);
   }

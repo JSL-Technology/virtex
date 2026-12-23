@@ -499,26 +499,6 @@
     "en": "Could not void the debit note.",
     "pt": "Não foi possível anular a nota de débito."
   },
-  "accounts_payable.debit_notes.void_message": {
-    "es": "La factura volverá a deber lo que {{number}} le rebajó y su asiento se revertirá.",
-    "en": "The bill will owe again what {{number}} took off and its entry will be reversed.",
-    "pt": "A fatura voltará a dever o que {{number}} abateu e o lançamento será estornado."
-  },
-  "accounts_payable.debit_notes.void_reason": {
-    "es": "Motivo de la anulación",
-    "en": "Reason for voiding",
-    "pt": "Motivo da anulação"
-  },
-  "accounts_payable.debit_notes.void_reason_too_short": {
-    "es": "Escribe un motivo de al menos 3 caracteres.",
-    "en": "Write a reason of at least 3 characters.",
-    "pt": "Escreva um motivo de pelo menos 3 caracteres."
-  },
-  "accounts_payable.debit_notes.void_title": {
-    "es": "Anular nota de débito",
-    "en": "Void debit note",
-    "pt": "Anular nota de débito"
-  },
   "accounts_payable.debit_notes.voided": {
     "es": "Nota de débito {{number}} anulada.",
     "en": "Debit note {{number}} voided.",
@@ -798,26 +778,6 @@
     "es": "Liberar retención",
     "en": "Release hold",
     "pt": "Liberar retenção"
-  },
-  "accounts_payable.detail.release_hold_message": {
-    "es": "La factura no coincide con lo recibido o con el precio de la orden. Indica por qué se acepta: el motivo queda en la factura y luego sigue la aprobación.",
-    "en": "The bill does not match what was received or the order price. State why it is accepted: the reason stays on the bill, and approval follows.",
-    "pt": "A fatura não coincide com o recebido ou com o preço da ordem. Indique porque é aceite: o motivo fica na fatura e segue-se a aprovação."
-  },
-  "accounts_payable.detail.release_hold_placeholder": {
-    "es": "Motivo de la liberación",
-    "en": "Reason for the release",
-    "pt": "Motivo da liberação"
-  },
-  "accounts_payable.detail.release_hold_title": {
-    "es": "Liberar la factura retenida",
-    "en": "Release the held bill",
-    "pt": "Liberar a fatura retida"
-  },
-  "accounts_payable.detail.release_hold_too_short": {
-    "es": "Escribe un motivo de al menos 5 caracteres.",
-    "en": "Write a reason of at least 5 characters.",
-    "pt": "Escreva um motivo com pelo menos 5 caracteres."
   },
   "accounts_payable.detail.reversing_entry_posted_general_ledger": {
     "es": "Se registró el asiento de reversión en el libro mayor.",
@@ -1755,26 +1715,6 @@
     "es": "No se pudo anular el pago.",
     "en": "Could not void the payment.",
     "pt": "Não foi possível anular o pagamento."
-  },
-  "accounts_payable.payments.void_message": {
-    "es": "Cada factura que saldó {{number}} volverá a deber lo pagado y su asiento se revertirá. Si el pago ya está conciliado con el banco, primero hay que deshacer la conciliación.",
-    "en": "Every bill {{number}} settled will owe again what was paid and its entry will be reversed. If the payment is already reconciled with the bank, undo the reconciliation first.",
-    "pt": "Cada fatura quitada por {{number}} voltará a dever o valor pago e o lançamento será estornado. Se o pagamento já estiver conciliado com o banco, desfaça a conciliação primeiro."
-  },
-  "accounts_payable.payments.void_reason": {
-    "es": "Motivo: cheque devuelto, transferencia rechazada…",
-    "en": "Reason: cheque returned, transfer rejected…",
-    "pt": "Motivo: cheque devolvido, transferência rejeitada…"
-  },
-  "accounts_payable.payments.void_reason_too_short": {
-    "es": "Escribe un motivo de al menos 3 caracteres.",
-    "en": "Write a reason of at least 3 characters.",
-    "pt": "Escreva um motivo de pelo menos 3 caracteres."
-  },
-  "accounts_payable.payments.void_title": {
-    "es": "Anular pago",
-    "en": "Void payment",
-    "pt": "Anular pagamento"
   },
   "accounts_payable.payments.voided": {
     "es": "Pago {{number}} anulado.",

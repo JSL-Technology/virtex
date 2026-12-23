@@ -21,6 +21,7 @@
     botón aparte: la irreversible no puede ser la que se pulsa sin querer.
   -->
   <button
+    *appHasPermission="'invoices:create'"
     draftActions
     type="button"
     class="primary-button"
@@ -566,6 +567,23 @@
   </dl>
   </ng-template>
 </vx-draft-shell>
+
+<!--
+  Emitir pasa por la misma vista previa que en el detalle: el asiento, el número y las existencias
+  que resultarían, antes de decir que sí. El botón emitía de un clic (auditoría V-31).
+-->
+@if (issuePreview(); as preview) {
+  <vx-dialog *appHasPermission="'invoices:create'" titleKey="invoices.issue_preview_title" size="lg" [busy]="isSaving()" (dismissed)="keepAsDraft()">
+    <app-transition-preview
+      action="issue_invoice"
+      [preview]="preview"
+      [busy]="isSaving()"
+      confirmLabelKey="invoices.issue"
+      (confirmed)="issueSaved($event)"
+      (cancelled)="keepAsDraft()"
+    ></app-transition-preview>
+  </vx-dialog>
+}
 
 <!--
   El alta inline. Se monta fuera del armazón del borrador a propósito: es un diálogo sobre la

@@ -6,8 +6,8 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { Account } from '../../../core/models/account.model';
 import {
@@ -38,7 +38,7 @@ export class LandedCostsPage implements OnInit {
   protected readonly locale = inject(LocaleStore);
   private readonly purchasing = inject(PurchasingService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly accounts = inject(ChartOfAccountsApiService);
 
   readonly loading = signal(true);
@@ -150,16 +150,9 @@ export class LandedCostsPage implements OnInit {
   }
 
   async voidApplication(id: string): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.landed_costs.void_title',
-      message: 'purchasing.landed_costs.void_message',
-      placeholder: 'purchasing.landed_costs.void_placeholder',
-      minLength: 5,
-      tooShort: 'purchasing.landed_costs.void_too_short',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.purchasing.voidLandedCost(id, reason.trim()).subscribe({
+    const consent = await this.consequences.ask('void_landed_cost');
+    if (!consent) return;
+    this.purchasing.voidLandedCost(id, consent).subscribe({
       next: () => this.load(),
       error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.landed_costs.not_saved'),
     });

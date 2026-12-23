@@ -1,7 +1,8 @@
-import { AuthService } from './auth';
 import { Injectable, inject } from '@angular/core';
-import { Observable, firstValueFrom } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
+import { Observable, firstValueFrom } from 'rxjs';
+import { AskedId, Consent } from '@virtex/shared/types';
+import { AuthService } from './auth';
 import { DialogService } from './dialog.service';
 import { NotificationService } from './notification';
 
@@ -10,21 +11,20 @@ export interface RecordDependents {
   dependents: { label: string; count: number }[];
 }
 
-export interface SafeDeleteOptions {
+export interface SafeDeleteOptions<A extends AskedId> {
+  /** The question, when nothing uses the record. */
+  ask: () => Promise<Consent<A> | null>;
   /** The record's own name, shown in every message. */
   name: string;
   /** Asks the server what still uses the record. */
   check: () => Observable<RecordDependents>;
-  remove: () => Observable<unknown>;
+  remove: (consent: Consent<A>) => Observable<unknown>;
   /**
    * Present when the record can be deactivated instead. Deactivating is an edit, with its own
    * permission: whoever may delete but not edit is told why it cannot go, not offered a refusal.
    */
   deactivate?: { permission: string; run: () => Observable<unknown> };
   keys: {
-    /** Confirmation for a record nothing uses. */
-    confirmTitle: string;
-    confirmMessage: string;
     deleted: string;
     deleteFailed: string;
     /** Shown when documents use the record; receives `{{name}}` and `{{summary}}`. */
@@ -52,7 +52,7 @@ export class SafeDeleteService {
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
 
-  async run(options: SafeDeleteOptions): Promise<SafeDeleteOutcome> {
+  async run<A extends AskedId>(options: SafeDeleteOptions<A>): Promise<SafeDeleteOutcome> {
     const { keys, name } = options;
 
     let usage: RecordDependents;
@@ -94,16 +94,10 @@ export class SafeDeleteService {
       }
     }
 
-    const confirmed = await this.dialog.confirm({
-      title: keys.confirmTitle,
-      message: keys.confirmMessage,
-      messageParams: { name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return 'cancelled';
+    const consent = await options.ask();
+    if (!consent) return 'cancelled';
     try {
-      await firstValueFrom(options.remove());
+      await firstValueFrom(options.remove(consent));
       this.notifications.showSuccess(keys.deleted, { name });
       return 'deleted';
     } catch (error) {

@@ -2,6 +2,7 @@ import { RecordDependents } from '../../../core/services/safe-delete.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { Product } from './product.model';
 
@@ -86,7 +87,7 @@ export class InventoryService {
     return this.http.post<StoredPhoto>(`${this.apiUrl}/${productId}/images`, photoBody(file));
   }
 
-  deleteProduct(id: string): Observable<void> {
+  deleteProduct(id: string, consent: Consent<'delete_product' | 'delete_products'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

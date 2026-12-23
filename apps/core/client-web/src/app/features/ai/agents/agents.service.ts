@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export interface AgentProposal {
@@ -71,7 +72,7 @@ export class AgentsApiService {
     return this.http.patch<ReplenishmentSettings>(`${this.api}/procurement/replenishment-agent/settings`, changes);
   }
 
-  runReplenishment(): Observable<{ runId: string | null; orders: AgentProposal[] }> {
+  runReplenishment(consent: Consent<'run_replenishment'>): Observable<{ runId: string | null; orders: AgentProposal[] }> {
     return this.http.post<{ runId: string | null; orders: AgentProposal[] }>(`${this.api}/procurement/replenishment-agent/run`, {});
   }
 }

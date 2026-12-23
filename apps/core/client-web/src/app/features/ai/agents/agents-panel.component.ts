@@ -5,6 +5,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -29,6 +30,7 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 export class AiAgentsPanelComponent implements OnInit {
   private readonly api = inject(AgentsApiService);
   private readonly auth = inject(AuthService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   protected readonly k = composeKey;
 
@@ -69,9 +71,11 @@ export class AiAgentsPanelComponent implements OnInit {
     this.update({ maxOrderAmount: value === '' || value === null || !(amount > 0) ? null : amount });
   }
 
-  runNow(): void {
+  async runNow(): Promise<void> {
+    const consent = await this.consequences.ask('run_replenishment', {}, this.settings()?.submitForApproval ? 'submits' : undefined);
+    if (!consent) return;
     this.running.set(true);
-    this.api.runReplenishment().subscribe({
+    this.api.runReplenishment(consent).subscribe({
       next: (result) => {
         this.running.set(false);
         this.notifications.showSuccess('ai.agents.replenishment.ran', { count: result.orders.length });

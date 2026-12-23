@@ -5,10 +5,13 @@ import { AiAgentsPanelComponent } from './agents-panel.component';
 import { AgentsApiService } from './agents.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
+import { DialogService } from '../../../core/services/dialog.service';
+import { agreedTo, answering } from '../../../../testing/consequences';
 
 describe('AiAgentsPanelComponent', () => {
   let fixture: ComponentFixture<AiAgentsPanelComponent>;
   let api: Record<string, jest.Mock>;
+  const dialog = answering();
 
   beforeEach(async () => {
     api = {
@@ -32,6 +35,7 @@ describe('AiAgentsPanelComponent', () => {
       providers: [
         provideRouter([]),
         { provide: AgentsApiService, useValue: api },
+        { provide: DialogService, useValue: dialog },
         { provide: NotificationService, useValue: { showHttpError: jest.fn(), showSuccess: jest.fn() } },
         { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['procurement:manage']), hasPermissions: () => true, hasFeature: () => true } },
       ],
@@ -57,9 +61,13 @@ describe('AiAgentsPanelComponent', () => {
     expect(api['updateReplenishment']).toHaveBeenLastCalledWith({ maxOrderAmount: null });
   });
 
-  it('runs on request and reloads the log', () => {
-    fixture.componentInstance.runNow();
-    expect(api['runReplenishment']).toHaveBeenCalled();
+  it('runs on request, once it has said what the run will do, and reloads the log', async () => {
+    dialog.confirm.mockResolvedValueOnce(false);
+    await fixture.componentInstance.runNow();
+    expect(api['runReplenishment']).not.toHaveBeenCalled();
+
+    await fixture.componentInstance.runNow();
+    expect(api['runReplenishment']).toHaveBeenCalledWith(agreedTo('run_replenishment'));
     expect(api['runs']).toHaveBeenCalledTimes(2);
   });
 });

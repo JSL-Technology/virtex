@@ -1,7 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
+import { authorizing } from './step-up-actions';
 
 /**
  * Where a document stands with its authority. One vocabulary for every market: the Dominican e-CF
@@ -130,8 +132,11 @@ export class EinvoicingService {
     return this.http.post<FiscalCertificateView>(`${this.baseUrl}/certificates`, form);
   }
 
-  deactivateCertificate(id: string): Observable<{ success: boolean }> {
-    return this.http.delete<{ success: boolean }>(`${this.baseUrl}/certificates/${id}`);
+  deactivateCertificate(certificate: Pick<FiscalCertificateView, 'id' | 'alias'>, consent: Consent<'deactivate_certificate'>): Observable<{ success: boolean }> {
+    return this.http.delete<{ success: boolean }>(
+      `${this.baseUrl}/certificates/${certificate.id}`,
+      authorizing('deactivate_certificate', { certificate: certificate.alias }),
+    );
   }
 
   // ── Per-invoice e-CF ──────────────────────────────────────────────────────
@@ -148,7 +153,7 @@ export class EinvoicingService {
   }
 
   /** Transmit it now, or ask the authority again about one already sent. */
-  submitInvoice(invoiceId: string): Observable<FiscalSubmissionView> {
+  submitInvoice(invoiceId: string, consent: Consent<'submit_fiscal_document'>): Observable<FiscalSubmissionView> {
     return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/invoices/${invoiceId}/submit`, {});
   }
 
@@ -156,13 +161,13 @@ export class EinvoicingService {
    * A person authorizes resending a document of unknown fate (H-02). Requires a fresh step-up
    * (`RECONCILE_FISCAL_DOCUMENT`) and a reason, which is kept as evidence.
    */
-  authorizeRetransmission(submissionId: string, reason: string): Observable<FiscalSubmissionView> {
-    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authorize-retransmission`, { reason });
+  authorizeRetransmission(submissionId: string, consent: Consent<'authorize_retransmission'>): Observable<FiscalSubmissionView> {
+    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authorize-retransmission`, { reason: consent.reason });
   }
 
   /** A person records the handle the authority gave the document; it is confirmed with the authority at once. */
-  recordAuthorityHandle(submissionId: string, trackingId: string, reason: string): Observable<FiscalSubmissionView> {
-    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authority-handle`, { trackingId, reason });
+  recordAuthorityHandle(submissionId: string, trackingId: string, consent: Consent<'record_authority_handle'>): Observable<FiscalSubmissionView> {
+    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authority-handle`, { trackingId, reason: consent.reason });
   }
 
   /** The same, from the fiscal-settings screen, where a submission is known by its own id. */

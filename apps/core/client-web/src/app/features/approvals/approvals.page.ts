@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { LucideAngularModule, Check, X } from 'lucide-angular';
+import { Observable } from 'rxjs';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { InboxShellComponent, InboxItem, InboxSection } from '../../shared/components/gestures';
+import { ConsequencesService } from '../../core/consequences/consequences.service';
 import { NotificationService } from '../../core/services/notification';
-import { DialogService } from '../../core/services/dialog.service';
 import { ApprovalsInboxService, PendingDecision } from '../../core/inbox/approvals-inbox.service';
 import { InboxPresenter, decisionKey } from '../../core/inbox/inbox-presenter.service';
 import { ModuleInboxService } from '../../core/inbox/module-inbox.service';
@@ -38,7 +39,7 @@ import { MODULES } from '../../core/modules/module-registry';
 export class ApprovalsPage implements OnInit {
   private readonly inbox = inject(ApprovalsInboxService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly present = inject(InboxPresenter);
   private readonly moduleInbox = inject(ModuleInboxService);
 
@@ -105,27 +106,29 @@ export class ApprovalsPage implements OnInit {
     return this.byKey().get(itemId);
   }
 
-  approve(itemId: string): void {
+  async approve(itemId: string): Promise<void> {
     const decision = this.decisionOf(itemId);
     if (!decision) return;
-    this.decide(this.inbox.approve(decision), itemId, 'approvals.request_approved');
+    const { document, total } = this.named(decision);
+    const consent = await this.consequences.ask('approve_document', { document, total: total ?? '' }, total ? undefined : 'plain');
+    if (consent) this.decide(this.inbox.approve(decision, consent), itemId, 'approvals.request_approved');
   }
 
   async reject(itemId: string): Promise<void> {
     const decision = this.decisionOf(itemId);
     if (!decision) return;
-    const reason = await this.dialog.prompt({
-      title: 'approvals.reason_rejection',
-      message: 'approvals.rejection_with_no_reason_not_decision',
-      confirmText: 'approvals.reject',
-      variant: 'danger',
-      minLength: 3,
-    });
-    if (reason === null) return;
-    this.decide(this.inbox.reject(decision, reason), itemId, 'approvals.request_rejected');
+    const consent = await this.consequences.ask('reject_document', { document: this.named(decision).document });
+    if (consent) this.decide(this.inbox.reject(decision, consent), itemId, 'approvals.request_rejected');
   }
 
-  private decide(request: ReturnType<ApprovalsInboxService['approve']>, itemId: string, successKey: string): void {
+  /** The document as its row says it: «Orden de compra OC-0042 · Ferretería Sol», and for how much. */
+  private named(decision: PendingDecision): { document: string; total?: string } {
+    const item = this.present.decision(decision);
+    const [number, ...rest] = [decision.number, decision.party].filter((part): part is string => !!part);
+    return { document: [[item.title, number].filter(Boolean).join(' '), ...rest].join(' · '), total: item.amount };
+  }
+
+  private decide(request: Observable<unknown>, itemId: string, successKey: string): void {
     this.deciding.set(itemId);
     request.subscribe({
       next: () => {

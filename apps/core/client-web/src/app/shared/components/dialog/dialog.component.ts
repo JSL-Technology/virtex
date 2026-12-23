@@ -15,6 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CONSENT_WINDOW } from '@virtex/shared/ui-consent';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, X } from 'lucide-angular';
 import { ModalStackService } from './modal-stack.service';
@@ -71,6 +72,8 @@ export type VxDialogDismissal = 'close-button' | 'escape' | 'scrim' | 'navigatio
 @Component({
   selector: 'vx-dialog',
   standalone: true,
+  // Its buttons may give the consent of an action with consequences (`vxConsent`).
+  providers: [{ provide: CONSENT_WINDOW, useValue: true }],
   imports: [TranslateModule, LucideAngularModule],
   templateUrl: './dialog.component.html',
   styleUrls: ['./dialog.component.scss'],

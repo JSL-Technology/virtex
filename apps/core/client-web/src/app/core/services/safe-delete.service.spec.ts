@@ -5,6 +5,7 @@ import { SafeDeleteService, SafeDeleteOptions } from './safe-delete.service';
 import { DialogService } from './dialog.service';
 import { NotificationService } from './notification';
 import { AuthService } from './auth';
+import { ConsequencesService } from '../consequences/consequences.service';
 
 /** A delete is offered only when it can succeed; otherwise the reader learns why (QA A-08). */
 describe('SafeDeleteService', () => {
@@ -39,12 +40,13 @@ describe('SafeDeleteService', () => {
     service = TestBed.inject(SafeDeleteService);
   });
 
-  const options = (over: Partial<SafeDeleteOptions> = {}): SafeDeleteOptions => ({
+  const options = (over: Partial<SafeDeleteOptions<'delete_customer'>> = {}): SafeDeleteOptions<'delete_customer'> => ({
+    ask: () => TestBed.inject(ConsequencesService).ask('delete_customer', { name: 'Ferretería Central' }),
     name: 'Ferretería Central',
     check: () => of({ dependents: [] }),
     remove: jest.fn(() => of(undefined)),
     keys: {
-      confirmTitle: 't', confirmMessage: 'm', deleted: 'd', deleteFailed: 'f',
+      deleted: 'd', deleteFailed: 'f',
       blockedTitle: 'bt', blockedMessage: 'bm', deactivated: 'da',
     },
     ...over,
@@ -53,8 +55,8 @@ describe('SafeDeleteService', () => {
   it('borra lo que nada usa, tras la confirmación normal', async () => {
     const opts = options();
     expect(await service.run(opts)).toBe('deleted');
-    expect(opts.remove).toHaveBeenCalled();
-    expect(dialog.confirm.mock.calls[0][0].variant).toBe('danger');
+    expect(opts.remove).toHaveBeenCalledWith(expect.objectContaining({ action: 'delete_customer' }));
+    expect(dialog.confirm.mock.calls[0][0]).toMatchObject({ title: 'consequences.delete_customer.title', variant: 'danger' });
   });
 
   it('no ofrece borrar lo que usan documentos: nombra cuáles y ofrece desactivar', async () => {

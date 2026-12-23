@@ -573,5 +573,15 @@
     "es": "Deshacer",
     "en": "Undo",
     "pt": "Desfazer"
+  },
+  "common.undo_failed": {
+    "es": "No se pudo deshacer. Revisa cómo quedó antes de seguir.",
+    "en": "It could not be undone. Check how it was left before you continue.",
+    "pt": "Não foi possível desfazer. Verifique como ficou antes de continuar."
+  },
+  "common.go_back": {
+    "es": "Volver",
+    "en": "Go back",
+    "pt": "Voltar"
   }
 }

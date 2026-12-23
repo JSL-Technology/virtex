@@ -13,6 +13,7 @@ import { Quote, QuotesService } from '../data/quotes.service';
 import { MenuItem } from '../../../../shared/components/context-menu';
 import { DOCUMENT_CONTEXT } from '../../../../shared/components/action-bar';
 import { QuoteFormPage } from './quote-form.page';
+import { agreedTo } from '../../../../../testing/consequences';
 
 /** QA M-09: «Nueva cotización» led to «módulo en construcción». */
 describe('QuoteFormPage', () => {
@@ -102,11 +103,11 @@ describe('QuoteFormPage', () => {
 
     dialog.confirm.mockResolvedValueOnce(true);
     await page.convert();
-    expect(api.convertToInvoice).toHaveBeenCalledWith('q-1');
+    expect(api.convertToInvoice).toHaveBeenCalledWith('q-1', agreedTo('convert_quote'));
     expect(navigate).toHaveBeenCalledWith('/acme/invoices/inv-9');
   });
 
-  it('accepting sets the goods aside and says at once what the warehouse could not cover (INV-07)', () => {
+  it('accepting sets the goods aside and says at once what the warehouse could not cover (INV-07)', async () => {
     const page = create('q-1');
     api.accept.mockReturnValueOnce(
       of({
@@ -115,7 +116,9 @@ describe('QuoteFormPage', () => {
         stockShortfalls: [{ productId: 'p-1', productName: 'Silla', warehouseId: 'w-1', requested: 1.5, setAside: 1, onHand: 1, shortfall: 0.5 }],
       }),
     );
-    page.accept();
+    dialog.confirm.mockResolvedValueOnce(true);
+    await page.accept();
+    expect(api.accept).toHaveBeenCalledWith('q-1', agreedTo('accept_quote'));
     expect(notifications.showSuccess).toHaveBeenCalledWith('sales.quotes.accepted', { number: 'COT-2026-000001' });
     expect(notifications.showWarning).toHaveBeenCalledWith(
       'sales.quotes.accepted_short_stock',

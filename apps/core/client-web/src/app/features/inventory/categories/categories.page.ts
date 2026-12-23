@@ -4,6 +4,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Plus, Pencil, Trash2, PlusCircle } from 'lucide-angular';
 import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
 import {
@@ -51,6 +52,7 @@ export class CategoriesPage {
   protected readonly access = injectScreenAccess();
   private readonly categoriesService = inject(ProductCategoriesService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
 
   protected readonly PlusCircleIcon = PlusCircle;
@@ -182,17 +184,11 @@ export class CategoriesPage {
   }
 
   async remove(category: ProductCategory): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_product_category.title',
-      message: 'dialog.delete_product_category.message',
-      messageParams: { name: category.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('delete_product_category', { name: category.name });
+    if (!consent) return;
 
     this.busy.set(true);
-    this.categoriesService.remove(category.id).subscribe({
+    this.categoriesService.remove(category.id, consent).subscribe({
       next: () => {
         this.busy.set(false);
         this.reload();

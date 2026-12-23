@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export type StatementStatus = 'IMPORTING' | 'IMPORTED' | 'FAILED' | 'RECONCILED';
@@ -247,7 +248,7 @@ export class ReconciliationApiService {
   }
 
   /** Undo every match of the statement confirmed without a person. */
-  undoAutomatic(id: string): Observable<{ undone: number }> {
+  undoAutomatic(id: string, consent: Consent<'undo_automatic_matches'>): Observable<{ undone: number }> {
     return this.http.post<{ undone: number }>(`${this.apiUrl}/statements/${id}/undo-automatic`, {});
   }
 
@@ -261,8 +262,8 @@ export class ReconciliationApiService {
   }
 
   /** Confirm every `safe` suggestion of the statement at once. */
-  applySafe(id: string): Observable<{ applied: number }> {
-    return this.http.post<{ applied: number }>(`${this.apiUrl}/statements/${id}/apply-safe`, {});
+  applySafe(id: string, consent: Consent<'match_safe_suggestions'>): Observable<{ applied: number; matchIds: string[] }> {
+    return this.http.post<{ applied: number; matchIds: string[] }>(`${this.apiUrl}/statements/${id}/apply-safe`, {});
   }
 
   /** Ask the assistant which of several candidates a statement line is, and why. Matches nothing. */
@@ -292,19 +293,19 @@ export class ReconciliationApiService {
     return this.http.get<TransactionSuggestion[]>(`${this.apiUrl}/statements/${id}/suggestions`);
   }
 
-  applyRules(id: string): Observable<{ matched: number; created: number }> {
-    return this.http.post<{ matched: number; created: number }>(
+  applyRules(id: string, consent: Consent<'apply_reconciliation_rules'>): Observable<{ matched: number; created: number; matchIds: string[] }> {
+    return this.http.post<{ matched: number; created: number; matchIds: string[] }>(
       `${this.apiUrl}/statements/${id}/apply-rules`,
       {},
     );
   }
 
-  close(id: string): Observable<BankStatement> {
+  close(id: string, consent: Consent<'close_reconciliation'>): Observable<BankStatement> {
     return this.http.post<BankStatement>(`${this.apiUrl}/statements/${id}/close`, {});
   }
 
-  reopen(id: string): Observable<BankStatement> {
-    return this.http.post<BankStatement>(`${this.apiUrl}/statements/${id}/reopen`, {});
+  reopen(id: string, consent: Consent<'reopen_reconciliation'>): Observable<BankStatement> {
+    return this.http.post<BankStatement>(`${this.apiUrl}/statements/${id}/reopen`, { reason: consent.reason });
   }
 
   confirmMatch(body: {
@@ -316,8 +317,13 @@ export class ReconciliationApiService {
     return this.http.post<ReconciliationMatch>(`${this.apiUrl}/matches`, body);
   }
 
-  unmatch(matchId: string): Observable<void> {
+  unmatch(matchId: string, consent: Consent<'unmatch_transaction'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/matches/${matchId}`);
+  }
+
+  /** Undo exactly the matches one action made: what «Deshacer» in its notice does. */
+  unmatchMany(statementId: string, matchIds: string[]): Observable<{ undone: number }> {
+    return this.http.post<{ undone: number }>(`${this.apiUrl}/statements/${statementId}/unmatch`, { matchIds });
   }
 
   exclude(transactionId: string, reason: string): Observable<BankTransaction> {

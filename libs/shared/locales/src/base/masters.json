@@ -34,16 +34,6 @@
     "en": "The bank could not be deleted.",
     "pt": "Não foi possível excluir o banco."
   },
-  "masters.banks.delete_message": {
-    "es": "«{{name}}» saldrá del catálogo.",
-    "en": "“{{name}}” will leave the catalogue.",
-    "pt": "«{{name}}» sairá do catálogo."
-  },
-  "masters.banks.delete_title": {
-    "es": "¿Eliminar el banco?",
-    "en": "Delete the bank?",
-    "pt": "Excluir o banco?"
-  },
   "masters.banks.deleted": {
     "es": "«{{name}}» se eliminó del catálogo.",
     "en": "“{{name}}” was removed from the catalogue.",
@@ -1219,20 +1209,10 @@
     "en": "The unit could not be deleted.",
     "pt": "Não foi possível excluir a unidade."
   },
-  "masters.units_of_measure.delete_message": {
-    "es": "¿Eliminar la unidad «{{name}}» ({{symbol}})?",
-    "en": "Delete the unit “{{name}}” ({{symbol}})?",
-    "pt": "Excluir a unidade “{{name}}” ({{symbol}})?"
-  },
   "masters.units_of_measure.delete_named": {
     "es": "Eliminar la unidad {{name}}",
     "en": "Delete unit {{name}}",
     "pt": "Excluir a unidade {{name}}"
-  },
-  "masters.units_of_measure.delete_title": {
-    "es": "Eliminar unidad",
-    "en": "Delete unit",
-    "pt": "Excluir unidade"
   },
   "masters.units_of_measure.deleted": {
     "es": "Unidad «{{name}}» eliminada.",

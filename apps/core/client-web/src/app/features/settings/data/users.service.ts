@@ -1,4 +1,4 @@
-import type { RegionalFormat } from '@virtex/shared/types';
+import type { Consent, RegionalFormat } from '@virtex/shared/types';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -91,7 +91,7 @@ export class UsersService {
   }
 
   /** Clears the current user's profile photo, returning them to the default avatar. */
-  removeAvatar(): Observable<{ avatarUrl: string | null }> {
+  removeAvatar(consent: Consent<'remove_avatar'>): Observable<{ avatarUrl: string | null }> {
       return this.http.delete<{ avatarUrl: string | null }>(`${this.apiUrl}/profile/avatar`);
   }
 
@@ -129,7 +129,7 @@ export class UsersService {
     return this.http.patch<User>(`${this.apiUrl}/${id}`, payload);
   }
 
-  deleteUser(id: string): Observable<void> {
+  deleteUser(id: string, consent: Consent<'delete_user'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 
@@ -139,7 +139,7 @@ export class UsersService {
   }
 
   /** Withdraw an unanswered invitation this organization sent. */
-  revokeInvitation(id: string): Observable<{ messageKey: string }> {
+  revokeInvitation(id: string, consent: Consent<'withdraw_invitation'>): Observable<{ messageKey: string }> {
     return this.http.delete<{ messageKey: string }>(`${environment.apiUrl}/invitations/${id}`);
   }
 
@@ -148,36 +148,22 @@ export class UsersService {
   }
 
   /** A new invitation link for a member who has not activated their account yet. */
-  resendInvitation(userId: string): Observable<{ email: string; expiresAt: string }> {
+  resendInvitation(userId: string, consent: Consent<'resend_invitation'>): Observable<{ email: string; expiresAt: string }> {
     return this.http.post<{ email: string; expiresAt: string }>(`${this.apiUrl}/${userId}/resend-invitation`, {});
   }
 
-  setUserStatus(userId: string, status: string): Observable<User> {
-      return this.http.patch<User>(`${this.apiUrl}/${userId}/status`, {
-        status,
-      });
-  }
-
-  // Si necesitamos bloquear usuario, usamos una ruta distinta o el update normal
-  blockUser(userId: string): Observable<void> {
-    return this.http.post<void>(
-      `${this.apiUrl}/${userId}/block-and-logout`,
-      {},
-    );
-  }
-
-  sendPasswordReset(userId: string): Observable<{ message: string }> {
+  sendPasswordReset(userId: string, consent: Consent<'reset_user_password'>): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(
       `${this.apiUrl}/${userId}/reset-password`,
       {},
     );
   }
 
-  forceLogout(userId: string): Observable<void> {
+  forceLogout(userId: string, consent: Consent<'force_logout'>): Observable<void> {
     return this.http.post<void>(`${this.apiUrl}/${userId}/force-logout`, {});
   }
 
-  blockAndLogout(userId: string): Observable<void> {
+  blockAndLogout(userId: string, consent: Consent<'block_user'>): Observable<void> {
     return this.http.post<void>(
       `${this.apiUrl}/${userId}/block-and-logout`,
       {},

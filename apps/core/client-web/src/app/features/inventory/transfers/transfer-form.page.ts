@@ -17,6 +17,7 @@ import { VX_SELECT } from '../../../shared/components/select';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { Product } from '../../../core/models/product.model';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
@@ -78,6 +79,7 @@ export class StockTransferFormPage implements OnInit {
   private readonly products = inject(InventoryService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly destroyRef = inject(DestroyRef);
@@ -205,15 +207,10 @@ export class StockTransferFormPage implements OnInit {
   async post(): Promise<void> {
     const transfer = this.current();
     if (!transfer) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'inventory.transfers.post_title',
-      message: 'inventory.transfers.post_message',
-      messageParams: { number: transfer.number, from: transfer.fromWarehouseName, to: transfer.toWarehouseName },
-      confirmText: 'inventory.transfers.post',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('post_transfer', { number: transfer.number, from: transfer.fromWarehouseName, to: transfer.toWarehouseName });
+    if (!consent) return;
     this.saving.set(true);
-    this.stock.postTransfer(transfer.id).subscribe({
+    this.stock.postTransfer(transfer.id, consent).subscribe({
       next: (posted) => {
         this.saving.set(false);
         this.notifications.showSuccess('inventory.transfers.posted', { number: posted.number });
@@ -226,16 +223,10 @@ export class StockTransferFormPage implements OnInit {
   async cancelDocument(): Promise<void> {
     const transfer = this.current();
     if (!transfer) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'inventory.transfers.cancel_title',
-      message: 'inventory.transfers.cancel_message',
-      messageParams: { number: transfer.number },
-      confirmText: 'inventory.transfers.cancel_document',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('cancel_transfer', { number: transfer.number });
+    if (!consent) return;
     this.saving.set(true);
-    this.stock.cancelTransfer(transfer.id).subscribe({
+    this.stock.cancelTransfer(transfer.id, consent).subscribe({
       next: (cancelled) => {
         this.saving.set(false);
         this.load(cancelled);

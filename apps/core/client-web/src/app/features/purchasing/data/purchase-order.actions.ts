@@ -1,4 +1,4 @@
-import { Ban, CheckCircle, FileText, Mail, PackageCheck, PackageX, Send, XCircle } from 'lucide-angular';
+import { Ban, CheckCircle, FileText, Mail, PackageCheck, PackageX, RotateCcw, Send, XCircle } from 'lucide-angular';
 import { MenuBlock, MenuItem, onlyInStatus } from '../../../shared/components/context-menu';
 import type { PurchaseOrder, PurchaseOrderStatus } from '../../../core/api/purchasing.service';
 
@@ -10,6 +10,7 @@ export type PurchaseOrderAction =
   | 'create-bill'
   | 'close'
   | 'reject'
+  | 'withdraw'
   | 'cancel';
 
 /**
@@ -31,6 +32,7 @@ export function purchaseOrderActions(
     { id: 'receive', label: 'purchasing.orders.form.receive', icon: PackageCheck, permission: 'procurement:manage', primary: true, blocked: () => only('SENT', 'PARTIALLY_RECEIVED'), run: () => run('receive') },
     { id: 'create-bill', label: 'purchasing.orders.form.create_bill', icon: FileText, permission: 'accounts_payable:create', blocked: () => only('SENT', 'PARTIALLY_RECEIVED', 'RECEIVED') ?? nothingToBill(order), run: () => run('create-bill') },
     { id: 'close', label: 'purchasing.orders.form.close_order', icon: PackageX, occasional: true, permission: 'procurement:approve', blocked: () => only('SENT', 'PARTIALLY_RECEIVED'), run: () => run('close') },
+    { id: 'withdraw', label: 'purchasing.orders.form.withdraw', icon: RotateCcw, occasional: true, permission: 'procurement:manage', blocked: () => only('PENDING_APPROVAL'), run: () => run('withdraw') },
     { id: 'reject', label: 'purchasing.orders.form.reject', icon: XCircle, danger: true, permission: 'procurement:approve', blocked: () => only('PENDING_APPROVAL'), run: () => run('reject') },
     { id: 'cancel', label: 'purchasing.orders.form.cancel_order', icon: Ban, danger: true, occasional: true, permission: 'procurement:approve', blocked: () => only('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED'), run: () => run('cancel') },
   ];

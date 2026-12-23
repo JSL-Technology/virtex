@@ -14,11 +14,6 @@
       {{ 'accounting.reconciliation.automatic_undone' | translate: { count: lastUndone() } }}
     </p>
   }
-  @if (lastApplied() !== null) {
-    <p class="reconciliation-note" role="status">
-      {{ 'accounting.reconciliation.safe_applied' | translate: { count: lastApplied() } }}
-    </p>
-  }
 
   @if (loading()) {
     <p class="report-state">{{ 'reports.common.loading' | translate }}</p>

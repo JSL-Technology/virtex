@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, firstValueFrom } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { readCsrfCookie } from '../../../core/auth/csrf-token';
 
@@ -152,7 +153,7 @@ export class CopilotApiService {
     return this.http.get<CopilotTranscript>(`${this.url}/conversations/${id}`);
   }
 
-  remove(id: string): Observable<void> {
+  remove(id: string, consent: Consent<'delete_ai_conversation'>): Observable<void> {
     return this.http.delete<void>(`${this.url}/conversations/${id}`);
   }
 
@@ -162,7 +163,7 @@ export class CopilotApiService {
   }
 
   /** Deletes all of the caller's conversations; proposals stay as the record of what was decided. */
-  deleteMyData(): Observable<{ deleted: number }> {
+  deleteMyData(consent: Consent<'delete_ai_data'>): Observable<{ deleted: number }> {
     return this.http.delete<{ deleted: number }>(`${this.url}/my-data`);
   }
 

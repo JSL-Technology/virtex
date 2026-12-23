@@ -12,6 +12,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
+import { agreedTo } from '../../../../testing/consequences';
 
 /**
  * An adjustment is a document: drafted, validated line by line, then posted. The stock it moves is
@@ -145,8 +146,8 @@ describe('InventoryAdjustmentFormPage', () => {
     expect(page.onHand()[0]).toBe(10);
     await page.post();
     expect(confirm).toHaveBeenCalled();
-    expect(stock['postAdjustment']).toHaveBeenCalledWith('adj-1', undefined);
-    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'inventory.adjustments.post_message_impact', messageParams: expect.objectContaining({ lines: 1 }) }));
+    expect(stock['postAdjustment']).toHaveBeenCalledWith('adj-1', agreedTo('post_adjustment'), undefined);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'consequences.post_adjustment.message', messageParams: expect.objectContaining({ lines: 1 }) }));
     expect(page.status()).toBe('POSTED');
     expect(page.editable()).toBe(false);
     expect(page.form.disabled).toBe(true);
@@ -203,7 +204,7 @@ describe('InventoryAdjustmentFormPage', () => {
     expect(notifications['showHttpError']).not.toHaveBeenCalled();
 
     await page.post('keep_difference');
-    expect(stock['postAdjustment']).toHaveBeenLastCalledWith('adj-1', 'keep_difference');
+    expect(stock['postAdjustment']).toHaveBeenLastCalledWith('adj-1', agreedTo('post_adjustment'), 'keep_difference');
     expect(page.conflicts()).toBeNull();
   });
 

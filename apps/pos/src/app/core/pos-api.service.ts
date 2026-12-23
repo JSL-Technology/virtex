@@ -1,6 +1,6 @@
 import type { OfflineHolding } from '../domain/offline-sale';
 import { Injectable, inject } from '@angular/core';
-import { CashCountLine, ScaleLabelLayout } from '@virtex/shared/types';
+import { CashCountLine, Consent, ScaleLabelLayout } from '@virtex/shared/types';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -341,7 +341,7 @@ export class PosApiService {
     });
   }
 
-  closeShift(shiftId: string, closingBalance: number, closingNotes?: string, closingCount?: CashCountLine[]): Observable<PosShift> {
+  closeShift(shiftId: string, closingBalance: number, consent: Consent<'close_till_shift'>, closingNotes?: string, closingCount?: CashCountLine[]): Observable<PosShift> {
     return this.http.post<PosShift>(`${this.api}/shifts/${shiftId}/close`, {
       closingBalance,
       ...(closingNotes ? { closingNotes } : {}),
@@ -350,7 +350,7 @@ export class PosApiService {
   }
 
   /** A supervisor opens the drawer with no sale, and says why (V6). */
-  recordDrawerOpening(shiftId: string, reason: string): Observable<{ id: string; openedAt: string }> {
+  recordDrawerOpening(shiftId: string, reason: string, consent: Consent<'open_till_drawer'>): Observable<{ id: string; openedAt: string }> {
     return this.http.post<{ id: string; openedAt: string }>(`${this.api}/shifts/${shiftId}/drawer-openings`, { reason });
   }
 
@@ -423,6 +423,7 @@ export class PosApiService {
     saleId: string,
     payload: ReturnSalePayload,
     idempotencyKey: string,
+    consent: Consent<'return_till_sale'>,
   ): Observable<PosSaleReturn> {
     return this.http.post<PosSaleReturn>(
       `${this.api}/sales/${encodeURIComponent(saleId)}/returns`,
@@ -439,6 +440,7 @@ export class PosApiService {
     saleId: string,
     request: { reason: string; customerTaxId?: string | null; customerName?: string | null },
     idempotencyKey: string,
+    consent: Consent<'reissue_till_sale'>,
   ): Observable<PosSale> {
     return this.http.post<PosSale>(`${this.api}/sales/${saleId}/rejection/reissue`, request, {
       headers: { 'Idempotency-Key': idempotencyKey },
@@ -450,6 +452,7 @@ export class PosApiService {
     saleId: string,
     reason: string,
     idempotencyKey: string,
+    consent: Consent<'void_till_sale'>,
   ): Observable<PosSale> {
     return this.http.post<PosSale>(
       `${this.api}/sales/${saleId}/void`,

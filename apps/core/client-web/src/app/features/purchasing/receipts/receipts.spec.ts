@@ -11,6 +11,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { provideTestBranches } from '../../../core/tenancy/branches.service.testing';
+import { agreedTo } from '../../../../testing/consequences';
 
 /**
  * A goods receipt is a document: recorded against an order with what is outstanding pre-filled,
@@ -117,7 +118,7 @@ describe('goods receipts', () => {
       const page = open();
       expect(page.canVoid()).toBe(true);
       await page.voidReceipt();
-      expect(purchasing['voidReceipt']).toHaveBeenCalledWith('gr-1', 'Llegó a otra empresa');
+      expect(purchasing['voidReceipt']).toHaveBeenCalledWith('gr-1', agreedTo('void_receipt', 'Llegó a otra empresa'));
       expect(page.receipt()?.status).toBe('VOID');
       expect(page.canVoid()).toBe(false);
     });

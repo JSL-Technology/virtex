@@ -22,7 +22,7 @@ import { InventoryService } from '../../../../core/api/inventory.service';
 import { ProductUnitsService, pricePerLineUnit, quantityInStockUnits } from '../../../inventory/data/product-units.service';
 import { Customer } from '../../../../core/models/customer.model';
 import { Product } from '../../../../core/models/product.model';
-import { DialogService } from '../../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { InvoicePreview } from '../../../../core/services/invoices';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
@@ -30,6 +30,7 @@ import { ActiveOrganizationService } from '../../../../core/tenancy/active-organ
 import { Quote, QuoteInput, QuotesService } from '../data/quotes.service';
 import { QUOTE_TONE } from '../list/quotes.page';
 import { AiProvenanceBadgeComponent } from '../../../ai/provenance/ai-provenance-badge.component';
+import { InboundMailArchive } from '../../../inbound-mail/inbound-mail-archive.service';
 import { InboundMailService } from '../../../inbound-mail/inbound-mail.service';
 import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
 import { MenuItem } from '../../../../shared/components/context-menu';
@@ -88,7 +89,7 @@ export class QuoteFormPage implements OnInit {
   private readonly inventory = inject(InventoryService);
   private readonly currencies = inject(CurrenciesService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly locale = inject(LocaleStore);
   private readonly format = inject(FormatService);
   private readonly organization = inject(ActiveOrganizationService);
@@ -106,6 +107,7 @@ export class QuoteFormPage implements OnInit {
   /** A customer's order that arrived by mail and waits for a person: it fills the new quote. */
   @Input() fromMail?: string;
   private readonly inboundMail = inject(InboundMailService);
+  private readonly mailArchive = inject(InboundMailArchive);
 
   protected readonly AddIcon = Plus;
   protected readonly RemoveIcon = Trash2;
@@ -460,7 +462,7 @@ export class QuoteFormPage implements OnInit {
         this.saving.set(false);
         this.notifications.showSuccess('sales.quotes.saved', { number: quote.quoteNumber });
         if (creating && this.mailSource) {
-          this.inboundMail.dismiss('ORDERS', this.mailSource).subscribe({ error: () => undefined });
+          void this.mailArchive.archive('ORDERS', this.mailSource);
           this.mailSource = null;
         }
         if (creating && this.tab) {
@@ -473,12 +475,16 @@ export class QuoteFormPage implements OnInit {
     });
   }
 
-  markSent(): void {
-    this.act(this.quotes.markSent(this.current()!.id), 'sales.quotes.sent');
+  async markSent(): Promise<void> {
+    const { id, quoteNumber: number } = this.current()!;
+    const consent = await this.consequences.ask('send_quote', { number });
+    if (consent) this.act(this.quotes.markSent(id, consent), 'sales.quotes.sent');
   }
 
-  accept(): void {
-    this.act(this.quotes.accept(this.current()!.id), 'sales.quotes.accepted', (quote) => this.warnShortfalls(quote));
+  async accept(): Promise<void> {
+    const { id, quoteNumber: number } = this.current()!;
+    const consent = await this.consequences.ask('accept_quote', { number });
+    if (consent) this.act(this.quotes.accept(id, consent), 'sales.quotes.accepted', (quote) => this.warnShortfalls(quote));
   }
 
   /**
@@ -498,27 +504,15 @@ export class QuoteFormPage implements OnInit {
   }
 
   async reject(): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'sales.quotes.reject_title',
-      message: 'sales.quotes.reject_message',
-      placeholder: 'sales.quotes.reject_placeholder',
-      minLength: 3,
-      tooShort: 'sales.quotes.reason_too_short',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.act(this.quotes.reject(this.current()!.id, reason), 'sales.quotes.rejected');
+    const { id, quoteNumber: number } = this.current()!;
+    const consent = await this.consequences.ask('reject_quote', { number });
+    if (consent) this.act(this.quotes.reject(id, consent), 'sales.quotes.rejected');
   }
 
   async cancelQuote(): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'sales.quotes.cancel_title',
-      message: 'sales.quotes.cancel_message',
-      placeholder: 'sales.quotes.reject_placeholder',
-      variant: 'danger',
-    });
-    if (reason === null) return;
-    this.act(this.quotes.cancel(this.current()!.id, reason || undefined), 'sales.quotes.cancelled');
+    const { id, quoteNumber: number } = this.current()!;
+    const consent = await this.consequences.ask('cancel_quote', { number });
+    if (consent) this.act(this.quotes.cancel(id, consent), 'sales.quotes.cancelled');
   }
 
   duplicate(): void {
@@ -536,15 +530,10 @@ export class QuoteFormPage implements OnInit {
   async convert(): Promise<void> {
     const quote = this.current();
     if (!quote) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'sales.quotes.convert_title',
-      message: 'sales.quotes.convert_message',
-      messageParams: { number: quote.quoteNumber },
-      confirmText: 'sales.quotes.convert',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('convert_quote', { number: quote.quoteNumber });
+    if (!consent) return;
     this.saving.set(true);
-    this.quotes.convertToInvoice(quote.id).subscribe({
+    this.quotes.convertToInvoice(quote.id, consent).subscribe({
       next: (invoice) => {
         this.saving.set(false);
         this.notifications.showSuccess('sales.quotes.converted', { number: quote.quoteNumber });

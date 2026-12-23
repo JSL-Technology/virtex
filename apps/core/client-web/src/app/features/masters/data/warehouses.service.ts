@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import type { LocalizedName } from '@virtex/shared/types';
+import type { Consent, LocalizedName } from '@virtex/shared/types';
 
 export interface Warehouse {
   id: string;
@@ -58,7 +58,7 @@ export class WarehousesService {
     return this.http.patch<Warehouse>(`${this.apiUrl}/${id}`, input);
   }
 
-  remove(id: string): Observable<void> {
+  remove(id: string, consent: Consent<'delete_warehouse'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import type { Page } from '../../../core/api/page';
 import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
@@ -192,7 +193,7 @@ export class TreasuryService {
   }
 
   /** Refused while an account is held at the bank; deactivating is the alternative. */
-  removeBank(id: string): Observable<void> {
+  removeBank(id: string, consent: Consent<'delete_bank'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/banks/${id}`);
   }
 

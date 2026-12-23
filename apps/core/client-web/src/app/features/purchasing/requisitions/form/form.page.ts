@@ -8,7 +8,8 @@ import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, FormatService, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import {
   PurchaseRequisition,
@@ -28,7 +29,6 @@ import { VX_SELECT } from '../../../../shared/components/select';
 import { SuppliersService } from '../../../../core/api/suppliers.service';
 import { Supplier } from '../../../../core/models/supplier.model';
 import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
-import { DialogService } from '../../../../core/services/dialog.service';
 import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PurchaseRequisitionAction, purchaseRequisitionActions } from '../../data/purchase-requisition.actions';
@@ -72,7 +72,8 @@ export class RequisitionFormPage implements OnInit {
   });
 
   private readonly fb = inject(FormBuilder);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
+  private readonly format = inject(FormatService);
   private readonly router = inject(Router);
   private readonly purchasing = inject(PurchasingService);
   private readonly inventory = inject(InventoryService);
@@ -333,8 +334,17 @@ export class RequisitionFormPage implements OnInit {
     });
   }
 
-  submit(): void {
-    this.act(this.purchasing.submitRequisition(this.current()!.id));
+  async submit(): Promise<void> {
+    const { id, number } = this.current()!;
+    this.saving.set(true);
+    await this.consequences.undoable('submit_requisition', {
+      run: (consent) => this.purchasing.submitRequisition(id, consent),
+      undo: (_, consent) => this.purchasing.reopenRequisition(id, consent),
+      says: () => ({ number }),
+      changed: (requisition) => this.load(requisition),
+      failed: 'purchasing.requisitions.form.save_failed',
+    });
+    this.saving.set(false);
   }
 
   convertToOrder(): void {
@@ -354,27 +364,23 @@ export class RequisitionFormPage implements OnInit {
     });
   }
 
-  approve(): void {
-    this.act(this.purchasing.approveRequisition(this.current()!.id));
+  async approve(): Promise<void> {
+    const { id, number, totalAmount } = this.current()!;
+    const consent = await this.consequences.ask('approve_requisition', { number, total: this.format.money(totalAmount) });
+    if (consent) this.act(this.purchasing.approveRequisition(id, consent), 'purchasing.requisitions.form.done.approved');
   }
 
   /** Rejecting asks for a reason first: without one the requester is left guessing what to change. */
   async reject(): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.requisitions.form.reject_title',
-      message: 'purchasing.requisitions.form.reject_message',
-      placeholder: 'purchasing.requisitions.form.reject_reason',
-      minLength: 3,
-      tooShort: 'purchasing.orders.form.close_reason_too_short',
-      confirmText: 'purchasing.requisitions.form.confirm_reject',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.act(this.purchasing.rejectRequisition(this.current()!.id, reason.trim()));
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('reject_requisition', { number });
+    if (consent) this.act(this.purchasing.rejectRequisition(id, consent), 'purchasing.requisitions.form.done.rejected');
   }
 
-  reopen(): void {
-    this.act(this.purchasing.reopenRequisition(this.current()!.id));
+  async reopen(): Promise<void> {
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('reopen_requisition', { number });
+    if (consent) this.act(this.purchasing.reopenRequisition(id, consent), 'purchasing.requisitions.form.done.reopened');
   }
 
   cancel(): void {
@@ -383,11 +389,12 @@ export class RequisitionFormPage implements OnInit {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  private act(request: ReturnType<PurchasingService['submitRequisition']>): void {
+  private act(request: Observable<PurchaseRequisition>, doneKey: string): void {
     this.saving.set(true);
     request.subscribe({
       next: (requisition) => {
         this.saving.set(false);
+        this.notifications.showSuccess(doneKey, { number: requisition.number });
         this.load(requisition);
       },
       error: (error: unknown) => this.fail(error),

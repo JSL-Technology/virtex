@@ -3,7 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Sparkles } from 'lucide-angular';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, Consent } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { InvoicesService, MessageTone } from '../../../../core/services/invoices';
 import { NotificationService } from '../../../../core/services/notification';
@@ -24,7 +25,7 @@ export const MAX_NOTE_CHARS = 1000;
 @Component({
   selector: 'app-invoice-email-dialog',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, LucideAngularModule, VxDialogComponent, ...VX_FORM_A11Y],
+  imports: [ConsentDirective, FormsModule, TranslatePipe, LucideAngularModule, VxDialogComponent, ...VX_FORM_A11Y],
   templateUrl: './invoice-email-dialog.component.html',
   styleUrl: './invoice-email-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,7 +42,7 @@ export class InvoiceEmailDialogComponent {
   readonly canCompose = input(false);
   readonly busy = input(false);
 
-  readonly sent = output<{ to?: string; message?: string }>();
+  readonly sent = output<{ to?: string; message?: string; consent: Consent<'email_invoice'> }>();
   readonly dismissed = output<void>();
 
   protected readonly ComposeIcon = Sparkles;
@@ -89,10 +90,10 @@ export class InvoiceEmailDialogComponent {
     });
   }
 
-  send(): void {
+  send(consent: Consent<'email_invoice'>): void {
     if (!this.canSend()) return;
     const to = this.to().trim();
     const message = this.message().trim();
-    this.sent.emit({ to: to || undefined, message: message || undefined });
+    this.sent.emit({ to: to || undefined, message: message || undefined, consent });
   }
 }

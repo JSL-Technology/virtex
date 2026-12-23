@@ -1,9 +1,9 @@
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DialogService } from '../../../core/services/dialog.service';
 import { LucideAngularModule, PlusCircle, Edit, Trash2 } from 'lucide-angular';
 import { PriceList } from '../../../core/models/price-list.model';
 import { PriceListsService } from '../../../core/api/price-lists.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -25,7 +25,7 @@ export class PriceListsPage implements OnInit {
   private readonly translate = inject(TranslateService);
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.priceLists(), { items: (list) => list.items.length, status: (list) => this.translate.instant('masters.price_lists.status_label.' + list.status) });
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly EditIcon = Edit;
   protected readonly TrashIcon = Trash2;
@@ -54,15 +54,10 @@ export class PriceListsPage implements OnInit {
     });
   }
 
-  async deletePriceList(id: string): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_price_list.title',
-      message: 'dialog.delete_price_list.message',
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (confirmed) {
-      this.priceListsService.deletePriceList(id).subscribe({
+  async deletePriceList(list: PriceList): Promise<void> {
+    const consent = await this.consequences.ask('delete_price_list', { name: list.name });
+    if (consent) {
+      this.priceListsService.deletePriceList(list.id, consent).subscribe({
         next: () => {
           this.notificationService.showSuccess('masters.price_lists.price_list_deleted');
           this.loadPriceLists();

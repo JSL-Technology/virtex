@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 
 /** One document waiting for a decision, from any source (`GET /approvals/inbox`). */
@@ -32,11 +33,11 @@ export class ApprovalsInboxService {
     return this.http.get<PendingDecision[]>(this.apiUrl);
   }
 
-  approve(decision: Pick<PendingDecision, 'source' | 'id'>, comment?: string): Observable<unknown> {
+  approve(decision: Pick<PendingDecision, 'source' | 'id'>, consent: Consent<'approve_document'>, comment?: string): Observable<unknown> {
     return this.http.post(`${this.apiUrl}/${decision.source}/${decision.id}/approve`, { comment });
   }
 
-  reject(decision: Pick<PendingDecision, 'source' | 'id'>, reason: string): Observable<unknown> {
-    return this.http.post(`${this.apiUrl}/${decision.source}/${decision.id}/reject`, { reason });
+  reject(decision: Pick<PendingDecision, 'source' | 'id'>, consent: Consent<'reject_document'>): Observable<unknown> {
+    return this.http.post(`${this.apiUrl}/${decision.source}/${decision.id}/reject`, { reason: consent.reason });
   }
 }

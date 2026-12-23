@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LucideAngularModule, Image, Trash2 } from 'lucide-angular';
 import { BrandingService, UiFont } from '../../../core/services/branding';
 import { ThemeService } from '../../../core/services/theme';
-import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { LivePreview } from '../../../shared/components/live-preview/live-preview';
 import { LanguageSelector } from '../../../shared/components/language-selector/language-selector';
@@ -56,7 +56,7 @@ export class BrandingPage implements OnInit {
   private fb = inject(FormBuilder);
   public brandingService = inject(BrandingService);
   public themeService = inject(ThemeService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly shell = inject(SettingsShellService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -168,14 +168,9 @@ export class BrandingPage implements OnInit {
   }
 
   async removeLogo(): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.branding.remove_logo_title',
-      message: 'settings.branding.remove_logo_message',
-      confirmText: 'settings.branding.remove_logo',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.brandingService.removeLogo().subscribe({
+    const consent = await this.consequences.ask('remove_company_logo');
+    if (!consent) return;
+    this.brandingService.removeLogo(consent).subscribe({
       error: (error: unknown) => this.notifications.showHttpError(error, 'settings.branding.logo_failed'),
     });
   }
@@ -209,14 +204,9 @@ export class BrandingPage implements OnInit {
   }
 
   async resetBranding(): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.branding.reset_title',
-      message: 'settings.branding.reset_message',
-      confirmText: 'settings.branding.reset',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
-    this.brandingService.resetCompany().subscribe({
+    const consent = await this.consequences.ask('reset_branding');
+    if (!consent) return;
+    this.brandingService.resetCompany(consent).subscribe({
       next: () => {
         this.syncForm();
         this.notifications.showSuccess('settings.branding.reset_done');

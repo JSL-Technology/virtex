@@ -182,17 +182,7 @@
     "en": "All",
     "pt": "Todas"
   },
-  "sales.quotes.cancel_message": {
-    "es": "La cotización se retira y conserva su número. Puedes indicar el motivo.",
-    "en": "The quote is withdrawn and keeps its number. You can give the reason.",
-    "pt": "A cotação é retirada e mantém seu número. Você pode informar o motivo."
-  },
   "sales.quotes.cancel_quote": {
-    "es": "Cancelar cotización",
-    "en": "Cancel quote",
-    "pt": "Cancelar cotação"
-  },
-  "sales.quotes.cancel_title": {
     "es": "Cancelar cotización",
     "en": "Cancel quote",
     "pt": "Cancelar cotação"
@@ -211,16 +201,6 @@
     "es": "No se pudo crear la factura desde la cotización.",
     "en": "The invoice could not be created from the quote.",
     "pt": "Não foi possível criar a fatura a partir da cotação."
-  },
-  "sales.quotes.convert_message": {
-    "es": "Se creará una factura en borrador con las líneas de la cotización {{number}}. La emites cuando corresponda.",
-    "en": "A draft invoice will be created with the lines of quote {{number}}. You issue it when appropriate.",
-    "pt": "Será criada uma fatura em rascunho com as linhas da cotação {{number}}. Você a emite quando for o caso."
-  },
-  "sales.quotes.convert_title": {
-    "es": "Convertir en factura",
-    "en": "Convert to invoice",
-    "pt": "Converter em fatura"
   },
   "sales.quotes.converted": {
     "es": "La cotización {{number}} ya tiene su factura en borrador.",
@@ -367,30 +347,10 @@
     "en": "Reason: {{reason}}",
     "pt": "Motivo: {{reason}}"
   },
-  "sales.quotes.reason_too_short": {
-    "es": "Escribe un motivo de al menos 3 caracteres.",
-    "en": "Write a reason of at least 3 characters.",
-    "pt": "Escreva um motivo de pelo menos 3 caracteres."
-  },
   "sales.quotes.reject": {
     "es": "Rechazada por el cliente",
     "en": "Rejected by the customer",
     "pt": "Rejeitada pelo cliente"
-  },
-  "sales.quotes.reject_message": {
-    "es": "¿Por qué la rechazó el cliente? Ayuda a ajustar la próxima oferta.",
-    "en": "Why did the customer reject it? It helps shape the next offer.",
-    "pt": "Por que o cliente a rejeitou? Ajuda a ajustar a próxima oferta."
-  },
-  "sales.quotes.reject_placeholder": {
-    "es": "Motivo",
-    "en": "Reason",
-    "pt": "Motivo"
-  },
-  "sales.quotes.reject_title": {
-    "es": "Registrar rechazo",
-    "en": "Record rejection",
-    "pt": "Registrar rejeição"
   },
   "sales.quotes.rejected": {
     "es": "Cotización {{number}} rechazada.",

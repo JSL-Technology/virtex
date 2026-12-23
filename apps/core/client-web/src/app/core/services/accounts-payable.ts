@@ -2,6 +2,7 @@ import { BranchesService } from '../tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError, tap } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import { readBlobError } from '../http/read-blob-error';
 import { environment } from '../../../environments/environment';
@@ -526,8 +527,8 @@ export class AccountsPayableService {
   }
 
   /** Undo a payment: every bill owes again what it settled, and its entry is reversed. */
-  voidPayment(id: string, reason: string, reversalDate?: string): Observable<PaymentBatch> {
-    return this.http.post<PaymentBatch>(`${this.paymentsUrl}/${id}/void`, { reason, reversalDate });
+  voidPayment(id: string, consent: Consent<'void_supplier_payment'>, reversalDate?: string): Observable<PaymentBatch> {
+    return this.http.post<PaymentBatch>(`${this.paymentsUrl}/${id}/void`, { reason: consent.reason, reversalDate });
   }
 
   debitNotes(query: VendorDebitNoteQuery = {}): Observable<Paged<VendorDebitNoteRow>> {
@@ -542,8 +543,8 @@ export class AccountsPayableService {
     return this.http.post<VendorDebitNote>(this.debitNotesUrl, dto);
   }
 
-  voidDebitNote(id: string, reason: string, reversalDate?: string): Observable<VendorDebitNote> {
-    return this.http.post<VendorDebitNote>(`${this.debitNotesUrl}/${id}/void`, { reason, reversalDate });
+  voidDebitNote(id: string, consent: Consent<'void_debit_note'>, reversalDate?: string): Observable<VendorDebitNote> {
+    return this.http.post<VendorDebitNote>(`${this.debitNotesUrl}/${id}/void`, { reason: consent.reason, reversalDate });
   }
 
   /**
@@ -562,16 +563,16 @@ export class AccountsPayableService {
     return this.http.patch<VendorBill>(`${this.apiUrl}/${id}/fiscal-attributes`, { fiscalAttributes });
   }
 
-  voidBill(id: string, reason: string, reversalDate?: string): Observable<VendorBill> {
-    return this.http.post<VendorBill>(`${this.apiUrl}/${id}/void`, { reason, reversalDate });
+  voidBill(id: string, consent: Consent<'void_supplier_bill'>, reversalDate?: string): Observable<VendorBill> {
+    return this.http.post<VendorBill>(`${this.apiUrl}/${id}/void`, { reason: consent.reason, reversalDate });
   }
 
   /** Release a bill the three-way match held, with the reason, and submit it (CMP-01). */
-  releaseMatchHold(id: string, reason: string): Observable<VendorBill> {
-    return this.http.post<VendorBill>(`${this.apiUrl}/${id}/release-match-hold`, { reason });
+  releaseMatchHold(id: string, consent: Consent<'release_match_hold'>): Observable<VendorBill> {
+    return this.http.post<VendorBill>(`${this.apiUrl}/${id}/release-match-hold`, { reason: consent.reason });
   }
 
-  submitForApproval(id: string): Observable<VendorBill> {
+  submitForApproval(id: string, consent: Consent<'submit_supplier_bill'>): Observable<VendorBill> {
     return this.http.post<VendorBill>(`${this.apiUrl}/${id}/submit-for-approval`, {});
   }
 }

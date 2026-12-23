@@ -16,6 +16,7 @@ import {
 import { CountryService } from '../../../../core/services/country.service';
 import { InvoicingContext } from '../../../../core/services/invoices';
 import { StepUpService } from '../../../../core/services/step-up.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
@@ -63,6 +64,7 @@ const SUBMISSION_STATUSES = new Set([
 export class AuthorityConductCardComponent implements OnInit {
   private readonly api = inject(FiscalSettingsService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -162,16 +164,11 @@ export class AuthorityConductCardComponent implements OnInit {
   }
 
   async resume(): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.fiscal.authority.resume_title',
-      message: 'settings.fiscal.authority.resume_message',
-      confirmText: 'settings.fiscal.authority.resume',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('resume_fiscal_sending');
+    if (!consent) return;
     this.busy.set(true);
     this.api
-      .resumeAuthority()
+      .resumeAuthority(consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ requeued }) => {
@@ -246,18 +243,9 @@ export class AuthorityConductCardComponent implements OnInit {
    */
   async authorizeRetransmission(row: SubmissionForReview): Promise<void> {
     if (row.status !== 'UNKNOWN' || this.busy()) return;
-    const reason = await this.dialog.prompt({
-      title: 'invoices.detail.reconcile.authorize_title',
-      message: 'invoices.detail.reconcile.authorize_message',
-      messageParams: { authority: this.fiscalAuthority() },
-      placeholder: 'invoices.detail.reconcile.reason_placeholder',
-      minLength: 10,
-      tooShort: 'invoices.detail.reconcile.reason_too_short',
-      confirmText: 'invoices.detail.reconcile.authorize',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.reconcile(authorization('authorize_retransmission', { document: row.fiscalNumber }), () => this.api.authorizeRetransmission(row.id, reason));
+    const consent = await this.consequences.ask('authorize_retransmission', { authority: this.fiscalAuthority() });
+    if (!consent) return;
+    this.reconcile(authorization('authorize_retransmission', { document: row.fiscalNumber }), () => this.api.authorizeRetransmission(row.id, consent));
   }
 
   /** The handle the authority's portal shows for the document, recorded by hand and confirmed with the authority. */
@@ -272,18 +260,10 @@ export class AuthorityConductCardComponent implements OnInit {
       confirmText: 'common.continue',
     });
     if (!trackingId) return;
-    const reason = await this.dialog.prompt({
-      title: 'invoices.detail.reconcile.handle_title',
-      message: 'invoices.detail.reconcile.handle_reason_message',
-      messageParams: { trackingId: trackingId.trim() },
-      placeholder: 'invoices.detail.reconcile.reason_placeholder',
-      minLength: 10,
-      tooShort: 'invoices.detail.reconcile.reason_too_short',
-      confirmText: 'invoices.detail.reconcile.record_handle',
-    });
-    if (!reason) return;
+    const consent = await this.consequences.ask('record_authority_handle', { tracking: trackingId.trim() });
+    if (!consent) return;
     this.reconcile(authorization('record_authority_handle', { document: row.fiscalNumber, tracking: trackingId }), () =>
-      this.api.recordAuthorityHandle(row.id, trackingId.trim(), reason),
+      this.api.recordAuthorityHandle(row.id, trackingId.trim(), consent),
     );
   }
 

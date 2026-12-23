@@ -1,3 +1,4 @@
+import { answering } from '../../../testing/consequences';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -20,7 +21,7 @@ import { ModuleInboxService } from '../../core/inbox/module-inbox.service';
 describe('ApprovalsPage', () => {
   let http: HttpTestingController;
   const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), httpErrorMessage: jest.fn(() => 'x') };
-  const dialog = { prompt: jest.fn() };
+  const dialog = answering();
   const moduleInboxState = signal<ModuleInbox[]>([]);
   const moduleInbox = { modules: moduleInboxState.asReadonly(), refresh: jest.fn(async () => undefined) };
 
@@ -94,11 +95,18 @@ describe('ApprovalsPage', () => {
     expect(item.detail).toContain('OC-0007');
   });
 
-  it('decides through the source that owns the document', () => {
+  it('decides through the source that owns the document, once it has said what is approved and for how much', async () => {
     const fixture = create();
     http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([order]);
 
-    fixture.componentInstance.approve('purchase_order:po-1');
+    dialog.confirm.mockResolvedValueOnce(false);
+    await fixture.componentInstance.approve('purchase_order:po-1');
+    http.expectNone((r) => r.url.includes('/approve'));
+
+    await fixture.componentInstance.approve('purchase_order:po-1');
+    const asked = dialog.confirm.mock.lastCall[0];
+    expect(asked.messageParams.document).toContain('Orden de compra OC-0007');
+    expect(asked.messageParams.total).toMatch(/\d/);
     const req = http.expectOne((r) => r.url.endsWith('/approvals/inbox/purchase_order/po-1/approve'));
     expect(req.request.method).toBe('POST');
     req.flush({});
@@ -133,11 +141,11 @@ describe('ApprovalsPage', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.decide--approve')).toBeNull();
   });
 
-  it('reports the server reason when a decision is refused', () => {
+  it('reports the server reason when a decision is refused', async () => {
     const fixture = create();
     http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([order]);
 
-    fixture.componentInstance.approve('purchase_order:po-1');
+    await fixture.componentInstance.approve('purchase_order:po-1');
     http
       .expectOne((r) => r.url.endsWith('/approve'))
       .flush(apiErrorBody(403, 'approvals.not_allowed_to_decide'), { status: 403, statusText: 'Forbidden' });

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export interface UnitOfMeasure {
@@ -85,7 +86,7 @@ export class UnitsOfMeasureService {
   }
 
   /** Refused by the server while any product is counted in it. */
-  removeForCompany(id: string): Observable<void> {
+  removeForCompany(id: string, consent: Consent<'delete_unit'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/company/${id}`);
   }
 }

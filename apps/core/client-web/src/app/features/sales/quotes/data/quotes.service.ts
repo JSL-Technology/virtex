@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../../environments/environment';
 import { InvoicePreview } from '../../../../core/services/invoices';
 
@@ -118,27 +119,27 @@ export class QuotesService {
     return this.http.patch<Quote>(`${this.url}/${id}`, input);
   }
 
-  markSent(id: string): Observable<Quote> {
+  markSent(id: string, consent: Consent<'send_quote'>): Observable<Quote> {
     return this.http.post<Quote>(`${this.url}/${id}/send`, {});
   }
 
-  accept(id: string): Observable<Quote> {
+  accept(id: string, consent: Consent<'accept_quote'>): Observable<Quote> {
     return this.http.post<Quote>(`${this.url}/${id}/accept`, {});
   }
 
-  reject(id: string, reason: string): Observable<Quote> {
-    return this.http.post<Quote>(`${this.url}/${id}/reject`, { reason });
+  reject(id: string, consent: Consent<'reject_quote'>): Observable<Quote> {
+    return this.http.post<Quote>(`${this.url}/${id}/reject`, { reason: consent.reason });
   }
 
-  cancel(id: string, reason?: string): Observable<Quote> {
-    return this.http.post<Quote>(`${this.url}/${id}/cancel`, reason ? { reason } : {});
+  cancel(id: string, consent: Consent<'cancel_quote'>): Observable<Quote> {
+    return this.http.post<Quote>(`${this.url}/${id}/cancel`, consent.reason ? { reason: consent.reason } : {});
   }
 
   duplicate(id: string): Observable<Quote> {
     return this.http.post<Quote>(`${this.url}/${id}/duplicate`, {});
   }
 
-  convertToInvoice(id: string): Observable<{ id: string; invoiceNumber?: string }> {
+  convertToInvoice(id: string, consent: Consent<'convert_quote'>): Observable<{ id: string; invoiceNumber?: string }> {
     return this.http.post<{ id: string; invoiceNumber?: string }>(`${this.url}/${id}/convert-to-invoice`, {});
   }
 }

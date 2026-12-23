@@ -19,6 +19,7 @@ import { ContextMenuService } from '../../../shared/components/context-menu';
 import { StepUpActionId } from '../../../core/services/step-up-actions';
 import { StepUpService } from '../../../core/services/step-up.service';
 import { DialogService } from '../../../core/services/dialog.service';
+import { agreedTo } from '../../../../testing/consequences';
 
 const mockUsers: any[] = [
   { id: '1', firstName: 'John', lastName: 'Doe', email: 'john@doe.com', status: UserStatus.ACTIVE, roles: [{id: '1', name: 'Admin'}], organizationId: '1', isOnline: true, createdAt: new Date() },
@@ -212,7 +213,7 @@ describe('UserManagementPage', () => {
     expect(mockDialogService.confirm).toHaveBeenLastCalledWith(
       expect.objectContaining({ variant: 'danger', messageParams: { name: 'John Doe' } }),
     );
-    expect(mockUsersService.deleteUser).toHaveBeenCalledWith(mockUsers[0].id);
+    expect(mockUsersService.deleteUser).toHaveBeenCalledWith(mockUsers[0].id, agreedTo('delete_user'));
     expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('settings.user_management.user_deleted_successfully');
     expect(mockUsersService.getUsers).toHaveBeenCalledTimes(2);
   });

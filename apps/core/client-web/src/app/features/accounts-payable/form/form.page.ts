@@ -50,6 +50,7 @@ import { Account } from '../../../core/models/account.model';
 import { AiService } from '../../ai/data/ai.service';
 import { composeKey } from '@virtex/shared/types';
 import { AuthService } from '../../../core/services/auth';
+import { InboundMailArchive } from '../../inbound-mail/inbound-mail-archive.service';
 import { InboundMailService } from '../../inbound-mail/inbound-mail.service';
 import { FileViewer } from '../../../core/files/file-viewer.service';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
@@ -173,6 +174,7 @@ export class VendorBillFormPage implements OnInit {
   private readonly purchasing = inject(PurchasingService);
   private readonly ai = inject(AiService);
   private readonly inboundMail = inject(InboundMailService);
+  private readonly mailArchive = inject(InboundMailArchive);
   /** The mail message this bill was opened from, and whether it is the message's only bill. */
   readonly mailSource = signal<{ messageId: string; single: boolean } | null>(null);
   private readonly auth = inject(AuthService);
@@ -951,7 +953,7 @@ export class VendorBillFormPage implements OnInit {
         this.isLoading.set(false);
         // The bill was the message's only one: the message is done and leaves the mail inbox.
         const source = this.mailSource();
-        if (source?.single && !this.isEditMode()) this.inboundMail.dismiss('BILLS', source.messageId).subscribe({ error: () => undefined });
+        if (source?.single && !this.isEditMode()) void this.mailArchive.archive('BILLS', source.messageId);
         //  Esta ventana ya cumplió: el registro existe y la página se va a la lista. Si se dejara
         //  abierta seguiría anunciándose como «el formulario nuevo», y el siguiente clic en «Nuevo»
         //  la enfocaría con el documento ya guardado dentro. Ver `TabContext.close`.

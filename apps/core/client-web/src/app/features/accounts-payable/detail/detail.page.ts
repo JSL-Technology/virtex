@@ -21,6 +21,7 @@ import {
 } from '../../../core/services/accounts-payable';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { DocumentShellComponent, DocumentTone } from '../../../shared/components/gestures';
@@ -72,6 +73,7 @@ export class VendorBillDetailPage implements OnInit {
   protected readonly BackIcon = ChevronLeft;
 
   private readonly auth = inject(AuthService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   /** What this company's market asks about a purchase (QA C-06): declared by the market, not here. */
   private readonly countryPack = inject(CountryPackService);
@@ -247,17 +249,15 @@ export class VendorBillDetailPage implements OnInit {
   }
 
   async submitForApproval(): Promise<void> {
-    const id = this.bill()?.id;
-    if (!id) return;
+    const bill = this.bill();
+    if (!bill) return;
+    const { id } = bill;
 
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.submit_bill.title',
-      message: 'dialog.submit_bill.message',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('submit_supplier_bill', { number: this.numberOf(bill) });
+    if (!consent) return;
 
     this.isLoading.set(true);
-    this.accountsPayable.submitForApproval(id).subscribe({
+    this.accountsPayable.submitForApproval(id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('accounts_payable.detail.bill_submitted_approval');
         this.load();
@@ -271,19 +271,18 @@ export class VendorBillDetailPage implements OnInit {
     });
   }
 
+  /** The number people know it by: the supplier's fiscal one, or else the invoice's own. */
+  private numberOf(bill: VendorBill): string {
+    return bill.supplierFiscalNumber || bill.supplierInvoiceNumber || (bill.vendor?.name ?? '');
+  }
+
   async releaseMatchHold(): Promise<void> {
     const id = this.bill()?.id;
     if (!id) return;
-    const reason = await this.dialog.prompt({
-      title: 'accounts_payable.detail.release_hold_title',
-      message: 'accounts_payable.detail.release_hold_message',
-      placeholder: 'accounts_payable.detail.release_hold_placeholder',
-      minLength: 5,
-      tooShort: 'accounts_payable.detail.release_hold_too_short',
-    });
-    if (!reason) return;
+    const consent = await this.consequences.ask('release_match_hold');
+    if (!consent) return;
     this.isLoading.set(true);
-    this.accountsPayable.releaseMatchHold(id, reason.trim()).subscribe({
+    this.accountsPayable.releaseMatchHold(id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('accounts_payable.detail.hold_released');
         this.load();
@@ -343,21 +342,15 @@ export class VendorBillDetailPage implements OnInit {
   }
 
   async voidBill(): Promise<void> {
-    const id = this.bill()?.id;
-    if (!id) return;
+    const bill = this.bill();
+    if (!bill) return;
+    const { id } = bill;
 
-    const reason = await this.dialog.prompt({
-      title: 'dialog.void_bill.title',
-      message: 'dialog.void_bill.message',
-      placeholder: 'dialog.void_bill.reason_voiding',
-      minLength: 10,
-      tooShort: 'dialog.void_bill.too_short',
-      variant: 'danger',
-    });
-    if (!reason) return;
+    const consent = await this.consequences.ask('void_supplier_bill', { number: this.numberOf(bill) });
+    if (!consent) return;
 
     this.isLoading.set(true);
-    this.accountsPayable.voidBill(id, reason).subscribe({
+    this.accountsPayable.voidBill(id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('accounts_payable.detail.invoice_voided');
         this.load();

@@ -11,6 +11,7 @@ import {
 } from '../../../../core/services/sso-admin.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
 
@@ -32,6 +33,7 @@ export class SsoSettingsPage implements OnInit {
   /** Sortable by its headers (QA B-01). */
   readonly domainsTable = sortable(() => this.domains());
   /** Turns the API's error contract (`code`, `messageKey`, `params`) into the reader's sentence. */
+  private readonly consequences = inject(ConsequencesService);
   private readonly errorText = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly api = inject(SsoAdminService);
@@ -108,9 +110,11 @@ export class SsoSettingsPage implements OnInit {
     });
   }
 
-  deleteDomain(d: SsoDomain): void {
+  async deleteDomain(d: SsoDomain): Promise<void> {
+    const consent = await this.consequences.ask('delete_sso_domain', { domain: d.domain });
+    if (!consent) return;
     this.clearMessages();
-    this.api.deleteDomain(d).subscribe({
+    this.api.deleteDomain(d, consent).subscribe({
       next: () => this.refresh(),
       error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'settings.sso.domain_delete_failed')),
     });
@@ -201,9 +205,11 @@ export class SsoSettingsPage implements OnInit {
     });
   }
 
-  deleteProvider(p: SsoIdentityProvider): void {
+  async deleteProvider(p: SsoIdentityProvider): Promise<void> {
+    const consent = await this.consequences.ask('delete_identity_provider', { name: p.name });
+    if (!consent) return;
     this.clearMessages();
-    this.api.deleteProvider(p).subscribe({
+    this.api.deleteProvider(p, consent).subscribe({
       next: () => this.refresh(),
       error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'settings.sso.provider_delete_failed')),
     });

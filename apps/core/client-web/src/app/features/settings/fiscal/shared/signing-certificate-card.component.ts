@@ -6,6 +6,7 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { EinvoicingService, FiscalCertificateView } from '../../../../core/services/einvoicing';
 import { InvoicingContext } from '../../../../core/services/invoices';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { VxFileInputComponent } from '../../../../shared/components/file-input/file-input.component';
@@ -40,6 +41,7 @@ import { VX_SORT, sortable } from '../../../../shared/components/sort';
 export class SigningCertificateCardComponent {
   private readonly fb = inject(FormBuilder);
   private readonly einvoicing = inject(EinvoicingService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
 
   readonly context = input<InvoicingContext | null>(null);
@@ -128,14 +130,16 @@ export class SigningCertificateCardComponent {
     });
   }
 
-  deactivate(id: string): void {
-    this.einvoicing.deactivateCertificate(id).subscribe({
+  async deactivate(certificate: FiscalCertificateView): Promise<void> {
+    const consent = await this.consequences.ask('deactivate_certificate', { name: certificate.alias });
+    if (!consent) return;
+    this.einvoicing.deactivateCertificate(certificate, consent).subscribe({
       next: () => {
         this.notifications.showInfo('settings.fiscal.certificate_deactivated');
         this.load();
         this.changed.emit();
       },
-      error: () => this.notifications.showError('settings.fiscal.certificate_could_not_deactivated'),
+      error: (error: unknown) => this.notifications.showHttpError(error, 'settings.fiscal.certificate_could_not_deactivated'),
     });
   }
 }

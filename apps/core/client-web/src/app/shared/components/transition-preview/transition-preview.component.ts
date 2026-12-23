@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import { LucideAngularModule, Check, X, AlertTriangle } from 'lucide-angular';
+import { Consent, WindowedId } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { TransitionPreview, LedgerEffect, StockEffect, SequenceEffect } from './transition-preview.model';
 
@@ -24,17 +26,19 @@ import { TransitionPreview, LedgerEffect, StockEffect, SequenceEffect } from './
 @Component({
   selector: 'app-transition-preview',
   standalone: true,
-  imports: [CommonModule, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES],
+  imports: [CommonModule, ConsentDirective, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './transition-preview.component.html',
   styleUrls: ['./transition-preview.component.scss'],
 })
-export class TransitionPreviewComponent {
+export class TransitionPreviewComponent<A extends WindowedId> {
+  /** What confirming agrees to: the button gives the proof the request asks for. */
+  readonly action = input.required<A>();
   readonly preview = input.required<TransitionPreview>();
   readonly busy = input(false);
   readonly confirmLabelKey = input('common.confirm');
 
-  readonly confirmed = output<void>();
+  readonly confirmed = output<Consent<A>>();
   readonly cancelled = output<void>();
 
   protected readonly PassIcon = Check;

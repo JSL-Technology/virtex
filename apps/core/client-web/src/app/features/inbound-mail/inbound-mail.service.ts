@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 import { readBlobError } from '../../core/http/read-blob-error';
 
@@ -66,8 +67,13 @@ export class InboundMailService {
     return this.http.get<{ configured: boolean; mailboxes: InboundMailbox[] }>(`${this.url}/mailboxes`);
   }
 
-  /** Create the address, or replace it: the old one stops working at once. */
-  rotate(purpose: InboundMailPurpose): Observable<InboundMailbox> {
+  /** Create the address, or the one it already has: two windows asking at once get the same. */
+  create(purpose: InboundMailPurpose): Observable<InboundMailbox> {
+    return this.http.post<InboundMailbox>(`${this.url}/mailboxes/${purpose.toLowerCase()}`, {});
+  }
+
+  /** Replace the address: the old one stops working at once. */
+  rotate(purpose: InboundMailPurpose, consent: Consent<'rotate_mailbox'>): Observable<InboundMailbox> {
     return this.http.post<InboundMailbox>(`${this.url}/mailboxes/${purpose.toLowerCase()}/rotate`, {});
   }
 
@@ -84,8 +90,13 @@ export class InboundMailService {
     return this.http.post<{ id: string; status: InboundMessageStatus }>(`${this.url}/${purpose.toLowerCase()}/messages/${id}/retry`, {});
   }
 
-  dismiss(purpose: InboundMailPurpose, id: string): Observable<{ id: string; status: InboundMessageStatus }> {
+  dismiss(purpose: InboundMailPurpose, id: string, consent: Consent<'dismiss_inbound_message'>): Observable<{ id: string; status: InboundMessageStatus }> {
     return this.http.post<{ id: string; status: InboundMessageStatus }>(`${this.url}/${purpose.toLowerCase()}/messages/${id}/dismiss`, {});
+  }
+
+  /** Back in the inbox, as it was. */
+  restore(purpose: InboundMailPurpose, id: string): Observable<{ id: string; status: InboundMessageStatus }> {
+    return this.http.post<{ id: string; status: InboundMessageStatus }>(`${this.url}/${purpose.toLowerCase()}/messages/${id}/restore`, {});
   }
 
   attachment(purpose: InboundMailPurpose, id: string, attachmentId: string): Observable<Blob> {

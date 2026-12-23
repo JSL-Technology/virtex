@@ -38,6 +38,7 @@ import {
   Trash2,
 } from 'lucide-angular';
 import { AuthService } from '../../../core/services/auth';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { UsersService } from '../../../core/api/users.service';
 import { StepUpService } from '../../../core/services/step-up.service';
@@ -123,6 +124,7 @@ export class MyProfilePage implements OnInit {
    */
   protected readonly languages = inject(LanguageService).availableLanguages;
   private usersService = inject(UsersService);
+  private readonly consequences = inject(ConsequencesService);
   private notificationService = inject(NotificationService);
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
@@ -290,11 +292,13 @@ export class MyProfilePage implements OnInit {
   }
 
   /** Removes the profile photo, returning the account to the default avatar. */
-  removeAvatar(): void {
+  async removeAvatar(): Promise<void> {
     if (this.removingAvatar()) return;
+    const consent = await this.consequences.ask('remove_avatar');
+    if (!consent) return;
     this.removingAvatar.set(true);
     this.usersService
-      .removeAvatar()
+      .removeAvatar(consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

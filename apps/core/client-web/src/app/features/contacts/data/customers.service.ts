@@ -3,6 +3,7 @@ import { RecordDependents } from '../../../core/services/safe-delete.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { Customer } from '../../../core/models/customer.model';
 
@@ -52,7 +53,7 @@ export class CustomersService {
     return this.http.get<RecordDependents>(`${this.apiUrl}/${id}/dependents`);
   }
 
-  deleteCustomer(id: string): Observable<void> {
+  deleteCustomer(id: string, consent: Consent<'delete_customer'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

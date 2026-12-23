@@ -1,11 +1,14 @@
+import { DialogService } from '../../../core/services/dialog.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../../core/services/auth';
 import { NotificationService } from '../../../core/services/notification';
 import { McpAgentsPanelComponent } from './mcp-agents-panel.component';
 import { McpService } from './mcp.service';
+import { agreedTo, answering } from '../../../../testing/consequences';
 
 describe('McpAgentsPanelComponent', () => {
+  const dialog = answering();
   let fixture: ComponentFixture<McpAgentsPanelComponent>;
   let api: Record<string, jest.Mock | string>;
   let notifications: { showHttpError: jest.Mock };
@@ -22,6 +25,7 @@ describe('McpAgentsPanelComponent', () => {
       providers: [
         { provide: McpService, useValue: api },
         { provide: NotificationService, useValue: notifications },
+        { provide: DialogService, useValue: dialog },
         { provide: AuthService, useValue: { hasPermissions: () => allowed, hasFeature: () => true } },
       ],
     }).compileComponents();
@@ -43,11 +47,15 @@ describe('McpAgentsPanelComponent', () => {
     await create();
     const grant = fixture.componentInstance.grants()[0];
     (api['revoke'] as jest.Mock).mockReturnValueOnce(throwError(() => ({ status: 500 })));
-    fixture.componentInstance.revoke(grant);
+    dialog.confirm.mockResolvedValueOnce(false);
+    await fixture.componentInstance.revoke(grant);
+    expect(api['revoke']).not.toHaveBeenCalled();
+
+    await fixture.componentInstance.revoke(grant);
     expect(fixture.componentInstance.grants()).toHaveLength(1);
     expect(notifications.showHttpError).toHaveBeenCalled();
-    fixture.componentInstance.revoke(grant);
-    expect(api['revoke']).toHaveBeenLastCalledWith('g1');
+    await fixture.componentInstance.revoke(grant);
+    expect(api['revoke']).toHaveBeenLastCalledWith('g1', agreedTo('disconnect_ai_agent'));
     expect(fixture.componentInstance.grants()).toHaveLength(0);
   });
 

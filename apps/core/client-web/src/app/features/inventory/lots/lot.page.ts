@@ -6,6 +6,7 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { DocumentShellComponent } from '../../../shared/components/gestures';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
@@ -35,6 +36,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 })
 export class StockLotPage implements OnInit {
   private readonly stock = inject(StockService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
@@ -81,18 +83,18 @@ export class StockLotPage implements OnInit {
   }
 
   async hold(): Promise<void> {
-    const reason = await this.askReason('inventory.lots.hold_title', 'inventory.lots.hold_message');
-    if (reason) this.run(this.stock.quarantineLot(this.id(), reason), 'inventory.lots.held', 'inventory.lots.hold_failed');
+    const consent = await this.consequences.ask('quarantine_lot', this.named());
+    if (consent) this.run(this.stock.quarantineLot(this.id(), consent), 'inventory.lots.held', 'inventory.lots.hold_failed');
   }
 
   async release(): Promise<void> {
-    const reason = await this.askReason('inventory.lots.release_title', 'inventory.lots.release_message');
-    if (reason) this.run(this.stock.releaseLot(this.id(), reason), 'inventory.lots.released', 'inventory.lots.release_failed');
+    const consent = await this.consequences.ask('release_lot', this.named());
+    if (consent) this.run(this.stock.releaseLot(this.id(), consent), 'inventory.lots.released', 'inventory.lots.release_failed');
   }
 
   async recall(): Promise<void> {
-    const reason = await this.askReason('inventory.lots.recall_title', 'inventory.lots.recall_message', 'danger');
-    if (reason) this.run(this.stock.recallLot(this.id(), reason), 'inventory.lots.recalled', 'inventory.lots.recall_failed');
+    const consent = await this.consequences.ask('recall_lot', this.named());
+    if (consent) this.run(this.stock.recallLot(this.id(), consent), 'inventory.lots.recalled', 'inventory.lots.recall_failed');
   }
 
   /** Correct the expiry printed on the goods when it was typed wrong: with a reason, kept in the history. */
@@ -113,7 +115,15 @@ export class StockLotPage implements OnInit {
       this.notifications.showError('inventory.lots.date_invalid');
       return;
     }
-    const reason = await this.askReason('inventory.lots.correct_title', 'inventory.lots.correct_reason_message');
+    const reason = await this.dialog.prompt({
+      title: 'inventory.lots.correct_title',
+      message: 'inventory.lots.correct_reason_message',
+      messageParams: this.named(),
+      placeholder: 'inventory.lots.reason',
+      minLength: 3,
+      tooShort: 'dialog.prompt.reason_too_short',
+      tooShortParams: { count: 3 },
+    });
     if (!reason) return;
     this.run(this.stock.correctLot(this.id(), { reason, expiryDate }), 'inventory.lots.corrected', 'inventory.lots.correct_failed');
   }
@@ -144,17 +154,10 @@ export class StockLotPage implements OnInit {
     this.tab?.setTitle(trace.lot.code);
   }
 
-  private askReason(title: string, message: string, variant?: 'danger'): Promise<string | null> {
+  /** What the questions name: this lot, of this product. */
+  private named(): { code: string; product: string } {
     const lot = this.lot();
-    return this.dialog.prompt({
-      title,
-      message,
-      messageParams: { code: lot?.code ?? '', product: lot?.productName ?? '' },
-      placeholder: 'inventory.lots.reason',
-      minLength: 3,
-      tooShort: 'inventory.lots.reason_too_short',
-      ...(variant ? { variant } : {}),
-    });
+    return { code: lot?.code ?? '', product: lot?.productName ?? '' };
   }
 
   private run(request: ReturnType<StockService['lot']>, done: string, failed: string): void {

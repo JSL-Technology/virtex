@@ -19,6 +19,7 @@ import {
   MarketCoverage,
   WithholdingRegime,
 } from '../../../../core/api/fiscal-settings.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
@@ -55,6 +56,7 @@ export class WithholdingRegimesPage implements OnInit {
 
   private readonly api = inject(FiscalSettingsService);
   private readonly fb = inject(FormBuilder);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -174,13 +176,15 @@ export class WithholdingRegimesPage implements OnInit {
       });
   }
 
-  remove(row: WithholdingRegime): void {
+  async remove(row: WithholdingRegime): Promise<void> {
+    const consent = await this.consequences.ask('delete_withholding_regime', { name: row.label });
+    if (!consent) return;
     this.api
-      .deleteWithholdingRegime(row.id)
+      .deleteWithholdingRegime(row.id, consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.load(),
-        error: () => this.notifications.showError('settings.pages.withholding.delete_failed'),
+        error: (error: unknown) => this.notifications.showHttpError(error, 'settings.pages.withholding.delete_failed'),
       });
   }
 

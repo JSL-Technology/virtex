@@ -184,16 +184,6 @@
     "en": "The branch could not be deleted.",
     "pt": "Não foi possível excluir a filial."
   },
-  "branches.settings.delete_message": {
-    "es": "¿Eliminar «{{name}}»? Solo es posible si nunca emitió nada; si lo hizo, desactívala.",
-    "en": "Delete «{{name}}»? Only possible if it never issued anything; if it did, deactivate it.",
-    "pt": "Excluir «{{name}}»? Só é possível se nunca emitiu nada; se emitiu, desative-a."
-  },
-  "branches.settings.delete_title": {
-    "es": "Eliminar sucursal",
-    "en": "Delete branch",
-    "pt": "Excluir filial"
-  },
   "branches.settings.deleted": {
     "es": "Sucursal eliminada.",
     "en": "Branch deleted.",

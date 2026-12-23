@@ -1,3 +1,5 @@
+import { consentGiven } from '@virtex/shared/ui-consent';
+import { agreedTo } from '../../../../testing/consequences';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -79,6 +81,7 @@ describe('NewInvoicePage, editing a draft', () => {
       preview: jest.fn(() => of({ subtotal: 0, discountTotal: 0, taxedTotal: 0, exemptTotal: 0, goodsTotal: 0, servicesTotal: 0, tax: 0, excise: 0, serviceCharge: 0, taxWithheld: 0, incomeTaxWithheld: 0, total: 0, netReceivable: 0, lines: [] })),
       createInvoice: jest.fn(),
       updateDraft: jest.fn(() => of({ ...draft })),
+      previewIssue: jest.fn(() => of({ canExecute: true, preconditions: [], effects: [] })),
       issue: jest.fn(() => of({ ...draft, status: 'Pending', fiscalNumber: 'E310000000009' })),
     };
     notifications = { showError: jest.fn(), showSuccess: jest.fn(), showInfo: jest.fn(), showHttpError: jest.fn() };
@@ -161,12 +164,14 @@ describe('NewInvoicePage, editing a draft', () => {
     expect(navigate).toHaveBeenCalledWith(['/invoices', 'inv-9']);
   });
 
-  it('issues as a second request once the edit is saved', async () => {
+  it('issues as a second request, agreed to, once the edit is saved', async () => {
     await build();
     contextAnswer.next(context);
     component.issue();
     expect(invoices['updateDraft']).toHaveBeenCalled();
-    expect(invoices['issue']).toHaveBeenCalledWith('inv-9', undefined);
+    expect(invoices['issue']).not.toHaveBeenCalled();
+    component.issueSaved(consentGiven('issue_invoice'));
+    expect(invoices['issue']).toHaveBeenCalledWith('inv-9', agreedTo('issue_invoice'), undefined);
   });
 
   it('keeps the saved edit and says so when the issue is refused', async () => {
@@ -174,6 +179,7 @@ describe('NewInvoicePage, editing a draft', () => {
     contextAnswer.next(context);
     invoices['issue'].mockReturnValue(throwError(() => new Error('range exhausted')));
     component.issue();
+    component.issueSaved(consentGiven('issue_invoice'));
     expect(notifications['showHttpError']).toHaveBeenCalledWith(expect.any(Error), 'invoices.new.draft_saved_not_issued');
     expect(component.isSaving()).toBe(false);
     expect(navigate).not.toHaveBeenCalledWith(['/invoices', 'inv-9']);

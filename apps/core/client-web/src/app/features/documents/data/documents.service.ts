@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { readBlobError } from '../../../core/http/read-blob-error';
 
@@ -96,7 +97,7 @@ export class DocumentsService {
     return this.http.patch<DocumentNode>(`${this.apiUrl}/${id}`, body);
   }
 
-  remove(id: string): Observable<void> {
+  remove(id: string, consent: Consent<'delete_file'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 

@@ -189,16 +189,6 @@
     "en": "Could not delete the rate.",
     "pt": "Não foi possível excluir a taxa."
   },
-  "currencies.rates.delete_message": {
-    "es": "Se eliminará la tasa {{pair}} del {{date}}. Los documentos ya registrados conservan la tasa con que se convirtieron.",
-    "en": "The {{pair}} rate for {{date}} will be deleted. Documents already recorded keep the rate they converted at.",
-    "pt": "A taxa {{pair}} de {{date}} será excluída. Os documentos já registrados mantêm a taxa com que foram convertidos."
-  },
-  "currencies.rates.delete_title": {
-    "es": "Eliminar tasa",
-    "en": "Delete rate",
-    "pt": "Excluir taxa"
-  },
   "currencies.rates.deleted": {
     "es": "Tasa eliminada.",
     "en": "Rate deleted.",

@@ -1,3 +1,4 @@
+import { consentGiven } from '@virtex/shared/ui-consent';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import {
@@ -427,7 +428,7 @@ describe('TillStore', () => {
       standardTaxRate: 0.18,
       taxRequiresConfiguration: false,
     });
-    till.closeShift(750, 'Billete roto').subscribe({ error: () => void 0 });
+    till.closeShift(750, consentGiven('close_till_shift'), 'Billete roto').subscribe({ error: () => void 0 });
     http.expectOne(`${POS}/shifts/s1/close`).flush(
       { messageKey: 'pos.variance_needs_supervisor', params: { variance: -250, threshold: 100 } },
       { status: 403, statusText: 'Forbidden' },
@@ -762,7 +763,7 @@ describe('TillStore', () => {
   describe('opening the drawer with no sale (V6)', () => {
     it('records the opening on the shift first, and says when no drawer is wired to pulse', () => {
       let opened: boolean | undefined;
-      till.openDrawerWithoutSale('QA-cambio para el cliente').subscribe((result) => (opened = result));
+      till.openDrawerWithoutSale('QA-cambio para el cliente', consentGiven('open_till_drawer')).subscribe((result) => (opened = result));
       const request = http.expectOne(`${POS}/shifts/s1/drawer-openings`);
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toEqual({ reason: 'QA-cambio para el cliente' });
@@ -774,7 +775,7 @@ describe('TillStore', () => {
     });
 
     it('does not open the drawer when the server refuses to record it', () => {
-      till.openDrawerWithoutSale('QA-sin permiso').subscribe({ error: () => undefined });
+      till.openDrawerWithoutSale('QA-sin permiso', consentGiven('open_till_drawer')).subscribe({ error: () => undefined });
       http.expectOne(`${POS}/shifts/s1/drawer-openings`).flush({ message: 'pos.forbidden' }, { status: 403, statusText: 'Forbidden' });
       expect(toast['error']).toHaveBeenCalled();
       expect(toast['warning']).not.toHaveBeenCalled();

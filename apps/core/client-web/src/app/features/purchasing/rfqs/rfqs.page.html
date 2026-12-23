@@ -225,7 +225,7 @@
                   </td>
                   <td>
                     @if (rfq.status === 'SENT' && q.eligible) {
-                      <button type="button" class="link-button" *appHasPermission="'procurement:approve'" [disabled]="busy()" (click)="award(q.quoteId, q.cheapest)">
+                      <button type="button" class="link-button" *appHasPermission="'procurement:approve'" [disabled]="busy()" (click)="award(q, cmp.currencyCode)">
                         {{ 'purchasing.rfqs.award' | translate }}
                       </button>
                     }

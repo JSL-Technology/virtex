@@ -1,12 +1,15 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   inject,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { LucideAngularModule, Printer } from 'lucide-angular';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import { DocumentsService } from '../../../core/documents.service';
@@ -17,7 +20,7 @@ import { TillStore } from '../../../state/till.store';
 import { DevicesService } from '../../../devices/devices.service';
 import { DialogComponent } from './dialog.component';
 import { CashCount, CashCountComponent } from './cash-count.component';
-import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
+import { CashCountLine, Consent, cashDenominationsOf } from '@virtex/shared/types';
 
 /**
  * The shift: its X report while open, the cash-up, and the Z report once closed.
@@ -29,6 +32,7 @@ import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
   selector: 'pos-shift-dialog',
   standalone: true,
   imports: [
+    ConsentDirective,
     LucideAngularModule,
     TranslateModule,
     DialogComponent,
@@ -207,7 +211,7 @@ import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
                   (input)="drawerReason.set($any($event.target).value)" data-testid="pos-drawer-reason" />
               </label>
               <button type="button" class="btn" [disabled]="drawerReason().trim().length < 3 || openingDrawer()"
-                (click)="openDrawer()" data-testid="pos-drawer-open">
+                vxConsent="open_till_drawer" (given)="openDrawer($event)" data-testid="pos-drawer-open">
                 {{ 'pos.drawer.open_without_sale' | translate }}
               </button>
             </section>
@@ -257,7 +261,7 @@ import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
                     inputmode="decimal"
                     [value]="counted() ?? ''"
                     (input)="setCounted($event)"
-                    (keydown.enter)="close()"
+                    (keydown.enter)="afterCounting()"
                     data-testid="pos-counted-cash"
                   />
                 </label>
@@ -291,6 +295,7 @@ import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
                   <label class="field">
                     {{ 'pos.variance_reason' | translate }}
                     <textarea
+                      #varianceReason
                       rows="2"
                       maxlength="500"
                       required
@@ -333,9 +338,11 @@ import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
           @if (mayClose()) {
             <button
               type="button"
+              #closeShiftButton
               class="btn btn-danger"
               [disabled]="variance() === null || closing() || !explained()"
-              (click)="close()"
+              vxConsent="close_till_shift"
+              (given)="close($event)"
               data-testid="pos-confirm-close"
             >
               {{
@@ -474,6 +481,8 @@ export class ShiftDialogComponent {
   readonly closed = output<void>();
 
   protected readonly PrintIcon = Printer;
+  private readonly closeButton = viewChild<ElementRef<HTMLElement>>('closeShiftButton');
+  private readonly whyVariance = viewChild<ElementRef<HTMLElement>>('varianceReason');
   protected readonly methods: TenderMethod[] = [
     'cash',
     'card',
@@ -563,13 +572,22 @@ export class ShiftDialogComponent {
     this.counted.set(Number.isFinite(value) && value >= 0 ? value : null);
   }
 
-  protected close(): void {
+  /**
+   * Enter in the box says «counted», not «close»: it used to close the shift, which cannot be opened
+   * again, with whatever had been typed so far. It goes to what comes next: why it does not match,
+   * or the button that closes.
+   */
+  protected afterCounting(): void {
+    (this.explained() ? this.closeButton() : this.whyVariance())?.nativeElement.focus();
+  }
+
+  protected close(consent: Consent<'close_till_shift'>): void {
     const counted = this.counted();
     const shiftId = this.report()?.shift.id;
     if (counted === null || this.closing() || !shiftId || !this.explained()) return;
     this.closing.set(true);
     const lines = this.byDenomination() ? this.countLines() : undefined;
-    this.till.closeShift(round2(counted), this.variance() === 0 ? undefined : this.notes().trim(), lines).subscribe({
+    this.till.closeShift(round2(counted), consent, this.variance() === 0 ? undefined : this.notes().trim(), lines).subscribe({
       next: () => {
         this.closing.set(false);
         // The Z report: the closed shift, with its counted cash and variance.
@@ -601,11 +619,11 @@ export class ShiftDialogComponent {
   }
 
   /** Records the opening and its reason, then opens the drawer; the report shows it at once. */
-  protected openDrawer(): void {
+  protected openDrawer(consent: Consent<'open_till_drawer'>): void {
     const reason = this.drawerReason().trim();
     if (reason.length < 3 || this.openingDrawer()) return;
     this.openingDrawer.set(true);
-    this.till.openDrawerWithoutSale(reason).subscribe({
+    this.till.openDrawerWithoutSale(reason, consent).subscribe({
       next: () => {
         this.openingDrawer.set(false);
         this.drawerReason.set('');

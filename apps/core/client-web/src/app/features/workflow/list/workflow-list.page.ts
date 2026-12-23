@@ -22,6 +22,7 @@ import {
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TabEvent, TabEventBusService } from '../../../core/tabs/tab-event-bus.service';
 import { VX_UI } from '../../../shared/components';
@@ -257,6 +258,7 @@ export class WorkflowListPage {
   private readonly tenancy = inject(ActiveOrganizationService);
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly translate = inject(TranslateService);
   private readonly auth = inject(AuthService);
@@ -407,14 +409,9 @@ export class WorkflowListPage {
 
   /** A deactivated process made live again: its latest version, validated like any publish. */
   async reactivate(versionId: string, row: WorkflowDefinitionSummary): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.reactivate.title',
-      message: 'workflow_engine.reactivate.message',
-      messageParams: { name: row.name, version: row.versions[0]?.version ?? '' },
-      confirmText: 'workflow_engine.reactivate.confirm',
-    });
-    if (!confirmed) return;
-    this.service.publish(versionId, true).subscribe({
+    const consent = await this.consequences.ask('publish_process', { name: row.name, version: row.versions[0]?.version ?? '' }, 'reactivate');
+    if (!consent) return;
+    this.service.publish(versionId, consent, true).subscribe({
       next: () => {
         this.notifications.showSuccess('workflow_engine.reactivate.done', { name: row.name });
         this.load();
@@ -493,15 +490,9 @@ export class WorkflowListPage {
   }
 
   async unpublish(definition: WorkflowDefinition): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.unpublish.title',
-      message: 'workflow_engine.unpublish.message',
-      messageParams: { name: definition.name },
-      confirmText: 'workflow_engine.unpublish.confirm',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
-    this.service.unpublish(definition.id).subscribe({
+    const consent = await this.consequences.ask('unpublish_process', { name: definition.name });
+    if (!consent) return;
+    this.service.unpublish(definition.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('workflow_engine.unpublished');
         this.load();
@@ -511,15 +502,9 @@ export class WorkflowListPage {
   }
 
   async remove(draft: WorkflowDefinition, row: WorkflowDefinitionSummary): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.delete_confirm.title',
-      message: row.published ? 'workflow_engine.delete_confirm.message_draft' : 'workflow_engine.delete_confirm.message',
-      messageParams: { name: row.name, version: draft.version },
-      confirmText: 'workflow_engine.delete_confirm.confirm',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.service.deleteDefinition(draft.id).subscribe({
+    const consent = await this.consequences.ask('delete_process', { name: row.name, version: draft.version }, row.published ? 'draft' : undefined);
+    if (!consent) return;
+    this.service.deleteDefinition(draft.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('workflow_engine.deleted');
         // Close a designer tab still showing the deleted draft.

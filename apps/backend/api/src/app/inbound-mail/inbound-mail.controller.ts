@@ -90,12 +90,20 @@ export class InboundMailController {
     return { configured: this.inbound.configured(), mailboxes: await this.inbound.listMailboxes(user.organizationId) };
   }
 
+  @Post('mailboxes/:purpose')
+  @ApiBearerAuth()
+  @HasPermission(PERMISSIONS.INBOUND_MAIL_MANAGE)
+  @ApiOperation({ summary: 'The address for a purpose, created if the company has none yet.' })
+  create(@CurrentUser() user: AuthenticatedUser, @Param('purpose') purpose: string) {
+    return this.inbound.create(user.organizationId, purposeOf(purpose), user.id);
+  }
+
   @Post('mailboxes/:purpose/rotate')
   @ApiBearerAuth()
   @HasPermission(PERMISSIONS.INBOUND_MAIL_MANAGE)
-  @ApiOperation({ summary: 'Create the address for a purpose, or replace it (the old one stops working at once).' })
+  @ApiOperation({ summary: 'Replace the address of a purpose: the old one stops working at once.' })
   rotate(@CurrentUser() user: AuthenticatedUser, @Param('purpose') purpose: string) {
-    return this.inbound.rotate(user.organizationId, purposeOf(purpose), user.id);
+    return this.inbound.rotate(user.organizationId, purposeOf(purpose));
   }
 
   @Patch('mailboxes/:purpose')
@@ -135,6 +143,17 @@ export class InboundMailController {
     const purpose = purposeOf(raw);
     requirePermission(user, ACT[purpose]);
     return this.inbound.dismiss(user.organizationId, purpose, id, user.id);
+  }
+
+  @Post(':purpose/messages/:id/restore')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @AuthenticatedOnly('Checked inside against the permission that creates the records the purpose produces (ACT).')
+  @ApiOperation({ summary: 'Return an archived message to the inbox, as it was.' })
+  restore(@CurrentUser() user: AuthenticatedUser, @Param('purpose') raw: string, @Param('id', UuidParamPipe) id: string) {
+    const purpose = purposeOf(raw);
+    requirePermission(user, ACT[purpose]);
+    return this.inbound.restore(user.organizationId, purpose, id);
   }
 
   @Get(':purpose/messages/:id/attachments/:attachmentId')

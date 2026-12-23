@@ -7,6 +7,8 @@ import {
   signal,
 } from '@angular/core';
 import { LucideAngularModule, Printer, Ban, Search, Undo2, RefreshCw } from 'lucide-angular';
+import { Consent } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import { DocumentsService } from '../../../core/documents.service';
@@ -31,6 +33,7 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
   selector: 'pos-journal-dialog',
   standalone: true,
   imports: [
+    ConsentDirective,
     LucideAngularModule,
     TranslateModule,
     DialogComponent,
@@ -180,7 +183,8 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
                     <td colspan="6">
                       <form
                         class="void-form"
-                        (submit)="$event.preventDefault(); confirmReissue()"
+                        vxConsent="reissue_till_sale"
+                        (given)="confirmReissue($event)"
                       >
                         <label class="field">
                           {{ 'pos.reissue.reason' | translate }}
@@ -217,7 +221,8 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
                     <td colspan="6">
                       <form
                         class="void-form"
-                        (submit)="$event.preventDefault(); confirmVoid()"
+                        vxConsent="void_till_sale"
+                        (given)="confirmVoid($event)"
                       >
                         <label class="field">
                           {{ 'pos.void.reason' | translate }}
@@ -477,12 +482,12 @@ export class JournalDialogComponent {
   }
 
   /** The rejected ticket's e-CF, sent again: the sale stands, the document is new. */
-  protected confirmReissue(): void {
+  protected confirmReissue(consent: Consent<'reissue_till_sale'>): void {
     const sale = this.reissuing();
     const reason = this.reason().trim();
     if (!sale || reason.length < 3 || this.busy()) return;
     this.busy.set(true);
-    this.till.reissueRejectedSale(sale, reason).subscribe({
+    this.till.reissueRejectedSale(sale, reason, consent).subscribe({
       next: (reissued) => {
         this.busy.set(false);
         this.reissuing.set(null);
@@ -498,12 +503,12 @@ export class JournalDialogComponent {
     });
   }
 
-  protected confirmVoid(): void {
+  protected confirmVoid(consent: Consent<'void_till_sale'>): void {
     const sale = this.voiding();
     const reason = this.reason().trim();
     if (!sale || reason.length < 3 || this.busy()) return;
     this.busy.set(true);
-    this.till.voidSale(sale, reason).subscribe({
+    this.till.voidSale(sale, reason, consent).subscribe({
       next: (voided) => {
         this.busy.set(false);
         this.voiding.set(null);

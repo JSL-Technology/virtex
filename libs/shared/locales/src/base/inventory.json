@@ -104,16 +104,6 @@
     "en": "The adjustment could not be cancelled.",
     "pt": "Não foi possível anular o ajuste."
   },
-  "inventory.adjustments.cancel_message": {
-    "es": "El borrador quedará anulado y no moverá existencias.",
-    "en": "The draft will be cancelled and will not move stock.",
-    "pt": "O rascunho será cancelado e não movimentará estoque."
-  },
-  "inventory.adjustments.cancel_title": {
-    "es": "Anular ajuste",
-    "en": "Cancel adjustment",
-    "pt": "Cancelar ajuste"
-  },
   "inventory.adjustments.cancelled": {
     "es": "Ajuste {{number}} anulado.",
     "en": "Adjustment {{number}} cancelled.",
@@ -319,21 +309,6 @@
     "en": "Could not post the adjustment.",
     "pt": "Não foi possível contabilizar o ajuste."
   },
-  "inventory.adjustments.post_message_impact": {
-    "es": "Al contabilizar {{number}} se moverán {{lines}} producto(s): faltantes {{shortfall}}, sobrantes {{surplus}}, revaluación {{revaluation}}; efecto neto {{net}}. Se registrará el asiento y el ajuste quedará cerrado: ya no podrás editarlo, solo revertirlo.",
-    "en": "Posting {{number}} moves {{lines}} product(s): shortfalls {{shortfall}}, surpluses {{surplus}}, revaluation {{revaluation}}; net effect {{net}}. The entry is booked and the adjustment can no longer be edited, only reversed.",
-    "pt": "Ao contabilizar {{number}} serão movidos {{lines}} produto(s): faltas {{shortfall}}, sobras {{surplus}}, reavaliação {{revaluation}}; efeito líquido {{net}}. O lançamento será registrado e o ajuste não poderá mais ser editado, apenas revertido."
-  },
-  "inventory.adjustments.post_message_unknown": {
-    "es": "Al contabilizar {{number}}, la diferencia de las líneas contadas se calculará contra la existencia del almacén en ese momento. Se registrará el asiento y el ajuste quedará cerrado: ya no podrás editarlo, solo revertirlo.",
-    "en": "Posting {{number}} computes each counted line's difference against the warehouse stock at that moment. The entry is booked and the adjustment can no longer be edited, only reversed.",
-    "pt": "Ao contabilizar {{number}}, a diferença das linhas contadas será calculada contra o estoque do depósito nesse momento. O lançamento será registrado e o ajuste não poderá mais ser editado, apenas revertido."
-  },
-  "inventory.adjustments.post_title": {
-    "es": "Contabilizar ajuste",
-    "en": "Post adjustment",
-    "pt": "Contabilizar ajuste"
-  },
   "inventory.adjustments.posted": {
     "es": "Ajuste {{number}} contabilizado.",
     "en": "Adjustment {{number}} posted.",
@@ -448,26 +423,6 @@
     "es": "No se pudo revertir el ajuste.",
     "en": "The adjustment could not be reversed.",
     "pt": "Não foi possível reverter o ajuste."
-  },
-  "inventory.adjustments.reverse_message": {
-    "es": "Se registrará un ajuste nuevo, contabilizado hoy, que deshace {{number}} línea por línea, con su propio asiento. {{number}} queda como estaba, enlazado a su reversión. ¿Por qué se revierte?",
-    "en": "A new adjustment, posted today, will undo {{number}} line by line, with its own entry. {{number}} stays as it is, linked to its reversal. Why is it being reversed?",
-    "pt": "Será registrado um novo ajuste, contabilizado hoje, que desfaz {{number}} linha por linha, com seu próprio lançamento. {{number}} fica como está, vinculado à sua reversão. Por que está sendo revertido?"
-  },
-  "inventory.adjustments.reverse_placeholder": {
-    "es": "Ej.: el conteo se hizo en el almacén equivocado",
-    "en": "E.g. the count was done in the wrong warehouse",
-    "pt": "Ex.: a contagem foi feita no depósito errado"
-  },
-  "inventory.adjustments.reverse_reason_short": {
-    "es": "Escribe el motivo (al menos 3 caracteres).",
-    "en": "Write the reason (at least 3 characters).",
-    "pt": "Escreva o motivo (pelo menos 3 caracteres)."
-  },
-  "inventory.adjustments.reverse_title": {
-    "es": "Revertir ajuste",
-    "en": "Reverse adjustment",
-    "pt": "Reverter ajuste"
   },
   "inventory.adjustments.reversed": {
     "es": "{{number}} revertido por {{reversal}}.",
@@ -1164,16 +1119,6 @@
     "en": "It could not be put on hold.",
     "pt": "Não foi possível colocar em quarentena."
   },
-  "inventory.lots.hold_message": {
-    "es": "{{code}} de {{product}} dejará de ofrecerse y venderse. ¿Por qué?",
-    "en": "{{code}} of {{product}} will no longer be offered or sold. Why?",
-    "pt": "{{code}} de {{product}} deixará de ser oferecido e vendido. Por quê?"
-  },
-  "inventory.lots.hold_title": {
-    "es": "Poner el lote en cuarentena",
-    "en": "Put the lot on hold",
-    "pt": "Colocar o lote em quarentena"
-  },
   "inventory.lots.in_days": {
     "es": "en {{days}} días",
     "en": "in {{days}} days",
@@ -1284,11 +1229,6 @@
     "en": "Reason",
     "pt": "Motivo"
   },
-  "inventory.lots.reason_too_short": {
-    "es": "Escribe un motivo de al menos 3 caracteres.",
-    "en": "Type a reason of at least 3 characters.",
-    "pt": "Digite um motivo de pelo menos 3 caracteres."
-  },
   "inventory.lots.recall": {
     "es": "Retirar del mercado",
     "en": "Recall",
@@ -1298,16 +1238,6 @@
     "es": "No se pudo retirar el lote.",
     "en": "The lot could not be recalled.",
     "pt": "Não foi possível recolher o lote."
-  },
-  "inventory.lots.recall_message": {
-    "es": "{{code}} de {{product}} se retira para siempre: ya no se vende ni se libera. ¿Por qué?",
-    "en": "{{code}} of {{product}} is recalled for good: it can never be sold or released. Why?",
-    "pt": "{{code}} de {{product}} é recolhido para sempre: não poderá ser vendido nem liberado. Por quê?"
-  },
-  "inventory.lots.recall_title": {
-    "es": "Retirar el lote del mercado",
-    "en": "Recall the lot",
-    "pt": "Recolher o lote do mercado"
   },
   "inventory.lots.recalled": {
     "es": "{{code}} retirado del mercado.",
@@ -1328,16 +1258,6 @@
     "es": "No se pudo liberar el lote.",
     "en": "The lot could not be released.",
     "pt": "Não foi possível liberar o lote."
-  },
-  "inventory.lots.release_message": {
-    "es": "{{code}} de {{product}} volverá a ofrecerse y venderse. ¿Por qué?",
-    "en": "{{code}} of {{product}} will be offered and sold again. Why?",
-    "pt": "{{code}} de {{product}} voltará a ser oferecido e vendido. Por quê?"
-  },
-  "inventory.lots.release_title": {
-    "es": "Liberar el lote",
-    "en": "Release the lot",
-    "pt": "Liberar o lote"
   },
   "inventory.lots.released": {
     "es": "{{code}} liberado.",
@@ -2464,16 +2384,6 @@
     "en": "Cancel",
     "pt": "Cancelar"
   },
-  "inventory.transfers.cancel_message": {
-    "es": "El borrador quedará anulado y no moverá existencias.",
-    "en": "The draft will be cancelled and will not move stock.",
-    "pt": "O rascunho será cancelado e não movimentará estoque."
-  },
-  "inventory.transfers.cancel_title": {
-    "es": "Anular transferencia",
-    "en": "Cancel transfer",
-    "pt": "Cancelar transferência"
-  },
   "inventory.transfers.empty_help": {
     "es": "Crea una transferencia para mover existencias de un almacén a otro.",
     "en": "Create a transfer to move stock from one warehouse to another.",
@@ -2513,16 +2423,6 @@
     "es": "No se pudo contabilizar la transferencia.",
     "en": "Could not post the transfer.",
     "pt": "Não foi possível contabilizar a transferência."
-  },
-  "inventory.transfers.post_message": {
-    "es": "Las existencias saldrán de {{from}} y entrarán a {{to}}. Una transferencia contabilizada no se edita.",
-    "en": "Stock will leave {{from}} and enter {{to}}. A posted transfer cannot be edited.",
-    "pt": "O estoque sairá de {{from}} e entrará em {{to}}. Uma transferência contabilizada não pode ser editada."
-  },
-  "inventory.transfers.post_title": {
-    "es": "Contabilizar transferencia",
-    "en": "Post transfer",
-    "pt": "Contabilizar transferência"
   },
   "inventory.transfers.posted": {
     "es": "Transferencia {{number}} contabilizada.",
@@ -2583,5 +2483,15 @@
     "es": "El almacén no existe en esta empresa.",
     "en": "The warehouse does not exist in this company.",
     "pt": "O depósito não existe nesta empresa."
+  },
+  "inventory.products.many_deleted": {
+    "es": "Productos eliminados: {{count}}.",
+    "en": "Products deleted: {{count}}.",
+    "pt": "Produtos eliminados: {{count}}."
+  },
+  "inventory.products.many_kept": {
+    "es": "No se eliminaron: {{names}}. {{why}}",
+    "en": "Not deleted: {{names}}. {{why}}",
+    "pt": "Não foram eliminados: {{names}}. {{why}}"
   }
 }

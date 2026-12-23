@@ -34,15 +34,14 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
+import { AUTH, PLACE, decoratorsOf, lineOf, readApiRoutes, segments, uniq, walkFiles } from './api-routes.mjs';
+import { openClient } from './client-program.mjs';
 
-const PLACE = '\u0001';
-const AUTH = 'authenticated';
 /** «La persona puede cambiar esta pantalla»: se traduce al permiso de edición que declara cada una. */
 const SCREEN_EDIT = 'screen:canEdit';
 const SETTINGS_EDIT = 'settings:canEdit';
 /** Marca de una condición que depende de una entrada del componente. */
 const INPUT = 'input:';
-const uniq = (list) => [...new Set(list)];
 
 /**
  * @param {string} root raíz del repositorio
@@ -63,191 +62,14 @@ export async function analyseScreenActions(root, inventory, options = {}) {
   const CLIENT = path.join(CLIENT_DIR, 'src/app');
   const rel = (f) => path.relative(root, f);
 
-  function* walkFiles(dir) {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) yield* walkFiles(full);
-      else yield full;
-    }
-  }
-  const lineOf = (sf, node) =>
-    sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-
   // ---------------------------------------------------------------- 1. Tabla de la API
 
-  const permissionValues = new Map();
-  for (const file of [
-    ...walkFiles(path.join(API, 'shared/permissions')),
-    path.join(API, 'security/platform-permissions.ts'),
-  ]) {
-    if (!file.endsWith('.ts') || file.endsWith('.spec.ts')) continue;
-    const sf = ts.createSourceFile(
-      file,
-      fs.readFileSync(file, 'utf8'),
-      ts.ScriptTarget.Latest,
-      true,
-    );
-    const visit = (node) => {
-      if (
-        ts.isPropertyAssignment(node) &&
-        ts.isStringLiteralLike(node.initializer) &&
-        (ts.isIdentifier(node.name) || ts.isStringLiteralLike(node.name))
-      ) {
-        permissionValues.set(node.name.text, node.initializer.text);
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(sf);
-  }
-
-  function decorators(node) {
-    return (ts.getDecorators(node) ?? []).map((d) => {
-      const call = ts.isCallExpression(d.expression) ? d.expression : null;
-      return {
-        name: (call ? call.expression : d.expression).getText(),
-        args: call ? [...call.arguments] : [],
-      };
-    });
-  }
-  function pathsOf(arg) {
-    if (!arg) return [''];
-    if (ts.isStringLiteralLike(arg)) return [arg.text];
-    if (ts.isArrayLiteralExpression(arg)) return arg.elements.flatMap(pathsOf);
-    if (ts.isObjectLiteralExpression(arg)) {
-      const p = arg.properties.find(
-        (x) => ts.isPropertyAssignment(x) && x.name.getText() === 'path',
-      );
-      return p ? pathsOf(p.initializer) : [''];
-    }
-    return [''];
-  }
-  function permissionsOf(decos) {
-    const has = decos.filter((d) =>
-      [
-        'HasPermission',
-        'CheckPermissions',
-        'RequiresPlatformPermission',
-      ].includes(d.name),
-    );
-    if (has.length) {
-      return has.flatMap((d) =>
-        d.args.map((a) => {
-          if (ts.isPropertyAccessExpression(a))
-            return permissionValues.get(a.name.text) ?? `?${a.getText()}`;
-          if (ts.isStringLiteralLike(a)) return a.text;
-          return `policy:${a.getText()}`;
-        }),
-      );
-    }
-    if (
-      decos.some((d) =>
-        ['AuthenticatedOnly', 'Public', 'AllowAnonymous'].includes(d.name),
-      )
-    )
-      return [AUTH];
-    return null;
-  }
-  const segments = (p) => p.split('?')[0].split('/').filter(Boolean);
-
-  const endpoints = [];
-  for (const file of walkFiles(API)) {
-    if (!file.endsWith('.ts') || file.endsWith('.spec.ts')) continue;
-    const text = fs.readFileSync(file, 'utf8');
-    if (!text.includes('@Controller(')) continue;
-    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-    const visit = (node) => {
-      if (ts.isClassDeclaration(node)) {
-        const classDecos = decorators(node);
-        const ctrl = classDecos.find((d) => d.name === 'Controller');
-        if (ctrl) {
-          const bases = pathsOf(ctrl.args[0]);
-          const classPerms = permissionsOf(classDecos);
-          for (const member of node.members) {
-            if (!ts.isMethodDeclaration(member)) continue;
-            const decos = decorators(member);
-            for (const verb of [
-              'Get',
-              'Post',
-              'Put',
-              'Patch',
-              'Delete',
-              'All',
-            ]) {
-              for (const d of decos.filter((x) => x.name === verb)) {
-                const perms = permissionsOf(decos) ??
-                  classPerms ?? ['?sin-declarar'];
-                for (const base of bases)
-                  for (const sub of pathsOf(d.args[0])) {
-                    endpoints.push({
-                      verb: verb.toUpperCase(),
-                      path: '/' + segments(`${base}/${sub}`).join('/'),
-                      perms,
-                      file: rel(file),
-                      line: lineOf(sf, member.name),
-                    });
-                  }
-              }
-            }
-          }
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(sf);
-  }
-
-  function matchEndpoint(verb, url) {
-    const all = segments(url);
-    // Una base que no se pudo evaluar (`${base}/auth/...`) no impide reconocer el resto de la ruta.
-    if (all.length > 1 && all[0] === PLACE)
-      return matchSegments(verb, all.slice(1));
-    return matchSegments(verb, all);
-  }
-  function matchSegments(verb, want) {
-    let best = [];
-    let bestScore = -1;
-    for (const e of endpoints) {
-      if (e.verb !== verb && e.verb !== 'ALL') continue;
-      const have = segments(e.path);
-      if (have.length !== want.length) continue;
-      let score = 0;
-      let ok = true;
-      for (let i = 0; i < have.length; i++) {
-        const dyn = want[i].includes(PLACE);
-        const param = have[i].startsWith(':');
-        if (!dyn && !param && want[i] === have[i]) score += 3;
-        else if (dyn && param) score += 3;
-        else if (!dyn && param) score += 1;
-        else if (dyn && !param) score += want[i] === PLACE ? 0 : 1;
-        else {
-          ok = false;
-          break;
-        }
-      }
-      if (!ok) continue;
-      if (score > bestScore) {
-        best = [e];
-        bestScore = score;
-      } else if (score === bestScore) best.push(e);
-    }
-    return best;
-  }
+  const { endpoints, matchEndpoint, permissionValues } = readApiRoutes(root, ts);
 
   // ---------------------------------------------------------------- 2. Programa del cliente
 
-  const configPath = path.join(CLIENT_DIR, 'tsconfig.app.json');
-  const parsed = ts.parseJsonConfigFileContent(
-    ts.readConfigFile(configPath, ts.sys.readFile).config,
-    ts.sys,
-    CLIENT_DIR,
-  );
-  const program = ts.createProgram({
-    rootNames: parsed.fileNames,
-    options: { ...parsed.options, noEmit: true, skipLibCheck: true },
-  });
-  const checker = program.getTypeChecker();
-  const inClient = (sf) =>
-    sf && !sf.isDeclarationFile && !sf.fileName.includes('/node_modules/');
+  const { program, checker, inClient, symbolOf, product, evalStr, bindArgs, isHttpClient, httpCalls } =
+    openClient(root, ts);
 
   const clientRoutes = inventory.modulos.flatMap((m) =>
     m.rutas.map((r) => ({
@@ -314,136 +136,6 @@ export async function analyseScreenActions(root, inventory, options = {}) {
     return best;
   }
 
-  function symbolOf(node) {
-    let s = checker.getSymbolAtLocation(node);
-    if (s && s.flags & ts.SymbolFlags.Alias) s = checker.getAliasedSymbol(s);
-    return s;
-  }
-  const product = (a, b) => {
-    const out = [];
-    for (const x of a)
-      for (const y of b) {
-        out.push(x + y);
-        if (out.length >= 12) return out;
-      }
-    return out;
-  };
-
-  function returnExpression(decl) {
-    const body = decl.body;
-    if (!body) return null;
-    if (!ts.isBlock(body)) return body;
-    const returns = [];
-    const visit = (n) => {
-      if (ts.isReturnStatement(n) && n.expression) returns.push(n.expression);
-      if (!ts.isFunctionLike(n)) ts.forEachChild(n, visit);
-    };
-    body.statements.forEach(visit);
-    return returns.length === 1 ? returns[0] : null;
-  }
-
-  /** Valor (o valores posibles) de una expresión de texto; lo que no se conoce queda como PLACE. */
-  function evalStr(expr, env, depth = 0) {
-    if (!expr || depth > 14) return [PLACE];
-    if (ts.isStringLiteralLike(expr) || ts.isNumericLiteral(expr))
-      return [expr.text];
-    if (ts.isTemplateExpression(expr)) {
-      let acc = [expr.head.text];
-      for (const span of expr.templateSpans)
-        acc = product(product(acc, evalStr(span.expression, env, depth + 1)), [
-          span.literal.text,
-        ]);
-      return acc;
-    }
-    if (
-      ts.isParenthesizedExpression(expr) ||
-      ts.isAsExpression(expr) ||
-      ts.isNonNullExpression(expr) ||
-      ts.isSatisfiesExpression?.(expr)
-    )
-      return evalStr(expr.expression, env, depth + 1);
-    if (ts.isBinaryExpression(expr)) {
-      if (expr.operatorToken.kind === ts.SyntaxKind.PlusToken)
-        return product(
-          evalStr(expr.left, env, depth + 1),
-          evalStr(expr.right, env, depth + 1),
-        );
-      if (
-        [
-          ts.SyntaxKind.QuestionQuestionToken,
-          ts.SyntaxKind.BarBarToken,
-        ].includes(expr.operatorToken.kind)
-      ) {
-        const both = uniq([
-          ...evalStr(expr.left, env, depth + 1),
-          ...evalStr(expr.right, env, depth + 1),
-        ]);
-        return both.length > 1 ? both.filter((v) => v !== '') : both;
-      }
-      return [PLACE];
-    }
-    if (ts.isConditionalExpression(expr))
-      return uniq([
-        ...evalStr(expr.whenTrue, env, depth + 1),
-        ...evalStr(expr.whenFalse, env, depth + 1),
-      ]);
-    if (
-      ts.isPropertyAccessExpression(expr) &&
-      expr.name.text === 'apiUrl' &&
-      expr.expression.getText() === 'environment'
-    )
-      return [''];
-    if (ts.isIdentifier(expr) || ts.isPropertyAccessExpression(expr)) {
-      const s = symbolOf(ts.isIdentifier(expr) ? expr : expr.name);
-      if (!s) return [PLACE];
-      if (env.has(s)) return env.get(s);
-      const d = s.valueDeclaration;
-      if (!d) return [PLACE];
-      if (
-        (ts.isVariableDeclaration(d) ||
-          ts.isPropertyDeclaration(d) ||
-          ts.isPropertyAssignment(d)) &&
-        d.initializer
-      ) {
-        if (
-          ts.isPropertyAccessExpression(expr) &&
-          s.name === 'apiUrl' &&
-          ts.isPropertyAssignment(d)
-        )
-          return [''];
-        return evalStr(d.initializer, env, depth + 1);
-      }
-      if (ts.isGetAccessorDeclaration(d)) {
-        const r = returnExpression(d);
-        return r ? evalStr(r, env, depth + 1) : [PLACE];
-      }
-      return [PLACE];
-    }
-    if (ts.isCallExpression(expr)) {
-      const name = ts.isPropertyAccessExpression(expr.expression)
-        ? expr.expression.name.text
-        : expr.expression.getText();
-      if (name === 'encodeURIComponent' || name === 'String')
-        return evalStr(expr.arguments[0], env, depth + 1);
-      const decl = checker.getResolvedSignature(expr)?.declaration;
-      if (decl && inClient(decl.getSourceFile()) && ts.isFunctionLike(decl)) {
-        const r = returnExpression(decl);
-        if (r) return evalStr(r, bindArgs(decl, expr, env, depth), depth + 1);
-      }
-    }
-    return [PLACE];
-  }
-  function bindArgs(decl, call, env, depth = 0) {
-    const next = new Map();
-    decl.parameters?.forEach((p, i) => {
-      const s = checker.getSymbolAtLocation(p.name);
-      if (!s) return;
-      const arg = call.arguments[i] ?? p.initializer;
-      const v = arg ? evalStr(arg, env, depth + 1) : [PLACE];
-      if (v.some((x) => x !== PLACE)) next.set(s, v);
-    });
-    return next;
-  }
   function navTargets(call, name, env) {
     let first = call.arguments[0];
     if (!first) return [];
@@ -473,12 +165,6 @@ export async function analyseScreenActions(root, inventory, options = {}) {
     }
     return acc.filter((u) => segments(u).some((x) => x !== PLACE));
   }
-
-  const isHttpClient = (decl) =>
-    Boolean(decl) &&
-    decl.getSourceFile().fileName.includes('/@angular/common/') &&
-    ts.isClassDeclaration(decl.parent) &&
-    decl.parent.name?.text === 'HttpClient';
 
   /** `{ permission, run }`: una acción declarada como datos, con el permiso que pide. */
   function isDeclaredAction(n) {
@@ -732,7 +418,7 @@ export async function analyseScreenActions(root, inventory, options = {}) {
     if (!inClient(sf) || !sf.fileName.startsWith(CLIENT)) continue;
     const visit = (node) => {
       if (ts.isClassDeclaration(node) && node.name) {
-        const comp = decorators(node).find((d) => d.name === 'Component');
+        const comp = decoratorsOf(ts, node).find((d) => d.name === 'Component');
         const meta = comp?.args[0];
         if (meta && ts.isObjectLiteralExpression(meta)) {
           const prop = (n) =>
@@ -2210,53 +1896,17 @@ export async function analyseScreenActions(root, inventory, options = {}) {
 
   // ---------------------------------------------------------------- 7. Llamadas del cliente a rutas que la API no tiene
 
-  const calls = { total: 0, sin_ruta: [] };
-  for (const sf of program.getSourceFiles()) {
-    if (
-      !inClient(sf) ||
-      !sf.fileName.startsWith(CLIENT) ||
-      sf.fileName.endsWith('.spec.ts')
-    )
-      continue;
-    const visit = (n) => {
-      if (
-        ts.isCallExpression(n) &&
-        ts.isPropertyAccessExpression(n.expression) &&
-        ['get', 'post', 'put', 'patch', 'delete'].includes(
-          n.expression.name.text,
-        )
-      ) {
-        const decl = checker.getResolvedSignature(n)?.declaration;
-        if (isHttpClient(decl)) {
-          const verb = n.expression.name.text.toUpperCase();
-          const urls = evalStr(n.arguments[0], new Map()).filter(
-            (u) =>
-              segments(u).some((x) => x !== PLACE) &&
-              !/^https?:|^\/?assets|\.json$/.test(u),
-          );
-          if (urls.length) {
-            calls.total++;
-            if (!urls.some((u) => matchEndpoint(verb, u).length)) {
-              let method = n.parent;
-              while (
-                method &&
-                !ts.isMethodDeclaration(method) &&
-                !ts.isPropertyDeclaration(method)
-              )
-                method = method.parent;
-              calls.sin_ruta.push({
-                llamada: `${verb} ${urls.map((u) => u.replaceAll(PLACE, ':x')).join(' | ')}`,
-                metodo: method?.name?.getText() ?? '',
-                donde: `${rel(sf.fileName)}:${lineOf(sf, n)}`,
-              });
-            }
-          }
-        }
-      }
-      ts.forEachChild(n, visit);
-    };
-    visit(sf);
-  }
+  const written = httpCalls();
+  const calls = {
+    total: written.length,
+    sin_ruta: written
+      .filter((c) => !c.urls.some((u) => matchEndpoint(c.verb, u).length))
+      .map((c) => ({
+        llamada: `${c.verb} ${c.urls.map((u) => u.replaceAll(PLACE, ':x')).join(' | ')}`,
+        metodo: c.method,
+        donde: `${c.file}:${c.line}`,
+      })),
+  };
 
   // ---------------------------------------------------------------- 8. Pantallas que para leer necesitan el permiso de otro módulo
 

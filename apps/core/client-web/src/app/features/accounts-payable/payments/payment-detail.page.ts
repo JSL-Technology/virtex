@@ -8,7 +8,7 @@ import { DocumentShellComponent } from '../../../shared/components/gestures';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxBranchLabelComponent } from '../../../shared/components/branch-picker';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
-import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
@@ -44,7 +44,7 @@ export class VendorPaymentDetailPage implements OnInit {
   });
 
   private readonly payables = inject(AccountsPayableService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly router = inject(Router);
@@ -93,18 +93,10 @@ export class VendorPaymentDetailPage implements OnInit {
   async voidPayment(): Promise<void> {
     const payment = this.payment();
     if (!payment) return;
-    const reason = await this.dialog.prompt({
-      title: 'accounts_payable.payments.void_title',
-      message: 'accounts_payable.payments.void_message',
-      messageParams: { number: payment.number },
-      placeholder: 'accounts_payable.payments.void_reason',
-      minLength: 3,
-      tooShort: 'accounts_payable.payments.void_reason_too_short',
-      variant: 'danger',
-    });
-    if (!reason) return;
+    const consent = await this.consequences.ask('void_supplier_payment', { number: payment.number });
+    if (!consent) return;
     this.busy.set(true);
-    this.payables.voidPayment(payment.id, reason).subscribe({
+    this.payables.voidPayment(payment.id, consent).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('accounts_payable.payments.voided', { number: payment.number });

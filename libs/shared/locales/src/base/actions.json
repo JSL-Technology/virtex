@@ -24,16 +24,6 @@
     "en": "Delete {{n}}",
     "pt": "Excluir {{n}}"
   },
-  "actions.delete_selected_message": {
-    "es": "Se eliminarán {{n}} elementos. Esta acción no se puede deshacer.",
-    "en": "{{n}} items will be deleted. This cannot be undone.",
-    "pt": "{{n}} itens serão excluídos. Esta ação não pode ser desfeita."
-  },
-  "actions.delete_selected_title": {
-    "es": "Eliminar selección",
-    "en": "Delete selection",
-    "pt": "Excluir seleção"
-  },
   "actions.duplicate": {
     "es": "Duplicar",
     "en": "Duplicate",

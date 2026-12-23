@@ -1,3 +1,4 @@
+import { Consent } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -17,6 +18,7 @@ import { DraftAutosave } from '../../../shared/forms/draft-autosave';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { Product } from '../../../core/models/product.model';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
@@ -118,6 +120,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
   private readonly products = inject(InventoryService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly auth = inject(AuthService);
   private readonly format = inject(FormatService);
@@ -385,15 +388,17 @@ export class InventoryAdjustmentFormPage implements OnInit {
     });
   }
 
+  /** The yes to posting; it holds while they decide what to do with the lines that moved meanwhile. */
+  private agreed: Consent<'post_adjustment'> | null = null;
+
   async post(decision?: BalanceChangeDecision): Promise<void> {
     const adjustment = this.current();
     if (!adjustment || !this.editable()) return;
     if (!decision) {
       const impact = this.impact();
-      const confirmed = await this.dialog.confirm({
-        title: 'inventory.adjustments.post_title',
-        message: impact.unknown ? 'inventory.adjustments.post_message_unknown' : 'inventory.adjustments.post_message_impact',
-        messageParams: {
+      this.agreed = await this.consequences.ask(
+        'post_adjustment',
+        {
           number: adjustment.number,
           lines: impact.lines,
           shortfall: this.money(impact.shortfall),
@@ -401,13 +406,12 @@ export class InventoryAdjustmentFormPage implements OnInit {
           revaluation: this.money(impact.revaluation),
           net: this.money(impact.net),
         },
-        confirmText: 'inventory.adjustments.post',
-        variant: 'warning',
-      });
-      if (!confirmed) return;
+        impact.unknown ? 'unknown' : undefined,
+      );
     }
+    if (!this.agreed) return;
     this.saving.set(true);
-    this.stock.postAdjustment(adjustment.id, decision).subscribe({
+    this.stock.postAdjustment(adjustment.id, this.agreed, decision).subscribe({
       next: (posted) => {
         this.saving.set(false);
         this.conflicts.set(null);
@@ -434,16 +438,10 @@ export class InventoryAdjustmentFormPage implements OnInit {
   async cancelDocument(): Promise<void> {
     const adjustment = this.current();
     if (!adjustment || !this.editable()) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'inventory.adjustments.cancel_title',
-      message: 'inventory.adjustments.cancel_message',
-      messageParams: { number: adjustment.number },
-      confirmText: 'inventory.adjustments.cancel_document',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('cancel_adjustment', { number: adjustment.number });
+    if (!consent) return;
     this.saving.set(true);
-    this.stock.cancelAdjustment(adjustment.id).subscribe({
+    this.stock.cancelAdjustment(adjustment.id, consent).subscribe({
       next: (cancelled) => {
         this.saving.set(false);
         this.autosave?.clear();
@@ -457,19 +455,10 @@ export class InventoryAdjustmentFormPage implements OnInit {
   async reverse(): Promise<void> {
     const adjustment = this.current();
     if (!adjustment || !this.canReverse()) return;
-    const reason = await this.dialog.prompt({
-      title: 'inventory.adjustments.reverse_title',
-      message: 'inventory.adjustments.reverse_message',
-      messageParams: { number: adjustment.number },
-      placeholder: 'inventory.adjustments.reverse_placeholder',
-      confirmText: 'inventory.adjustments.reverse',
-      variant: 'warning',
-      minLength: 3,
-      tooShort: 'inventory.adjustments.reverse_reason_short',
-    });
-    if (!reason) return;
+    const consent = await this.consequences.ask('reverse_adjustment', { number: adjustment.number });
+    if (!consent) return;
     this.saving.set(true);
-    this.stock.reverseAdjustment(adjustment.id, { reason: reason.trim() }).subscribe({
+    this.stock.reverseAdjustment(adjustment.id, consent).subscribe({
       next: (reversal) => {
         this.saving.set(false);
         this.notifications.showSuccess('inventory.adjustments.reversed', { number: adjustment.number, reversal: reversal.number });

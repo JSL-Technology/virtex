@@ -2740,11 +2740,6 @@
     "en": "Resume",
     "pt": "Retomar"
   },
-  "accounting.reconciliation.safe_applied": {
-    "es": "Se confirmaron {{count}} emparejamientos seguros. Cada uno se puede deshacer.",
-    "en": "{{count}} safe matches confirmed. Each one can be undone.",
-    "pt": "{{count}} conciliações seguras confirmadas. Cada uma pode ser desfeita."
-  },
   "accounting.reconciliation.score": {
     "es": "Puntuación",
     "en": "Score",

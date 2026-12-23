@@ -1,4 +1,9 @@
 import { AuthService } from '../../../core/services/auth';
+import { Consent } from '@virtex/shared/types';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { VxDialogComponent } from '../../../shared/components/dialog';
+import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
+import type { TransitionPreview } from '../../../shared/components/transition-preview/transition-preview.model';
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.component';
 import type { DocumentLot } from '../../inventory/data/stock.service';
@@ -75,6 +80,9 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
   selector: 'app-new-invoice-page',
   standalone: true,
   imports: [
+    VxDialogComponent,
+    HasPermissionDirective,
+    TransitionPreviewComponent,
     CanOpenDirective,
     LucideAngularModule,NonePipe, LotLinesEditorComponent, VxNumberInputDirective, PercentInputDirective, VxFiscalFieldsComponent,
     CommonModule,
@@ -1039,21 +1047,26 @@ export class NewInvoicePage implements OnInit {
       return;
     }
     this.totalsPending.set(true);
-    this.previewRequests.next(this.buildPayload(false));
+    this.previewRequests.next(this.buildPayload());
   }
 
-  /** Save without issuing: no fiscal number is consumed and nothing is posted. */
   /** Qué falta antes de guardar o emitir. Entra en las líneas y nombra la que falla. */
   readonly problems = signal<DraftProblem[]>([]);
 
+  /** Save without issuing: no fiscal number is consumed and nothing is posted. */
   saveDraft(): void {
     this.submit(false);
   }
 
-  /** Issue: assigns the fiscal number, posts the ledger entry and transmits the e-CF. */
+  /** Issue: the draft is saved, and what issuing it would do is shown for the person to agree to. */
   issue(): void {
     this.submit(true);
   }
+
+  /** What issuing the document just saved would do, waiting for the answer. */
+  readonly issuePreview = signal<TransitionPreview | null>(null);
+  /** The draft that preview is about. */
+  private saved: Invoice | null = null;
 
   /**
    * The request body, built once and used both to preview and to save.
@@ -1061,7 +1074,7 @@ export class NewInvoicePage implements OnInit {
    * It carries quantities, prices and intent — never amounts. The totals come back from the
    * server, which is the only place the document arithmetic exists.
    */
-  private buildPayload(issue: boolean): CreateInvoiceDto {
+  private buildPayload(): CreateInvoiceDto {
     const value = this.invoiceForm.getRawValue();
     const gratuitous = this.gratuitous();
     return {
@@ -1093,7 +1106,6 @@ export class NewInvoicePage implements OnInit {
       withholdingOverrideReason: gratuitous || this.withholdingAbsent()
         ? undefined
         : (value.withholdingOverrideReason as string)?.trim() || undefined,
-      issue,
       lineItems: (value.lineItems as Array<Record<string, unknown>>).map(
         (line): CreateInvoiceLine => ({
           productId: (line['productId'] as string) || undefined,
@@ -1126,27 +1138,22 @@ export class NewInvoicePage implements OnInit {
 
     this.problems.set([]);
 
-    const payload = this.buildPayload(issue);
+    const payload = this.buildPayload();
+    const editing = this.editingId;
 
     this.isSaving.set(true);
-    if (this.editingId) {
-      this.submitEdit(this.editingId, payload);
-      return;
-    }
-    this.invoicesService.createInvoice(payload, this.draftKey).subscribe({
+    const request = editing
+      ? this.invoicesService.updateDraft(editing, payload)
+      : this.invoicesService.createInvoice(payload, this.draftKey);
+    request.subscribe({
       next: (invoice) => {
-        //  Estaban compuestos con literales en español dentro del componente, donde ninguna
-        //  revisión de plantillas los habría encontrado.
-        this.notificationService.showSuccess(
-          this.translate.instant(
-            issue ? 'invoices.new.invoice_number_issued' : 'invoices.new.draft_number_saved',
-            { number: issue ? (invoice.fiscalNumber ?? invoice.invoiceNumber) : invoice.invoiceNumber },
-          ),
-        );
-        //  Esta ventana ya cumplió: el registro existe y la página se va a la lista. Si se dejara
-        //  abierta seguiría anunciándose como «el formulario nuevo», y el siguiente clic en «Nuevo»
-        //  la enfocaría con el documento ya guardado dentro. Ver `TabContext.close`.
-        void this.router.navigate(['/invoices', invoice.id]).then(() => this.tab?.close());
+        this.invoiceForm.markAsPristine();
+        if (issue) {
+          this.previewIssue(invoice);
+          return;
+        }
+        this.sayDraftSaved(invoice);
+        this.openAndClose(invoice);
       },
       error: (err) => {
         this.notificationService.showHttpError(err, 'errors.save_document');
@@ -1156,44 +1163,79 @@ export class NewInvoicePage implements OnInit {
   }
 
   /**
-   * Save a draft being edited, and issue it if that was asked.
-   *
-   * Two requests, because they are two operations with their own permission, plan limit and
-   * idempotency key on the server. If the issue is refused, the edit is already saved: the person
-   * is told why it was not issued and stays on the draft they just saved, with nothing lost.
+   * Saving and issuing are two requests, because they are two operations with their own permission,
+   * plan limit and idempotency key on the server — and because the person reads the entry between
+   * them. Whatever stops the second, the draft is saved and nothing is lost.
    */
-  private submitEdit(id: string, payload: CreateInvoiceDto): void {
-    const { issue, ...contents } = payload;
-    this.invoicesService.updateDraft(id, contents).subscribe({
-      next: (saved) => {
-        this.invoiceForm.markAsPristine();
-        if (!issue) {
-          this.notificationService.showSuccess(
-            this.translate.instant('invoices.new.draft_number_saved', { number: saved.invoiceNumber }),
-          );
-          void this.router.navigate(['/invoices', id]).then(() => this.tab?.close());
-          return;
-        }
-        this.invoicesService.issue(id, payload.fiscalDocumentType).subscribe({
-          next: (issued) => {
-            this.notificationService.showSuccess(
-              this.translate.instant('invoices.new.invoice_number_issued', {
-                number: issued.fiscalNumber ?? issued.invoiceNumber,
-              }),
-            );
-            void this.router.navigate(['/invoices', id]).then(() => this.tab?.close());
-          },
-          error: (err) => {
-            this.notificationService.showHttpError(err, 'invoices.new.draft_saved_not_issued');
-            this.isSaving.set(false);
-          },
-        });
-      },
-      error: (err) => {
-        this.notificationService.showHttpError(err, 'errors.save_document');
+  private previewIssue(invoice: Invoice): void {
+    this.saved = invoice;
+    this.invoicesService.previewIssue(invoice.id, this.documentType()).subscribe({
+      next: (preview) => {
         this.isSaving.set(false);
+        this.issuePreview.set(preview);
       },
+      error: (err) => this.notIssued(err),
     });
+  }
+
+  issueSaved(consent: Consent<'issue_invoice'>): void {
+    const invoice = this.saved;
+    if (!invoice || this.isSaving()) return;
+    this.isSaving.set(true);
+    this.invoicesService.issue(invoice.id, consent, this.documentType()).subscribe({
+      next: (issued) => {
+        this.issuePreview.set(null);
+        this.notificationService.showSuccess('invoices.new.invoice_number_issued', { number: issued.fiscalNumber ?? issued.invoiceNumber });
+        this.openAndClose(issued);
+      },
+      error: (err) => this.notIssued(err),
+    });
+  }
+
+  /** They read what issuing would do and went back: it stays saved, and they stay on it. */
+  keepAsDraft(): void {
+    const invoice = this.saved;
+    this.issuePreview.set(null);
+    if (!invoice) return;
+    this.sayDraftSaved(invoice);
+    this.stayOnDraft(invoice);
+  }
+
+  private notIssued(err: unknown): void {
+    this.issuePreview.set(null);
+    this.isSaving.set(false);
+    this.notificationService.showHttpError(err, 'invoices.new.draft_saved_not_issued');
+    if (this.saved) this.stayOnDraft(this.saved);
+  }
+
+  /**
+   * A new document that was saved is no longer new: the window becomes the draft's, so saving again
+   * changes that draft instead of creating a second one.
+   */
+  private stayOnDraft(invoice: Invoice): void {
+    this.saved = null;
+    if (this.editingId) return;
+    const route = `/invoices/${invoice.id}/edit`;
+    if (this.tab) this.tab.replaceRoute(route, { title: invoice.invoiceNumber });
+    else void this.router.navigateByUrl(route);
+  }
+
+  private sayDraftSaved(invoice: Invoice): void {
+    this.notificationService.showSuccess('invoices.new.draft_number_saved', { number: invoice.invoiceNumber });
+  }
+
+  /**
+   * This window did its job: the record exists and the page goes to it. Left open it would keep
+   * announcing itself as «the new form», and the next «New» would bring it back with the finished
+   * document inside. See `TabContext.close`.
+   */
+  private openAndClose(invoice: Invoice): void {
+    void this.router.navigate(['/invoices', invoice.id]).then(() => this.tab?.close());
+  }
+
+  /** The type chosen, for the markets whose authority numbers the documents. */
+  private documentType(): string | undefined {
+    return this.buildPayload().fiscalDocumentType;
   }
 }
 

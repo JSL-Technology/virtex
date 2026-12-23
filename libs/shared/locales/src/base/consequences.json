@@ -1,0 +1,1787 @@
+{
+  "consequences.accept_quote.confirm": {
+    "es": "Registrar aceptación",
+    "en": "Record acceptance",
+    "pt": "Registrar aceitação"
+  },
+  "consequences.accept_quote.message": {
+    "es": "{{number}} quedará aceptada, con las existencias apartadas para el cliente. No vuelve a borrador.",
+    "en": "{{number}} will be accepted, with its stock reserved for the customer. It does not go back to draft.",
+    "pt": "{{number}} fica aceita, com as existências reservadas para o cliente. Não volta a rascunho."
+  },
+  "consequences.accept_quote.title": {
+    "es": "Registrar que el cliente aceptó",
+    "en": "Record the customer’s acceptance",
+    "pt": "Registrar a aceitação do cliente"
+  },
+  "consequences.activate_agreement.confirm": {
+    "es": "Poner en vigor",
+    "en": "Put in force",
+    "pt": "Pôr em vigor"
+  },
+  "consequences.activate_agreement.message": {
+    "es": "Desde ahora se podrán emitir órdenes a los precios de {{number}}. Sus líneas y topes ya no se editan.",
+    "en": "From now on orders can be issued at the prices of {{number}}. Its lines and limits are no longer edited.",
+    "pt": "A partir de agora podem ser emitidas ordens de compra aos preços de {{number}}. As suas linhas e limites deixam de ser editados."
+  },
+  "consequences.activate_agreement.title": {
+    "es": "Poner el acuerdo en vigor",
+    "en": "Put the agreement into force",
+    "pt": "Colocar o acordo em vigor"
+  },
+  "consequences.annul_rejected_invoice.confirm": {
+    "es": "Anular por rechazo",
+    "en": "Annul for rejection",
+    "pt": "Anular pela rejeição"
+  },
+  "consequences.annul_rejected_invoice.message": {
+    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. El documento sale de los reportes fiscales.",
+    "en": "The entries of {{number}} are reversed and the goods return to stock. The document leaves the tax reports.",
+    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. O documento sai dos relatórios fiscais."
+  },
+  "consequences.annul_rejected_invoice.message_reusable": {
+    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. Como la autoridad no consumió el número, lo llevará el próximo comprobante.",
+    "en": "The entries of {{number}} are reversed and the goods return to stock. Since the authority did not consume the number, the next document will carry it.",
+    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. Como a autoridade não consumiu o número, o próximo comprovante o usará."
+  },
+  "consequences.annul_rejected_invoice.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "consequences.annul_rejected_invoice.title": {
+    "es": "Anular el comprobante rechazado",
+    "en": "Annul the rejected document",
+    "pt": "Anular o comprovante rejeitado"
+  },
+  "consequences.answer_process_task.confirm": {
+    "es": "Enviar respuesta",
+    "en": "Send answer",
+    "pt": "Enviar resposta"
+  },
+  "consequences.answer_process_task.message": {
+    "es": "Respondes «{{outcome}}» en «{{task}}». El proceso sigue con tu respuesta y no se puede retirar.",
+    "en": "You answer “{{outcome}}” to “{{task}}”. The process continues with your answer, and it cannot be withdrawn.",
+    "pt": "Você responde «{{outcome}}» em «{{task}}». O processo continua com a sua resposta e ela não pode ser retirada."
+  },
+  "consequences.answer_process_task.title": {
+    "es": "Responder la tarea",
+    "en": "Answer the task",
+    "pt": "Responder à tarefa"
+  },
+  "consequences.apply_reconciliation_rules.done": {
+    "es": "Movimientos conciliados por las reglas: {{count}}.",
+    "en": "Movements matched by the rules: {{count}}.",
+    "pt": "Movimentos conciliados pelas regras: {{count}}."
+  },
+  "consequences.apply_reconciliation_rules.undone": {
+    "es": "Se deshizo lo que hicieron las reglas.",
+    "en": "What the rules did was undone.",
+    "pt": "O que as regras fizeram foi desfeito."
+  },
+  "consequences.approve_document.confirm": {
+    "es": "Aprobar",
+    "en": "Approve",
+    "pt": "Aprovar"
+  },
+  "consequences.approve_document.message": {
+    "es": "Apruebas {{document}} por {{total}}. Queda registrado con tu nombre y no se puede retirar.",
+    "en": "You approve {{document}} for {{total}}. It is recorded under your name and cannot be withdrawn.",
+    "pt": "Você aprova {{document}} por {{total}}. Fica registrado com o seu nome e não pode ser retirado."
+  },
+  "consequences.approve_document.message_plain": {
+    "es": "Apruebas {{document}}. Queda registrado con tu nombre y no se puede retirar.",
+    "en": "You approve {{document}}. It is recorded under your name and cannot be withdrawn.",
+    "pt": "Você aprova {{document}}. Fica registrado com o seu nome e não pode ser retirado."
+  },
+  "consequences.approve_document.title": {
+    "es": "Aprobar la solicitud",
+    "en": "Approve the request",
+    "pt": "Aprovar o pedido"
+  },
+  "consequences.approve_order.confirm": {
+    "es": "Aprobar orden",
+    "en": "Approve order",
+    "pt": "Aprovar ordem de compra"
+  },
+  "consequences.approve_order.message": {
+    "es": "Autorizas comprar a {{supplier}} por {{total}}. {{number}} no vuelve a borrador: si algo cambia, se cancela y se hace otra.",
+    "en": "You authorise buying from {{supplier}} for {{total}}. {{number}} does not go back to draft: if something changes, it is cancelled and a new one is made.",
+    "pt": "Você autoriza a compra a {{supplier}} por {{total}}. {{number}} não volta a rascunho: se algo mudar, cancela-se e faz-se outra."
+  },
+  "consequences.approve_order.title": {
+    "es": "Aprobar la orden de compra",
+    "en": "Approve the purchase order",
+    "pt": "Aprovar a ordem de compra"
+  },
+  "consequences.approve_payroll.confirm": {
+    "es": "Aprobar nómina",
+    "en": "Approve payroll",
+    "pt": "Aprovar folha"
+  },
+  "consequences.approve_payroll.message": {
+    "es": "Aprobar contabiliza el asiento y cierra la nómina a cambios. Un error posterior solo se corrige con una nómina de ajuste. Se te pedirá la contraseña.",
+    "en": "Approving posts the entry and closes the payroll to changes. A later mistake is only corrected with an adjustment payroll. You will be asked for your password.",
+    "pt": "Aprovar contabiliza o lançamento e fecha a folha para alterações. Um erro posterior só se corrige com uma folha de ajuste. Sua senha será pedida."
+  },
+  "consequences.approve_payroll.message_warnings": {
+    "es": "Hay novedades que pagan más que el salario mensual del empleado: apruebas confirmando que las revisaste. Aprobar contabiliza el asiento y cierra la nómina a cambios. Se te pedirá la contraseña.",
+    "en": "There are entries that pay more than the employee’s monthly salary: by approving you confirm you reviewed them. Approving posts the entry and closes the payroll to changes. You will be asked for your password.",
+    "pt": "Há movimentos que pagam mais do que o salário mensal do funcionário: ao aprovar você confirma que os revisou. Aprovar contabiliza o lançamento e fecha a folha para alterações. Sua senha será pedida."
+  },
+  "consequences.approve_payroll.title": {
+    "es": "Aprobar la nómina",
+    "en": "Approve the payroll run",
+    "pt": "Aprovar a folha"
+  },
+  "consequences.approve_requisition.confirm": {
+    "es": "Aprobar requisición",
+    "en": "Approve requisition",
+    "pt": "Aprovar requisição"
+  },
+  "consequences.approve_requisition.message": {
+    "es": "{{number}}, por {{total}} estimados, quedará lista para comprarse. Una requisición aprobada no vuelve a borrador.",
+    "en": "{{number}}, estimated at {{total}}, will be ready to be purchased. An approved requisition does not go back to draft.",
+    "pt": "{{number}}, com {{total}} estimados, fica pronta para ser comprada. Uma requisição aprovada não volta a rascunho."
+  },
+  "consequences.approve_requisition.title": {
+    "es": "Aprobar la requisición",
+    "en": "Approve the requisition",
+    "pt": "Aprovar a requisição"
+  },
+  "consequences.authorize_retransmission.confirm": {
+    "es": "Autorizar reenvío",
+    "en": "Authorize resend",
+    "pt": "Autorizar reenvio"
+  },
+  "consequences.authorize_retransmission.message": {
+    "es": "Solo si comprobaste en el portal de {{authority}} que este documento NO consta recibido. Si ya lo tenía, el reenvío quedaría como duplicado. Indica qué comprobaste: queda registrado con tu nombre.",
+    "en": "Only if you checked {{authority}}'s portal and this document is NOT on record as received. If it was, the resend would be a duplicate. Say what you checked: it is recorded under your name.",
+    "pt": "Somente se verificou no portal de {{authority}} que este documento NÃO consta como recebido. Se já o tinha, o reenvio ficaria como duplicado. Indique o que verificou: fica registrado com o seu nome."
+  },
+  "consequences.authorize_retransmission.reason": {
+    "es": "Qué comprobaste y dónde",
+    "en": "What you checked, and where",
+    "pt": "O que verificou e onde"
+  },
+  "consequences.authorize_retransmission.title": {
+    "es": "Autorizar el reenvío",
+    "en": "Authorize resending",
+    "pt": "Autorizar o reenvio"
+  },
+  "consequences.award_dearer_rfq.confirm": {
+    "es": "Adjudicar",
+    "en": "Award",
+    "pt": "Adjudicar"
+  },
+  "consequences.award_dearer_rfq.message": {
+    "es": "Se creará una orden de compra en borrador para {{supplier}} por {{total}}, a los precios de su cotización; las demás quedan descartadas. No es la más baja: explica por qué la eliges, el motivo queda en la solicitud.",
+    "en": "A draft purchase order for {{supplier}} for {{total}} will be created at the prices of its quote; the others are discarded. It is not the lowest: explain why you choose it, the reason is kept on the request.",
+    "pt": "Será criada uma ordem de compra em rascunho para {{supplier}} por {{total}}, aos preços da sua cotação; as restantes ficam descartadas. Não é a mais baixa: explique por que a escolhe, o motivo fica no pedido."
+  },
+  "consequences.award_dearer_rfq.reason": {
+    "es": "Motivo de la adjudicación",
+    "en": "Reason for the award",
+    "pt": "Motivo da adjudicação"
+  },
+  "consequences.award_dearer_rfq.title": {
+    "es": "Adjudicar la cotización",
+    "en": "Award the quotation",
+    "pt": "Adjudicar a cotação"
+  },
+  "consequences.award_rfq.confirm": {
+    "es": "Adjudicar",
+    "en": "Award",
+    "pt": "Adjudicar"
+  },
+  "consequences.award_rfq.message": {
+    "es": "Se creará una orden de compra en borrador para {{supplier}} por {{total}}, a los precios de su cotización; las demás quedan descartadas.",
+    "en": "A draft purchase order for {{supplier}} for {{total}} will be created at the prices of its quote; the others are discarded.",
+    "pt": "Será criada uma ordem de compra em rascunho para {{supplier}} por {{total}}, aos preços da sua cotação; as restantes ficam descartadas."
+  },
+  "consequences.award_rfq.title": {
+    "es": "Adjudicar la cotización",
+    "en": "Award the quotation",
+    "pt": "Adjudicar a cotação"
+  },
+  "consequences.block_user.confirm": {
+    "es": "Bloquear y cerrar sesión",
+    "en": "Block and sign out",
+    "pt": "Bloquear e terminar sessão"
+  },
+  "consequences.block_user.message": {
+    "es": "{{name}} deja de poder entrar y se cierran todas sus sesiones ahora mismo.",
+    "en": "{{name}} will not be able to sign in and all their sessions will be closed right now.",
+    "pt": "{{name}} não poderá entrar e todas as suas sessões serão fechadas agora mesmo."
+  },
+  "consequences.block_user.title": {
+    "es": "Bloquear al usuario",
+    "en": "Block the user",
+    "pt": "Bloquear o usuário"
+  },
+  "consequences.cancel_adjustment.confirm": {
+    "es": "Anular ajuste",
+    "en": "Void adjustment",
+    "pt": "Anular ajuste"
+  },
+  "consequences.cancel_adjustment.message": {
+    "es": "El borrador {{number}} quedará anulado y no moverá existencias.",
+    "en": "Draft {{number}} will be voided and will move no stock.",
+    "pt": "O rascunho {{number}} fica anulado e não movimentará existências."
+  },
+  "consequences.cancel_adjustment.title": {
+    "es": "Anular ajuste",
+    "en": "Cancel adjustment",
+    "pt": "Cancelar ajuste"
+  },
+  "consequences.cancel_order.confirm": {
+    "es": "Cancelar la orden",
+    "en": "Cancel the order",
+    "pt": "Cancelar a ordem de compra"
+  },
+  "consequences.cancel_order.message": {
+    "es": "Ya no será posible recibir ni facturar {{number}}, y no se puede deshacer.",
+    "en": "It will no longer be possible to receive or bill {{number}}, and it cannot be undone.",
+    "pt": "Deixará de ser possível receber ou faturar {{number}}, e não pode ser desfeito."
+  },
+  "consequences.cancel_order.reason": {
+    "es": "Motivo de la cancelación",
+    "en": "Why it is being cancelled",
+    "pt": "Motivo do cancelamento"
+  },
+  "consequences.cancel_order.title": {
+    "es": "Cancelar la orden",
+    "en": "Cancel the order",
+    "pt": "Cancelar o pedido"
+  },
+  "consequences.cancel_payroll.confirm": {
+    "es": "Anular nómina",
+    "en": "Void payroll",
+    "pt": "Anular folha"
+  },
+  "consequences.cancel_payroll.message": {
+    "es": "Se retiran sus cálculos y recibos, y no podrás reabrirla: habrá que crear otra.",
+    "en": "Its calculations and payslips are withdrawn, and you will not be able to reopen it: another one will have to be created.",
+    "pt": "Seus cálculos e recibos são retirados e você não poderá reabri-la: será preciso criar outra."
+  },
+  "consequences.cancel_payroll.title": {
+    "es": "Anular la nómina",
+    "en": "Cancel the payroll run",
+    "pt": "Anular a folha"
+  },
+  "consequences.cancel_process_run.confirm": {
+    "es": "Cancelar ejecución",
+    "en": "Cancel run",
+    "pt": "Cancelar execução"
+  },
+  "consequences.cancel_process_run.message": {
+    "es": "Las tareas abiertas se cierran y la ejecución no continuará. Indica el motivo; queda en el historial.",
+    "en": "Open tasks are closed and the run will not continue. Give the reason; it is kept in the history.",
+    "pt": "As tarefas abertas são fechadas e a execução não continuará. Indique o motivo; fica no histórico."
+  },
+  "consequences.cancel_process_run.reason": {
+    "es": "Motivo de la cancelación",
+    "en": "Reason for cancelling",
+    "pt": "Motivo do cancelamento"
+  },
+  "consequences.cancel_process_run.title": {
+    "es": "Cancelar la ejecución",
+    "en": "Cancel the run",
+    "pt": "Cancelar a execução"
+  },
+  "consequences.cancel_quote.confirm": {
+    "es": "Cancelar cotización",
+    "en": "Cancel quote",
+    "pt": "Cancelar cotação"
+  },
+  "consequences.cancel_quote.message": {
+    "es": "{{number}} se retira y conserva su número. Puedes indicar el motivo.",
+    "en": "{{number}} is withdrawn and keeps its number. You can state the reason.",
+    "pt": "{{number}} é retirada e conserva o seu número. Você pode indicar o motivo."
+  },
+  "consequences.cancel_quote.reason": {
+    "es": "Motivo (opcional)",
+    "en": "Reason (optional)",
+    "pt": "Motivo (opcional)"
+  },
+  "consequences.cancel_quote.title": {
+    "es": "Cancelar cotización",
+    "en": "Cancel quote",
+    "pt": "Cancelar cotação"
+  },
+  "consequences.cancel_rfq.confirm": {
+    "es": "Anular solicitud",
+    "en": "Void request",
+    "pt": "Anular pedido"
+  },
+  "consequences.cancel_rfq.message": {
+    "es": "Anular {{number}} impide adjudicarla. ¿Por qué se anula?",
+    "en": "Voiding {{number}} prevents it from being awarded. Why is it voided?",
+    "pt": "Anular {{number}} impede a sua adjudicação. Por que é anulado?"
+  },
+  "consequences.cancel_rfq.reason": {
+    "es": "Motivo de la anulación",
+    "en": "Reason for voiding",
+    "pt": "Motivo da anulação"
+  },
+  "consequences.cancel_rfq.title": {
+    "es": "Anular la solicitud de cotización",
+    "en": "Cancel the request for quotation",
+    "pt": "Anular o pedido de cotação"
+  },
+  "consequences.cancel_transfer.confirm": {
+    "es": "Anular transferencia",
+    "en": "Void transfer",
+    "pt": "Anular transferência"
+  },
+  "consequences.cancel_transfer.message": {
+    "es": "El borrador {{number}} quedará anulado y no moverá existencias.",
+    "en": "Draft {{number}} will be voided and will move no stock.",
+    "pt": "O rascunho {{number}} fica anulado e não movimentará existências."
+  },
+  "consequences.cancel_transfer.title": {
+    "es": "Anular transferencia",
+    "en": "Cancel transfer",
+    "pt": "Cancelar transferência"
+  },
+  "consequences.close_agreement.confirm": {
+    "es": "Cerrar acuerdo",
+    "en": "Close agreement",
+    "pt": "Fechar acordo"
+  },
+  "consequences.close_agreement.message": {
+    "es": "Lo ya emitido contra {{number}} se mantiene; no se emitirán más órdenes. ¿Por qué se cierra?",
+    "en": "What was already issued against {{number}} stands; no more orders will be issued. Why is it closed?",
+    "pt": "O que já foi emitido contra {{number}} mantém-se; não se emitirão mais ordens de compra. Por que é fechado?"
+  },
+  "consequences.close_agreement.reason": {
+    "es": "Motivo del cierre",
+    "en": "Reason for closing",
+    "pt": "Motivo do fecho"
+  },
+  "consequences.close_agreement.title": {
+    "es": "Cerrar el acuerdo",
+    "en": "Close the agreement",
+    "pt": "Fechar o acordo"
+  },
+  "consequences.close_order.confirm": {
+    "es": "Cerrar el saldo",
+    "en": "Close the balance",
+    "pt": "Fechar o saldo"
+  },
+  "consequences.close_order.message": {
+    "es": "Lo que falta por recibir de {{number}} no llegará. Lo recibido se queda y se puede facturar; la orden ya no recibirá más.",
+    "en": "What is still to be received from {{number}} will not arrive. What was received stays and can be billed; the order receives nothing more.",
+    "pt": "O que falta receber de {{number}} não chegará. O recebido fica e pode ser faturado; a ordem não receberá mais."
+  },
+  "consequences.close_order.reason": {
+    "es": "Motivo del cierre",
+    "en": "Reason for closing",
+    "pt": "Motivo do fecho"
+  },
+  "consequences.close_order.title": {
+    "es": "Cerrar el saldo de la orden",
+    "en": "Close the order balance",
+    "pt": "Fechar o saldo da ordem"
+  },
+  "consequences.close_reconciliation.confirm": {
+    "es": "Cerrar conciliación",
+    "en": "Close reconciliation",
+    "pt": "Fechar conciliação"
+  },
+  "consequences.close_reconciliation.message": {
+    "es": "El estado de cuenta del {{from}} al {{to}} queda conciliado y sus movimientos ya no se cambian. Para corregir algo habrá que reabrirlo, con su motivo.",
+    "en": "The statement from {{from}} to {{to}} is reconciled and its movements can no longer be changed. To correct something it will have to be reopened, with a reason.",
+    "pt": "O extrato de {{from}} a {{to}} fica conciliado e os seus movimentos deixam de poder ser alterados. Para corrigir algo será preciso reabri-lo, com o motivo."
+  },
+  "consequences.close_reconciliation.title": {
+    "es": "Cerrar la conciliación",
+    "en": "Close the reconciliation",
+    "pt": "Fechar a conciliação"
+  },
+  "consequences.convert_quote.confirm": {
+    "es": "Crear factura en borrador",
+    "en": "Create draft invoice",
+    "pt": "Criar fatura em rascunho"
+  },
+  "consequences.convert_quote.message": {
+    "es": "Se creará una factura en borrador con las líneas de la cotización {{number}}. La emites cuando corresponda.",
+    "en": "A draft invoice will be created with the lines of quote {{number}}. You issue it when appropriate.",
+    "pt": "Será criada uma fatura em rascunho com as linhas da cotação {{number}}. Você a emite quando for o caso."
+  },
+  "consequences.convert_quote.title": {
+    "es": "Convertir en factura",
+    "en": "Convert to invoice",
+    "pt": "Converter em fatura"
+  },
+  "consequences.deactivate_certificate.confirm": {
+    "es": "Desactivar certificado",
+    "en": "Deactivate certificate",
+    "pt": "Desativar certificado"
+  },
+  "consequences.deactivate_certificate.message": {
+    "es": "Sin «{{name}}» la empresa deja de emitir comprobantes electrónicos hasta tener otro cargado. Se te pedirá la contraseña.",
+    "en": "Without “{{name}}” the company stops issuing electronic documents until another one is uploaded. You will be asked for your password.",
+    "pt": "Sem «{{name}}» a empresa deixa de emitir documentos eletrónicos até que se carregue outro. Sua senha será pedida."
+  },
+  "consequences.deactivate_certificate.title": {
+    "es": "Desactivar el certificado de firma",
+    "en": "Deactivate the signing certificate",
+    "pt": "Desativar o certificado de assinatura"
+  },
+  "consequences.decline_invitation.confirm": {
+    "es": "Rechazar invitación",
+    "en": "Decline invitation",
+    "pt": "Recusar convite"
+  },
+  "consequences.decline_invitation.message": {
+    "es": "No entrarás a {{company}}. Si cambias de opinión, tendrán que invitarte de nuevo.",
+    "en": "You will not join {{company}}. If you change your mind, they will have to invite you again.",
+    "pt": "Você não entrará em {{company}}. Se mudar de ideia, terão de convidá-lo de novo."
+  },
+  "consequences.decline_invitation.title": {
+    "es": "Rechazar la invitación",
+    "en": "Decline the invitation",
+    "pt": "Recusar o convite"
+  },
+  "consequences.delete_ai_conversation.confirm": {
+    "es": "Borrar conversación",
+    "en": "Delete conversation",
+    "pt": "Apagar conversa"
+  },
+  "consequences.delete_ai_conversation.message": {
+    "es": "«{{title}}» se borra y no se puede recuperar. Las propuestas que confirmaste se conservan como registro.",
+    "en": "“{{title}}” is deleted and cannot be recovered. The proposals you confirmed are kept as a record.",
+    "pt": "«{{title}}» é apagada e não pode ser recuperada. As propostas que você confirmou são conservadas como registro."
+  },
+  "consequences.delete_ai_conversation.title": {
+    "es": "Borrar la conversación",
+    "en": "Delete the conversation",
+    "pt": "Apagar a conversa"
+  },
+  "consequences.delete_ai_data.confirm": {
+    "es": "Borrar todas mis conversaciones",
+    "en": "Delete all my conversations",
+    "pt": "Apagar todas as minhas conversas"
+  },
+  "consequences.delete_ai_data.message": {
+    "es": "Se borran todas tus conversaciones con el asistente en esta empresa y lo que se leyó en ellas. Las propuestas que confirmaste o descartaste se conservan como registro. No se puede deshacer.",
+    "en": "All your assistant conversations in this company, and what was read in them, are deleted. Proposals you confirmed or discarded are kept as a record. This cannot be undone.",
+    "pt": "Todas as suas conversas com o assistente nesta empresa, e o que foi lido nelas, são apagadas. As propostas que você confirmou ou descartou ficam como registro. Não pode ser desfeito."
+  },
+  "consequences.delete_ai_data.title": {
+    "es": "¿Borrar todas tus conversaciones?",
+    "en": "Delete all your conversations?",
+    "pt": "Apagar todas as suas conversas?"
+  },
+  "consequences.delete_approval_policy.confirm": {
+    "es": "Eliminar política",
+    "en": "Delete policy",
+    "pt": "Eliminar política"
+  },
+  "consequences.delete_approval_policy.message": {
+    "es": "«{{name}}» se elimina. Los documentos nuevos de ese tipo se registrarán sin aprobación.",
+    "en": "“{{name}}” is deleted. New documents of that type will be recorded without approval.",
+    "pt": "«{{name}}» é eliminada. Os documentos novos desse tipo serão registrados sem aprovação."
+  },
+  "consequences.delete_approval_policy.title": {
+    "es": "Eliminar política de aprobación",
+    "en": "Delete approval policy",
+    "pt": "Excluir política de aprovação"
+  },
+  "consequences.delete_bank.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_bank.message": {
+    "es": "«{{name}}» saldrá del catálogo.",
+    "en": "“{{name}}” will leave the catalogue.",
+    "pt": "«{{name}}» sairá do catálogo."
+  },
+  "consequences.delete_bank.title": {
+    "es": "¿Eliminar el banco?",
+    "en": "Delete the bank?",
+    "pt": "Excluir o banco?"
+  },
+  "consequences.delete_branch.confirm": {
+    "es": "Eliminar sucursal",
+    "en": "Delete branch",
+    "pt": "Eliminar filial"
+  },
+  "consequences.delete_branch.message": {
+    "es": "«{{name}}» se elimina. Solo es posible si nunca emitió nada; si lo hizo, desactívala.",
+    "en": "“{{name}}” is deleted. It is only possible if it never issued anything; if it did, deactivate it.",
+    "pt": "«{{name}}» é eliminada. Só é possível se nunca emitiu nada; se o fez, desative-a."
+  },
+  "consequences.delete_branch.title": {
+    "es": "Eliminar sucursal",
+    "en": "Delete branch",
+    "pt": "Excluir filial"
+  },
+  "consequences.delete_currency.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_currency.message": {
+    "es": "{{name}} dejará de ofrecerse en los documentos y las cuentas.",
+    "en": "{{name}} will no longer be offered on documents and accounts.",
+    "pt": "{{name}} deixa de ser oferecida nos documentos e nas contas."
+  },
+  "consequences.delete_currency.title": {
+    "es": "Eliminar la moneda",
+    "en": "Delete the currency",
+    "pt": "Eliminar a moeda"
+  },
+  "consequences.delete_customer.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_customer.message": {
+    "es": "«{{name}}» se elimina y no se puede recuperar.",
+    "en": "“{{name}}” is deleted and cannot be recovered.",
+    "pt": "«{{name}}» é eliminado e não pode ser recuperado."
+  },
+  "consequences.delete_customer.title": {
+    "es": "Eliminar cliente",
+    "en": "Delete customer",
+    "pt": "Excluir cliente"
+  },
+  "consequences.delete_department.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_department.message": {
+    "es": "«{{name}}» se elimina. Solo es posible si no tiene empleados.",
+    "en": "“{{name}}” is deleted. It is only possible if it has no employees.",
+    "pt": "«{{name}}» é eliminado. Só é possível se não tiver funcionários."
+  },
+  "consequences.delete_department.title": {
+    "es": "Eliminar departamento",
+    "en": "Delete department",
+    "pt": "Eliminar departamento"
+  },
+  "consequences.delete_employee.confirm": {
+    "es": "Eliminar expediente",
+    "en": "Delete file",
+    "pt": "Eliminar processo"
+  },
+  "consequences.delete_employee.message": {
+    "es": "El expediente de {{name}} se elimina y no se puede recuperar. Si ya no trabaja en la empresa, dale de baja en su lugar.",
+    "en": "The file of {{name}} is deleted and cannot be recovered. If they no longer work at the company, end their employment instead.",
+    "pt": "O processo de {{name}} é eliminado e não pode ser recuperado. Se já não trabalha na empresa, registre a saída dele."
+  },
+  "consequences.delete_employee.title": {
+    "es": "Eliminar al empleado",
+    "en": "Delete the employee",
+    "pt": "Eliminar o funcionário"
+  },
+  "consequences.delete_exchange_rate.confirm": {
+    "es": "Eliminar tasa",
+    "en": "Delete rate",
+    "pt": "Eliminar taxa"
+  },
+  "consequences.delete_exchange_rate.message": {
+    "es": "Se eliminará la tasa {{pair}} del {{date}}. Los documentos ya registrados conservan la tasa con que se convirtieron.",
+    "en": "The {{pair}} rate for {{date}} will be deleted. Documents already recorded keep the rate they converted at.",
+    "pt": "A taxa {{pair}} de {{date}} será excluída. Os documentos já registrados mantêm a taxa com que foram convertidos."
+  },
+  "consequences.delete_exchange_rate.title": {
+    "es": "Eliminar tasa",
+    "en": "Delete rate",
+    "pt": "Excluir taxa"
+  },
+  "consequences.delete_file.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_file.message": {
+    "es": "«{{name}}» se borra y no se puede recuperar.",
+    "en": "“{{name}}” is deleted and cannot be recovered.",
+    "pt": "«{{name}}» é apagado e não pode ser recuperado."
+  },
+  "consequences.delete_file.message_folder": {
+    "es": "«{{name}}» se borra con todo lo que contiene y no se puede recuperar.",
+    "en": "“{{name}}” is deleted with everything in it and cannot be recovered.",
+    "pt": "«{{name}}» é apagada com tudo o que contém e não pode ser recuperada."
+  },
+  "consequences.delete_file.title": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_identity_provider.confirm": {
+    "es": "Eliminar proveedor",
+    "en": "Delete provider",
+    "pt": "Eliminar fornecedor"
+  },
+  "consequences.delete_identity_provider.message": {
+    "es": "Nadie puede entrar ya con «{{name}}». Quien solo entraba así se queda sin acceso hasta que tenga contraseña. Se te pedirá la tuya.",
+    "en": "Nobody will be able to sign in with “{{name}}”. Whoever only signed in that way has no access until they have a password. You will be asked for yours.",
+    "pt": "Ninguém poderá entrar com «{{name}}». Quem só entrava assim fica sem acesso até ter senha. A sua senha será pedida."
+  },
+  "consequences.delete_identity_provider.title": {
+    "es": "Eliminar el proveedor de identidad",
+    "en": "Delete the identity provider",
+    "pt": "Eliminar o fornecedor de identidade"
+  },
+  "consequences.delete_order.confirm": {
+    "es": "Eliminar borrador",
+    "en": "Delete draft",
+    "pt": "Eliminar rascunho"
+  },
+  "consequences.delete_order.message": {
+    "es": "El borrador {{number}} se elimina y no se puede recuperar.",
+    "en": "Draft {{number}} is deleted and cannot be recovered.",
+    "pt": "O rascunho {{number}} é eliminado e não pode ser recuperado."
+  },
+  "consequences.delete_order.title": {
+    "es": "Eliminar la orden de compra",
+    "en": "Delete the purchase order",
+    "pt": "Eliminar a ordem de compra"
+  },
+  "consequences.delete_payroll_concept.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_payroll_concept.message": {
+    "es": "«{{name}}» dejará de ofrecerse en las nóminas nuevas. Las ya calculadas lo conservan.",
+    "en": "“{{name}}” will no longer be offered on new payrolls. Those already calculated keep it.",
+    "pt": "«{{name}}» deixa de ser oferecido nas folhas novas. As já calculadas conservam-no."
+  },
+  "consequences.delete_payroll_concept.title": {
+    "es": "Eliminar concepto",
+    "en": "Delete concept",
+    "pt": "Eliminar conceito"
+  },
+  "consequences.delete_price_list.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_price_list.message": {
+    "es": "«{{name}}» se elimina y no se puede recuperar. Los clientes que la usan pasarán al precio del catálogo.",
+    "en": "“{{name}}” is deleted and cannot be recovered. Customers that use it will get the catalogue price.",
+    "pt": "«{{name}}» é eliminada e não pode ser recuperada. Os clientes que a usam passarão ao preço do catálogo."
+  },
+  "consequences.delete_price_list.title": {
+    "es": "Eliminar lista de precios",
+    "en": "Delete price list",
+    "pt": "Excluir tabela de preços"
+  },
+  "consequences.delete_process.confirm": {
+    "es": "Eliminar borrador",
+    "en": "Delete draft",
+    "pt": "Eliminar rascunho"
+  },
+  "consequences.delete_process.message": {
+    "es": "Se eliminará «{{name}}» (v{{version}}). Esta acción no se puede deshacer.",
+    "en": "“{{name}}” (v{{version}}) will be deleted. This cannot be undone.",
+    "pt": "«{{name}}» (v{{version}}) será eliminado. Esta ação não pode ser anulada."
+  },
+  "consequences.delete_process.message_draft": {
+    "es": "Se eliminará el borrador v{{version}} de «{{name}}». La versión publicada sigue en uso.",
+    "en": "The v{{version}} draft of “{{name}}” will be deleted. The published version stays in use.",
+    "pt": "O rascunho v{{version}} de «{{name}}» será eliminado. A versão publicada continua em uso."
+  },
+  "consequences.delete_process.title": {
+    "es": "¿Eliminar el borrador?",
+    "en": "Delete the draft?",
+    "pt": "Eliminar o rascunho?"
+  },
+  "consequences.delete_product.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_product.message": {
+    "es": "«{{name}}» se elimina y no se puede recuperar.",
+    "en": "“{{name}}” is deleted and cannot be recovered.",
+    "pt": "«{{name}}» é eliminado e não pode ser recuperado."
+  },
+  "consequences.delete_product.title": {
+    "es": "Eliminar producto",
+    "en": "Delete product",
+    "pt": "Excluir produto"
+  },
+  "consequences.delete_product_category.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_product_category.message": {
+    "es": "¿Eliminar la categoría «{{name}}»? Solo es posible si no tiene subcategorías ni productos.",
+    "en": "Delete the category “{{name}}”? Only possible if it has no subcategories and no products.",
+    "pt": "Eliminar a categoria «{{name}}»? Só é possível se não tiver subcategorias nem produtos."
+  },
+  "consequences.delete_product_category.title": {
+    "es": "Eliminar categoría",
+    "en": "Delete category",
+    "pt": "Eliminar categoria"
+  },
+  "consequences.delete_products.confirm": {
+    "es": "Eliminar productos",
+    "en": "Delete products",
+    "pt": "Eliminar produtos"
+  },
+  "consequences.delete_products.message": {
+    "es": "Se eliminan los {{count}} productos seleccionados y no se pueden recuperar. Los que ya usa algún documento se quedan.",
+    "en": "The {{count}} selected products are deleted and cannot be recovered. Those already used by a document stay.",
+    "pt": "Os {{count}} produtos selecionados são eliminados e não podem ser recuperados. Os que já são usados por algum documento permanecem."
+  },
+  "consequences.delete_products.title": {
+    "es": "Eliminar los productos seleccionados",
+    "en": "Delete the selected products",
+    "pt": "Eliminar os produtos selecionados"
+  },
+  "consequences.delete_requisition.confirm": {
+    "es": "Eliminar borrador",
+    "en": "Delete draft",
+    "pt": "Eliminar rascunho"
+  },
+  "consequences.delete_requisition.message": {
+    "es": "El borrador {{number}} se elimina y no se puede recuperar.",
+    "en": "Draft {{number}} is deleted and cannot be recovered.",
+    "pt": "O rascunho {{number}} é eliminado e não pode ser recuperado."
+  },
+  "consequences.delete_requisition.title": {
+    "es": "Eliminar la requisición",
+    "en": "Delete the requisition",
+    "pt": "Eliminar a requisição"
+  },
+  "consequences.delete_role.confirm": {
+    "es": "Eliminar rol",
+    "en": "Delete role",
+    "pt": "Eliminar função"
+  },
+  "consequences.delete_role.message": {
+    "es": "«{{name}}» se elimina y no se puede recuperar. Se te pedirá la contraseña.",
+    "en": "“{{name}}” is deleted and cannot be recovered. You will be asked for your password.",
+    "pt": "«{{name}}» é eliminada e não pode ser recuperada. Sua senha será pedida."
+  },
+  "consequences.delete_role.title": {
+    "es": "Eliminar rol",
+    "en": "Delete role",
+    "pt": "Excluir perfil"
+  },
+  "consequences.delete_sso_domain.confirm": {
+    "es": "Eliminar dominio",
+    "en": "Delete domain",
+    "pt": "Eliminar domínio"
+  },
+  "consequences.delete_sso_domain.message": {
+    "es": "Quien tenga un correo de {{domain}} dejará de ir al inicio de sesión de la empresa. Se te pedirá la contraseña.",
+    "en": "Whoever has an email at {{domain}} will no longer be taken to the company sign-in. You will be asked for your password.",
+    "pt": "Quem tiver um e-mail de {{domain}} deixa de ser levado ao início de sessão da empresa. Sua senha será pedida."
+  },
+  "consequences.delete_sso_domain.title": {
+    "es": "Eliminar el dominio",
+    "en": "Delete the domain",
+    "pt": "Eliminar o domínio"
+  },
+  "consequences.delete_supplier.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_supplier.message": {
+    "es": "«{{name}}» se elimina y no se puede recuperar.",
+    "en": "“{{name}}” is deleted and cannot be recovered.",
+    "pt": "«{{name}}» é eliminado e não pode ser recuperado."
+  },
+  "consequences.delete_supplier.title": {
+    "es": "Eliminar proveedor",
+    "en": "Delete supplier",
+    "pt": "Excluir fornecedor"
+  },
+  "consequences.delete_tax.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_tax.message": {
+    "es": "«{{name}}» se elimina y no se puede recuperar. Los documentos ya emitidos conservan su impuesto.",
+    "en": "“{{name}}” is deleted and cannot be recovered. Documents already issued keep their tax.",
+    "pt": "«{{name}}» é eliminado e não pode ser recuperado. Os documentos já emitidos conservam o seu imposto."
+  },
+  "consequences.delete_tax.title": {
+    "es": "Eliminar impuesto",
+    "en": "Delete tax",
+    "pt": "Excluir imposto"
+  },
+  "consequences.delete_tax_jurisdiction.confirm": {
+    "es": "Eliminar jurisdicción",
+    "en": "Delete jurisdiction",
+    "pt": "Eliminar jurisdição"
+  },
+  "consequences.delete_tax_jurisdiction.message": {
+    "es": "«{{name}}» dejará de ofrecerse en los documentos nuevos. Los ya emitidos no cambian.",
+    "en": "“{{name}}” will no longer be offered on new documents. Those already issued do not change.",
+    "pt": "«{{name}}» deixa de ser oferecida nos documentos novos. Os já emitidos não mudam."
+  },
+  "consequences.delete_tax_jurisdiction.title": {
+    "es": "Eliminar la jurisdicción",
+    "en": "Delete the jurisdiction",
+    "pt": "Eliminar a jurisdição"
+  },
+  "consequences.delete_unit.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_unit.message": {
+    "es": "«{{name}}» ({{symbol}}) dejará de ofrecerse en los productos y documentos.",
+    "en": "“{{name}}” ({{symbol}}) will no longer be offered on products and documents.",
+    "pt": "«{{name}}» ({{symbol}}) deixa de ser oferecida nos produtos e documentos."
+  },
+  "consequences.delete_unit.title": {
+    "es": "Eliminar unidad",
+    "en": "Delete unit",
+    "pt": "Excluir unidade"
+  },
+  "consequences.delete_user.confirm": {
+    "es": "Eliminar usuario",
+    "en": "Delete user",
+    "pt": "Eliminar usuário"
+  },
+  "consequences.delete_user.message": {
+    "es": "{{name}} perderá el acceso y su cuenta se elimina. No se puede deshacer. Se te pedirá la contraseña.",
+    "en": "{{name}} will lose access and their account is deleted. It cannot be undone. You will be asked for your password.",
+    "pt": "{{name}} perderá o acesso e a sua conta é eliminada. Não pode ser desfeito. Sua senha será pedida."
+  },
+  "consequences.delete_user.title": {
+    "es": "Eliminar al usuario",
+    "en": "Delete the user",
+    "pt": "Excluir o usuário"
+  },
+  "consequences.delete_warehouse.confirm": {
+    "es": "Eliminar",
+    "en": "Delete",
+    "pt": "Eliminar"
+  },
+  "consequences.delete_warehouse.message": {
+    "es": "«{{name}}» se elimina con sus ubicaciones. Solo es posible si nunca tuvo movimientos.",
+    "en": "“{{name}}” is deleted with its locations. It is only possible if it never had movements.",
+    "pt": "«{{name}}» é eliminado com as suas localizações. Só é possível se nunca teve movimentos."
+  },
+  "consequences.delete_warehouse.title": {
+    "es": "Eliminar el almacén",
+    "en": "Delete the warehouse",
+    "pt": "Eliminar o armazém"
+  },
+  "consequences.delete_withholding_regime.confirm": {
+    "es": "Eliminar régimen",
+    "en": "Delete regime",
+    "pt": "Eliminar regime"
+  },
+  "consequences.delete_withholding_regime.message": {
+    "es": "«{{name}}» dejará de aplicarse en los pagos y cobros nuevos. Los ya registrados no cambian.",
+    "en": "“{{name}}” will no longer be applied to new payments and receipts. Those already recorded do not change.",
+    "pt": "«{{name}}» deixa de ser aplicado nos pagamentos e recebimentos novos. Os já registrados não mudam."
+  },
+  "consequences.delete_withholding_regime.title": {
+    "es": "Eliminar el régimen de retención",
+    "en": "Delete the withholding regime",
+    "pt": "Eliminar o regime de retenção"
+  },
+  "consequences.discard_invoice_draft.confirm": {
+    "es": "Eliminar borrador",
+    "en": "Delete draft",
+    "pt": "Eliminar rascunho"
+  },
+  "consequences.discard_invoice_draft.message": {
+    "es": "El borrador {{number}} se elimina y no se puede recuperar.",
+    "en": "Draft {{number}} is deleted and cannot be recovered.",
+    "pt": "O rascunho {{number}} é eliminado e não pode ser recuperado."
+  },
+  "consequences.discard_invoice_draft.title": {
+    "es": "Eliminar borrador",
+    "en": "Delete draft",
+    "pt": "Excluir rascunho"
+  },
+  "consequences.discard_reminder_draft.done": {
+    "es": "Borrador descartado.",
+    "en": "Draft discarded.",
+    "pt": "Rascunho descartado."
+  },
+  "consequences.discard_reminder_draft.undone": {
+    "es": "El borrador volvió.",
+    "en": "The draft is back.",
+    "pt": "O rascunho voltou."
+  },
+  "consequences.disconnect_ai_agent.confirm": {
+    "es": "Desconectar agente",
+    "en": "Disconnect agent",
+    "pt": "Desligar agente"
+  },
+  "consequences.disconnect_ai_agent.message": {
+    "es": "{{name}} deja de poder leer los datos de la empresa ahora mismo. Para volver a usarlo tendrás que autorizarlo de nuevo.",
+    "en": "{{name}} can no longer read the company’s data as of now. To use it again you will have to authorise it again.",
+    "pt": "{{name}} deixa de poder ler os dados da empresa agora mesmo. Para voltar a usá-lo será preciso autorizá-lo de novo."
+  },
+  "consequences.disconnect_ai_agent.title": {
+    "es": "Desconectar el agente",
+    "en": "Disconnect the agent",
+    "pt": "Desligar o agente"
+  },
+  "consequences.dismiss_inbound_message.done": {
+    "es": "Correo archivado.",
+    "en": "Message archived.",
+    "pt": "E-mail arquivado."
+  },
+  "consequences.dismiss_inbound_message.undone": {
+    "es": "El correo volvió a la bandeja.",
+    "en": "The message is back in the inbox.",
+    "pt": "O e-mail voltou à caixa de entrada."
+  },
+  "consequences.force_logout.confirm": {
+    "es": "Cerrar sus sesiones",
+    "en": "Close their sessions",
+    "pt": "Fechar as suas sessões"
+  },
+  "consequences.force_logout.message": {
+    "es": "Se cerrarán todas las sesiones de {{name}}. Lo que no haya guardado se pierde; puede volver a entrar.",
+    "en": "All sessions of {{name}} will be closed. Whatever is not saved is lost; they can sign in again.",
+    "pt": "Todas as sessões de {{name}} serão fechadas. O que não tiver guardado perde-se; pode voltar a entrar."
+  },
+  "consequences.force_logout.title": {
+    "es": "Cerrar la sesión",
+    "en": "Sign the user out",
+    "pt": "Encerrar a sessão"
+  },
+  "consequences.impersonate_user.confirm": {
+    "es": "Suplantar",
+    "en": "Impersonate",
+    "pt": "Personificar"
+  },
+  "consequences.impersonate_user.message": {
+    "es": "Vas a usar el sistema como {{name}}. Todo lo que hagas quedará registrado con tu nombre. Se te pedirá la contraseña.",
+    "en": "You are going to use the system as {{name}}. Everything you do will be recorded under your name. You will be asked for your password.",
+    "pt": "Você vai usar o sistema como {{name}}. Tudo o que fizer ficará registrado com o seu nome. Sua senha será pedida."
+  },
+  "consequences.impersonate_user.title": {
+    "es": "Suplantar al usuario",
+    "en": "Impersonate the user",
+    "pt": "Personificar o usuário"
+  },
+  "consequences.judge_anomaly.done": {
+    "es": "Tu decisión quedó registrada.",
+    "en": "Your decision was recorded.",
+    "pt": "Sua decisão foi registrada."
+  },
+  "consequences.judge_anomaly.undone": {
+    "es": "El aviso volvió a la lista.",
+    "en": "The alert is back on the list.",
+    "pt": "O aviso voltou à lista."
+  },
+  "consequences.match_safe_suggestions.done": {
+    "es": "Movimientos conciliados: {{count}}.",
+    "en": "Movements matched: {{count}}.",
+    "pt": "Movimentos conciliados: {{count}}."
+  },
+  "consequences.match_safe_suggestions.undone": {
+    "es": "Se deshicieron esas conciliaciones.",
+    "en": "Those matches were undone.",
+    "pt": "Essas conciliações foram desfeitas."
+  },
+  "consequences.post_adjustment.confirm": {
+    "es": "Contabilizar ajuste",
+    "en": "Post adjustment",
+    "pt": "Contabilizar ajuste"
+  },
+  "consequences.post_adjustment.message": {
+    "es": "Al contabilizar {{number}} se moverán {{lines}} producto(s): faltantes {{shortfall}}, sobrantes {{surplus}}, revaluación {{revaluation}}; efecto neto {{net}}. Se registrará el asiento y el ajuste quedará cerrado: ya no podrás editarlo, solo revertirlo.",
+    "en": "Posting {{number}} moves {{lines}} product(s): shortfalls {{shortfall}}, surpluses {{surplus}}, revaluation {{revaluation}}; net effect {{net}}. The entry is booked and the adjustment can no longer be edited, only reversed.",
+    "pt": "Ao contabilizar {{number}} serão movidos {{lines}} produto(s): faltas {{shortfall}}, sobras {{surplus}}, reavaliação {{revaluation}}; efeito líquido {{net}}. O lançamento será registrado e o ajuste não poderá mais ser editado, apenas revertido."
+  },
+  "consequences.post_adjustment.message_unknown": {
+    "es": "Al contabilizar {{number}}, la diferencia de las líneas contadas se calculará contra la existencia del almacén en ese momento. Se registrará el asiento y el ajuste quedará cerrado: ya no podrás editarlo, solo revertirlo.",
+    "en": "Posting {{number}} computes each counted line's difference against the warehouse stock at that moment. The entry is booked and the adjustment can no longer be edited, only reversed.",
+    "pt": "Ao contabilizar {{number}}, a diferença das linhas contadas será calculada contra o estoque do depósito nesse momento. O lançamento será registrado e o ajuste não poderá mais ser editado, apenas revertido."
+  },
+  "consequences.post_adjustment.title": {
+    "es": "Contabilizar ajuste",
+    "en": "Post adjustment",
+    "pt": "Contabilizar ajuste"
+  },
+  "consequences.post_transfer.confirm": {
+    "es": "Contabilizar transferencia",
+    "en": "Post transfer",
+    "pt": "Contabilizar transferência"
+  },
+  "consequences.post_transfer.message": {
+    "es": "Las existencias de {{number}} saldrán de {{from}} y entrarán a {{to}}. Una transferencia contabilizada no se edita.",
+    "en": "The stock in {{number}} will leave {{from}} and enter {{to}}. A posted transfer is not edited.",
+    "pt": "As existências de {{number}} sairão de {{from}} e entrarão em {{to}}. Uma transferência contabilizada não se edita."
+  },
+  "consequences.post_transfer.title": {
+    "es": "Contabilizar transferencia",
+    "en": "Post transfer",
+    "pt": "Contabilizar transferência"
+  },
+  "consequences.publish_process.confirm": {
+    "es": "Publicar",
+    "en": "Publish",
+    "pt": "Publicar"
+  },
+  "consequences.publish_process.message": {
+    "es": "Las ejecuciones nuevas de «{{name}}» usarán la versión {{version}}. Las que están en curso terminan con la suya.",
+    "en": "New runs of “{{name}}” will use version {{version}}. Those in progress finish with theirs.",
+    "pt": "As execuções novas de «{{name}}» usarão a versão {{version}}. As que estão em curso terminam com a sua."
+  },
+  "consequences.publish_process.message_reactivate": {
+    "es": "«{{name}}» volverá a iniciarse con su versión {{version}}.",
+    "en": "“{{name}}” will start again with its version {{version}}.",
+    "pt": "«{{name}}» voltará a iniciar-se com a sua versão {{version}}."
+  },
+  "consequences.publish_process.message_restore": {
+    "es": "Vas a publicar la versión {{version}} de «{{name}}», anterior a la que está en uso. Las ejecuciones nuevas usarán esta.",
+    "en": "You are going to publish version {{version}} of “{{name}}”, older than the one in use. New runs will use this one.",
+    "pt": "Você vai publicar a versão {{version}} de «{{name}}», anterior à que está em uso. As execuções novas usarão esta."
+  },
+  "consequences.publish_process.title": {
+    "es": "Publicar el proceso",
+    "en": "Publish the process",
+    "pt": "Publicar o processo"
+  },
+  "consequences.quarantine_lot.confirm": {
+    "es": "Poner en cuarentena",
+    "en": "Quarantine",
+    "pt": "Colocar em quarentena"
+  },
+  "consequences.quarantine_lot.message": {
+    "es": "{{code}} de {{product}} dejará de ofrecerse y venderse. ¿Por qué?",
+    "en": "{{code}} of {{product}} will no longer be offered or sold. Why?",
+    "pt": "{{code}} de {{product}} deixará de ser oferecido e vendido. Por quê?"
+  },
+  "consequences.quarantine_lot.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "consequences.quarantine_lot.title": {
+    "es": "Poner el lote en cuarentena",
+    "en": "Put the lot on hold",
+    "pt": "Colocar o lote em quarentena"
+  },
+  "consequences.recall_lot.confirm": {
+    "es": "Retirar del mercado",
+    "en": "Recall",
+    "pt": "Recolher do mercado"
+  },
+  "consequences.recall_lot.message": {
+    "es": "{{code}} de {{product}} se retira para siempre: ya no se vende ni se libera. ¿Por qué?",
+    "en": "{{code}} of {{product}} is recalled for good: it can never be sold or released. Why?",
+    "pt": "{{code}} de {{product}} é recolhido para sempre: não poderá ser vendido nem liberado. Por quê?"
+  },
+  "consequences.recall_lot.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "consequences.recall_lot.title": {
+    "es": "Retirar el lote del mercado",
+    "en": "Recall the lot",
+    "pt": "Recolher o lote do mercado"
+  },
+  "consequences.record_authority_handle.confirm": {
+    "es": "Registrar Track ID",
+    "en": "Record Track ID",
+    "pt": "Registrar Track ID"
+  },
+  "consequences.record_authority_handle.message": {
+    "es": "¿Dónde encontraste {{tracking}}? Queda registrado con tu nombre.",
+    "en": "Where did you find {{tracking}}? It is recorded under your name.",
+    "pt": "Onde encontrou {{tracking}}? Fica registrado com o seu nome."
+  },
+  "consequences.record_authority_handle.reason": {
+    "es": "Qué comprobaste y dónde",
+    "en": "What you checked, and where",
+    "pt": "O que verificou e onde"
+  },
+  "consequences.record_authority_handle.title": {
+    "es": "Registrar el identificador de la autoridad",
+    "en": "Record the authority's handle",
+    "pt": "Registrar o identificador da autoridade"
+  },
+  "consequences.reject_document.confirm": {
+    "es": "Rechazar",
+    "en": "Reject",
+    "pt": "Rejeitar"
+  },
+  "consequences.reject_document.message": {
+    "es": "{{document}} vuelve a quien lo pidió con tu motivo: sin él no sabría qué corregir.",
+    "en": "{{document}} goes back to whoever requested it with your reason: without it they would not know what to correct.",
+    "pt": "{{document}} volta para quem o pediu com o seu motivo: sem ele não saberia o que corrigir."
+  },
+  "consequences.reject_document.reason": {
+    "es": "Motivo del rechazo",
+    "en": "Reason for rejection",
+    "pt": "Motivo da rejeição"
+  },
+  "consequences.reject_document.title": {
+    "es": "Rechazar la solicitud",
+    "en": "Reject the request",
+    "pt": "Rejeitar o pedido"
+  },
+  "consequences.reject_order.confirm": {
+    "es": "Rechazar y devolver a borrador",
+    "en": "Reject and return to draft",
+    "pt": "Rejeitar e voltar para rascunho"
+  },
+  "consequences.reject_order.message": {
+    "es": "{{number}} vuelve a borrador con tu motivo, para que quien la hizo la corrija y la envíe de nuevo.",
+    "en": "{{number}} goes back to draft with your reason, so that whoever made it can correct it and send it again.",
+    "pt": "{{number}} volta a rascunho com o seu motivo, para que quem a fez a corrija e a envie de novo."
+  },
+  "consequences.reject_order.reason": {
+    "es": "Motivo del rechazo (lo verá quien la solicitó)",
+    "en": "Reason for rejection (the requester will see it)",
+    "pt": "Motivo da rejeição (o solicitante verá)"
+  },
+  "consequences.reject_order.title": {
+    "es": "Rechazar la orden",
+    "en": "Reject the order",
+    "pt": "Rejeitar o pedido"
+  },
+  "consequences.reject_quote.confirm": {
+    "es": "Registrar rechazo",
+    "en": "Record rejection",
+    "pt": "Registrar rejeição"
+  },
+  "consequences.reject_quote.message": {
+    "es": "{{number}} quedará rechazada. ¿Por qué no la aceptó el cliente? Ayuda a ajustar la próxima oferta.",
+    "en": "{{number}} will be marked as rejected. Why did the customer turn it down? It helps to adjust the next offer.",
+    "pt": "{{number}} fica rejeitada. Por que o cliente não a aceitou? Ajuda a ajustar a próxima oferta."
+  },
+  "consequences.reject_quote.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "consequences.reject_quote.title": {
+    "es": "Registrar rechazo",
+    "en": "Record rejection",
+    "pt": "Registrar rejeição"
+  },
+  "consequences.reject_requisition.confirm": {
+    "es": "Rechazar requisición",
+    "en": "Reject requisition",
+    "pt": "Rejeitar requisição"
+  },
+  "consequences.reject_requisition.message": {
+    "es": "Quien pidió {{number}} verá tu motivo, y desde ahí la devuelve a borrador para corregirla.",
+    "en": "Whoever requested {{number}} will see your reason, and can take it back to draft to correct it.",
+    "pt": "Quem pediu {{number}} verá o seu motivo e, a partir daí, devolve-a a rascunho para a corrigir."
+  },
+  "consequences.reject_requisition.reason": {
+    "es": "Motivo del rechazo",
+    "en": "Why it is being rejected",
+    "pt": "Motivo da rejeição"
+  },
+  "consequences.reject_requisition.title": {
+    "es": "Rechazar la requisición",
+    "en": "Reject the requisition",
+    "pt": "Rejeitar a requisição"
+  },
+  "consequences.release_lot.confirm": {
+    "es": "Liberar lote",
+    "en": "Release lot",
+    "pt": "Libertar lote"
+  },
+  "consequences.release_lot.message": {
+    "es": "{{code}} de {{product}} volverá a ofrecerse y venderse. ¿Por qué?",
+    "en": "{{code}} of {{product}} will be offered and sold again. Why?",
+    "pt": "{{code}} de {{product}} voltará a ser oferecido e vendido. Por quê?"
+  },
+  "consequences.release_lot.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "consequences.release_lot.title": {
+    "es": "Liberar el lote",
+    "en": "Release the lot",
+    "pt": "Liberar o lote"
+  },
+  "consequences.release_match_hold.confirm": {
+    "es": "Liberar factura",
+    "en": "Release bill",
+    "pt": "Libertar fatura"
+  },
+  "consequences.release_match_hold.message": {
+    "es": "La factura no coincide con lo recibido o con el precio de la orden. Indica por qué se acepta: el motivo queda en la factura y luego sigue la aprobación.",
+    "en": "The bill does not match what was received or the order price. State why it is accepted: the reason stays on the bill, and approval follows.",
+    "pt": "A fatura não coincide com o recebido ou com o preço da ordem. Indique porque é aceite: o motivo fica na fatura e segue-se a aprovação."
+  },
+  "consequences.release_match_hold.reason": {
+    "es": "Motivo de la liberación",
+    "en": "Reason for the release",
+    "pt": "Motivo da liberação"
+  },
+  "consequences.release_match_hold.title": {
+    "es": "Liberar la factura retenida",
+    "en": "Release the held bill",
+    "pt": "Liberar a fatura retida"
+  },
+  "consequences.remove_avatar.confirm": {
+    "es": "Eliminar foto",
+    "en": "Delete photo",
+    "pt": "Eliminar foto"
+  },
+  "consequences.remove_avatar.message": {
+    "es": "En su lugar se verán tus iniciales. Para recuperarla tendrás que subirla de nuevo.",
+    "en": "Your initials will be shown instead. To get it back you will have to upload it again.",
+    "pt": "Em vez dela ver-se-ão as suas iniciais. Para recuperá-la será preciso carregá-la de novo."
+  },
+  "consequences.remove_avatar.title": {
+    "es": "Eliminar tu foto",
+    "en": "Delete your photo",
+    "pt": "Eliminar a sua foto"
+  },
+  "consequences.remove_company_logo.confirm": {
+    "es": "Quitar logo",
+    "en": "Remove logo",
+    "pt": "Remover logotipo"
+  },
+  "consequences.remove_company_logo.message": {
+    "es": "Dejará de aparecer para todos y en los documentos nuevos.",
+    "en": "It will stop appearing for everyone and on new documents.",
+    "pt": "Deixará de aparecer para todos e nos novos documentos."
+  },
+  "consequences.remove_company_logo.title": {
+    "es": "¿Quitar el logo de la empresa?",
+    "en": "Remove the company logo?",
+    "pt": "Remover o logotipo da empresa?"
+  },
+  "consequences.reopen_reconciliation.confirm": {
+    "es": "Reabrir conciliación",
+    "en": "Reopen reconciliation",
+    "pt": "Reabrir conciliação"
+  },
+  "consequences.reopen_reconciliation.message": {
+    "es": "Los movimientos del estado de cuenta vuelven a poder cambiarse. El motivo queda en la auditoría.",
+    "en": "The movements of the statement can be changed again. The reason is kept in the audit trail.",
+    "pt": "Os movimentos do extrato voltam a poder ser alterados. O motivo fica na auditoria."
+  },
+  "consequences.reopen_reconciliation.reason": {
+    "es": "Motivo de la reapertura",
+    "en": "Reason for reopening",
+    "pt": "Motivo da reabertura"
+  },
+  "consequences.reopen_reconciliation.title": {
+    "es": "Reabrir la conciliación",
+    "en": "Reopen the reconciliation",
+    "pt": "Reabrir a conciliação"
+  },
+  "consequences.reopen_requisition.confirm": {
+    "es": "Devolver a borrador",
+    "en": "Return to draft",
+    "pt": "Devolver a rascunho"
+  },
+  "consequences.reopen_requisition.message": {
+    "es": "{{number}} deja de esperar aprobación y se puede editar. Para que se compre, habrá que enviarla de nuevo.",
+    "en": "{{number}} stops waiting for approval and can be edited. For it to be purchased, it will have to be sent again.",
+    "pt": "{{number}} deixa de aguardar aprovação e pode ser editada. Para que seja comprada, será preciso enviá-la de novo."
+  },
+  "consequences.reopen_requisition.title": {
+    "es": "Devolver la requisición a borrador",
+    "en": "Return the requisition to draft",
+    "pt": "Devolver a requisição a rascunho"
+  },
+  "consequences.resend_invitation.confirm": {
+    "es": "Reenviar invitación",
+    "en": "Resend invitation",
+    "pt": "Reenviar convite"
+  },
+  "consequences.resend_invitation.message": {
+    "es": "{{name}} recibirá un correo con un enlace nuevo. El anterior deja de funcionar.",
+    "en": "{{name}} will receive an email with a new link. The previous one stops working.",
+    "pt": "{{name}} receberá um e-mail com um link novo. O anterior deixa de funcionar."
+  },
+  "consequences.resend_invitation.title": {
+    "es": "Reenviar la invitación",
+    "en": "Resend the invitation",
+    "pt": "Reenviar o convite"
+  },
+  "consequences.reset_branding.confirm": {
+    "es": "Restablecer marca",
+    "en": "Reset brand",
+    "pt": "Restaurar marca"
+  },
+  "consequences.reset_branding.message": {
+    "es": "El color, la tipografía y los bordes vuelven a los de Virtex para toda la empresa. El logo se conserva.",
+    "en": "Colour, typeface and corners return to Virtex’s for the whole company. The logo is kept.",
+    "pt": "Cor, tipografia e cantos voltam aos da Virtex para toda a empresa. O logotipo é mantido."
+  },
+  "consequences.reset_branding.title": {
+    "es": "¿Volver a la marca de Virtex?",
+    "en": "Go back to the Virtex brand?",
+    "pt": "Voltar à marca da Virtex?"
+  },
+  "consequences.reset_user_password.confirm": {
+    "es": "Enviar correo",
+    "en": "Send email",
+    "pt": "Enviar e-mail"
+  },
+  "consequences.reset_user_password.message": {
+    "es": "{{name}} recibirá un correo con un enlace para elegir una contraseña nueva.",
+    "en": "{{name}} will receive an email with a link to choose a new password.",
+    "pt": "{{name}} receberá um e-mail com um link para escolher uma senha nova."
+  },
+  "consequences.reset_user_password.title": {
+    "es": "Restablecer la contraseña",
+    "en": "Reset the password",
+    "pt": "Redefinir a senha"
+  },
+  "consequences.resume_fiscal_sending.confirm": {
+    "es": "Reanudar envíos",
+    "en": "Resume submissions",
+    "pt": "Retomar envios"
+  },
+  "consequences.resume_fiscal_sending.message": {
+    "es": "Hazlo solo si ya corregiste la causa del rechazo. Si la autoridad vuelve a rechazar las credenciales, los envíos se detendrán otra vez. Se te pedirá confirmar tu identidad.",
+    "en": "Do it only if you have already fixed the cause of the refusal. If the authority refuses the credentials again, submissions will stop again. You will be asked to confirm your identity.",
+    "pt": "Faça isso somente se já corrigiu a causa da recusa. Se a autoridade recusar as credenciais novamente, os envios serão interrompidos de novo. Será solicitado que você confirme sua identidade."
+  },
+  "consequences.resume_fiscal_sending.title": {
+    "es": "¿Reanudar los envíos a la autoridad?",
+    "en": "Resume submissions to the authority?",
+    "pt": "Retomar os envios à autoridade?"
+  },
+  "consequences.retry_process_run.confirm": {
+    "es": "Reintentar paso",
+    "en": "Retry step",
+    "pt": "Tentar de novo"
+  },
+  "consequences.retry_process_run.message": {
+    "es": "El paso que falló se ejecuta otra vez y el proceso sigue desde ahí. Si ese paso envía un correo o crea un documento, puede repetirlo.",
+    "en": "The step that failed runs again and the process continues from there. If that step sends an email or creates a document, it may repeat it.",
+    "pt": "A etapa que falhou é executada de novo e o processo continua a partir daí. Se essa etapa envia um e-mail ou cria um documento, pode repeti-lo."
+  },
+  "consequences.retry_process_run.title": {
+    "es": "Reintentar la ejecución",
+    "en": "Retry the run",
+    "pt": "Tentar a execução de novo"
+  },
+  "consequences.return_receipt.confirm": {
+    "es": "Registrar devolución",
+    "en": "Record return",
+    "pt": "Registrar devolução"
+  },
+  "consequences.return_receipt.message": {
+    "es": "Saldrán del almacén {{quantity}} de {{description}}, con su documento de devolución. ¿Por qué se devuelve?",
+    "en": "{{quantity}} of {{description}} will leave the warehouse, with a return document. Why is it returned?",
+    "pt": "Sairão do armazém {{quantity}} de {{description}}, com o respetivo documento de devolução. Por que se devolve?"
+  },
+  "consequences.return_receipt.reason": {
+    "es": "Motivo de la devolución",
+    "en": "Reason for the return",
+    "pt": "Motivo da devolução"
+  },
+  "consequences.return_receipt.title": {
+    "es": "Devolver al proveedor",
+    "en": "Return to supplier",
+    "pt": "Devolver ao fornecedor"
+  },
+  "consequences.reverse_adjustment.confirm": {
+    "es": "Revertir ajuste",
+    "en": "Reverse adjustment",
+    "pt": "Reverter ajuste"
+  },
+  "consequences.reverse_adjustment.message": {
+    "es": "Se registrará un ajuste nuevo, contabilizado hoy, que deshace {{number}} línea por línea, con su propio asiento. {{number}} queda como estaba, enlazado a su reversión. ¿Por qué se revierte?",
+    "en": "A new adjustment, posted today, will undo {{number}} line by line, with its own entry. {{number}} stays as it is, linked to its reversal. Why is it being reversed?",
+    "pt": "Será registrado um novo ajuste, contabilizado hoje, que desfaz {{number}} linha por linha, com seu próprio lançamento. {{number}} fica como está, vinculado à sua reversão. Por que está sendo revertido?"
+  },
+  "consequences.reverse_adjustment.reason": {
+    "es": "Ej.: el conteo se hizo en el almacén equivocado",
+    "en": "E.g. the count was done in the wrong warehouse",
+    "pt": "Ex.: a contagem foi feita no depósito errado"
+  },
+  "consequences.reverse_adjustment.title": {
+    "es": "Revertir ajuste",
+    "en": "Reverse adjustment",
+    "pt": "Reverter ajuste"
+  },
+  "consequences.revoke_extension.confirm": {
+    "es": "Revocar extensión",
+    "en": "Revoke extension",
+    "pt": "Revogar extensão"
+  },
+  "consequences.revoke_extension.message": {
+    "es": "«{{name}}» deja de funcionar para todas las empresas ahora mismo. Se te pedirá la contraseña.",
+    "en": "“{{name}}” stops working for every company right now. You will be asked for your password.",
+    "pt": "«{{name}}» deixa de funcionar para todas as empresas agora mesmo. Sua senha será pedida."
+  },
+  "consequences.revoke_extension.title": {
+    "es": "Revocar la extensión",
+    "en": "Revoke the extension",
+    "pt": "Revogar a extensão"
+  },
+  "consequences.rotate_mailbox.confirm": {
+    "es": "Cambiar dirección",
+    "en": "Change address",
+    "pt": "Mudar endereço"
+  },
+  "consequences.rotate_mailbox.message": {
+    "es": "La dirección actual dejará de funcionar de inmediato. Tendrás que avisar la nueva a quienes te escriben.",
+    "en": "The current address will stop working at once. You will have to give the new one to whoever writes to you.",
+    "pt": "O endereço atual deixará de funcionar de imediato. Terá de dar o novo a quem lhe escreve."
+  },
+  "consequences.rotate_mailbox.title": {
+    "es": "¿Cambiar la dirección?",
+    "en": "Change the address?",
+    "pt": "Mudar o endereço?"
+  },
+  "consequences.run_replenishment.confirm": {
+    "es": "Ejecutar ahora",
+    "en": "Run now",
+    "pt": "Executar agora"
+  },
+  "consequences.run_replenishment.message": {
+    "es": "El agente revisará las existencias y creará órdenes de compra en borrador para lo que falte. No envía nada a los proveedores.",
+    "en": "The agent will review the stock and create draft purchase orders for what is needed. It sends nothing to suppliers.",
+    "pt": "O agente verificará as existências e criará ordens de compra em rascunho para o que for necessário. Não envia nada aos fornecedores."
+  },
+  "consequences.run_replenishment.message_submits": {
+    "es": "El agente revisará las existencias, creará órdenes de compra para lo que falte y las enviará a aprobación. No envía nada a los proveedores.",
+    "en": "The agent will review the stock, create purchase orders for what is needed and send them for approval. It sends nothing to suppliers.",
+    "pt": "O agente verificará as existências, criará ordens de compra para o que for necessário e enviá-las-á para aprovação. Não envia nada aos fornecedores."
+  },
+  "consequences.run_replenishment.title": {
+    "es": "Ejecutar el agente ahora",
+    "en": "Run the agent now",
+    "pt": "Executar o agente agora"
+  },
+  "consequences.send_order.confirm": {
+    "es": "Marcar como enviada",
+    "en": "Mark as sent",
+    "pt": "Marcar como enviada"
+  },
+  "consequences.send_order.message": {
+    "es": "{{number}} quedará como enviada a {{supplier}} y lista para recibir. VIRTEX no la manda por correo: compártela tú.",
+    "en": "{{number}} will be marked as sent to {{supplier}} and ready to be received. VIRTEX does not email it: share it yourself.",
+    "pt": "{{number}} fica como enviada a {{supplier}} e pronta para recebimento. O VIRTEX não a envia por e-mail: compartilhe-a você."
+  },
+  "consequences.send_order.title": {
+    "es": "Marcar la orden como enviada",
+    "en": "Mark the order as sent",
+    "pt": "Marcar a ordem de compra como enviada"
+  },
+  "consequences.send_payment_reminder.confirm": {
+    "es": "Enviar recordatorio",
+    "en": "Send reminder",
+    "pt": "Enviar lembrete"
+  },
+  "consequences.send_payment_reminder.message": {
+    "es": "{{recipient}} recibirá por correo el recordatorio de la factura {{number}}, con la factura adjunta. Una vez enviado no se puede retirar.",
+    "en": "{{recipient}} will receive the reminder for invoice {{number}} by email, with the invoice attached. Once sent it cannot be withdrawn.",
+    "pt": "{{recipient}} receberá por e-mail o lembrete da fatura {{number}}, com a fatura em anexo. Depois de enviado não pode ser retirado."
+  },
+  "consequences.send_payment_reminder.title": {
+    "es": "Enviar el recordatorio",
+    "en": "Send the reminder",
+    "pt": "Enviar o lembrete"
+  },
+  "consequences.send_quote.confirm": {
+    "es": "Marcar como enviada",
+    "en": "Mark as sent",
+    "pt": "Marcar como enviada"
+  },
+  "consequences.send_quote.message": {
+    "es": "{{number}} quedará como enviada al cliente y ya no se edita. VIRTEX no la manda por correo: compártela tú.",
+    "en": "{{number}} will be marked as sent to the customer and can no longer be edited. VIRTEX does not email it: share it yourself.",
+    "pt": "{{number}} fica como enviada ao cliente e deixa de poder ser editada. O VIRTEX não a envia por e-mail: compartilhe-a você."
+  },
+  "consequences.send_quote.title": {
+    "es": "Marcar la cotización como enviada",
+    "en": "Mark the quote as sent",
+    "pt": "Marcar a cotação como enviada"
+  },
+  "consequences.send_rfq.confirm": {
+    "es": "Marcar como enviada",
+    "en": "Mark as sent",
+    "pt": "Marcar como enviado"
+  },
+  "consequences.send_rfq.message": {
+    "es": "{{number}} quedará como enviada a sus proveedores y ya no se edita. VIRTEX no la manda por correo: compártela tú.",
+    "en": "{{number}} will be marked as sent to its suppliers and can no longer be edited. VIRTEX does not email it: share it yourself.",
+    "pt": "{{number}} fica como enviado aos seus fornecedores e deixa de poder ser editado. O VIRTEX não o envia por e-mail: compartilhe-o você."
+  },
+  "consequences.send_rfq.title": {
+    "es": "Marcar la solicitud como enviada",
+    "en": "Mark the request as sent",
+    "pt": "Marcar o pedido como enviado"
+  },
+  "consequences.submit_fiscal_document.confirm": {
+    "es": "Enviar ahora",
+    "en": "Send now",
+    "pt": "Enviar agora"
+  },
+  "consequences.submit_fiscal_document.message": {
+    "es": "{{number}} se transmitirá ahora a {{authority}}. Lo que la autoridad reciba no se retira: se corrige con una nota.",
+    "en": "{{number}} will be transmitted to {{authority}} now. What the authority receives is not withdrawn: it is corrected with a note.",
+    "pt": "{{number}} será transmitido agora a {{authority}}. O que a autoridade receber não se retira: corrige-se com uma nota."
+  },
+  "consequences.submit_fiscal_document.title": {
+    "es": "Enviar el comprobante a la autoridad",
+    "en": "Send the document to the authority",
+    "pt": "Enviar o documento à autoridade"
+  },
+  "consequences.submit_order.done": {
+    "es": "Orden {{number}} enviada a aprobación.",
+    "en": "Order {{number}} sent for approval.",
+    "pt": "Ordem {{number}} enviada para aprovação."
+  },
+  "consequences.submit_order.undone": {
+    "es": "Orden {{number}} de vuelta en borrador.",
+    "en": "Order {{number}} is a draft again.",
+    "pt": "Ordem {{number}} de volta a rascunho."
+  },
+  "consequences.submit_requisition.done": {
+    "es": "Requisición {{number}} enviada a aprobación.",
+    "en": "Requisition {{number}} sent for approval.",
+    "pt": "Requisição {{number}} enviada para aprovação."
+  },
+  "consequences.submit_requisition.undone": {
+    "es": "Requisición {{number}} de vuelta en borrador.",
+    "en": "Requisition {{number}} is a draft again.",
+    "pt": "Requisição {{number}} de volta a rascunho."
+  },
+  "consequences.submit_supplier_bill.confirm": {
+    "es": "Enviar a aprobación",
+    "en": "Send for approval",
+    "pt": "Enviar para aprovação"
+  },
+  "consequences.submit_supplier_bill.message": {
+    "es": "{{number}} pasará a aprobación y, si no hay política que la retenga, se contabilizará de inmediato.",
+    "en": "{{number}} goes for approval and, if no policy holds it, it is posted at once.",
+    "pt": "{{number}} segue para aprovação e, se nenhuma política a retiver, é contabilizada de imediato."
+  },
+  "consequences.submit_supplier_bill.title": {
+    "es": "Enviar a aprobación",
+    "en": "Submit for approval",
+    "pt": "Enviar para aprovação"
+  },
+  "consequences.undo_automatic_matches.confirm": {
+    "es": "Deshacer automáticas",
+    "en": "Undo automatic",
+    "pt": "Desfazer automáticas"
+  },
+  "consequences.undo_automatic_matches.message": {
+    "es": "Se deshacen las conciliaciones que VIRTEX hizo por su cuenta en este estado de cuenta. Las tuyas y las de tus reglas se quedan. Si se repite, la cuenta deja de conciliarse sola.",
+    "en": "The matches VIRTEX made on its own in this statement are undone. Yours, and those of your rules, stay. If it keeps happening, the account stops matching on its own.",
+    "pt": "São desfeitas as conciliações que o VIRTEX fez por conta própria neste extrato. As suas e as das suas regras permanecem. Se isto se repetir, a conta deixa de se conciliar sozinha."
+  },
+  "consequences.undo_automatic_matches.title": {
+    "es": "Deshacer las conciliaciones automáticas",
+    "en": "Undo the automatic matches",
+    "pt": "Desfazer as conciliações automáticas"
+  },
+  "consequences.unmatch_transaction.confirm": {
+    "es": "Deshacer conciliación",
+    "en": "Undo match",
+    "pt": "Desfazer conciliação"
+  },
+  "consequences.unmatch_transaction.message": {
+    "es": "El movimiento vuelve a quedar pendiente y, si al conciliarlo se creó un asiento, ese asiento se revierte.",
+    "en": "The movement is pending again and, if matching it created an entry, that entry is reversed.",
+    "pt": "O movimento volta a ficar pendente e, se ao conciliá-lo foi criado um lançamento, esse lançamento é estornado."
+  },
+  "consequences.unmatch_transaction.title": {
+    "es": "Deshacer la conciliación del movimiento",
+    "en": "Undo the match",
+    "pt": "Desfazer a conciliação do movimento"
+  },
+  "consequences.unpublish_process.confirm": {
+    "es": "Desactivar",
+    "en": "Deactivate",
+    "pt": "Desativar"
+  },
+  "consequences.unpublish_process.message": {
+    "es": "«{{name}}» dejará de iniciarse. Las ejecuciones en curso continúan hasta terminar.",
+    "en": "“{{name}}” will stop starting. Runs in progress carry on until they finish.",
+    "pt": "«{{name}}» deixará de ser iniciado. As execuções em curso continuam até terminar."
+  },
+  "consequences.unpublish_process.title": {
+    "es": "¿Desactivar el proceso?",
+    "en": "Deactivate the process?",
+    "pt": "Desativar o processo?"
+  },
+  "consequences.void_customer_receipt.confirm": {
+    "es": "Anular cobro",
+    "en": "Void receipt",
+    "pt": "Anular recebimento"
+  },
+  "consequences.void_customer_receipt.message": {
+    "es": "El cobro {{number}} quedará anulado: se revierte su asiento y las facturas que pagaba vuelven a quedar pendientes. Indica el motivo.",
+    "en": "Receipt {{number}} will be voided: its entry is reversed and the invoices it paid become outstanding again. Give the reason.",
+    "pt": "O recebimento {{number}} será anulado: o lançamento é estornado e as faturas que pagava voltam a ficar pendentes. Informe o motivo."
+  },
+  "consequences.void_customer_receipt.reason": {
+    "es": "Motivo de la anulación",
+    "en": "Reason for voiding",
+    "pt": "Motivo da anulação"
+  },
+  "consequences.void_customer_receipt.title": {
+    "es": "Anular el cobro",
+    "en": "Void the receipt",
+    "pt": "Anular o recebimento"
+  },
+  "consequences.void_debit_note.confirm": {
+    "es": "Anular nota",
+    "en": "Void note",
+    "pt": "Anular nota"
+  },
+  "consequences.void_debit_note.message": {
+    "es": "La factura volverá a deber lo que {{number}} le rebajó y su asiento se revertirá.",
+    "en": "The bill will owe again what {{number}} took off and its entry will be reversed.",
+    "pt": "A fatura voltará a dever o que {{number}} abateu e o lançamento será estornado."
+  },
+  "consequences.void_debit_note.reason": {
+    "es": "Motivo de la anulación",
+    "en": "Reason for voiding",
+    "pt": "Motivo da anulação"
+  },
+  "consequences.void_debit_note.title": {
+    "es": "Anular nota de débito",
+    "en": "Void debit note",
+    "pt": "Anular nota de débito"
+  },
+  "consequences.void_landed_cost.confirm": {
+    "es": "Anular costo",
+    "en": "Void cost",
+    "pt": "Anular custo"
+  },
+  "consequences.void_landed_cost.message": {
+    "es": "El costo sale del costo promedio de lo que siga en almacén y el asiento se revierte.",
+    "en": "The cost leaves the average cost of what is still in stock, and the entry is reversed.",
+    "pt": "O custo sai do custo médio do que estiver em armazém e o lançamento é revertido."
+  },
+  "consequences.void_landed_cost.reason": {
+    "es": "Motivo de la anulación",
+    "en": "Reason for voiding",
+    "pt": "Motivo da anulação"
+  },
+  "consequences.void_landed_cost.title": {
+    "es": "Anular el costo de importación",
+    "en": "Void the landed cost",
+    "pt": "Anular o custo de importação"
+  },
+  "consequences.void_receipt.confirm": {
+    "es": "Anular recepción",
+    "en": "Void receipt",
+    "pt": "Anular recebimento"
+  },
+  "consequences.void_receipt.message": {
+    "es": "Las existencias de {{number}} saldrán del almacén al costo con que entraron, se contabilizará la devolución y la orden volverá a esperar esa mercancía.",
+    "en": "The stock from {{number}} will leave the warehouse at the cost it came in at, the return will be posted and the order will wait for those goods again.",
+    "pt": "O estoque de {{number}} sairá do depósito ao custo com que entrou, a devolução será contabilizada e a ordem voltará a aguardar essas mercadorias."
+  },
+  "consequences.void_receipt.reason": {
+    "es": "Motivo de la anulación",
+    "en": "Reason for voiding",
+    "pt": "Motivo da anulação"
+  },
+  "consequences.void_receipt.title": {
+    "es": "Anular recepción",
+    "en": "Void receipt",
+    "pt": "Anular recebimento"
+  },
+  "consequences.void_supplier_bill.confirm": {
+    "es": "Anular factura",
+    "en": "Void bill",
+    "pt": "Anular fatura"
+  },
+  "consequences.void_supplier_bill.message": {
+    "es": "{{number}} quedará anulada y su asiento se revertirá. El motivo queda registrado y es visible en la auditoría.",
+    "en": "{{number}} will be voided and its entry reversed. The reason is recorded and visible in the audit trail.",
+    "pt": "{{number}} fica anulada e o seu lançamento é revertido. O motivo fica registrado e é visível na auditoria."
+  },
+  "consequences.void_supplier_bill.reason": {
+    "es": "Motivo de la anulación",
+    "en": "Reason for voiding",
+    "pt": "Motivo do cancelamento"
+  },
+  "consequences.void_supplier_bill.title": {
+    "es": "Anular la factura",
+    "en": "Void the bill",
+    "pt": "Cancelar a fatura"
+  },
+  "consequences.void_supplier_payment.confirm": {
+    "es": "Anular pago",
+    "en": "Void payment",
+    "pt": "Anular pagamento"
+  },
+  "consequences.void_supplier_payment.message": {
+    "es": "Cada factura que saldó {{number}} volverá a deber lo pagado y su asiento se revertirá. Si el pago ya está conciliado con el banco, primero hay que deshacer la conciliación.",
+    "en": "Every bill {{number}} settled will owe again what was paid and its entry will be reversed. If the payment is already reconciled with the bank, undo the reconciliation first.",
+    "pt": "Cada fatura quitada por {{number}} voltará a dever o valor pago e o lançamento será estornado. Se o pagamento já estiver conciliado com o banco, desfaça a conciliação primeiro."
+  },
+  "consequences.void_supplier_payment.reason": {
+    "es": "Motivo: cheque devuelto, transferencia rechazada…",
+    "en": "Reason: cheque returned, transfer rejected…",
+    "pt": "Motivo: cheque devolvido, transferência rejeitada…"
+  },
+  "consequences.void_supplier_payment.title": {
+    "es": "Anular pago",
+    "en": "Void payment",
+    "pt": "Anular pagamento"
+  },
+  "consequences.void_with_credit_note.confirm": {
+    "es": "Emitir nota de crédito total",
+    "en": "Issue a full credit note",
+    "pt": "Emitir nota de crédito total"
+  },
+  "consequences.void_with_credit_note.message": {
+    "es": "{{why}} Se emitirá una nota de crédito por el total de {{number}}.",
+    "en": "{{why}} A credit note for the full amount of {{number}} will be issued.",
+    "pt": "{{why}} Será emitida uma nota de crédito pelo total de {{number}}."
+  },
+  "consequences.void_with_credit_note.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "consequences.void_with_credit_note.title": {
+    "es": "Anular el comprobante",
+    "en": "Void the document",
+    "pt": "Anular o documento"
+  },
+  "consequences.withdraw_invitation.confirm": {
+    "es": "Retirar invitación",
+    "en": "Withdraw invitation",
+    "pt": "Retirar convite"
+  },
+  "consequences.withdraw_invitation.message": {
+    "es": "{{name}} ya no puede entrar a la empresa con el enlace que recibió. Para invitarle de nuevo habrá que enviar otra.",
+    "en": "{{name}} will no longer be able to join the company with the link they received. To invite them again another one will have to be sent.",
+    "pt": "{{name}} deixa de poder entrar na empresa com o link que recebeu. Para convidá-lo de novo será preciso enviar outro."
+  },
+  "consequences.withdraw_invitation.title": {
+    "es": "Retirar la invitación",
+    "en": "Withdraw the invitation",
+    "pt": "Retirar o convite"
+  },
+  "consequences.withdraw_order.confirm": {
+    "es": "Devolver a borrador",
+    "en": "Return to draft",
+    "pt": "Devolver a rascunho"
+  },
+  "consequences.withdraw_order.message": {
+    "es": "{{number}} deja de esperar aprobación y vuelve a borrador, donde se puede editar.",
+    "en": "{{number}} stops waiting for approval and goes back to draft, where it can be edited.",
+    "pt": "{{number}} deixa de aguardar aprovação e volta a rascunho, onde pode ser editada."
+  },
+  "consequences.withdraw_order.title": {
+    "es": "Retirar la orden de la aprobación",
+    "en": "Withdraw the order from approval",
+    "pt": "Retirar a ordem de compra da aprovação"
+  }
+}

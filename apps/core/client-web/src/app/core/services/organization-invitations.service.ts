@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 
 /** An invitation waiting for the signed-in person's answer. */
@@ -41,7 +42,7 @@ export class OrganizationInvitationsService {
       .pipe(tap(() => this.drop(id)));
   }
 
-  decline(id: string): Observable<{ messageKey: string }> {
+  decline(id: string, consent: Consent<'decline_invitation'>): Observable<{ messageKey: string }> {
     return this.http
       .post<{ messageKey: string }>(`${this.apiUrl}/${id}/decline`, {})
       .pipe(tap(() => this.drop(id)));

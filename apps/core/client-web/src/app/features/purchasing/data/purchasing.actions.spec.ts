@@ -13,7 +13,7 @@ const requisition = (status: PurchaseRequisitionStatus, approvalBlockedKey: stri
 describe('purchase order actions', () => {
   it.each<[PurchaseOrderStatus, string[]]>([
     ['DRAFT', ['submit', 'cancel']],
-    ['PENDING_APPROVAL', ['approve', 'reject', 'cancel']],
+    ['PENDING_APPROVAL', ['approve', 'withdraw', 'reject', 'cancel']],
     ['APPROVED', ['send', 'cancel']],
     ['SENT', ['receive', 'create-bill', 'close', 'cancel']],
     ['PARTIALLY_RECEIVED', ['receive', 'create-bill', 'close', 'cancel']],
@@ -27,6 +27,10 @@ describe('purchase order actions', () => {
   it('whoever only reads purchases is offered nothing; whoever approves, only what an approver does', () => {
     expect(offerOf(order('PENDING_APPROVAL'), ['procurement:view'])).toMatchObject({ free: [], waiting: [] });
     expect(offerOf(order('PENDING_APPROVAL'), ['procurement:view', 'procurement:approve']).free).toEqual(['approve', 'reject', 'cancel']);
+  });
+
+  it('su autor la retira de la aprobación sin permiso para aprobar', () => {
+    expect(offerOf(order('PENDING_APPROVAL'), ['procurement:view', 'procurement:manage']).free).toEqual(['withdraw']);
   });
 
   it('whoever asked for it sees «Aprobar» waiting, with the reason the server gave', () => {

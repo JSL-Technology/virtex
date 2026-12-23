@@ -17,8 +17,8 @@ import {
 } from 'lucide-angular';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import { DocumentNode, DocumentsService, DocumentTemplateType } from '../data/documents.service';
 import { saveFile } from '../../../core/files/browser-files';
 import { AuthService } from '../../../core/services/auth';
@@ -64,7 +64,7 @@ export class RepositoryPage {
   readonly table = sortable(() => this.files(), { size: (item) => (item.kind === 'FOLDER' ? null : Number(item.fileSize)) });
   private readonly documents = inject(DocumentsService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly auth = inject(AuthService);
 
   /**
@@ -253,19 +253,12 @@ export class RepositoryPage {
   }
 
   async remove(node: DocumentNode): Promise<void> {
-    // A folder takes everything under it, so the confirmation says which it is.
-    const dialogKey = node.kind === 'FOLDER' ? 'dialog.delete_folder' : 'dialog.delete_document';
-    const confirmed = await this.dialog.confirm({
-      title: `${dialogKey}.TITLE`,
-      message: `${dialogKey}.MESSAGE`,
-      messageParams: { name: node.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    // A folder takes everything under it, so the question says which it is.
+    const consent = await this.consequences.ask('delete_file', { name: node.name }, node.kind === 'FOLDER' ? 'folder' : undefined);
+    if (!consent) return;
 
     this.busy.set(true);
-    this.documents.remove(node.id).subscribe({
+    this.documents.remove(node.id, consent).subscribe({
       next: () => { this.busy.set(false); this.reload(); },
       error: (error) => this.fail(error),
     });

@@ -1,5 +1,5 @@
 import { applyDecorators, UseGuards } from '@nestjs/common';
-import { StepUp, StepUpCondition } from '../decorators/step-up.decorator';
+import { STEP_UP_SCOPE_KEY, StepUp, StepUpCondition } from '../decorators/step-up.decorator';
 import { StepUpScope } from '../enums/step-up-scope.enum';
 import { StepUpGuard } from '../guards/step-up.guard';
 
@@ -17,3 +17,6 @@ export type { StepUpCondition };
 
 export const RequireStepUp = (scope: StepUpScope, options: { when?: StepUpCondition } = {}) =>
   applyDecorators(UseGuards(StepUpGuard), StepUp(scope, options));
+
+/** The proof a handler asks for, or undefined: what the module that protects it checks in its tests. */
+export const stepUpScopeOf = (handler: object): StepUpScope | undefined => Reflect.getMetadata(STEP_UP_SCOPE_KEY, handler);

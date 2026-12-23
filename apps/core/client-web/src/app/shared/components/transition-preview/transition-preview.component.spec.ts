@@ -1,3 +1,4 @@
+import { CONSENT_WINDOW } from '@virtex/shared/ui-consent';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
@@ -12,7 +13,7 @@ import { TransitionPreview } from './transition-preview.model';
  * preview: it invites the click it exists to prevent.
  */
 describe('TransitionPreviewComponent', () => {
-  let fixture: ComponentFixture<TransitionPreviewComponent>;
+  let fixture: ComponentFixture<TransitionPreviewComponent<'issue_invoice'>>;
 
   const blocked: TransitionPreview = {
     canExecute: false,
@@ -60,10 +61,12 @@ describe('TransitionPreviewComponent', () => {
   async function render(preview: TransitionPreview) {
     await TestBed.configureTestingModule({
       imports: [TransitionPreviewComponent],
-      providers: [provideRouter([])],
+      // It is always shown inside a dialog, which is what lets its button give the consent.
+      providers: [provideRouter([]), { provide: CONSENT_WINDOW, useValue: true }],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(TransitionPreviewComponent);
+    fixture = TestBed.createComponent(TransitionPreviewComponent<'issue_invoice'>);
+    fixture.componentRef.setInput('action', 'issue_invoice');
     fixture.componentRef.setInput('preview', preview);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
@@ -112,6 +115,12 @@ describe('TransitionPreviewComponent', () => {
     const el = await render(executable);
     const confirm = el.querySelector('.btn-primary') as HTMLButtonElement;
     expect(confirm.disabled).toBe(false);
+
+    // What it hands over is the consent the request asks for, not a bare «yes».
+    const agreed = jest.fn();
+    fixture.componentInstance.confirmed.subscribe(agreed);
+    confirm.click();
+    expect(agreed).toHaveBeenCalledWith({ action: 'issue_invoice' });
   });
 
   it('avisa cuando el asiento no cuadra, en vez de callarlo', async () => {

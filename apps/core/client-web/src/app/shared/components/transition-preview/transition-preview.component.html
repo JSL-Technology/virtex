@@ -97,7 +97,8 @@
       type="button"
       class="btn-primary"
       [disabled]="!preview().canExecute || busy()"
-      (click)="confirmed.emit()"
+      [vxConsent]="action()"
+      (given)="confirmed.emit($event)"
     >
       {{ confirmLabelKey() | translate }}
     </button>

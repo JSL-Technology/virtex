@@ -11,6 +11,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, catchError, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { isPlatformBrowser } from '@angular/common';
+import { Consent } from '@virtex/shared/types';
 
 import {
   Rgb,
@@ -178,12 +179,12 @@ export class BrandingService {
     return this.http.post<CompanyBranding>(`${this.url}/logo`, form).pipe(tap((company) => this.acceptCompany(company)));
   }
 
-  removeLogo(): Observable<CompanyBranding> {
+  removeLogo(consent: Consent<'remove_company_logo'>): Observable<CompanyBranding> {
     return this.http.delete<CompanyBranding>(`${this.url}/logo`).pipe(tap((company) => this.acceptCompany(company)));
   }
 
   /** Back to the product's default colour, typeface and radius, for the whole company. */
-  resetCompany(): Observable<CompanyBranding> {
+  resetCompany(consent: Consent<'reset_branding'>): Observable<CompanyBranding> {
     return this.http.delete<CompanyBranding>(this.url).pipe(tap((company) => this.acceptCompany(company)));
   }
 

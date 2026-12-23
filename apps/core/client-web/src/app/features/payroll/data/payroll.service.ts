@@ -2,6 +2,7 @@ import { FormatService } from '@virtex/shared/ui-i18n';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
 
@@ -304,7 +305,7 @@ export class PayrollService {
   }
 
   /** Posts the accounting entry. From here the run is immutable: a mistake takes an adjustment run. */
-  approve(id: string, shown: StepUpShown<'approve_payroll'>, acknowledgeWarnings = false): Observable<PayrollRun> {
+  approve(id: string, shown: StepUpShown<'approve_payroll'>, consent: Consent<'approve_payroll'>, acknowledgeWarnings = false): Observable<PayrollRun> {
     return this.http.post<PayrollRun>(`${this.apiUrl}/runs/${id}/approve`, acknowledgeWarnings ? { acknowledgeWarnings: true } : {}, authorizing('approve_payroll', shown));
   }
 
@@ -317,7 +318,7 @@ export class PayrollService {
     return this.http.post<PayrollRun>(`${this.apiUrl}/runs/${id}/pay`, from, authorizing('pay_payroll', shown));
   }
 
-  cancel(id: string): Observable<PayrollRun> {
+  cancel(id: string, consent: Consent<'cancel_payroll'>): Observable<PayrollRun> {
     return this.http.post<PayrollRun>(`${this.apiUrl}/runs/${id}/cancel`, {});
   }
 
@@ -359,7 +360,7 @@ export class PayrollService {
     return this.http.patch<PayrollConcept>(`${this.apiUrl}/concepts/${id}`, body);
   }
 
-  removeConcept(id: string): Observable<void> {
+  removeConcept(id: string, consent: Consent<'delete_payroll_concept'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/concepts/${id}`);
   }
 

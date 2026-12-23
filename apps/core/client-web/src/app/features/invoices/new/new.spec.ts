@@ -1,3 +1,4 @@
+import { agreedTo } from '../../../../testing/consequences';
 import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
 import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
 import { provideTestBranches } from '../../../core/tenancy/branches.service.testing';
@@ -46,6 +47,8 @@ describe('NewInvoicePage', () => {
     createInvoice: jest.Mock;
     getInvoiceById: jest.Mock;
     preview: jest.Mock;
+    previewIssue: jest.Mock;
+    issue: jest.Mock;
   };
   let notifications: { showError: jest.Mock; showSuccess: jest.Mock; showInfo: jest.Mock };
 
@@ -94,7 +97,9 @@ describe('NewInvoicePage', () => {
   async function build(ctx: InvoicingContext = context()): Promise<void> {
     invoicesService = {
       context: jest.fn().mockReturnValue(of(ctx)),
-      createInvoice: jest.fn().mockReturnValue(of({ id: 'inv-1', invoiceNumber: 'FAC-1', fiscalNumber: 'E310000000001' })),
+      createInvoice: jest.fn().mockReturnValue(of({ id: 'inv-1', invoiceNumber: 'FAC-1' })),
+      previewIssue: jest.fn().mockReturnValue(of({ canExecute: true, preconditions: [], effects: [] })),
+      issue: jest.fn().mockReturnValue(of({ id: 'inv-1', invoiceNumber: 'FAC-1', fiscalNumber: 'E310000000001' })),
       getInvoiceById: jest.fn(),
       // The totals are the server's now. The page used to derive them and had already diverged
       // from the server on the document discount, so the operator watched one figure and was
@@ -446,10 +451,38 @@ describe('NewInvoicePage', () => {
 
     component.saveDraft();
 
-    expect(invoicesService.createInvoice).toHaveBeenCalledWith(
-      expect.objectContaining({ issue: false }),
-      expect.any(String),
-    );
+    expect(invoicesService.createInvoice).toHaveBeenCalledWith(expect.not.objectContaining({ issue: true }), expect.any(String));
+    expect(invoicesService.previewIssue).not.toHaveBeenCalled();
+    expect(invoicesService.issue).not.toHaveBeenCalled();
+  });
+
+  /**
+   * «Emitir factura» assigned the number, posted the entry and transmitted the document on the
+   * first press, and the detail page asked with the entry in view for the same thing (audit V-31).
+   */
+  it('issues only what was read: saves, shows what issuing would do, and asks', () => {
+    component.invoiceForm.patchValue({ customerId: 'c-1' });
+    component.lineItems.at(0).patchValue({ quantity: 1, unitPrice: 100 });
+
+    component.issue();
+    fixture.detectChanges();
+    expect(invoicesService.previewIssue).toHaveBeenCalledWith('inv-1', component.invoiceForm.getRawValue().fiscalDocumentType || undefined);
+    expect(invoicesService.issue).not.toHaveBeenCalled();
+
+    const confirm = document.querySelector<HTMLButtonElement>('app-transition-preview .btn-primary');
+    confirm?.click();
+    expect(invoicesService.issue).toHaveBeenCalledWith('inv-1', agreedTo('issue_invoice'), component.invoiceForm.getRawValue().fiscalDocumentType || undefined);
+    expect(component.issuePreview()).toBeNull();
+  });
+
+  it('going back from the preview leaves the draft saved and issues nothing', () => {
+    component.invoiceForm.patchValue({ customerId: 'c-1' });
+    component.lineItems.at(0).patchValue({ quantity: 1, unitPrice: 100 });
+
+    component.issue();
+    component.keepAsDraft();
+    expect(invoicesService.issue).not.toHaveBeenCalled();
+    expect(component.issuePreview()).toBeNull();
   });
 
   it('retries the same invoice under the same idempotency draft key (FLOW-03)', () => {
@@ -471,7 +504,8 @@ describe('NewInvoicePage', () => {
     component.issue();
 
     const payload = invoicesService.createInvoice.mock.calls[0][0];
-    expect(payload.issue).toBe(true);
+    // Issuing is its own request, after the person agreed: a flag on the way could not be.
+    expect(payload).not.toHaveProperty('issue');
     expect(payload.lineItems[0]).toEqual(
       expect.objectContaining({ quantity: 2, unitPrice: 100, taxRate: 0.18 }),
     );

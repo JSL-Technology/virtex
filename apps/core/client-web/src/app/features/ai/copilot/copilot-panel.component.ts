@@ -31,6 +31,7 @@ import {
 } from './copilot-api.service';
 import { renderCopilotMarkdown } from './copilot-markdown';
 import { CopilotChartComponent } from './copilot-chart.component';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { saveFile } from '../../../core/files/browser-files';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
@@ -88,6 +89,7 @@ const MAX_MESSAGE_CHARS = 4000;
 export class CopilotPanelComponent implements OnInit, OnDestroy {
   private readonly api = inject(CopilotApiService);
   private readonly translate = inject(TranslateService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
 
   readonly dismissed = output<void>();
@@ -194,9 +196,11 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
     });
   }
 
-  remove(conversation: CopilotConversation, event: Event): void {
+  async remove(conversation: CopilotConversation, event: Event): Promise<void> {
     event.stopPropagation();
-    this.api.remove(conversation.id).subscribe({
+    const consent = await this.consequences.ask('delete_ai_conversation', { title: conversation.title });
+    if (!consent) return;
+    this.api.remove(conversation.id, consent).subscribe({
       next: () => {
         this.conversations.update((list) => list.filter((item) => item.id !== conversation.id));
         if (this.conversationId() === conversation.id) this.newConversation();
@@ -218,14 +222,9 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
 
   /** Deletes every conversation of this person, after asking. What was proposed stays as a record. */
   async deleteMyData(): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'ai.copilot.delete_all_title',
-      message: 'ai.copilot.delete_all_message',
-      confirmText: 'ai.copilot.delete_all',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.api.deleteMyData().subscribe({
+    const consent = await this.consequences.ask('delete_ai_data');
+    if (!consent) return;
+    this.api.deleteMyData(consent).subscribe({
       next: () => {
         this.conversations.set([]);
         this.newConversation();

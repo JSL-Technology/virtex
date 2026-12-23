@@ -1,3 +1,4 @@
+import { consentGiven } from '@virtex/shared/ui-consent';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { InvoiceDetailPage } from './detail.page';
 import { InvoicesService } from '../../../core/services/invoices';
@@ -88,10 +89,11 @@ describe('InvoiceDetailPage', () => {
     component.setCreditAdjustmentReason('PRICE_REDUCTION');
     component.creditReason.set('Rebaja acordada con el cliente');
     component.setCreditQuantity('line-1', '1');
-    component.confirmCredit();
+    component.confirmCredit(consentGiven('issue_credit_note'));
 
     expect(mockInvoicesService.createCreditNote).toHaveBeenCalledWith(
       '1',
+      expect.objectContaining({ action: 'issue_credit_note' }),
       expect.objectContaining({ adjustmentReason: 'PRICE_REDUCTION', reason: 'Rebaja acordada con el cliente' }),
     );
   });
@@ -108,9 +110,9 @@ describe('InvoiceDetailPage', () => {
     expect(component.reissueName()).toBe('Test Customer');
     component.reissueName.set('Cliente Corregido SRL');
     component.reissueReason.set('Razón social corregida');
-    component.confirmReissue();
+    component.confirmReissue(consentGiven('reissue_rejected_invoice'));
 
-    expect(mockInvoicesService.reissueRejected).toHaveBeenCalledWith('1', { reason: 'Razón social corregida', customerName: 'Cliente Corregido SRL' });
+    expect(mockInvoicesService.reissueRejected).toHaveBeenCalledWith('1', { reason: 'Razón social corregida', customerName: 'Cliente Corregido SRL' }, expect.objectContaining({ action: 'reissue_rejected_invoice' }));
     expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('invoices.detail.rejection.reissued', { number: 'E310000000002' });
     expect(component.reissuing()).toBe(false);
   });
@@ -121,7 +123,7 @@ describe('InvoiceDetailPage', () => {
     component.invoice.set(invoice);
     component.openReissue(invoice);
     component.reissueReason.set('no');
-    component.confirmReissue();
+    component.confirmReissue(consentGiven('reissue_rejected_invoice'));
     expect(mockInvoicesService.reissueRejected).not.toHaveBeenCalled();
     expect(mockNotificationService.showError).toHaveBeenCalledWith('invoices.detail.credit_note_reason_too_short');
   });

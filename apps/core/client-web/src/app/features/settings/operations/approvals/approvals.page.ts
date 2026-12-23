@@ -3,14 +3,13 @@ import { SettingsActionsDirective, SettingsShellService } from '../../shell';
 import { RouterLink } from '@angular/router';
 import { roleLabel } from '../../../../shared/pipes/role-name.pipe';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
-import { environment } from '../../../../../environments/environment';
+import { ApprovalPoliciesService } from '../../data/approval-policies.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
-import { DialogService } from '../../../../core/services/dialog.service';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { RolesService, Role } from '../../data/roles.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -61,12 +60,11 @@ export class ApprovalPoliciesPage implements OnInit {
   /** Whether this person may change the section; read-only otherwise (from the settings shell). */
   protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
 
-  private readonly http = inject(HttpClient);
+  private readonly policiesApi = inject(ApprovalPoliciesService);
   private readonly roles = inject(RolesService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly translate = inject(TranslateService);
-  private readonly url = `${environment.apiUrl}/workflows/policies`;
 
   protected readonly documentTypes = APPROVAL_DOCUMENT_TYPES;
   readonly policies = signal<ApprovalPolicy[]>([]);
@@ -91,7 +89,7 @@ export class ApprovalPoliciesPage implements OnInit {
   load(): void {
     this.loading.set(true);
     this.loadError.set(null);
-    forkJoin({ policies: this.http.get<ApprovalPolicy[]>(this.url), roles: this.roles.getRoles() }).subscribe({
+    forkJoin({ policies: this.policiesApi.list<ApprovalPolicy>(), roles: this.roles.getRoles() }).subscribe({
       next: ({ policies, roles }) => {
         this.policies.set(policies.map((policy) => ({ ...policy, steps: [...policy.steps].sort((a, b) => a.order - b.order) })));
         this.roleList.set(roles);
@@ -174,8 +172,8 @@ export class ApprovalPoliciesPage implements OnInit {
     }
     const steps = draft.steps.map((step, i) => ({ order: i + 1, minAmount: Number(step.minAmount), roleId: step.roleId }));
     const request = draft.id
-      ? this.http.patch(`${this.url}/${draft.id}`, { name: draft.name.trim(), steps })
-      : this.http.post(this.url, { name: draft.name.trim(), documentType: draft.documentType, steps });
+      ? this.policiesApi.update(draft.id, { name: draft.name.trim(), steps })
+      : this.policiesApi.create({ name: draft.name.trim(), documentType: draft.documentType, steps });
     this.saving.set(true);
     request.subscribe({
       next: () => {
@@ -192,15 +190,9 @@ export class ApprovalPoliciesPage implements OnInit {
   }
 
   async remove(policy: ApprovalPolicy): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.approvals.delete_title',
-      message: 'settings.approvals.delete_message',
-      messageParams: { name: policy.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.http.delete(`${this.url}/${policy.id}`).subscribe({
+    const consent = await this.consequences.ask('delete_approval_policy', { name: policy.name });
+    if (!consent) return;
+    this.policiesApi.remove(policy.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('settings.approvals.deleted');
         this.load();

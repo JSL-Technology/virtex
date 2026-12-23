@@ -435,6 +435,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:screen-permissions
 
+      # Cada ruta de la API que borra, anula, emite, envía o decide declara cómo avisa —se deshace, se
+      # pregunta o pide la contraseña— en un solo catálogo, y la pantalla que la llama tiene que llevar la
+      # prueba de que avisó. La auditoría contó 31 acciones de 98 que se ejecutaban al pulsar
+      # (V-31). Falla si nace una ruta sin declarar, si una pantalla fabrica la prueba o si falta un texto.
+      - name: npm run verify:consequences
+        if: ${{ !cancelled() }}
+        run: npm run verify:consequences
+
       # Every controller declares the platform module it belongs to (@InModule), the module of its
       # folder. ProductAccessGuard lets a company in only where a product it works under, in
       # service, runs; a controller that declares nothing would answer 403 to everyone, and one that

@@ -131,6 +131,54 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
     expect(provenance).toMatchObject({ source: 'AI_MAIL', detail: { inboundMessageId: messageId, from: 'ana@supplier.com' } });
   });
 
+  it('returns an archived message as it was, and one archived before it was read is read after all', async () => {
+    const tenant = <T>(work: () => Promise<T>) => withTenant(app, organizationId, work);
+    const received = (await service.receive(mail({ messageId: '<archived-1@supplier.com>' }))) as { messageId: string };
+    const status = async () => (await admin.query(`SELECT status, resolved_by_user_id AS "by" FROM inbound_messages WHERE id = $1`, [received.messageId]))[0];
+    const somebody = '22222222-2222-4222-8222-222222222222';
+
+    // Nothing to take back while it is in the inbox.
+    await expect(tenant(() => service.restore(organizationId, 'BILLS', received.messageId))).rejects.toMatchObject({ messageKey: 'inbound_mail.not_archived' });
+
+    await tenant(() => service.dismiss(organizationId, 'BILLS', received.messageId, somebody));
+    expect(await status()).toEqual({ status: 'DISMISSED', by: somebody });
+    const before = queued.length;
+    await service.process(organizationId, received.messageId, true);
+    expect((await status()).status).toBe('DISMISSED');
+
+    await tenant(() => service.restore(organizationId, 'BILLS', received.messageId));
+    expect(await status()).toEqual({ status: 'RECEIVED', by: null });
+    expect(queued).toHaveLength(before + 1);
+
+    await service.process(organizationId, received.messageId, true);
+    await tenant(() => service.dismiss(organizationId, 'BILLS', received.messageId, somebody));
+    // Archived twice — two windows — keeps what it was the first time.
+    await tenant(() => service.dismiss(organizationId, 'BILLS', received.messageId, somebody));
+    await expect(tenant(() => service.restore(organizationId, 'BILLS', received.messageId))).resolves.toMatchObject({ status: 'PROCESSED' });
+    expect(queued).toHaveLength(before + 1);
+  });
+
+  it('gives a purpose one address however many windows ask for it, and replaces it only when told to', async () => {
+    const orders = <T>(work: () => Promise<T>) => withTenant(app, organizationId, work);
+    await expect(orders(() => service.rotate(organizationId, 'ORDERS'))).rejects.toMatchObject({ messageKey: 'inbound_mail.mailbox_not_found' });
+    const somebody = null as never;
+    const [first, second] = await Promise.all([
+      orders(() => service.create(organizationId, 'ORDERS', somebody)),
+      orders(() => service.create(organizationId, 'ORDERS', somebody)),
+    ]);
+    expect(first.address).toMatch(/^orders\+[0-9a-f]{32}@in\.virtex\.test$/);
+    expect(second.address).toBe(first.address);
+    expect((await orders(() => service.rotate(organizationId, 'ORDERS'))).address).not.toBe(first.address);
+  });
+
+  it('does not archive a message while it is being read', async () => {
+    const received = (await service.receive(mail({ messageId: '<archived-2@supplier.com>' }))) as { messageId: string };
+    await admin.query(`UPDATE inbound_messages SET status = 'PROCESSING' WHERE id = $1`, [received.messageId]);
+    await expect(
+      withTenant(app, organizationId, () => service.dismiss(organizationId, 'BILLS', received.messageId, '22222222-2222-4222-8222-222222222222')),
+    ).rejects.toMatchObject({ messageKey: 'inbound_mail.still_processing' });
+  });
+
   const attachment = (fileName: string, contentType: string, bytes: Buffer) => ({ fileName, contentType, contentBase64: bytes.toString('base64') });
   const saved = async (messageId: string) =>
     (await admin.query(`SELECT attachments, skipped_attachments FROM inbound_messages WHERE id = $1`, [messageId]))[0] as {

@@ -9,8 +9,8 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { UnitOfMeasure, UnitsOfMeasureService } from '../../../core/api/units-of-measure.service';
 import { CATEGORY_REFERENCE_UNIT, UNIT_CATEGORIES } from '../data/units-of-measure.service';
 import { ErrorHandlerService } from '../../../core/services/error-handler.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VxBadgeComponent } from '../../../shared/components/badge';
@@ -46,7 +46,7 @@ export class UnitsOfMeasurePage implements OnInit {
   private readonly api = inject(UnitsOfMeasureService);
   private readonly errors = inject(ErrorHandlerService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
 
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly TrashIcon = Trash2;
@@ -204,15 +204,9 @@ export class UnitsOfMeasurePage implements OnInit {
   }
 
   async remove(unit: UnitOfMeasure): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'masters.units_of_measure.delete_title',
-      message: 'masters.units_of_measure.delete_message',
-      messageParams: { name: this.nameOf(unit), symbol: unit.symbol },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.api.removeForCompany(unit.id).subscribe({
+    const consent = await this.consequences.ask('delete_unit', { name: this.nameOf(unit), symbol: unit.symbol });
+    if (!consent) return;
+    this.api.removeForCompany(unit.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('masters.units_of_measure.deleted', { name: this.nameOf(unit) });
         this.load();

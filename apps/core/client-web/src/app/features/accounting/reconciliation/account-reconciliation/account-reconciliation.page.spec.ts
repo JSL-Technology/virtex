@@ -9,9 +9,12 @@ import {
   TransactionSuggestion,
 } from '../../data/reconciliation.service';
 import { AuthService } from '../../../../core/services/auth';
+import { DialogService } from '../../../../core/services/dialog.service';
+import { NotificationAction, NotificationService } from '../../../../core/services/notification';
 import { authServiceMock } from '../../../../../testing/service-mocks';
 import { environment } from '../../../../../environments/environment';
 import { TRANSLATE_STORE_PROVIDERS, apiErrorBody, useCatalogue } from '../../../../../testing/api-errors';
+import { answered, answering } from '../../../../../testing/consequences';
 
 /**
  * The page it replaces rendered an empty table from a signal nothing ever wrote to, for every
@@ -23,6 +26,7 @@ describe('AccountReconciliationPage', () => {
   let fixture: ComponentFixture<AccountReconciliationPage>;
   let component: AccountReconciliationPage;
   let httpMock: HttpTestingController;
+  const dialog = answering();
 
   const API = environment.apiUrl;
 
@@ -130,6 +134,7 @@ describe('AccountReconciliationPage', () => {
         provideHttpClientTesting(),
         ...TRANSLATE_STORE_PROVIDERS,
         { provide: AuthService, useValue: authServiceMock({ user: { id: 'u1' }, permissions: ['*'] }) },
+        { provide: DialogService, useValue: dialog },
       ],
     }).compileComponents();
 
@@ -167,6 +172,9 @@ describe('AccountReconciliationPage', () => {
     httpMock.expectOne((c) => c.url === `${API}/reconciliation/statements/s1/categories`).flush([]);
     httpMock.expectOne((c) => c.url === `${API}/reconciliation/statements/s1/suggestions`).flush([]);
   };
+
+  /** Matching teaches the account: its settings are read again too. */
+  const learned = () => httpMock.expectOne((c) => c.url === `${API}/reconciliation/bank-accounts/b1/settings`).flush(accountSettings);
 
   it('opens the tenant’s first statement and shows the proof', () => {
     fixture.detectChanges();
@@ -221,19 +229,32 @@ describe('AccountReconciliationPage', () => {
     httpMock.verify();
   });
 
-  it('confirms every safe suggestion at once, and says how many', () => {
+  it('confirms every safe suggestion at once, says how many, and takes back exactly those', async () => {
     fixture.detectChanges();
     openStatement();
 
+    const said = jest.spyOn(TestBed.inject(NotificationService), 'showSuccess');
     expect(component.safeCount()).toBe(1);
     const button = [...fixture.nativeElement.querySelectorAll('button')].find((b: HTMLButtonElement) =>
       b.textContent?.includes('accounting.reconciliation.apply_safe'),
     ) as HTMLButtonElement;
     button.click();
 
-    httpMock.expectOne((c) => c.url === `${API}/reconciliation/statements/s1/apply-safe` && c.method === 'POST').flush({ applied: 1 });
+    httpMock.expectOne((c) => c.url === `${API}/reconciliation/statements/s1/apply-safe` && c.method === 'POST').flush({ applied: 1, matchIds: ['m1'] });
+    await answered();
+    learned();
     reload();
-    expect(component.lastApplied()).toBe(1);
+
+    // The notice carries the way back, and it names what this press did — not every automatic match.
+    const [key, params, action] = said.mock.lastCall as [string, unknown, NotificationAction];
+    expect([key, params]).toEqual(['consequences.match_safe_suggestions.done', { count: 1 }]);
+    action.handler?.();
+    const undo = httpMock.expectOne((c) => c.url === `${API}/reconciliation/statements/s1/unmatch` && c.method === 'POST');
+    expect(undo.request.body).toEqual({ matchIds: ['m1'] });
+    undo.flush({ undone: 1 });
+    await answered();
+    learned();
+    reload();
     httpMock.verify();
   });
 
@@ -299,10 +320,11 @@ describe('AccountReconciliationPage', () => {
     httpMock.verify();
   });
 
-  it('undoes what was matched without a person, and resumes a paused account', () => {
+  it('undoes what was matched without a person, once asked, and resumes a paused account', async () => {
     fixture.detectChanges();
     openStatement();
-    component.undoAutomatic();
+    await component.undoAutomatic();
+    expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'consequences.undo_automatic_matches.title' }));
     httpMock.expectOne((c) => c.url === `${API}/reconciliation/statements/s1/undo-automatic` && c.method === 'POST').flush({ undone: 3 });
     httpMock.expectOne((c) => c.url === `${API}/reconciliation/bank-accounts/b1/settings`).flush({ ...accountSettings, paused: true });
     reload();

@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, shareReplay, tap, throwError } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 // ── Graph model (mirrors the backend `workflow-graph` contracts) ───────────────
@@ -412,13 +413,13 @@ export class WorkflowService {
    * when the design has warnings the publisher has not acknowledged; the caller shows them and
    * repeats with `acknowledgeWarnings`.
    */
-  publish(id: string, rollback = false, acknowledgeWarnings = false): Observable<WorkflowDefinition> {
+  publish(id: string, consent: Consent<'publish_process'>, rollback = false, acknowledgeWarnings = false): Observable<WorkflowDefinition> {
     return this.mutation(
       this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/publish`, { rollback, acknowledgeWarnings }, this.options),
     );
   }
 
-  unpublish(id: string): Observable<WorkflowDefinition> {
+  unpublish(id: string, consent: Consent<'unpublish_process'>): Observable<WorkflowDefinition> {
     return this.mutation(this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/unpublish`, {}, this.options));
   }
 
@@ -430,7 +431,7 @@ export class WorkflowService {
     return this.mutation(this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/duplicate`, { name }, this.options));
   }
 
-  deleteDefinition(id: string): Observable<void> {
+  deleteDefinition(id: string, consent: Consent<'delete_process'>): Observable<void> {
     return this.mutation(this.http.delete<void>(`${this.apiUrl}/definitions/${id}`, this.options));
   }
 
@@ -474,15 +475,15 @@ export class WorkflowService {
     return this.http.get<WorkflowInstanceDetail>(`${this.apiUrl}/instances/${id}`, this.options);
   }
 
-  startInstance(definitionId: string, body: { context?: Record<string, unknown>; subject?: WorkflowSubject }): Observable<WorkflowInstance> {
+  startInstance(definitionId: string, body: { context?: Record<string, unknown>; subject?: WorkflowSubject }, consent: Consent<'start_process'>): Observable<WorkflowInstance> {
     return this.mutation(this.http.post<WorkflowInstance>(`${this.apiUrl}/definitions/${definitionId}/start`, body, this.options));
   }
 
-  cancelInstance(id: string, reason: string): Observable<WorkflowInstance> {
-    return this.mutation(this.http.post<WorkflowInstance>(`${this.apiUrl}/instances/${id}/cancel`, { reason }, this.options));
+  cancelInstance(id: string, consent: Consent<'cancel_process_run'>): Observable<WorkflowInstance> {
+    return this.mutation(this.http.post<WorkflowInstance>(`${this.apiUrl}/instances/${id}/cancel`, { reason: consent.reason }, this.options));
   }
 
-  retryInstance(id: string): Observable<WorkflowInstance> {
+  retryInstance(id: string, consent: Consent<'retry_process_run'>): Observable<WorkflowInstance> {
     return this.mutation(this.http.post<WorkflowInstance>(`${this.apiUrl}/instances/${id}/retry`, {}, this.options));
   }
 
@@ -495,7 +496,7 @@ export class WorkflowService {
     return this.http.get<WorkflowTask>(`${this.apiUrl}/tasks/${id}`, this.options);
   }
 
-  completeTask(id: string, body: { outcome: string; formData?: Record<string, unknown>; comment?: string }): Observable<WorkflowInstance> {
+  completeTask(id: string, body: { outcome: string; formData?: Record<string, unknown>; comment?: string }, consent: Consent<'complete_process_task' | 'answer_process_task'>): Observable<WorkflowInstance> {
     return this.mutation(this.http.post<WorkflowInstance>(`${this.apiUrl}/tasks/${id}/complete`, body, this.options));
   }
 }

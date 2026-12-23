@@ -8,6 +8,7 @@ import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable, catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 import { TreasuryService, CashPositionRow } from '../../../accounting/data/treasury.service';
 import { DocumentShellComponent, DocumentTone } from '../../../../shared/components/gestures';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import {
@@ -73,6 +74,7 @@ export class PayrollRunDetailPage implements OnInit {
   private readonly hcm = inject(HcmService);
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
@@ -175,27 +177,10 @@ export class PayrollRunDetailPage implements OnInit {
   calculate(): void { this.act(this.payroll.calculate(this.id!)); }
 
   async approve(): Promise<void> {
-    // Approving posts to the ledger and closes the run to edits. Worth asking once.
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.approve_payroll_run.title',
-      message: 'dialog.approve_payroll_run.message',
-      confirmText: 'payroll.runs.approve',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
-    // Unusual inputs take a second, explicit yes (NOM-05): the server refuses the approval without it.
-    const warnings = this.run()?.calculationWarnings ?? [];
-    if (warnings.length > 0) {
-      const acknowledged = await this.dialog.confirm({
-        title: 'payroll.runs.warnings_title',
-        message: 'payroll.runs.warnings_acknowledge',
-        messageParams: { count: warnings.length },
-        confirmText: 'payroll.runs.warnings_acknowledge_confirm',
-        variant: 'warning',
-      });
-      if (!acknowledged) return;
-    }
-    this.act(this.payroll.approve(this.id!, { ...this.whatIsPaid(), people: String(this.payslips().length) }, warnings.length > 0));
+    // Unusual inputs take an explicit yes (NOM-05): the server refuses the approval without it.
+    const warnings = (this.run()?.calculationWarnings ?? []).length > 0;
+    const consent = await this.consequences.ask('approve_payroll', {}, warnings ? 'warnings' : undefined);
+    if (consent) this.act(this.payroll.approve(this.id!, { ...this.whatIsPaid(), people: String(this.payslips().length) }, consent, warnings));
   }
 
   /**
@@ -275,14 +260,9 @@ export class PayrollRunDetailPage implements OnInit {
   }
 
   async cancel(): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.cancel_payroll_run.title',
-      message: 'dialog.cancel_payroll_run.message',
-      confirmText: 'payroll.runs.cancel',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.act(this.payroll.cancel(this.id!));
+    const consent = await this.consequences.ask('cancel_payroll');
+    if (!consent) return;
+    this.act(this.payroll.cancel(this.id!, consent));
   }
 
   back(): void {

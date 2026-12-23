@@ -79,6 +79,10 @@ export class InboundMessage {
   @Column({ type: 'varchar', length: 16, default: 'RECEIVED' })
   status: InboundMessageStatus;
 
+  /** What it was when somebody archived it: what undoing that returns it to. */
+  @Column({ name: 'status_before_dismissal', type: 'varchar', length: 16, nullable: true })
+  statusBeforeDismissal: InboundMessageStatus | null;
+
   /** Why it was not processed, as an i18n key. */
   @Column({ type: 'varchar', length: 120, nullable: true })
   reason: string | null;

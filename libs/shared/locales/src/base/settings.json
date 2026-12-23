@@ -19,16 +19,6 @@
     "en": "The approval policy could not be deleted.",
     "pt": "Não foi possível excluir a política de aprovação."
   },
-  "settings.approvals.delete_message": {
-    "es": "Se eliminará la política «{{name}}». Los documentos nuevos de ese tipo se registrarán sin aprobación. ¿Continuar?",
-    "en": "The policy “{{name}}” will be deleted. New documents of that type will be posted without approval. Continue?",
-    "pt": "A política «{{name}}» será excluída. Novos documentos desse tipo serão lançados sem aprovação. Continuar?"
-  },
-  "settings.approvals.delete_title": {
-    "es": "Eliminar política de aprobación",
-    "en": "Delete approval policy",
-    "pt": "Excluir política de aprovação"
-  },
   "settings.approvals.deleted": {
     "es": "Política de aprobación eliminada.",
     "en": "Approval policy deleted.",
@@ -507,16 +497,6 @@
     "en": "Remove logo",
     "pt": "Remover logotipo"
   },
-  "settings.branding.remove_logo_message": {
-    "es": "Dejará de aparecer para todos y en los documentos nuevos.",
-    "en": "It will stop appearing for everyone and on new documents.",
-    "pt": "Deixará de aparecer para todos e nos novos documentos."
-  },
-  "settings.branding.remove_logo_title": {
-    "es": "¿Quitar el logo de la empresa?",
-    "en": "Remove the company logo?",
-    "pt": "Remover o logotipo da empresa?"
-  },
   "settings.branding.replace_logo": {
     "es": "Reemplazar logo",
     "en": "Replace logo",
@@ -531,16 +511,6 @@
     "es": "Marca restablecida.",
     "en": "Brand reset.",
     "pt": "Marca restaurada."
-  },
-  "settings.branding.reset_message": {
-    "es": "El color, la tipografía y los bordes vuelven a los de Virtex para toda la empresa. El logo se conserva.",
-    "en": "Colour, typeface and corners return to Virtex’s for the whole company. The logo is kept.",
-    "pt": "Cor, tipografia e cantos voltam aos da Virtex para toda a empresa. O logotipo é mantido."
-  },
-  "settings.branding.reset_title": {
-    "es": "¿Volver a la marca de Virtex?",
-    "en": "Go back to the Virtex brand?",
-    "pt": "Voltar à marca da Virtex?"
   },
   "settings.branding.save_failed": {
     "es": "No se pudo guardar la marca.",
@@ -5759,16 +5729,6 @@
     "es": "Reanudar envíos",
     "en": "Resume submissions",
     "pt": "Retomar envios"
-  },
-  "settings.fiscal.authority.resume_title": {
-    "es": "¿Reanudar los envíos a la autoridad?",
-    "en": "Resume submissions to the authority?",
-    "pt": "Retomar os envios à autoridade?"
-  },
-  "settings.fiscal.authority.resume_message": {
-    "es": "Hazlo solo si ya corregiste la causa del rechazo. Si la autoridad vuelve a rechazar las credenciales, los envíos se detendrán otra vez. Se te pedirá confirmar tu identidad.",
-    "en": "Do it only if you have already fixed the cause of the refusal. If the authority refuses the credentials again, submissions will stop again. You will be asked to confirm your identity.",
-    "pt": "Faça isso somente se já corrigiu a causa da recusa. Se a autoridade recusar as credenciais novamente, os envios serão interrompidos de novo. Será solicitado que você confirme sua identidade."
   },
   "settings.fiscal.authority.resumed": {
     "es": "Envíos reanudados: {{count}} documento(s) en cola.",

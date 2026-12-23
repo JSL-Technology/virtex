@@ -1209,16 +1209,6 @@
     "en": "{{employee}}: {{concept}} pays {{amount}}, more than the monthly salary of {{salary}}.",
     "pt": "{{employee}}: {{concept}} paga {{amount}}, mais do que o salário mensal de {{salary}}."
   },
-  "payroll.runs.warnings_acknowledge": {
-    "es": "Hay {{count}} novedad(es) que pagan más que el salario mensual del empleado. Confirma que las revisaste y que son correctas.",
-    "en": "There are {{count}} input(s) paying more than the employee monthly salary. Confirm you reviewed them and they are right.",
-    "pt": "Há {{count}} ocorrência(s) que pagam mais do que o salário mensal do empregado. Confirme que as reviu e que estão corretas."
-  },
-  "payroll.runs.warnings_acknowledge_confirm": {
-    "es": "Las revisé, aprobar",
-    "en": "I reviewed them, approve",
-    "pt": "Revi-as, aprovar"
-  },
   "payroll.runs.warnings_title": {
     "es": "Novedades inusuales en esta corrida",
     "en": "Unusual inputs in this run",

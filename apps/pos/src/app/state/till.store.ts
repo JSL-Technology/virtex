@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
-import { CashCountLine } from '@virtex/shared/types';
+import { CashCountLine, Consent } from '@virtex/shared/types';
 import { FormatService, errorParamsOf, resolveErrorKey } from '@virtex/shared/ui-i18n';
 import {
   Observable,
@@ -383,10 +383,10 @@ export class TillStore {
    * A supervisor opens the drawer with no sale (V6): the opening and its reason are recorded on the
    * shift first, and the drawer opens only once the server has them. True when it opened.
    */
-  openDrawerWithoutSale(reason: string): Observable<boolean> {
+  openDrawerWithoutSale(reason: string, consent: Consent<'open_till_drawer'>): Observable<boolean> {
     const shift = this.shift();
     if (!shift) return throwError(() => new Error('no shift'));
-    return this.api.recordDrawerOpening(shift.id, reason).pipe(
+    return this.api.recordDrawerOpening(shift.id, reason, consent).pipe(
       switchMap(() => from(this.devices.openDrawer())),
       tap((opened) => {
         if (opened) this.toast.success('pos.drawer.opened');
@@ -403,10 +403,10 @@ export class TillStore {
    * Close with the cash the cashier COUNTED. The till once sent the shift's sales total as the
    * closing balance, so the cash-up compared the takings with themselves and always balanced.
    */
-  closeShift(countedCash: number, notes?: string, count?: CashCountLine[]): Observable<PosShift> {
+  closeShift(countedCash: number, consent: Consent<'close_till_shift'>, notes?: string, count?: CashCountLine[]): Observable<PosShift> {
     const shift = this.shift();
     if (!shift) return throwError(() => new Error('no shift'));
-    return this.api.closeShift(shift.id, countedCash, notes, count).pipe(
+    return this.api.closeShift(shift.id, countedCash, consent, notes, count).pipe(
       tap((closed) => {
         this.shift.set(null);
         // The counted cash comes out of the drawer (V6).
@@ -996,12 +996,12 @@ export class TillStore {
   }
 
   /** Send a ticket the authority rejected again, corrected (audit 2026-12-12, N-02). */
-  reissueRejectedSale(sale: PosSale, reason: string): Observable<PosSale> {
-    return this.api.reissueRejectedSale(sale.id, { reason }, newIdempotencyKey());
+  reissueRejectedSale(sale: PosSale, reason: string, consent: Consent<'reissue_till_sale'>): Observable<PosSale> {
+    return this.api.reissueRejectedSale(sale.id, { reason }, newIdempotencyKey(), consent);
   }
 
-  voidSale(sale: PosSale, reason: string): Observable<PosSale> {
-    return this.api.voidSale(sale.id, reason, newIdempotencyKey()).pipe(
+  voidSale(sale: PosSale, reason: string, consent: Consent<'void_till_sale'>): Observable<PosSale> {
+    return this.api.voidSale(sale.id, reason, newIdempotencyKey(), consent).pipe(
       tap((voided) => {
         this.shift.update((shift) =>
           shift
@@ -1046,9 +1046,10 @@ export class TillStore {
     refundMethod: TenderMethod,
     reason: string,
     idempotencyKey: string,
+    consent: Consent<'return_till_sale'>,
   ): Observable<PosSaleReturn> {
     return this.api
-      .returnSale(sale.id, { terminalId: this.terminalId(), lines, refundMethod, reason }, idempotencyKey)
+      .returnSale(sale.id, { terminalId: this.terminalId(), lines, refundMethod, reason }, idempotencyKey, consent)
       .pipe(
         tap((saleReturn) => {
           const total = Number(saleReturn.total);

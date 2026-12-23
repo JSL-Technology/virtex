@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
 
@@ -196,7 +197,7 @@ export class HcmService {
   }
 
   /** A soft delete: a person with payroll history is deactivated, never physically removed. */
-  removeEmployee(id: string): Observable<void> {
+  removeEmployee(id: string, consent: Consent<'delete_employee'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/employees/${id}`);
   }
 
@@ -240,7 +241,7 @@ export class HcmService {
     return this.http.patch<Department>(`${this.apiUrl}/departments/${id}`, body);
   }
 
-  removeDepartment(id: string): Observable<void> {
+  removeDepartment(id: string, consent: Consent<'delete_department'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/departments/${id}`);
   }
 }

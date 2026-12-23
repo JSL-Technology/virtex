@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
 
@@ -278,7 +279,7 @@ export class FiscalSettingsService {
     return this.http.patch<TaxJurisdiction>(`${this.base}/tax-jurisdictions/${id}`, input);
   }
 
-  deleteJurisdiction(id: string): Observable<void> {
+  deleteJurisdiction(id: string, consent: Consent<'delete_tax_jurisdiction'>): Observable<void> {
     return this.http.delete<void>(`${this.base}/tax-jurisdictions/${id}`);
   }
 
@@ -290,7 +291,7 @@ export class FiscalSettingsService {
     return this.http.post<WithholdingRegime>(`${this.base}/withholding-regimes`, input);
   }
 
-  deleteWithholdingRegime(id: string): Observable<void> {
+  deleteWithholdingRegime(id: string, consent: Consent<'delete_withholding_regime'>): Observable<void> {
     return this.http.delete<void>(`${this.base}/withholding-regimes/${id}`);
   }
 
@@ -333,7 +334,7 @@ export class FiscalSettingsService {
   }
 
   /** Re-authenticated on the server: it restarts transmissions with legal effect. */
-  resumeAuthority(): Observable<{ requeued: number }> {
+  resumeAuthority(consent: Consent<'resume_fiscal_sending'>): Observable<{ requeued: number }> {
     return this.http.post<{ requeued: number }>(`${this.einvoicing}/authority/resume`, {});
   }
 
@@ -347,13 +348,13 @@ export class FiscalSettingsService {
   }
 
   /** Re-authenticated on the server (`RECONCILE_FISCAL_DOCUMENT`): resend a document of unknown fate. */
-  authorizeRetransmission(id: string, reason: string): Observable<unknown> {
-    return this.http.post(`${this.einvoicing}/submissions/${id}/authorize-retransmission`, { reason });
+  authorizeRetransmission(id: string, consent: Consent<'authorize_retransmission'>): Observable<unknown> {
+    return this.http.post(`${this.einvoicing}/submissions/${id}/authorize-retransmission`, { reason: consent.reason });
   }
 
   /** Re-authenticated on the server: the handle the authority's portal shows, confirmed with it at once. */
-  recordAuthorityHandle(id: string, trackingId: string, reason: string): Observable<unknown> {
-    return this.http.post(`${this.einvoicing}/submissions/${id}/authority-handle`, { trackingId, reason });
+  recordAuthorityHandle(id: string, trackingId: string, consent: Consent<'record_authority_handle'>): Observable<unknown> {
+    return this.http.post(`${this.einvoicing}/submissions/${id}/authority-handle`, { trackingId, reason: consent.reason });
   }
 
   retrySubmission(id: string): Observable<unknown> {

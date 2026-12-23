@@ -252,7 +252,7 @@
           <textarea rows="2" maxlength="500" [value]="creditReason()" (input)="creditReason.set($any($event.target).value)"></textarea>
         </label>
         <div class="draft-actions">
-          <button type="button" class="primary-button" [disabled]="documentBusy()" (click)="confirmCredit()">
+          <button type="button" class="primary-button" [disabled]="documentBusy()" vxConsent="issue_credit_note" (given)="confirmCredit($event)">
             {{ 'invoices.detail.credit_note_issue' | translate }}
           </button>
           <button type="button" class="secondary-button" (click)="cancelCredit()">{{ 'common.cancel' | translate }}</button>
@@ -326,7 +326,7 @@
         </table>
         <div class="draft-actions">
           <button type="button" class="secondary-button" (click)="addDebitLine()">{{ 'invoices.detail.debit_note_add_line' | translate }}</button>
-          <button type="button" class="primary-button" [disabled]="documentBusy()" (click)="confirmDebit()">{{ 'invoices.detail.debit_note_issue' | translate }}</button>
+          <button type="button" class="primary-button" [disabled]="documentBusy()" vxConsent="issue_debit_note" (given)="confirmDebit($event)">{{ 'invoices.detail.debit_note_issue' | translate }}</button>
           <button type="button" class="secondary-button" (click)="cancelDebit()">{{ 'common.cancel' | translate }}</button>
         </div>
       </div>
@@ -357,7 +357,7 @@
           <textarea rows="2" maxlength="500" [value]="cancelReason()" (input)="cancelReason.set($any($event.target).value)"></textarea>
         </label>
         <div class="draft-actions">
-          <button type="button" class="danger-button" [disabled]="documentBusy()" (click)="confirmCancel()">{{ 'invoices.detail.void_invoice' | translate }}</button>
+          <button type="button" class="danger-button" [disabled]="documentBusy()" vxConsent="void_invoice" (given)="confirmCancel($event)">{{ 'invoices.detail.void_invoice' | translate }}</button>
           <button type="button" class="secondary-button" (click)="closeCancel()">{{ 'common.cancel' | translate }}</button>
         </div>
       </div>
@@ -473,7 +473,7 @@
                 <textarea rows="2" maxlength="500" [value]="reissueReason()" (input)="reissueReason.set($any($event.target).value)"></textarea>
               </label>
               <div class="draft-actions">
-                <button type="button" class="primary-button" [disabled]="documentBusy()" (click)="confirmReissue()">{{ 'invoices.detail.rejection.reissue' | translate }}</button>
+                <button type="button" class="primary-button" [disabled]="documentBusy()" vxConsent="reissue_rejected_invoice" (given)="confirmReissue($event)">{{ 'invoices.detail.rejection.reissue' | translate }}</button>
                 <button type="button" class="secondary-button" (click)="closeReissue()">{{ 'common.cancel' | translate }}</button>
               </div>
             </div>
@@ -574,10 +574,11 @@
 @if (issuePreview(); as preview) {
   <vx-dialog titleKey="invoices.issue_preview_title" size="lg" [busy]="documentBusy()" (dismissed)="dismissPreview()">
     <app-transition-preview
+      action="issue_invoice"
       [preview]="preview"
       [busy]="documentBusy()"
       confirmLabelKey="invoices.issue"
-      (confirmed)="issue()"
+      (confirmed)="issue($event)"
       (cancelled)="dismissPreview()"
     ></app-transition-preview>
   </vx-dialog>

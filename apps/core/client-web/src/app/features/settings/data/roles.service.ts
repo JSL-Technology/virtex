@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import type { RoleContract } from '@virtex/shared/types';
+import type { Consent, RoleContract } from '@virtex/shared/types';
 import { authorizing } from '../../../core/services/step-up-actions';
 // import { environment } from '../../../../environments/environment';
 
@@ -72,7 +72,7 @@ export class RolesService {
     return this.http.post<Role>(`${this.apiUrl}/clone/${id}`, {}, authorizing('clone_role', { role: name }));
   }
 
-  deleteRole({ id, name }: Pick<Role, 'id' | 'name'>): Observable<void> {
+  deleteRole({ id, name }: Pick<Role, 'id' | 'name'>, consent: Consent<'delete_role'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`, authorizing('delete_role', { role: name }));
   }
 }

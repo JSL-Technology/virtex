@@ -474,11 +474,6 @@
     "en": "Security",
     "pt": "Segurança"
   },
-  "ai.anomalies.confirmed": {
-    "es": "Marcada como útil.",
-    "en": "Marked as useful.",
-    "pt": "Marcada como útil."
-  },
   "ai.anomalies.detector.forensic_benford": {
     "es": "Importes de proveedor que no siguen la ley de Benford",
     "en": "Supplier amounts that do not follow Benford's law",
@@ -558,11 +553,6 @@
     "es": "Ventas de la sucursal fuera de lo habitual",
     "en": "Branch sales out of the ordinary",
     "pt": "Vendas da filial fora do habitual"
-  },
-  "ai.anomalies.dismissed": {
-    "es": "Descartada. Usaremos esta respuesta para afinar la revisión.",
-    "en": "Dismissed. We will use this to tune the review.",
-    "pt": "Descartada. Usaremos esta resposta para afinar a revisão."
   },
   "ai.anomalies.empty_help": {
     "es": "La revisión automática corre cada noche. Si encuentra algo inusual, aparecerá aquí.",
@@ -1748,16 +1738,6 @@
     "es": "Borrar todas mis conversaciones",
     "en": "Delete all my conversations",
     "pt": "Apagar todas as minhas conversas"
-  },
-  "ai.copilot.delete_all_message": {
-    "es": "Se borran todas tus conversaciones con el asistente en esta empresa y lo que se leyó en ellas. Las propuestas que confirmaste o descartaste se conservan como registro. No se puede deshacer.",
-    "en": "All your assistant conversations in this company, and what was read in them, are deleted. Proposals you confirmed or discarded are kept as a record. This cannot be undone.",
-    "pt": "Todas as suas conversas com o assistente nesta empresa, e o que foi lido nelas, são apagadas. As propostas que você confirmou ou descartou ficam como registro. Não pode ser desfeito."
-  },
-  "ai.copilot.delete_all_title": {
-    "es": "¿Borrar todas tus conversaciones?",
-    "en": "Delete all your conversations?",
-    "pt": "Apagar todas as suas conversas?"
   },
   "ai.copilot.discard": {
     "es": "Descartar",

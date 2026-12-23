@@ -5,8 +5,8 @@ import { LucideAngularModule, Plus, Pencil, Trash2 } from 'lucide-angular';
 import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import {
   ConceptCalculation,
   ConceptType,
@@ -44,7 +44,7 @@ export class PayrollConceptsPage {
   readonly table = sortable(() => this.concepts(), { type: (concept) => this.translate.instant('payroll.concepts.type_label.' + concept.type), calculation: (concept) => this.translate.instant('payroll.concepts.calc_label.' + concept.calculation) });
   private readonly payroll = inject(PayrollService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
 
   protected readonly AddIcon = Plus;
   protected readonly EditIcon = Pencil;
@@ -137,17 +137,11 @@ export class PayrollConceptsPage {
   }
 
   async remove(concept: PayrollConcept): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_payroll_concept.title',
-      message: 'dialog.delete_payroll_concept.message',
-      messageParams: { name: concept.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('delete_payroll_concept', { name: concept.name });
+    if (!consent) return;
 
     this.busy.set(true);
-    this.payroll.removeConcept(concept.id).subscribe({
+    this.payroll.removeConcept(concept.id, consent).subscribe({
       next: () => { this.busy.set(false); this.reload(); },
       error: (error: unknown) => this.fail(error),
     });

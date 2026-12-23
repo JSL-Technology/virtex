@@ -11,6 +11,7 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AiService, Anomaly, AnomalySeverity, AnomalyStatus, EngineRun } from '../data/ai.service';
 
@@ -62,6 +63,7 @@ const TRANSLATED_VALUES = new Set(['direction', 'reason', 'reasons', 'action', '
 })
 export class AnomaliesPage implements OnInit {
   private readonly ai = inject(AiService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
 
   protected readonly RunIcon = RefreshCw;
@@ -182,19 +184,16 @@ export class AnomaliesPage implements OnInit {
     });
   }
 
-  verdict(anomaly: Anomaly, verdict: 'USEFUL' | 'FALSE_POSITIVE'): void {
+  async verdict(anomaly: Anomaly, verdict: 'USEFUL' | 'FALSE_POSITIVE'): Promise<void> {
     this.busy.set(anomaly.id);
-    this.ai.feedback(anomaly.id, verdict).subscribe({
-      next: () => {
-        this.busy.set(null);
-        this.notifications.showSuccess(verdict === 'USEFUL' ? 'ai.anomalies.confirmed' : 'ai.anomalies.dismissed');
-        this.load();
-      },
-      error: (error: unknown) => {
-        this.busy.set(null);
-        this.notifications.showHttpError(error, 'ai.anomalies.feedback_failed');
-      },
+    await this.consequences.undoable('judge_anomaly', {
+      run: (consent) => this.ai.feedback(anomaly.id, verdict, consent),
+      undo: () => this.ai.reopen(anomaly.id),
+      says: () => ({}),
+      changed: () => this.load(),
+      failed: 'ai.anomalies.feedback_failed',
     });
+    this.busy.set(null);
   }
 
   reopen(anomaly: Anomaly): void {

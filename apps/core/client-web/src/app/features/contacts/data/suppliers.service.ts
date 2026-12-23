@@ -2,6 +2,7 @@ import { RecordDependents } from '../../../core/services/safe-delete.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { Supplier, SupplierBankAccount } from '../../../core/models/supplier.model';
 import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
@@ -69,7 +70,7 @@ export class SuppliersService {
     return this.http.get<RecordDependents>(`${this.apiUrl}/${id}/dependents`);
   }
 
-  deleteSupplier(id: string): Observable<void> {
+  deleteSupplier(id: string, consent: Consent<'delete_supplier'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

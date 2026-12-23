@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { API_URL } from '../tokens/api-url.token';
 import { authorizing } from './step-up-actions';
 
@@ -65,7 +66,7 @@ export class SsoAdminService {
     return this.http.patch<SsoIdentityProvider>(`${this.baseUrl}/providers/${id}`, payload, authorizing('edit_identity_provider', { identity_provider: name }));
   }
 
-  deleteProvider({ id, name }: Pick<SsoIdentityProvider, 'id' | 'name'>): Observable<void> {
+  deleteProvider({ id, name }: Pick<SsoIdentityProvider, 'id' | 'name'>, consent: Consent<'delete_identity_provider'>): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/providers/${id}`, authorizing('delete_identity_provider', { identity_provider: name }));
   }
 
@@ -82,7 +83,7 @@ export class SsoAdminService {
     return this.http.post<{ verified: boolean }>(`${this.baseUrl}/domains/${id}/verify`, {}, authorizing('verify_sso_domain', { domain }));
   }
 
-  deleteDomain({ id, domain }: Pick<SsoDomain, 'id' | 'domain'>): Observable<void> {
+  deleteDomain({ id, domain }: Pick<SsoDomain, 'id' | 'domain'>, consent: Consent<'delete_sso_domain'>): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/domains/${id}`, authorizing('delete_sso_domain', { domain }));
   }
 }

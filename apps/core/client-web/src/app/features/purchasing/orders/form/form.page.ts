@@ -9,10 +9,10 @@ import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, FormatService, LocaleStore, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
-import { DialogService } from '../../../../core/services/dialog.service';
 import {
   PurchaseOrder,
   PurchaseOrderStatus,
@@ -85,7 +85,8 @@ export class PurchaseOrderFormPage implements OnInit {
   /** The units each product's lines can be in (INV-14); the cost scales by the factor of the one chosen. */
   readonly lineUnits = inject(ProductUnitsService).forForm();
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
+  private readonly format = inject(FormatService);
   private readonly locale = inject(LocaleStore);
   private readonly currencies = inject(CurrenciesService);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
@@ -187,6 +188,7 @@ export class PurchaseOrderFormPage implements OnInit {
       'create-bill': () => this.createBill(),
       close: () => this.closeOrder(),
       reject: () => this.reject(),
+      withdraw: () => this.withdraw(),
       cancel: () => this.cancelOrder(),
     };
     void steps[action]();
@@ -417,9 +419,41 @@ export class PurchaseOrderFormPage implements OnInit {
     });
   }
 
-  submit(): void { this.act(this.purchasing.submitOrder(this.current()!.id), 'purchasing.orders.form.done.submitted'); }
-  approve(): void { this.act(this.purchasing.approveOrder(this.current()!.id), 'purchasing.orders.form.done.approved'); }
-  send(): void { this.act(this.purchasing.sendOrder(this.current()!.id), 'purchasing.orders.form.done.sent'); }
+  async submit(): Promise<void> {
+    const { id, number } = this.current()!;
+    this.saving.set(true);
+    await this.consequences.undoable('submit_order', {
+      run: (consent) => this.purchasing.submitOrder(id, consent),
+      undo: (_, consent) => this.purchasing.reopenOrder(id, consent),
+      says: () => ({ number }),
+      changed: (order) => this.load(order),
+      failed: 'purchasing.orders.form.save_failed',
+    });
+    this.saving.set(false);
+  }
+
+  async approve(): Promise<void> {
+    const order = this.current()!;
+    const consent = await this.consequences.ask('approve_order', { number: order.number, supplier: this.supplierOf(order), total: this.format.money(order.total, order.currencyCode) });
+    if (consent) this.act(this.purchasing.approveOrder(order.id, consent), 'purchasing.orders.form.done.approved');
+  }
+
+  async send(): Promise<void> {
+    const order = this.current()!;
+    const consent = await this.consequences.ask('send_order', { number: order.number, supplier: this.supplierOf(order) });
+    if (consent) this.act(this.purchasing.sendOrder(order.id, consent), 'purchasing.orders.form.done.sent');
+  }
+
+  /** Its author takes it back before anybody decides: until now only an approver could return it. */
+  async withdraw(): Promise<void> {
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('withdraw_order', { number });
+    if (consent) this.act(this.purchasing.reopenOrder(id, consent), 'purchasing.orders.form.done.withdrawn');
+  }
+
+  private supplierOf(order: PurchaseOrder): string {
+    return order.supplier?.name ?? '—';
+  }
 
   /** Record what arrived: a receipt of its own, opened with what is still outstanding. */
   receive(): void {
@@ -442,44 +476,22 @@ export class PurchaseOrderFormPage implements OnInit {
 
   /** The order will not be delivered in full: close what is outstanding, keep what arrived (CMP-15). */
   async closeOrder(): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.orders.form.close_title',
-      message: 'purchasing.orders.form.close_message',
-      placeholder: 'purchasing.orders.form.close_reason',
-      minLength: 3,
-      tooShort: 'purchasing.orders.form.close_reason_too_short',
-    });
-    if (!reason) return;
-    this.act(this.purchasing.closeOrder(this.current()!.id, reason.trim()), 'purchasing.orders.form.done.closed');
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('close_order', { number });
+    if (consent) this.act(this.purchasing.closeOrder(id, consent), 'purchasing.orders.form.done.closed');
   }
 
   /** Back to draft with the reason, so the requester knows what to fix before resubmitting. */
   async reject(): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.orders.form.reject_title',
-      message: 'purchasing.orders.form.reject_message',
-      placeholder: 'purchasing.orders.form.reject_reason',
-      minLength: 3,
-      tooShort: 'purchasing.orders.form.close_reason_too_short',
-      confirmText: 'purchasing.orders.form.confirm_reject',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.act(this.purchasing.rejectOrder(this.current()!.id, reason.trim()), 'purchasing.orders.form.done.rejected');
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('reject_order', { number });
+    if (consent) this.act(this.purchasing.rejectOrder(id, consent), 'purchasing.orders.form.done.rejected');
   }
 
   async cancelOrder(): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.orders.form.cancel_title',
-      message: 'purchasing.orders.form.cancel_message',
-      placeholder: 'purchasing.orders.form.cancel_reason',
-      minLength: 3,
-      tooShort: 'purchasing.orders.form.close_reason_too_short',
-      confirmText: 'purchasing.orders.form.confirm_cancel',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.act(this.purchasing.cancelOrder(this.current()!.id, reason.trim()), 'purchasing.orders.form.done.cancelled');
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('cancel_order', { number });
+    if (consent) this.act(this.purchasing.cancelOrder(id, consent), 'purchasing.orders.form.done.cancelled');
   }
 
   cancel(): void {
