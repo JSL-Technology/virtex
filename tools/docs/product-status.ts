@@ -26,7 +26,7 @@ const COUNTRY = 'DO';
 
 const texts: Record<string, { es?: string }> = JSON.parse(readFileSync(join(ROOT, 'libs/shared/locales/src/base/returns.json'), 'utf8'));
 const SIDES: Record<FiscalDocumentSide, string> = { sales: 'Ventas', purchase: 'Compras: lo emite la empresa que compra', either: 'Ventas y compras' };
-const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
+const cell = (text: string) => text.replace(/[\\|]/g, '\\$&').replace(/\s+/g, ' ').trim();
 
 const market = allMarkets().find(({ code }) => code === COUNTRY);
 if (!market?.returns) throw new Error(`${COUNTRY} no declara sus declaraciones`);

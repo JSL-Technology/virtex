@@ -9,13 +9,13 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { IsListPosition } from '../../common/validators/is-list-position.validator';
 import { MAX_BATCH, MAX_PAGE, REPLACEMENT_STATES, ReplacementState } from '../services/contingency-paper-documents';
 import { FiscalContingencyScope } from '../entities/fiscal-contingency.entity';
 
@@ -94,8 +94,7 @@ export class ReplacePaperDocumentsDto {
 
   /** The `next` of the previous batch. */
   @IsOptional()
-  @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}\|[0-9a-f-]{36}$/)
+  @IsListPosition()
   after?: string;
 }
 

@@ -10,7 +10,7 @@ if (one.includes('"')) console.log('WARNING: double quote present');
 const js = esbuild.transformSync(one, { loader: 'jsx', jsxFactory: '__h', jsxFragment: '__F', format: 'cjs' }).code;
 const keep = new Set(['viewBox', 'refX', 'refY', 'markerWidth', 'markerHeight']);
 const attr = k => keep.has(k) ? k : k.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 global.__h = (tag, props, ...kids) => {
   if (typeof tag === 'function') return tag(props, kids);
   const flat = kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false);

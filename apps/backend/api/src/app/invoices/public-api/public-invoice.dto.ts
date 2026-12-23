@@ -5,7 +5,6 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
-  IsDateString,
   IsIn,
   IsNumber,
   IsOptional,
@@ -20,6 +19,7 @@ import {
 } from 'class-validator';
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
 import { BlankToUndefined } from '../../common/transformers/blank-to-undefined.transformer';
+import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
 import { FiscalStanding, PUBLIC_FISCAL_STATUSES, PublicFiscalStatus } from '../../einvoicing/contracts/fiscal-standing.contract';
 import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
 import { CreateInvoiceDto } from '../dto/create-invoice.dto';
@@ -242,14 +242,12 @@ export class ListPublicInvoicesQuery extends CursorQueryDto {
 
   @ApiPropertyOptional({ ...DATE, description: 'Issued on this day or later.' })
   @IsOptional()
-  @IsDateString({ strict: true })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsIsoDate()
   issuedFrom?: string;
 
   @ApiPropertyOptional({ ...DATE, description: 'Issued on this day or earlier.' })
   @IsOptional()
-  @IsDateString({ strict: true })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsIsoDate()
   issuedTo?: string;
 }
 
@@ -317,13 +315,11 @@ export class CreatePublicInvoice {
   customerId: string;
 
   @ApiProperty(DATE)
-  @IsDateString({ strict: true })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsIsoDate()
   issueDate: string;
 
   @ApiProperty(DATE)
-  @IsDateString({ strict: true })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsIsoDate()
   dueDate: string;
 
   @ApiProperty({ type: [CreatePublicInvoiceLine], minItems: 1, maxItems: MAX_PUBLIC_INVOICE_LINES })

@@ -67,6 +67,7 @@ describeWithDb('cursorPage, over customers', () => {
   it.each([
     ['words', 'abc'],
     ['an instant without an id', Buffer.from('2026-05-04 10:00:00|').toString('base64url')],
+    ['a day that does not exist', Buffer.from(`2026-02-31 10:00:00|${'0'.repeat(8)}-0000-0000-0000-000000000000`).toString('base64url')],
     ['something to run', Buffer.from(`2026-05-04 10:00:00' OR 1=1 --|${'0'.repeat(8)}-0000-0000-0000-000000000000`).toString('base64url')],
   ])('refuses a cursor it did not give: %s', async (_what, cursor) => {
     await expect(page(cursor, 5)).rejects.toMatchObject({ status: 400, messageKey: 'common.invalid_cursor' });

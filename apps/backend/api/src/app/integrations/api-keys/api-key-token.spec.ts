@@ -7,6 +7,7 @@ describe('the text of an API key', () => {
       const { token, hash, hint } = mintApiKey(organizationId);
       expect(token).toMatch(/^vtxk_[0-9A-Za-z]{71}$/);
       expect(token.endsWith(hint)).toBe(true);
+      // codeql[js/insufficient-password-hash] 256 random bits, not a password: see api-key-token.ts.
       expect(hash).toBe(createHash('sha256').update(token).digest('hex'));
       expect(readApiKey(token)).toEqual({ organizationId, hash });
     }

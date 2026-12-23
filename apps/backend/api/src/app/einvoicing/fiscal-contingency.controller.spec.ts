@@ -50,6 +50,7 @@ describe('FiscalContingencyController', () => {
     expect(refusedFields(ReplacePaperDocumentsDto, {})).toEqual([]);
     expect(refusedFields(ReplacePaperDocumentsDto, { limit: 100, after: `2026-12-20 10:00:00.000001|${ID}` })).toEqual([]);
     expect(refusedFields(ReplacePaperDocumentsDto, { limit: 101, after: "'; DROP TABLE invoices" })).toEqual(['limit', 'after']);
+    expect(refusedFields(ReplacePaperDocumentsDto, { after: `2026-02-31 10:00:00.000001|${ID}` })).toEqual(['after']);
   });
 
   it('a page is bounded, and its state one of the four', () => {

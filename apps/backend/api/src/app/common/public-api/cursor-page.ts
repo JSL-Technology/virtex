@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import type { SelectQueryBuilder } from 'typeorm';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { readListPosition } from '../validators/is-list-position.validator';
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 200;
@@ -61,14 +62,12 @@ export async function cursorPage<T extends { id: string }>(
   return { items, nextCursor: more ? encodeCursor({ at: raw[limit - 1].cursor_at, id: items[limit - 1].id }) : null };
 }
 
-const CURSOR = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:[+-]\d{2}(?::\d{2}){0,2})?)\|([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
-
 function encodeCursor({ at, id }: { at: string; id: string }): string {
   return Buffer.from(`${at}|${id}`, 'utf8').toString('base64url');
 }
 
 function decodeCursor(cursor: string): { at: string; id: string } {
-  const [, at, id] = CURSOR.exec(Buffer.from(cursor, 'base64url').toString('utf8')) ?? [];
-  if (!at) throw new BadRequestError('common.invalid_cursor');
-  return { at, id };
+  const position = readListPosition(Buffer.from(cursor, 'base64url').toString('utf8'));
+  if (!position) throw new BadRequestError('common.invalid_cursor');
+  return position;
 }
