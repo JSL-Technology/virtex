@@ -2,6 +2,10 @@
  * Una sesión de navegador por persona QA, reutilizable: el inicio de sesión está limitado por intentos
  * (como debe ser), así que se entra una vez y se guarda el estado en `$AUDITORIA_DIR/visual/sesiones`, nunca en el
  * repositorio. `openAs(browser, email, options)` devuelve { context, page, base }.
+ *
+ * Dos navegadores no pueden vivir de la misma copia: al renovarse la sesión en uno, el servidor toma al otro
+ * por una copia robada y la anula. El segundo navegador de una persona se abre con `own: true`, que entra de
+ * nuevo y no guarda nada; varias pestañas a la vez salen de un mismo contexto.
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +28,11 @@ function openAs(browser, email, options) {
 async function enter(
   browser,
   email,
-  { password = process.env.QA_PASSWORD || 'QaMiembro!2026', ...options } = {},
+  {
+    password = process.env.QA_PASSWORD || 'QaMiembro!2026',
+    own = false,
+    ...options
+  } = {},
 ) {
   fs.mkdirSync(DIR, { recursive: true });
   const file = path.join(
@@ -36,7 +44,7 @@ async function enter(
     locale: 'es-DO',
     ...options,
   };
-  if (fs.existsSync(file)) {
+  if (!own && fs.existsSync(file)) {
     const { base, state } = JSON.parse(fs.readFileSync(file, 'utf8'));
     const context = await browser.newContext({
       ...settings,
@@ -74,6 +82,7 @@ async function enter(
   await page.waitForURL(/\/e\//, { timeout: 30000 });
   const base = page.url().replace(/(\/e\/[^/#?]+).*/, '$1');
   await page.waitForSelector('nav.rail', { timeout: 30000 });
+  if (own) return { context, page, base, save: async () => {} };
   await save(context, base, file);
   return { context, page, base, save: () => save(context, base, file) };
 }

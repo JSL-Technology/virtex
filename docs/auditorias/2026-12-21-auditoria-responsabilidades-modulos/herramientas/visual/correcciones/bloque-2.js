@@ -77,7 +77,7 @@ async function visit(s, route) {
     await go(s, '/overview');
     await shot(s.page, 'c-v12-inicio');
     const text = squash(await s.page.locator('main').first().innerText());
-    const phone = await openAs(browser, OWNER, { ...own, viewport: { width: 390, height: 844 } });
+    const phone = await openAs(browser, OWNER, { ...own, own: true, viewport: { width: 390, height: 844 } });
     await go(phone, '/overview');
     await shot(phone.page, 'c-v12-inicio-telefono');
     const overflow = await phone.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -140,23 +140,22 @@ async function visit(s, route) {
     result.tras_ordenarlo = await cards(page);
     await shot(page, 'c-v17-ordenado');
 
-    // Another browser: the same account, and nothing of this one's storage.
-    const cookies = (await s.context.storageState()).cookies;
-    const other = await browser.newContext({ viewport: { width: 1500, height: 900 }, locale: 'es-DO', deviceScaleFactor: 2, storageState: { cookies, origins: [] } });
-    const there = await other.newPage();
+    // Another browser, signed in on its own: the same account, and nothing of this one's storage.
+    const other = await openAs(browser, OWNER, { ...own, own: true });
+    const there = other.page;
     await there.goto(`${s.base}/reports/indicators`);
     await there.locator('.db-card').first().waitFor({ timeout: 15000 });
     await there.waitForTimeout(1500);
     result.en_otro_navegador = await cards(there);
     await shot(there, 'c-v17-otro-navegador');
-    await other.close();
+    await other.context.close();
 
     await page.getByRole('button', { name: 'Organizar' }).filter({ visible: true }).click();
     const forgotten = saved();
     await page.getByRole('button', { name: 'Volver al original' }).filter({ visible: true }).click();
     result.vuelto_al_original = (await forgotten).status();
     result.rechazos = seen.refused;
-    const phone = await openAs(browser, OWNER, { ...own, viewport: { width: 390, height: 844 } });
+    const phone = await openAs(browser, OWNER, { ...own, own: true, viewport: { width: 390, height: 844 } });
     await go(phone, '/reports/indicators');
     await phone.page.waitForTimeout(1200);
     await shot(phone.page, 'c-v17-telefono');
@@ -177,8 +176,14 @@ async function visit(s, route) {
     const queue = [...screens.map((route) => ({ route })), ...sections];
     const found = { pantallas: screens.length, secciones_de_ajustes: sections.length, abiertas: 0, sin_permiso_para_abrirla: [], rechazos: {}, ofrece_escribir: {}, sin_dibujar: [] };
     const WRITES = /^\s*(Nuev[oa]|Crear|Editar|Eliminar|Emitir|Aprobar|Anular|Guardar|Agregar|Añadir|Invitar|Importar|Conectar|Subir)\b/;
+    const session = await openAs(browser, PEOPLE['solo-lectura'], member);
+    // Three tabs of one browser: they share the session, as a person's do.
     await Promise.all([0, 1, 2].map(async (at) => {
-      const s = await openAs(browser, PEOPLE['solo-lectura'], member);
+      const s = at === 0 ? session : { ...session, page: await session.context.newPage() };
+      if (at > 0) {
+        await s.page.goto(`${s.base}/overview`);
+        await s.page.waitForSelector('nav.rail', { timeout: 30000 });
+      }
       const seen = await listen(s.page);
       for (let next = queue.shift(); next; next = queue.shift()) {
         const { route, own: personal } = next;
@@ -196,15 +201,16 @@ async function visit(s, route) {
         if (writes.length) found.ofrece_escribir[route] = writes.map(squash);
       }
       if (at === 0) {
+        found.boton_de_crear = await s.page.locator('.quick-create-menu').count();
         for (const [name, route] of [['tickets-de-caja', '/sales/history'], ['datasheets', '/datasheets'], ['ajustes-fiscal', '#settings/fiscal'], ['ajustes-ia', '#settings/ai']]) {
           await visit(s, route);
           await shot(s.page, `c-v06-solo-lectura-${name}`);
           await s.page.keyboard.press('Escape');
         }
-        await s.save();
       }
-      await s.context.close();
     }));
+    await session.save();
+    await session.context.close();
     return found;
   });
 

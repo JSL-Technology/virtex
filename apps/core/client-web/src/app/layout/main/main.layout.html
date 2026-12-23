@@ -222,6 +222,7 @@
 
     <div class="header-right">
       <div class="actions-group">
+        @if (quickCreateShortcuts().length) {
         <div
           class="quick-create-menu"
           appClickOutside
@@ -248,7 +249,6 @@
               @for (item of quickCreateShortcuts(); track item.route) {
               <a
                 [routerLink]="item.route"
-                [appCanOpen]="item.route"
                 (click)="closeQuickCreateModal()"
                 class="quick-action-item"
               >
@@ -261,6 +261,7 @@
           </div>
           }
         </div>
+        }
 
         @if (canUseCopilot()) {
         <button

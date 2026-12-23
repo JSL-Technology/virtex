@@ -110,9 +110,6 @@ import { VxResizeHandleComponent } from '../../shared/components/resize-handle';
 import { ShortcutsService } from '../../core/keyboard/shortcuts.service';
 import { SidebarResizeService } from '../../core/services/sidebar-resize.service';
 
-import { CanOpenDirective } from '../../core/modules/can-open.directive';
-import { canAccess } from '../../core/modules/route-access';
-import { resolveRoute } from '../../core/modules/module-registry';
 import { ambientRead } from '../../core/http/reads/read-failure';
 
 @Component({
@@ -133,7 +130,6 @@ import { ambientRead } from '../../core/http/reads/read-failure';
     DialogHostComponent,
     StatusBarComponent,
     ModuleRailComponent,
-    CanOpenDirective,
     ...FORMAT_PIPES, VxSpinnerComponent, VxKbdComponent, ShortcutsDialogComponent, VxResizeHandleComponent, CopilotPanelComponent], // ✅ Directiva añadida a los imports
   templateUrl: './main.layout.html',
   styleUrls: ['./main.layout.scss'],
@@ -649,12 +645,8 @@ export class MainLayout implements OnInit {
     // `event.code`, not `event.key` — on macOS Option is a compose key, so Option+Shift+I yields a
     // dead-key character instead of 'i' and `event.key` would never match.
     const match = this.shortcuts.matchCreate(event);
-    // The same rule as the menu: a shortcut to a screen the user may not open, or that no
-    // manifest declares, does nothing rather than landing on a 403 or a 404.
-    const target = match?.route ? resolveRoute(match.route) : null;
-    if (!match?.route || !target || !canAccess(this.authService, target.entry.access)) {
-      return;
-    }
+    // Only the shortcuts of this person match: one to a screen they may not open does nothing.
+    if (!match?.route) return;
 
     event.preventDefault();
     this.closeQuickCreateModal();
