@@ -48,6 +48,13 @@ const UNMODELLED_OBJECTS = [
       'in a migration (WorkflowEngineHardening) and always reads as drift.',
   },
   {
+    match: /IDX_taxpayer_registry_entries_name_search/,
+    reason:
+      'A full-text index over an expression, partial on companies: what makes finding one by name ' +
+      'among half a million immediate. TypeORM @Index takes column names only, so it can exist only ' +
+      'in its migration (TaxpayerRegistry) and always reads as drift.',
+  },
+  {
     match: /ALTER COLUMN "fx_rate_tolerance" SET DEFAULT/,
     reason:
       "A fractional default on a `decimal` column. TypeORM writes `SET DEFAULT '0.02'`, PostgreSQL " +

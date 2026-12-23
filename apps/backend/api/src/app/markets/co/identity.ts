@@ -99,4 +99,5 @@ export const identity: MarketIdentity = {
     },
   ],
   supranationalRegimeCodes: { PASSPORT: { dian: '41' }, FOREIGN_TAX_ID: { dian: '50' } },
+  taxpayerRegistry: null,
 };

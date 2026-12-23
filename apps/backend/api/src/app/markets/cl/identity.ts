@@ -73,4 +73,5 @@ export const identity: MarketIdentity = {
     },
   ],
   supranationalRegimeCodes: {},
+  taxpayerRegistry: null,
 };

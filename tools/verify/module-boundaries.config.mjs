@@ -122,6 +122,9 @@ export const MODULE_OF_FOLDER = {
   notifications: 'configuracion',
   'push-notifications': 'configuracion',
   projects: 'configuracion',
+  // The registry of taxpayers each market's authority publishes: loaded, compared, kept and asked
+  // here. Whoever needs an answer speaks `contracts/taxpayer-registry` (ADR-0034).
+  'taxpayer-registry': 'configuracion',
   // Moves files in and out; each domain offers its datasets through `contracts/data-transfer`, so
   // this module depends on none of them.
   'data-transfer': 'configuracion',

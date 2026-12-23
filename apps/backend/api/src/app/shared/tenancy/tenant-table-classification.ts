@@ -176,6 +176,16 @@ export const GLOBAL_TABLES: readonly UnscopedTable[] = [
   { table: 'saas_plans', why: 'Catálogo de planes del producto.' },
   { table: 'tax_schemes', why: 'Esquemas de impuesto por región fiscal.' },
   { table: 'tax_templates', why: 'Plantillas de impuesto por región fiscal.' },
+  {
+    table: 'taxpayer_registry_entries',
+    why: 'El padrón de contribuyentes que publica la autoridad de cada mercado, igual para todas las empresas. Solo lectura para la aplicación: lo escriben sus funciones (ADR-0034).',
+  },
+  { table: 'taxpayer_registry_versions', why: 'Cada archivo del padrón recibido: quién lo subió, qué cambia, quién lo revisó y cuándo rigió. Solo lectura para la aplicación.' },
+  { table: 'taxpayer_registry_history', why: 'Lo que el padrón decía antes de cada número. Solo lectura para la aplicación.' },
+  { table: 'taxpayer_registry_activities', why: 'Actividades económicas tal como las redacta la autoridad. Solo lectura para la aplicación.' },
+  { table: 'taxpayer_registry_corrections', why: 'Nombres del padrón corregidos por una persona y aprobados por otra, de la plataforma. Solo lectura para la aplicación.' },
+  { table: 'taxpayer_registry_settings', why: 'Cómo se comporta el padrón de cada país en este despliegue. Solo lectura para la aplicación.' },
+  { table: 'taxpayer_registry_staging', why: 'Filas de un archivo del padrón mientras se lee. La aplicación las pone y las quita; solo las leen las funciones del padrón.' },
   { table: 'unit_of_measure', why: 'Catálogo de unidades de medida; solo símbolo, categoría y clave de traducción.' },
   { table: 'ai_knowledge_chunks', why: 'Artículos de ayuda del producto que consulta el asistente; los escribe la API al arrancar, iguales para todos.' },
 

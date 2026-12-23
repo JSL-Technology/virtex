@@ -8,4 +8,5 @@ export * from './payroll';
 export * from './purchases';
 export * from './returns';
 export * from './taxes';
+export * from './taxpayer-registry';
 export * from './authority-messages';

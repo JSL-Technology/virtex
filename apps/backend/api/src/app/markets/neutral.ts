@@ -26,7 +26,7 @@ export function neutralMarket(code: string): NeutralMarket {
   return {
     code,
     profile: null,
-    identity: { documents: [], checksums: {}, structuralChecks: [], fiscalFields: [], supranationalRegimeCodes: {} },
+    identity: { documents: [], checksums: {}, structuralChecks: [], fiscalFields: [], supranationalRegimeCodes: {}, taxpayerRegistry: null },
     taxes: {
       model: 'NATIONAL_RATES',
       nameKey: 'localization.country_pack.tax_name.vat',

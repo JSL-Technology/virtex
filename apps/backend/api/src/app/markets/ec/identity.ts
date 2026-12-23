@@ -130,4 +130,5 @@ export const identity: MarketIdentity = {
     },
   ],
   supranationalRegimeCodes: { PASSPORT: { sri: '06' }, FOREIGN_TAX_ID: { sri: '08' } },
+  taxpayerRegistry: null,
 };

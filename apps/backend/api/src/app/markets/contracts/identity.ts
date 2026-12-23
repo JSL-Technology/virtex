@@ -1,3 +1,5 @@
+import type { MarketTaxpayerRegistry } from './taxpayer-registry';
+
 /**
  * How a market identifies people and taxpayers: the documents it issues, the arithmetic that
  * checks them, and the registration data its authority requires beyond name, identifier and
@@ -176,4 +178,9 @@ export interface MarketIdentity {
    * to another; the passport itself names neither, the markets do.
    */
   supranationalRegimeCodes: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /**
+   * The registry of taxpayers its authority publishes, and how to read it (ADR-0034). Null where the
+   * product reads none: there a number is as good as its check digit, and the product says so.
+   */
+  taxpayerRegistry: MarketTaxpayerRegistry | null;
 }

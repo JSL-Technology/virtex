@@ -48,4 +48,5 @@ export const identity: MarketIdentity = {
   structuralChecks: [],
   fiscalFields: [],
   supranationalRegimeCodes: {},
+  taxpayerRegistry: null,
 };

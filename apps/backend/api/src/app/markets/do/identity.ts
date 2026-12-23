@@ -1,16 +1,28 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
 import type { ChecksumAlgorithm, MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { isValidDominicanTaxId } from '@virtex/shared/ecf';
+import { isValidDominicanTaxId as hasDominicanCheckDigit } from '@virtex/shared/ecf';
 import { numericOnly } from '../kit/check-digits';
+import { isListedDespiteCheckDigit } from '../kit/listed-numbers';
+import { dgiiTaxpayerRegistry } from './identity/dgii-taxpayer-registry';
 import { TAX_REGIME_FIELD } from './taxes/simplified-regime';
 
 /**
  * Dominican Republic: the identity documents the market issues, and the arithmetic that checks them.
  */
 
-// The check digits are shared with the till, which verifies a buyer's identifier before it signs a
-// comprobante without the server.
-export { isValidDominicanTaxId };
+/**
+ * An RNC (9 digits) or a cédula (11) the DGII would take: its check digit is right, or the DGII
+ * itself lists the number with one that is not. Forty-five taxpayers are in that case in the registry
+ * of 2026-12-19, thirty-six of them active, and arithmetic alone refused every one (ADR-0034).
+ *
+ * The arithmetic is shared with the till, which verifies a buyer's identifier before it signs a
+ * comprobante without the server.
+ */
+export function isValidDominicanTaxId(value: string): boolean {
+  if (hasDominicanCheckDigit(value)) return true;
+  const digits = numericOnly(value);
+  return digits !== null && (digits.length === 9 || digits.length === 11) && isListedDespiteCheckDigit('DO', digits);
+}
 
 /**
  * Whether a tax id is a PERSON's: a cédula, or the RNC the DGII gives a foreign person, which starts
@@ -92,4 +104,5 @@ export const identity: MarketIdentity = {
     TAX_REGIME_FIELD,
   ],
   supranationalRegimeCodes: {},
+  taxpayerRegistry: dgiiTaxpayerRegistry,
 };

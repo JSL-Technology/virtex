@@ -42,4 +42,5 @@ export const identity: MarketIdentity = {
   structuralChecks: ['cr_cedula_fisica', 'cr_cedula_juridica'],
   fiscalFields: [],
   supranationalRegimeCodes: {},
+  taxpayerRegistry: null,
 };

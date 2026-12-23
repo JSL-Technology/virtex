@@ -106,4 +106,5 @@ export const identity: MarketIdentity = {
   structuralChecks: ['us_ein_prefix'],
   fiscalFields: [],
   supranationalRegimeCodes: {},
+  taxpayerRegistry: null,
 };

@@ -14,3 +14,4 @@ export * from './profile';
 export * from './purchases';
 export * from './returns';
 export * from './taxes';
+export * from './taxpayer-registry';

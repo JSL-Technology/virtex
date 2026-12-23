@@ -11,3 +11,4 @@ export { ACCOUNTING_COVERAGE, neutralMarket, type Market, type NeutralMarket } f
 export { SUPRANATIONAL_COUNTRY } from './kit/identity';
 export { parseReturnAmount, parseReturnPercent } from './kit/returns';
 export * from './queries';
+export { setListedDespiteCheckDigit, listedDespiteCheckDigitCount } from './kit/listed-numbers';
