@@ -92,8 +92,11 @@ interface RunScope {
  * first takes a row lock on the instance (`SELECT … FOR UPDATE`). Two people pressing «approve» at
  * the same moment, a double click, or a timer sweep racing a completion therefore serialise: the
  * second waits for the first, re-reads, sees the task closed and gets a 409 instead of advancing the
- * process twice and running its actions twice. The timer sweep uses `SKIP LOCKED`, so a busy
- * instance is simply picked up on the next tick.
+ * process twice and running its actions twice. The sweeps use `SKIP LOCKED`, so a busy instance is
+ * simply picked up on the next tick.
+ *
+ * The instance first, its tasks after, always: whoever decides a task and whoever cancels its
+ * process would otherwise each hold the row the other is waiting for.
  *
  * ## Failure
  *
@@ -219,12 +222,12 @@ export class WorkflowEngineService {
     owner: string | null,
   ): Promise<WorkflowInstance> {
     const tasks = scope.tx.getRepository(WorkflowTask);
-    const task = await tasks.findOne({
-      where: { id: taskId, organizationId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const found = await tasks.findOne({ select: { id: true, instanceId: true }, where: { id: taskId, organizationId } });
+    if (!found) throw new NotFoundError('workflow_engine.task_not_found');
+    const instance = await this.lockInstance(scope.tx, found.instanceId, organizationId);
+    // Read again now that nobody else can move the process: it may have been decided meanwhile.
+    const task = await tasks.findOne({ where: { id: taskId, organizationId }, lock: { mode: 'pessimistic_write' } });
     if (!task) throw new NotFoundError('workflow_engine.task_not_found');
-    const instance = await this.lockInstance(scope.tx, task.instanceId, organizationId);
     const definition = await this.loadDefinition(scope.tx, instance);
     // A managed process is decided through its owner, which holds the permission and applies the
     // outcome. Anyone else is told what the inbox tells them: there is no such task here.
@@ -424,6 +427,11 @@ export class WorkflowEngineService {
     let count = 0;
     for (const candidate of overdue) {
       const done = await this.transaction(async (scope) => {
+        const instance = await scope.tx.getRepository(WorkflowInstance).findOne({
+          where: { id: candidate.instanceId, organizationId },
+          lock: { mode: 'pessimistic_write', onLocked: 'skip_locked' },
+        });
+        if (!instance) return false;
         const task = await scope.tx.getRepository(WorkflowTask).findOne({
           where: { id: candidate.id, organizationId },
           lock: { mode: 'pessimistic_write', onLocked: 'skip_locked' },
@@ -431,14 +439,11 @@ export class WorkflowEngineService {
         if (!task || task.status !== WorkflowTaskStatus.OPEN || task.escalatedAt) return false;
         task.escalatedAt = now;
         await scope.tx.getRepository(WorkflowTask).save(task);
-        const instance = await scope.tx.getRepository(WorkflowInstance).findOne({ where: { id: task.instanceId, organizationId } });
-        if (instance) {
-          await this.record(scope, instance, 'escalated', {
-            toNodeId: task.nodeId,
-            detail: { taskId: task.id, nodeName: task.name, dueAt: task.dueAt?.toISOString() ?? null },
-          });
-          scope.effects.push(() => this.notifier.taskOverdue(task, instance));
-        }
+        await this.record(scope, instance, 'escalated', {
+          toNodeId: task.nodeId,
+          detail: { taskId: task.id, nodeName: task.name, dueAt: task.dueAt?.toISOString() ?? null },
+        });
+        scope.effects.push(() => this.notifier.taskOverdue(task, instance));
         return true;
       }, null).catch((error: unknown) => {
         this.logger.error(`No se pudo escalar la tarea ${candidate.id}: ${(error as Error)?.message ?? error}`);
