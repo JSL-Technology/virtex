@@ -102,6 +102,15 @@ describe('InvoiceRendererService', () => {
     expect(html).not.toMatch(/\{\{[^}]*\}\}/);
   });
 
+  it('aligns the head of a column with its figures', () => {
+    // `table.lines th` is more specific than `.num`: the heads stayed to the left of figures on the right.
+    const template = fs.readFileSync(resolveDocumentTemplate(INVOICE_DOCUMENT_TEMPLATE), 'utf8');
+    const alignmentOf = (selector: string) =>
+      [...template.matchAll(/^ *([^{}\n]+) \{([^}]*)\}/gm)].find(([, selectors]) => selectors.split(',').some((one) => one.trim() === selector))?.[2];
+    expect(alignmentOf('table.lines th.num')).toContain('text-align: right');
+    expect(alignmentOf('table.lines th.center')).toContain('text-align: center');
+  });
+
   it('leaves the QR at least 22 mm of code and 3 mm clear on every side (Informe Técnico e-CF §18.2.3)', () => {
     const template = fs.readFileSync(resolveDocumentTemplate(INVOICE_DOCUMENT_TEMPLATE), 'utf8');
     const rules = /\.verification img \{([^}]*)\}/.exec(template)?.[1] ?? '';
