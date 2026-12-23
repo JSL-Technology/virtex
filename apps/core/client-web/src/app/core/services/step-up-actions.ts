@@ -1,66 +1,8 @@
 import { HttpContext, HttpContextToken } from '@angular/common/http';
+import { SINGLE_USE_SCOPES, StepUpScope } from '@virtex/shared/types';
 
-/**
- * Actions that require a fresh proof of identity. Mirrors `StepUpScope` on the server; the
- * server rejects a token whose scope does not match the route, so a value that drifts here fails
- * loudly rather than silently authorising the wrong thing.
- */
-export enum StepUpScope {
-  ENABLE_2FA = 'enable_2fa',
-  DISABLE_2FA = 'disable_2fa',
-  REGENERATE_BACKUP_CODES = 'regenerate_backup_codes',
-  CHANGE_PASSWORD = 'change_password',
-  CHANGE_EMAIL = 'change_email',
-  DELETE_ACCOUNT = 'delete_account',
-  MANAGE_PAYMENT = 'manage_payment',
-  REVOKE_SESSION = 'revoke_session',
-  IMPERSONATE = 'impersonate',
-  MANAGE_ROLES = 'manage_roles',
-  REGISTER_PASSKEY = 'register_passkey',
-  REMOVE_PASSKEY = 'remove_passkey',
-  MANAGE_USERS = 'manage_users',
-  MANAGE_USER_STATUS = 'manage_user_status',
-  MANAGE_USER_CREDENTIALS = 'manage_user_credentials',
-  REVEAL_SESSION_ORIGIN = 'reveal_session_origin',
-  MANAGE_SSO = 'manage_sso',
-  PUBLISH_EXTENSION = 'publish_extension',
-  APPROVE_PAYROLL = 'approve_payroll',
-  VIEW_PAYROLL_DATA = 'view_payroll_data',
-  REBUILD_ANALYTICAL_VIEW = 'rebuild_analytical_view',
-  MANAGE_COMPENSATION = 'manage_compensation',
-  MOVE_FUNDS = 'move_funds',
-  MANAGE_BANK_ACCOUNTS = 'manage_bank_accounts',
-  MANAGE_FISCAL_CREDENTIALS = 'manage_fiscal_credentials',
-  RECONCILE_FISCAL_DOCUMENT = 'reconcile_fiscal_document',
-}
-
-/**
- * Mirrors `SINGLE_USE_SCOPES` on the server: a proof for these is spent by the action it
- * authorises, so two actions need two proofs and their prompts cannot be shared.
- */
-export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
-  StepUpScope.DISABLE_2FA,
-  StepUpScope.REGENERATE_BACKUP_CODES,
-  StepUpScope.CHANGE_PASSWORD,
-  StepUpScope.CHANGE_EMAIL,
-  StepUpScope.DELETE_ACCOUNT,
-  StepUpScope.MANAGE_PAYMENT,
-  StepUpScope.IMPERSONATE,
-  StepUpScope.REVOKE_SESSION,
-  StepUpScope.REGISTER_PASSKEY,
-  StepUpScope.REMOVE_PASSKEY,
-  StepUpScope.ENABLE_2FA,
-  StepUpScope.MANAGE_ROLES,
-  StepUpScope.REVEAL_SESSION_ORIGIN,
-  StepUpScope.MANAGE_SSO,
-  StepUpScope.PUBLISH_EXTENSION,
-  StepUpScope.APPROVE_PAYROLL,
-  StepUpScope.REBUILD_ANALYTICAL_VIEW,
-  StepUpScope.MOVE_FUNDS,
-  StepUpScope.MANAGE_BANK_ACCOUNTS,
-  StepUpScope.MANAGE_FISCAL_CREDENTIALS,
-  StepUpScope.RECONCILE_FISCAL_DOCUMENT,
-]);
+/** The server's own list: a prompt asks for exactly what the route checks. */
+export { SINGLE_USE_SCOPES, StepUpScope };
 
 interface StepUpActionDefinition {
   /** The server route it protects, as the controller declares it. */
