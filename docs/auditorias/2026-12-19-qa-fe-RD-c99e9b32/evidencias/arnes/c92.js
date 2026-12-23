@@ -1,0 +1,11 @@
+const rs = []; p.on('response', async (r) => { if (r.request().method() !== 'GET' && /localhost:3000/.test(r.url()) && !/workspace/.test(r.url())) { let b=''; try { b = (await r.text()).slice(0, 700); } catch {} rs.push(r.status() + ' ' + r.request().method() + ' ' + r.url().replace('http://localhost:3000','') + ' ' + b); } });
+await p.goto('http://localhost:4200/e/virtex-dev/invoices/cf8df904-724a-4f36-a376-d729b2f14e43', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2500);
+const t0 = await p.locator('#main-content').innerText(); const i0 = t0.indexOf('Documento electrónico'); console.log('ECF', t0.slice(i0, i0 + 900));
+await shot(p, '74a-e46-error-antes-anular');
+await p.getByRole('button', { name: 'Anular', exact: true }).first().click();
+await p.waitForTimeout(1500);
+const d = await p.locator('[role=dialog]').allInnerTexts().catch(() => []); console.log('DLG', JSON.stringify(d).slice(0, 1500));
+const ctrls = await p.locator('[role=dialog] select, [role=dialog] textarea, [role=dialog] input').evaluateAll(els => els.map(e => ({ tag: e.tagName, type: e.type, opts: e.tagName === 'SELECT' ? [...e.options].map(o => o.value + '=' + o.text).slice(0, 12) : undefined })));
+console.log('CTRLS', JSON.stringify(ctrls).slice(0, 1500));
+await shot(p, '74b-anular-dialogo');

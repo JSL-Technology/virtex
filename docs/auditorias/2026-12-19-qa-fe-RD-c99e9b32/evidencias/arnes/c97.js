@@ -1,0 +1,10 @@
+await apOpen(/Suministros Delta/, 'Suministros');
+await p.getByRole('button', { name: 'Mostrar' }).click(); await p.waitForTimeout(600);
+const sel = p.locator('#fiscal-withholdingServiceCategory');
+const opts = await sel.locator('option').allInnerTexts();
+console.log('OPTIONS', JSON.stringify(opts));
+await sel.evaluate((e) => { e.setAttribute('size', String(e.options.length)); e.style.height = 'auto'; });
+await sel.scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
+const box = await sel.boundingBox();
+console.log('BOX', JSON.stringify(box));
+await shot(p, '91-ng0205-selector');

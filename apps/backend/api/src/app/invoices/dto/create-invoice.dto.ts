@@ -230,6 +230,12 @@ export class CreateInvoiceDto {
   @IsObject()
   @IsOptional()
   fiscalAttributes?: Record<string, unknown>;
+
+  /** What the system that created it calls it: an order number. Kept as given; editing a draft does not change it. */
+  @IsString()
+  @IsOptional()
+  @MaxLength(64, { message: 'validation.constraints.max_length|{"max":64}' })
+  externalReference?: string;
 }
 
 /**
@@ -241,4 +247,4 @@ export class CreateInvoiceDto {
  * with its own permission, plan limit and idempotency key; with the field gone, the global
  * `forbidNonWhitelisted` refuses a body that still carries it.
  */
-export class UpdateInvoiceDraftDto extends OmitType(CreateInvoiceDto, ['issue'] as const) {}
+export class UpdateInvoiceDraftDto extends OmitType(CreateInvoiceDto, ['issue', 'externalReference'] as const) {}

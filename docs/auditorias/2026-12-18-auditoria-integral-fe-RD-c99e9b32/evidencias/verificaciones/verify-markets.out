@@ -1,0 +1,52 @@
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:45 PM [33m   WARN[39m [38;5;3m[TwilioSmsProvider] [39m[33mTwilio credentials not found. SMS will not be sent.[39m
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:45 PM [33m   WARN[39m [38;5;3m[PushNotificationsService] [39mObject(1) {
+  event: [32m'push_notifications_disabled'[39m
+}
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:45 PM [33m   WARN[39m [38;5;3m[PushNotificationsService] [39m[33mVAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY or VAPID_SUBJECT is not set; web push is disabled.[39m
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:46 PM [33m   WARN[39m [38;5;3m[KeyManagementService] [39m[33mRS256 using an ephemeral development key (kid=dev-ephemeral). Set RS_PRIVATE_KEY / RS_PUBLIC_KEY for persistent keys.[39m
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:46 PM [33m   WARN[39m [38;5;3m[StripePaymentAdapter] [39mObject(1) {
+  event: [32m'price_catalog_unverified'[39m
+}
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:46 PM [33m   WARN[39m [38;5;3m[StripePaymentAdapter] [39m[33mStripe is not configured; plan prices could not be verified against the payment processor.[39m
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:46 PM [33m   WARN[39m [38;5;3m[SimulatedPaymentAdapter] [39mObject(1) {
+  event: [32m'payment_provider_simulated'[39m
+}
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:46 PM [33m   WARN[39m [38;5;3m[SimulatedPaymentAdapter] [39m[33mPayment provider: simulated. Checkouts complete without charging. Set PAYMENT_PROVIDER=stripe and the STRIPE_* variables to use Stripe.[39m
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:46 PM [33m   WARN[39m [38;5;3m[SimulatedPaymentAdapter] [39mObject(1) {
+  event: [32m'payment_provider_simulated'[39m
+}
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:46 PM [33m   WARN[39m [38;5;3m[SimulatedPaymentAdapter] [39m[33mPayment provider: simulated. Checkouts complete without charging. Set PAYMENT_PROVIDER=stripe and the STRIPE_* variables to use Stripe.[39m
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:46 PM [33m   WARN[39m [38;5;3m[ExciseCatalogueWatchService] [39m[33mDO: el catálogo oficial de montos específicos termina el 2026-12-31 (13 día(s)).[39m
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:46 PM [33m   WARN[39m [38;5;3m[TenantIsolationCheck] [39mObject(4) {
+  event: [32m'tenant_isolation_not_enforcing_dev'[39m,
+  user: [32m'postgres'[39m,
+  policies: [33m199[39m,
+  problems: [
+    [32m'el rol "postgres" es superusuario o tiene BYPASSRLS, así que ninguna política le aplica'[39m
+  ]
+}
+[33m[Nest] 5898  - [39m12/18/2026, 11:05:46 PM [33m   WARN[39m [38;5;3m[TenantIsolationCheck] [39m[33mLas 199 políticas de aislamiento NO rigen para esta conexión: el rol "postgres" es superusuario o tiene BYPASSRLS, así que ninguna política le aplica. Se tolera en desarrollo. Conecta la aplicación como el rol `virtex_app` (DB_USERNAME), que no posee ninguna tabla ni tiene BYPASSRLS, y deja el rol privilegiado solo para las migraciones (DB_MIGRATION_USERNAME). Si faltan los FORCE, ejecuta las migraciones.[39m
+fiscal regions seeded: 19
+(node:5898) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+DO  accounts=59  taxes=3  seg=1  ITBIS        ✓
+US  accounts=58  taxes=0  seg=1  Sales Tax    ✓
+MX  accounts=58  taxes=3  seg=1  IVA          ✓
+CO  accounts=58  taxes=3  seg=1  IVA          ✓
+CL  accounts=58  taxes=2  seg=1  IVA          ✓
+PE  accounts=58  taxes=2  seg=1  IGV          ✓
+AR  accounts=59  taxes=4  seg=1  IVA          ✓
+BR  accounts=58  taxes=0  seg=1  Tributos     ✓
+EC  accounts=58  taxes=2  seg=1  IVA          ✓
+UY  accounts=58  taxes=3  seg=1  IVA Básico   ✓
+PY  accounts=58  taxes=3  seg=1  IVA          ✓
+BO  accounts=58  taxes=2  seg=1  IVA          ✓
+VE  accounts=58  taxes=2  seg=1  IVA          ✓
+PA  accounts=58  taxes=2  seg=1  ITBMS        ✓
+CR  accounts=59  taxes=2  seg=1  IVA          ✓
+GT  accounts=58  taxes=2  seg=1  IVA          ✓
+SV  accounts=58  taxes=2  seg=1  IVA          ✓
+HN  accounts=58  taxes=2  seg=1  ISV          ✓
+NI  accounts=58  taxes=2  seg=1  IVA          ✓
+
+ALL MARKETS PROVISION CLEANLY (through the real services)

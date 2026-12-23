@@ -4,6 +4,7 @@ import { VendorDebitNote } from './entities/vendor-debit-note.entity';
 import { PurchaseFiscalRecordsProvider } from './purchase-fiscal-records.provider';
 import { PurchaseFiscalRecordsRegistry } from '../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import { selfIssuedBills } from './testing/self-issued-bills';
 
 /**
  * The rows behind the purchases returns (DGII 606 and 609), read from the migrated schema (audit
@@ -67,7 +68,7 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     await note('ND-2026-000002', 'B0400000078', 'VOID', '2026-10-29');
 
     const registry = new PurchaseFiscalRecordsRegistry();
-    provider = new PurchaseFiscalRecordsProvider(ds.getRepository(VendorBill), ds.getRepository(VendorDebitNote), registry);
+    provider = new PurchaseFiscalRecordsProvider(ds.getRepository(VendorBill), ds.getRepository(VendorDebitNote), registry, selfIssuedBills(ds));
   });
 
   afterAll(() => dropTestOrganization(ds, organizationId));

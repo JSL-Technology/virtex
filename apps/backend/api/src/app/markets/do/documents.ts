@@ -1,4 +1,5 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { ECF_CONTINGENCY_LEGEND_KEY } from '@virtex/shared/ecf';
 import type { DocumentToNumber, MarketAdjustmentCodes, MarketCounterpartyVerdictCodes, MarketDocuments, MarketFiscalDocumentType, MarketNumbering } from '../contracts';
 import { CREDIT_NOTE_ONLY, REPORT_IN_RETURN, formatByMask } from '../kit/documents';
 import { isValidDominicanTaxId } from './identity';
@@ -32,12 +33,12 @@ export const DOCUMENT_TYPES: readonly MarketFiscalDocumentType[] = [
   { code: 'E34', labelKey: 'fiscal.do.E34', name: 'Nota de Crédito Electrónica', sequenceFormat: 'E34##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'CREDIT_NOTE', requiresBuyerTaxId: false, sortOrder: 140 },
   // Self-issued against a supplier, and therefore Accounts Payable's rather than invoicing's.
   // Offering them on a sales document produces a comprobante the DGII rejects.
-  { code: 'E41', labelKey: 'fiscal.do.E41', name: 'Compras Electrónico', sequenceFormat: 'E41##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 150 },
-  { code: 'E43', labelKey: 'fiscal.do.E43', name: 'Gastos Menores Electrónico', sequenceFormat: 'E43##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 160 },
-  { code: 'E44', labelKey: 'fiscal.do.E44', name: 'Regímenes Especiales Electrónico', sequenceFormat: 'E44##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: false, sortOrder: 170 },
-  { code: 'E45', labelKey: 'fiscal.do.E45', name: 'Gubernamental Electrónico', sequenceFormat: 'E45##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: true, sortOrder: 180 },
-  { code: 'E46', labelKey: 'fiscal.do.E46', name: 'Exportaciones Electrónico', sequenceFormat: 'E46##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: false, sortOrder: 190 },
-  { code: 'E47', labelKey: 'fiscal.do.E47', name: 'Pagos al Exterior Electrónico', sequenceFormat: 'E47##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 200 },
+  { code: 'E41', labelKey: 'fiscal.do.E41', name: 'Comprobante Electrónico de Compras', sequenceFormat: 'E41##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 150 },
+  { code: 'E43', labelKey: 'fiscal.do.E43', name: 'Comprobante Electrónico para Gastos Menores', sequenceFormat: 'E43##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 160 },
+  { code: 'E44', labelKey: 'fiscal.do.E44', name: 'Comprobante Electrónico para Regímenes Especiales', sequenceFormat: 'E44##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: false, sortOrder: 170 },
+  { code: 'E45', labelKey: 'fiscal.do.E45', name: 'Comprobante Electrónico Gubernamental', sequenceFormat: 'E45##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: true, sortOrder: 180 },
+  { code: 'E46', labelKey: 'fiscal.do.E46', name: 'Comprobante Electrónico para Exportaciones', sequenceFormat: 'E46##########', expirationRequired: true, isElectronic: true, side: 'sales', purpose: 'INVOICE', requiresBuyerTaxId: false, sortOrder: 190 },
+  { code: 'E47', labelKey: 'fiscal.do.E47', name: 'Comprobante Electrónico para Pagos al Exterior', sequenceFormat: 'E47##########', expirationRequired: true, isElectronic: true, side: 'purchase', purpose: 'PURCHASE_RECORD', requiresBuyerTaxId: false, sortOrder: 200 },
 ];
 
 /**
@@ -46,19 +47,24 @@ export const DOCUMENT_TYPES: readonly MarketFiscalDocumentType[] = [
  * number of the right length that no taxpayer holds does not.
  */
 function buyerIsTaxpayer(document: DocumentToNumber): boolean {
+  // A document another state issued — a passport, a foreign tax number — is not an RNC or a cédula,
+  // whatever its digits happen to be (QA-04).
+  const issuedBy = document.buyer.documentCountry?.trim().toUpperCase();
+  if (issuedBy && issuedBy !== 'DO') return false;
   const digits = (document.buyer.taxId ?? '').replace(/\D/g, '');
   return (digits.length === 9 || digits.length === 11) && isValidDominicanTaxId(digits);
 }
 
 /**
  * A note is drawn from the series of the document it modifies, pre-printed (`B`) or electronic
- * (`E`), except that an issuer that must issue electronically (outside a declared contingency, see
- * `FiscalContingencyService.paperIssuing`) modifies a pre-printed NCF with an e-CF: the DGII's
- * format allows the modified number to be either (*Formato e-CF* v1.0, nota 79), and Decreto 587-24
- * art. 42 leaves it no serie B to draw from. The caller says so with the ELECTRONIC kind.
+ * (`E`), unless the caller says which kind the issuer may issue now. One that must issue
+ * electronically modifies even a pre-printed NCF with an e-CF: the DGII's format allows the modified
+ * number to be either (*Formato e-CF* v1.0, nota 79), and Decreto 587-24 art. 42 leaves it no serie B
+ * to draw from. One under a declared contingency cannot issue an e-CF, so it modifies even an e-CF
+ * with a pre-printed note (art. 40.2), which an E34 replaces afterwards (art. 41).
  */
 function noteIsTraditional(document: DocumentToNumber): boolean {
-  if (document.emissionKind === 'ELECTRONIC') return false;
+  if (document.emissionKind) return document.emissionKind === 'TRADITIONAL';
   return (document.original?.fiscalNumber ?? '').toUpperCase().startsWith('B');
 }
 
@@ -134,7 +140,11 @@ export const documents: MarketDocuments = {
    * Serie B is annulled and reported in the authority's cancelled-documents return; an e-CF the
    * DGII received is reversed with a credit note (E34).
    */
-  cancellation: { electronic: CREDIT_NOTE_ONLY, traditional: REPORT_IN_RETURN },
+  cancellation: {
+    electronic: CREDIT_NOTE_ONLY,
+    traditional: REPORT_IN_RETURN,
+    howItIsDone: 'Un comprobante en papel se anula y va en el formato 608; un e-CF recibido por la DGII se revierte con una nota de crédito (E34); los números sin usar se anulan ante la DGII (ANECF)',
+  },
   adjustmentCodes: ADJUSTMENT_CODES,
   counterpartyVerdictCodes: COUNTERPARTY_VERDICT_CODES,
   debitNotes: true,
@@ -154,12 +164,15 @@ export const documents: MarketDocuments = {
     legalBasis: 'Código Tributario (Ley 11-92), arts. 50.k, 336.2 y 340.a; Formato e-CF v1.0, campo TipoPago (3: Gratuito)',
   },
   defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+  // «se debe colocar en palabras la denominación del tipo de e-CF» (Informe Técnico e-CF §18.2.1);
+  // the names above are the DGII's own table of types (ibid., «Los tipos de e-CF son»). QA-21.
+  printedTitle: 'TYPE_NAME',
   numbering: NUMBERING,
   contingency: {
     legalBasis: 'Ley 32-23, art. 21; Decreto 587-24, arts. 40–43; Norma General 01-2020, art. 10',
     // Art. 40.1, párrafo: «e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado
     // para su validez fiscal, a partir de las setenta y dos (72) horas.»
-    offlineLegendKey: 'invoice.pdf.contingency_legend_do',
+    offlineLegendKey: ECF_CONTINGENCY_LEGEND_KEY,
     offlineTransmissionHours: 72,
     // Art. 40.2, párrafo: a contingency in which no e-CF can be issued lasts fifteen calendar days at
     // most. Art. 41: the e-CF that replace what was issued on paper are sent within thirty calendar

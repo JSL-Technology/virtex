@@ -115,6 +115,7 @@ export const identity: MarketIdentity = {
       required: true,
       type: 'select',
       options: YES_NO,
+      hideCodes: true,
       help: 'El SRI lo exige como campo del comprobante electrónico.',
       helpKey: 'fiscal.help.ec_accounting',
     },
@@ -128,5 +129,5 @@ export const identity: MarketIdentity = {
       example: '12345',
     },
   ],
-  supranationalRegimeCodes: { PASSPORT: { sri: '06' } },
+  supranationalRegimeCodes: { PASSPORT: { sri: '06' }, FOREIGN_TAX_ID: { sri: '08' } },
 };

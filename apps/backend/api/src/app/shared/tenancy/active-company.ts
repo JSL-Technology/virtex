@@ -32,7 +32,7 @@ export function requestedCompanyOf(headers: Record<string, string | string[] | u
  * Quien responde a una petición no debe distinguir la primera de la tercera ante el cliente: la
  * diferencia diría qué empresas existen en el producto. El motivo sirve para el registro.
  */
-export type ActiveCompanyDenial = 'unknown_company' | 'impersonation' | 'not_member';
+export type ActiveCompanyDenial = 'unknown_company' | 'impersonation' | 'not_member' | 'api_key';
 
 /** En qué empresa actúa una petición, decidido una sola vez y con una sola regla. */
 export type ActiveCompanyDecision =
@@ -94,6 +94,9 @@ export class ActiveCompanyResolver {
     if (organizationId === user.organizationId) return { outcome: 'token' };
 
     if (user.isImpersonating) return { outcome: 'denied', reason: 'impersonation', requested };
+
+    // An API key belongs to one company. The person who issued it may work in others; the key may not.
+    if (user.apiKey) return { outcome: 'denied', reason: 'api_key', requested };
 
     try {
       return { outcome: 'switched', principal: await this.identity.resolveForOrganization(user, organizationId) };

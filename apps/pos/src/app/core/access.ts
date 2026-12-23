@@ -11,6 +11,11 @@ export const POS_PERMISSIONS = {
   OPERATE: 'pos:operate',
   /** Supervisor: act on another cashier's shift, void sales. */
   SUPERVISE: 'pos:manage_shifts',
+  /**
+   * Register a contingency declared to the tax authority. A company setting, not a till's: whoever
+   * holds it may do it from the till as well, where the sales that wait for it are.
+   */
+  DECLARE_CONTINGENCY: 'settings:edit_company',
 } as const;
 
 export function canAccessPos(
@@ -29,4 +34,13 @@ export function canSupervisePos(
   permissions: readonly string[] | null | undefined,
 ): boolean {
   return hasPermission([...(permissions ?? [])], [POS_PERMISSIONS.SUPERVISE]);
+}
+
+export function canDeclareContingency(
+  permissions: readonly string[] | null | undefined,
+): boolean {
+  return hasPermission(
+    [...(permissions ?? [])],
+    [POS_PERMISSIONS.DECLARE_CONTINGENCY],
+  );
 }

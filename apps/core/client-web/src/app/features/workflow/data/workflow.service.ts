@@ -53,6 +53,8 @@ export interface WorkflowVariable {
 export interface WorkflowNodeConfig {
   assigneeRoleId?: string;
   assigneeUserId?: string;
+  /** Whoever started the process may not decide this step, even holding its role. */
+  excludeStarter?: boolean;
   outcomes?: string[];
   outcomeLabels?: Record<string, string>;
   commentRequiredFor?: string[];

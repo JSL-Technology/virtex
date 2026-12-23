@@ -1,0 +1,92 @@
+VALS ["billDocument=","vendorId=","supplierFiscalNumber=","supplierInvoiceNumber=","date=19/12/2026","dueDate=19/12/2026","currencyCode=DOP","paymentMethodCode=01","product=","quantity=1","unitPrice=0","nature=SERVICES","fiscal-purchaseCategory=","fiscal-isrRetentionType=","fiscal-withholdingServiceCategory=","fiscal-foreignServiceDetail=","fiscal-foreignWithholdingConcept=","fiscal-foreignPayeeKind=","fiscal-foreignRelatedParty=","taxAmount=0","taxWithheld=0","incomeTaxWithheld=0","taxToCost=0","taxProportional=0","exciseAmount=0","otherTaxes=0","serviceCharge=0"]
+Inicio
+Factura de venta #FAC-00000001
+PAY-2026-000001
+Factura de proveedor B0100000123
+Factura de proveedor B0100000045
+Factura de proveedor Sin NCF
+Factura de proveedor Sin NCF
+Declaraciones fiscales
+Factura de venta #FAC-00000012
+Factura de venta #FAC-00000010
+Documentos electrónicos recibidos
+Nueva factura de proveedor
+7
+Nueva factura de proveedor
+Sin cambios
+Cancelar
+Guardar factura
+Documento del proveedor
+
+Adjunta la foto o el PDF de la factura: queda guardado con ella como evidencia para la DGII.
+
+Adjuntar foto o PDF
+
+Información general
+Proveedor *
+
+NCF
+N.º de factura del proveedor
+Fecha de emisión
+Fecha de vencimiento
+Moneda
+PAB · balboa panameño
+BOB · boliviano
+VES · bolívar venezolano
+CRC · colón costarricense
+NIO · córdoba nicaragüense
+CAD · dólar canadiense
+USD · dólar estadounidense
+EUR · euro
+CHF · franco suizo
+PYG · guaraní paraguayo
+HNL · lempira hondureño
+GBP · libra esterlina
+ARS · peso argentino
+CLP · peso chileno
+COP · peso colombiano
+DOP · peso dominicano
+MXN · peso mexicano
+UYU · peso uruguayo
+GTQ · quetzal guatemalteco
+BRL · real brasileño
+PEN · sol peruano
+JPY · yen japonés
+CNY · yuan renminbi
+Forma de pago
+01 — Efectivo
+02 — Cheque, transferencia o depósito
+03 — Tarjeta de crédito o débito
+04 — Compra a crédito
+05 — Permuta
+06 — Nota de crédito
+07 — Mixto
+Detalles de la factura
+DESCRIPCIÓN
+CANT.
+PRECIO
+CUENTA DE GASTO
+TOTAL
+
+Servicio
+Bien
+0.00
+Agregar línea
+Desglose fiscal
+Ocultar
+Tipo de bienes y servicios comprados
+Sin indicar
+01 — Gastos de personal
+02 — Bienes y servicios para el trabajo
+03 — Arrendamientos
+04 — Gastos de activos fijos
+05 — Gastos de representación
+06 — Otras deducciones admitidas
+07 — Gastos financieros
+08 — Gastos extraordinarios
+09 — Compras y gastos que formarán parte del costo de venta
+10 — Adquisiciones de activos
+11 —
+console=1 pageerror=0 failed=0 http>=400=1
+   [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+   400 POST /api/v1/accounts-payable/received-documents/74e89e94-7908-40a4-b531-19f9921cdd3d/suggestion {"statusCode":400,"code":"accounts_payable.received_document_not_found_at_authority","messageKey":"accounts_payable.received_document_not_found_at_authority","params":{},"timestamp":"2026-12-19T07:15:19.543Z","path":"/api/v1/accounts-payable/received-documents/74e89e94-7908-40a4-b531-19f9921cdd3d/su

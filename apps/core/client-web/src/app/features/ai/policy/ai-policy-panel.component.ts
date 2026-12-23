@@ -9,6 +9,7 @@ import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
 import { SettingsShellService } from '../../settings/shell/settings-shell.service';
 import { AiPolicy, AiPolicyChange, AiPolicyService } from './ai-policy.service';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * Admin › AI › What the company allows: whether anything is sent to a model provider, feature by
@@ -69,7 +70,7 @@ export class AiPolicyPanelComponent implements OnInit {
   /** An empty box returns the company to the platform default (monthly) or to no limit (daily). */
   setBudget(kind: 'monthlyBudgetUsd' | 'dailyBudgetUsd', value: string | number | null): void {
     const amount = Number(value);
-    this.save({ [kind]: value === '' || value === null || !(amount >= 0) ? null : Math.round(amount * 100) / 100 });
+    this.save({ [kind]: value === '' || value === null || !(amount >= 0) ? null : roundTyped(amount) });
   }
 
   setRetention(value: string | number | null): void {

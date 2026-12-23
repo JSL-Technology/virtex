@@ -16,6 +16,7 @@ import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.s
 import { isChargeable } from '../../../core/services/account-selection';
 import { Account } from '../../../core/models/account.model';
 import { Budget, BudgetsService, VarianceReport, isFavourable } from '../data/budgets.service';
+import { roundTyped } from '@virtex/shared/money';
 
 const currentPeriod = (): string => {
   const now = new Date();
@@ -122,7 +123,7 @@ export class BudgetFormPage implements OnInit {
       period: raw.period as string,
       lines: (raw.lines as Array<{ accountId: string; amount: number }>).map((line) => ({
         accountId: line.accountId,
-        amount: Math.round(Number(line.amount) * 100) / 100,
+        amount: roundTyped(line.amount),
       })),
     };
     const existing = this.current();
@@ -187,7 +188,7 @@ export class BudgetFormPage implements OnInit {
 
   private recomputeTotal(): void {
     const sum = (this.lines.getRawValue() as Array<{ amount: number | null }>).reduce((acc, line) => acc + (Number(line.amount) || 0), 0);
-    this.total.set(Math.round(sum * 100) / 100);
+    this.total.set(roundTyped(sum));
   }
 
   private load(budget: Budget): void {

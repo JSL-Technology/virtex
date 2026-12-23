@@ -23,6 +23,7 @@ import {
 } from './dto/fiscal-regime-settings.dto';
 import { TransmissionConfigService } from './services/transmission-config.service';
 import { ReconcileSubmissionDto } from './dto/reconcile-submission.dto';
+import { AuthorityStatusService } from './services/authority-status.service';
 import { FiscalSubmissionService, visibleSubmission } from './services/fiscal-submission.service';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
 import { InModule } from '../shared/product-scope/product-scope';
@@ -53,6 +54,7 @@ export class FiscalRegimeSettingsController {
     private readonly settings: FiscalRegimeSettingsService,
     private readonly transmission: TransmissionConfigService,
     private readonly submissions: FiscalSubmissionService,
+    private readonly authority: AuthorityStatusService,
   ) {}
 
   /** The tenant's transmission channel, without the credential (FAC-EINV-04). */
@@ -183,6 +185,17 @@ export class FiscalRegimeSettingsController {
     }
     const view = await this.settings.environmentView(user.organizationId);
     return { ...view, environment: saved.environment };
+  }
+
+  /**
+   * Whether the authority answers, what waits to be sent to it, and until when it may be sent
+   * (QA-18): the state of the exchange, apart from any one document.
+   */
+  @Get('authority/status')
+  @HasPermission(PERMISSIONS.TAXES_VIEW)
+  @ApiOperation({ summary: 'El estado del intercambio con la autoridad: caída, documentos en espera y plazo para enviarlos.' })
+  async authorityStatus(@CurrentUser() user: AuthenticatedUser) {
+    return this.authority.status(user.organizationId, await this.settings.countryOf(user.organizationId));
   }
 
   /**

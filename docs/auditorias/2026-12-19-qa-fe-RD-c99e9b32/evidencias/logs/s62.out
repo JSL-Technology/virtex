@@ -1,0 +1,34 @@
+VALS ["vendorId=José Ramírez","supplierFiscalNumber=","supplierInvoiceNumber=JR-001","date=19/12/2026","dueDate=19/12/2026","currencyCode=DOP","paymentMethodCode=01","fiscal-purchaseCategory=09","fiscal-isrRetentionType=","fiscal-withholdingServiceCategory=","fiscal-foreignServiceDetail=","fiscal-foreignWithholdingConcept=","fiscal-foreignPayeeKind=","fiscal-foreignRelatedParty=","taxAmount=0","taxWithheld=0","incomeTaxWithheld=0","taxToCost=0","taxProportional=0","exciseAmount=0","otherTaxes=0","serviceCharge=0"]
+TOT Subtotal | 2,500.00 | Impuestos | 0.00 | Total del documento | 2,500.00 | Retenciones | −0.00 | Neto a pagar | 2,500.00
+URL http://localhost:4200/e/virtex-dev/accounts-payable/5a5cd854-901a-404e-9bcb-c07e02676a13
+RESPS [
+ "201 POST http://localhost:3000/api/v1/accounts-payable {\"organizationId\":\"3398d0d5-2252-4b9f-8a19-2adf2013b3e0\",\"branchId\":null,\"vendorId\":\"f82ec55d-c082-4b8e-9ce0-6842e2d098ed\",\"supplierFiscalNumber\":null,\"supplierInvoiceNumber\":\"JR-001\",\"supplierInvoiceKey\":\"JR1\",\"date\":\"2026-12-19\",\"dueDate\":\"2026-12-19\",\"servicesAmount\":0,\"goodsAmount\":2500,\"taxAmount\":0,\"taxWithheld\":0,\"incomeTaxWithheld\":0,\"withholdingRegimeCodes\":[],\"withholdingOverrideReason\":null,\"taxOverrideReason\":null,\"taxToCost\":0,\"taxProportional\":0,\"exciseAmount\":0,\"otherTaxes\":0,\"serviceCharge\":0,\"fiscalAttributes\":{\"purchaseCategory\":\"09\"},\"paymentMethodCode\":\"01\",\"total\":2500,\"balance\":2500,\"status\":\"DRAFT\",\"currencyCode\":\"DOP\",\"exchangeRate\":1,\"totalInBaseCurrency\":2500,\"lines\":[{\"product\":\"Plátanos (racimos) para cafetería\",\"expenseAccountId\":\"2949acf8-0e0f-49b9-b426-0623e0ecb27b\",\"quantity\":100,\"unitPrice\":25,\"total\":2500,\"nature\":\"GOODS\",\"productId\":null,\"purchaseOrderLineId\":null,\"taxRate\":null,\"id\":\"5c82a800-a5f8-4427-be1f-1ae953d0d1f3\",\"receivedCostAbsorbed\":0,\"receivedCostUnits\":0,\"grniQuantity\":0}],\"purchaseOrderId\":null,\"supplierFiscalKey\":null,\"issuerTaxKey\":null,\"receiptWarehouseId\":null,\"modifiedSupplierFiscalNumber\":null,\"paidAt\":null,\"approvalRequestId\":null,\"matchExceptions\":null,\"matchHeldBy\":null,\"matchReleasedBy\":null,\"matchReleasedAt\":null,\"matchReleaseReason\":null,\"journalEntryId\":null,\"reversalJournalEntryId\":null,\"voidReason\":null,\"voidedAt\":null,\"voidedByUserId\":null,\"id\":\"5a5cd854-901a-404e-9bcb-c07e02676a13\",\"createdAt\":\"2026-12-19T06:5"
+]
+TOASTS ["Virtex Dev\nPeriodo 2026-12 abierto\nConectado","Éxito\n\nFactura creada con éxito."]
+Información general
+Fecha de emisión
+19/12/2026
+Fecha de vencimiento
+19/12/2026
+Moneda
+DOP
+Total
+2,500.00
+Saldo pendiente
+2,500.00
+Líneas de la factura
+Concepto	Cantidad	Precio unitario	Total
+Plátanos (racimos) para cafetería	100	25.00	2,500.00
+Datos que pide la autoridad
+Tipo de bienes y servicios comprados
+09 — Compras y gastos que formarán parte del costo de venta
+Tipo de retención en ISR
+Sin indicar
+Servicio sujeto a retención de ITBIS (NG 02-05)
+Sin indicar
+Detalle del servicio adquirido (609)
+Sin indicar
+Concepto de la retención de ISR al exterior
+Sin indicar
+Tipo de beneficiario del ext
+console=0 pageerror=0 failed=0 http>=400=0

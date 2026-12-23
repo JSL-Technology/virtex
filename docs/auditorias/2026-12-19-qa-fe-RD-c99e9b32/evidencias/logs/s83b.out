@@ -1,0 +1,44 @@
+INPUTS [{"tag":"INPUT","id":"","fc":null,"aria":"Buscar en líneas...","type":"search","val":""},{"tag":"INPUT","id":"","fc":null,"aria":"Acreditar ahora — Servicio de consultoría (hora)","type":"number","val":"0"},{"tag":"SELECT","id":"","fc":null,"aria":null,"type":"select-one","val":"ANNULMENT"},{"tag":"TEXTAREA","id":"","fc":null,"aria":null,"type":"textarea","val":""}]
+Emitir nota de crédito
+
+Indica cuánto se acredita de cada línea y el motivo, que se imprime en el comprobante.
+
+Descripción	Por acreditar	Acreditar ahora
+Servicio de consultoría (hora)	4	
+Motivo
+Anulación de la operación
+Devolución de mercancía
+Rebaja o descuento posterior
+Corrección de datos, sin cambio de importes
+Otro motivo
+Motivo
+Emitir nota de créditoCancelar
+Documento electrónico (DGII e-CF)
+e-NCF:
+
+E310000000004
+
+Estado ante DGII
+Rechazado
+
+Corrige la causa indicada por la autoridad y emite una nota de crédito o un documento nuevo, según tu normativa (verificar con tu contador).
+
+Identificador de la autoridad
+
+511f5311-2af8-42c1-aeb7-8b529da1ae5e
+
+Clave del documento
+
+aD88yF
+
+Mensajes de DGII
+La autoridad fiscal rechazó la sesión de autenticación. Se renueva y el documento se reintenta automáticamente.
+Simulador QA: rechazo forzado (código 613: el RNC del comprador no está activo
+DLG []
+TOASTS ["DGII rechazó este comprobante: no es válido.\n\nLa autoridad no consumió el número E310000000004: el comprobante corregido puede llevarlo. Reemítalo corregido o, si los montos estaban mal, anúlelo y emita uno nuevo.\n\nReemitir corregidoAnular por rechazo\n\nEl documento tiene notas que lo modifican. Anúlelas primero, o reemítalo corregido.","Éxito\n\nNota de crédito E340000000002 emitida."]
+URL http://localhost:4200/e/virtex-dev/invoices/9578b6d6-f66e-48d0-abeb-e211d0617e98
+RS [
+ "201 POST /api/v1/invoices/9578b6d6-f66e-48d0-abeb-e211d0617e98/credit-note {\"organizationId\":\"3398d0d5-2252-4b9f-8a19-2adf2013b3e0\",\"branchId\":null,\"invoiceNumber\":\"NC-00000002\",\"customerId\":\"d39b8be9-34bd-486c-90d7-feb25338044f\",\"customerName\":\"Comercial Alfa SRL\",\"customerAddress\":\"Calle El Conde 101\",\"customerTaxId\":\"101010632\",\"issueDate\":\"2026-12-19\",\"dueDate\":\"2026-12-19\",\"subtotal\":2500,\"discountTotal\":0,\"taxedTotal\":2500,\"exemptTotal\":0,\"goodsTotal\":0,\"servicesTotal\":2500,\"tax\":450,\"serviceCharge\":0,\"taxWithheld\":0,\"incomeTaxWithheld\":0,\"excise\":0,\"total\":2950,\"netReceivable\":2950,\"balance\":0,\"creditedTotal\":0,\"status\":\"Credit Note\",\"type\":\"CREDIT_NOTE\",\"cons"
+]
+console=1 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)

@@ -12,6 +12,7 @@ import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
+import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
  * FAC-EINV-01 (audit 2026-11-07): seven regimes could build, seal and transmit, and no issued
@@ -115,7 +116,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     return id;
   };
   const row = async (invoiceId: string) =>
-    (await ds.query(`SELECT status, attempts, tracking_id, payload, messages, next_attempt_at, contingency_since FROM fiscal_submissions WHERE invoice_id = $1`, [invoiceId]))[0];
+    (await ds.query(`SELECT status, attempts, tracking_id, payload, messages, notice, next_attempt_at, contingency_since FROM fiscal_submissions WHERE invoice_id = $1`, [invoiceId]))[0];
 
   beforeAll(async () => {
     ds = await openTestDataSource();
@@ -130,6 +131,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
       // what there is, and this suite's tenant has one.
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
+      new SelfIssuedPurchaseRegistry(),
     );
   });
 
@@ -291,6 +293,11 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     expect(stored.status).toBe('ERROR');
     expect(stored.next_attempt_at).not.toBeNull();
     expect(foundAuthorityUnreachable(after)).toBe(true);
+
+    // Back up: the document owed since then is received, and nothing issued after it waits on it.
+    await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
+    next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-D', messages: [] });
+    expect((await service.process(id, organizationId))?.status).toBe(FiscalSubmissionStatus.ACCEPTED);
   });
 
   // ── audit 2026-12-13 ──────────────────────────────────────────────────────────────────────────
@@ -389,6 +396,11 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
     await service.process(id, organizationId);
     expect(calls).toEqual(['build', 'certificate', 'seal', 'transmit']);
+
+    // Back up: received, so nothing issued after it waits on it (R-09).
+    await ds.query(`UPDATE fiscal_submissions SET next_attempt_at = NULL WHERE invoice_id = $1`, [id]);
+    next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-F10b', messages: [] });
+    expect((await service.process(id, organizationId))?.status).toBe(FiscalSubmissionStatus.ACCEPTED);
   });
 
   it('F-10: a stored payload is a sealed one by construction', async () => {
@@ -514,5 +526,85 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     } finally {
       adapter.build = original;
     }
+  });
+
+  // QA-03: a note went to the authority while the document it modifies had been rejected. A note
+  // cites a document the authority must hold: it waits for that document's acceptance, and is held
+  // for a person if the authority rejected it.
+  describe('a note follows the document it modifies (QA-03)', () => {
+    const noteOn = async (originalId: string) => {
+      const id = await newId(ds);
+      await ds.query(
+        `INSERT INTO invoices (id, organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total,
+                               total_in_base_currency, version, customer_id, status, fiscal_number, currency_code, type, original_invoice_id)
+         VALUES ($1, $2, $3, 'QA Cliente', '2026-11-09', '2026-11-09', 10, 1.6, 11.6, 11.6, 1, $4, 'Pending', $5, 'MXN', 'CREDIT_NOTE', $6)`,
+        [id, organizationId, `QA-NC-${id.slice(0, 8)}`, customerId, `NC-${id.slice(0, 6)}`, originalId],
+      );
+      await ds.transaction((manager) => service.registerPending({ id, organizationId, fiscalNumber: 'NC-1' } as never, 'MX', manager));
+      return id;
+    };
+    const review = async (invoiceId: string) =>
+      (await ds.query(`SELECT last_error, review_required_at FROM fiscal_submissions WHERE invoice_id = $1`, [invoiceId]))[0];
+
+    it('waits, sealed, while the authority has not accepted the original, and goes as soon as it does', async () => {
+      const original = await invoice();
+      const note = await noteOn(original);
+
+      next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-NOTE-EARLY', messages: [] });
+      await service.process(note, organizationId);
+      expect(calls).toEqual(['build', 'certificate', 'seal']);
+      const waiting = await row(note);
+      expect(waiting.status).toBe('PENDING');
+      expect(waiting.payload).toBe('<cfdi Sello="x"/>');
+      expect(new Date(waiting.next_attempt_at).getTime()).toBeGreaterThan(Date.now() + 10 * 60_000);
+      expect((await review(note)).last_error).toBe('einvoicing.note_awaits_modified_document');
+      // Why it waits is this application's notice, with the document it waits for; the authority,
+      // which has not seen the note, said nothing (QA-25).
+      expect(waiting.messages).toEqual([]);
+      expect(waiting.notice).toMatchObject({ messageKey: 'einvoicing.note_awaits_modified_document', occurrences: 1 });
+
+      // The original's verdict makes the note due at once.
+      calls = [];
+      next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-ORIGINAL', messages: [] });
+      await service.process(original, organizationId);
+      expect((await row(note)).next_attempt_at).toBeNull();
+
+      calls = [];
+      next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-NOTE', messages: [] });
+      await service.process(note, organizationId);
+      // This adapter cannot restore a stored seal, so it seals again before sending.
+      expect(calls).toContain('transmit');
+      expect(await row(note)).toMatchObject({ status: 'ACCEPTED', tracking_id: 'UUID-NOTE' });
+    });
+
+    it('is never sent on a document the authority rejected: a person is asked to look', async () => {
+      const original = await invoice();
+      next = async () => ({ status: 'REJECTED', trackingId: 'UUID-REJ', messages: ['Rechazado'] });
+      await service.process(original, organizationId);
+      const note = await noteOn(original);
+
+      calls = [];
+      await service.process(note, organizationId);
+      expect(calls).not.toContain('transmit');
+      expect((await row(note)).status).toBe('ERROR');
+      const held = await review(note);
+      expect(held.last_error).toBe('einvoicing.note_modifies_rejected_document');
+      expect(held.review_required_at).not.toBeNull();
+    });
+
+    it('a note on a document with no electronic submission waits for nothing', async () => {
+      const id = await newId(ds);
+      await ds.query(
+        `INSERT INTO invoices (id, organization_id, "invoiceNumber", "customerName", "issueDate", "dueDate", subtotal, tax, total,
+                               total_in_base_currency, version, customer_id, status, fiscal_number, currency_code)
+         VALUES ($1, $2, $3, 'QA Cliente', '2026-11-08', '2026-11-08', 100, 16, 116, 116, 1, $4, 'Pending', $5, 'MXN')`,
+        [id, organizationId, `QA-PAPEL-${id.slice(0, 8)}`, customerId, `P-${id.slice(0, 6)}`],
+      );
+      const note = await noteOn(id);
+      next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-NOTE-PAPER', messages: [] });
+      await service.process(note, organizationId);
+      expect(calls).toContain('transmit');
+      expect((await row(note)).status).toBe('ACCEPTED');
+    });
   });
 });

@@ -78,7 +78,7 @@ Angular client-web ─►│ ai/  ai-gateway · forecasting · anomalies · prod
   - Un `@Cron` con `scheduler-lock.service.ts` dispara el reentrenamiento nocturno, escalonado por hash de empresa, usando `runAsTenantJob` (sin él, la RLS devuelve cero filas en silencio).
   - Hay disparos incrementales por evento con `@nestjs/event-emitter`, por ejemplo tras cerrar un turno de POS.
 - **Planes:** se añaden `ai_forecasting`, `ai_anomalies`, `ai_vision` y `ai_assistant` a `SAAS_FEATURE_KEYS` (`saas/saas.config.ts`). Las rutas se protegen con `@CheckFeature`. El consumo de LLM se mide con `@CheckPlanLimit(SaasResource.AI_CREDITS)`.
-- **Permisos:** `ai.permissions.ts` define `AI_FORECAST_VIEW`, `AI_ANOMALY_VIEW`, `AI_ANOMALY_RESOLVE` y `AI_VISION_USE`. Se registran en `shared/permissions.ts` y `config/roles.config.ts`.
+- **Permisos:** `ai.permissions.ts` define `AI_FORECAST_VIEW`, `AI_ANOMALY_VIEW`, `AI_ANOMALY_RESOLVE` y `AI_VISION_USE`. Se registran en `shared/permissions/index.ts` y `config/roles.config.ts`.
 
 ---
 
@@ -87,7 +87,7 @@ Angular client-web ─►│ ai/  ai-gateway · forecasting · anomalies · prod
 Es el **único** punto del sistema que llama a un LLM o a un servicio de embeddings.
 
 - **SDK oficial `@anthropic-ai/sdk`.** La clave `ANTHROPIC_API_KEY` se valida en `config/env.validation.ts` y es obligatoria en producción si la IA está activa. Nunca llega al navegador.
-- **Ruteo por función.** `ai-routing.config.ts` define para cada función su modelo, su `effort`, su `max_tokens`, su timeout y su fallback. Cambiar de modelo es configuración, no código.
+- **Ruteo por función.** `ai/gateway/ai-models.ts` define para cada función su modelo, su `effort`, su `max_tokens`, su timeout y su fallback. Cambiar de modelo es configuración, no código.
 - **Resiliencia:**
   - reintentos del SDK con backoff y circuit breaker con `opossum` (ya instalado);
   - fallback server-side de Claude ante rechazos (`fallbacks: "default"`);
@@ -106,7 +106,7 @@ Es el **único** punto del sistema que llama a un LLM o a un servicio de embeddi
 - **Costo y latencia:**
   - caché de prompts (system prompt y catálogos estables primero);
   - Batch API para trabajos nocturnos (por ejemplo, las narrativas de anomalías) a mitad de precio.
-- **Evaluación continua (`apps/ai-engine/evals` y `ai/evals`).** Conjuntos de prueba con resultados esperados por función. Ningún cambio de prompt o modelo se despliega sin superar la evaluación.
+- **Evaluación continua (pendiente: todavía no hay conjuntos de evaluación en el repositorio).** Conjuntos de prueba con resultados esperados por función. Ningún cambio de prompt o modelo se despliega sin superar la evaluación.
 
 ---
 
@@ -286,7 +286,7 @@ La gobernanza (auditoría, presupuestos, modo degradado, evaluaciones) se constr
 - `shared/tenancy/tenant-job.ts` (`runAsTenantJob`) y `shared/tenancy/tenant-context.ts`
 - `queues/queues.module.ts`, `shared/jobs/queue-catalogue.ts` y el procesador de ejemplo `journal-entries/recurring-entries.processor.ts`
 - `shared/scheduler/scheduler-lock.service.ts`
-- `storage/storage.service.ts`, `common/interceptors/fastify-file.interceptor.ts` y el ejemplo de avatar en `users/users.controller.ts`
+- `storage/storage.service.ts`, `common/uploads/multipart-reader.ts` y el ejemplo de avatar en `users/users.controller.ts`
 - `saas/guards/feature-flag.guard.ts`, `saas/decorators/plan-limit.decorator.ts` y `saas/saas.config.ts`
 - `security/decorators/permissions.decorator.ts`
 - `inventory/stock-ledger.service.ts` y `supply-chain/entities/stock-movement.entity.ts`
@@ -431,7 +431,7 @@ Construido, probado y en este repositorio. Cada pieza que necesita un modelo pas
 | ---- | ----- | ----- |
 | 2.1 | Copiloto: tool use en streaming (SSE), herramientas registradas por cada dominio con sus permisos y su alcance por sucursal, borradores que se confirman | `ai/copilot/`, `contracts/copilot/`, `*.copilot-tools.ts` |
 | 2.1 / 4.1 | Gráficos del copiloto (`show_chart`), fijables en el inicio | `ai/copilot/copilot-chart.ts`, `ai_charts`, `features/ai/copilot/pinned-charts.component.ts` |
-| 2.2 | Factura de proveedor desde foto o PDF, adjuntos, validador de NCF/e-NCF, RNC, aritmética y duplicados | `accounts-payable/bill-capture.service.ts`, `localization/fiscal/ncf.ts` |
+| 2.2 | Factura de proveedor desde foto o PDF, adjuntos, validador de NCF/e-NCF, RNC, aritmética y duplicados | `accounts-payable/bill-capture.service.ts`, `markets/do/purchases.ts` |
 | 2.3 | Notas con tono (cordial/formal/firme) con verificación de cifras; ayuda integrada (`search_help`) | `ai/gateway` (`compose`), `ai/help/` |
 | 3.1 | Flujo de caja proyectado: Monte Carlo en el motor, banda P10–P90, riesgo de déficit, plan de caja escrito, escenarios | `apps/ai-engine/.../cashflow/`, `ai/cashflow/` |
 | 3.2 | Conciliación: OFX y camt.053, mapeo de columnas de CSV (encabezados y, si hace falta, asistente), puntuación con razones y emparejamientos aprendidos, confirmación automática opcional, desempate por el asistente | `reconciliation/` |

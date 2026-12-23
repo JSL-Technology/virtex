@@ -1,4 +1,4 @@
-import type { MarketExcise, MarketTaxScheme, MarketWithholdingRegime, WithholdingKind, WithholdingPartyType, WithholdingScope } from '../contracts';
+import type { MarketExcise, MarketTaxScheme, MarketWithholdingRegime, PartyTaxRegime, WithholdingKind, WithholdingPartyType, WithholdingScope } from '../contracts';
 import { knownMarket, marketFor } from '../registry';
 
 /**
@@ -65,6 +65,11 @@ export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
      * the higher rate for an unregistered person is applied only when the record shows it.
      */
     payeeRegistered?: boolean;
+    /** The payer is known to be a registered taxpayer. Unknown (undefined) is not registered. */
+    payerRegistered?: boolean;
+    /** The tax regime of its own each one is under (`MarketWithholding.partyTaxRegimes`), if any. */
+    payerTaxRegime?: string | null;
+    payeeTaxRegime?: string | null;
   },
 ): R[] {
   if (!table || table.configurationRequired) return [];
@@ -83,6 +88,9 @@ export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
         : context.payee === 'FOREIGN' && regime.foreignConcept === (context.foreignConcept ?? null)) &&
       (regime.minimumBaseAmount === undefined || (context.baseAmount ?? 0) > regime.minimumBaseAmount) &&
       registrationMatches(regime, context.payeeRegistered) &&
+      (regime.payerRegistration === undefined || context.payerRegistered === true) &&
+      (regime.payeeTaxRegime === undefined || regime.payeeTaxRegime === (context.payeeTaxRegime ?? null)) &&
+      !(context.payerTaxRegime && regime.exceptPayerTaxRegimes?.includes(context.payerTaxRegime)) &&
       !waived(regime, context),
   );
 
@@ -91,8 +99,10 @@ export function applicableWithholdingRegimes<R extends MarketWithholdingRegime>(
     if (ofKind.length <= 1) return ofKind[0];
     // The rule that names the kind of service is the specific one, then the one that names the
     // payee; the one that names neither is the fallback.
-    // A threshold the payment crossed is more specific still.
+    // A threshold the payment crossed is more specific still, and above them all is the rule for
+    // whoever is under a tax regime of its own: it is about that payee whatever it sells.
     const specificity = (regime: R) =>
+      Number(regime.payeeTaxRegime !== undefined) * 16 +
       Number(regime.minimumBaseAmount !== undefined) * 8 +
       Number(regime.payeeRegistration !== undefined) * 4 +
       Number(regime.serviceCategory !== undefined) * 2 +
@@ -121,6 +131,27 @@ function registrationMatches(regime: MarketWithholdingRegime, registered: boolea
   if (!regime.payeeRegistration) return true;
   const isRegistered = registered ?? true;
   return regime.payeeRegistration === 'REGISTERED' ? isRegistered : !isRegistered;
+}
+
+/** The tax regimes a customer or a supplier may be recorded under in the market; none where it has none. */
+export function partyTaxRegimesFor(countryCode: string | null | undefined): readonly PartyTaxRegime[] {
+  return knownMarket(countryCode)?.taxes.withholding.partyTaxRegimes ?? [];
+}
+
+/** Whether a code is one of the market's party tax regimes. */
+export function isPartyTaxRegime(countryCode: string | null | undefined, code: string): boolean {
+  return partyTaxRegimesFor(countryCode).some((regime) => regime.code === code);
+}
+
+/** The tax regime of its own the company is under, from what it declared to its market's authority. */
+export function ownTaxRegime(countryCode: string | null | undefined, fiscalProfile: Readonly<Record<string, unknown>> | null | undefined): string | null {
+  return knownMarket(countryCode)?.taxes.withholding.ownTaxRegime?.(fiscalProfile ?? {}) ?? null;
+}
+
+/** Whether the company credits the consumption tax of its purchases, given what it declared to its market's authority. */
+export function creditsPurchaseTax(countryCode: string | null | undefined, fiscalProfile: Readonly<Record<string, unknown>> | null | undefined): boolean {
+  const own = ownTaxRegime(countryCode, fiscalProfile);
+  return partyTaxRegimesFor(countryCode).find((regime) => regime.code === own)?.creditsPurchaseTax ?? true;
 }
 
 /** True when the period contains the date. Open bounds are null. */

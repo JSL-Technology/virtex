@@ -7,9 +7,10 @@ import { MailJob } from './mail.queue';
  */
 describe('mail sender identity', () => {
   const sendMail = jest.fn().mockResolvedValue(undefined);
+  const renderer = { render: () => '<html></html>' };
   const config = { get: jest.fn((key: string) => (key === 'MAIL_FROM_ADDRESS' ? 'no-reply@virtex.test' : undefined)) };
   const i18n = { translate: jest.fn(() => 'Asunto') };
-  const processor = new MailProcessor({ sendMail } as never, i18n as never, config as never);
+  const processor = new MailProcessor(renderer as never, { send: sendMail } as never, i18n as never, config as never);
 
   const job = (data: Partial<MailJob>) =>
     ({ data: { to: 'cliente@x.test', subjectKey: 's', language: 'es', template: 'invoice', context: {}, ...data } }) as never;

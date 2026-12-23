@@ -1,0 +1,59 @@
+BORRADOR IR-2 2026 — RNC 130456781 — ejercicio 2026-01-01 al 2026-12-31 (cierre 12/2026)
+No es un archivo de la DGII: lleva estas cifras a la plantilla IR-2 Versión 2026 y presenta la declaración en la Oficina Virtual a más tardar 120 días después del cierre.
+
+II. DETERMINACIÓN DE LA RENTA NETA IMPONIBLE O PÉRDIDA FISCAL
+Casilla|Concepto|Monto|Origen
+A|Ingresos (total del Estado de Resultados)|581050.00|Libros
+B|Ingresos brutos sujetos al pago de anticipos (Anexo E)|581050.00|Libros: resta los ingresos exentos o no sujetos a anticipos
+1.0|Beneficio o pérdida neta antes del impuesto (Anexo B)|169360.00|Libros, sin asientos de cierre
+2.0|Ajustes positivos (Anexo G)|0.00|Lo indicas
+3.0|Exención ley de incentivos|0.00|Lo indicas
+4.0|Dividendos ganados en otras compañías|0.00|Lo indicas
+5.0|Ajustes negativos (Anexo G)|0.00|Lo indicas
+6.0|Total ajustes fiscales (2-3-4-5)|0.00|Cálculo
+7.0|Renta neta imponible antes de la pérdida y de la Ley 392-07 (1 ± 6)|169360.00|Cálculo
+8.0|Pérdidas de años anteriores que se compensan (Anexo E, columna k)|0.00|Lo indicas
+9.0|Renta neta imponible después de la pérdida (7-8)|169360.00|Cálculo
+10.0|Deducción por inversión (Ley 392-07)|0.00|Lo indicas
+11.0|Renta neta imponible después de la pérdida y de la Ley 392-07|169360.00|Cálculo
+
+III. LIQUIDACIÓN
+12.0|Impuesto liquidado (27 % de la casilla 11)|45727.20|Cálculo
+13.0|Anticipos pagados|0.00|Lo indicas
+14.0|Retenciones entidades del Estado (Formato 623)|0.00|Cobros registrados
+15.0–21.0|Créditos (inversión, energía renovable, intereses, ganancia de capital, exterior, art. 39 Ley 108-10 / 253-12, compensaciones)|0.00|Lo indicas
+22.0|Saldo a favor del ejercicio anterior no compensado|0.00|Lo indicas
+23.0|Diferencia a pagar|45727.20|Cálculo
+24.0|Saldo a favor|0.00|Cálculo
+25.0–30.0|Mora, recargos, sanciones e interés indemnizatorio|—|No se calculan
+31.0|Total a pagar (sin recargos)|45727.20|Cálculo
+33.0|Nuevo saldo a favor (sin recargos)|0.00|Cálculo
+
+HOJA ACTIVO — Manufactura, Comercio, Agropecuaria, Hoteles y Afines
+Activo 1.0|Total activos (Anexo A-1)|1838401.50|Libros, al cierre
+Activo 7.0|Total activos exentos|0.00|Lo indicas
+Activo 34.0|Activos imponibles|1838401.50|Cálculo (sin las casillas 8.0 y 35.0–37.0)
+Activo 39.0|Impuesto a los activos (1 % de la casilla 38, aquí igual a la 34)|18384.02|Cálculo
+Activo 40.0|Crédito por ISR liquidado (casilla 12 del IR-2)|45727.20|Cálculo
+Activo 41.0|Diferencia a pagar|0.00|Cálculo
+
+RESUMEN DE LOS ANEXOS A Y B (por grupo de los estados financieros)
+Grupo|Monto
+A — Activos corrientes|1838401.50
+A — Activos no corrientes (neto de depreciación)|0.00
+A — Pasivos corrientes|103041.50
+A — Pasivos no corrientes|0.00
+A — Capital|1566000.00
+A — Resultados acumulados|0.00
+B — Ingresos operacionales|581050.00
+B — Otros ingresos|0.00
+B — Costo de ventas|332340.00
+B — Gastos operacionales|70000.00
+B — Otros gastos|9350.00
+
+AVISOS
+- Tasa del ejercicio 2026: 27 %; 30 % si los ingresos del ejercicio alcanzan RD$1,000 millones en los períodos 2026 a 2028 (CT art. 297 párrafo II, Ley 30-26).
+- Las pérdidas se compensan en los cinco años siguientes, a razón de 20 % por año y con los topes de renta del cuarto y quinto año (CT art. 287 literal k): el monto que indicas ya debe respetarlos.
+- La depreciación acelerada al doble de la maquinaria nueva de los capítulos 84 y 85 (CT art. 287 literal e numeral IX, Ley 30-26 art. 24) se declara como ajuste en el Anexo G, y solo para los bienes de la lista que publique la DGII por norma general.
+- Recargos: desde la Ley 30-26 son 3 % por mes o fracción, con tope de 100 %, más el interés indemnizatorio mensual que la DGII fija cada año (1.10 % en 2026; CT art. 27); el texto de la casilla 25 de la plantilla 2026 todavía dice 10 % y 4 %, que solo rige para deudas anteriores a junio de 2026. Usa la calculadora de la DGII o la Oficina Virtual.
+- El saldo a favor por exceso de anticipos puede compensarse con el Impuesto a los Activos (CT art. 314 párrafo V, Ley 30-26).

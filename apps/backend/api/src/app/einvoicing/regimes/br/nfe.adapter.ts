@@ -63,11 +63,11 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     if (!settings?.stateCode || !settings.municipalityCode) {
       throw new RegimeNotConfigured(
         this.regime,
-        'os códigos IBGE do estado e do município do emitente',
+        'einvoicing.missing.br.ibge_codes',
       );
     }
     if (!settings.numericCode) {
-      throw new RegimeNotConfigured(this.regime, 'o código numérico de oito dígitos');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.numeric_code');
     }
 
     const range = await this.seriesOf(context);
@@ -114,7 +114,7 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
   seal(document: SealedFiscalDocument, certificate: LoadedCertificate): SealedFiscalDocument {
     const infId = /<infNFe[^>]*\sId="([^"]+)"/.exec(document.payload)?.[1];
     if (!infId) {
-      throw new RegimeNotConfigured(this.regime, 'o atributo Id de infNFe');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.br.infnfe_id');
     }
 
     return {
@@ -155,6 +155,6 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
   }
 
   loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate> {
-    return this.certificateFor(context, this.regime, 'seu certificado A1 ou A3');
+    return this.certificateFor(context, this.regime, 'einvoicing.missing.br.certificate');
   }
 }

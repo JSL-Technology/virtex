@@ -358,6 +358,7 @@ export class InventoryAdjustmentsService {
     // Read every balance under the ledger's locks first, so the decision about moved balances is
     // made on all of them at once and nothing has moved yet if the posting is refused.
     const balances = new Map<string, { product: Product; balance: number }>();
+    await this.ledger.hold(manager, organizationId, lines.map((line) => line.productId));
     for (const line of lines) {
       balances.set(line.id, await this.ledger.lockedBalance(manager, organizationId, line.productId, adjustment.warehouseId));
     }

@@ -24,7 +24,7 @@ import { FiscalCredentialsRefusedError } from '../fiscal-regime.types';
  */
 export class DgiiCredentialsRefusedError extends FiscalCredentialsRefusedError {
   constructor(messages: readonly string[]) {
-    super('einvoicing.do.authority_refused_credentials', messages);
+    super('einvoicing.do.authority_refused_credentials', messages, 'DO');
   }
 }
 
@@ -35,6 +35,19 @@ export function dgiiMessages(body: unknown): string[] {
   const out: string[] = [];
   collect(body, out, new Set());
   return [...new Set(out.map(clean).filter((text) => text.length > 0))];
+}
+
+/**
+ * The code the DGII sent beside each of its messages, by the message's text as `dgiiMessages` reads
+ * it: `mensajes: [{ valor, codigo }]` in the answers of reception and of the result of a trackId
+ * (*Descripción Técnica Servicios DGII*, pág. 16 and 24). The DGII publishes no catalogue of those
+ * codes — its examples show `"codigo": "string"` and `0` — so they are kept as evidence, as they
+ * came, and never read for a meaning.
+ */
+export function dgiiMessageCodes(body: unknown): Record<string, string> {
+  const codes: Record<string, string> = {};
+  collectCodes(body, codes, new Set());
+  return codes;
 }
 
 /**
@@ -122,6 +135,40 @@ function collect(value: unknown, out: string[], seen: Set<unknown>): void {
   if (out.length === 0) {
     const estado = field('estado');
     if (typeof estado === 'string' && /no\s+encontrad|error|inv[aá]lid|no\s+v[aá]lid/i.test(estado)) out.push(estado);
+  }
+}
+
+function collectCodes(value: unknown, codes: Record<string, string>, seen: Set<unknown>): void {
+  if (value === null || value === undefined || typeof value !== 'object' || Buffer.isBuffer(value) || seen.has(value)) {
+    // JSON served as text/plain carries its codes too.
+    const text = typeof value === 'string' ? value.trim() : Buffer.isBuffer(value) ? value.toString('utf8').trim() : null;
+    if (text && /^[[{]/.test(text)) {
+      try {
+        collectCodes(JSON.parse(text) as unknown, codes, seen);
+      } catch {
+        // Not JSON: a message carries no code.
+      }
+    }
+    return;
+  }
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (const entry of value) collectCodes(entry, codes, seen);
+    return;
+  }
+  const record = value as Record<string, unknown>;
+  const key = Object.keys(record).find((candidate) => candidate.toLowerCase() === 'mensajes');
+  const mensajes = key === undefined ? undefined : record[key];
+  if (!Array.isArray(mensajes)) return;
+  for (const entry of mensajes) {
+    if (!entry || typeof entry !== 'object') continue;
+    const item = entry as Record<string, unknown>;
+    const text = item['valor'] ?? item['Valor'] ?? item['mensaje'] ?? item['Mensaje'] ?? item['message'];
+    const code = item['codigo'] ?? item['Codigo'] ?? item['code'];
+    if (typeof text !== 'string' || (typeof code !== 'string' && typeof code !== 'number')) continue;
+    const said = clean(text);
+    const written = String(code).trim();
+    if (said && written && !(said in codes)) codes[said] = written;
   }
 }
 

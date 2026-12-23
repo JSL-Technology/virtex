@@ -3,15 +3,17 @@ import {
   Component,
   ChangeDetectionStrategy,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, Banknote, ChevronLeft, Edit, FileMinus, Send, Trash2 } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
-import { EMPTY, forkJoin, of } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { combineLatest, EMPTY, forkJoin, of, Subject } from 'rxjs';
+import { catchError, startWith, switchMap } from 'rxjs/operators';
 
 import {
   AccountsPayableService,
@@ -24,12 +26,18 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { DocumentShellComponent, DocumentTone } from '../../../shared/components/gestures';
+import { VxOptionCodePipe } from '../../../shared/components/fiscal-fields';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { refreshWhenStale } from '../../../core/data/data-version.service';
 import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-badge.component';
 import { CapitalizationSource, FixedAssetsService } from '../../accounting/data/fixed-assets.service';
 import { VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
+import { SelfIssuedDocumentComponent } from './self-issued-document.component';
+import { roundTyped } from '@virtex/shared/money';
+
+/** The number typed is of a document the company issues, electronic or on paper: only the person knows where it came from. */
+const OWN_DOCUMENT_REFUSALS: ReadonlySet<string> = new Set(['accounts_payable.self_issued_document_typed', 'accounts_payable.self_issued_document_on_paper']);
 
 /**
  * A supplier bill, in full.
@@ -48,7 +56,7 @@ import { VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 @Component({
   selector: 'app-vendor-bill-detail-page',
   standalone: true,
-  imports: [AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
+  imports: [SelfIssuedDocumentComponent, AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective, VxOptionCodePipe],
   templateUrl: './detail.page.html',
   styleUrls: ['./detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -116,8 +124,11 @@ export class VendorBillDetailPage implements OnInit {
    */
   readonly canRecordSupplierDocument = computed(() => {
     const bill = this.bill();
-    return !!bill && !bill.supplierFiscalNumber && !['DRAFT', 'VOID', 'REJECTED'].includes(bill.status);
+    // One the company issues itself is numbered when it is posted: there is no supplier's to wait for.
+    return !!bill && !bill.selfIssuedDocumentType && !bill.supplierFiscalNumber && !['DRAFT', 'VOID', 'REJECTED'].includes(bill.status);
   });
+  /** The bill's tax was said line by line, not as one figure. */
+  readonly hasLineRates = computed(() => (this.bill()?.lines ?? []).some((line) => line.taxRate !== null && line.taxRate !== undefined));
 
   /**
    * What the market's authority asks about this purchase, answer by answer: the label it declares
@@ -138,6 +149,7 @@ export class VendorBillDetailPage implements OnInit {
         label: field.label,
         required: field.required,
         code,
+        hideCodes: field.hideCodes,
         optionLabelKey: option?.labelKey ?? null,
         optionLabel: option?.label ?? code,
       };
@@ -170,6 +182,7 @@ export class VendorBillDetailPage implements OnInit {
     if (!bill) return false;
     return (
       bill.taxAmount > 0 ||
+      !!bill.withholdingOverrideReason ||
       bill.taxWithheld > 0 ||
       bill.incomeTaxWithheld > 0 ||
       bill.taxToCost > 0 ||
@@ -181,8 +194,12 @@ export class VendorBillDetailPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
+    this.follow();
   }
+
+  /** Asks for the bill on screen again. */
+  private readonly again = new Subject<void>();
+  private readonly destroyed = inject(DestroyRef);
 
   /** Read-only: a payment or a debit note from another tab updates the bill on return (QA M-06). */
   private readonly refresh = refreshWhenStale(() => this.load());
@@ -212,10 +229,23 @@ export class VendorBillDetailPage implements OnInit {
     };
   }
 
+  reload(): void {
+    this.load();
+  }
+
   private load(): void {
-    this.route.paramMap
+    this.again.next();
+  }
+
+  /**
+   * The bill the address names, and again whenever one is asked for. The address is followed once:
+   * following it on each reload left a watcher more after every action, all reading the next bill.
+   * A bill that cannot be read says so and leaves the page able to read another.
+   */
+  private follow(): void {
+    combineLatest([this.route.paramMap, this.again.pipe(startWith(undefined))])
       .pipe(
-        switchMap((params) => {
+        switchMap(([params]) => {
           const id = params.get('id');
           if (!id) {
             this.handleError('accounts_payable.detail.bill_not_found');
@@ -232,12 +262,14 @@ export class VendorBillDetailPage implements OnInit {
             debitNotes: this.accountsPayable
               .debitNotes({ vendorBillId: id, limit: 200 })
               .pipe(catchError(() => of({ items: [] as VendorDebitNoteRow[] }))),
-          });
+          }).pipe(
+            catchError(() => {
+              this.handleError('accounts_payable.detail.supplier_bill_could_not_loaded');
+              return EMPTY;
+            }),
+          );
         }),
-        catchError(() => {
-          this.handleError('accounts_payable.detail.supplier_bill_could_not_loaded');
-          return EMPTY;
-        }),
+        takeUntilDestroyed(this.destroyed),
       )
       .subscribe(({ bill, payments, debitNotes }) => {
         this.debitNotes.set(debitNotes.items);
@@ -268,9 +300,8 @@ export class VendorBillDetailPage implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.notifications.showError(
-          serverMessage(error) ?? 'accounts_payable.detail.bill_could_not_submitted_approval',
-        );
+        // With its parameters: «falta la cédula de {{supplier}}» names the supplier.
+        this.notifications.showHttpError(error, 'accounts_payable.detail.bill_could_not_submitted_approval');
         this.isLoading.set(false);
       },
     });
@@ -294,7 +325,7 @@ export class VendorBillDetailPage implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.notifications.showError(serverMessage(error) ?? 'accounts_payable.detail.hold_not_released');
+        this.notifications.showHttpError(error, 'accounts_payable.detail.hold_not_released');
         this.isLoading.set(false);
       },
     });
@@ -315,15 +346,35 @@ export class VendorBillDetailPage implements OnInit {
       tooShort: 'accounts_payable.detail.record_document_too_short',
     });
     if (!document) return;
-    this.accountsPayable.recordSupplierFiscalNumber(id, document.trim()).subscribe({
+    this.sendSupplierDocument(id, document.trim(), false);
+  }
+
+  private sendSupplierDocument(id: string, document: string, issuedElsewhere: boolean): void {
+    this.accountsPayable.recordSupplierFiscalNumber(id, document, issuedElsewhere).subscribe({
       next: () => {
         this.notifications.showSuccess('accounts_payable.detail.document_recorded');
         this.load();
       },
       error: (error: unknown) => {
-        this.notifications.showError(serverMessage(error) ?? 'accounts_payable.detail.document_not_recorded');
+        // The number is of a document the company issues, not the supplier: ask where it came from.
+        if (!issuedElsewhere && OWN_DOCUMENT_REFUSALS.has(serverKey(error))) {
+          void this.confirmIssuedElsewhere(id, document);
+          return;
+        }
+        this.notifications.showHttpError(error, 'accounts_payable.detail.document_not_recorded');
       },
     });
+  }
+
+  private async confirmIssuedElsewhere(id: string, document: string): Promise<void> {
+    const confirmed = await this.dialog.confirm({
+      title: 'accounts_payable.detail.issued_elsewhere_title',
+      message: 'accounts_payable.detail.issued_elsewhere_message',
+      messageParams: { document },
+      confirmText: 'accounts_payable.detail.issued_elsewhere_confirm',
+      variant: 'warning',
+    });
+    if (confirmed) this.sendSupplierDocument(id, document, true);
   }
 
   /**
@@ -342,7 +393,7 @@ export class VendorBillDetailPage implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.notifications.showError(serverMessage(error) ?? 'accounts_payable.detail.fiscal_attributes_not_recorded');
+        this.notifications.showHttpError(error, 'accounts_payable.detail.fiscal_attributes_not_recorded');
       },
     });
   }
@@ -368,9 +419,7 @@ export class VendorBillDetailPage implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.notifications.showError(
-          serverMessage(error) ?? 'accounts_payable.detail.bill_could_not_annulled',
-        );
+        this.notifications.showHttpError(error, 'accounts_payable.detail.bill_could_not_annulled');
         this.isLoading.set(false);
       },
     });
@@ -408,7 +457,11 @@ export class VendorBillDetailPage implements OnInit {
 
   /** Nombre del documento, ya compuesto: el armazón lo pone junto al estado. */
   documentTitle(bill: VendorBill): string {
-    const document = bill.supplierFiscalNumber || this.translate.instant('accounts_payable.list.no_fiscal_number');
+    const document =
+      bill.supplierFiscalNumber ||
+      (bill.selfIssuedDocumentType
+        ? this.translate.instant('accounts_payable.list.self_issued_unnumbered', { type: bill.selfIssuedDocumentType })
+        : this.translate.instant('accounts_payable.list.no_fiscal_number'));
     return `${this.translate.instant('accounts_payable.detail.supplier_bill')} ${document}`;
   }
 
@@ -427,13 +480,9 @@ export class VendorBillDetailPage implements OnInit {
 }
 
 function round2(value: number): number {
-  return Math.round((Number(value) || 0) * 100) / 100;
+  return roundTyped(value);
 }
 
-function serverMessage(error: unknown): string | null {
-  const body = (error as { error?: { messageKey?: string; message?: string | string[] } })?.error;
-  if (!body) return null;
-  if (body.messageKey) return body.messageKey;
-  if (Array.isArray(body.message)) return body.message.join(' · ');
-  return body.message ?? null;
+function serverKey(error: unknown): string {
+  return String((error as { error?: { messageKey?: unknown } })?.error?.messageKey ?? '');
 }

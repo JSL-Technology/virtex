@@ -1,0 +1,125 @@
+República Dominicana
+MINISTERIO DE HACIENDA
+DIRECCIÓN GENERAL DE IMPUESTOS INTERNOS
+RNC: 401-50625-4
+“Año de la Consolidación de la Seguridad Alimentaria”
+NORMA GENERAL NÚM. 01-2020
+CONSIDERANDO: Que el artículo 138 de la Constitución de la República Dominicana establece
+que la Administración Pública está sujeta en su actuación a los principios de eficacia, jerarquía,
+objetividad, igualdad, transparencia, economía, publicidad y coordinación, con sometimiento pleno
+al ordenamiento jurídico del Estado.
+CONSIDERANDO: Que el artículo 243 de la referida Constitución expresa que el régimen tributario
+se fundamenta en los principios de legalidad, justicia, igualdad y equidad, a fin de que cada ciudadano
+y ciudadana pueda cumplir con el mantenimiento de las cargas públicas.
+CONSIDERANDO: Que en virtud de los artículos 34 y 35 de la Ley núm. 11-92 del 16 de mayo de
+1992, que instituye el Código Tributario Dominicano, la Dirección General de Impuestos Internos
+(en lo adelante “DGII”) se encuentra facultada para dictar las normas generales que sean necesarias
+para la administración y aplicación de los tributos, para interpretar administrativamente el Código y
+las respectivas normas tributarias, así como para disponer cualquier medida conveniente para cumplir
+con su función recaudadora y facilitar el cumplimiento de las obligaciones tributarias de los
+contribuyentes.
+CONSIDERANDO: Que el artículo 50 del Código Tributario sobre Deberes Formales de los
+Contribuyentes, Responsables y Terceros, establece que los contribuyentes deben llevar los registros
+y los libros obligatorios de contabilidad y los adicionales o especiales que se les requiera, así como
+presentar las declaraciones que correspondan para la determinación de los tributos, conjuntamente
+con los documentos e informes que exijan las normas respectivas y en la forma y condiciones que
+ellas indiquen. Además, les corresponde presentar las declaraciones, informes, documentos,
+formularios, comprobantes de legítima procedencia de mercancías, entre otros, relacionados con
+hechos generadores de obligaciones, y en general, dar las aclaraciones que les fueren solicitadas.
+CONSIDERANDO: Que los contribuyentes emisores y receptores electrónicos deben conservar en
+formato electrónico sus libros de contabilidad, libros y registros especiales, recibos o comprobantes
+de pago, así como cualquier otro documento relacionado a sus operaciones y actividades, por un
+período de diez (10) años, en virtud de lo establecido en el literal h) del citado artículo 50 del Código
+Tributario, siempre que dichos comprobantes de pago cumplan con los requisitos de ley, es decir, las
+características establecidas en los Artículos 7 y 8 del Decreto núm. 254-06 que promulga el
+Reglamento para la Regulación de la Impresión, Emisión y Entrega de Comprobantes Fiscales, de
+fecha 19 de junio de 2006.
+CONSIDERANDO: Que la Ley núm. 126-02 sobre Comercio Electrónico, Documentos y Firmas
+Digitales, de fecha 14 de agosto de 2002, reconoce las transacciones de intercambio de bienes, de
+información y de servicios entre personas naturales y/o jurídicas, a través del comercio electrónico y
+el uso documentos digitales, reconociendo sus efectos jurídicos, según disponen los literales a) y b)
+1
+
+de su artículo 2, así como su artículo 4, al establecer que “no se negarán efectos jurídicos, validez o
+fuerza obligatoria a todo tipo de información por la sola razón de que esté en forma de documento
+digital o mensaje de datos”.
+CONSIDERANDO: Que con la entrada en vigencia del Decreto núm. 254-06 que promulga el
+Reglamento para la Regulación de la Impresión, Emisión y Entrega de Comprobantes Fiscales, de
+fecha 19 de junio de 2006, se crea el marco jurídico a ser utilizado por la DGII como mecanismo de
+control en la lucha contra la evasión fiscal, a través de los documentos que acreditan la transferencia
+de bienes, la entrega en uso, o la prestación de servicios.
+CONSIDERANDO: Que, posteriormente, con la emisión de la Norma General 06-2018 sobre
+Comprobantes Fiscales, de fecha 01 de febrero de 2018, la DGII emprende un proceso de
+transformación de los comprobantes fiscales, con la puesta en marcha de mejoras en los mecanismos
+de su asignación, control y uso.
+CONSIDERANDO: La experiencia internacional de la facturación electrónica en los últimos años,
+que permite tener como referencia a países de América Latina como Argentina, Brasil, Chile,
+Ecuador, México, Perú y Uruguay, que en su implementación han logrado mejorar el control
+tributario de sus Administraciones Tributarias, así como la transparencia de las transacciones
+comerciales de los contribuyentes.
+CONSIDERANDO: Que al amparo de lo anterior, la DGII se encuentra implementando un sistema
+informático que permitirá la interconexión con el sistema informático de los contribuyentes para la
+emisión de facturas y comprobantes electrónicos, los cuales servirán como soporte para el respaldo
+de ingresos, de costos y de gastos para fines de crédito fiscal, con la finalidad de incentivar y facilitar
+el cumplimiento tributario de los contribuyentes a través del uso de las nuevas herramientas
+tecnológicas disponibles, así como fomentar la transparencia en las operaciones de los contribuyentes
+y eficientizar la gestión de la Administración Tributaria.
+CONSIDERANDO: Que la Norma General núm. 05-19 sobre Tipos de Comprobantes Fiscales
+Especiales, de fecha 08 de abril de 2019, crea el Comprobante Fiscal Electrónico (e-CF), definiéndolo
+como el documento electrónico firmado digitalmente que acredita la transferencia de bienes, entrega
+en uso o la prestación de servicios, debiendo cumplir siempre con los requisitos establecidos en el
+Decreto núm. 254-06.
+CONSIDERANDO: Que, en adición a la facilitación al contribuyente, resulta necesario que se pueda
+garantizar y posibilitar a la Administración Tributaria para requerir informaciones de calidad y fiables
+que le permita verificar la correcta aplicación de los impuestos al momento de la facturación, así
+como contar con nuevos mecanismos para recolección y procesamiento de dicha información, pues
+lo anterior constituye la base para una administración moderna y eficiente.
+CONSIDERANDO: Que la facturación electrónica constituye un gran apoyo a la lucha contra la
+evasión, a la transparencia tributaria, a la digitalización de las Administraciones Tributarias y trae
+consigo ventajas importantes para los contribuyentes en la disminución del costo de cumplimiento,
+al existir la posibilidad de mejorar su eficiencia por medio de la reducción de costos operativos y la
+automatización de sus transacciones. En ese sentido, a los fines de implementar la emisión de
+comprobantes fiscales electrónicos se hace necesario incorporar un mecanismo que permita asegurar
+la autenticidad del emisor y la integridad de los documentos, lo cual queda garantizado con el uso de
+certificados digitales y la incorporación de la firma digital en los documentos electrónicos de
+facturación.
+VISTA: La Constitución de la República Dominicana, proclamada en fecha 13 de junio de 2015.
+2
+
+VISTA: La Ley núm. 11-92 que instituye el Código Tributario de la República Dominicana,
+promulgado el 16 de mayo del 1992 y sus modificaciones, así como sus Reglamentos de Aplicación.
+VISTA: La Ley núm. 126-02 sobre el Comercio Electrónico, Documentos y Firmas digitales, de
+fecha 14 de agosto de 2002.
+VISTA: La Ley núm. 200-04 General de Libre Acceso a la Información Pública, de fecha 13 de abril
+de 2004.
+VISTA: La Ley núm. 227-06 que otorga personalidad jurídica y autonomía funcional, presupuestaria,
+administrativa, técnica y patrimonio propio a la DGII, de fecha 19 de junio de 2006.
+VISTA: La Ley núm. 53-07 sobre Crímenes y Delitos de Alta Tecnología, de fecha 23 de abril de
+2007.
+VISTA: La Ley núm. 107-13 sobre los derechos de las personas en sus relaciones con la
+administración y de procedimiento administrativo, de fecha 06 de agosto de 2013.
+VISTA: La Ley núm. 172-13 que tiene por objeto la protección integral de los datos personales
+asentados en archivos, registros públicos, bancos de datos u otros medios técnicos de tratamiento de
+datos destinados a dar informes, sean estos públicos o privados, de fecha 13 de diciembre de 2013.
+VISTO: El Decreto núm. 335-03 que aprueba el Reglamento de Aplicación de la Ley núm. 126-02,
+de fecha 8 de abril de 2003.
+VISTO: El Decreto núm. 130-05 que aprueba el Reglamento de la Ley General de Libre Acceso a la
+Información Pública, de fecha 25 de febrero de 2005.
+VISTO: El Decreto núm. 254-06 que promulga el Reglamento para la Regulación de la Impresión,
+Emisión y Entrega de Comprobantes Fiscales, de fecha 19 de junio de 2006.
+VISTA: La Norma General núm. 05-2014 que sustituye la Norma General núm. 03-2011 sobre uso
+de medios telemáticos de la DGII, de fecha 14 de julio 2014.
+VISTA: La Norma General núm. 06-2018 sobre Comprobantes Fiscales, de fecha 01 de febrero de
+2018.
+VISTA: La Norma General núm. 07-2018 sobre Remisión de Informaciones, de fecha 09 de marzo
+de 2018.
+VISTA: La Norma General núm. 10-2018 que modifica la Norma General núm. 07-2018 sobre
+Remisión de Informaciones, de fecha 05 de julio de 2018.
+VISTA: La Norma General núm. 05-2019 sobre Tipos de Comprobantes Fiscales Especiales, de
+fecha 08 de abril de 2019.
+LA DIRECCIÓN GENERAL DE IMPUESTOS INTERNOS
+En ejercicio de las atribuciones que le confieren los artículos 32, 34 y 35 del Código Tributario, dicta
+la siguiente:
+3
+
+

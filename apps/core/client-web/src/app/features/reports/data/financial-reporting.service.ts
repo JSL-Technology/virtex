@@ -20,8 +20,14 @@ export interface ReportAccountLine {
   name: LocalizedName;
   type: string;
   category: string;
-  /** In the account's natural sense: revenue and liabilities read positive. */
+  /** In the account's natural sense, in every block: an expense is the amount spent, never subtracted. */
   amount: number;
+}
+
+/** The accounts of one block of the income statement and what they add up to. */
+export interface StatementBlock {
+  accounts: ReportAccountLine[];
+  total: number;
 }
 
 export interface ReportSection {
@@ -54,11 +60,14 @@ export interface IncomeStatementReport {
   period: { startDate: string; endDate: string };
   ledger: LedgerRef;
   revenue: { sections: ReportSection[]; total: number };
-  costOfSales: { accounts: ReportAccountLine[]; total: number };
+  costOfSales: StatementBlock;
   grossProfit: number;
-  operatingExpenses: { accounts: ReportAccountLine[]; total: number };
+  operatingExpenses: StatementBlock;
   operatingIncome: number;
-  nonOperating: { accounts: ReportAccountLine[]; total: number };
+  /** `total` is the income less the expenses. */
+  nonOperating: { income: StatementBlock; expenses: StatementBlock; total: number };
+  incomeBeforeTax: number;
+  incomeTax: StatementBlock;
   netIncome: number;
 }
 

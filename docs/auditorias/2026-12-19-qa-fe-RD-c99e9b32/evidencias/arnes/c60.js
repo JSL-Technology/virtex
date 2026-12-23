@@ -1,0 +1,17 @@
+await apOpen(/Pedro Mart/, 'Pedro');
+await p.locator('#supplierFiscalNumber').fill('B0100000045');
+await p.locator('#supplierInvoiceNumber').fill('PM-0045');
+await p.locator('#paymentMethodCode').selectOption('02');
+await apLine(0, 'Honorarios por asesoría legal', 1, 50000, 'SERVICES');
+await apAcct(0, 'Honorarios');
+await p.getByRole('button', { name: 'Mostrar' }).click(); await p.waitForTimeout(500);
+await apSel('fiscal-purchaseCategory', '02');
+await apSel('fiscal-isrRetentionType', '02');
+await apNum('taxAmount', 9000);
+await apNum('taxWithheld', 9000);
+await apNum('incomeTaxWithheld', 7500);
+await p.waitForTimeout(800);
+await apVals();
+await shot(p, '61c-ap-p2-retenciones-manuales');
+await apSave('61d-ap-p2-guardada');
+const t = await p.locator('#main-content').innerText(); const k = t.indexOf('Información general'); console.log(t.slice(k, k + 1500));

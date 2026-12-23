@@ -10,7 +10,8 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { FiscalSubmissionStatus } from './fiscal-submission.entity';
+import { FiscalSubmissionStatus, StoredFiscalNotice } from './fiscal-submission.entity';
+import { ReceivedFiscalDocument } from './received-fiscal-document.entity';
 
 /**
  * Something a taxpayer tells its authority ABOUT documents, rather than a document itself.
@@ -35,9 +36,12 @@ export enum FiscalDocumentEventKind {
   /**
    * The verdict of whoever RECEIVED a document on the document their counterparty issued.
    *
-   * In the Dominican Republic, Norma 01-2020 requires the receiver of an e-CF 31, 33, 34, 41, 44,
-   * 45 or 47 to answer within three business days; silence is treated as acceptance, but a dispute
-   * that is never registered cannot later be argued.
+   * In the Dominican Republic it is optional and has no term: the receiver must acknowledge the
+   * e-CF, and states its conformity either with this message or by reporting the purchase in its
+   * 606 (Norma General 01-2020, art. 8, párrafo I). It goes to the issuer, with a copy to the DGII
+   * (*Formato Aprobación Comercial* v1.0, §1), which takes it only for an e-CF it has accepted
+   * (*Informe Técnico e-CF*, §8). An e-CF rejected here is annulled by its issuer with a credit
+   * note (same document, §10).
    */
   COUNTERPARTY_VERDICT = 'COUNTERPARTY_VERDICT',
   /**
@@ -58,6 +62,13 @@ export enum CounterpartyVerdict {
   REJECTED = 'REJECTED',
 }
 
+/** The states of a declaration the authority has taken: transmitted and not refused. */
+export const TAKEN_BY_THE_AUTHORITY: readonly FiscalSubmissionStatus[] = [
+  FiscalSubmissionStatus.SENT,
+  FiscalSubmissionStatus.ACCEPTED,
+  FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
+];
+
 @Entity({ name: 'fiscal_document_events' })
 @Index('IDX_fiscal_document_events_org_kind', ['organizationId', 'kind'])
 // A tenant answers a given counterparty document once. Partial, because a void carries no document
@@ -66,6 +77,12 @@ export enum CounterpartyVerdict {
   unique: true,
   where: `"kind" = 'COUNTERPARTY_VERDICT'`,
 })
+// What the authority has yet to take after an outage — the voids whose numbers are closed here and
+// the answers to a received document: what the reconciler sends again (R-18, QA-16).
+@Index('IDX_fiscal_document_events_undeclared', ['organizationId'], {
+  where: `"status" IN ('PENDING', 'CONTINGENCY') AND ("stretch_closed_at" IS NOT NULL OR "received_document_id" IS NOT NULL)`,
+})
+@Index('IDX_fiscal_document_events_received_document', ['receivedDocumentId'], { where: `"received_document_id" IS NOT NULL` })
 export class FiscalDocumentEvent {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -88,7 +105,33 @@ export class FiscalDocumentEvent {
   @Column({ type: 'enum', enum: FiscalDocumentEventKind })
   kind: FiscalDocumentEventKind;
 
+  /** Who gave the verdict or closed the numbers; null where it was never recorded. */
+  @Column({
+    name: 'declared_by',
+    type: 'uuid',
+    nullable: true,
+    comment: 'Who gave the verdict or closed the numbers; null where it was never recorded.',
+  })
+  declaredBy?: string | null;
+
   // ── A counterparty's verdict ───────────────────────────────────────────────
+
+  /**
+   * The received document the verdict answers: where its issuer, number, date and total are read
+   * from. Null for a void, and for a verdict from before it was given on a received document.
+   */
+  @Column({
+    name: 'received_document_id',
+    type: 'uuid',
+    nullable: true,
+    comment:
+      'The received document a verdict answers; null for a void, and for a verdict from before it was given on a received document.',
+  })
+  receivedDocumentId?: string | null;
+
+  @ManyToOne(() => ReceivedFiscalDocument, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'received_document_id', foreignKeyConstraintName: 'FK_fiscal_document_events_received_document' })
+  receivedDocument?: ReceivedFiscalDocument | null;
 
   /** The identifier of the party that issued the document being answered, digits only. */
   @Column({ name: 'counterparty_tax_id', type: 'varchar', length: 32, nullable: true })
@@ -131,6 +174,20 @@ export class FiscalDocumentEvent {
   @Column({ name: 'sequence_to', type: 'bigint', nullable: true })
   sequenceTo?: string | null;
 
+  /**
+   * When the stretch was closed here, in the short transaction that recorded this declaration and
+   * before the authority was told (R-18). From then on its numbers are never drawn, whatever the
+   * authority answers or however long it takes to: the declaration is retried until it is taken.
+   * Null for a verdict, and for a void from before the closure came first.
+   */
+  @Column({
+    name: 'stretch_closed_at',
+    type: 'timestamptz',
+    nullable: true,
+    comment: 'When the stretch was closed here, before the authority was told; null for a verdict and for a void from before closing came first.',
+  })
+  stretchClosedAt?: Date | null;
+
   // ── Transmission ───────────────────────────────────────────────────────────
 
   /** The sealed declaration as sent: the evidence of what was declared. */
@@ -152,13 +209,42 @@ export class FiscalDocumentEvent {
   @Column({ name: 'response', type: 'jsonb', nullable: true })
   response?: unknown;
 
-  /** Every message the authority sent, verbatim. */
+  /** Every message the authority sent, verbatim; never this application's own (QA-25). */
   @Column({ name: 'messages', type: 'jsonb', nullable: true })
   messages?: string[] | null;
 
+  /**
+   * This application's notice on the declaration — the authority could not be reached, a step of
+   * its own failed — one per cause, counted when repeated, cleared by an answer (QA-25).
+   */
+  @Column({
+    name: 'notice',
+    type: 'jsonb',
+    nullable: true,
+    comment: "This application's notice on the declaration, one per cause (key, params, since, at, occurrences); never the authority's words.",
+  })
+  notice?: StoredFiscalNotice | null;
+
+  /** Transmissions opened: a step that failed before one was opened is not an attempt. */
   @Column({ name: 'attempts', type: 'int', default: 0 })
   attempts: number;
 
+  /**
+   * Until when a transmission of this declaration is in progress (R-18): no second one starts
+   * before it lapses, whoever asks — the person again, or the reconciler. Null when none is.
+   */
+  @Column({
+    name: 'in_flight_until',
+    type: 'timestamptz',
+    nullable: true,
+    comment: 'Until when a transmission of this declaration is in progress; no second one starts before it lapses.',
+  })
+  inFlightUntil?: Date | null;
+
+  /**
+   * When it last left for the authority; null while no transmission can have reached it. With no
+   * answer recorded, the authority may hold it: a verdict is not changed then.
+   */
   @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
   sentAt?: Date | null;
 

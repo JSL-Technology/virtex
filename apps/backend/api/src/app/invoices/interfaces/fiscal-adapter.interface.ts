@@ -68,8 +68,13 @@ export interface FiscalAssignmentContext {
    * (`InvoicesService.issuableTypes`). Absent: the market's default.
    */
   emissionKind?: EmissionKind | null;
+  /**
+   * The pre-printed type first, and the electronic one only where the company holds no pre-printed
+   * range in force: a declared contingency covers it, so it cannot issue electronically. Ignored
+   * when a type is requested.
+   */
+  preferTraditional?: boolean;
 }
-
 
 /**
  * Assigns a document its fiscal identity for one market — implemented once, by `MarketFiscalAdapter`,
@@ -139,7 +144,28 @@ export interface FiscalAdapter {
      */
     buyerTaxId?: string | null;
   }): Promise<FiscalNumberAssignment | null>;
+
+  /**
+   * The market's receipt type for who buys and how it is issued (DO: E32, E31, B02, B01); null where
+   * it has none.
+   */
+  tillReceiptType(role: TillReceiptRole, kind: EmissionKind): string | null;
+
+  /**
+   * Numbers of one of those types for a till to keep for when it cannot reach the server, drawn now:
+   * up to `count`, fewer when the company has fewer.
+   */
+  reserveTillReceiptNumbers(context: {
+    organizationId: string;
+    documentType: string;
+    count: number;
+    today: string;
+    manager: EntityManager;
+  }): Promise<FiscalNumberAssignment[]>;
 }
+
+/** Who a till's receipt is for: any consumer, or a buyer who claims the tax credit. */
+export type TillReceiptRole = 'CONSUMER' | 'TAXPAYER';
 
 export interface LiveTypesContext {
   organizationId: string;

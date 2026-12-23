@@ -1,4 +1,5 @@
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
+import { declaresDocumentType } from './xml-scan';
 
 /**
  * The DGII signs and verifies with whitespace NOT preserved.
@@ -15,9 +16,12 @@ import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
  * that sit between elements (an element with element children). A leaf's own text is never
  * touched, whitespace included, so no value can change.
  *
- * @throws Error when the input is not well-formed XML.
+ * A document that declares a type or an entity is not parsed at all (R-23, `declaresDocumentType`).
+ *
+ * @throws Error when the input is not well-formed XML, or declares a document type.
  */
 export function compactXml(xml: string): string {
+  if (declaresDocumentType(xml)) throw new Error('XML declares a document type or an entity: not parsed');
   let failure: string | null = null;
   const doc = new DOMParser({
     errorHandler: {

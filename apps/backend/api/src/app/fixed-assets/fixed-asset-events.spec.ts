@@ -165,7 +165,7 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
   const linesOf = async (entryId: string) =>
     (
       await dataSource.query<Array<{ account_id: string; debit: string; credit: string }>>(
-        `SELECT "account_id", "debit"::text, "credit"::text FROM "journal_entry_lines" WHERE "journal_entry_id" = $1 ORDER BY "debit" DESC, "credit" DESC`,
+        `SELECT l."account_id", l."debit"::text, l."credit"::text FROM "journal_entry_lines" l JOIN "accounts" a ON a."id" = l."account_id" WHERE l."journal_entry_id" = $1 ORDER BY l."debit" DESC, l."credit" DESC, a."code"`,
         [entryId],
       )
     ).map((line) => [line.account_id, Number(line.debit), Number(line.credit)]);

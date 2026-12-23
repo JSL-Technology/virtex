@@ -603,7 +603,9 @@ describeWithDb('the six regime adapters', () => {
       for (const adapter of adapters) {
         const result = await adapter.transmit(document, contextFor());
         expect(result.status).toBe('NOT_CONFIGURED');
-        expect(result.messages.join(' ')).toContain('no está configurada para la empresa');
+        // Said by this application, as a key in the reader's language — never as the authority's words (QA-25).
+        expect(result.messages).toEqual([]);
+        expect(result.notice).toMatchObject({ messageKey: 'einvoicing.transport.transmission_not_configured' });
       }
     });
 

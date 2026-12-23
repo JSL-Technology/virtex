@@ -12,9 +12,10 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { PurchaseOrder, PurchasingService } from '../data/purchasing.service';
+import { roundTyped } from '@virtex/shared/money';
 
 const QUANTITY_EPSILON = 0.000001;
-const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
+const round6 = (value: number): number => roundTyped(value, 6);
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
 

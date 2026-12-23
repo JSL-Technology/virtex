@@ -73,6 +73,18 @@
             </small>
           </div>
           }
+          @if (taxRegimes().length > 0) {
+            <div class="form-field">
+              <label for="taxRegime">{{ 'contacts.party_tax_regime.label' | translate }}</label>
+              <select id="taxRegime" formControlName="taxRegime">
+                <option value="">{{ 'contacts.party_tax_regime.ordinary' | translate }}</option>
+                @for (regime of taxRegimes(); track regime.code) {
+                  <option [value]="regime.code">{{ regime.labelKey | translate }}</option>
+                }
+              </select>
+              <small class="field-hint">{{ 'contacts.party_tax_regime.customer_hint' | translate }}</small>
+            </div>
+          }
         </section>
 
         <section class="form-section">

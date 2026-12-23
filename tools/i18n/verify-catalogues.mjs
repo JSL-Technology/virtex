@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KEY_PATTERN, PLURAL_SUFFIXES, normaliseSegment } from './lib/keys.mjs';
-import { LANGUAGES, OUTPUTS, loadSource, loadRegional, loadTargets, valueFor } from './build-catalogues.mjs';
+import { LANGUAGES, OUTPUTS, loadRefusals, loadSource, loadRegional, loadTargets, shippedTo, valueFor } from './build-catalogues.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -41,6 +41,7 @@ const fail = (check, detail) => failures.push({ check, detail });
 const source = loadSource();
 const regional = loadRegional();
 const targets = loadTargets();
+const refusals = loadRefusals(source);
 const composedFile = JSON.parse(fs.readFileSync(`${SOURCE}/composed-keys.json`, 'utf8'));
 // Without a prototype, like `source`: `prefix in composed` must not find `constructor` or `toString`.
 const composed = Object.assign(Object.create(null), composedFile.families);
@@ -212,7 +213,11 @@ const FORMAL_IMPERATIVES = [
   'seleccione', 'ingrese', 'introduzca', 'revise', 'vuelva', 'verifique', 'complete', 'confirme',
   'escoja', 'elija', 'contacte', 'comuníquese', 'espere', 'intente', 'haga', 'cree', 'guarde',
   'edite', 'elimine', 'añada', 'agregue', 'cargue', 'suba', 'descargue', 'active', 'desactive',
-  'configure', 'registre', 'deberá', 'podrá', 'tendrá',
+  'configure', 'registre', 'deberá', 'podrá', 'tendrá', 'ustedes', 'usted',
+  // The same imperatives with their pronoun: «Regístrelas ante la administración tributaria» passed
+  // the check on the bare form.
+  '(?:regístre|corríja|anúle|cópie|cárgue|revíse|guárde|configúre|compléte|elimíne|verifíque|envíe|fíje|defína|reemíta|cámbie|úse|ábra)(?:lo|la|los|las|le|les|se)',
+  '(?:actíve|desactíve|aplíque|redúzca|divída|emíta|devuélva|reábra|respónda|indíque|márque|elíja|escríba|vuélva|inténte|quíte|págue|retíre|reenvíe|decláre|pída|descárgue|agrégue|contácte)(?:lo|la|los|las|le|les|se|nos|me)',
 ];
 const FORMAL = B(FORMAL_IMPERATIVES.join('|'));
 
@@ -225,6 +230,142 @@ for (const [key, entry] of Object.entries(source)) {
       `${key}: the Spanish value addresses the reader as "usted" ("${match[0]}"). This product uses ` +
         `"tú" throughout — "${entry.es.slice(0, 60)}"`,
     );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4b bis. No thousands written with a dot.
+// ---------------------------------------------------------------------------
+/**
+ * One Spanish text serves markets that separate thousands with a dot and markets, the Dominican
+ * Republic among them, where the dot is the decimal point: «RD$1.000 millones» reads there as one
+ * million. A figure that depends on the reader is a parameter, which each screen formats; one written
+ * into the text goes without a separator («2000»), or as its only market writes it («RD$1,000»).
+ * `1.234,56`, which shows a format, and `0.355`, which is a decimal, are not thousands.
+ */
+const DOTTED_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![.,]?\d)/;
+
+for (const [key, entry] of Object.entries(source)) {
+  if (entry.literal !== undefined || typeof entry.es !== 'string') continue;
+  const match = DOTTED_THOUSANDS.exec(entry.es);
+  if (match) fail('dotted thousands', `${key}: "${match[0]}" reads as a decimal where the dot is the decimal point — "${entry.es.slice(0, 60)}"`);
+}
+
+// ---------------------------------------------------------------------------
+// 4c. One variety of each language.
+// ---------------------------------------------------------------------------
+/**
+ * English is written as in the United States and Portuguese as in Brazil, which are the markets the
+ * catalogue is for. The Portuguese one mixed both sides of the Atlantic on one screen («Guardar» and
+ * «Salvar», «Faturação eletrónica» under a menu that says «Faturamento eletrônico»), and the English
+ * one asked to have «authorised» what the next line called «authorized».
+ *
+ * Only forms the other variety does not use at all are listed, each with what this product writes.
+ */
+const OTHER_VARIETY = {
+  en: [
+    [B('(?:author|organ|recogn|real|initial|summar|amort|normal|categor|capital|priorit|maxim|minim|final|util|custom)is(?:e|ed|es|ing|ation|ations)'), '-ize'],
+    [B('unrecognised|unrealised|unauthorised'), '-ized'],
+    [B('analyse|analysed|analysing'), 'analyze'],
+    [B('colours?|labour|behaviours?'), '-or'],
+    [B('centres?'), 'center'],
+  ],
+  pt: [
+    [/(?:eletrón|económ|patrimón|anónim)\p{L}*/iu, '-ôn-'],
+    [B('regist(?:ar|e|a|ou|os?|ad[oa]s?)'), 'registr-'],
+    [B('ficheiros?'), 'arquivo'],
+    [B('utilizador(?:es)?'), 'usuário'],
+    [B('telemóve(?:l|is)'), 'celular'],
+    [B('palavras?-passe'), 'senha'],
+    [B('ecrãs?'), 'tela'],
+    [B('faturação'), 'faturamento'],
+    [B('definições'), 'configurações'],
+    [B('gerir'), 'gerenciar'],
+    [B('contact(?:o|os|ar|e)'), 'contat-'],
+    [B('controlos?'), 'controle'],
+    [B('receç(?:ão|ões)'), 'recebimento'],
+    [B('fecho'), 'fechamento'],
+    [B('equipas?'), 'equipe'],
+    [B('comprovativos?'), 'comprovante'],
+    [B('(?:está|estão|estamos) a (?:ser|\\p{L}+[aei]r)'), 'gerúndio («está sendo»)'],
+  ],
+};
+
+for (const [key, entry] of Object.entries(source)) {
+  if (entry.literal !== undefined) continue;
+  for (const [language, forms] of Object.entries(OTHER_VARIETY)) {
+    const text = String(entry[language] ?? '').replace(/\{\{[^}]*\}\}/g, '');
+    for (const [form, ours] of forms) {
+      const match = form.exec(text);
+      if (match) {
+        fail('language variety', `${key}: ${language} says "${match[0]}"; this product writes ${ours} — "${text.slice(0, 70)}"`);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4d. A path to a setting is one the reader can follow.
+// ---------------------------------------------------------------------------
+/**
+ * A message that sends the reader to Settings names the section as the menu does. Forty of them said
+ * «Ajustes ›» for a menu called «Configuración», and pointed at «Finanzas», «Subsidiarias» or
+ * «Cierre», sections that had been renamed or merged: an instruction nobody could follow.
+ */
+const SETTINGS_ROOT = 'nav.settings';
+const SETTINGS_PLACES = Object.entries(source).filter(([key]) => /^settings\.(?:sections_meta\.\w+\.label|groups\.\w+)$/.test(key));
+
+for (const language of LANGUAGES) {
+  const root = source[SETTINGS_ROOT]?.[language];
+  const places = SETTINGS_PLACES.map(([, entry]) => entry[language] ?? entry.literal);
+  for (const [key, entry] of Object.entries(source)) {
+    const text = String(entry[language] ?? '');
+    if (/(?<!\p{L})Ajustes (?:›|>|→)/u.test(text)) {
+      fail('settings path', `${key}: ${language} sends the reader to "Ajustes"; the menu says "${root}"`);
+    }
+    for (const match of text.matchAll(new RegExp(`(?<!\\p{L})${root} (?:›|>|→) `, 'gu'))) {
+      const rest = text.slice(match.index + match[0].length);
+      if (!places.some((place) => rest.startsWith(place))) {
+        fail('settings path', `${key}: ${language} names "${rest.slice(0, 40)}", which is no section or group of "${root}"`);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4e. A path to a page is one the reader can follow.
+// ---------------------------------------------------------------------------
+/**
+ * The same for the modules: «Contabilidad › Reportes › Declaraciones fiscales» named a level the menu
+ * does not have, and «Contabilidad › Cuentas predeterminadas» a page that lives in Settings. After a
+ * module's name comes a page of that module, by its menu label or its title.
+ */
+const MANIFESTS = `${ROOT}/apps/core/client-web/src/app/core/modules/manifests`;
+const pagesOf = new Map();
+for (const file of fs.readdirSync(MANIFESTS).filter((name) => name.endsWith('.manifest.ts'))) {
+  let module = null;
+  for (const [, field, key] of fs.readFileSync(`${MANIFESTS}/${file}`, 'utf8').matchAll(/(titleKey|labelKey): '([^']+)'/g)) {
+    if (field === 'titleKey' && key.startsWith('modules.')) module = key;
+    else if (module) pagesOf.set(module, (pagesOf.get(module) ?? new Set()).add(key));
+  }
+}
+if (!pagesOf.size) fail('page path', `no module was read from ${path.relative(ROOT, MANIFESTS)}`);
+
+for (const language of LANGUAGES) {
+  for (const [module, keys] of pagesOf) {
+    const name = source[module]?.[language] ?? source[module]?.literal;
+    if (!name) continue;
+    const pages = [...keys].map((key) => source[key]?.[language] ?? source[key]?.literal).filter(Boolean);
+    for (const [key, entry] of Object.entries(source)) {
+      const text = String(entry[language] ?? '');
+      for (const match of text.matchAll(new RegExp(`(?<!\\p{L})${name} (?:›|>|→) `, 'gu'))) {
+        const rest = text.slice(match.index + match[0].length);
+        // The whole label, not its first word: «Ajustes» is not «Ajustes de inventario».
+        if (!pages.some((page) => rest.startsWith(page) && !/^\p{L}/u.test(rest.slice(page.length)))) {
+          fail('page path', `${key}: ${language} names "${rest.slice(0, 40)}", which is no page of "${name}"`);
+        }
+      }
+    }
   }
 }
 
@@ -334,10 +475,7 @@ for (const [app, root] of Object.entries({ ...APP_ROOTS, shared: SHARED_ROOTS[0]
 
 /** The keys each application's catalogue actually contains. */
 const emitted = Object.fromEntries(
-  Object.entries(targets).map(([app, namespaces]) => {
-    const owned = new Set(namespaces);
-    return [app, new Set(Object.keys(source).filter((k) => owned.has(k.split('.')[0])))];
-  }),
+  Object.keys(targets).map((app) => [app, new Set(Object.keys(source).filter(shippedTo(app, targets, refusals)))]),
 );
 
 /** Every key a composed family can resolve to, in the catalogue's own spelling. */

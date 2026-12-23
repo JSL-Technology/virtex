@@ -39,7 +39,7 @@ export interface MailJob {
    * the colleague's language, and a dunning notice goes to each person in theirs.
    */
   language: LanguageCode;
-  /** Handlebars template name, as `@nestjs-modules/mailer` resolves it. */
+  /** One of the files of `templates/`, without its extension. See `MailRenderer`. */
   template: string;
   context: Record<string, unknown>;
   /**

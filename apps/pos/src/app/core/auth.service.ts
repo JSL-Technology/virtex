@@ -13,7 +13,7 @@ import {
 import { LocaleContextContract } from '@virtex/shared/types';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { environment } from '../../environments/environment';
-import { canAccessPos, canOperatePos, canSupervisePos } from './access';
+import { canAccessPos, canDeclareContingency, canOperatePos, canSupervisePos } from './access';
 import { recaptchaToken$ } from './recaptcha';
 
 export interface SessionUser {
@@ -77,6 +77,9 @@ export class AuthService {
   );
   readonly canSupervise = computed(() =>
     canSupervisePos(this._user()?.permissions),
+  );
+  readonly canDeclareContingency = computed(() =>
+    canDeclareContingency(this._user()?.permissions),
   );
   readonly displayName = computed(() => {
     const user = this._user();

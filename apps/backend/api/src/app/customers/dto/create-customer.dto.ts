@@ -1,4 +1,4 @@
-
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
@@ -97,6 +97,16 @@ export class CreateCustomerDto {
   @IsOptional()
   taxpayerType?: TaxpayerType;
 
+  /**
+   * The tax regime of its own the customer is under, by a code of the market's; absent or null under the
+   * ordinary one. Checked against the market's list by the service.
+   */
+  @BlankToUndefined()
+  @IsString()
+  @IsOptional()
+  @MaxLength(24, { message: 'validation.constraints.max_length|{"max":24}' })
+  taxRegime?: string | null;
+
   @BlankToUndefined()
   @IsString()
   @IsOptional()
@@ -143,6 +153,9 @@ export class CreateCustomerDto {
    * Null leaves the organization's own default in force; zero means due on receipt, which is a
    * real answer and not the same as "not set".
    */
+  // A cell of an imported file is text. A field that also takes null declares no type to convert it
+  // to, so the import refused every CSV that filled this column, its own template included.
+  @Transform(({ value }) => (typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : value))
   @IsInt()
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   @Max(365, { message: 'validation.constraints.max|{"max":365}' })

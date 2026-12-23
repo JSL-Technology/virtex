@@ -8,6 +8,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
+import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime.contract';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
@@ -47,6 +48,11 @@ export class SuppliersService {
    */
   async assertImportable(dto: CreateSupplierDto, organizationId: string): Promise<void> {
     await this.resolveIdentityDocument(dto, organizationId);
+    await this.assertTaxRegime(dto.taxRegime, organizationId);
+  }
+
+  private async assertTaxRegime(taxRegime: string | null | undefined, organizationId: string): Promise<void> {
+    if (taxRegime) assertPartyTaxRegime(await this.tenantCountry.resolve(organizationId), taxRegime);
   }
 
   private async resolveIdentityDocument(
@@ -106,6 +112,7 @@ export class SuppliersService {
     // Before the transaction: a rejected tax id should not have held a lock or consumed the
     // plan-limit check on its way to failing.
     const identity = await this.resolveIdentityDocument(createSupplierDto, organizationId);
+    await this.assertTaxRegime(createSupplierDto.taxRegime, organizationId);
     await this.assertCommercialTerms(this.dataSource.manager, organizationId, createSupplierDto);
 
     return this.dataSource.transaction(async (manager) => {
@@ -197,6 +204,7 @@ export class SuppliersService {
       status: updateSupplierDto.status ?? supplier.status,
       blockedReason: updateSupplierDto.blockedReason !== undefined ? updateSupplierDto.blockedReason : supplier.blockedReason,
     });
+    await this.assertTaxRegime(updateSupplierDto.taxRegime, organizationId);
     const updatedSupplier = this.supplierRepository.merge(supplier, updateSupplierDto);
     // Reactivating clears the reason: it described a block that no longer exists.
     if (updatedSupplier.status === SupplierStatus.ACTIVE) updatedSupplier.blockedReason = null;

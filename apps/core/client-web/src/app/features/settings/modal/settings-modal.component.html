@@ -76,6 +76,9 @@
           }
         }
       </nav>
+      @if (version) {
+        <p class="sm-version">{{ 'settings.shell.version' | translate: { version } }}</p>
+      }
     </aside>
 
     <main class="sm-content" #content>

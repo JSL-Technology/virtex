@@ -1,0 +1,11 @@
+{
+ "ms": 34347,
+ "console": [
+  "[warning] [i18n] Missing translation: \"common.skip_to_content\" (es)"
+ ],
+ "pageerror": [],
+ "failed": [
+  "POST http://localhost:3000/api/v1/invoices/preview net::ERR_ABORTED"
+ ],
+ "http": []
+}

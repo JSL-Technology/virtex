@@ -126,9 +126,8 @@ export class CfdiRegimeAdapter implements FiscalRegimeAdapter {
     return {
       status: 'PENDING',
       trackingId,
-      messages: [
-        'El timbrado es síncrono: consulta el UUID con tu PAC si la respuesta anterior se perdió.',
-      ],
+      messages: [],
+      notice: { messageKey: 'einvoicing.mx.stamping_is_synchronous' },
     };
   }
 
@@ -146,7 +145,7 @@ export class CfdiRegimeAdapter implements FiscalRegimeAdapter {
       order: { createdAt: 'DESC' },
     });
     if (!stored) {
-      throw new RegimeNotConfigured(this.regime, 'el Certificado de Sello Digital (CSD)');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.mx.csd');
     }
     return this.vault.load(stored);
   }

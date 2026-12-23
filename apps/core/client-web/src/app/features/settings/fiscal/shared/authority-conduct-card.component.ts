@@ -2,14 +2,27 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRe
 import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { TranslateModule, VxDatePipe } from '@virtex/shared/ui-i18n';
+import {
+  AuthorityMessageView,
+  FormatService,
+  LocaleStore,
+  TranslateModule,
+  FORMAT_PIPES,
+  authorityViewsOf,
+  translateOrLiteral,
+  wordAuthorityMessage,
+  wordCitedParams,
+} from '@virtex/shared/ui-i18n';
+import { TranslateService } from '@ngx-translate/core';
 import {
   AuthorityEnvironment,
+  AuthorityStatus,
   AuthoritySuspension,
   FiscalEnvironment,
   FiscalSettingsService,
   SubmissionForReview,
   SubmissionHistory,
+  WaitingDocument,
 } from '../../data/fiscal-settings.service';
 import { CountryService } from '../../../../core/services/country.service';
 import { InvoicingContext } from '../../../../core/services/invoices';
@@ -17,6 +30,7 @@ import { StepUpScope, StepUpService } from '../../../../core/services/step-up.se
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
 
 const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
   TEST: 'settings.fiscal.authority.env_test',
@@ -33,6 +47,9 @@ const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
  * - **A suspended exchange** (F-02): the authority refused the company's credentials, so nothing
  *   is sent until they are fixed. The card says what the authority said and offers to resume once
  *   the cause was fixed (a new certificate lifts it on its own).
+ * - **The state of the exchange** (QA-18): whether the authority answers, how many documents wait to
+ *   reach it, and — once it answers again — until when the market lets them be sent. The outbox
+ *   already sent them on its own and in order; nobody was told there was anything to send.
  * - **What the environment cannot do** (A-04): an environment that leaves out part of the exchange
  *   (the DGII's certification environment publishes no receiver directory) says so, so a company
  *   testing there does not read a missing delivery as a fault.
@@ -45,12 +62,13 @@ const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
 /** The statuses a submission can hold, each with its words in `invoices.detail.regime.status.*`. */
 const SUBMISSION_STATUSES = new Set([
   'PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ACCEPTED', 'ACCEPTED_WITH_OBSERVATIONS', 'REJECTED', 'ERROR', 'UNKNOWN',
+  'WITHDRAWN',
 ]);
 
 @Component({
   selector: 'vx-authority-conduct-card',
   standalone: true,
-  imports: [TranslateModule, VxBadgeComponent, VxDatePipe],
+  imports: [TranslateModule, ...FORMAT_PIPES, VxAuthorityMessageComponent, VxBadgeComponent],
   templateUrl: './authority-conduct-card.component.html',
   styleUrls: ['./authority-conduct-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +81,9 @@ export class AuthorityConductCardComponent implements OnInit {
   private readonly stepUp = inject(StepUpService);
   private readonly viewContainerRef = inject(ViewContainerRef);
   private readonly countries = inject(CountryService);
+  private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatService);
+  private readonly locale = inject(LocaleStore);
 
   readonly readonly = input(false);
   /** What the page already knows of the company's market: the authority is named from it. */
@@ -72,6 +93,9 @@ export class AuthorityConductCardComponent implements OnInit {
   readonly offered = signal<FiscalEnvironment[]>([]);
   readonly limitations = signal<Partial<Record<FiscalEnvironment, string[]>>>({});
   readonly suspension = signal<AuthoritySuspension | null>(null);
+  /** Where the exchange stands; null until read, or where it could not be. */
+  readonly status = signal<AuthorityStatus | null>(null);
+  readonly refreshing = signal(false);
   readonly review = signal<SubmissionForReview[]>([]);
   readonly busy = signal(false);
   /** The row whose history is open, and that history once loaded. */
@@ -113,10 +137,34 @@ export class AuthorityConductCardComponent implements OnInit {
       .authoritySuspension()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ next: (view) => this.suspension.set(view.suspension), error: () => this.suspension.set(null) });
+    this.loadStatus();
     this.api
       .submissionsForReview()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ next: (rows) => this.review.set(rows), error: () => this.review.set([]) });
+  }
+
+  /** Read again whether the authority answers and what waits for it. */
+  loadStatus(): void {
+    this.refreshing.set(true);
+    this.api
+      .authorityStatus()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => {
+          this.refreshing.set(false);
+          this.status.set(status);
+        },
+        error: () => {
+          this.refreshing.set(false);
+          this.status.set(null);
+        },
+      });
+  }
+
+  /** Down as the company's own exchanges found it, or as the authority says of itself. */
+  isDown(status: AuthorityStatus): boolean {
+    return status.exchange.unreachableSince !== null || status.exchange.announcedAvailable === false;
   }
 
   private show(view: AuthorityEnvironment): void {
@@ -178,10 +226,37 @@ export class AuthorityConductCardComponent implements OnInit {
       });
   }
 
-  /** What the row is: an invoice, a till's sale or a till's return. */
-  kindOf(row: SubmissionForReview): string {
+  /**
+   * Why the document waits for a person, in the reader's words (QA-25): this application's notice
+   * where it has one — never the authority's last words read as if they were the cause — then the
+   * refusal, then the cause's key, and only then the authority's last message.
+   */
+  reasonOf(row: SubmissionForReview): string {
+    if (row.notice?.messageKey) return this.noticeText(row.notice);
+    if (row.lastError === 'einvoicing.document_refused_by_regime_rules') return this.translate.instant('settings.fiscal.authority.reason_refused');
+    if (row.lastError && /^einvoicing\.[a-z_.]+$/.test(row.lastError)) return this.translate.instant(row.lastError);
+    const said = this.saidOf(row.authorityMessages, row.messages);
+    const last = said[said.length - 1];
+    if (last) return wordAuthorityMessage(this.translate, last, this.locale.language()).text;
+    return row.lastError ? translateOrLiteral(this.translate, row.lastError) : '—';
+  }
+
+  /** The authority's words a response carries, as the reader is shown them (`VxAuthorityMessageComponent`). */
+  saidOf(views: AuthorityMessageView[] | null | undefined, messages: string[] | null | undefined): AuthorityMessageView[] {
+    return authorityViewsOf(this.translate, views, messages);
+  }
+
+  /** A notice of this application's, worded in the reader's language with its cited messages. */
+  noticeText(notice: { messageKey: string; params?: Record<string, unknown> }): string {
+    const localize = (params: Record<string, unknown>) => this.format.localizeParams(params);
+    return this.translate.instant(notice.messageKey, localize(wordCitedParams(this.translate, notice.params ?? {}, localize)));
+  }
+
+  /** What the row is: an invoice, a till's sale or return, or a purchase the company documented itself. */
+  kindOf(row: SubmissionForReview | WaitingDocument): string {
     if (row.posSaleId) return 'settings.fiscal.authority.kind_pos_sale';
     if (row.posSaleReturnId) return 'settings.fiscal.authority.kind_pos_return';
+    if (row.vendorBillId) return 'settings.fiscal.authority.kind_purchase';
     return 'settings.fiscal.authority.kind_invoice';
   }
 

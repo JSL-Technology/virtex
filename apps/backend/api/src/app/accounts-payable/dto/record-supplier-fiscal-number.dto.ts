@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 /**
  * The supplier's fiscal document number, recorded on a bill posted without one (QA R3-A04) — in
@@ -9,4 +9,9 @@ export class RecordSupplierFiscalNumberDto {
   @IsNotEmpty()
   @MaxLength(40)
   supplierFiscalNumber!: string;
+
+  /** It is of a document the company issues itself, issued already with another system (see `CreateVendorBillDto`). */
+  @IsBoolean()
+  @IsOptional()
+  issuedElsewhere?: boolean;
 }

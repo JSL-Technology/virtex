@@ -108,6 +108,12 @@ const UNIT_MINUTES: Record<DurationUnit, number> = { minutes: 1, hours: 60, days
             <p class="insp-hint">{{ 'workflow_engine.designer.role_hint' | translate }}</p>
             <p class="insp-hint">{{ 'workflow_engine.designer.can_act_hint' | translate }}</p>
           </div>
+          <label class="insp-check">
+            <input type="checkbox" id="node-exclude-starter" aria-describedby="node-exclude-starter-hint" [checked]="cfg.excludeStarter === true"
+              [disabled]="readonly()" (change)="patch({ excludeStarter: $any($event.target).checked || undefined })" />
+            {{ 'workflow_engine.designer.exclude_starter' | translate }}
+          </label>
+          <p class="insp-hint" id="node-exclude-starter-hint">{{ 'workflow_engine.designer.exclude_starter_hint' | translate }}</p>
         } @else {
           <div class="insp-field">
             <label for="node-user">{{ 'workflow_engine.field.user' | translate }}</label>

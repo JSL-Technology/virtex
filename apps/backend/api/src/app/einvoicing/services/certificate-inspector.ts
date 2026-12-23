@@ -2,6 +2,7 @@ import * as forge from 'node-forge';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { TaxpayerKind, fiscalIdentifierLabel, validateTaxId } from '../../markets';
 import { CertificatePolicy } from '../contracts/certificate-policy';
+import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
 
 /**
  * What a signing certificate says about itself, read once when it is uploaded.
@@ -53,6 +54,36 @@ export interface CertificateOwner {
   country: string;
   /** The company's identifier as recorded, or null when it has none yet. */
   taxId: string | null | undefined;
+  /**
+   * The company's fiscal time zone. A date a message names is a day of the company's calendar; when
+   * the caller does not know the zone, the country's is used, never the server's UTC.
+   */
+  timeZone?: string | null;
+}
+
+/**
+ * The calendar day an instant of a certificate's validity falls on, for its company.
+ *
+ * A certificate's `notAfter` is an instant. Cut with `toISOString()` it became the UTC day, so a
+ * certificate that expired at 21:00 in Santo Domingo on the 18th was announced as expired «el
+ * 19/12/2026» — a day the company had not reached yet (QA-26).
+ */
+export function certificateDay(at: Date, owner: Pick<CertificateOwner, 'country' | 'timeZone'>): string {
+  return fiscalDate(organizationTimeZone({ country: owner.country, timezone: owner.timeZone }), at);
+}
+
+/** The refusal of an expired certificate, dated in the company's calendar. */
+export function certificateExpiredError(notAfter: Date, owner: Pick<CertificateOwner, 'country' | 'timeZone'>): BadRequestError {
+  return new BadRequestError('einvoicing.certificate.expired', { expiredOn: certificateDay(notAfter, owner) });
+}
+
+/** Refuses a certificate whose validity ended before `now`: the one expiry check every signer uses. */
+export function assertCertificateNotExpired(
+  notAfter: Date | null | undefined,
+  owner: Pick<CertificateOwner, 'country' | 'timeZone'>,
+  now: Date = new Date(),
+): void {
+  if (notAfter && notAfter.getTime() < now.getTime()) throw certificateExpiredError(notAfter, owner);
 }
 
 const ID_ATTRIBUTE_OIDS = ['2.5.4.5', '2.5.4.97', '2.5.4.45'];
@@ -143,14 +174,10 @@ export function assessCertificate(
   const country = owner.country.toUpperCase();
   const label = fiscalIdentifierLabel(country);
 
-  if (facts.notAfter && facts.notAfter.getTime() < now.getTime()) {
-    throw new BadRequestError('einvoicing.certificate.expired', {
-      expiredOn: facts.notAfter.toISOString().slice(0, 10),
-    });
-  }
+  assertCertificateNotExpired(facts.notAfter, owner, now);
   if (facts.notBefore && facts.notBefore.getTime() > now.getTime()) {
     throw new BadRequestError('einvoicing.certificate.not_yet_valid', {
-      date: facts.notBefore.toISOString().slice(0, 10),
+      date: certificateDay(facts.notBefore, owner),
     });
   }
   if (!facts.canSign) {
@@ -234,11 +261,7 @@ export function assertStoredCertificateUsable(
   options: { allowTestCertificates: boolean; now?: Date },
 ): void {
   const now = options.now ?? new Date();
-  if (cert.notAfter && cert.notAfter.getTime() < now.getTime()) {
-    throw new BadRequestError('einvoicing.certificate.expired', {
-      expiredOn: cert.notAfter.toISOString().slice(0, 10),
-    });
-  }
+  assertCertificateNotExpired(cert.notAfter, owner, now);
   // A self-signed test certificate signs only where tests are allowed — never because its row was
   // carried into another environment.
   if (cert.isTest && !options.allowTestCertificates) {

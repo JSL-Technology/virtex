@@ -97,9 +97,11 @@ misma tarea, van en el mismo módulo.**
 Esta es la pieza central de la propuesta y la respuesta directa a «que se vea profesional por
 cómo está organizado».
 
-Hoy un módulo se declara en **cinco listas** mantenidas a mano: `app.routes.ts`,
-`tab-definitions.ts`, `sidebar-menu.ts`, los `data.permissions` de cada ruta y el `SECTION_MAP`
-del modal de configuración. Nada obliga a que coincidan. Ese desacople **es** el bug.
+Cuando se escribió esta propuesta, un módulo se declaraba en **cinco listas** mantenidas a mano: las
+rutas, las definiciones de pestañas, el menú lateral, los permisos de cada ruta y el mapa de secciones
+del modal de configuración. Nada obligaba a que coincidieran, y ese desacople **era** el bug. Hoy cada
+módulo se declara una vez, en `core/modules/manifests/`, y de ahí salen las demás
+(`core/modules/module-registry.ts`).
 
 Un módulo se declara **una vez**:
 

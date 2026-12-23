@@ -10,8 +10,10 @@ adaptador. La región inicial se fija con la evaluación de [13](13-evaluacion-r
 
 Un solo origen sirve la API, el ERP y el POS (`docs/DEPLOYMENT.md`). Hay integración continua
 (GitHub Actions: `ci.yml` con ~50 puertas, `codeql.yml`, `desktop-release.yml`, `ai-eval.yml`),
-un `docker-compose.test.yml` y la imagen del motor de IA. **No hay** infraestructura como código,
-entrega continua, regiones, celdas, copias automatizadas ni restauración probada.
+un `docker-compose.test.yml` y las cuatro imágenes de cada versión. La infraestructura de la primera
+celda, en dos regiones de AWS, está escrita y probada con AWS simulado (`deploy/terraform/`), **sin
+aplicar**: no hay cuentas. La restauración se ensaya cada semana en CI, sobre una base pequeña
+(`docs/operacion/recuperacion-ante-desastres.md`). **No hay** entrega continua ni más de una celda.
 
 ## 2. Plano de control y celdas
 
@@ -63,8 +65,11 @@ misma IaC con otros parámetros. Mover un tenant de nivel es el procedimiento de
   que cambia entre ellos son variables, nunca código.
 - **Revisión**: todo cambio de infraestructura pasa por la misma revisión que el código, con el plan
   de Terraform adjunto y una política que impide recursos públicos no declarados.
-- **En este repositorio**: la IaC se escribe y se valida (`terraform validate`, análisis estático de
-  políticas); aplicarla requiere cuentas y credenciales que este entorno no tiene.
+- **En este repositorio**: `deploy/terraform/` describe la primera celda en cuatro pilas, según lo que
+  cambia a la vez: el estado, los datos, lo que atiende en una región y el borde. CI la valida, prueba
+  lo que debe seguir siendo cierto y comprueba que la API arrancaría con lo que recibe
+  (`tools/ci/infrastructure.sh`). Aplicarla requiere cuentas y credenciales que este entorno no tiene.
+  La separación por proveedor se hará con el segundo, no antes.
 
 ## 5. Ejecución
 

@@ -1,0 +1,37 @@
+INPUTS [{"tag":"INPUT","id":"","fc":null,"aria":"Buscar en líneas...","type":"search","val":""},{"tag":"INPUT","id":"","fc":null,"aria":"Acreditar ahora — Servicio de consultoría (hora)","type":"number","val":"0"},{"tag":"SELECT","id":"","fc":null,"aria":null,"type":"select-one","val":"ANNULMENT"},{"tag":"TEXTAREA","id":"","fc":null,"aria":null,"type":"textarea","val":""}]
+Emitir nota de crédito
+
+Indica cuánto se acredita de cada línea y el motivo, que se imprime en el comprobante.
+
+Descripción	Por acreditar	Acreditar ahora
+Servicio de consultoría (hora)	4	
+Motivo
+Anulación de la operación
+Devolución de mercancía
+Rebaja o descuento posterior
+Corrección de datos, sin cambio de importes
+Otro motivo
+Motivo
+Emitir nota de créditoCancelar
+Documento electrónico (DGII e-CF)
+e-NCF:
+
+E310000000004
+
+Estado ante DGII
+Rechazado
+
+Corrige la causa indicada por la autoridad y emite una nota de crédito o un documento nuevo, según tu normativa (verificar con tu contador).
+
+Identificador de la autoridad
+
+511f5311-2af8-42c1-aeb7-8b529da1ae5e
+
+Clave del documento
+
+aD88yF
+
+Mensajes de DGII
+La autoridad fiscal rechazó la sesión de autenticación. Se renueva y el documento se reintenta automáticamente.
+Simulador QA: rechazo forzado (código 613: el RNC del comprador no está activo
+console=0 pageerror=0 failed=0 http>=400=0

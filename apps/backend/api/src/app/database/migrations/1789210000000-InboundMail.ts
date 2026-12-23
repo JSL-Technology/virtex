@@ -1,4 +1,5 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
+import { giveFunctionTo } from './support/give-function-to';
 
 /**
  * Addresses a company receives mail at, and the mail it received.
@@ -102,7 +103,6 @@ export class InboundMail1789210000000 implements MigrationInterface {
          LIMIT 1
       $$
     `);
-    await q.query(`ALTER FUNCTION inbound_mailbox_by_token(text) OWNER TO virtex_inbound_lookup`);
     await q.query(`REVOKE ALL ON FUNCTION inbound_mailbox_by_token(text) FROM PUBLIC`);
     await q.query(`
       DO $$
@@ -114,6 +114,7 @@ export class InboundMail1789210000000 implements MigrationInterface {
       END
       $$;
     `);
+    await giveFunctionTo(q, 'inbound_mailbox_by_token(text)', 'virtex_inbound_lookup');
   }
 
   public async down(q: QueryRunner): Promise<void> {

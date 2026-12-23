@@ -109,6 +109,7 @@ export class FinancialAuditSubscriber implements EntitySubscriberInterface {
       await event.manager.save(
         event.manager.create(AuditLog, {
           userId: request?.user?.id ?? null,
+          apiKeyId: actor?.apiKeyId ?? null,
           organizationId,
           entity: tableName,
           entityId,

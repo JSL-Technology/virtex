@@ -90,7 +90,7 @@ describeWithDb('withholding resolution', () => {
   });
 
   const resolve = (
-    customer: Pick<Customer, 'id' | 'taxpayerType' | 'country'>,
+    customer: Pick<Customer, 'id' | 'taxpayerType' | 'taxRegime' | 'country'>,
     scope: 'SERVICES' | 'GOODS',
     request: Record<string, unknown> = {},
   ) =>
@@ -167,6 +167,47 @@ describeWithDb('withholding resolution', () => {
 
       expect(resolved.regimeCodes).toEqual([]);
       expect(resolved.taxWithholdingRate).toBe(0);
+    });
+  });
+
+  describe('a party under a tax regime of its own (R-11)', () => {
+    const profile = (regimenTributario: string) =>
+      dataSource.getRepository(Organization).update({ id: organizationId }, { fiscalProfile: { regimenTributario } as never });
+    const purchase = (supplier: Record<string, unknown>, scope: 'SERVICES' | 'GOODS' = 'SERVICES') =>
+      resolver.resolveForPurchase(
+        dataSource.manager,
+        organizationId,
+        { id: '00000000-0000-4000-8000-000000000002', country: 'DO', taxId: '131246753', taxpayerType: TaxpayerType.COMPANY, ...supplier },
+        scope,
+        { documentDate: '2026-08-01' },
+      );
+
+    it('has whoever buys from a company under the RST withhold its whole ITBIS', async () => {
+      await tenantIn('DO');
+      expect((await purchase({ taxRegime: 'RST' }, 'GOODS')).regimeCodes).toEqual(['DO-ITBIS-100-RST']);
+      expect((await purchase({ taxRegime: null }, 'GOODS')).regimeCodes).toEqual([]);
+    });
+
+    it('withholds it from a supplier nobody classified: the regime is certain, and nothing else is', async () => {
+      await tenantIn('DO');
+      const resolved = await purchase({ taxRegime: 'RST', taxpayerType: null });
+      expect([resolved.taxWithholdingRate, resolved.incomeTaxWithholdingRate, resolved.regimeCodes]).toEqual([1, 0, ['DO-ITBIS-100-RST']]);
+    });
+
+    it('has a company under it withhold no ITBIS when it buys, and the income tax all the same', async () => {
+      await tenantIn('DO');
+      await profile('RST_INGRESOS');
+      expect((await purchase({ taxpayerType: TaxpayerType.INDIVIDUAL })).regimeCodes).toEqual(['DO-ISR-15-SERV-PF']);
+      expect((await purchase({ taxRegime: 'RST' })).regimeCodes).toEqual([]);
+    });
+
+    it('expects its customers to withhold it all when it sells, except a consumer and another under it', async () => {
+      await tenantIn('DO');
+      await profile('RST_INGRESOS');
+      const sold = async (taxpayerType: TaxpayerType, taxRegime: string | null = null) => (await resolve({ ...buyer(taxpayerType), taxRegime }, 'SERVICES')).regimeCodes;
+      expect(await sold(TaxpayerType.COMPANY)).toEqual(['DO-ITBIS-100-RST']);
+      expect(await sold(TaxpayerType.COMPANY, 'RST')).toEqual([]);
+      expect(await sold(TaxpayerType.INDIVIDUAL)).toEqual([]);
     });
   });
 

@@ -484,4 +484,23 @@ describe('NewInvoicePage', () => {
       expect(invoicesService.createInvoice.mock.calls[0][0].consideration).toBeUndefined();
     });
   });
+
+  /**
+   * Con las filas seguidas por su posición, quitar la primera línea dejaba en pantalla la quitada
+   * mientras se emitía la otra (hallado en el navegador, 2026-12-22).
+   */
+  it('al quitar una línea, cada fila sigue mostrando la línea que se va a emitir', () => {
+    component.addLineItem();
+    component.addLineItem();
+    ['Uno', 'Dos', 'Tres'].forEach((description, index) => component.lineItems.at(index).patchValue({ description, quantity: 1, unitPrice: (index + 1) * 100 }));
+    fixture.detectChanges();
+    component.removeLineItem(0);
+    fixture.detectChanges();
+
+    const shown = (name: string) =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(`tbody [formcontrolname=${name}]`)].map((input) => input.value);
+    expect(shown('description')).toEqual(['Dos', 'Tres']);
+    expect(shown('unitPrice')).toEqual(['200', '300']);
+    expect(component.lineItems.value.map((line: { description: string }) => line.description)).toEqual(['Dos', 'Tres']);
+  });
 });

@@ -4,7 +4,7 @@
   "accounts_payable.form.supplier_document_number": "Folio fiscal",
   "hcm.employees.form.proportional_bonus": "Aguinaldo proporcional",
   "hcm.employees.form.social_security_number": "NSS (IMSS)",
-  "invoices.detail.fiscal_number": "Folio fiscal (UUID):",
+  "invoices.detail.fiscal_number": "Folio fiscal (UUID)",
   "payroll.runs.type_label.christmas_bonus": "Aguinaldo",
   "settings.sections_meta.einvoicing_regime.keywords": "facturación electrónica cfdi sat pac timbrado certificado csd",
   "settings.sections_meta.profile.keywords": "empresa rfc razón social dirección",

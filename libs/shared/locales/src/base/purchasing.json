@@ -27,7 +27,7 @@
   "purchasing.agreements.close_reason": {
     "es": "Motivo del cierre",
     "en": "Reason for closing",
-    "pt": "Motivo do fecho"
+    "pt": "Motivo do fechamento"
   },
   "purchasing.agreements.close_title": {
     "es": "Cerrar el acuerdo",
@@ -135,7 +135,7 @@
     "pt": "Rascunho"
   },
   "purchasing.agreements.subtitle": {
-    "es": "Precios pactados con un proveedor por un periodo, con topes por línea y en total. Cada entrega es una orden de compra a esos precios.",
+    "es": "Precios pactados con un proveedor por un período, con topes por línea y en total. Cada entrega es una orden de compra a esos precios.",
     "en": "Prices agreed with a supplier for a period, with ceilings per line and overall. Each release is a purchase order at those prices.",
     "pt": "Preços acordados com um fornecedor por um período, com tetos por linha e no total. Cada entrega é uma ordem de compra a esses preços."
   },
@@ -237,17 +237,17 @@
   "purchasing.landed_costs.no_receipts": {
     "es": "No hay recepciones contabilizadas.",
     "en": "There are no posted receipts.",
-    "pt": "Não há receções contabilizadas."
+    "pt": "Não há recebimentos contabilizados."
   },
   "purchasing.landed_costs.not_saved": {
     "es": "No se pudo guardar.",
     "en": "Could not be saved.",
-    "pt": "Não foi possível guardar."
+    "pt": "Não foi possível salvar."
   },
   "purchasing.landed_costs.receipts": {
     "es": "Recepciones a las que corresponde",
     "en": "Receipts it belongs to",
-    "pt": "Receções a que corresponde"
+    "pt": "Recebimentos a que corresponde"
   },
   "purchasing.landed_costs.reference": {
     "es": "Documento de referencia",
@@ -367,7 +367,7 @@
   "purchasing.orders.form.close_reason": {
     "es": "Motivo del cierre",
     "en": "Reason for closing",
-    "pt": "Motivo do fecho"
+    "pt": "Motivo do fechamento"
   },
   "purchasing.orders.form.close_reason_too_short": {
     "es": "Escribe un motivo de al menos 3 caracteres.",
@@ -492,7 +492,7 @@
   "purchasing.orders.form.receive": {
     "es": "Registrar recepción",
     "en": "Record a delivery",
-    "pt": "Registar receção"
+    "pt": "Registrar recebimento"
   },
   "purchasing.orders.form.received": {
     "es": "Recibido",
@@ -517,12 +517,12 @@
   "purchasing.orders.form.save_failed": {
     "es": "No se pudo guardar la orden.",
     "en": "The order could not be saved.",
-    "pt": "Não foi possível guardar a ordem."
+    "pt": "Não foi possível salvar a ordem."
   },
   "purchasing.orders.form.saved": {
     "es": "Orden guardada.",
     "en": "Order saved.",
-    "pt": "Ordem guardada."
+    "pt": "Ordem salva."
   },
   "purchasing.orders.form.send": {
     "es": "Marcar como enviada al proveedor",
@@ -808,12 +808,12 @@
   "purchasing.receipts.return_done": {
     "es": "Devolución registrada: el inventario y el costo se ajustaron.",
     "en": "Return recorded: stock and cost were adjusted.",
-    "pt": "Devolução registada: o stock e o custo foram ajustados."
+    "pt": "Devolução registrada: o stock e o custo foram ajustados."
   },
   "purchasing.receipts.return_failed": {
     "es": "No se pudo registrar la devolución.",
     "en": "The return could not be recorded.",
-    "pt": "Não foi possível registar a devolução."
+    "pt": "Não foi possível registrar a devolução."
   },
   "purchasing.receipts.return_quantity": {
     "es": "Cantidad",
@@ -823,12 +823,12 @@
   "purchasing.receipts.return_quantity_invalid": {
     "es": "La cantidad debe ser mayor que cero y no superar lo que queda de la recepción.",
     "en": "The quantity must be above zero and not exceed what remains of the receipt.",
-    "pt": "A quantidade deve ser maior que zero e não exceder o que resta da receção."
+    "pt": "A quantidade deve ser maior que zero e não exceder o que resta do recebimento."
   },
   "purchasing.receipts.return_quantity_message": {
     "es": "{{description}}: ¿cuántas unidades vuelven al proveedor? Quedan {{available}} de esta recepción.",
     "en": "{{description}}: how many units go back to the supplier? {{available}} remain from this receipt.",
-    "pt": "{{description}}: quantas unidades voltam ao fornecedor? Restam {{available}} desta receção."
+    "pt": "{{description}}: quantas unidades voltam ao fornecedor? Restam {{available}} deste recebimento."
   },
   "purchasing.receipts.return_reason_message": {
     "es": "¿Por qué se devuelve? El motivo queda en el documento de devolución.",
@@ -1063,12 +1063,12 @@
   "purchasing.requisitions.form.save_failed": {
     "es": "No se pudo guardar la requisición.",
     "en": "The requisition could not be saved.",
-    "pt": "Não foi possível guardar a requisição."
+    "pt": "Não foi possível salvar a requisição."
   },
   "purchasing.requisitions.form.saved": {
     "es": "Requisición guardada.",
     "en": "Requisition saved.",
-    "pt": "Requisição guardada."
+    "pt": "Requisição salva."
   },
   "purchasing.requisitions.form.submit": {
     "es": "Enviar a aprobación",
@@ -1326,7 +1326,7 @@
   "purchasing.rfqs.quote_recorded": {
     "es": "Cotización registrada.",
     "en": "Quotation recorded.",
-    "pt": "Cotação registada."
+    "pt": "Cotação registrada."
   },
   "purchasing.rfqs.quote_status.awarded": {
     "es": "Adjudicada",
@@ -1356,7 +1356,7 @@
   "purchasing.rfqs.record_quote": {
     "es": "Registrar una cotización",
     "en": "Record a quotation",
-    "pt": "Registar uma cotação"
+    "pt": "Registrar uma cotação"
   },
   "purchasing.rfqs.reference": {
     "es": "Referencia del proveedor",
@@ -1381,7 +1381,7 @@
   "purchasing.rfqs.save_quote": {
     "es": "Guardar cotización",
     "en": "Save quotation",
-    "pt": "Guardar cotação"
+    "pt": "Salvar cotação"
   },
   "purchasing.rfqs.see_order": {
     "es": "Ver la orden de compra",
@@ -1396,7 +1396,7 @@
   "purchasing.rfqs.sent": {
     "es": "Solicitud enviada: ya puedes registrar cotizaciones.",
     "en": "Request sent: you can now record quotations.",
-    "pt": "Pedido enviado: já pode registar cotações."
+    "pt": "Pedido enviado: já pode registrar cotações."
   },
   "purchasing.rfqs.standing": {
     "es": "Situación",

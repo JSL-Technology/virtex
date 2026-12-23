@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { AccessAuditPort, ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
+import { AccessAuditPort, ChangeAuditPort, RecordedAccess, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { AuditTrailService } from './audit.service';
 import { ActionType } from './entities/audit-log.entity';
 
-/** `AccessAuditPort`, written exactly as `AuditAccessInterceptor` writes a read. */
+/** `AccessAuditPort`: one row per access, the same whichever way it came in. */
 @Injectable()
 export class AccessAuditAdapter extends AccessAuditPort {
   private readonly logger = new Logger(AccessAuditAdapter.name);
@@ -13,20 +13,26 @@ export class AccessAuditAdapter extends AccessAuditPort {
     super();
   }
 
-  recordRead(access: { userId: string; organizationId: string; entity: string; via: string; identifiers?: Record<string, unknown> }): void {
-    void this.audit
+  async recordAccess(access: RecordedAccess): Promise<void> {
+    await this.audit
       .record(
         // A report the scheduler generated reads as no one in particular, not as an empty id.
         access.userId || null,
         access.entity,
+        // An access has no single row behind it: what identifies it is the query. The entity's own
+        // name is the id, and the parameters that scoped it are the payload.
         access.entity,
-        ActionType.READ,
-        { action: 'read', endpoint: access.via, ...(access.identifiers ?? {}) },
+        access.action === 'EXPORT' ? ActionType.EXPORT : ActionType.READ,
+        { action: access.action.toLowerCase(), endpoint: access.via, ...(access.identifiers ?? {}) },
         undefined,
-        undefined,
+        access.ipAddress,
         access.organizationId,
       )
       .catch((error: Error) => this.logger.error(`No se pudo registrar el acceso a ${access.entity}: ${error.message}`));
+  }
+
+  recordRead(access: { userId: string; organizationId: string; entity: string; via: string; identifiers?: Record<string, unknown> }): void {
+    void this.recordAccess({ ...access, action: 'READ' });
   }
 }
 

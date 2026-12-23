@@ -32,9 +32,10 @@ describeWithDb('quotations and agreements', () => {
   let rfqs: RfqsService;
   let agreements: PurchaseAgreementsService;
   const goodsReceipts = {
+    holdGoods: jest.fn(async () => undefined),
     receiveGoods: jest.fn(async (_m: unknown, _o: string, receipt: { lines: readonly unknown[] }) => ({ journalEntryId: null, stocked: receipt.lines.map(() => false), warehouseId: null })),
     returnGoods: jest.fn(async () => null),
-    absorbReceivedCostDifference: jest.fn(async () => ({ absorbed: 0, units: 0 })),
+    absorbReceivedCostDifferences: jest.fn(async (_m: unknown, _o: string, asked: readonly unknown[]) => asked.map(() => ({ absorbed: 0, units: 0 }))),
   };
 
   let organizationId: string;

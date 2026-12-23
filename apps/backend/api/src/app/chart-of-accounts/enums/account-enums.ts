@@ -34,6 +34,8 @@ export enum AccountCategory {
     OPERATING_EXPENSE = 'OPERATING_EXPENSE',
     NON_OPERATING_EXPENSE = 'NON_OPERATING_EXPENSE',
     COST_OF_GOODS_SOLD = 'COST_OF_GOODS_SOLD',
+    /** The tax on the result itself, presented after it (IAS 1.82(d), IAS 12.77). */
+    INCOME_TAX_EXPENSE = 'INCOME_TAX_EXPENSE',
 }
 
 

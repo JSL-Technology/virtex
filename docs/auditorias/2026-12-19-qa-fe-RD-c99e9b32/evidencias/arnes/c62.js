@@ -1,0 +1,12 @@
+await apOpen(/José Ram/, 'José');
+await p.locator('#supplierInvoiceNumber').fill('JR-001');
+await p.locator('#paymentMethodCode').selectOption('01');
+await apLine(0, 'Plátanos (racimos) para cafetería', 100, 25, 'GOODS');
+await apAcct(0, 'Otros Gastos');
+await p.getByRole('button', { name: 'Mostrar' }).click(); await p.waitForTimeout(500);
+await apSel('fiscal-purchaseCategory', '09');
+await p.waitForTimeout(500);
+await apVals();
+await shot(p, '63a-ap-p4-informal-sin-ncf');
+await apSave('63b-ap-p4-guardada');
+const t = await p.locator('#main-content').innerText(); const k = t.indexOf('Información general'); console.log(t.slice(k, k + 600));

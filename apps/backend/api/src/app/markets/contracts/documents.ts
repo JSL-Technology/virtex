@@ -86,6 +86,11 @@ export interface DocumentToNumber {
     taxId: string | null;
     /** The identity document recorded for the buyer (`RNC`, `RUC`, `CUIT`), when recorded. */
     documentCode: string | null;
+    /**
+     * The country that issued that document, `XX` for a passport, when recorded (QA-04). A
+     * passport whose number happens to have an RNC's shape is still not an RNC.
+     */
+    documentCountry: string | null;
     countryCode: string | null;
     taxpayerKind: TaxpayerKindValue | null;
     /** The buyer's market-specific fiscal data (a VAT condition), where it is recorded. */
@@ -284,6 +289,8 @@ export type CancellationRoute =
 export interface MarketCancellationPolicy {
   electronic: CancellationRoute;
   traditional: CancellationRoute;
+  /** Both, said to a person of the market in its own words, for what the product states it covers. */
+  howItIsDone?: string;
 }
 
 /**
@@ -381,6 +388,14 @@ export interface MarketDocuments {
   debitNotes: boolean;
   /** The customer a sale names when it names nobody: «Consumidor final», «Público en general». */
   defaultCustomer: { nameKey: string };
+  /**
+   * What heads the printed document. `TYPE_NAME`: the authority prescribes that it state, in
+   * words, the denomination of its document type — the DGII's «Tipo de Comprobante Fiscal
+   * Electrónico […] en palabras» (*Informe Técnico e-CF* §18.2.1) —, printed verbatim from the
+   * type's `name` as the legal name it is, in every reading language, like the RNC. Absent: the
+   * document's generic name (invoice, credit note, debit note) in the reader's language.
+   */
+  printedTitle?: 'TYPE_NAME';
   numbering: MarketNumbering;
   /** What the authority prescribes when its electronic documents cannot be issued or sent; null where none is modelled. */
   contingency?: MarketContingencyPolicy | null;

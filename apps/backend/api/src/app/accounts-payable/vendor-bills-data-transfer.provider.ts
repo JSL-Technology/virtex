@@ -153,6 +153,8 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
     return Object.assign(new CreateVendorBillDto(), {
       vendorId: supplier.id,
       supplierFiscalNumber: row.supplierFiscalNumber,
+      // The payables of another system: whatever document backs one was issued there.
+      issuedElsewhere: true,
       supplierInvoiceNumber: row.supplierInvoiceNumber?.trim() || undefined,
       date: row.date,
       dueDate: row.dueDate,

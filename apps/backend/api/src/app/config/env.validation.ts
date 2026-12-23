@@ -383,8 +383,15 @@ export const envValidation = Joi.object({
   // Companies the fiscal outbox reconciler and the counterparty delivery work on at once, each on
   // its own connection (audit 2026-12-13, A-03). Keep it well under the database pool.
   FISCAL_RECONCILE_CONCURRENCY: Joi.number().integer().min(1).max(16).default(4),
+  // Documents owed from an outage sent per company and market in one pass once the authority is
+  // back: a sustained pace, not the backlog in a burst (R-09; services/contingency-recovery.ts).
+  FISCAL_RECOVERY_PER_PASS: Joi.number().integer().min(1).max(2000).default(200),
   // Bearer token the metrics scraper presents at GET /metrics. Unset: the route answers 404.
   METRICS_TOKEN: Joi.string().min(24).optional(),
+  // What this process is, published as `virtex_build_info`. The release bakes both into the image
+  // (.github/workflows/release.yml, apps/backend/api/Dockerfile): a deployment does not set them.
+  APP_VERSION: Joi.string().max(64).allow('').default(''),
+  GIT_COMMIT: Joi.string().max(64).allow('').default(''),
   // How long a decrypted signing certificate stays in memory (certificate-vault.service.ts). 0 turns
   // the cache off; at most a day, so a key rotation is never waited on for longer.
   SIGNING_CERT_CACHE_TTL_SECONDS: Joi.number().integer().min(0).max(86400).default(900),
@@ -475,6 +482,23 @@ export const envValidation = Joi.object({
     otherwise: Joi.boolean().truthy('true').falsy('false').valid(false).default(false),
   }),
 
+  // ── The process itself ────────────────────────────────────────────────────
+  PORT: Joi.number().port().default(3000),
+  // The proxies in front, whose word on the client's address is taken (`shared/http/trust-proxy.ts`):
+  // how many, or which. No default here: without it, it depends on the environment.
+  TRUST_PROXY: Joi.string().allow('').optional(),
+  // What the product is called in its emails, authenticator apps and passkeys.
+  APP_NAME: Joi.string().empty('').default('Virtex'),
+  CACHE_TTL: Joi.number().integer().min(0).default(600_000),
+  // Who may read the API's documentation outside production. Without a password, nobody.
+  SWAGGER_USER: Joi.string().empty('').default('admin'),
+  SWAGGER_PASSWORD: Joi.string().allow('').default(''),
+  // The plan of the companies the development seed creates.
+  DEV_SEED_PLAN: Joi.string().optional(),
+  // The directory of Microsoft accounts that may sign in: `common`, `organizations`, or one company's.
+  MICROSOFT_TENANT: Joi.string().empty('').default('common'),
+  PAC_TIMEOUT_MS: Joi.number().integer().positive().default(30_000),
+
   // ── Operational doors ─────────────────────────────────────────────────────
   //
   // Start with NO row-level isolation policies in the database. The first deployment, before the
@@ -492,11 +516,24 @@ export const envValidation = Joi.object({
   RS_PRIVATE_KEY: Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: Joi.string().optional() }),
   RS_PUBLIC_KEY: Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: Joi.string().optional() }),
   RS_KEY_ID: Joi.string().optional().default('key-1'),
+  // The public halves of the keys before this one, as JSON by key id, while tokens they signed last.
+  RS_RETIRED_PUBLIC_KEYS: Joi.string().allow('').optional(),
+  // With its unit: a bare number would be milliseconds, and nobody would stay signed in.
+  JWT_EXPIRATION_TIME: Joi.string().pattern(/^\d+[smhd]$/, 'a number and s, m, h or d').default('1h'),
 
   // Database. The development defaults match the `docker run postgres:16` command in the README
   // exactly, so a checkout plus that one container is a working environment with no .env at all.
   DB_HOST: devDefault('localhost'),
+  // How long a process that was asked to end may take to finish what it has in hand. Below the time
+  // the platform waits before it kills it.
+  SHUTDOWN_WAIT_MS: Joi.number().integer().min(0).max(600_000).default(100_000),
   DB_PORT: Joi.number().port().default(5432),
+  // Connections of each replica, how long a request waits for one, and how long a statement and an
+  // idle transaction may hold it. All the replicas together must fit in PostgreSQL's `max_connections`.
+  DB_POOL_SIZE: Joi.number().integer().min(2).max(500).default(20),
+  DB_POOL_WAIT_MS: Joi.number().integer().min(0).default(30_000),
+  DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(0).default(120_000),
+  DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: Joi.number().integer().min(0).default(60_000),
   DB_USERNAME: devDefault('postgres'),
   DB_PASSWORD: devDefault('postgres', Joi.string().allow('')),
   DB_NAME: devDefault('erp'),
@@ -512,6 +549,7 @@ export const envValidation = Joi.object({
   // application reads is declared here for that reason.
   DB_SSL: Joi.boolean().default(false),
   DB_SSL_REJECT_UNAUTHORIZED: Joi.boolean().default(true),
+  // The path of a PEM file, or the PEM itself (`shared/utils/pem-source.ts`).
   DB_SSL_CA: Joi.string().optional(),
   DB_LOGGING: Joi.boolean().default(false),
 

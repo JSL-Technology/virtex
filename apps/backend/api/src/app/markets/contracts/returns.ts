@@ -77,7 +77,10 @@ export interface ReturnSettlement {
   other: number;
 }
 
-/** One document the company ISSUED in the period, with every figure a return reports. */
+/**
+ * One document the company ISSUED in the period, with every figure a return reports — in the books'
+ * currency, at the rate the document was booked at, whatever currency it was issued in (QA-02).
+ */
 export interface ReturnSalesRecord {
   /** The number the authority gave it. Documents without one are not in the dataset. */
   fiscalNumber: string;
@@ -88,6 +91,13 @@ export interface ReturnSalesRecord {
   /** Who it was issued to, as recorded on the document itself. */
   counterpartyTaxId: string | null;
   counterpartyName: string | null;
+  /**
+   * Which document `counterpartyTaxId` is, as the document froze it beside the number (QA-04): the
+   * identity-document catalogue's code and the country that issued it (`XX` for a passport). Null
+   * where it was never recorded; a generator then reads the number by its shape.
+   */
+  counterpartyDocumentType: string | null;
+  counterpartyDocumentCountry: string | null;
   /** The number of the document this one modifies, where it modifies one. */
   modifiedFiscalNumber: string | null;
   /** What was invoiced before tax, net of discounts. */
@@ -116,6 +126,19 @@ export interface ReturnSalesRecord {
   /** Where it was issued: a document screen or a till. */
   origin: 'DOCUMENT' | 'TILL';
   /**
+   * Where it stands with the authority that receives it electronically (QA-14), so a return can
+   * tell what the authority already holds from what it has yet to accept. A document the authority
+   * rejected is not in the dataset at all: it is not valid.
+   */
+  authority: ReturnAuthorityStanding;
+  /**
+   * A note whose modified document the authority rejected (QA-03). That document is in no return,
+   * so the note has nothing there to modify: a return that subtracted it would subtract a sale it
+   * never declared. Kept in the dataset, flagged, so a generator can leave it out AND say so. False
+   * on anything that is not such a note.
+   */
+  modifiesRejectedDocument?: boolean;
+  /**
    * What the document declared to its authority beyond its figures, frozen when it was issued
    * (`FiscalFieldSpec.documentLevel`): the Dominican `tipoIngreso`. A return reads it from here,
    * never from the company's profile as it stands when the return is generated (audit 2026-12-13,
@@ -135,6 +158,18 @@ export interface ReturnSalesRecord {
    */
   lateCreditNote?: boolean;
 }
+
+/**
+ * A sales document's standing with the authority that receives it electronically:
+ *
+ *  - `ACCEPTED`: accepted, with or without observations.
+ *  - `AWAITING_VERDICT`: the authority holds it, or may hold it, and has not answered yet.
+ *  - `NOT_RECEIVED`: issued and never received: waiting to be sent, in contingency, or stopped by an
+ *    error on the issuer's side.
+ *  - `NOT_ELECTRONIC`: transmitted to no one: a pre-printed comprobante, or a market without an
+ *    electronic submission.
+ */
+export type ReturnAuthorityStanding = 'ACCEPTED' | 'AWAITING_VERDICT' | 'NOT_RECEIVED' | 'NOT_ELECTRONIC';
 
 /** One line of an issued document, as the tax engine stored it. */
 export interface ReturnSalesLine {
@@ -174,7 +209,10 @@ export interface ReturnWithholdingSuffered {
   bankName: string | null;
 }
 
-/** One document the company RECEIVED in the period, as its purchases return reports it. */
+/**
+ * One document the company RECEIVED in the period, as its purchases return reports it — every
+ * amount in the books' currency, at the rate the bill was booked at (QA-02).
+ */
 export interface ReturnPurchaseRecord {
   kind: 'bill' | 'credit_note';
   /** The product's own number for it, to name it in a refusal a person must act on. */
@@ -184,6 +222,17 @@ export interface ReturnPurchaseRecord {
   /** ISO 3166-1 alpha-2 where the supplier is established; null when not recorded. */
   supplierCountry: string | null;
   fiscalNumber: string | null;
+  /**
+   * `fiscalNumber` is a document the company issued itself and its authority rejected: the purchase
+   * happened and what was withheld is owed, but nothing valid backs it (QA-01).
+   */
+  withoutValidDocument: boolean;
+  /**
+   * The supplier's own number for the document that supports the purchase — its invoice, contract,
+   * promissory note or receipt — as the bill records it. Not the comprobante (`fiscalNumber`): a
+   * supplier abroad issues no NCF, and the DGII's 609 asks for this document (QA-22).
+   */
+  supplierDocumentNumber: string | null;
   /** The comprobante this one modifies: a credit note's bill. */
   modifiedFiscalNumber: string | null;
   date: string;
@@ -193,6 +242,11 @@ export interface ReturnPurchaseRecord {
    * (`MarketPurchases.fiscalAttributes`): the kind of goods or services, the kind of withholding.
    */
   fiscalAttributes: Readonly<Record<string, string>>;
+  /**
+   * The withholding regimes the bill followed, by the codes of `MarketWithholding.regimes`; empty
+   * where nothing was withheld, or where the withholding was stated as an exception.
+   */
+  withholdingRegimeCodes: readonly string[];
   /** The authority's code for how it was paid; null where the market publishes no catalogue. */
   paymentFiscalCode: string | null;
   servicesAmount: number;
@@ -250,7 +304,8 @@ export type ReturnAccountCategory =
   | 'NON_OPERATING_REVENUE'
   | 'OPERATING_EXPENSE'
   | 'NON_OPERATING_EXPENSE'
-  | 'COST_OF_GOODS_SOLD';
+  | 'COST_OF_GOODS_SOLD'
+  | 'INCOME_TAX_EXPENSE';
 
 /** One posted journal entry of the period, with its lines. */
 export interface ReturnJournalRecord {
@@ -357,11 +412,19 @@ export interface MarketReturnOption {
   /** The authority's own name for it: `tipoEnvio`, `numOrden`. */
   name: string;
   labelKey: string;
-  /** `CHOICE` is checked against `values`; `DATE` must be `YYYY-MM-DD`. */
-  kind: 'TEXT' | 'DATE' | 'CHOICE';
+  /**
+   * `CHOICE` is checked against `values`; `DATE` must be `YYYY-MM-DD`; `AMOUNT` is a non-negative
+   * amount in the books' currency, a dot before at most two decimals and no thousands separator —
+   * a figure only the taxpayer holds, such as the balance in its favour on the last return.
+   * `PERCENT` is a percentage from 0 to 100 with up to four decimals, as the authority publishes it
+   * (`6.19`, not `0.0619`).
+   */
+  kind: 'TEXT' | 'DATE' | 'CHOICE' | 'AMOUNT' | 'PERCENT';
   values?: readonly string[];
   /** Required for every filing of this kind. A rule that depends on another option is the generator's. */
   required?: boolean;
+  /** Whether the option is this company's: one form of several asks for it. Absent, it is everyone's. */
+  concerns?(filer: ReturnFiler): boolean;
 }
 
 /**
@@ -375,8 +438,11 @@ export interface MarketReturnOption {
 export interface ReturnRefusal {
   /** Catalogue key of the message. */
   messageKey: string;
-  /** The values the message names. */
-  params?: Readonly<Record<string, string | number>>;
+  /**
+   * The values the message names. What the screen already has a name for — an option of the filing —
+   * is cited by its key and worded in the reader's language, never by the parameter's own name.
+   */
+  params?: Readonly<Record<string, string | number | { readonly messageKey: string }>>;
 }
 
 /**
@@ -401,6 +467,8 @@ export interface ReturnDispensation {
 export interface ReturnDispensationFacts {
   /** Which comprobantes the company issues, where its market has two kinds; null if not set. */
   emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null;
+  /** Who files, with what it declared to its authority: a tax regime of its own files other returns. */
+  filer: ReturnFiler;
   sales?: readonly ReturnSalesRecord[];
 }
 
@@ -443,8 +511,19 @@ export interface MarketReturnFiling {
    * Named by the product's own permission key, as `prepareWith` names its routes.
    */
   permission?: string;
+  /**
+   * Whether the filing is this company's at all: a form that exists only for the taxpayers of a
+   * special regime is not offered to the others. Absent, it is every company's of the market.
+   * Asked for directly by one it is not for, its generator refuses it and says why.
+   */
+  concerns?(filer: ReturnFiler): boolean;
   /** When the authority does not ask for this filing; absent for a filing that is always owed. */
   dispensation?(facts: ReturnDispensationFacts): ReturnDispensation | null;
+  /**
+   * The dispensation turns on what the company issued in the period, so a built period hands it its
+   * sales. Without it they are not read: an annual return would load a year of them for nothing.
+   */
+  dispensationReadsSales?: true;
   /** The file itself, from the period's facts. */
   build(
     dataset: ReturnDataset,

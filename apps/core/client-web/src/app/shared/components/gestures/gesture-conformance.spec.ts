@@ -1,5 +1,6 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseTemplate } from '@angular/compiler';
 import { MODULES } from '../../../core/modules/module-registry';
 import { WindowKind } from '../../../core/modules/module-manifest';
 
@@ -82,4 +83,36 @@ describe('conformidad de los gestos', () => {
       expect([...new Set(infractoras)]).toEqual([]);
     });
   }
+
+  /**
+   * A table scrolls sideways in a box of its own, and a box that scrolls may shrink to nothing: next
+   * to other blocks, in a body as tall as the window, it did. The calendar of tax returns became a
+   * grey line as soon as the drafts under it filled the page. Such a page is `stacked`.
+   */
+  it('a list that shows its table beside other blocks is stacked, so the table keeps its height', () => {
+    type Node = { name?: string; attributes?: { name: string; value: string }[]; inputs?: { name: string }[]; children?: Node[]; branches?: Node[]; cases?: Node[]; groups?: Node[]; empty?: Node | null };
+    /** The elements projected at this level, whatever `@if` or `@for` each of them is behind. */
+    const elements = (nodes: Node[]): Node[] =>
+      nodes.flatMap((node) => (node.name ? [node] : elements([...(node.children ?? []), ...(node.branches ?? []), ...(node.cases ?? []), ...(node.groups ?? []), ...(node.empty ? [node.empty] : [])])));
+    const lists = (nodes: Node[]): Node[] => elements(nodes).flatMap((node) => (node.name === 'vx-list-shell' ? [node] : lists(node.children ?? [])));
+    const has = (node: Node, name: string) => !!node.attributes?.some((one) => one.name === name) || !!node.inputs?.some((one) => one.name === name);
+    const isTable = (node: Node) => /\btable-(container|wrapper)\b/.test(node.attributes?.find((one) => one.name === 'class')?.value ?? '');
+
+    const templateOf = (file: string) => {
+      const code = readFileSync(file, 'utf8');
+      return file.endsWith('.html') ? code : (code.match(/template: `([\s\S]*?)`/)?.[1] ?? '');
+    };
+    const files = readdirSync(join(APP, 'features'), { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.(html|ts)$/.test(file) && !file.endsWith('.spec.ts'))
+      .map((file) => join(APP, 'features', file))
+      .filter((file) => templateOf(file).includes('<vx-list-shell'));
+    expect(files.length).toBeGreaterThan(60);
+    const squeezed = files.filter((file) =>
+      lists(parseTemplate(templateOf(file), file).nodes as Node[]).some((list) => {
+        const blocks = elements(list.children ?? []).filter((node) => !node.attributes?.some((one) => /^list[A-Z]/.test(one.name)) && (isTable(node) || node.name === 'section'));
+        return blocks.length > 1 && blocks.some(isTable) && !has(list, 'stacked');
+      }),
+    );
+    expect(squeezed.map((file) => file.replace(APP, '').replace(/^\//, ''))).toEqual([]);
+  });
 });

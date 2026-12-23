@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
-import { signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { environment } from '../../../../environments/environment';
 import { TerminalConfigService } from '../../../core/terminal-config.service';
 import { ToastService } from '../../../core/toast.service';
 import { TillStore } from '../../../state/till.store';
+import { OfflineSigningPanelComponent } from './offline-signing-panel.component';
 import { SettingsDialogComponent } from './settings-dialog.component';
 
 /** POS-01 / POS-02 / POS-04: the till's settings say what is wrong, keep to settings, and say where they live. */
@@ -17,12 +19,25 @@ describe('SettingsDialogComponent', () => {
       imports: [SettingsDialogComponent],
       providers: [provideTranslateService(), { provide: TillStore, useValue: till }, { provide: ToastService, useValue: toast }],
     });
+    // Its own tests; here, only that it is there.
+    TestBed.overrideComponent(SettingsDialogComponent, { remove: { imports: [OfflineSigningPanelComponent] }, add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
     const fixture = TestBed.createComponent(SettingsDialogComponent);
     fixture.detectChanges();
     return { fixture, root: fixture.nativeElement as HTMLElement };
   }
 
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    jest.clearAllMocks();
+    jest.restoreAllMocks();
+  });
+
+  it('says which version the till runs, and nothing where none was published', () => {
+    const line = (root: HTMLElement) => Array.from(root.querySelectorAll('p')).filter((p) => p.textContent?.includes('pos.settings.version'));
+    expect(line(create().root)).toHaveLength(0);
+    TestBed.resetTestingModule();
+    jest.replaceProperty(environment, 'version', '1.4.0 (784df47)');
+    expect(line(create().root)).toHaveLength(1);
+  });
 
   it('says why an identifier is refused, under the field, instead of only greying the button', () => {
     const { fixture, root } = create();
@@ -60,6 +75,7 @@ describe('SettingsDialogComponent', () => {
   it('keeps the shortcuts out, linked, and says the settings live on this device', () => {
     const { fixture, root } = create();
     expect(root.querySelector('kbd')).toBeNull();
+    expect(root.querySelector('pos-offline-signing-panel')).not.toBeNull();
     expect(root.querySelector('.note')?.textContent).toContain('pos.settings.device_note');
     const opened = jest.fn();
     fixture.componentInstance.showShortcuts.subscribe(opened);

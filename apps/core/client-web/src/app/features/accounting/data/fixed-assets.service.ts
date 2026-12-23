@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { Page } from '../../../core/api/page';
 import type { DepreciationConvention, LocalizedName } from '@virtex/shared/types';
+import { toCents } from '@virtex/shared/money';
 
 export type FixedAssetStatus = 'IN_USE' | 'DISPOSED' | 'SOLD';
 export type DepreciationMethod = 'STRAIGHT_LINE' | 'DOUBLE_DECLINING_BALANCE' | 'SUM_OF_YEARS_DIGITS' | 'DECLINING_BALANCE';
@@ -685,7 +686,7 @@ export interface FixedAssetQuery {
  * off its opening balance, so the comparison is exact.
  */
 export function hasBeenDepreciated(asset: Pick<FixedAsset, 'accumulatedDepreciation' | 'openingAccumulatedDepreciation'>): boolean {
-  return Math.round(asset.accumulatedDepreciation * 100) > Math.round(asset.openingAccumulatedDepreciation * 100);
+  return toCents(asset.accumulatedDepreciation) > toCents(asset.openingAccumulatedDepreciation);
 }
 
 /** The fixed-asset register (audit H-21). */

@@ -1,0 +1,64 @@
+@use '../../../../assets/styles/form-page' as form;
+
+:host {
+  @include form.form-page;
+  display: block;
+}
+
+.tax-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.tax-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.grid-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-4);
+  width: 100%;
+}
+
+//  Una cifra calculada y de dónde sale: rótulo, importe y norma en una línea que se
+//  parte en pantalla estrecha sin separar el importe de su rótulo.
+.tax-figure {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) minmax(7rem, auto) 1fr;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  width: 100%;
+
+  &__label { color: var(--content-secondary); font-size: var(--text-sm); }
+
+  &__amount {
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-semibold);
+    text-align: end;
+  }
+
+  &__source { color: var(--content-secondary); font-size: var(--text-xs); }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr auto;
+    &__source { grid-column: 1 / -1; }
+  }
+}
+
+//  Las acciones de la sección empiezan donde empieza el texto, no donde su relleno.
+.link-button { margin-inline-start: calc(var(--control-padding-x) * -1); }
+
+.tax-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--warning-border);
+  background: var(--warning-surface);
+  font-size: var(--text-sm);
+
+  a { margin-inline-start: var(--space-2); color: var(--accent-text); }
+}

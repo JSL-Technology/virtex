@@ -88,6 +88,11 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
     expect(incomeTaxIr1.tracked).toBe(false);
   });
 
+  it('warns a shop, and not a professional, about the inventory method the Code asks for (art. 303)', async () => {
+    expect(await fileOf(dataset(SHOP))).toContain('antes de llenar las casillas 15 a 20 del Anexo B');
+    expect(await fileOf(dataset(FEES_ONLY))).not.toContain('UEPS');
+  });
+
   describe('box 11: the template’s scale', () => {
     it('with the exención taken in box 6, applies the scale less RD$416,220', () => {
       expect(ir1LiquidatedTax(0, true)).toBe(0);
@@ -125,6 +130,15 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
     // 79,775.15 + 25 % × (583,780 − 450,903)
     expect(box.get('11')).toBe('112994.40');
     expect(box.get('16')).toBe('112994.40');
+  });
+
+  it('does not take the year’s own income tax for a cost: same boxes with it posted as without', async () => {
+    const taxed = [...FEES_ONLY, account('5950', 'EXPENSE', 'INCOME_TAX_EXPENSE', 0, 112_994.4)];
+    const box = boxes(await fileOf(dataset(taxed)));
+    expect(box.get('1')).toBe('1000000.00');
+    // The exención is lost by reporting costs, and the tax on the income is not one.
+    expect(box.get('6')).toBe('416220.00');
+    expect(box.get('11')).toBe('112994.40');
   });
 
   it('denies it to one who reports costs, and liquidates with the withholdings of Anexo A', async () => {

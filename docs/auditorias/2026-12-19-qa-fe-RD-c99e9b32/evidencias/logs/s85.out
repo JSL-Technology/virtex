@@ -1,0 +1,12 @@
+PDF saved /tmp/claude-0/s/257092491820/scratchpad/qa/dl/E310000000006.pdf
+XML saved /tmp/claude-0/s/257092491820/scratchpad/qa/dl/E310000000006.xml
+timbre href http://localhost:8085/testecf/consultatimbre?RncEmisor=130456781&RncComprador=101010632&ENCF=E310000000006&FechaEmision=19-12-2026&MontoTotal=5900.00&FechaFirma=19-12-2026%2003%3A12%3A17&CodigoSeguridad=m2ZWzj
+console=34 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)

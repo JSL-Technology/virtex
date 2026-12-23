@@ -129,8 +129,14 @@ export interface FiscalFieldSpec {
   type: 'select' | 'text';
   /** True when the authority admits several answers at once (Colombia's responsibilities). */
   multiple?: boolean;
-  /** For `select`. Codes are the authority's own. */
+  /** For `select`. Codes are the authority's own, unless `hideCodes`. */
   options?: readonly FiscalFieldOption[];
+  /**
+   * The codes say nothing to whoever answers: they are the product's (`MOVABLE_RENTAL`), or repeat
+   * the answer (`SI`). They are stored and sent as any other, and no screen shows them; an
+   * authority's published code is shown beside its label, because people know it by that code.
+   */
+  hideCodes?: boolean;
   /** For `text`. Anchored on both ends by the validator. */
   pattern?: string;
   /** Placeholder, and the shape a support agent will recognise. */

@@ -11,6 +11,7 @@ import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { AdjustmentStatus, AuditAdjustmentsService, ProposedAdjustment } from '../../../../core/api/audit-adjustments.service';
 import { ChartOfAccountsApiService } from '../../data/chart-of-accounts.service';
+import { sumAmounts } from '@virtex/shared/money';
 
 export const AUDIT_ADJUSTMENT_STATUS: Record<AdjustmentStatus, { key: string; tone: DocumentTone }> = {
   PENDING_APPROVAL: { key: 'audit_adjustments.status.pending_approval', tone: 'warning' },
@@ -66,7 +67,7 @@ export class AuditAdjustmentDetailPage implements OnInit {
   readonly totals = computed(() => {
     const lines = this.proposal()?.lines ?? [];
     const sum = (pick: (line: { debit: number; credit: number }) => number) =>
-      lines.reduce((total, line) => total + Math.round(Number(pick(line) || 0) * 100), 0) / 100;
+      sumAmounts(lines.map((line) => Number(pick(line) || 0)));
     return { debit: sum((line) => line.debit), credit: sum((line) => line.credit) };
   });
   readonly entryLink = computed(() => {

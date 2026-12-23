@@ -7,12 +7,14 @@ import {
   Logger,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { STATUS_CODES as STATUS_TITLES } from 'node:http';
 import { EntityNotFoundError, QueryFailedError } from 'typeorm';
 import { I18nService } from './i18n.service';
 import { isLocalizedError } from './localized.exception';
 import { composeKey } from '@virtex/shared/types';
 import { currentLanguage } from './request-locale';
 import { fieldLabel, fieldLabelKey } from './validation-messages';
+import { FieldProblem, PROBLEM_MEDIA_TYPE, ProblemDetails, isPublicApiPath } from '../common/public-api/problem-details';
 
 /**
  * The single place an error becomes a sentence.
@@ -101,6 +103,13 @@ export class I18nExceptionFilter implements ExceptionFilter {
       this.logger.debug(`${where} -> ${status} ${code}`);
     }
 
+    const path = httpAdapter.getRequestUrl(request) ?? '';
+    if (isPublicApiPath(path)) {
+      httpAdapter.setHeader(ctx.getResponse(), 'content-type', PROBLEM_MEDIA_TYPE);
+      httpAdapter.reply(ctx.getResponse(), this.problemOf({ status, code, messageKey, params, extra }, path, String(request?.id ?? '')), status);
+      return;
+    }
+
     httpAdapter.reply(
       ctx.getResponse(),
       {
@@ -114,6 +123,30 @@ export class I18nExceptionFilter implements ExceptionFilter {
       },
       status,
     );
+  }
+
+  /**
+   * The same failure as the public API states it (RFC 9457, ADR-0017).
+   *
+   * Worded here, unlike for our own screens: a program has no catalogue to resolve a key with, and
+   * what reaches a person through it is this sentence.
+   */
+  private problemOf({ status, code, messageKey, params, extra }: Described, path: string, requestId: string): ProblemDetails {
+    const language = currentLanguage();
+    const fields = (extra['fieldErrors'] ?? []) as Array<{ property: string; key: string; params?: Record<string, unknown> }>;
+    const errors: FieldProblem[] = fields.map(({ property, key, params: of }) => ({ field: property, detail: this.i18n.translate(key, language, of ?? {}) }));
+    // Inside, a code is a catalogue key or a constant in capitals. Published, it is written one way.
+    const published = code.toLowerCase();
+    return {
+      type: `urn:virtex:problem:${published.replace(/_/g, '-')}`,
+      title: STATUS_TITLES[status] ?? 'Error',
+      status,
+      detail: this.i18n.translate(messageKey, language, params),
+      code: published,
+      instance: path.split('?')[0],
+      requestId,
+      ...(errors.length ? { errors } : {}),
+    };
   }
 
   /**
@@ -155,6 +188,11 @@ export class I18nExceptionFilter implements ExceptionFilter {
   }
 
   private describe(exception: unknown): Described {
+    // The pool's own refusal (`connectionTimeoutMillis`), which has no class or code to tell it by.
+    if (exception instanceof Error && exception.message === 'timeout exceeded when trying to connect') {
+      return { status: HttpStatus.SERVICE_UNAVAILABLE, code: 'SERVER_BUSY', messageKey: 'errors.server_busy', params: {}, extra: {} };
+    }
+
     if (isLocalizedError(exception)) {
       return {
         status: exception.getStatus(),

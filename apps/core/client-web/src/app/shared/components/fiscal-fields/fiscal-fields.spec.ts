@@ -59,6 +59,30 @@ describe('fiscal field controls', () => {
 });
 
 describe('VxFiscalFieldsComponent', () => {
+  it('shows the authority’s code beside its label, and never the product’s own (QA-24)', () => {
+    const REGIME: FiscalFieldSpec = {
+      key: 'regimenTributario',
+      label: 'Régimen de tributación',
+      required: false,
+      type: 'select',
+      hideCodes: true,
+      options: [{ code: 'RST_INGRESOS', label: 'RST por ingresos' }],
+    };
+    TestBed.configureTestingModule({ imports: [VxFiscalFieldsComponent], providers: [provideTranslateService({ lang: 'es' })] });
+    const fb = TestBed.inject(FormBuilder);
+    const group = fb.group({});
+    syncFiscalFieldControls(group, [INCOME, REGIME], fb);
+    const fixture = TestBed.createComponent(VxFiscalFieldsComponent);
+    fixture.componentRef.setInput('group', group);
+    fixture.componentRef.setInput('fields', [INCOME, REGIME]);
+    fixture.componentRef.setInput('defaults', { regimenTributario: 'RST_INGRESOS' });
+    fixture.detectChanges();
+    const texts = [...(fixture.nativeElement as HTMLElement).querySelectorAll('option')].map((option) => option.textContent?.trim());
+    expect(texts).toContain('01 — Ingresos por operaciones (no financieros)');
+    expect(texts).toContain('RST por ingresos');
+    expect(texts.join(' ')).not.toContain('RST_INGRESOS');
+  });
+
   it('names the company’s answer in the empty option of a document’s field', () => {
     TestBed.configureTestingModule({ imports: [VxFiscalFieldsComponent], providers: [provideTranslateService()] });
     const fixture = TestBed.createComponent(VxFiscalFieldsComponent);

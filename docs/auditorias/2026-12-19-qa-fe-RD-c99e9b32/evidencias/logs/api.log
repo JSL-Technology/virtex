@@ -1,0 +1,2835 @@
+
+ NX   Running target serve for project api and 1 task it depends on:
+
+
+
+> nx run api:build
+
+> webpack-cli build --node-env=production
+
+webpack compiled [1m[32msuccessfully[39m[22m (f8e73374c92a9f52)
+
+> nx run api:serve:development
+
+[2m> [22m[2mnx run[22m api:build:development
+[2m> [22mwebpack-cli build --node-env=development
+webpack compiled [1m[32msuccessfully[39m[22m (6d9099d159a4b720)
+[2m[32m[39m[22m
+[7m[1m[32m NX [39m[22m[27m  [32mSuccessfully ran target [1mbuild[22m for project api[39m
+[1m[31mDebugger listening on ws://localhost:9229/3fee16c5-1906-4fd5-b388-3a0fb6c56d59
+For help, see: https://nodejs.org/learn/getting-started/debugging
+[39m[22m
+[1m[31m(node:1460) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[39m[22m
+🚀 Application is running on: http://127.0.0.1:3000/api/v1
+[01:09:32.683] [32mINFO[39m (1460): [36mStarting Nest application...[39m
+    [35mcontext[39m: "NestFactory"
+[01:09:32.684] [33mWARN[39m (1460): [36mTwilio credentials not found. SMS will not be sent.[39m
+    [35mcontext[39m: "TwilioSmsProvider"
+[01:09:32.684] [32mINFO[39m (1460): [36mInboxModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mPassportModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mMailerModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mWithholdingModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mUploadsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mQueuesModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mConfigHostModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mHttpModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mCommonModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mDiscoveryModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [33mWARN[39m (1460): [36mVAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY or VAPID_SUBJECT is not set; web push is disabled.[39m
+    [35mcontext[39m: "PushNotificationsService"
+    [35mevent[39m: "push_notifications_disabled"
+[01:09:32.684] [32mINFO[39m (1460): [36mLifecycleModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mGeoModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mConfigModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mConfigModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mCacheModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mCacheModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mMetricsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mEventEmitterModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mScheduleModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mEventEmitterModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mPrometheusModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mKeyManagementModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mThrottlerModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mJwtModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mLoggerModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mSocketAuthenticationModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mSearchModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mCacheModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mCacheModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mMailerCoreModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBullModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mWebsocketsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mMailModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mGoogleRecaptchaModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mJobsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mHealthModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmCoreModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mSchedulerModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mUserCacheModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTypeOrmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mFiscalNumberingModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTenancyModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mPushNotificationsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mPeriodLockModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mIdempotencyModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mSharedModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mStorageModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mOrgSettingsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mI18nModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mContractsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mMyWorkModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mOverviewModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mControlPlaneModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mLocalizationProvisioningModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mDocumentSequencesModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mRelationshipMapModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mUnitsOfMeasureModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mTaxesModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mDimensionsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBiModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mManufacturingModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mSupplyChainModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mProjectsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mDocumentsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mLegalModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mAnalyticalReportingModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mNotificationsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mAuditModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mRolesModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mExtensionsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mHcmModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mBudgetsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mWorkflowsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mEinvoicingAdminModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mPriceListsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mDepreciationModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mAppModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mSuppliersModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mFinancialReportingModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mInboundMailModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mCurrenciesModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mLocalizationModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mComplianceModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mChartOfAccountsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mWorkflowEngineModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mCustomerServiceModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mSsoAdminModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mDataTransferModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mConsolidationModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mReportsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mReconciliationModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mUsersModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mDatasheetsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mAuditAdjustmentsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mSaasModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mDashboardModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mInventoryModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mOrganizationsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mJournalEntriesModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mIntercompanyModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.684] [32mINFO[39m (1460): [36mEinvoicingModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mPaymentModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mCustomersModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mTreasuryModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mAiModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mFixedAssetsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mPayrollModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mPosModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mAccountingModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mAccountsPayableModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mProcurementModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mSalesModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mCollectionsModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mAuthModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mInvoicesModule dependencies initialized[39m
+    [35mcontext[39m: "InstanceLoader"
+[01:09:32.685] [32mINFO[39m (1460): [36mEventsGateway subscribed to the "user-status" message[39m
+    [35mcontext[39m: "WebSocketsController"
+[01:09:32.685] [33mWARN[39m (1460): [36mUnsupported route path: "/api/v1/*". In previous versions, the symbols ?, *, and + were used to denote optional or repeating path parameters. The latest version of "path-to-regexp" now requires the use of named parameters. For example, instead of using a route like /users/* to capture all routes starting with "/users", you should use /users/*path. For more details, refer to the migration guide. Attempting to auto-convert to "/api/v1/{*path}"...[39m
+    [35mcontext[39m: "LegacyRouteConverter"
+[01:09:32.685] [33mWARN[39m (1460): [36mUnsupported route path: "/api/v1/*". In previous versions, the symbols ?, *, and + were used to denote optional or repeating path parameters. The latest version of "path-to-regexp" now requires the use of named parameters. For example, instead of using a route like /users/* to capture all routes starting with "/users", you should use /users/*path. For more details, refer to the migration guide. Attempting to auto-convert to "/api/v1/{*path}"...[39m
+    [35mcontext[39m: "LegacyRouteConverter"
+[01:09:32.685] [33mWARN[39m (1460): [36mUnsupported route path: "/api/v1/*". In previous versions, the symbols ?, *, and + were used to denote optional or repeating path parameters. The latest version of "path-to-regexp" now requires the use of named parameters. For example, instead of using a route like /users/* to capture all routes starting with "/users", you should use /users/*path. For more details, refer to the migration guide. Attempting to auto-convert to "/api/v1/{*path}"...[39m
+    [35mcontext[39m: "LegacyRouteConverter"
+[01:09:32.685] [32mINFO[39m (1460): [36mJobsPanelController {/api/v1/me/jobs}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/me/jobs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mLifecycleController {/api/v1/lifecycles}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/lifecycles, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/lifecycles/:documentType, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAuthController {/api/v1/auth}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/login, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/refresh, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/refresh/revoke, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/logout, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/logout-all, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/change-password, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/session, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/.well-known/jwks.json, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/password-policy, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/forgot-password, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/reset-password, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/unlock-account, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAuthRegistrationController {/api/v1/auth}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/register-checkout, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/add-company-checkout, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/register-confirm, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/set-password-from-invitation, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/invitation/details, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAuthSocialController {/api/v1/auth}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/google, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/google/callback, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/microsoft, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/microsoft/callback, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/social-register-info, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/discover, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/:idpId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/:idpId/callback, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAuthStepUpController {/api/v1/auth}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/step-up, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/step-up/sso, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/step-up/sso/callback, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/step-up/challenge, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/step-up/status, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/impersonate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/stop-impersonation, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAuthMfaController {/api/v1/auth}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/2fa/generate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/2fa/enable, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/2fa/disable, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/2fa/backup-codes/generate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/2fa/send-email-verification, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/2fa/verify-email-verification, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/send-phone-otp, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/verify-phone, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/send-public-verification, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/verify-public-code, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/confirm-email-magic-link, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/verify-2fa, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAuthWebAuthnController {/api/v1/auth}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/webauthn/register/options, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/webauthn/register/verify, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/webauthn/credentials, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/webauthn/credentials/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/webauthn/credentials/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/webauthn/login/options, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/webauthn/login/verify, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAuthDesktopController {/api/v1/auth/desktop}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/desktop/start, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/desktop/info, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/desktop/approve, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/desktop/exchange, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAuthSessionController {/api/v1/auth}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sessions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sessions/revoke-others, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sessions/:id/origin, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sessions/:id/revoke, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAuditController {/api/v1/audit}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/audit, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/audit/entities, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mOrganizationSettingsController {/api/v1/organizations/settings}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/settings/:section, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/settings/:section, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMailSettingsController {/api/v1/organizations/mail-settings}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/mail-settings, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/mail-settings, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/mail-settings/test, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mBranchesController {/api/v1/organizations/branches}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branches/mine, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branches/access/:userId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branches/access/:userId, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branches, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branches/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branches, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branches/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branches/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mBrandingController {/api/v1/organizations/branding}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branding, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branding, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branding, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branding/logo, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/branding/logo, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mRegionalFormatController {/api/v1/organizations/regional-format}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/regional-format, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/regional-format, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mOrganizationsController {/api/v1/organizations}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/memberships, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/switch, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/profile, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/profile, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/security-settings, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/security-settings, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/subsidiaries, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/subsidiaries, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/subsidiaries/link, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/organizations/subsidiaries/:subsidiaryId, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mStorageObjectsController {/api/v1/storage}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/storage/objects, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mChartOfAccountsController {/api/v1/chart-of-accounts}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/tree/roots, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/tree/children/:parentId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/:id/deactivate, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/:id/block, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/:id/unblock, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/batch/deactivate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/merge/preview, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/merge, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAccountSegmentsController {/api/v1/chart-of-accounts/segment-definitions}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/segment-definitions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/segment-definitions, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/segment-definitions/initialize, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAccountHistoryController {/api/v1/chart-of-accounts/:accountId/history}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/chart-of-accounts/:accountId/history, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mJournalEntriesController {/api/v1/journal-entries}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/:id/reverse, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/:id/create-reversal, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/import/headers, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/import/preview, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/import/confirm, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/:id/attachments, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/:id/attachments, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/attachments/:attachmentId/download, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/attachments/:attachmentId, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mRecurringJournalEntriesController {/api/v1/recurring-journal-entries}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/recurring-journal-entries, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/recurring-journal-entries, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/recurring-journal-entries/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/recurring-journal-entries/:id/entries, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/recurring-journal-entries/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/recurring-journal-entries/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mJournalEntryTemplatesController {/api/v1/journal-entry-templates}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entry-templates, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entry-templates, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entry-templates/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entry-templates/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entry-templates/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entry-templates/:id/create-entry, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mJournalsController {/api/v1/journals}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journals, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journals, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journals/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journals/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journals/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mAdjustmentsController {/api/v1/journal-entries/adjustments}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/adjustments/reclassify, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/journal-entries/adjustments/period-end, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mWorkflowsController {/api/v1/workflows}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/workflows/approvals/pending, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/workflows/approvals/:requestId/history, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/workflows/approve/:requestId, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/workflows/reject/:requestId, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/workflows/policies, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/workflows/policies, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/workflows/policies/:policyId, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/workflows/policies/:policyId, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mCurrenciesController {/api/v1/currencies}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/currencies, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/currencies, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/currencies/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/currencies/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/currencies/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mExchangeRatesController {/api/v1/exchange-rates}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rates/update, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rates/backfill, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rates, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rates/import, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rates/history, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rates/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rates/official-sources, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rates, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mPriceIndicesController {/api/v1/price-indices}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/price-indices, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/price-indices/:code/values, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/price-indices/:code/values/:period/history, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/price-indices/:code/values, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/price-indices/:code/published-values, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mExchangeRateFeedsController {/api/v1/exchange-rate-feeds}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rate-feeds, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rate-feeds/:code, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rate-feeds/:code/runs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rate-feeds/:code/runs, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/exchange-rate-feeds/:code/status, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mTaxesController {/api/v1/taxes}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/taxes, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/taxes, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/taxes/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/taxes/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/taxes/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mGeoController {/api/v1/geo}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/geo/location, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mUsersController {/api/v1/users}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/job-titles, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/invite, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/:id/resend-invitation, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/profile, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/profile, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/profile/email-change/request, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/profile/email-change/confirm, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/profile/avatar, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/profile/avatar, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/:id/status, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/:id/reset-password, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/:id/activity, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/:id/force-logout, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/:id/email-change, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/users/:id/block-and-logout, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mUserWorkspaceController {/api/v1/me/workspace}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/me/workspace, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/me/workspace, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/me/workspace, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mUserNavigationFavoritesController {/api/v1/me/favorites}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/me/favorites, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/me/favorites, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/me/favorites, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/me/favorites/order, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mOrganizationInvitationsController {/api/v1/invitations}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/invitations/received, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/invitations/:id/accept, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/invitations/:id/decline, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/invitations/sent, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/invitations/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mRolesController {/api/v1/roles}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/roles/available-permissions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/roles, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/roles/clone/:id, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/roles, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/roles/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/roles/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mLocalizationController {/api/v1/localization}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/countries/:countryCode/identity-document-types, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/identity-document-types, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/country-pack, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/fiscal-document-types, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/fiscal-regions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/countries, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/config/:countryCode, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/lookup/:taxId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mTaxJurisdictionsController {/api/v1/localization/tax-jurisdictions}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/tax-jurisdictions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/tax-jurisdictions, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/tax-jurisdictions/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/tax-jurisdictions/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mWithholdingRegimesController {/api/v1/localization}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/fiscal-coverage, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/withholding-regimes, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/withholding-regimes, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/withholding-regimes/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/localization/withholding-regimes/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mEinvoicingController {/api/v1/einvoicing}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/certificates, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/certificates, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/certificates/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/invoices/:invoiceId/status, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/invoices/:invoiceId/submit, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/invoices/:invoiceId/xml, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/received/approval, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/sequences/void, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/messages, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mDgiiReceptorController {/api/v1/einvoicing/do/receptor/:rnc/fe}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/do/receptor/:rnc/fe/recepcion/api/ecf, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/do/receptor/:rnc/fe/aprobacioncomercial/api/ecf, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/do/receptor/:rnc/fe/autenticacion/api/semilla, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/do/receptor/:rnc/fe/autenticacion/api/validacioncertificado, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mReceivedFiscalDocumentsController {/api/v1/einvoicing/received}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/received/services, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.685] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/received, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mFiscalContingencyController {/api/v1/einvoicing/contingencies}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/contingencies, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/contingencies, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/contingencies/:id/end, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/contingencies/replacements, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/contingencies/replacements, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/contingencies/:id/replacements, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mDgiiCounterpartyDeliveryController {/api/v1/einvoicing/invoices}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/invoices/:invoiceId/delivery, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/invoices/:invoiceId/delivery/retry, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/invoices/:invoiceId/delivery/acknowledgement, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mPaymentController {/api/v1/payment}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/payment/plan-change, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/payment/overview, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/payment/checkout/confirm, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/payment/subscription/reconcile, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/payment/invoices, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/payment/portal-session, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/payment/webhook, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mCatalogController {/api/v1/catalog}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/catalog/products, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMetricsController {/api/v1/metrics}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/metrics, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mAccountingController {/api/v1/accounting}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/reprovision, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/periods, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/fiscal-years, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/current-period, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/periods/:periodId/closing-checklist, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/close-period, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/reopen-period, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/close-module-period, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/reopen-module-period, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/lock-account-in-period, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/unlock-account-in-period, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mInflationAdjustmentController {/api/v1/accounting/inflation-adjustment}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/inflation-adjustment/outlook, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/inflation-adjustment/runs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/inflation-adjustment/runs/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/inflation-adjustment/runs, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/inflation-adjustment/runs/:id/reverse, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mLedgersController {/api/v1/accounting/ledgers}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/ledgers/general-ledger, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/ledgers, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/ledgers, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/ledgers/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/ledgers/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mYearEndCloseController {/api/v1/accounting/year-end-close}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/year-end-close/:fiscalYearId/readiness, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/year-end-close, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/year-end-close/reopen, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mLedgerMappingController {/api/v1/accounting/ledger-mappings}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/ledger-mappings/:sourceLedgerId/:targetLedgerId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/accounting/ledger-mappings, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mInvoicesController {/api/v1/invoices}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/preview, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/issue/preview, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/issue, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/context, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/credit-note, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/debit-note, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/cancellation, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/cancel, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/rejection, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/rejection/reissue, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/rejection/annul, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/pdf, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/send, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/compose-message, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/invoices/:id/print, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mCustomerStatementsController {/api/v1/customers}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customers/:id/statement, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mCustomersController {/api/v1/customers}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customers, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customers, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customers/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customers/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customers/:id/dependents, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customers/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mCustomerPaymentsController {/api/v1/customer-payments}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-payments, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-payments, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-payments/aging, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-payments/advances/:customerId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-payments/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-payments/:id/void, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mCustomerGroupsController {/api/v1/customer-groups}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-groups, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-groups, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-groups/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-groups/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-groups/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mStockController {/api/v1/inventory}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/stock, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/movements, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/adjustments, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/adjustments/date-readiness, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/adjustments/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/adjustments, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/adjustments/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/adjustments/:id/post, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/adjustments/:id/cancel, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/adjustments/:id/reverse, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/transfers, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/transfers/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/transfers, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/transfers/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/transfers/:id/post, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/transfers/:id/cancel, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mInventoryController {/api/v1/inventory}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/images, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/:id/images, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.686] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/:id/dependents, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mProductCategoriesController {/api/v1/inventory/categories}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/categories, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/categories/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/categories, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/categories/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inventory/categories/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mComplianceController {/api/v1/compliance}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/compliance/returns, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/compliance/returns/:code, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/compliance/filings, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/compliance/filings/active-since, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/compliance/filings/:kind/:year/:month/check, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/compliance/filings/:kind/:year/:month/submission, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/compliance/filings/:kind/:year/:month/submission, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mPriceListsController {/api/v1/price-lists}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/price-lists/resolve, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/price-lists, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/price-lists, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/price-lists/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/price-lists/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/price-lists/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mFiscalRegimeSettingsController {/api/v1/einvoicing/regime}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/transmission, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/transmission, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/submissions/invoice/:invoiceId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/submissions/:id/retry, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/submissions/:id/history, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/submissions/:id/authorize-retransmission, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/submissions/:id/authority-handle, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/settings, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/settings, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/environment, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/environment, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/authority/suspension, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/authority/resume, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/submissions/review, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/ranges, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/ranges, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/einvoicing/regime/ranges/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mLeadsController {/api/v1/sales/leads}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/leads, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/leads, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/leads/:id/convert, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mOpportunitiesController {/api/v1/sales/opportunities}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/opportunities, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mQuotesController {/api/v1/sales/quotes}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes/preview, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes/:id/send, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes/:id/accept, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes/:id/reject, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes/:id/cancel, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes/:id/duplicate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/sales/quotes/:id/convert-to-invoice, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mReportsController {/api/v1/reports}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reports/profitability/by-product, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reports/profitability/by-customer, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reports/generate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mTreasuryController {/api/v1/treasury}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/banks, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/banks/reference, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/banks/reference-import, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/banks/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/banks, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/banks/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/banks/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/bank-accounts, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/bank-accounts, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/bank-accounts/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/bank-accounts/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/cash-position, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/bank-transfers, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/bank-transfers, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mPaymentMethodsController {/api/v1/treasury/payment-methods}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/payment-methods, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/payment-methods, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/treasury/payment-methods/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mIntercompanyController {/api/v1/intercompany}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/intercompany/transactions, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/intercompany/transactions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/intercompany/transactions/pending, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/intercompany/transactions/:id/retry, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mAnalyticalReportingController {/api/v1/analytical-reporting}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/analytical-reporting/query, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/analytical-reporting/refresh-view, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/analytical-reporting/synchronize-view, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mCasesController {/api/v1/cases}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/cases, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mCustomerPortalController {/api/v1/customer-portal}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-portal/my-cases, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-portal/my-invoices, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-portal/knowledge-base, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-portal/knowledge-base/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-portal/accounts, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-portal/accounts, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/customer-portal/accounts/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mCollectionsController {/api/v1/collections}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/collections/worklist, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/collections/invoices/:invoiceId/activities, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/collections/customers/:customerId/activities, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/collections/activities, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/collections/invoices/:invoiceId/reminder/compose, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/collections/invoices/:invoiceId/reminder/draft, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/collections/invoices/:invoiceId/reminder/send, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/collections/drafts/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mWorkflowEngineController {/api/v1/workflow-engine}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions/catalogue, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions/validate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions/:id/publish, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions/:id/unpublish, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions/:id/versions, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions/:id/duplicate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/actions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/events, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/assignees, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/people, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/instances, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/instances/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/definitions/:id/start, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/instances/:id/cancel, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/instances/:id/retry, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/events, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/tasks, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/tasks/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/workflow-engine/tasks/:id/complete, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mNotificationsController {/api/v1/notifications}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/notifications, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/notifications/access-request, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/notifications/test-notification, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/notifications/:id/read, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/notifications/read-all, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mPushNotificationsController {/api/v1/push}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/push/subscribe, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/push/unsubscribe, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mSuppliersController {/api/v1/suppliers}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers/:id/dependents, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers/:id/bank-accounts, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers/:id/bank-accounts, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers/:id/bank-accounts/:accountId, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers/:id/bank-accounts/:accountId, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mDashboardController {/api/v1/dashboard}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/summary, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/sales-trend, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/expense-breakdown, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/budget-vs-actual, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/invoice-status, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/top-products, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/low-stock, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/alerts, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/kpi/quick-ratio, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/kpi/working-capital, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/kpi/current-ratio, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/kpi/roa, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/kpi/roe, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/kpi/leverage, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/kpi/net-margin, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/kpi/ebitda, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/kpi/fcf, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dashboard/consolidated-cash-flow-waterfall, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mFinancialReportingController {/api/v1/financial-reporting}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/financial-reporting/balance-sheet, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/financial-reporting/income-statement, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/financial-reporting/trial-balance, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/financial-reporting/cash-flow-statement, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mReconciliationController {/api/v1/reconciliation}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/settings, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/settings, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/column-mapping, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/bank-accounts/:bankAccountId/settings, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/bank-accounts/:bankAccountId/settings, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/undo-automatic, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/categories, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/transactions/:transactionId/categorize, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/apply-safe, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/transactions/:transactionId/resolve, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/rules, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/rules, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/rules/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/rules/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/summary, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/suggestions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/matches, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/apply-rules, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/close, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/statements/:id/reopen, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/matches, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/matches/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/reconciliation/transactions/:id/exclude, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mInboundMailController {/api/v1/inbound-mail}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inbound-mail/webhook, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inbound-mail/mailboxes, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inbound-mail/mailboxes/:purpose/rotate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inbound-mail/mailboxes/:purpose, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inbound-mail/:purpose/messages, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inbound-mail/:purpose/messages/:id/retry, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inbound-mail/:purpose/messages/:id/dismiss, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/inbound-mail/:purpose/messages/:id/attachments/:attachmentId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mBillCaptureController {/api/v1/accounts-payable}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/capture, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/attachments, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id/attachments, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id/attachments, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/attachments/:attachmentId/download, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mReceivedBillsController {/api/v1/accounts-payable/received-documents}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/received-documents, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/received-documents/:id/suggestion, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mAccountsPayableController {/api/v1/accounts-payable}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/aging, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id/payments, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id/supplier-fiscal-number, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id/fiscal-attributes, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id/submit-for-approval, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id/release-match-hold, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/payments, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id/void, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/accounts-payable/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mVendorDebitNotesController {/api/v1/vendor-debit-notes}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/vendor-debit-notes, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/vendor-debit-notes, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/vendor-debit-notes/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/vendor-debit-notes/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/vendor-debit-notes/:id/void, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/vendor-debit-notes/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mVendorPaymentsController {/api/v1/vendor-payments}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/vendor-payments, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/vendor-payments/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/vendor-payments/:id/void, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mSupplierStatementsController {/api/v1/suppliers}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/suppliers/:id/statement, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mFixedAssetCategoriesController {/api/v1/fixed-assets/categories}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/categories, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/categories/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/categories, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/categories/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/categories/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/categories/:id/revaluation, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/categories/:id/revaluation/preview, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/categories/:id/revaluation, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mFixedAssetsController {/api/v1/fixed-assets}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/capitalization-sources, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/reconciliation, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/reconciliation/unlinked-assets, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/reconciliation/untraced-postings, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/tax-categories, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/tax-depreciation, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/depreciation-runs/preview, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/depreciation-runs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/depreciation-runs/:runId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/depreciation-runs, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/:id/schedule, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/:id/capitalization, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/:id/events, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/:id/events/preview, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/:id/events, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/:id/events/:eventId/void, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/fixed-assets/:id/dispose, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mBudgetsController {/api/v1/budgets}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/budgets, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/budgets, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/budgets/variance, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/budgets/:id/copy, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/budgets/:id/vs-actual, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/budgets/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/budgets/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/budgets/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mDimensionsController {/api/v1/dimensions}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dimensions, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dimensions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dimensions/rules, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dimensions/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dimensions/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dimensions/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dimensions/rules/:accountId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dimensions/rules, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/dimensions/rules/:accountId/:dimensionId, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mSsoAdminController {/api/v1/auth/sso/admin}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/admin/providers, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/admin/providers, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/admin/providers/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/admin/providers/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/admin/domains, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/admin/domains, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/admin/domains/:id/verify, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/auth/sso/admin/domains/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mAuditAdjustmentsController {/api/v1/audit/adjustments}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/audit/adjustments, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/audit/adjustments/approval-route, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/audit/adjustments/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/audit/adjustments, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/audit/adjustments/:id/evidence, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mConsolidationController {/api/v1/consolidation}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/consolidation/run, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/consolidation/runs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/consolidation/runs/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mConsolidationMappingController {/api/v1/consolidation/mapping}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/consolidation/mapping/:subsidiaryId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/consolidation/mapping, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mHealthController {/api/v1/health}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/health/live, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/health/ready, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/health/queues, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mSearchController {/api/v1/search}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/search, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mModuleInboxController {/api/v1/me/inbox}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/me/inbox, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mApprovalsInboxController {/api/v1/approvals/inbox}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/approvals/inbox, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/approvals/inbox/:source/:id/approve, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/approvals/inbox/:source/:id/reject, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mOverviewController {/api/v1/overview}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/overview/activity, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/overview/events, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mDocumentsController {/api/v1/documents}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/documents, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/documents/:id/breadcrumb, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/documents/:id/download, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/documents/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/documents/folders, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/documents/upload, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/documents/:id/rename, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/documents/:id/move, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/documents/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/documents/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mUnitsOfMeasureController {/api/v1/units-of-measure}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/units-of-measure, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/units-of-measure/company, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/units-of-measure/company/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/units-of-measure, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mBiController {/api/v1/bi}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/bi/sales, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mLegalController {/api/v1/legal}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/legal/info, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/legal/market-waitlist, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mCommonController {/api/v1/common}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mConfigController {/api/v1/config}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/config/registration-options, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mSaasController {/api/v1/saas}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/saas/plans, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/saas/usage, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mManufacturingController {/api/v1/manufacturing}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/orders, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/orders/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/orders, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/orders/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/orders/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/bills-of-materials, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/bills-of-materials/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/bills-of-materials, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/bills-of-materials/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/bills-of-materials/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/work-centers, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/work-centers/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/work-centers, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/work-centers/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mMapped {/api/v1/manufacturing/work-centers/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.687] [32mINFO[39m (1460): [36mSupplyChainController {/api/v1/wms}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/warehouses, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/warehouses/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/warehouses, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/warehouses/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/warehouses/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/bin-locations, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/bin-locations, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/bin-locations/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/bin-locations/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/landed-costs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/landed-costs, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/landed-costs/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/wms/landed-costs/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mProjectsController {/api/v1/projects}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/tasks/list, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/tasks, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/tasks/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/tasks/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/timesheets/list, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/timesheets, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/timesheets/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/projects/timesheets/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mHcmController {/api/v1/hcm}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/identity-document-types, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/statutory-identifier-types, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/employees, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/employees/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/employees/:id/sensitive, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/employees, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/employees/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/employees/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/employees/:id/compensation, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/employees/:id/compensation, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/departments, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/departments/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/departments, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/departments/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/hcm/departments/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mPayrollController {/api/v1/payroll}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/runs, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/runs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/runs/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/runs/:id/calculate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/runs/:id/approve, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/runs/:id/pay, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/runs/:id/cancel, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/runs/:id/inputs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/runs/:id/inputs, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/runs/:id/payslips, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/me/payslips, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/concepts, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/concepts, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/concepts/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/concepts/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/employees/:employeeId/severance/preview, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/parameters, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/parameters/contributions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/parameters/contribution-concepts, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/parameters/references, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/parameters/tax-brackets, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/parameters/contributions, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/parameters/references, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/parameters/tax-brackets, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/company-parameters, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/company-parameters, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/payroll/company-parameters/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mRfqsController {/api/v1/procurement/rfqs}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/rfqs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/rfqs/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/rfqs/:id/comparison, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/rfqs, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/rfqs/:id/send, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/rfqs/:id/cancel, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/rfqs/:id/quotes, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/rfqs/:id/award, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mPurchaseAgreementsController {/api/v1/procurement/agreements}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/agreements, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/agreements/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/agreements, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/agreements/:id/activate, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/agreements/:id/close, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/agreements/:id/release, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mLandedCostsController {/api/v1/procurement/landed-costs}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/landed-costs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/landed-costs, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/landed-costs/:id/void, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mProcurementController {/api/v1/procurement/requisitions}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/requisitions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/requisitions/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/requisitions, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/requisitions/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/requisitions/:id/submit, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/requisitions/:id/approve, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/requisitions/:id/reject, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/requisitions/:id/reopen, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/requisitions/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mPurchaseOrdersController {/api/v1/procurement/orders}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/from-requisition/:requisitionId, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id/submit, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id/approve, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id/reject, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id/reopen, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id/send, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id/receive, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id/receipts, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id/close, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id/cancel, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/orders/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mGoodsReceiptsController {/api/v1/procurement/receipts}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/receipts, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/receipts, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/receipts/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/receipts/:id/void, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/receipts/:id/return, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mReplenishmentAgentController {/api/v1/procurement/replenishment-agent}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/replenishment-agent/settings, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/replenishment-agent/settings, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/procurement/replenishment-agent/run, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mDatasheetsController {/api/v1/datasheets}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets/import/modules, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets/import/data, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets/variables, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets/resolve-variables, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets/:id, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets/:id/versions, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/datasheets/:id/versions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mDataTransferController {/api/v1/data-transfer}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/data-transfer/datasets, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/data-transfer/runs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/data-transfer/datasets/:dataset/template, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/data-transfer/exports, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/data-transfer/imports, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/data-transfer/datasets/:dataset/column-mapping, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mDocumentSequencesController {/api/v1/document-sequences}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/document-sequences, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/document-sequences/:type, PATCH} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mExtensionsController {/api/v1/extensions}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/extensions, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/extensions/consents, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/extensions/runtime, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/extensions/:name, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/extensions, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/extensions/:name/revoke, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/extensions/:name/consent, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/extensions/execute, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/extensions/billing/reconciliation, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mPosController {/api/v1/pos}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/catalog, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/context, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/shifts/active, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/shifts, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/shifts/:id/close, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/shifts/:id/report, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/offline-numbers, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/offline-numbers, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/sales, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/sales, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/sales/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/sales/:id/void, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/sales/:id/returns, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/sales/:id/rejection, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/sales/:id/rejection/reissue, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/returns/:id/rejection, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/returns/:id/rejection/reissue, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/pos/sales/:id/returns, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mRelationshipMapController {/api/v1/relationship-map}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/relationship-map/types, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/relationship-map/search, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/relationship-map/:type/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mAiController {/api/v1/ai}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/status, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/usage, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/overview, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/products/from-image, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/products/barcode/:code, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/forecasts/summary, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/forecasts/insights, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/forecasts/top-by-branch, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/forecasts/supplier-lead-times, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/forecasts/series, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/forecasts/runs, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/anomalies, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/anomalies/last-run, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/anomalies/runs, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/anomalies/:id/feedback, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/anomalies/:id/reopen, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/anomalies/:id/explain, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mProvenanceController {/api/v1/ai/provenance}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/provenance/:entityType/:entityId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mCloseAssistantController {/api/v1/ai/close-assistant}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/close-assistant/:periodId, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/close-assistant/:periodId/plan, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/close-assistant/:periodId/plan, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMcpController {/api/v1/mcp}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/mcp, ALL} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMcpOAuthController {/api/v1/mcp/oauth}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/mcp/oauth/register, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/mcp/oauth/authorize, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/mcp/oauth/consent, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/mcp/oauth/consent, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/mcp/oauth/token, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/mcp/oauth/revoke, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/mcp/oauth/grants, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/mcp/oauth/grants/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMcpWellKnownController {/api/v1/.well-known}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/.well-known/oauth-authorization-server, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/.well-known/oauth-authorization-server/*, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/.well-known/openid-configuration, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/.well-known/oauth-protected-resource, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/.well-known/oauth-protected-resource/*, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mCopilotController {/api/v1/ai/copilot}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/conversations, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/capabilities, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/conversations, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/conversations/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/conversations/:id, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/conversations/:id/messages, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/charts/pinned, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/charts/:id/pin, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/charts/:id/pin, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/conversations/:id/feedback, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/proposals/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/proposals/:id/confirm, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/proposals/:id/reject, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mCopilotDataController {/api/v1/ai/copilot/my-data}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/my-data, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/copilot/my-data, DELETE} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mCashflowController {/api/v1/ai/cashflow}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/cashflow, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/cashflow/runs, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/cashflow/documents, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/cashflow/scenarios, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/cashflow/scenarios, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/cashflow/scenarios/:id/narrative, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/cashflow/scenarios/:id/narrative, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/cashflow/scenarios/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/cashflow/plan, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/cashflow/plan, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mManagerReportController {/api/v1/ai/reports/manager}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/reports/manager, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/reports/manager/:id, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/reports/manager, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mDataQualityController {/api/v1/ai/data-quality}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/data-quality/duplicates, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/data-quality/duplicates/scan, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/data-quality/duplicates/:id/decision, POST} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mAgentsController {/api/v1/ai/agents}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/agents/runs, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/agents/copilot-feedback, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/agents/copilot-proposals, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mAiSettingsController {/api/v1/ai/settings}:[39m
+    [35mcontext[39m: "RoutesResolver"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/settings, GET} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [32mINFO[39m (1460): [36mMapped {/api/v1/ai/settings, PUT} route[39m
+    [35mcontext[39m: "RouterExplorer"
+[01:09:32.688] [33mWARN[39m (1460): [36mRS256 using an ephemeral development key (kid=dev-ephemeral). Set RS_PRIVATE_KEY / RS_PUBLIC_KEY for persistent keys.[39m
+    [35mcontext[39m: "KeyManagementService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSeeding/Updating SaaS Plans from Config...[39m
+    [35mcontext[39m: "SaasService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSaaS Plans seeded.[39m
+    [35mcontext[39m: "SaasService"
+[01:09:32.688] [32mINFO[39m (1460): [36mpgvector is not installed: image duplicate detection is off.[39m
+    [35mcontext[39m: "EmbeddingsService"
+[01:09:32.688] [32mINFO[39m (1460): [36mManejador de aprobación registrado para JOURNAL_ENTRY.[39m
+    [35mcontext[39m: "ApprovalHandlerRegistry"
+[01:09:32.688] [32mINFO[39m (1460): [36mLlavero de firma: activa «local-1» (local), 0 solo para abrir.[39m
+    [35mcontext[39m: "CertificateVaultService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal República Dominicana (DO)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal United States (US)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal México (MX)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Colombia (CO)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento DO.CEDULA[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Chile (CL)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento DO.RNC[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Perú (PE)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento US.SSN[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Argentina (AR)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento US.EIN[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Brasil (BR)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento MX.CURP[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Ecuador (EC)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento MX.RFC[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Uruguay (UY)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento CO.CC[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Paraguay (PY)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento CO.NIT[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Bolivia (BO)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento CL.RUN[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Venezuela (VE)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento CL.RUT[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Panamá (PA)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento PE.DNI[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Costa Rica (CR)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento PE.RUC[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Guatemala (GT)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento AR.DNI[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal El Salvador (SV)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento AR.CUIT[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Honduras (HN)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento BR.CPF[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando región fiscal Nicaragua (NI)[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento BR.CNPJ[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento EC.CEDULA[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento EC.RUC[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento UY.CEDULA[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento UY.RUT[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento PY.CEDULA[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento PY.RUC[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento BO.CI[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento BO.NIT[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento VE.CI[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento VE.RIF[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento PA.CEDULA[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento PA.RUC[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento CR.CEDULA_FISICA[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento CR.CEDULA_JURIDICA[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento GT.CUI[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento GT.NIT[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento SV.DUI[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento SV.NIT[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento HN.DNI[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento HN.RTN[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento NI.CI[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento NI.RUC[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [32mINFO[39m (1460): [36mSembrando tipo de documento XX.PASSPORT[39m
+    [35mcontext[39m: "IdentityDocumentService"
+[01:09:32.688] [33mWARN[39m (1460): [36mStripe is not configured; plan prices could not be verified against the payment processor.[39m
+    [35mcontext[39m: "StripePaymentAdapter"
+    [35mevent[39m: "price_catalog_unverified"
+[01:09:32.688] [33mWARN[39m (1460): [36mPayment provider: simulated. Checkouts complete without charging. Set PAYMENT_PROVIDER=stripe and the STRIPE_* variables to use Stripe.[39m
+    [35mcontext[39m: "SimulatedPaymentAdapter"
+    [35mevent[39m: "payment_provider_simulated"
+[01:09:32.688] [33mWARN[39m (1460): [36mPayment provider: simulated. Checkouts complete without charging. Set PAYMENT_PROVIDER=stripe and the STRIPE_* variables to use Stripe.[39m
+    [35mcontext[39m: "SimulatedPaymentAdapter"
+    [35mevent[39m: "payment_provider_simulated"
+[01:09:32.688] [32mINFO[39m (1460): [36mManejador de aprobación registrado para VENDOR_BILL.[39m
+    [35mcontext[39m: "ApprovalHandlerRegistry"
+[01:09:32.688] [32mINFO[39m (1460): [36mManejador de aprobación registrado para AUDIT_ADJUSTMENT.[39m
+    [35mcontext[39m: "ApprovalHandlerRegistry"
+[01:09:32.688] [32mINFO[39m (1460): [36mAtomic cache operations backed by Redis.[39m
+    [35mcontext[39m: "AtomicCacheService"
+    [35mevent[39m: "atomic_cache_ready"
+[01:09:32.688] [32mINFO[39m (1460): [36mShared cache verified.[39m
+    [35mcontext[39m: "CacheModule"
+    [35mevent[39m: "cache_ready"
+[01:09:32.688] [32mINFO[39m (1460): [36mHelp index updated: 182 section(s) written, 0 removed.[39m
+    [35mcontext[39m: "HelpService"
+[01:09:32.688] [33mWARN[39m (1460): [36mDO: el catálogo oficial de montos específicos termina el 2026-12-31 (12 día(s)).[39m
+    [35mcontext[39m: "ExciseCatalogueWatchService"
+[01:09:32.688] [32mINFO[39m (1460): [36mrelationship-map: 18 document types, 36 links compiled[39m
+    [35mcontext[39m: "DocumentFlowCatalog"
+[01:09:32.688] [32mINFO[39m (1460): [36mAislamiento por empresa en vigor: 199 políticas rigen para "virtex_app".[39m
+    [35mcontext[39m: "TenantIsolationCheck"
+    [35mevent[39m: "tenant_isolation_enforcing"
+    [35muser[39m: "virtex_app"
+    [35mpolicies[39m: 199
+[01:09:32.688] [32mINFO[39m (1460): [36mNest application successfully started[39m
+    [35mcontext[39m: "NestApplication"
+[01:09:32.688] [32mINFO[39m (1460): [36mInicializando estructura de segmentos por defecto para organización 3398d0d5-2252-4b9f-8a19-2adf2013b3e0[39m
+    [35mcontext[39m: "AccountSegmentsService"
+[01:09:32.688] [32mINFO[39m (1460): [36mContabilidad provisionada para la organización 3398d0d5-2252-4b9f-8a19-2adf2013b3e0.[39m
+    [35mcontext[39m: "OrganizationProvisioningHandler"
+[01:09:32.688] [32mINFO[39m (1460): [36mAplicando paquete fiscal de República Dominicana a la organización 3398d0d5-2252-4b9f-8a19-2adf2013b3e0[39m
+    [35mcontext[39m: "LocalizationService"
+[01:09:32.688] [32mINFO[39m (1460): [36mContabilidad operativa provisionada para la organización 3398d0d5-2252-4b9f-8a19-2adf2013b3e0.[39m
+    [35mcontext[39m: "TenantBookkeepingProvisioner"
+[01:09:32.689] [33mWARN[39m (1460): [36mSeeded DEV admin dev@virtex.local in org "Virtex Dev" (DO) — password: the configured DEV_SEED_PASSWORD (DEVELOPMENT ONLY)[39m
+    [35mcontext[39m: "DevSeederService"
+[01:09:32.734] [32mINFO[39m (1460): [36mNo SMTP server configured: "Te damos la bienvenida a Virtex" was saved to /home/user/virtex/tmp/mail-outbox/2026-12-19T01-09-32-733Z-te-damos-la-bienvenida-a-virtex.html[39m
+    [35mcontext[39m: "MailProcessor"
+    [35mevent[39m: "mail_saved_to_dev_outbox"
+    [35mtemplate[39m: "welcome"
+    [35mfile[39m: "/home/user/virtex/tmp/mail-outbox/2026-12-19T01-09-32-733Z-te-damos-la-bienvenida-a-virtex.html"
+[01:09:42.767] [34mDEBUG[39m (1460): [36mGET /api/v1/health -> 404 NOT_FOUND[39m
+    [35mreq[39m: {
+      "id": "0b3eeb75-b241-4780-a3e8-d1caea4ca715",
+      "method": "GET",
+      "url": "/api/v1/health",
+      "query": {},
+      "headers": {
+        "host": "localhost:3000",
+        "user-agent": "curl/8.5.0",
+        "accept": "*/*"
+      },
+      "remoteAddress": "127.0.0.1",
+      "remotePort": 34010
+    }
+    [35mcontext[39m: "I18nExceptionFilter"
+[01:09:42.769] [32mINFO[39m (1460): [36mrequest completed[39m
+    [35mreq[39m: {
+      "id": "0b3eeb75-b241-4780-a3e8-d1caea4ca715",
+      "method": "GET",
+      "url": "/api/v1/health",
+      "query": {},
+      "headers": {
+        "host": "localhost:3000",
+        "user-agent": "curl/8.5.0",
+        "accept": "*/*"
+      },
+      "remoteAddress": "127.0.0.1",
+      "remotePort": 34010
+    }
+    [35mres[39m: {
+      "statusCode": 404,
+      "headers": {
+        "content-security-policy": "default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'none';img-src 'self' data: https:;object-src 'none';script-src 'self' 'unsafe-inline';script-src-attr 'none';style-src 'self' 'unsafe-inline';upgrade-insecure-requests;connect-src 'self' http://localhost:4200 http://localhost:4300 ws://localhost:4200 ws://localhost:4300",
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-resource-policy": "cross-origin",
+        "origin-agent-cluster": "?1",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff",
+        "x-dns-prefetch-control": "off",
+        "x-download-options": "noopen",
+        "x-frame-options": "SAMEORIGIN",
+        "x-permitted-cross-domain-policies": "none",
+        "x-xss-protection": "0",
+        "x-request-id": "0b3eeb75-b241-4780-a3e8-d1caea4ca715",
+        "vary": "Origin",
+        "access-control-allow-credentials": "true",
+        "access-control-expose-headers": "Virtex-Notices, Content-Disposition",
+        "content-type": "application/json; charset=utf-8",
+        "content-length": "144"
+      }
+    }
+    [35mresponseTime[39m: 5
+[01:09:42.775] [34mDEBUG[39m (1460): [36mGET /api/v1/health -> 404 NOT_FOUND[39m
+    [35mreq[39m: {
+      "id": "465bc8cd-5f93-43e5-9100-5458a9679c79",
+      "method": "GET",
+      "url": "/api/v1/health",
+      "query": {},
+      "headers": {
+        "host": "localhost:3000",
+        "user-agent": "curl/8.5.0",
+        "accept": "*/*"
+      },
+      "remoteAddress": "127.0.0.1",
+      "remotePort": 34020
+    }
+    [35mcontext[39m: "I18nExceptionFilter"
+[01:09:42.776] [32mINFO[39m (1460): [36mrequest completed[39m
+    [35mreq[39m: {
+      "id": "465bc8cd-5f93-43e5-9100-5458a9679c79",
+      "method": "GET",
+      "url": "/api/v1/health",
+      "query": {},
+      "headers": {
+        "host": "localhost:3000",
+        "user-agent": "curl/8.5.0",
+        "accept": "*/*"
+      },
+      "remoteAddress": "127.0.0.1",
+      "remotePort": 34020
+    }
+    [35mres[39m: {
+      "statusCode": 404,
+      "headers": {
+        "content-security-policy": "default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'none';img-src 'self' data: https:;object-src 'none';script-src 'self' 'unsafe-inline';script-src-attr 'none';style-src 'self' 'unsafe-inline';upgrade-insecure-requests;connect-src 'self' http://localhost:4200 http://localhost:4300 ws://localhost:4200 ws://localhost:4300",
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-resource-policy": "cross-origin",
+        "origin-agent-cluster": "?1",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff",
+        "x-dns-prefetch-control": "off",
+        "x-download-options": "noopen",
+        "x-frame-options": "SAMEORIGIN",
+        "x-permitted-cross-domain-policies": "none",
+        "x-xss-protection": "0",
+        "x-request-id": "465bc8cd-5f93-43e5-9100-5458a9679c79",
+        "vary": "Origin",
+        "access-control-allow-credentials": "true",
+        "access-control-expose-headers": "Virtex-Notices, Content-Disposition",
+        "content-type": "application/json; charset=utf-8",
+        "content-length": "144"
+      }
+    }
+    [35mresponseTime[39m: 1
+
+
+
+ NX   Successfully ran target serve for project api and 1 task it depends on
+
+

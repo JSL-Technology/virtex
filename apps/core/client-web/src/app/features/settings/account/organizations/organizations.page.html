@@ -24,7 +24,7 @@
               <span class="o-name">{{ org.legalName }}</span>
               <span class="o-meta">
                 @if (org.taxId) { {{ org.taxId }} }
-                @if (org.countryCode) { · {{ org.countryCode }} }
+                @if (org.countryCode) { · {{ org.countryCode | vxCountryName }} }
               </span>
             </div>
             @if (org.id === current()?.id) {

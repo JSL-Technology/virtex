@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { toCents } from '@virtex/shared/money';
 
 export type Frequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'ANNUALLY';
 export const FREQUENCIES: readonly Frequency[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'ANNUALLY'];
@@ -141,7 +142,7 @@ export class RecurringEntriesService {
  * line taking the rounding — the server's `allocate`, to preview the entry before posting it.
  */
 export function allocateTemplate(lines: readonly TemplateLine[], amount: number): number[] {
-  const totalCents = Math.round(amount * 100);
+  const totalCents = toCents(amount);
   const result = new Array<number>(lines.length).fill(0);
   for (const side of ['DEBIT', 'CREDIT'] as const) {
     const indexes = lines.map((line, index) => (line.type === side ? index : -1)).filter((index) => index >= 0);

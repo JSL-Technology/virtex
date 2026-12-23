@@ -1,6 +1,7 @@
 export * from './lib/enums/registration.enums';
 export * from './lib/contracts/auth-user.contract';
 export * from './lib/contracts/document-lifecycle.contract';
+export * from './lib/contracts/integrations.contract';
 export * from './lib/contracts/legal-documents.contract';
 export * from './lib/i18n/locale.contract';
 export * from './lib/i18n/regional-format.contract';
@@ -15,3 +16,5 @@ export * from './lib/contracts/country-pack.contract';
 export * from './lib/contracts/plan-features.contract';
 export * from './lib/contracts/product-catalog.contract';
 export * from './lib/contracts/request-notices.contract';
+export * from './lib/contracts/till.contract';
+export * from './lib/calendar/zoned-date';

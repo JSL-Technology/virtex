@@ -310,19 +310,36 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # Before there is a feed there is nothing to re-sign, and a workflow that is red every Monday
+      # until then is one nobody reads the Monday it breaks. Once there is one, anything missing fails.
+      - name: Is there an update feed
+        id: feed
+        env:
+          BUCKET: ${{ vars.DESKTOP_UPDATE_BUCKET }}
+        run: |
+          if [ -n "$BUCKET" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Nothing to refresh: DESKTOP_UPDATE_BUCKET is not set (docs/desktop-release.md, «Update feed»)."
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.feed.outputs.present
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.feed.outputs.present
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --prefix apps/desktop --ignore-scripts
+        if: steps.feed.outputs.present
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        if: steps.feed.outputs.present
         with:
           role-to-assume: ${{ vars.AWS_DESKTOP_RELEASE_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
       - name: Re-sign the published statements with a fresh expiry
+        if: steps.feed.outputs.present
         env:
           BUCKET: ${{ vars.DESKTOP_UPDATE_BUCKET }}
           PREFIX: ${{ vars.DESKTOP_UPDATE_BUCKET_PREFIX }}

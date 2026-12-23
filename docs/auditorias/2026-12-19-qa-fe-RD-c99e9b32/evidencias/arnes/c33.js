@@ -1,0 +1,18 @@
+await p.goto('http://localhost:4200/e/virtex-dev/invoices/new', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+await pickCustomer('Consumidor final');
+await addLine(0, 'Arroz selecto 10 lb', 2);
+await addLine(1, 'Yogur natural 1 L', 1);
+await p.getByText('Fiscal y cobro', { exact: true }).first().click();
+await p.waitForTimeout(600);
+await p.locator('#fiscalDocumentType').selectOption('E32');
+await p.waitForTimeout(400);
+await shot(p, '33a-e32-cf-fiscal');
+await p.getByRole('button', { name: 'Emitir factura' }).click();
+await p.waitForTimeout(4000);
+console.log('URL', p.url());
+console.log('TOASTS', JSON.stringify(await toasts()));
+const t = await p.locator('#main-content').innerText(); const i = t.indexOf('FACTURADO'); console.log(t.slice(i, i+1500));
+await p.getByText('Documento electrónico (DGII e-CF)').first().scrollIntoViewIfNeeded().catch(()=>{});
+await shot(p, '33b-e32-cf-emitida');
+const last = resps.filter(x=>x.includes('POST /api/v1/invoices ')).pop(); console.log('CREATE', last ? last.slice(0, 400) : 'none');

@@ -1,0 +1,119 @@
+@let document = row();
+@if (document.answer; as answer) {
+  <div class="received-answer">
+    <vx-badge [tone]="answer.verdict === 'ACCEPTED' ? 'ok' : 'danger'">
+      {{ (answer.verdict === 'ACCEPTED' ? 'accounts_payable.received.answer.accepted' : 'accounts_payable.received.answer.rejected') | translate }}
+      · {{ answer.answeredAt | vxDate: 'date' }}
+    </vx-badge>
+    @if (answer.reason) {
+      <p class="received-answer__reason">{{ 'accounts_payable.received.answer.reason_given' | translate: { reason: answer.reason } }}</p>
+    }
+    <ul class="received-answer__legs">
+      <li>
+        {{ k('accounts_payable.received.answer.supplier_status', answer.supplier.status) | translate: { supplier: supplier() } }}
+        @if (supplierError(answer); as error) {
+          <span class="received-answer__detail">{{ error }}</span>
+        }
+      </li>
+      <li>
+        {{ k('accounts_payable.received.answer.authority_status', answer.authority.status) | translate: { authority: authority() } }}
+        @if (answer.authority.notice; as notice) {
+          <span class="received-answer__detail">{{ notice.messageKey | translate: notice.params }}</span>
+        }
+        @for (message of answer.authority.messages; track $index) {
+          <vx-authority-message class="received-answer__detail" [message]="message" [authority]="authority()" />
+        }
+      </li>
+    </ul>
+    @if (answer.resendable) {
+      <button
+        *appHasPermission="'accounts_payable:create'"
+        type="button"
+        class="ghost-button"
+        [disabled]="busy()"
+        [attr.aria-label]="'accounts_payable.received.answer.resend_label' | translate: { document: document.documentNumber }"
+        (click)="resend()"
+      >
+        {{ (busy() ? 'accounts_payable.received.answer.sending' : 'accounts_payable.received.answer.resend') | translate }}
+      </button>
+    }
+  </div>
+} @else if (document.takesAnswer) {
+  <div class="received-answer__choices" *appHasPermission="'accounts_payable:create'">
+    <button
+      type="button"
+      class="ghost-button"
+      [attr.aria-label]="'accounts_payable.received.answer.accept_label' | translate: { document: document.documentNumber }"
+      (click)="ask('ACCEPTED')"
+    >
+      {{ 'accounts_payable.received.answer.accept' | translate }}
+    </button>
+    <!-- Una compra registrada ya expresa conformidad: rechazarla exige anular antes esa factura. -->
+    @if (!document.billId) {
+      <button
+        type="button"
+        class="ghost-button received-answer__reject"
+        [attr.aria-label]="'accounts_payable.received.answer.reject_label' | translate: { document: document.documentNumber }"
+        (click)="ask('REJECTED')"
+      >
+        {{ 'accounts_payable.received.answer.reject' | translate }}
+      </button>
+    }
+  </div>
+} @else {
+  <span class="muted">—</span>
+}
+
+@if (giving(); as verdict) {
+  <vx-dialog
+    size="md"
+    [titleKey]="verdict === 'ACCEPTED' ? 'accounts_payable.received.answer.title_accept' : 'accounts_payable.received.answer.title_reject'"
+    [busy]="busy()"
+    (dismissed)="close()"
+  >
+    <div class="received-answer__confirm">
+      <p>
+        {{
+          (verdict === 'ACCEPTED' ? 'accounts_payable.received.answer.confirm_accept' : 'accounts_payable.received.answer.confirm_reject')
+            | translate: { supplier: supplier(), document: document.documentNumber, authority: authority() }
+        }}
+      </p>
+      @if (verdict === 'REJECTED') {
+        <div class="form-field">
+          <label [attr.for]="reasonId()">{{ 'accounts_payable.received.answer.reason' | translate }} *</label>
+          <textarea
+            cdkFocusInitial
+            rows="3"
+            required
+            [id]="reasonId()"
+            [attr.maxlength]="REASON_MAX"
+            [attr.aria-invalid]="reasonMissing()"
+            [attr.aria-describedby]="reasonId() + '-help'"
+            [value]="reason()"
+            (input)="write($any($event.target).value)"
+          ></textarea>
+          @if (reasonMissing()) {
+            <p class="error-message" role="alert" [id]="reasonId() + '-help'">{{ 'accounts_payable.received.answer.reason_required' | translate }}</p>
+          } @else {
+            <p class="hint-message" [id]="reasonId() + '-help'">
+              {{ 'accounts_payable.received.answer.reason_help' | translate: { authority: authority(), max: REASON_MAX } }}
+            </p>
+          }
+        </div>
+      }
+    </div>
+    <ng-container dialogActions>
+      <button type="button" class="secondary-button" [disabled]="busy()" (click)="close()">{{ 'common.cancel' | translate }}</button>
+      <button type="button" [class]="verdict === 'ACCEPTED' ? 'primary-button' : 'danger-button'" [disabled]="busy()" (click)="send(verdict)">
+        {{
+          (busy()
+            ? 'accounts_payable.received.answer.sending'
+            : verdict === 'ACCEPTED'
+              ? 'accounts_payable.received.answer.send_accept'
+              : 'accounts_payable.received.answer.send_reject'
+          ) | translate
+        }}
+      </button>
+    </ng-container>
+  </vx-dialog>
+}

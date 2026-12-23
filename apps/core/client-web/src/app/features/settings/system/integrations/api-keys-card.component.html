@@ -1,0 +1,111 @@
+@if (allowed) {
+  <section class="card" id="api-keys" aria-labelledby="api-keys-title" data-testid="api-keys">
+    <div class="card__head integration-bar">
+      <div>
+        <h2 id="api-keys-title" class="card__title">{{ 'settings.integrations.api_keys.title' | translate }}</h2>
+        <p class="card__subtitle">{{ 'settings.integrations.api_keys.description' | translate }}</p>
+      </div>
+      <button type="button" class="primary-button" (click)="issuing.set('new')" data-testid="api-key-new">{{ 'settings.integrations.api_keys.new' | translate }}</button>
+    </div>
+    <div class="card__body">
+      <p class="integration-address">
+        <span>{{ 'settings.integrations.api_keys.address' | translate }}</span>
+        <code>{{ publicApi }}</code>
+        <a [href]="contract" target="_blank" rel="noopener">{{ 'settings.integrations.api_keys.contract' | translate }}</a>
+      </p>
+
+      @if (state() === 'failed') {
+        <p role="alert">
+          {{ 'common.load_failed' | translate }}
+          <button type="button" class="link-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+        </p>
+      } @else if (state() === 'ready') {
+        @if (shown().length) {
+          <div class="table-scroll">
+            <table class="data-table">
+              <caption class="sr-only">{{ 'settings.integrations.api_keys.title' | translate }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'settings.integrations.name' | translate }}</th>
+                  <th scope="col">{{ 'settings.integrations.api_keys.may' | translate }}</th>
+                  <th scope="col">{{ 'settings.integrations.status' | translate }}</th>
+                  <th scope="col">{{ 'settings.integrations.api_keys.last_used' | translate }}</th>
+                  <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (key of shown(); track key.id) {
+                  <tr>
+                    <td>
+                      {{ key.name }}
+                      <span class="integration-detail">{{ 'settings.integrations.api_keys.ends_in' | translate: { hint: key.hint } }}</span>
+                      <span class="integration-detail">{{ 'settings.integrations.created' | translate: { date: (key.createdAt | vxDate: 'date'), name: key.createdBy ?? '—' } }}</span>
+                    </td>
+                    <td>
+                      @for (scope of key.scopes; track scope) {
+                        <span class="integration-detail" [class.integration-detail--problem]="key.lostScopes.includes(scope)">
+                          {{ scopeLabels[scope] | translate }}
+                          @if (key.lostScopes.includes(scope)) {
+                            · {{ 'settings.integrations.api_keys.lost_scope' | translate: { name: key.createdBy ?? '—' } }}
+                          }
+                        </span>
+                      }
+                    </td>
+                    <td>
+                      <vx-badge [tone]="toneOf(key)" size="sm">{{ stateLabel(key) | translate }}</vx-badge>
+                      @switch (key.status) {
+                        @case ('REVOKED') {
+                          <span class="integration-detail">{{ key.revokedAt | vxDate: 'dateTime' }}</span>
+                        }
+                        @case ('OWNER_WITHOUT_ACCESS') {
+                          <span class="integration-detail integration-detail--problem">{{ 'settings.integrations.api_keys.owner_gone' | translate: { name: key.createdBy ?? '—' } }}</span>
+                        }
+                        @case ('EXPIRED') {
+                          <span class="integration-detail">{{ key.expiresAt | vxDate: 'dateTime' }}</span>
+                        }
+                        @default {
+                          <span class="integration-detail">{{ 'settings.integrations.api_keys.until' | translate: { date: (key.expiresAt | vxDate: 'date') } }}</span>
+                        }
+                      }
+                    </td>
+                    <td>
+                      @if (key.lastUsedAt) {
+                        {{ key.lastUsedAt | vxDate: 'dateTime' }}
+                        <span class="integration-detail">{{ key.lastUsedIp }}</span>
+                      } @else {
+                        {{ 'settings.integrations.api_keys.never_used' | translate }}
+                      }
+                    </td>
+                    <td class="actions">
+                      @if (key.status === 'ACTIVE' || key.status === 'OWNER_WITHOUT_ACCESS') {
+                        @if (!replaced(key)) {
+                          <button type="button" class="link-button" [attr.aria-label]="'settings.integrations.api_keys.rotate_named' | translate: { name: key.name }" (click)="issuing.set(key)">
+                            {{ 'settings.integrations.api_keys.rotate' | translate }}
+                          </button>
+                        }
+                        <button type="button" class="link-danger" [attr.aria-label]="'settings.integrations.api_keys.revoke_named' | translate: { name: key.name }" (click)="revoke(key)">
+                          {{ 'settings.integrations.api_keys.revoke' | translate }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty">{{ 'settings.integrations.api_keys.none' | translate }}</p>
+        }
+        @if (old(); as count) {
+          <button type="button" class="link-button" [attr.aria-expanded]="showOld()" (click)="showOld.set(!showOld())">
+            {{ (showOld() ? 'settings.integrations.api_keys.hide_old' : 'settings.integrations.api_keys.show_old') | translate: { count } }}
+          </button>
+        }
+      }
+    </div>
+  </section>
+
+  @if (issuing()) {
+    <vx-api-key-dialog [replaces]="replacing()" (issued)="load()" (dismissed)="issuing.set(null)" />
+  }
+}

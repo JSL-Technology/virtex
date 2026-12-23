@@ -18,9 +18,10 @@ import regionalOverrides from '../../../assets/i18n/regional.json';
 /**
  * The till's catalogue.
  *
- * Its own file rather than the web client's, and a fifteenth of the size: `targets.json` gives the
- * POS five namespaces (`pos`, `errors`, `common`, `actions`, `validation`) out of ninety-seven, so a
- * terminal does not download the chart of accounts to sell a bottle of water. The entries are the
+ * Its own file rather than the web client's, and a tenth of the size: `targets.json` gives the POS a
+ * handful of namespaces and, beyond them, the wording of what the server code behind its routes
+ * refuses, so a terminal does not download the chart of accounts to sell a bottle of water and
+ * still tells its cashier why a sale was not taken. The entries are the
  * same ones the web client gets — both are emitted from `libs/shared/locales` by
  * `tools/i18n/build-catalogues.mjs`, so the two cannot word the same key differently.
  *
@@ -65,7 +66,7 @@ export class PosTranslateLoader implements TranslateLoader {
           applyRegionalCatalogue(
             base,
             REGIONAL,
-            this.locale.locale(),
+            this.locale.wordingLocale(),
           ) as unknown as TranslationObject,
       ),
     );

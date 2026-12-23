@@ -1,15 +1,17 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { FiscalDocumentEvent } from './fiscal-document-event.entity';
 import { FiscalSubmission } from './fiscal-submission.entity';
 
 /**
- * Where the delivery of a filed document to its buyer stands (audit 2026-12-12, N-01).
+ * Where a delivery to the counterparty's own electronic service stands: a filed document to its
+ * buyer (audit 2026-12-12, N-01), or the company's verdict on a received one to its issuer (QA-16).
  *
  * | Status | Meaning |
  * |---|---|
  * | `PENDING` | Due to be sent, now or at `nextAttemptAt` |
- * | `DELIVERED` | The buyer's service acknowledged it as received |
- * | `NOT_RECEIVED` | The buyer's service answered that it did not receive it, with a reason code |
- * | `NOT_ELECTRONIC` | The buyer is not an electronic receptor: the printed representation is what it gets |
+ * | `DELIVERED` | The counterparty's service acknowledged it as received |
+ * | `NOT_RECEIVED` | The counterparty's service answered that it did not receive it, with a reason code where it gives one |
+ * | `NOT_ELECTRONIC` | The counterparty is not in the authority's directory: a buyer gets the printed representation |
  * | `SKIPPED` | Nothing to deliver to in this environment (no directory, no buyer identifier) |
  * | `FAILED` | Every attempt failed; surfaced for a person to look at, and retryable on demand |
  */
@@ -28,7 +30,9 @@ export enum CounterpartyDeliveryStatus {
   `"status" IN ('PENDING', 'DELIVERED', 'NOT_RECEIVED', 'NOT_ELECTRONIC', 'SKIPPED', 'FAILED')`,
 )
 @Check('CHK_fiscal_counterparty_deliveries_delivered', `("status" = 'DELIVERED') = ("delivered_at" IS NOT NULL)`)
+@Check('CHK_fiscal_counterparty_deliveries_subject', `num_nonnulls("submission_id", "event_id") = 1`)
 @Index('UQ_fiscal_counterparty_deliveries_submission', ['organizationId', 'submissionId'], { unique: true })
+@Index('UQ_fiscal_counterparty_deliveries_event', ['organizationId', 'eventId'], { unique: true })
 @Index('IDX_fiscal_counterparty_deliveries_due', ['organizationId', 'nextAttemptAt'], { where: `"status" = 'PENDING'` })
 export class FiscalCounterpartyDelivery {
   @PrimaryGeneratedColumn('uuid')
@@ -41,12 +45,26 @@ export class FiscalCounterpartyDelivery {
   @JoinColumn({ name: 'organization_id', foreignKeyConstraintName: 'FK_fiscal_counterparty_deliveries_organization' })
   organization?: unknown;
 
-  @Column({ name: 'submission_id', type: 'uuid' })
-  submissionId: string;
+  /** The filed document delivered; null when the delivery is of a declaration. */
+  @Column({ name: 'submission_id', type: 'uuid', nullable: true })
+  submissionId: string | null;
 
   @ManyToOne(() => FiscalSubmission, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'submission_id', foreignKeyConstraintName: 'FK_fiscal_counterparty_deliveries_submission' })
-  submission?: FiscalSubmission;
+  submission?: FiscalSubmission | null;
+
+  /** The declaration delivered — a verdict on the counterparty's document; null for a filed document. */
+  @Column({
+    name: 'event_id',
+    type: 'uuid',
+    nullable: true,
+    comment: "The declaration delivered (a verdict on the counterparty's document); null when a filed document is.",
+  })
+  eventId: string | null;
+
+  @ManyToOne(() => FiscalDocumentEvent, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'event_id', foreignKeyConstraintName: 'FK_fiscal_counterparty_deliveries_event' })
+  event?: FiscalDocumentEvent | null;
 
   @Column({ name: 'country_code', type: 'varchar', length: 2 })
   countryCode: string;
@@ -57,11 +75,11 @@ export class FiscalCounterpartyDelivery {
   @Column({ name: 'document_type', type: 'varchar', length: 8, nullable: true })
   documentType: string | null;
 
-  /** The buyer's identifier, digits only, as the filed document states it. */
+  /** The counterparty's identifier, digits only, as the document or the declaration states it. */
   @Column({ name: 'counterparty_tax_id', type: 'varchar', length: 32, nullable: true })
   counterpartyTaxId: string | null;
 
-  /** The buyer's name as the authority's directory lists it. */
+  /** The counterparty's name as the authority's directory lists it. */
   @Column({ name: 'counterparty_name', type: 'varchar', length: 255, nullable: true })
   counterpartyName: string | null;
 

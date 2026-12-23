@@ -45,6 +45,8 @@ export interface FiscalFieldSpec {
   /** True when the authority admits several answers at once (Colombia's DIAN responsibilities). */
   multiple?: boolean;
   options?: FiscalFieldOption[];
+  /** The codes mean nothing to whoever answers: only the labels are shown. */
+  hideCodes?: boolean;
   pattern?: string;
   example?: string;
   appliesTo?: TaxpayerKind[];

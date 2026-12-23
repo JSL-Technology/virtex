@@ -123,6 +123,7 @@
   //  Casilla: el control y su rótulo en la misma línea, y el rótulo entero es
   //  la zona pulsable —una diana de 12 px es una diana fallada.
   .checkbox-field {
+    display: flex;
     flex-direction: row;
     align-items: center;
     gap: var(--space-2);

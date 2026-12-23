@@ -87,7 +87,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (line of lines.controls; track $index; let i = $index) {
+            @for (line of lines.controls; track line; let i = $index) {
               <tr [formGroupName]="i" [class.aa-row--invalid]="line.hasError('oneSide') && line.touched">
                 <td class="aa-col-account">
                   <vx-select

@@ -148,6 +148,7 @@ export class StockTransfersService {
       const lines = await manager.find(StockTransferLine, { where: { transferId: transfer.id }, order: { id: 'ASC' } });
       if (lines.length === 0) throw new BadRequestError('inventory.transfer_without_lines');
 
+      await this.ledger.hold(manager, organizationId, lines.map((line) => line.productId));
       for (const line of lines) {
         const leg = {
           productId: line.productId,

@@ -140,6 +140,7 @@ const ES = {
   unrealizedForex: 'Diferencia Cambiaria No Realizada',
   inflation: 'Resultado por Exposición a la Inflación',
   otherExpenses: 'Otros Gastos',
+  incomeTaxExpense: 'Impuesto sobre la Renta',
   restatementAdjustment: 'Ajuste por Reexpresión',
 };
 
@@ -194,6 +195,7 @@ const PT: typeof ES = {
   unrealizedForex: 'Variação Cambial Não Realizada',
   inflation: 'Resultado da Exposição à Inflação',
   otherExpenses: 'Outras Despesas',
+  incomeTaxExpense: 'Despesa com IRPJ e CSLL',
   restatementAdjustment: 'Ajuste de Reexpressão',
 };
 
@@ -248,6 +250,7 @@ const EN: typeof ES = {
   unrealizedForex: 'Unrealized Foreign Exchange Gain or Loss',
   inflation: 'Inflation Adjustment Result',
   otherExpenses: 'Other Expenses',
+  incomeTaxExpense: 'Income Tax Expense',
   restatementAdjustment: 'Restatement Adjustment',
 };
 
@@ -542,6 +545,9 @@ function planIn(code: string, language: BooksLanguage, booksLanguage: BooksLangu
       leaf(code, { code: '5755', name: t.unrealizedForex, role: AccountRole.UNREALIZED_FOREX_GAIN_LOSS }, AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, D),
       leaf(code, { code: '5760', name: t.inflation, role: AccountRole.INFLATION_ADJUSTMENT }, AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, D),
       leaf(code, { code: '5900', name: t.otherExpenses }, AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, D),
+      // The counterpart of 2150: the year's own income tax. Its category puts it after the result
+      // before tax on the income statement, and out of the result an income-tax return starts from.
+      leaf(code, { code: '5950', name: t.incomeTaxExpense }, AccountType.EXPENSE, AccountCategory.INCOME_TAX_EXPENSE, D),
     ]),
   ];
 }

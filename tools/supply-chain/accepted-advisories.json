@@ -53,45 +53,20 @@
       "package": "glob",
       "severity": "moderate",
       "advisories": [
-        "GHSA-c6wh-w8c3-cv3g",
         "GHSA-qxr8-q827-836c",
         "GHSA-3g3m-2fjr-6pw4"
       ],
       "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "GHSA-c6wh-w8c3-cv3g skips an absolute ignore pattern when the root or cwd path contains braces; GHSA-qxr8-q827-836c expands an ignore pattern without the brace limit a pattern has; GHSA-3g3m-2fjr-6pw4 lets a traversal go on after its AbortSignal fires. Each needs a caller that passes ignore or signal. Where a consumer runs here it passes neither, and its patterns are fixed in its own code or written in this repository's configuration; the two that pass ignore (js-beautify's command line and test-exclude's glob methods) never run here.",
-      "blockedBy": "glob 14.0.6 is the only fix for GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c, and every consumer declares a major below 14: ^13 (@fastify/static, @nestjs-modules/mailer, jest 30, js-beautify, mjml-cli, cacache, @npmcli/package-json), ^10 (typeorm 0.3, test-exclude 7) or ^7 (archiver-utils, rimraf 2, @electron/asar). GHSA-3g3m-2fjr-6pw4 is fixed in glob 13.0.7, which the glob 13 copy has because the overrides of package.json raise the exact 13.0.6 that @nestjs-modules/mailer pins; no glob 10 release fixes it (it covers >=9.0.0 <13.0.7). Forcing glob 14 by override would hand the glob 7 consumers an API they do not speak (the callback form is gone since glob 9), and neither typeorm 0.3 nor jest 30 is tested against it. The first to move: @electron/asar 4.3.4, which electron-builder 27 (in alpha) admits, declares glob ^14.0.2.",
+      "reason": "GHSA-qxr8-q827-836c expands an ignore pattern without the brace limit a pattern has; GHSA-3g3m-2fjr-6pw4 lets a traversal go on after its AbortSignal fires. Each needs a caller that passes ignore or signal. Where a consumer runs here it passes neither, and its patterns are fixed in its own code or written in this repository's configuration; the one that passes ignore (test-exclude's glob methods) never runs here.",
+      "blockedBy": "glob 14.0.6 is the only fix for GHSA-qxr8-q827-836c, and every consumer declares a major below 14: ^13 (@fastify/static, jest 30, cacache, @npmcli/package-json) or ^10 (typeorm 0.3, test-exclude 7). GHSA-3g3m-2fjr-6pw4 is fixed in glob 13.0.7, which the glob 13 copy has; no glob 10 release fixes it (it covers >=9.0.0 <13.0.7). typeorm 1 drops the glob 10 copy; it is a major upgrade of the data layer, to be made on its own.",
       "consumers": {
         "@fastify/static": {
           "install": "runtime",
           "use": "Calls glob only when it is registered with wildcard: false, to list its root once. The API registers it in one place: SwaggerModule.setup in main.ts, in development and test only, which passes { root, prefix, decorateReply: false } and so keeps the default wildcard: true — a single catch-all route that sends files by path, no glob. (@nestjs/serve-static, which registered it with wildcard: false to publish the API's public/ directory, is gone with that directory: PLT-STO-04.)"
         },
-        "@nestjs-modules/mailer": {
-          "install": "runtime",
-          "use": "Its Handlebars adapter globs <partials dir>/**/*.hbs, with no options, only when the mailer is configured with options.partials; mail.module.ts sets options: { strict: true } and registers its partials itself (mail-brand.ts). The API imports no other adapter."
-        },
-        "js-beautify": {
-          "install": "runtime",
-          "use": "Installed because mjml-core depends on it. Only its command-line entry point (js/src/cli.js) loads glob, with a fixed relative ignore list; nothing here runs that command, and the API never loads js-beautify at all: it reaches it only through mjml, which it never imports (see mjml-cli)."
-        },
-        "mjml-cli": {
-          "install": "runtime",
-          "use": "mjml's command line, installed because @nestjs-modules/mailer lists mjml as an optional dependency and npm installs optional dependencies. The API never imports mjml: it renders mail with the mailer's Handlebars adapter (mail.module.ts), and nothing runs the mjml command."
-        },
         "typeorm": {
           "install": "runtime",
           "use": "Calls glob.sync(pattern) with no options for the string entries of a DataSource's entities, migrations and subscribers (util/DirectoryExportedClassesLoader.js). The only such strings are written in this repository: the migrations path of data-source.ts and the entity path of the test database."
-        },
-        "archiver-utils": {
-          "install": "runtime",
-          "use": "Loads glob in file.js for its expand() helpers, which neither archiver nor zip-stream calls. The API reaches archiver only through exceljs's streaming writer, which it does not use: it calls workbook.xlsx.load() and writeBuffer(), which go through JSZip."
-        },
-        "rimraf": {
-          "install": "runtime",
-          "use": "rimraf 2, in two copies. Under fstream (runtime), which unzipper uses only to extract to disk (Extract, and Open's directory extraction); exceljs uses unzipper only in its streaming reader, through Parse, and the API does not use that reader either. Under temp (development, for electron-winstaller), temp calls it with { maxBusyTries } and rimraf globs with its fixed { nosort, silent }."
-        },
-        "@electron/asar": {
-          "install": "development",
-          "use": "Globs only in createPackageWithOptions, with its caller's options; the one caller in this build is @electron/universal's mergeASARs, which passes { unpack } alone (app-builder-lib packs through createPackageFromStreams, which does not glob)."
         },
         "test-exclude": {
           "install": "development",
@@ -129,20 +104,12 @@
         "GHSA-c859-jr93-m5j4"
       ],
       "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "GHSA-g3hv-75wg-m249 is a denial of service: a crafted pattern makes minimatch expand an exponential number of globparts. GHSA-c859-jr93-m5j4 concerns minimatch.escape(), whose output can match more or less than the literal it escaped. No consumer here compiles a pattern an outsider supplies: every pattern is fixed in the consumer's own code or written in this repository's configuration. The only consumer that calls escape() is editorconfig, which only js-beautify's command line loads, and nothing here runs that command.",
-      "blockedBy": "The fixes are minimatch 11.0.1 (GHSA-g3hv-75wg-m249) and 11.0.8 (GHSA-c859-jr93-m5j4), and every consumer declares a major below 11: nx, @nx/devkit and @nx/jest pin 10.2.5 exactly; glob 13, app-builder-lib, editorconfig, mjml-cli, test-exclude, ignore-walk, @tufjs/models and @typescript-eslint/typescript-estree declare ^10 or ~10; glob 10 and @electron/universal declare ^9. Forcing 11 by override changes the module's exports under every one of them; electron-builder 27 (in alpha) is the first consumer here to move to minimatch 11.",
+      "reason": "GHSA-g3hv-75wg-m249 is a denial of service: a crafted pattern makes minimatch expand an exponential number of globparts. GHSA-c859-jr93-m5j4 concerns minimatch.escape(), whose output can match more or less than the literal it escaped. No consumer here compiles a pattern an outsider supplies: every pattern is fixed in the consumer's own code or written in this repository's configuration. None of them calls escape().",
+      "blockedBy": "The fixes are minimatch 11.0.1 (GHSA-g3hv-75wg-m249) and 11.0.8 (GHSA-c859-jr93-m5j4), and every consumer declares a major below 11: nx, @nx/devkit and @nx/jest pin 10.2.5 exactly; glob 13, app-builder-lib, test-exclude, ignore-walk and @tufjs/models declare ^10 or ~10; glob 10 and @electron/universal declare ^9. Forcing 11 by override changes the module's exports under every one of them; electron-builder 27 (in alpha) is the first consumer here to move to minimatch 11.",
       "consumers": {
         "glob": {
           "install": "runtime",
           "use": "glob compiles the patterns its callers pass, which the glob acceptance accounts for caller by caller: fixed in their code or written in this repository's configuration. glob never calls escape() itself; it only re-exports it, and no caller here uses it."
-        },
-        "editorconfig": {
-          "install": "runtime",
-          "use": "Reads .editorconfig files for js-beautify's command line, and is the only consumer that calls escape(), on the directory of each file it reads. Only that command line loads it (js/src/cli.js); nothing here runs it, and the API never loads js-beautify (see the glob acceptance)."
-        },
-        "mjml-cli": {
-          "install": "runtime",
-          "use": "mjml's command line; nothing here runs it, and the API never imports mjml (see the glob acceptance)."
         },
         "@electron/universal": {
           "install": "development",
@@ -164,10 +131,6 @@
           "install": "development",
           "use": "Matches the workspace globs of the root package.json, which this repository writes, when Nx infers jest targets."
         },
-        "@typescript-eslint/typescript-estree": {
-          "install": "development",
-          "use": "Matches the allowDefaultProject patterns of an ESLint configuration that enables projectService; no ESLint configuration here does, so it never compiles one."
-        },
         "test-exclude": {
           "install": "development",
           "use": "Compiles the include and exclude patterns of the coverage configuration in this repository, and its own defaults."
@@ -182,6 +145,24 @@
         }
       },
       "reviewBy": "2027-03-01"
+    },
+    {
+      "ecosystem": "npm",
+      "package": "cron-parser",
+      "severity": "moderate",
+      "advisories": [
+        "GHSA-r9w7-75q6-r884"
+      ],
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "A cron expression of megabytes that repeats a wildcard makes parseExpression() expand it until the process runs out of memory. Its one consumer calls it only for a repeatable job or a job scheduler with a cron pattern, and the API creates neither: its queues run each job once, and its periodic work is @nestjs/schedule with expressions written in the code.",
+      "blockedBy": "cron-parser 5.10.1 is the fix, and bullmq 5 pins 4.9.0 exactly, up to 5.81.6, its latest release; the 5.x line of cron-parser renamed the function bullmq 5 calls. bullmq 6 takes the fixed line, removes the paused job state and the legacy repeatable jobs, and has to move together with the AI engine, whose Python client reads the same queues.",
+      "consumers": {
+        "bullmq": {
+          "install": "runtime",
+          "use": "Loaded by repeat.js and job-scheduler.js, which call parseExpression(pattern) for a job added with `repeat` or a job scheduler with a pattern. Nothing in apps/backend/api/src uses either."
+        }
+      },
+      "reviewBy": "2027-06-01"
     },
     {
       "ecosystem": "PyPI",
@@ -202,33 +183,37 @@
       "reviewBy": "2027-03-01"
     },
     {
-      "ecosystem": "npm",
-      "package": "css-what",
+      "ecosystem": "PyPI",
+      "package": "lightgbm",
+      "severity": "high",
+      "advisories": [
+        "GHSA-fhjh-xqqj-cjf5"
+      ],
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "A crafted text model with invalid node references writes out of bounds when SHAP contributions are computed from it. The engine loads no model: each forecast trains its own in memory from the company's sales, uses it and drops it (forecasting/global_model.py). It never asks for contributions (pred_contrib) either.",
+      "blockedBy": "No release fixes it: the advisory covers every version up to 4.7.0, the latest (2026-07-18).",
+      "consumers": {
+        "(root)": {
+          "install": "runtime",
+          "use": "forecasting/global_model.py trains one LGBMRegressor through mlforecast on each run. No model file or model string is read from disk, from the database or from a request."
+        }
+      },
+      "reviewBy": "2027-03-01"
+    },
+    {
+      "ecosystem": "PyPI",
+      "package": "pillow",
       "severity": "moderate",
       "advisories": [
-        "GHSA-4x64-245j-54h4",
-        "GHSA-2xp8-p559-r942",
-        "GHSA-9j36-46c5-8qff"
+        "GHSA-rr9w-vmjp-9cg9"
       ],
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "reason": "The advisories concern parsing and re-serialising CSS selectors an attacker writes: structural delimiters re-emitted unescaped, and call-stack exhaustion on deeply nested selectors. Every selector css-what parses here is written in this repository: the Angular build's critical-CSS inliner reads the application's own stylesheets at build time, and the mail stack that installs it at runtime never runs it (the API renders mail with Handlebars and never imports mjml).",
-      "blockedBy": "css-what 8.1.0 is the only fixed line and it is ESM-only (type: module, Node >= 20.19); css-select 5 (cheerio-select) declares ^6.1.0 and css-select 6 (beasties, svgo) ^7.0.0, and no release of beasties, cheerio or svgo admits css-what 8 yet. An override would hand a CommonJS require() an ES module in the build toolchain.",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "ImageMath divides INT32_MIN by -1 and crashes the process. It takes code that calls ImageMath on an image an outsider supplies. The engine opens no image and imports neither Pillow nor matplotlib, and matplotlib 3.11.2 does not use ImageMath.",
+      "blockedBy": "No release fixes it: the advisory covers every version up to 13.0.0, the latest (2026-10-16).",
       "consumers": {
-        "css-select": {
+        "matplotlib": {
           "install": "runtime",
-          "use": "Two copies. css-select 6 under beasties (the Angular build, development) and svgo; css-select 5 under cheerio-select. Each compiles selectors its caller passes; see those callers."
-        },
-        "cheerio-select": {
-          "install": "runtime",
-          "use": "Installed through cheerio under mjml-core, which @nestjs-modules/mailer lists as an optional dependency. The API never imports mjml: it renders mail with the mailer's Handlebars adapter (mail.module.ts)."
-        },
-        "svgo": {
-          "install": "runtime",
-          "use": "Installed through htmlnano under mjml-core, as above; never loaded by the API."
-        },
-        "beasties": {
-          "install": "development",
-          "use": "The critical-CSS inliner of @angular/build. It parses the selectors of the application's own compiled stylesheets at build time."
+          "use": "Installed because hierarchicalforecast and pyod declare it, for charts. It reads and writes image files with Pillow and never calls ImageMath; the engine draws no chart."
         }
       },
       "reviewBy": "2027-06-01"

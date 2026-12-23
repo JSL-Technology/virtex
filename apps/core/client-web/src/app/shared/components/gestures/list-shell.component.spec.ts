@@ -37,7 +37,7 @@ class Host {
   readonly subtitle = signal<string | null>(null);
   readonly count = signal<number | null>(null);
   readonly loading = signal(false);
-  readonly error = signal<string | null>(null);
+  readonly error = signal<string | boolean | null>(null);
   readonly empty = signal(false);
   readonly searchable = signal(false);
   readonly search = signal('');
@@ -87,6 +87,16 @@ describe('ListShellComponent', () => {
     expect(skeleton).not.toBeNull();
     expect(skeleton?.getAttribute('aria-busy')).toBe('true');
     expect(el.querySelector('table.rows')).toBeNull();
+  });
+
+  it('una página que solo sabe que falló lo dice con el mensaje común, nunca «true»', () => {
+    host.error.set(true);
+    fixture.detectChanges();
+    expect(el.querySelector('.ls__state--error')?.textContent).toContain('common.load_failed');
+    expect(el.textContent).not.toContain('true');
+    host.error.set(false);
+    fixture.detectChanges();
+    expect(el.querySelector('.ls__state--error')).toBeNull();
   });
 
   it('un error se anuncia y ofrece reintentar', () => {

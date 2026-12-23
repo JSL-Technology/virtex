@@ -22,5 +22,7 @@ export function requestIdFrom(headers: Record<string, string | string[] | undefi
 export interface RequestLogContext {
   organizationId?: string | null;
   userId?: string | null;
+  /** The API key it came with, when it came with one. */
+  apiKeyId?: string | null;
 }
 export const REQUEST_LOG_CONTEXT = Symbol.for('virtex.requestLogContext');

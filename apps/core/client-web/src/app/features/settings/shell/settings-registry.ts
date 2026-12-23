@@ -54,8 +54,8 @@ export interface SettingsSectionDef {
   descriptionKey: string;
   icon: LucideIconData;
   scope: SettingsScope;
-  /** Needed to see the section at all. Absent: every member. */
-  viewPermission?: string;
+  /** Needed to see the section at all; of several, any one. Absent: every member. */
+  viewPermission?: string | readonly string[];
   /** Needed to change it; without it the section is shown read only, and says why. Absent: = view. */
   editPermission?: string;
   /** Extra words people search the section by, comma-separated, as an i18n key. */
@@ -259,7 +259,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   {
     id: 'integrations', group: 'admin', scope: 'admin', icon: Server,
     labelKey: 'settings.sections_meta.integrations.label', descriptionKey: 'settings.sections_meta.integrations.description',
-    keywordsKey: 'settings.sections_meta.integrations.keywords', viewPermission: 'settings:edit_company',
+    keywordsKey: 'settings.sections_meta.integrations.keywords', viewPermission: ['settings:edit_company', 'integrations:manage'],
     load: () => import('../system/integrations/integrations.page').then((m) => m.IntegrationSettingsPage),
   },
   {

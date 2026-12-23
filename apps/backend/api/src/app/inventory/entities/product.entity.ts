@@ -42,13 +42,6 @@ export enum ProductKind {
   SERVICE = 'SERVICE',
 }
 
-export enum CostingMethod {
-  FIFO = 'FIFO',
-  LIFO = 'LIFO',
-  WEIGHTED_AVERAGE = 'WEIGHTED_AVERAGE',
-  STANDARD = 'STANDARD',
-}
-
 @Entity({ name: 'products' })
 @Index(['organizationId', 'sku'], { unique: true, where: '"sku" IS NOT NULL' })
 @Index(['organizationId', 'name'], { unique: true })
@@ -57,6 +50,7 @@ export enum CostingMethod {
   where: '"barcode" IS NOT NULL',
 })
 // Filing the register by category is the first thing anybody does with one.
+@Index('IDX_products_org_created', ['organizationId', 'createdAt', 'id'])
 @Index('IDX_products_category_id', ['categoryId'])
 @Index('IDX_products_excise_tax', ['exciseTaxId'], { where: '"excise_tax_id" IS NOT NULL' })
 export class Product {
@@ -266,12 +260,4 @@ export class Product {
       'Define si el producto se traza por lote, número de serie o ninguno.',
   })
   trackingMethod: TrackingMethod;
-
-  @Column({
-    type: 'enum',
-    enum: CostingMethod,
-    default: CostingMethod.WEIGHTED_AVERAGE,
-    comment: 'Método de costeo para el producto.',
-  })
-  costingMethod: CostingMethod;
 }

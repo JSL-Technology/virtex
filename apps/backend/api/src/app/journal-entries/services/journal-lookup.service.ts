@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
+import { journalsOf } from '../books-of-company';
 import { Journal } from '../entities/journal.entity';
 import { BadRequestError } from '../../i18n/localized.exception';
 import type { SystemJournalCode } from '../../contracts/ledger-posting/system-journals';
@@ -18,8 +19,8 @@ export class JournalLookupService {
     code: SystemJournalCode,
     manager?: EntityManager,
   ): Promise<Journal | null> {
-    const repo = manager ? manager.getRepository(Journal) : this.repo;
-    return repo.findOne({ where: { organizationId, code } });
+    const journals = await journalsOf(manager ?? this.repo.manager, organizationId);
+    return journals.find((journal) => journal.code === code) ?? null;
   }
 
   async requireByCode(

@@ -166,7 +166,7 @@
                 </tr>
               </thead>
               <tbody formArrayName="lineItems">
-                @for (line of lineItems.controls; track $index; let i = $index) {
+                @for (line of lineItems.controls; track line; let i = $index) {
                   <tr [formGroupName]="i">
                     <td>
                       <!--

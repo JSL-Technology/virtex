@@ -27,7 +27,7 @@ import {
 const document = (overrides: Partial<DocumentToNumber> = {}): DocumentToNumber => ({
   purpose: 'INVOICE',
   emissionKind: null,
-  buyer: { taxId: null, documentCode: null, countryCode: null, taxpayerKind: null, fiscalAttributes: null },
+  buyer: { taxId: null, documentCode: null, documentCountry: null, countryCode: null, taxpayerKind: null, fiscalAttributes: null },
   issuerFiscalProfile: {},
   chargesTax: true,
   original: null,
@@ -77,7 +77,7 @@ describe('every market declares a numbering its own catalogue can honour', () =>
       {},
       { chargesTax: false },
       { emissionKind: numbering.emissionKinds[numbering.emissionKinds.length - 1] },
-      { buyer: { taxId: '00000000000', documentCode: null, countryCode: null, taxpayerKind: 'company', fiscalAttributes: null } },
+      { buyer: { taxId: '00000000000', documentCode: null, documentCountry: null, countryCode: null, taxpayerKind: 'company', fiscalAttributes: null } },
     ];
     const issuer = market.code === 'AR' ? { issuerFiscalProfile: { condicionIva: '1' } } : {};
     for (const purpose of ['INVOICE', 'CREDIT_NOTE', 'DEBIT_NOTE'] as const) {
@@ -126,6 +126,10 @@ describe('the rules each market declares', () => {
     expect(typeOf('DO')).toBe('E32');
     expect(typeOf('DO', { emissionKind: 'TRADITIONAL', buyer: { ...document().buyer, taxId: RNC } })).toBe('B01');
     expect(typeOf('DO', { emissionKind: 'TRADITIONAL' })).toBe('B02');
+    // A passport or a foreign tax number is no RNC, whatever its digits happen to be (QA-04):
+    // `130456781` passes the RNC's check digit, but the document is foreign.
+    expect(typeOf('DO', { buyer: { ...document().buyer, taxId: RNC, documentCode: 'PASSPORT', documentCountry: 'XX' } })).toBe('E32');
+    expect(typeOf('DO', { buyer: { ...document().buyer, taxId: RNC, documentCode: 'RNC', documentCountry: 'DO' } })).toBe('E31');
     // A note follows the series of the document it modifies, not the company's current mode.
     expect(typeOf('DO', { purpose: 'CREDIT_NOTE', original: { documentType: null, fiscalNumber: 'B0100000007' } })).toBe('B04');
     expect(typeOf('DO', { purpose: 'CREDIT_NOTE', original: { documentType: 'E31', fiscalNumber: 'E310000000007' } })).toBe('E34');
@@ -135,6 +139,9 @@ describe('the rules each market declares', () => {
     // e-CF, nota 79). Without that, a B01 of before the transition could never be credited.
     expect(typeOf('DO', { purpose: 'CREDIT_NOTE', emissionKind: 'ELECTRONIC', original: { documentType: 'B01', fiscalNumber: 'B0100000007' } })).toBe('E34');
     expect(typeOf('DO', { purpose: 'DEBIT_NOTE', emissionKind: 'ELECTRONIC', original: { documentType: 'B01', fiscalNumber: 'B0100000007' } })).toBe('E33');
+    // And for one under a declared contingency, which cannot issue an e-CF (art. 40.2; R-03).
+    expect(typeOf('DO', { purpose: 'CREDIT_NOTE', emissionKind: 'TRADITIONAL', original: { documentType: 'E31', fiscalNumber: 'E310000000007' } })).toBe('B04');
+    expect(typeOf('DO', { purpose: 'DEBIT_NOTE', emissionKind: 'TRADITIONAL', original: { documentType: 'E31', fiscalNumber: 'E310000000007' } })).toBe('B03');
   });
 
   it('DO: the number is the type followed by the consecutive, by the catalogue mask', () => {
@@ -266,6 +273,17 @@ describe('MarketFiscalAdapter — the one engine', () => {
     await expect(assign('123456789', 'B01')).rejects.toMatchObject({ messageKey: 'invoices.document_type_requires_buyer_tax_id' });
     await expect(assign(null, 'E31')).rejects.toBeInstanceOf(BadRequestError);
     await expect(assign('130456781', 'E31')).resolves.toMatchObject({ documentType: 'E31' });
+  });
+
+  it('never qualifies a foreign document for a crédito fiscal, even one shaped like an RNC (QA-04)', async () => {
+    const foreign = invoice({ customerTaxId: '130456781', customerTaxIdType: 'FOREIGN_TAX_ID', customerTaxIdCountry: 'XX' });
+    await expect(
+      adapter('DO').assignSalesNumber({ invoice: foreign, organizationId: 'org', manager: managerWith(), requestedType: 'E31' }),
+    ).rejects.toMatchObject({ messageKey: 'invoices.document_type_requires_buyer_tax_id' });
+    await expect(
+      adapter('DO').assignSalesNumber({ invoice: foreign, organizationId: 'org', manager: managerWith(), requestedType: 'E46' }),
+    ).resolves.toMatchObject({ documentType: 'E46' });
+    expect(drawNext).toHaveBeenCalledTimes(1);
   });
 
   it('names the contradiction where the type follows from the document, instead of issuing another', async () => {

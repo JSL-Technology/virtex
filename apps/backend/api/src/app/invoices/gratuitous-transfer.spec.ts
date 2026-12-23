@@ -113,7 +113,7 @@ describe('gratuitous transfer rules', () => {
   });
 
   it('withholds nothing and cannot be mutated', () => {
-    expect(NO_WITHHOLDING).toEqual({ taxWithholdingRate: 0, incomeTaxWithholdingRate: 0, regimeCodes: [] });
+    expect(NO_WITHHOLDING).toEqual({ taxWithholdingRate: 0, incomeTaxWithholdingRate: 0, regimeCodes: [], regimes: [] });
     expect(Object.isFrozen(NO_WITHHOLDING)).toBe(true);
   });
 });

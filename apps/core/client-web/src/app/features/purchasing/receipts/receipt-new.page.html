@@ -65,7 +65,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (line of lines.controls; track $index; let i = $index) {
+                @for (line of lines.controls; track line; let i = $index) {
                   <tr [formGroupName]="i">
                     <td>{{ line.value.description }}</td>
                     <td class="numeric muted">{{ line.value.ordered | vxNumber: '1.0-6' }}</td>

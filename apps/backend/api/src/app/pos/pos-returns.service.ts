@@ -8,9 +8,10 @@ import { PosPostingService } from './pos-posting.service';
 import { posSaleAsInvoice } from './pos-sale-fiscal-document';
 import { ReturnSaleDto } from './dto/return-sale.dto';
 import { sealThenTransmit } from './seal-wait';
-import { TillStockService } from './till-stock.service';
+import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { isStockedProduct } from '../inventory/contracts/sellable-product.contract';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
+import { noteEmissionOf } from '../invoices/adapters/note-emission';
 import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
 import type { FiscalNumberAssignment } from '../invoices/interfaces/fiscal-adapter.interface';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
@@ -101,7 +102,7 @@ export class PosReturnsService {
 
   constructor(
     private readonly dataSource: DataSource,
-    private readonly inventory: TillStockService,
+    private readonly inventory: GoodsOfSaleService,
     private readonly postingService: PosPostingService,
     private readonly numbering: FiscalAdapterFactory,
     private readonly fiscalSubmissions: FiscalSubmissionService,
@@ -178,6 +179,7 @@ export class PosReturnsService {
         costOfReturn: 0,
       });
 
+      await this.inventory.hold(manager, organizationId, items.map((item) => item.productId));
       // The credit note, when the sale carried a comprobante: drawn inside this transaction, so a
       // refused one gives its number back.
       const country = identity?.country ?? null;
@@ -187,6 +189,7 @@ export class PosReturnsService {
         saleReturn.fiscalDocumentType = note?.documentType ?? null;
         saleReturn.fiscalSequence = note?.sequence ?? null;
         saleReturn.fiscalSeries = note?.series ?? null;
+        saleReturn.fiscalNumberExpiresAt = note?.expiresAt ?? null;
         // A note declares what the sale it modifies declared (audit 2026-12-13, F-06).
         saleReturn.fiscalAttributes = note ? await issuedDocumentFiscalAttributes(manager, organizationId, { inherited: sale.fiscalAttributes }) : {};
       }
@@ -235,6 +238,8 @@ export class PosReturnsService {
       // The note is owed to the authority from the moment the return exists (outbox).
       if (electronic) {
         await this.fiscalSubmissions.registerPendingPosReturn(stored, electronic, manager);
+        // Its credit note, checked now as the outbox will build it (QA-05).
+        await this.fiscalSubmissions.assertPosReturnIssuable(stored, manager);
         owedCountry = electronic;
       }
 
@@ -293,9 +298,9 @@ export class PosReturnsService {
   /**
    * The credit note's number, from the market's numbering, as a note of the sale.
    *
-   * An issuer that issues e-CF draws an E34 even against a pre-printed sale, outside a declared
-   * contingency and inside it alike: the return is made when the customer brings the goods back,
-   * and the E34 is transmitted as soon as it can be (Decreto 587-24, art. 40.1).
+   * An issuer of electronic documents credits even a pre-printed sale with an electronic note; under
+   * a contingency it declared, which says it cannot issue one, even an electronic sale with a
+   * pre-printed note, replaced with the rest when the contingency ends (`noteEmissionOf`).
    */
   private async creditNoteNumber(
     manager: EntityManager,
@@ -326,7 +331,7 @@ export class PosReturnsService {
       organizationId,
       manager,
       requestedType: null,
-      emissionKind: paper.declarationRequired ? 'ELECTRONIC' : null,
+      ...noteEmissionOf(paper),
       originalInvoice: posSaleAsInvoice(sale, timeZone),
     });
     if (!assignment.fiscalNumber && !assignment.documentType) return null;

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { SignedXml } from 'xml-crypto';
+import { securityCodeOf, withDgiiCharacterReferences } from '@virtex/shared/ecf';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { InternalServerError } from '../../../i18n/localized.exception';
-import { elementTexts } from './xml-scan';
-import { withDgiiCharacterReferences } from './xml-dgii-references';
+import { declaresDocumentType, elementTexts } from './xml-scan';
 import { compactXml } from './xml-whitespace';
 
 /**
@@ -85,6 +85,9 @@ export class EcfSignerService {
    * still fails.
    */
   verify(signedXml: string): boolean {
+    // The prolog is outside what the signature covers: a document type declared there would ride
+    // along with an authentic signature into xml-crypto's parser (R-23).
+    if (declaresDocumentType(signedXml)) return false;
     if (this.verifyExactly(signedXml)) return true;
     let compact: string;
     try {
@@ -117,15 +120,8 @@ export class EcfSignerService {
    * SignatureValue. It is embedded in the QR of the representación impresa.
    */
   securityCode(signedXml: string): string {
-    const value = this.extractSignatureValue(signedXml);
-    return value.replace(/\s+/g, '').substring(0, 6);
-  }
-
-  private extractSignatureValue(signedXml: string): string {
-    const match = signedXml.match(/<(?:[\w-]+:)?SignatureValue[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?SignatureValue>/);
-    if (!match) {
-      throw new InternalServerError('einvoicing.do.signed_document_contains_no_signature_value');
-    }
-    return match[1];
+    const code = securityCodeOf(signedXml);
+    if (code === null) throw new InternalServerError('einvoicing.do.signed_document_contains_no_signature_value');
+    return code;
   }
 }

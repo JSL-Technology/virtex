@@ -22,6 +22,7 @@ import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { withTenant } from '../../shared/tenancy/tenant-job';
 import { organizationMarket } from '../../organizations/contracts/market.contract';
+import { countryToday } from '../../shared/fiscal-clock';
 import { AiSettingsService } from '../settings/ai-settings.service';
 import { historyForModel, maskIdentifiers, toolsInContext } from './copilot-history';
 import type { AiMessageVerdict } from '../entities/ai-message-feedback.entity';
@@ -320,7 +321,9 @@ export class CopilotService {
       stored.map((row) => ({ role: row.role, content: row.content }) as Anthropic.Beta.Messages.BetaMessageParam),
       new Set(tools.map((tool) => tool.name)),
     );
-    const today = new Date().toISOString().slice(0, 10);
+    // The company's today, not the server's: at 21:00 in Santo Domingo the UTC date is already tomorrow,
+    // and the model would answer a «what is due today» question for the wrong day.
+    const today = countryToday(market.country);
     const userTurn: Anthropic.Beta.Messages.BetaMessageParam = {
       role: 'user',
       content: [

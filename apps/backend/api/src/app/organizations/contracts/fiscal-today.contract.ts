@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
-import { Organization } from '../entities/organization.entity';
 import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
+import { companyOf } from './company.contract';
 
 /**
  * Today, as the company's books read it: the calendar date in its fiscal time zone.
@@ -10,18 +10,10 @@ import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
  * reported. Every module that defaults a document's date to "today" asks here.
  */
 export async function organizationToday(manager: EntityManager, organizationId: string): Promise<string> {
-  const organization = await manager.findOne(Organization, {
-    where: { id: organizationId },
-    select: ['id', 'country', 'timezone'],
-  });
-  return fiscalDate(organizationTimeZone(organization));
+  return fiscalDate(await organizationTimeZoneOf(manager, organizationId));
 }
 
 /** The company's fiscal time zone, for a caller that turns several instants into its dates. */
 export async function organizationTimeZoneOf(manager: EntityManager, organizationId: string): Promise<string> {
-  const organization = await manager.findOne(Organization, {
-    where: { id: organizationId },
-    select: ['id', 'country', 'timezone'],
-  });
-  return organizationTimeZone(organization);
+  return organizationTimeZone(await companyOf(manager, organizationId));
 }

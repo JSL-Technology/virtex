@@ -2,6 +2,7 @@ import { EntityManager } from 'typeorm';
 import type { ProductPicturesPort } from './product-pictures.contract';
 import { Product, ProductKind, ProductStatus } from '../entities/product.entity';
 import { marketExcise } from '../../markets';
+import { companyCountryOf } from '../../organizations/contracts/company.contract';
 
 /**
  * What a sales channel needs to know to price one line: the catalogue's own answer, never the
@@ -31,21 +32,25 @@ export interface SellableProduct {
 /**
  * The product, if the tenant sells it right now; `null` if it does not exist in the tenant's
  * catalogue or is inactive. Read through the caller's manager so it joins the sale's transaction.
+ *
+ * @param options.alreadySold a sale that happened before this was asked — a till without connection
+ *   rang it — takes a product withdrawn from the catalogue in the meantime.
  */
 export async function findSellableProduct(
   manager: EntityManager,
   organizationId: string,
   productId: string,
+  options: { alreadySold?: boolean } = {},
 ): Promise<SellableProduct | null> {
   const product = await manager.findOne(Product, { where: { id: productId, organizationId } });
-  if (!product || product.status !== ProductStatus.ACTIVE) return null;
+  if (!product || (product.status !== ProductStatus.ACTIVE && !options.alreadySold)) return null;
   return {
     id: product.id,
     name: product.name,
     price: Number(product.price),
     taxRate: effectiveProductTaxRate(product, await standardSalesTaxRate(manager, organizationId)),
     stocked: product.kind !== ProductKind.SERVICE,
-    bearsExcise: productBearsExcise(product, await organizationCountry(manager, organizationId)),
+    bearsExcise: productBearsExcise(product, await companyCountryOf(manager, organizationId)),
   };
 }
 
@@ -56,11 +61,6 @@ export function productBearsExcise(
 ): boolean {
   if (Number(product.exciseRate ?? 0) > 0 || Boolean(product.exciseTaxId)) return true;
   return marketExcise(countryCode)?.appliesTo(product.fiscalCodes ?? null) ?? false;
-}
-
-async function organizationCountry(manager: EntityManager, organizationId: string): Promise<string | null> {
-  const rows: Array<{ country: string | null }> = await manager.query(`SELECT "country" FROM "organizations" WHERE "id" = $1`, [organizationId]);
-  return rows[0]?.country ?? null;
 }
 
 /**
@@ -165,7 +165,7 @@ export async function listSellableCatalogue(
       .take(SELLABLE_CATALOGUE_LIMIT)
       .getMany(),
     standardSalesTaxRate(manager, organizationId),
-    organizationCountry(manager, organizationId),
+    companyCountryOf(manager, organizationId),
   ]);
   // A product that bears an excise is not offered to a till, which cannot charge it (N-03).
   const sellable = products.filter((product) => !productBearsExcise(product, country));

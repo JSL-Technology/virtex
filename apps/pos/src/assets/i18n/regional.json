@@ -1,6 +1,7 @@
 {
   "es-DO": {
     "pos.accounting_setup_incomplete": "La caja no puede contabilizar esta venta: configura las cuentas de caja, banco, ingresos por ventas e ITBIS en Ajustes › Contabilidad.",
+    "pos.contingency.missing_help": "Declárala primero en la Oficina Virtual de la DGII (Facturación Electrónica › Contingencia FE), desde cualquier dispositivo con conexión, y escribe aquí la referencia. Queda guardada en esta caja y puedes seguir cobrando en papel.",
     "pos.ticket.fiscal_number": "NCF: {{number}}",
     "pos.ticket.tax_id": "RNC: {{taxId}}",
     "validation.create_employee.social_security_number_format": "El NSS de la TSS debe tener entre 7 y 11 dígitos."

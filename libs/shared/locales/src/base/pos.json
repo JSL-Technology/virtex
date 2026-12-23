@@ -1,8 +1,8 @@
 {
   "pos.accounting_setup_incomplete": {
-    "en": "The till cannot post this sale: configure the cash, bank, sales revenue and output tax accounts in Settings › Accounting.",
-    "es": "La caja no puede contabilizar esta venta: configura las cuentas de caja, banco, ingresos por ventas e impuesto por pagar en Ajustes › Contabilidad.",
-    "pt": "O caixa não pode contabilizar esta venda: configure as contas de caixa, banco, receita de vendas e imposto em Configurações › Contabilidade."
+    "en": "The till cannot post this sale: configure the cash, bank, sales revenue and output tax accounts in Settings › Default accounts.",
+    "es": "La caja no puede contabilizar esta venta: configura las cuentas de caja, banco, ingresos por ventas e impuesto por pagar en Configuración › Cuentas predeterminadas.",
+    "pt": "O caixa não pode contabilizar esta venda: configure as contas de caixa, banco, receita de vendas e imposto em Configurações › Contas predefinidas."
   },
   "pos.actions": {
     "es": "Acciones de la caja",
@@ -114,6 +114,146 @@
     "en": "We could not load the company settings (currency and taxes).",
     "pt": "Não foi possível carregar a configuração da empresa (moeda e impostos)."
   },
+  "pos.contingency.ask": {
+    "es": "El servidor no aceptará estas ventas mientras la contingencia no esté registrada. Un administrador puede hacerlo en Configuración › Comprobantes fiscales, con inicio el {{date}} o antes.",
+    "en": "The server will not accept these sales until the contingency is recorded. An administrator can do it in Settings › Fiscal documents, starting on {{date}} or earlier.",
+    "pt": "O servidor não aceitará estas vendas enquanto a contingência não estiver registrada. Um administrador pode fazê-lo em Configurações › Comprovantes fiscais, com início em {{date}} ou antes."
+  },
+  "pos.contingency.ask_with_reference": {
+    "es": "El servidor no aceptará estas ventas mientras la contingencia no esté registrada. Un administrador puede hacerlo en Configuración › Comprobantes fiscales, con inicio el {{date}} o antes y la referencia {{reference}}.",
+    "en": "The server will not accept these sales until the contingency is recorded. An administrator can do it in Settings › Fiscal documents, starting on {{date}} or earlier and with reference {{reference}}.",
+    "pt": "O servidor não aceitará estas vendas enquanto a contingência não estiver registrada. Um administrador pode fazê-lo em Configurações › Comprovantes fiscais, com início em {{date}} ou antes e a referência {{reference}}."
+  },
+  "pos.contingency.declare": {
+    "es": "Registrar y enviar las ventas",
+    "en": "Record it and send the sales",
+    "pt": "Registrar e enviar as vendas"
+  },
+  "pos.contingency.declare_failed": {
+    "es": "No se pudo registrar la contingencia. Inténtalo de nuevo.",
+    "en": "The contingency could not be recorded. Try again.",
+    "pt": "Não foi possível registrar a contingência. Tente novamente."
+  },
+  "pos.contingency.declare_help": {
+    "es": "Ventas cobradas en papel que esperan por ella: {{count}}. Regístrala con los datos que declaraste a la autoridad fiscal.",
+    "en": "Sales charged on paper that wait for it: {{count}}. Record it with what you declared to the tax authority.",
+    "pt": "Vendas cobradas em papel que esperam por ela: {{count}}. Registre-a com os dados que você declarou à autoridade fiscal."
+  },
+  "pos.contingency.declare_title": {
+    "es": "Registrar la contingencia",
+    "en": "Record the contingency",
+    "pt": "Registrar a contingência"
+  },
+  "pos.contingency.declared": {
+    "es": "Contingencia registrada. Enviando las ventas pendientes.",
+    "en": "Contingency recorded. Sending the pending sales.",
+    "pt": "Contingência registrada. Enviando as vendas pendentes."
+  },
+  "pos.contingency.declaring": {
+    "es": "Registrando…",
+    "en": "Recording…",
+    "pt": "Registrando…"
+  },
+  "pos.contingency.missing_help": {
+    "es": "Declárala primero a la autoridad fiscal, desde cualquier dispositivo con conexión, y escribe aquí la referencia. Queda guardada en esta caja y puedes seguir cobrando en papel.",
+    "en": "Declare it to the tax authority first, from any device that is online, and enter the reference here. It is kept on this till and you can keep charging on paper.",
+    "pt": "Declare-a primeiro à autoridade fiscal, em qualquer dispositivo com conexão, e escreva aqui a referência. Ela fica guardada neste caixa e você pode continuar cobrando em papel."
+  },
+  "pos.contingency.missing_notice": {
+    "es": "Sin conexión y sin contingencia declarada: no puedes cobrar.",
+    "en": "Offline and with no declared contingency: you cannot charge.",
+    "pt": "Sem conexão e sem contingência declarada: você não pode cobrar."
+  },
+  "pos.contingency.missing_title": {
+    "es": "Para cobrar sin conexión hace falta una contingencia declarada",
+    "en": "Charging offline takes a declared contingency",
+    "pt": "Para cobrar sem conexão é preciso uma contingência declarada"
+  },
+  "pos.contingency.moment_invalid": {
+    "es": "Escribe una fecha y una hora que ya hayan pasado.",
+    "en": "Enter a date and time that have already passed.",
+    "pt": "Escreva uma data e uma hora que já tenham passado."
+  },
+  "pos.contingency.paper_until": {
+    "es": "Contingencia abierta: hasta el {{date}} los comprobantes salen en papel.",
+    "en": "Contingency open: until {{date}} receipts are issued on paper.",
+    "pt": "Contingência aberta: até {{date}} os comprovantes saem em papel."
+  },
+  "pos.contingency.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "pos.contingency.reason_help": {
+    "es": "Escríbelo como lo declaraste.",
+    "en": "Write it as you declared it.",
+    "pt": "Escreva como você declarou."
+  },
+  "pos.contingency.reason_required": {
+    "es": "Escribe el motivo, con 3 caracteres o más.",
+    "en": "Enter the reason, with 3 characters or more.",
+    "pt": "Escreva o motivo, com 3 caracteres ou mais."
+  },
+  "pos.contingency.record": {
+    "es": "Registrar contingencia",
+    "en": "Record contingency",
+    "pt": "Registrar contingência"
+  },
+  "pos.contingency.recorded": {
+    "es": "Contingencia registrada en esta caja el {{date}}, con la referencia {{reference}}.",
+    "en": "Contingency recorded on this till on {{date}}, with reference {{reference}}.",
+    "pt": "Contingência registrada neste caixa em {{date}}, com a referência {{reference}}."
+  },
+  "pos.contingency.reference_optional": {
+    "es": "Referencia de la declaración (opcional)",
+    "en": "Declaration reference (optional)",
+    "pt": "Referência da declaração (opcional)"
+  },
+  "pos.contingency.reference_required": {
+    "es": "Escribe la referencia.",
+    "en": "Enter the reference.",
+    "pt": "Escreva a referência."
+  },
+  "pos.contingency.scope": {
+    "es": "Qué no puede emitir comprobantes electrónicos",
+    "en": "What cannot issue electronic receipts",
+    "pt": "O que não consegue emitir comprovantes eletrônicos"
+  },
+  "pos.contingency.scope_branch": {
+    "es": "Solo la sucursal {{branch}}",
+    "en": "Only the branch {{branch}}",
+    "pt": "Só a filial {{branch}}"
+  },
+  "pos.contingency.scope_total": {
+    "es": "Toda la empresa",
+    "en": "The whole company",
+    "pt": "Toda a empresa"
+  },
+  "pos.contingency.started_after_sales": {
+    "es": "Debe empezar el {{date}} o antes, para cubrir la primera de estas ventas.",
+    "en": "It must start on {{date}} or earlier, to cover the first of these sales.",
+    "pt": "Deve começar em {{date}} ou antes, para cobrir a primeira destas vendas."
+  },
+  "pos.contingency.started_at": {
+    "es": "Inicio de la contingencia",
+    "en": "Start of the contingency",
+    "pt": "Início da contingência"
+  },
+  "pos.contingency.started_at_help": {
+    "es": "La fecha y la hora que declaraste: el {{date}} o antes.",
+    "en": "The date and time you declared: {{date}} or earlier.",
+    "pt": "A data e a hora que você declarou: {{date}} ou antes."
+  },
+  "pos.contingency.started_too_early": {
+    "es": "Una contingencia dura como máximo {{days}} días: su inicio no puede ser anterior.",
+    "en": "A contingency lasts {{days}} days at most: it cannot have started earlier.",
+    "pt": "Uma contingência dura no máximo {{days}} dias: seu início não pode ser anterior."
+  },
+  "pos.contingency.time": {
+    "es": "Hora",
+    "en": "Time",
+    "pt": "Hora"
+  },
   "pos.counted_cash": {
     "es": "Efectivo contado",
     "en": "Cash counted",
@@ -152,7 +292,7 @@
   "pos.electronic_sale_needs_credit_note": {
     "es": "La venta tiene el comprobante electrónico {{fiscalNumber}}, que ya se debe a la autoridad fiscal y no se puede anular desde la caja. Regístrala como devolución: se emite la nota de crédito electrónica que lo referencia.",
     "en": "The sale carries the electronic fiscal document {{fiscalNumber}}, which is already owed to the tax authority and cannot be voided from the till. Record it as a return: the electronic credit note that references it is issued.",
-    "pt": "A venda tem o comprovante eletrônico {{fiscalNumber}}, que já é devido à autoridade fiscal e não pode ser anulado no caixa. Registe-a como devolução: emite-se a nota de crédito eletrônica que o referencia."
+    "pt": "A venda tem o comprovante eletrônico {{fiscalNumber}}, que já é devido à autoridade fiscal e não pode ser anulado no caixa. Registre-a como devolução: emite-se a nota de crédito eletrônica que o referencia."
   },
   "pos.email": {
     "es": "Correo",
@@ -177,7 +317,7 @@
   "pos.fullscreen": {
     "es": "Pantalla completa",
     "en": "Full screen",
-    "pt": "Ecrã inteiro"
+    "pt": "Tela inteira"
   },
   "pos.hide_password": {
     "es": "Ocultar contraseña",
@@ -248,6 +388,21 @@
     "es": "Rechazado por la autoridad fiscal",
     "en": "Rejected by the tax authority",
     "pt": "Rejeitado pela autoridade fiscal"
+  },
+  "pos.journal.never_delivered": {
+    "es": "No llegó a la autoridad fiscal: corrígelo y reenvíalo, o anula la venta",
+    "en": "Never reached the tax authority: correct and resend it, or void the sale",
+    "pt": "Não chegou à autoridade fiscal: corrija e reenvie, ou anule a venda"
+  },
+  "pos.journal.fiscal.error": {
+    "es": "Con error al enviarlo a la autoridad fiscal: se reintenta solo; si sigue, revísalo en Configuración › Comprobantes fiscales",
+    "en": "Failed to reach the tax authority: it is retried automatically; if it persists, review it in Settings › Fiscal documents",
+    "pt": "Com erro ao enviar à autoridade fiscal: é reenviado automaticamente; se persistir, revise em Configurações › Comprovantes fiscais"
+  },
+  "pos.journal.fiscal.pending": {
+    "es": "Por confirmar con la autoridad fiscal",
+    "en": "Awaiting the tax authority",
+    "pt": "Aguardando a autoridade fiscal"
   },
   "pos.journal.search": {
     "es": "Busca por ticket, cliente o producto",
@@ -334,50 +489,180 @@
     "es": "El comprobante {{fiscalNumber}} ya lo usó otra venta.",
     "pt": "O comprovante {{fiscalNumber}} já foi usado por outra venda."
   },
+  "pos.offline_number_voided": {
+    "es": "El comprobante {{fiscalNumber}} ya se declaró anulado porque la caja que lo tenía se dio por perdida: revisa esa venta con tu contador.",
+    "en": "Receipt {{fiscalNumber}} was already declared void because the till that held it was given up for lost: review that sale with your accountant.",
+    "pt": "O comprovante {{fiscalNumber}} já foi declarado anulado porque o caixa que o tinha foi dado como perdido: revise essa venda com seu contador."
+  },
   "pos.offline_numbers_unavailable": {
     "en": "There are no pre-printed receipts in force to reserve for this till. Register a range of consumer receipts (series B) to sell offline.",
     "es": "No hay comprobantes preimpresos vigentes para reservar a esta caja. Registra un rango de comprobantes de consumo (serie B) para poder vender sin conexión.",
     "pt": "Não há comprovantes pré-impressos vigentes para reservar a este caixa. Registre uma faixa de comprovantes de consumo (série B) para vender sem conexão."
   },
-  "pos.offline_sale.contingency_attest": {
-    "es": "Registrar",
-    "en": "Record",
-    "pt": "Registrar"
+  "pos.offline_signing.not_enabled": {
+    "es": "Tu empresa no permite que las cajas emitan comprobantes electrónicos sin conexión. Se activa en Configuración › Comprobantes fiscales.",
+    "en": "Your company does not let tills issue electronic documents without a connection. It is turned on in Settings › Fiscal documents.",
+    "pt": "Sua empresa não permite que os caixas emitam documentos eletrônicos sem conexão. Isso é ativado em Configurações › Comprovantes fiscais."
   },
-  "pos.offline_sale.contingency_banner": {
-    "es": "Contingencia no declarada",
-    "en": "Contingency not declared",
-    "pt": "Contingência não declarada"
+  "pos.offline_signing.not_in_market": {
+    "es": "La autoridad fiscal de tu país ({{authority}}) no tiene comprobantes que una caja pueda firmar sin conexión.",
+    "en": "Your country's tax authority ({{authority}}) has no documents a till can sign without a connection.",
+    "pt": "A autoridade fiscal do seu país ({{authority}}) não tem documentos que um caixa possa assinar sem conexão."
+  },
+  "pos.offline_signing.company_data_refused": {
+    "es": "Con los datos actuales de tu empresa, las cajas emitirían comprobantes que {{authority}} rechazaría: {{issues}}. Corrige lo indicado e inténtalo otra vez.",
+    "en": "With your company's current details, tills would issue documents {{authority}} would reject: {{issues}}. Correct what is listed and try again.",
+    "pt": "Com os dados atuais da sua empresa, os caixas emitiriam documentos que {{authority}} rejeitaria: {{issues}}. Corrija o indicado e tente de novo."
+  },
+  "pos.offline_signing.certificate_not_usable": {
+    "es": "El certificado de firma de tu empresa no sirve para firmar en la caja: la clave no es RSA o no corresponde al certificado. Carga otro en Configuración › Comprobantes fiscales.",
+    "en": "Your company's signing certificate cannot be used to sign at the till: its key is not RSA or does not belong to the certificate. Upload another in Settings › Fiscal documents.",
+    "pt": "O certificado de assinatura da sua empresa não serve para assinar no caixa: a chave não é RSA ou não corresponde ao certificado. Carregue outro em Configurações › Comprovantes fiscais."
+  },
+  "pos.offline_signing.device_key_invalid": {
+    "es": "La clave de este equipo no es válida para recibir la firma de la empresa. Actualiza la página y solicita la autorización otra vez.",
+    "en": "This device's key is not valid for receiving the company's signature. Refresh the page and ask for authorization again.",
+    "pt": "A chave deste equipamento não é válida para receber a assinatura da empresa. Atualize a página e solicite a autorização de novo."
+  },
+  "pos.offline_signing.device_not_found": {
+    "es": "Ese equipo ya no está en la lista. Actualiza la página.",
+    "en": "That device is no longer on the list. Refresh the page.",
+    "pt": "Esse equipamento não está mais na lista. Atualize a página."
+  },
+  "pos.offline_signing.device_changed": {
+    "es": "El equipo que pidió la autorización cambió desde que abriste esta página. Actualízala y compara el código otra vez.",
+    "en": "The device asking for authorization changed since you opened this page. Refresh it and compare the code again.",
+    "pt": "O equipamento que pediu a autorização mudou desde que você abriu esta página. Atualize-a e compare o código de novo."
+  },
+  "pos.offline_signing.device_revoked": {
+    "es": "Este equipo perdió su autorización para emitir sin conexión. Solicita una nueva desde los ajustes de la caja.",
+    "en": "This device lost its authorization to issue without a connection. Ask for a new one from the till's settings.",
+    "pt": "Este equipamento perdeu a autorização para emitir sem conexão. Solicite uma nova nas configurações do caixa."
+  },
+  "pos.offline_signing.device_of_another_terminal": {
+    "es": "Este equipo ya está registrado para la caja {{terminal}}. Usa ese nombre de caja o solicita una autorización nueva para este.",
+    "en": "This device is already registered for till {{terminal}}. Use that till name, or ask for a new authorization for this one.",
+    "pt": "Este equipamento já está registrado para o caixa {{terminal}}. Use esse nome de caixa ou solicite uma nova autorização para este."
+  },
+  "pos.offline_signing.device_not_authorized": {
+    "es": "Este equipo no está autorizado a emitir comprobantes electrónicos sin conexión.",
+    "en": "This device is not authorized to issue electronic documents without a connection.",
+    "pt": "Este equipamento não está autorizado a emitir documentos eletrônicos sem conexão."
+  },
+  "pos.offline_signing.device_may_still_sign": {
+    "es": "Ese equipo todavía puede emitir con los comprobantes que tiene: revócalo y espera a que termine su autorización sin conexión.",
+    "en": "That device can still issue with the numbers it holds: revoke it and wait for its offline authorization to end.",
+    "pt": "Esse equipamento ainda pode emitir com os números que tem: revogue-o e espere que termine sua autorização sem conexão."
+  },
+  "pos.offline_signing.kit_failed": {
+    "es": "Este equipo está autorizado, pero no pudo recibir la firma de tu empresa. Lo intentará de nuevo en unos minutos.",
+    "en": "This device is authorized but could not receive your company’s signature. It will try again in a few minutes.",
+    "pt": "Este equipamento está autorizado, mas não conseguiu receber a assinatura da sua empresa. Tentará de novo em alguns minutos."
+  },
+  "pos.offline_signing.kit_unusable": {
+    "es": "Este equipo recibió la firma de tu empresa y no pudo usarla. Actualiza la página; si sigue igual, un supervisor debe solicitar la autorización otra vez.",
+    "en": "This device received your company’s signature and could not use it. Reload the page; if nothing changes, a supervisor must request the authorization again.",
+    "pt": "Este equipamento recebeu a assinatura da sua empresa e não conseguiu usá-la. Atualize a página; se continuar igual, um supervisor deve solicitar a autorização de novo."
+  },
+  "pos.offline_document.authorization_unknown": {
+    "es": "El comprobante de esta venta se firmó con una autorización que tu empresa no dio a esta caja. Revísala con quien administra los comprobantes fiscales.",
+    "en": "The document of this sale was signed under an authorization your company did not give this till. Review it with whoever manages your fiscal documents.",
+    "pt": "O comprovante desta venda foi assinado com uma autorização que sua empresa não deu a este caixa. Revise com quem administra os comprovantes fiscais."
+  },
+  "pos.offline_document.outside_authorization": {
+    "es": "El comprobante de esta venta se firmó fuera del plazo de la autorización de la caja. Comprueba la fecha y la hora del equipo y revísalo con tu contador.",
+    "en": "The document of this sale was signed outside the period of the till's authorization. Check the device's date and time and review it with your accountant.",
+    "pt": "O comprovante desta venda foi assinado fora do prazo da autorização do caixa. Verifique a data e a hora do equipamento e revise com seu contador."
+  },
+  "pos.offline_document.sale_already_recorded": {
+    "es": "Ya hay otra venta registrada con el identificador de esta. Revísala con quien da soporte a tu caja.",
+    "en": "Another sale is already recorded under this one's identifier. Review it with whoever supports your till.",
+    "pt": "Já existe outra venda registrada com o identificador desta. Revise com quem dá suporte ao seu caixa."
+  },
+  "pos.sale_rung_offline": {
+    "es": "Esta venta ya se cobró sin conexión, con el comprobante {{fiscalNumber}}. No se registró otra vez.",
+    "en": "This sale was already rung without a connection, on receipt {{fiscalNumber}}. It was not recorded again.",
+    "pt": "Esta venda já foi cobrada sem conexão, com o comprovante {{fiscalNumber}}. Não foi registrada de novo."
   },
   "pos.offline_sale.contingency_not_declared": {
-    "es": "Sin conexión y sin contingencia declarada: no se puede imprimir un comprobante de contingencia. Declara la contingencia ante la autoridad tributaria y registra su referencia.",
-    "en": "Offline with no declared contingency: a contingency receipt cannot be printed. Declare the contingency with the tax authority and record its reference.",
-    "pt": "Sem conexão e sem contingência declarada: não é possível imprimir um comprovante de contingência. Declare a contingência junto à autoridade tributária e registre sua referência."
+    "es": "Sin conexión y sin contingencia declarada no se puede cobrar: el comprobante en papel no tendría validez. Registra la referencia de la contingencia para seguir vendiendo.",
+    "en": "Offline and with no declared contingency you cannot charge: the paper receipt would not be valid. Record the contingency reference to keep selling.",
+    "pt": "Sem conexão e sem contingência declarada não é possível cobrar: o comprovante em papel não teria validade. Registre a referência da contingência para continuar vendendo."
   },
   "pos.offline_sale.contingency_reference": {
     "es": "Referencia de la declaración",
     "en": "Declaration reference",
     "pt": "Referência da declaração"
   },
-  "pos.offline_sale.duplicate_of_online": {
-    "es": "Esta venta ya había llegado al servidor antes de perder la conexión y quedó registrada con otro comprobante. Un supervisor debe conciliar los dos tickets y reportar el comprobante sin conexión como anulado.",
-    "en": "This sale had already reached the server before the connection dropped and was recorded with another receipt. A supervisor must reconcile the two tickets and report the offline receipt as voided.",
-    "pt": "Esta venda já tinha chegado ao servidor antes da queda da conexão e foi registrada com outro comprovante. Um supervisor deve conciliar os dois tickets e informar o comprovante sem conexão como anulado."
-  },
   "pos.offline_sale.no_numbers": {
     "es": "Sin conexión y sin comprobantes reservados para esta caja: no se puede registrar la venta. Reconecta la caja para reservar comprobantes.",
     "en": "Offline and with no receipts reserved for this till: the sale cannot be recorded. Reconnect the till to reserve receipts.",
     "pt": "Sem conexão e sem comprovantes reservados para este caixa: a venda não pode ser registrada. Reconecte o caixa para reservar comprovantes."
   },
-  "pos.offline_sale.numbers_left": {
-    "es": "{{count}} comprobantes reservados para vender sin conexión",
-    "en": "{{count}} receipts reserved for selling offline",
-    "pt": "{{count}} comprovantes reservados para vender sem conexão"
+  "pos.offline_sale.none": {
+    "es": "No hay ventas sin enviar.",
+    "en": "There are no unsent sales.",
+    "pt": "Não há vendas por enviar."
   },
-  "pos.offline_sale.pending": {
-    "es": "{{count}} sin enviar",
-    "en": "{{count}} not sent",
-    "pt": "{{count}} não enviadas"
+  "pos.offline_sale.no_numbers_notice": {
+    "es": "Sin conexión y sin comprobantes reservados: no puedes cobrar hasta tener conexión.",
+    "en": "Offline and with no reserved receipts: you cannot charge until the connection returns.",
+    "pt": "Sem conexão e sem comprovantes reservados: você não pode cobrar até a conexão voltar."
+  },
+  "pos.offline_sale.no_taxpayer_numbers": {
+    "es": "Sin conexión y sin comprobantes reservados para compradores con identificación fiscal: esta venta necesita conexión.",
+    "en": "Offline, with no documents set aside for buyers with a tax ID: this sale needs a connection.",
+    "pt": "Sem conexão e sem documentos reservados para compradores com identificação fiscal: esta venda precisa de conexão."
+  },
+  "pos.offline_sale.not_kept": {
+    "es": "La venta no se pudo guardar en este equipo y no quedó registrada. Inténtalo de nuevo antes de entregar la mercancía.",
+    "en": "The sale could not be saved on this device and was not recorded. Try again before handing over the goods.",
+    "pt": "A venda não pôde ser salva neste equipamento e não ficou registrada. Tente de novo antes de entregar a mercadoria."
+  },
+  "pos.offline_sale.offline_notice": {
+    "es": "Sin conexión: puedes seguir cobrando con los comprobantes reservados ({{count}}).",
+    "en": "Offline: you can keep charging on the reserved receipts ({{count}}).",
+    "pt": "Sem conexão: você pode continuar cobrando com os comprovantes reservados ({{count}})."
+  },
+  "pos.offline_sale.offline_notice_electronic": {
+    "es": "Sin conexión: hasta el {{date}} puedes seguir cobrando con comprobantes electrónicos (quedan {{count}}).",
+    "en": "Offline: until {{date}} you can keep selling with electronic documents ({{count}} left).",
+    "pt": "Sem conexão: até {{date}} você pode continuar cobrando com documentos eletrônicos (restam {{count}})."
+  },
+  "pos.offline_sale.pending_notice": {
+    "es": "Ventas sin conexión por enviar: {{count}}. Se envían solas al volver la conexión.",
+    "en": "Offline sales to send: {{count}}. They are sent on their own when the connection returns.",
+    "pt": "Vendas sem conexão por enviar: {{count}}. São enviadas sozinhas quando a conexão voltar."
+  },
+  "pos.offline_sale.refused_notice": {
+    "es": "Ventas sin conexión que el servidor no aceptó: {{count}}.",
+    "en": "Offline sales the server did not accept: {{count}}.",
+    "pt": "Vendas sem conexão que o servidor não aceitou: {{count}}."
+  },
+  "pos.offline_sale.review": {
+    "es": "Revisar",
+    "en": "Review",
+    "pt": "Revisar"
+  },
+  "pos.offline_sale.rung_at": {
+    "es": "Cobrada",
+    "en": "Rung up",
+    "pt": "Cobrada"
+  },
+  "pos.offline_sale.print_named": {
+    "es": "Imprimir el ticket {{number}}",
+    "en": "Print receipt {{number}}",
+    "pt": "Imprimir o cupom {{number}}"
+  },
+  "pos.offline_sale.send_now": {
+    "es": "Enviar ahora",
+    "en": "Send now",
+    "pt": "Enviar agora"
+  },
+  "pos.offline_sale.sending": {
+    "es": "Enviando…",
+    "en": "Sending…",
+    "pt": "Enviando…"
   },
   "pos.offline_sale.sold": {
     "es": "Venta registrada sin conexión, con un comprobante reservado para esta caja. Se enviará al servidor al recuperar la conexión.",
@@ -385,9 +670,19 @@
     "pt": "Venda registrada sem conexão, com um comprovante reservado para este caixa. Será enviada ao servidor quando a conexão voltar."
   },
   "pos.offline_sale.sold_contingency": {
-    "es": "Venta registrada sin conexión con un comprobante de contingencia. Como tu empresa emite comprobantes electrónicos, ese comprobante solo es válido si declaras la contingencia ante la autoridad fiscal dentro del plazo que fija la norma; después se reemplaza por uno electrónico.",
-    "en": "Sale recorded offline on a contingency receipt. Because your company issues electronic receipts, it is valid only if you declare the contingency to the tax authority within the period the rules set; it is then replaced by an electronic one.",
-    "pt": "Venda registrada sem conexão com um comprovante de contingência. Como sua empresa emite comprovantes eletrônicos, ele só é válido se você declarar a contingência à autoridade fiscal no prazo que a norma fixa; depois é substituído por um eletrônico."
+    "es": "Venta registrada sin conexión, con un comprobante en papel de contingencia. Se enviará al servidor al recuperar la conexión; después se reemplaza por uno electrónico.",
+    "en": "Sale recorded offline, on a paper contingency receipt. It will be sent to the server when the connection returns, and an electronic one will replace it later.",
+    "pt": "Venda registrada sem conexão, com um comprovante em papel de contingência. Será enviada ao servidor quando a conexão voltar; depois é substituída por um eletrônico."
+  },
+  "pos.offline_sale.sold_electronic": {
+    "es": "Venta registrada sin conexión, con su comprobante electrónico. Se enviará al recuperar la conexión.",
+    "en": "Sale recorded offline, with its electronic document. It will be sent when the connection returns.",
+    "pt": "Venda registrada sem conexão, com o seu documento eletrônico. Será enviada quando a conexão voltar."
+  },
+  "pos.offline_sale.state": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Estado"
   },
   "pos.offline_sale.sync_refused": {
     "es": "El servidor rechazó una venta registrada sin conexión.",
@@ -395,14 +690,59 @@
     "pt": "O servidor recusou uma venda registrada sem conexão."
   },
   "pos.offline_sale.sync_refused_count": {
-    "es": "{{count}} venta(s) sin conexión siguen pendientes porque el servidor las rechazó. Revisa el motivo en el listado de pendientes; se reintentan solas.",
-    "en": "{{count}} offline sale(s) are still pending because the server refused them. Check the reason in the pending list; they are retried automatically.",
-    "pt": "{{count}} venda(s) sem conexão continuam pendentes porque o servidor as recusou. Verifique o motivo na lista de pendentes; são reenviadas automaticamente."
+    "es": "Ventas sin conexión que el servidor no aceptó: {{count}}. Ábrelas en «Revisar» para ver el motivo.",
+    "en": "Offline sales the server did not accept: {{count}}. Open them with “Review” to see why.",
+    "pt": "Vendas sem conexão que o servidor não aceitou: {{count}}. Abra-as em «Revisar» para ver o motivo."
   },
   "pos.offline_sale.synced": {
-    "es": "{{count}} venta(s) registradas sin conexión ya están en el servidor.",
-    "en": "{{count}} sale(s) recorded offline are now on the server.",
-    "pt": "{{count}} venda(s) registradas sem conexão já estão no servidor."
+    "es": "Ventas sin conexión enviadas: {{count}}.",
+    "en": "Offline sales sent: {{count}}.",
+    "pt": "Vendas sem conexão enviadas: {{count}}."
+  },
+  "pos.offline_sale.title": {
+    "es": "Ventas sin conexión",
+    "en": "Offline sales",
+    "pt": "Vendas sem conexão"
+  },
+  "pos.offline_sale.waiting": {
+    "es": "Por enviar",
+    "en": "To be sent",
+    "pt": "Por enviar"
+  },
+  "pos.duplicates.title": {
+    "es": "Compras registradas dos veces",
+    "en": "Purchases recorded twice",
+    "pt": "Compras registradas duas vezes"
+  },
+  "pos.duplicates.help": {
+    "es": "La conexión se cortó cuando el servidor ya había registrado la venta, y la caja la cobró otra vez sin conexión. El cliente tiene el comprobante de la segunda: devuelve la primera para no declararla.",
+    "en": "The connection dropped after the server had recorded the sale, and the till rang it again offline. The customer has the second document: return the first sale so it is not declared.",
+    "pt": "A conexão caiu depois que o servidor já tinha registrado a venda, e o caixa a cobrou de novo sem conexão. O cliente tem o documento da segunda: devolva a primeira para não a declarar."
+  },
+  "pos.duplicates.ask": {
+    "es": "La conexión se cortó cuando el servidor ya había registrado la venta, y la caja la cobró otra vez sin conexión. Pide a un supervisor que devuelva la primera para no declararla.",
+    "en": "The connection dropped after the server had recorded the sale, and the till rang it again offline. Ask a supervisor to return the first sale so it is not declared.",
+    "pt": "A conexão caiu depois que o servidor já tinha registrado a venda, e o caixa a cobrou de novo sem conexão. Peça a um supervisor que devolva a primeira para não a declarar."
+  },
+  "pos.duplicates.held": {
+    "es": "Lo tiene el cliente",
+    "en": "Held by the customer",
+    "pt": "Está com o cliente"
+  },
+  "pos.duplicates.to_return": {
+    "es": "Por devolver",
+    "en": "To return",
+    "pt": "A devolver"
+  },
+  "pos.duplicates.action": {
+    "es": "Devolver",
+    "en": "Return",
+    "pt": "Devolver"
+  },
+  "pos.duplicates.notice": {
+    "es": "Compras registradas dos veces: {{count}}. Hay que devolver una de las dos ventas.",
+    "en": "Purchases recorded twice: {{count}}. One of the two sales must be returned.",
+    "pt": "Compras registradas duas vezes: {{count}}. É preciso devolver uma das duas vendas."
   },
   "pos.online": {
     "es": "En línea",
@@ -422,7 +762,7 @@
   "pos.open_shift_help": {
     "es": "Cuenta el efectivo con que abre la gaveta y ábrela: cada venta quedará en este turno.",
     "en": "Count the cash the drawer opens with and open it: every sale will be recorded on this shift.",
-    "pt": "Conte o dinheiro com que a gaveta abre e abra-a: cada venda ficará registada neste turno."
+    "pt": "Conte o dinheiro com que a gaveta abre e abra-a: cada venda ficará registrada neste turno."
   },
   "pos.opening_float": {
     "es": "Fondo de caja inicial",
@@ -591,7 +931,7 @@
   },
   "pos.pay.reference_hint": {
     "es": "Autorización del datáfono o número de la transferencia.",
-    "en": "Card terminal authorisation or transfer number.",
+    "en": "Card terminal authorization or transfer number.",
     "pt": "Autorização do terminal de cartão ou número da transferência."
   },
   "pos.pay.still_owed": {
@@ -620,7 +960,7 @@
     "pt": "O preço de um produto mudou. Os preços foram recarregados: confira o total antes de cobrar."
   },
   "pos.product_bears_excise": {
-    "es": "«{{product}}» lleva impuesto selectivo y no se vende en caja: emítalo en una factura.",
+    "es": "«{{product}}» lleva impuesto selectivo y no se vende en caja: emítelo en una factura.",
     "en": "“{{product}}” bears an excise and is not sold at the till: issue it on an invoice.",
     "pt": "“{{product}}” tem imposto seletivo e não é vendido no caixa: emita-o em uma fatura."
   },
@@ -635,9 +975,9 @@
     "pt": "Quantidade de {{name}}"
   },
   "pos.reissue.action": {
-    "es": "Reemitir el comprobante rechazado",
-    "en": "Reissue the rejected document",
-    "pt": "Reemitir o comprovante rejeitado"
+    "es": "Corregir y reenviar el comprobante",
+    "en": "Correct and resend the document",
+    "pt": "Corrigir e reenviar o comprovante"
   },
   "pos.reissue.confirm": {
     "es": "Reemitir",
@@ -660,9 +1000,14 @@
     "pt": "O que foi corrigido"
   },
   "pos.rejected_sale_has_returns": {
-    "es": "La venta {{fiscalNumber}} tiene devoluciones: no puede anularse. Reemita su comprobante corregido.",
+    "es": "La venta {{fiscalNumber}} tiene devoluciones: no puede anularse. Reemite su comprobante corregido.",
     "en": "Sale {{fiscalNumber}} has returns: it cannot be voided. Reissue its document corrected.",
     "pt": "A venda {{fiscalNumber}} tem devoluções: não pode ser anulada. Reemita o comprovante corrigido."
+  },
+  "pos.sale_has_returns": {
+    "es": "La venta {{fiscalNumber}} ya tiene una devolución y no se puede anular. Devuelve lo que falta con otra devolución.",
+    "en": "Sale {{fiscalNumber}} already has a return and cannot be voided. Take back the rest with another return.",
+    "pt": "A venda {{fiscalNumber}} já tem uma devolução e não pode ser anulada. Devolva o restante com outra devolução."
   },
   "pos.reload_catalogue": {
     "es": "Recargar el catálogo",
@@ -702,7 +1047,7 @@
   "pos.report.cash_up": {
     "es": "Arqueo de caja",
     "en": "Cash-up",
-    "pt": "Fecho de caixa"
+    "pt": "Fechamento de caixa"
   },
   "pos.report.closed_at": {
     "es": "Cerrado: {{when}}",
@@ -807,7 +1152,7 @@
   "pos.report.z_title": {
     "es": "Reporte Z · cierre de turno",
     "en": "Z report · shift close",
-    "pt": "Relatório Z · fecho de turno"
+    "pt": "Relatório Z · fechamento de turno"
   },
   "pos.return.action": {
     "es": "Devolución",
@@ -837,12 +1182,12 @@
   "pos.return.done": {
     "es": "Devolución registrada.",
     "en": "Return recorded.",
-    "pt": "Devolução registada."
+    "pt": "Devolução registrada."
   },
   "pos.return.error": {
     "es": "No se pudo registrar la devolución.",
     "en": "The return could not be recorded.",
-    "pt": "Não foi possível registar a devolução."
+    "pt": "Não foi possível registrar a devolução."
   },
   "pos.return.late_note": {
     "es": "Fuera del plazo legal para devolver el impuesto: se reembolsa solo el precio, sin impuestos.",
@@ -952,7 +1297,7 @@
   "pos.return_needs_open_shift": {
     "es": "Para registrar una devolución, esta caja necesita un turno abierto: el reembolso sale de su gaveta.",
     "en": "To record a return this till needs an open shift: the refund comes out of its drawer.",
-    "pt": "Para registar uma devolução, este caixa precisa de um turno aberto: o reembolso sai da sua gaveta."
+    "pt": "Para registrar uma devolução, este caixa precisa de um turno aberto: o reembolso sai da sua gaveta."
   },
   "pos.return_not_found": {
     "es": "Devolución no encontrada.",
@@ -972,7 +1317,7 @@
   "pos.sale_completed": {
     "es": "Venta registrada.",
     "en": "Sale recorded.",
-    "pt": "Venda registada."
+    "pt": "Venda registrada."
   },
   "pos.sale_entry_does_not_balance": {
     "en": "The sale entry does not balance (debit {{debit}}, credit {{credit}}). Reload the till and try again.",
@@ -992,7 +1337,7 @@
   "pos.sale_shift_closed": {
     "es": "Solo se anulan ventas de un turno abierto. Para un turno ya cerrado, registra una devolución.",
     "en": "Only sales on an open shift can be voided. For a closed shift, record a return.",
-    "pt": "Só se anulam vendas de um turno aberto. Para um turno já fechado, registe uma devolução."
+    "pt": "Só se anulam vendas de um turno aberto. Para um turno já fechado, registre uma devolução."
   },
   "pos.sale_status.cancelled": {
     "es": "Anulada",
@@ -1057,12 +1402,12 @@
   "pos.settings.save": {
     "es": "Guardar",
     "en": "Save",
-    "pt": "Guardar"
+    "pt": "Salvar"
   },
   "pos.settings.saved": {
     "es": "Ajustes guardados.",
     "en": "Settings saved.",
-    "pt": "Configurações guardadas."
+    "pt": "Configurações salvas."
   },
   "pos.settings.see_shortcuts": {
     "es": "Ver los atajos de teclado (F1)",
@@ -1094,6 +1439,96 @@
     "en": "Till settings",
     "pt": "Configurações do caixa"
   },
+  "pos.settings.version": {
+    "es": "Versión {{version}}",
+    "en": "Version {{version}}",
+    "pt": "Versão {{version}}"
+  },
+  "pos.signing.title": {
+    "es": "Comprobantes electrónicos sin conexión",
+    "en": "Electronic documents while offline",
+    "pt": "Documentos eletrônicos sem conexão"
+  },
+  "pos.signing.unsupported": {
+    "es": "Este navegador no puede guardar la clave que identifica a este equipo, así que aquí no se pueden emitir comprobantes electrónicos sin conexión. Usa una versión actual de Chrome, Edge o Firefox, fuera de una ventana privada.",
+    "en": "This browser cannot keep the key that identifies this device, so electronic documents cannot be issued here while offline. Use a current version of Chrome, Edge or Firefox, outside a private window.",
+    "pt": "Este navegador não consegue guardar a chave que identifica este equipamento, por isso aqui não é possível emitir documentos eletrônicos sem conexão. Use uma versão atual do Chrome, Edge ou Firefox, fora de uma janela privada."
+  },
+  "pos.signing.none": {
+    "es": "Con la autorización de tu empresa, este equipo puede seguir emitiendo comprobantes electrónicos cuando se corte la conexión.",
+    "en": "With your company’s authorization, this device can keep issuing electronic documents when the connection drops.",
+    "pt": "Com a autorização da sua empresa, este equipamento pode continuar emitindo documentos eletrônicos quando a conexão cair."
+  },
+  "pos.signing.none_ask": {
+    "es": "Este equipo no está autorizado a emitir comprobantes electrónicos sin conexión. Un supervisor puede solicitarlo desde aquí.",
+    "en": "This device is not authorized to issue electronic documents while offline. A supervisor can request it from here.",
+    "pt": "Este equipamento não está autorizado a emitir documentos eletrônicos sem conexão. Um supervisor pode solicitar isso daqui."
+  },
+  "pos.signing.request": {
+    "es": "Solicitar autorización",
+    "en": "Request authorization",
+    "pt": "Solicitar autorização"
+  },
+  "pos.signing.requesting": {
+    "es": "Solicitando…",
+    "en": "Requesting…",
+    "pt": "Solicitando…"
+  },
+  "pos.signing.request_failed": {
+    "es": "No se pudo solicitar la autorización. Inténtalo de nuevo.",
+    "en": "The authorization could not be requested. Try again.",
+    "pt": "Não foi possível solicitar a autorização. Tente de novo."
+  },
+  "pos.signing.pending": {
+    "es": "Autorización solicitada el {{date}}, con este código:",
+    "en": "Authorization requested on {{date}}, with this code:",
+    "pt": "Autorização solicitada em {{date}}, com este código:"
+  },
+  "pos.signing.pending_help": {
+    "es": "Un administrador debe aprobarla en Configuración › Comprobantes fiscales, después de comprobar que ve el mismo código.",
+    "en": "An administrator must approve it in Settings › Fiscal documents, after checking that they see the same code.",
+    "pt": "Um administrador deve aprová-la em Configurações › Comprovantes fiscais, depois de verificar que vê o mesmo código."
+  },
+  "pos.signing.revoked": {
+    "es": "Este equipo perdió la autorización el {{date}} y no emite comprobantes electrónicos sin conexión.",
+    "en": "This device lost its authorization on {{date}} and issues no electronic documents while offline.",
+    "pt": "Este equipamento perdeu a autorização em {{date}} e não emite documentos eletrônicos sem conexão."
+  },
+  "pos.signing.revoked_reason": {
+    "es": "Motivo: {{reason}}",
+    "en": "Reason: {{reason}}",
+    "pt": "Motivo: {{reason}}"
+  },
+  "pos.signing.ready": {
+    "es": "Listo para emitir sin conexión hasta el {{date}} como máximo",
+    "en": "Ready to issue offline until {{date}} at the latest",
+    "pt": "Pronto para emitir sem conexão até {{date}} no máximo"
+  },
+  "pos.signing.ready_help": {
+    "es": "El plazo y los comprobantes se renuevan solos mientras haya conexión y un turno abierto.",
+    "en": "The deadline and the documents renew themselves while there is a connection and an open shift.",
+    "pt": "O prazo e os documentos se renovam sozinhos enquanto houver conexão e um turno aberto."
+  },
+  "pos.signing.consumer_left": {
+    "es": "Comprobantes de consumo reservados",
+    "en": "Consumer documents set aside",
+    "pt": "Documentos de consumo reservados"
+  },
+  "pos.signing.taxpayer_left": {
+    "es": "Comprobantes con identificación fiscal reservados",
+    "en": "Documents with a tax ID set aside",
+    "pt": "Documentos com identificação fiscal reservados"
+  },
+  "pos.signing.preparing": {
+    "es": "Este equipo está autorizado. Recibiendo la firma de tu empresa…",
+    "en": "This device is authorized. Receiving your company’s signature…",
+    "pt": "Este equipamento está autorizado. Recebendo a assinatura da sua empresa…"
+  },
+  "pos.signing.needs_shift": {
+    "es": "Este equipo está autorizado. Recibirá la firma de tu empresa al abrir un turno.",
+    "en": "This device is authorized. It will receive your company’s signature when a shift is opened.",
+    "pt": "Este equipamento está autorizado. Receberá a assinatura da sua empresa ao abrir um turno."
+  },
   "pos.shift_already_closed": {
     "en": "That shift is already closed.",
     "es": "El turno ya está cerrado.",
@@ -1107,7 +1542,7 @@
   "pos.shift_blocked_title": {
     "es": "Esta caja no puede registrar ventas",
     "en": "This till cannot record sales",
-    "pt": "Esta caixa não pode registar vendas"
+    "pt": "Esta caixa não pode registrar vendas"
   },
   "pos.shift_closed": {
     "es": "Turno cerrado.",
@@ -1122,7 +1557,7 @@
   "pos.shift_error": {
     "es": "No pudimos abrir el turno de caja. Hasta que se abra, ninguna venta puede registrarse.",
     "en": "We could not open the till shift. Until it opens, no sale can be recorded.",
-    "pt": "Não foi possível abrir o turno de caixa. Até abrir, nenhuma venda pode ser registada."
+    "pt": "Não foi possível abrir o turno de caixa. Até abrir, nenhuma venda pode ser registrada."
   },
   "pos.shift_not_found": {
     "en": "We could not find that shift.",
@@ -1202,7 +1637,7 @@
   "pos.shortcuts.shift": {
     "es": "Turno y arqueo",
     "en": "Shift and cash-up",
-    "pt": "Turno e fecho"
+    "pt": "Turno e fechamento"
   },
   "pos.shortcuts.title": {
     "es": "Atajos de teclado",
@@ -1248,9 +1683,9 @@
     "pt": "isento"
   },
   "pos.tax_needs_configuration": {
-    "es": "Este país calcula el impuesto por estado o municipio. Configúralo en Ajustes → Impuestos antes de cobrar.",
-    "en": "This country levies tax by state or municipality. Configure it under Settings → Taxes before charging.",
-    "pt": "Este país calcula o imposto por estado ou município. Configure-o em Configurações → Impostos antes de cobrar."
+    "es": "Este país calcula el impuesto por estado o municipio. Configúralo en Configuración › Jurisdicciones fiscales antes de cobrar.",
+    "en": "This country levies tax by state or municipality. Configure it under Settings › Tax jurisdictions before charging.",
+    "pt": "Este país calcula o imposto por estado ou município. Configure-o em Configurações › Jurisdições fiscais antes de cobrar."
   },
   "pos.taxes": {
     "es": "Impuestos",
@@ -1258,9 +1693,9 @@
     "pt": "Impostos"
   },
   "pos.taxpayer_receipt_unavailable": {
-    "es": "No hay una secuencia vigente para el comprobante con crédito fiscal ({{types}}). Regístrala en Configuración → Fiscal o cobra la venta como consumo, sin identificación del comprador.",
-    "en": "There is no range in force for the tax-credit document ({{types}}). Register one in Settings → Fiscal, or ring the sale as a consumer sale without the buyer's identification.",
-    "pt": "Não há sequência vigente para o comprovante com crédito fiscal ({{types}}). Registre-a em Configurações → Fiscal ou cobre a venda como consumo, sem a identificação do comprador."
+    "es": "No hay una secuencia vigente para el comprobante con crédito fiscal ({{types}}). Regístrala en Configuración › Comprobantes fiscales o cobra la venta como consumo, sin identificación del comprador.",
+    "en": "There is no range in force for the tax-credit document ({{types}}). Register one in Settings › Fiscal documents, or ring the sale as a consumer sale without the buyer's identification.",
+    "pt": "Não há sequência vigente para o comprovante com crédito fiscal ({{types}}). Registre-a em Configurações › Comprovantes fiscais ou cobre a venda como consumo, sem a identificação do comprador."
   },
   "pos.terminal_default_label": {
     "es": "Caja principal",
@@ -1320,7 +1755,7 @@
     "literal": "NCF: {{number}}"
   },
   "pos.ticket.not_fiscal": {
-    "en": "Not a fiscal receipt: the company has no authorised range in force.",
+    "en": "Not a fiscal receipt: the company has no authorized range in force.",
     "es": "No es un comprobante fiscal: la empresa no tiene un rango autorizado vigente.",
     "pt": "Não é um comprovante fiscal: a empresa não tem uma faixa autorizada vigente."
   },

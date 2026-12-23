@@ -22,7 +22,7 @@ describe('withholding outside a withholding market', () => {
 
   it('withholds nothing in the United States', async () => {
     const resolved = await new WithholdingResolverService().resolve(managerIn('US'), 'org', customer as never, 'SERVICES', { documentDate: '2026-08-01' });
-    expect(resolved).toEqual({ taxWithholdingRate: 0, incomeTaxWithholdingRate: 0, regimeCodes: [] });
+    expect(resolved).toEqual({ taxWithholdingRate: 0, incomeTaxWithholdingRate: 0, regimeCodes: [], regimes: [] });
   });
 
   it('accepts zeros, which is what the form sends', async () => {

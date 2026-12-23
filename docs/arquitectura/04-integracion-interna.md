@@ -88,7 +88,7 @@ adaptador nuevo y una migración de consumidores, no una reescritura.
 | Peticiones HTTP que escriben | Cabecera `Idempotency-Key`, registros en `idempotency_records` | Existe |
 | Asientos del sistema | `idempotency_key` en el asiento (`invoice:<id>:revenue`, `fixed-asset-disposal:<id>`…) | Existe |
 | Consumidores de eventos | `inbox_messages` | Fase 1 |
-| Webhooks salientes | Identificador de entrega estable en cada reintento | Fase 1 ([10](10-apis-e-integraciones.md)) |
+| Webhooks salientes | Identificador del evento (`webhook-id`) estable en cada reintento y reenvío | Existe ([10](10-apis-e-integraciones.md)) |
 
 ## 6. Correlación y trazabilidad
 

@@ -21,9 +21,10 @@ export interface CartLine {
 
 /**
  * The unit price of a line at a quantity — the server's rule (`PriceResolver` + `pickBreak`): the
- * break with the largest minimum the quantity reaches, else the catalogue price. A
+ * break with the largest minimum the quantity reaches, else the catalogue price, to the cent. A
  * till that kept the one-unit price for twelve units would show one total and be refused with
- * `pos.prices_changed` at the counter.
+ * `pos.prices_changed` at the counter; one that multiplied a catalogue price of RD$10.3333 before
+ * rounding it would show RD$1,033.33 for a hundred the server charges at RD$1,033.00.
  */
 export function unitPriceAt(
   pricing: Pick<CartLine, 'price' | 'cataloguePrice' | 'priceBreaks'>,
@@ -34,8 +35,7 @@ export function unitPriceAt(
   for (const candidate of breaks) {
     if (candidate.minQuantity <= quantity + 1e-9 && (!best || candidate.minQuantity > best.minQuantity)) best = candidate;
   }
-  if (best) return Number(best.price);
-  return Number(pricing.cataloguePrice ?? pricing.price);
+  return round2(Number(best?.price ?? pricing.cataloguePrice ?? pricing.price));
 }
 
 function pricingOf(item: CatalogueItem): Pick<CartLine, 'price' | 'cataloguePrice' | 'priceBreaks'> {

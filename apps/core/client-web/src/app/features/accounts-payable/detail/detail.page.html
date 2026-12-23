@@ -53,7 +53,7 @@
     }
   </ng-container>
 
-  <div class="view-content">
+  <div class="view-content bill-sections">
       @if (billData.status === 'ON_HOLD') {
         <div class="banner-warning" role="alert">
           <strong>{{ 'accounts_payable.detail.on_hold_title' | translate }}</strong>
@@ -74,7 +74,7 @@
         </div>
       }
       @if (billData.status === 'VOID') {
-        <div class="banner banner--danger">
+        <div class="banner-error">
           <strong>{{ 'accounts_payable.detail.bill_annulled' | translate }}</strong>
           @if (billData.voidReason) {
             <span>{{ billData.voidReason }}</span>
@@ -113,6 +113,10 @@
         </div>
       </div>
 
+      @if (billData.selfIssuedDocumentType) {
+        <app-self-issued-document [bill]="billData" (reissued)="reload()" />
+      }
+
       @if (fixedAssetSources().length > 0) {
         <div class="card" role="region" [attr.aria-label]="'accounts_payable.detail.fixed_assets_waiting' | translate">
           <div class="card-header">
@@ -150,6 +154,9 @@
                     <th>{{ 'accounts_payable.detail.item' | translate }}</th>
                     <th class="text-right">{{ 'accounts_payable.detail.quantity' | translate }}</th>
                     <th class="text-right">{{ 'accounts_payable.detail.unit_price' | translate }}</th>
+                    @if (hasLineRates()) {
+                      <th class="text-right">{{ 'accounts_payable.form.line_tax_rate' | translate }}</th>
+                    }
                     <th class="text-right">{{ 'accounts_payable.detail.total' | translate }}</th>
                   </tr>
                 </thead>
@@ -157,8 +164,11 @@
                   @for (line of billData.lines ?? []; track line.id ?? $index) {
                     <tr>
                       <td>{{ line.product }}</td>
-                      <td class="text-right">{{ line.quantity | vxNumber:'1.0-4' }}</td>
-                      <td class="text-right">{{ line.unitPrice | vxNumber:'1.2-2' }}</td>
+                      <td class="text-right">{{ line.quantity | vxNumber:'1.0-6' }}</td>
+                      <td class="text-right">{{ line.unitPrice | vxNumber:'1.2-6' }}</td>
+                      @if (hasLineRates()) {
+                        <td class="text-right">{{ line.taxRate === null || line.taxRate === undefined ? '—' : (line.taxRate | vxPercent) }}</td>
+                      }
                       <td class="text-right">{{ line.total | vxNumber:'1.2-2' }}</td>
                     </tr>
                   }
@@ -186,7 +196,7 @@
               <div>
                 <span class="detail-label">{{ answer.labelKey ? (answer.labelKey | translate) : answer.label }}</span>
                 @if (answer.code) {
-                  <span>{{ answer.code }} — {{ answer.optionLabelKey ? (answer.optionLabelKey | translate) : answer.optionLabel }}</span>
+                  <span>{{ answer.code | vxOptionCode: answer }}{{ answer.optionLabelKey ? (answer.optionLabelKey | translate) : answer.optionLabel }}</span>
                 } @else {
                   <span class="text-muted">{{ 'accounts_payable.form.fiscal_attribute_unanswered' | translate }}</span>
                 }
@@ -202,7 +212,7 @@
                   <select [id]="'answer-' + field.key" (change)="answerFiscalField(field.key, $any($event.target).value)">
                     <option value="">{{ 'accounts_payable.form.fiscal_attribute_unanswered' | translate }}</option>
                     @for (option of field.options; track option.code) {
-                      <option [value]="option.code">{{ option.code }} — {{ option.labelKey ? (option.labelKey | translate) : option.label }}</option>
+                      <option [value]="option.code">{{ option.code | vxOptionCode: field }}{{ option.labelKey ? (option.labelKey | translate) : option.label }}</option>
                     }
                   </select>
                 </div>
@@ -221,6 +231,9 @@
             <div>
               <span class="detail-label">{{ 'accounts_payable.form.tax_charged' | translate }}</span>
               <span>{{ billData.taxAmount | vxNumber:'1.2-2' }}</span>
+              @if (billData.taxOverrideReason) {
+                <p class="text-muted">{{ 'accounts_payable.form.tax_override_reason' | translate }}: {{ billData.taxOverrideReason }}</p>
+              }
             </div>
             <div>
               <span class="detail-label">{{ 'accounts_payable.form.tax_withheld' | translate }}</span>
@@ -249,6 +262,9 @@
             <div>
               <span class="detail-label">{{ 'accounts_payable.form.withholdings' | translate }}</span>
               <span class="text-bold">{{ withheldTotal() | vxNumber:'1.2-2' }}</span>
+              @if (billData.withholdingOverrideReason) {
+                <p class="text-muted">{{ 'accounts_payable.form.withholding_override_reason' | translate }}: {{ billData.withholdingOverrideReason }}</p>
+              }
             </div>
           </div>
         </div>

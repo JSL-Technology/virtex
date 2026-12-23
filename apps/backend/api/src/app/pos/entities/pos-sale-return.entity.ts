@@ -118,6 +118,19 @@ export class PosSaleReturn {
   fiscalSeries: string | null;
 
   /**
+   * Expiry of the authorisation that covers `fiscalNumber`, stamped when it was drawn — see
+   * `Invoice.fiscalNumberExpiresAt`. The Dominican e-CF declares it (`FechaVencimientoSecuencia`)
+   * on every type but the 32 and the 34; the till's E31 went without it and never left (QA-06).
+   */
+  @Column({
+    name: 'fiscal_number_expires_at',
+    type: 'date',
+    nullable: true,
+    comment: 'Expiry of the authorisation that covers fiscal_number, stamped when it was drawn (FechaVencimientoSecuencia of the e-CF).',
+  })
+  fiscalNumberExpiresAt?: string | null;
+
+  /**
    * What the authority asks of this note, frozen when it was issued: the sale's own answers, which a
    * note declares again — see `Invoice.fiscalAttributes`.
    */

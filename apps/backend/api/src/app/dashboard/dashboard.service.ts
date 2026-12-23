@@ -131,8 +131,8 @@ export class DashboardService {
 
     const netIncome = roundAmount(revenue - expenses);
     const workingCapital = roundAmount(currentAssets - currentLiabilities);
-    // Operating EBITDA: operating result before depreciation. Interest and income tax sit in the
-    // non-operating categories, so they are outside it by construction; it used to be the NET income
+    // Operating EBITDA: operating result before depreciation. Interest and income tax have
+    // categories of their own, so they are outside it by construction; it used to be the NET income
     // itself, published under the EBITDA label (IA-B01).
     const operatingIncome = roundAmount(operatingRevenue - costOfSales - operatingExpenses);
     const ebitda = roundAmount(operatingIncome + depreciation);

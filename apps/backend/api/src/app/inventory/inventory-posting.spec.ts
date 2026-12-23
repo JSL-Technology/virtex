@@ -659,6 +659,23 @@ describeWithDb('inventory posting', () => {
       expect(await signedBalance('inventory')).toBe(400);
     });
 
+    /**
+     * R-22: `products` offered FIFO, LIFO and STANDARD, which nothing computed. A product carrying
+     * one kept its opening cost through every receipt, in silence. There is one method now, and no
+     * column left to say otherwise.
+     */
+    it('averages the receipts of every product, and offers no other method', async () => {
+      const product = await inventory.create(newProduct({ stock: 10, cost: 40 }) as never, organizationId, ACTOR);
+
+      await receive(product.id, 30, 60, '99999999-9999-4999-8999-999999999999');
+
+      // (10 × 40 + 30 × 60) / 40
+      expect(Number((await dataSource.getRepository(Product).findOneByOrFail({ id: product.id })).cost)).toBe(55);
+      expect(dataSource.getMetadata(Product).columns.map(({ propertyName }) => propertyName).filter((name) => /costing/i.test(name))).toEqual([]);
+      // The column the previous version reads is still there (tools/db/awaiting-removal.json), and admits no other.
+      await expect(dataSource.query(`UPDATE products SET "costingMethod" = 'FIFO' WHERE id = $1`, [product.id])).rejects.toThrow('CHK_products_costing_method');
+    });
+
     it('refuses to un-receive goods that have already left the warehouse', async () => {
       const product = await inventory.create(newProduct({ stock: 0, cost: 0 }) as never, organizationId, ACTOR);
       const sourceId = '77777777-7777-4777-8777-777777777777';

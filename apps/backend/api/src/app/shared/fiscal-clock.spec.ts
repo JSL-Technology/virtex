@@ -1,5 +1,6 @@
 import {
   DEFAULT_FISCAL_TIME_ZONE,
+  countryToday,
   dayFirstDate,
   dayFirstTimestamp,
   fiscalDate,
@@ -72,8 +73,40 @@ describe('fiscal-clock', () => {
     });
   });
 
+  describe('countryToday', () => {
+    // 2026-12-19T01:00:00Z is 21:00 on the 18th in Santo Domingo: the UTC calendar already says the 19th.
+    const lateEvening = new Date('2026-12-19T01:00:00Z');
+
+    it('is the market’s own day, not the server’s', () => {
+      expect(countryToday('DO', lateEvening)).toBe('2026-12-18');
+      expect(countryToday('do', lateEvening)).toBe('2026-12-18');
+      expect(countryToday('DO', new Date('2026-12-19T04:00:00Z'))).toBe('2026-12-19');
+      expect(countryToday('CO', lateEvening)).toBe('2026-12-18');
+    });
+
+    it('falls back to the default zone for a country it does not know, instead of failing', () => {
+      expect(countryToday('ZZ', lateEvening)).toBe(fiscalDate(DEFAULT_FISCAL_TIME_ZONE, lateEvening));
+      expect(countryToday(null, lateEvening)).toBe(fiscalDate(DEFAULT_FISCAL_TIME_ZONE, lateEvening));
+    });
+  });
+
   it('survives a zone the runtime does not know instead of failing an invoice', () => {
     expect(isValidTimeZone('Mars/Olympus_Mons')).toBe(false);
     expect(() => fiscalDate('Mars/Olympus_Mons', lateAugustEvening)).not.toThrow();
+  });
+
+  /** R-15: a sale dates a dozen things, and making a formatter costs ten times what using it does. */
+  it('makes one clock per zone, and each keeps its own time', () => {
+    const lateEvening = new Date('2026-12-19T01:00:00Z');
+    const made = jest.spyOn(Intl, 'DateTimeFormat');
+    try {
+      for (let sale = 0; sale < 50; sale++) {
+        expect(fiscalDate('Pacific/Chatham', lateEvening)).toBe('2026-12-19');
+        expect(fiscalDate('America/Noronha', lateEvening)).toBe('2026-12-18');
+      }
+      expect(made).toHaveBeenCalledTimes(2);
+    } finally {
+      made.mockRestore();
+    }
   });
 });

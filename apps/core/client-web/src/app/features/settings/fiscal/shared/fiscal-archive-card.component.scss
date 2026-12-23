@@ -1,0 +1,65 @@
+@use 'fiscal-ui';
+
+:host {
+  display: block;
+}
+
+.data-table :is(th, td) {
+  vertical-align: middle;
+}
+
+// Under its year, and lighter than it.
+.data-table tbody .archive__month {
+  padding-left: var(--space-8);
+  font-weight: var(--font-regular);
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.archive {
+  &__rule p {
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+
+  &__basis {
+    color: var(--content-secondary);
+  }
+
+  &__year > * {
+    font-weight: var(--font-semibold);
+  }
+
+  &__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--focus-ring-width) solid var(--focus-ring-color);
+      outline-offset: var(--focus-ring-offset);
+    }
+  }
+
+  // A chevron drawn with two borders: it turns down when the months are shown.
+  &__mark {
+    width: 6px;
+    height: 6px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+
+    [aria-expanded='true'] > & {
+      transform: rotate(45deg);
+    }
+  }
+}

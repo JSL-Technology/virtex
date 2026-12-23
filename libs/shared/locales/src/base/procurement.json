@@ -80,19 +80,19 @@
     "pt": "Este custo de importação já está anulado."
   },
   "procurement.landed_cost.cost_of_sales_account_not_configured": {
-    "es": "Configura la cuenta de costo de ventas en Ajustes › Contabilidad: parte del costo cae sobre mercancía ya vendida.",
-    "en": "Set the cost of sales account in Settings › Accounting: part of the cost falls on goods already sold.",
-    "pt": "Configure a conta de custo das vendas em Configurações › Contabilidade: parte do custo recai sobre mercadoria já vendida."
+    "es": "Configura la cuenta de costo de ventas en Configuración › Cuentas predeterminadas: parte del costo cae sobre mercancía ya vendida.",
+    "en": "Set the cost of sales account in Settings › Default accounts: part of the cost falls on goods already sold.",
+    "pt": "Configure a conta de custo das vendas em Configurações › Contas predefinidas: parte do custo recai sobre mercadoria já vendida."
   },
   "procurement.landed_cost.inventory_account_not_configured": {
-    "es": "Configura la cuenta de inventario en Ajustes › Contabilidad.",
-    "en": "Set the inventory account in Settings › Accounting.",
-    "pt": "Configure a conta de inventário em Configurações › Contabilidade."
+    "es": "Configura la cuenta de inventario en Configuración › Cuentas predeterminadas.",
+    "en": "Set the inventory account in Settings › Default accounts.",
+    "pt": "Configure a conta de inventário em Configurações › Contas predefinidas."
   },
   "procurement.landed_cost.no_stocked_lines": {
     "es": "Las recepciones no tienen líneas de inventario sobre las que prorratear.",
     "en": "The receipts have no stocked lines to allocate over.",
-    "pt": "As receções não têm linhas de inventário para ratear."
+    "pt": "Os recebimentos não têm linhas de inventário para ratear."
   },
   "procurement.landed_cost.not_found": {
     "es": "El costo de importación no existe.",
@@ -112,7 +112,7 @@
   "procurement.landed_cost.receipt_not_found": {
     "es": "Una de las recepciones no existe.",
     "en": "One of the receipts does not exist.",
-    "pt": "Uma das receções não existe."
+    "pt": "Um dos recebimentos não existe."
   },
   "procurement.landed_cost.type_has_no_account": {
     "es": "El tipo de costo «{{name}}» no tiene la cuenta a la que se acredita (fletes o aduana por pagar). Configúrala antes de aplicarlo.",
@@ -160,7 +160,7 @@
     "pt": "A ordem de compra {{id}} não foi encontrada."
   },
   "procurement.order_not_receivable": {
-    "es": "No se puede recibir contra una orden en estado {{status}}; envíela al proveedor primero.",
+    "es": "No se puede recibir contra una orden en estado {{status}}; envíala al proveedor primero.",
     "en": "Nothing can be received against an order in {{status}}; send it to the supplier first.",
     "pt": "Não é possível receber contra uma ordem em {{status}}; envie-a ao fornecedor primeiro."
   },
@@ -250,7 +250,7 @@
     "pt": "A requisição não tem linhas: não há nada para encomendar."
   },
   "procurement.requisition_not_editable": {
-    "es": "Una requisición en estado {{status}} no se puede editar. Devuélvala a borrador primero.",
+    "es": "Una requisición en estado {{status}} no se puede editar. Devuélvela a borrador primero.",
     "en": "A requisition in {{status}} cannot be edited. Send it back to draft first.",
     "pt": "Uma requisição em {{status}} não pode ser editada. Devolva-a a rascunho primeiro."
   },
@@ -262,12 +262,12 @@
   "procurement.requisition_status_cannot_deleted_part_record": {
     "es": "Una requisición en estado {{status}} no se puede eliminar: ya forma parte del registro de lo que se decidió.",
     "en": "A requisition in {{status}} cannot be deleted: it is part of the record of what was decided.",
-    "pt": "Uma requisição em {{status}} não pode ser eliminada: já faz parte do registo do que foi decidido."
+    "pt": "Uma requisição em {{status}} não pode ser eliminada: já faz parte do registro do que foi decidido."
   },
   "procurement.return_exceeds_received": {
     "es": "{{description}}: se devuelven {{returned}} y de esta recepción quedan {{received}}.",
     "en": "{{description}}: {{returned}} returned, {{received}} left from this receipt.",
-    "pt": "{{description}}: devolvem-se {{returned}} e desta receção restam {{received}}."
+    "pt": "{{description}}: devolvem-se {{returned}} e deste recebimento restam {{received}}."
   },
   "procurement.return_of_billed_goods_needs_debit_note": {
     "es": "{{description}}: el proveedor ya facturó esas unidades. Devuélvelas con una nota de débito contra su factura, que también devuelve el impuesto.",

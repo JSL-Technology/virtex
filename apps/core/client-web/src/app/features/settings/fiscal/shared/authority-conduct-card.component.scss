@@ -32,6 +32,9 @@
   }
 
   &__reason {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
     margin: 0;
     padding-left: var(--space-3);
     border-left: 3px solid var(--border-strong);
@@ -41,6 +44,54 @@
 
   button {
     align-self: flex-start;
+  }
+}
+
+.authority-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  p {
+    margin: 0;
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  &__outage {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--warning-border);
+    border-radius: var(--radius-md);
+    background: var(--warning-surface);
+
+    &--overdue {
+      border-color: var(--error-border);
+      background: var(--error-surface);
+    }
+  }
+
+  &__counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+    margin: 0;
+
+    dt {
+      font-size: var(--text-xs);
+      color: var(--content-secondary);
+    }
+
+    dd {
+      margin: 0;
+      font-weight: var(--font-semibold);
+      font-variant-numeric: tabular-nums;
+    }
   }
 }
 
@@ -128,4 +179,12 @@
     color: var(--content-secondary);
     overflow-wrap: anywhere;
   }
+}
+
+//  «DGII dijo:» y, a su lado, el mensaje: traducido arriba, original debajo.
+.authority-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
 }
