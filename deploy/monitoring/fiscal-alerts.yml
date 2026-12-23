@@ -34,7 +34,7 @@ groups:
         for: 30m
         labels: { severity: warn }
         annotations:
-          summary: "Comprobantes emitidos por un inquilino sin certificado o credenciales fiscales"
+          summary: "Comprobantes sin enviar: la empresa no tiene certificado o credenciales, o no figura como contribuyente activo"
       - alert: FiscalAuthoritySuspended
         # The authority refused a company's credentials and the exchange stopped (audit 2026-12-13,
         # F-02): nothing of that company is transmitted until its delegation or certificate is fixed.
@@ -101,3 +101,44 @@ groups:
         labels: { severity: warn }
         annotations:
           summary: "El catálogo oficial de montos específicos del impuesto selectivo termina en menos de 21 días ({{ $labels.country }})"
+      - alert: TaxpayerRegistryLate
+        # Nobody has sent the authority's file (ADR-0034). The one in force goes on answering, older
+        # every day. The number is `warnAfterDays` of the registry's settings, by default.
+        expr: max by (country) (taxpayer_registry_age_days) > 3
+        for: 6h
+        labels: { severity: warn }
+        annotations:
+          summary: "El registro de contribuyentes tiene más de 3 días ({{ $labels.country }}): falta enviar el archivo"
+          runbook: "docs/operacion/registro-de-contribuyentes.md"
+      - alert: TaxpayerRegistryStale
+        # Past `alertAfterDays` it no longer stops the sending of a company listed as suspended.
+        expr: max by (country) (taxpayer_registry_age_days) > 8
+        for: 1h
+        labels: { severity: page }
+        annotations:
+          summary: "El registro de contribuyentes tiene más de 8 días ({{ $labels.country }}): deja de detener envíos"
+          runbook: "docs/operacion/registro-de-contribuyentes.md"
+      - alert: TaxpayerRegistryLoadStuck
+        # Received, being read or approved for over 20 minutes; it goes back in line by itself.
+        expr: max by (country) (taxpayer_registry_loads_stuck) > 0
+        for: 30m
+        labels: { severity: warn }
+        annotations:
+          summary: "Un archivo del registro de contribuyentes no termina de cargarse ({{ $labels.country }})"
+          runbook: "docs/operacion/registro-de-contribuyentes.md"
+      - alert: TaxpayerRegistryReviewWaiting
+        # More changes than its limits allow, or the first one: it waits for another person.
+        expr: max by (country) (taxpayer_registry_reviews_waiting) > 0
+        for: 24h
+        labels: { severity: warn }
+        annotations:
+          summary: "Un archivo del registro de contribuyentes lleva más de 24 h esperando revisión ({{ $labels.country }})"
+          runbook: "docs/operacion/registro-de-contribuyentes.md"
+      - alert: TaxpayerRegistryShrank
+        # Somebody approved a file that leaves taxpayers out: worth another look the same day.
+        expr: max by (country) (taxpayer_registry_taxpayers) < 0.99 * max by (country) (max_over_time(taxpayer_registry_taxpayers[2d]))
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "El registro de contribuyentes perdió más del 1 % en dos días ({{ $labels.country }})"
+          runbook: "docs/operacion/registro-de-contribuyentes.md"

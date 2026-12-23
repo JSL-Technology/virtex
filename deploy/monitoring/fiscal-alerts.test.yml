@@ -42,3 +42,60 @@ tests:
         exp_alerts:
           - exp_labels: { severity: page }
             exp_annotations: { summary: 'Ninguna pasada de envío a la autoridad ha terminado en los últimos 30 minutos' }
+  - name: the registry of taxpayers stops arriving, and says so before it stops being trusted
+    interval: 1m
+    input_series:
+      - { series: 'taxpayer_registry_age_days{country="DO",task="a"}', values: '1x1439 2x1439 3x1439 4x1439 9x1439' }
+      - { series: 'taxpayer_registry_age_days{country="DO",task="b"}', values: '1x1439 2x1439 3x1439 4x1439 9x1439' }
+    alert_rule_test:
+      - { eval_time: 71h, alertname: TaxpayerRegistryLate, exp_alerts: [] }
+      - eval_time: 90h
+        alertname: TaxpayerRegistryLate
+        exp_alerts:
+          - exp_labels: { severity: warn, country: DO }
+            exp_annotations:
+              summary: 'El registro de contribuyentes tiene más de 3 días (DO): falta enviar el archivo'
+              runbook: 'docs/operacion/registro-de-contribuyentes.md'
+      - { eval_time: 90h, alertname: TaxpayerRegistryStale, exp_alerts: [] }
+      - eval_time: 100h
+        alertname: TaxpayerRegistryStale
+        exp_alerts:
+          - exp_labels: { severity: page, country: DO }
+            exp_annotations:
+              summary: 'El registro de contribuyentes tiene más de 8 días (DO): deja de detener envíos'
+              runbook: 'docs/operacion/registro-de-contribuyentes.md'
+  - name: a file that leaves taxpayers out is put in force
+    interval: 1m
+    input_series:
+      - { series: 'taxpayer_registry_taxpayers{country="DO"}', values: '800000x199 700000x199' }
+    alert_rule_test:
+      - { eval_time: 3h, alertname: TaxpayerRegistryShrank, exp_alerts: [] }
+      - eval_time: 4h
+        alertname: TaxpayerRegistryShrank
+        exp_alerts:
+          - exp_labels: { severity: warn, country: DO }
+            exp_annotations:
+              summary: 'El registro de contribuyentes perdió más del 1 % en dos días (DO)'
+              runbook: 'docs/operacion/registro-de-contribuyentes.md'
+  - name: a file of the registry waits for another person, and another one stops halfway
+    interval: 1m
+    input_series:
+      - { series: 'taxpayer_registry_reviews_waiting{country="DO"}', values: '1x1800' }
+      - { series: 'taxpayer_registry_loads_stuck{country="DO"}', values: '0x59 1x1740' }
+    alert_rule_test:
+      - { eval_time: 23h, alertname: TaxpayerRegistryReviewWaiting, exp_alerts: [] }
+      - eval_time: 25h
+        alertname: TaxpayerRegistryReviewWaiting
+        exp_alerts:
+          - exp_labels: { severity: warn, country: DO }
+            exp_annotations:
+              summary: 'Un archivo del registro de contribuyentes lleva más de 24 h esperando revisión (DO)'
+              runbook: 'docs/operacion/registro-de-contribuyentes.md'
+      - { eval_time: 80m, alertname: TaxpayerRegistryLoadStuck, exp_alerts: [] }
+      - eval_time: 95m
+        alertname: TaxpayerRegistryLoadStuck
+        exp_alerts:
+          - exp_labels: { severity: warn, country: DO }
+            exp_annotations:
+              summary: 'Un archivo del registro de contribuyentes no termina de cargarse (DO)'
+              runbook: 'docs/operacion/registro-de-contribuyentes.md'

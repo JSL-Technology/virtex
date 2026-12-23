@@ -59,7 +59,7 @@ Los «Estándares de Comportamiento Esperado en la Integración» de la DGII (§
 
 ### Registro de contribuyentes
 
-Cada diez minutos se miden `taxpayer_registry_age_days`, `taxpayer_registry_taxpayers`, `taxpayer_registry_reviews_waiting` y `taxpayer_registry_loads_stuck`, por país (`country`). Qué significan y qué hacer: [registro-de-contribuyentes.md](registro-de-contribuyentes.md). Aún no tienen regla de alerta.
+Cada diez minutos se miden `taxpayer_registry_age_days`, `taxpayer_registry_taxpayers`, `taxpayer_registry_reviews_waiting` y `taxpayer_registry_loads_stuck`, por país (`country`). Qué significan, qué alertas tienen y qué hacer: [registro-de-contribuyentes.md](registro-de-contribuyentes.md).
 
 ### Alertas
 

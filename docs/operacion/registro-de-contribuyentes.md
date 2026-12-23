@@ -63,14 +63,14 @@ Una persona puede pedir ver o corregir sus datos. El origen es la DGII: la corre
 
 ## 7. Qué vigilar
 
-| Métrica | Qué dice |
-|---|---|
-| `taxpayer_registry_age_days{country}` | Días desde que la autoridad escribió la versión en uso |
-| `taxpayer_registry_taxpayers{country}` | Cuántos contribuyentes tiene |
-| `taxpayer_registry_reviews_waiting{country}` | Archivos retenidos |
-| `taxpayer_registry_loads_stuck{country}` | Cargas que llevan más de 20 minutos sin avanzar |
+| Métrica | Qué dice | Alerta |
+|---|---|---|
+| `taxpayer_registry_age_days{country}` | Días desde que la autoridad escribió la versión en uso | `TaxpayerRegistryLate` (más de 3 días) y `TaxpayerRegistryStale` (más de 8, urgente): envía el archivo del día |
+| `taxpayer_registry_taxpayers{country}` | Cuántos contribuyentes tiene | `TaxpayerRegistryShrank` (perdió más del 1 % en dos días): comprueba el archivo y, si es malo, vuelve al anterior |
+| `taxpayer_registry_reviews_waiting{country}` | Archivos retenidos | `TaxpayerRegistryReviewWaiting` (24 h): otra persona lo aprueba o lo rechaza |
+| `taxpayer_registry_loads_stuck{country}` | Cargas que llevan más de 20 minutos sin avanzar | `TaxpayerRegistryLoadStuck` (30 minutos): busca la causa en los registros de la API |
 
-En los registros, `taxpayer_registry_stale` es el aviso de que ya no se confía en la versión en uso. Los operadores reciben además cada asunto en sus notificaciones. **Todavía no hay reglas de alerta** para estas métricas en `deploy/monitoring/`.
+En los registros, `taxpayer_registry_stale` es el aviso de que ya no se confía en la versión en uso. Los operadores reciben además cada asunto en sus notificaciones. Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`. Sus 3 y 8 días son los valores de fábrica: si cambias esos plazos en la configuración del registro, cámbialos también en la regla.
 
 ## 8. Qué se guarda y cuánto
 
