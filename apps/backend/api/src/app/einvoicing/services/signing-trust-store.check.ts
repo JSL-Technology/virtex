@@ -1,8 +1,8 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { readFileSync } from 'fs';
 import { Gauge, register } from 'prom-client';
 import { allMarkets } from '../../markets';
+import { isPem, pemOf } from '../../shared/utils/pem-source';
 import { parsePemBundle } from './certificate-trust';
 import { isDevLikeEnvironment } from '../../config/environment';
 
@@ -41,7 +41,7 @@ export function requiredStores(raw: string | undefined, production: boolean): st
  */
 export function inspectTrustStores(
   read: (key: string) => string | undefined,
-  { now = new Date(), required = [] as readonly string[], readFile = (path: string) => readFileSync(path, 'utf8') } = {},
+  { now = new Date(), required = [] as readonly string[], readFile = undefined as ((path: string) => string) | undefined } = {},
 ): TrustStoreReport[] {
   const countries = new Set<string>([
     ...allMarkets()
@@ -51,14 +51,16 @@ export function inspectTrustStores(
   ]);
   const reports: TrustStoreReport[] = [];
   for (const country of [...countries].sort()) {
-    const path = read(`SIGNING_TRUSTED_CA_BUNDLE_${country}`)?.trim() || null;
-    if (!path) {
+    const source = read(`SIGNING_TRUSTED_CA_BUNDLE_${country}`)?.trim();
+    // For the log: where it came from, never the certificates themselves.
+    const path = source && isPem(source) ? `SIGNING_TRUSTED_CA_BUNDLE_${country}` : (source ?? null);
+    if (!source) {
       reports.push({ country, path: null, certificates: 0, inForce: 0, nearestExpiry: null, problem: 'not_configured' });
       continue;
     }
     let certificates;
     try {
-      certificates = parsePemBundle(readFile(path));
+      certificates = parsePemBundle(pemOf(source, readFile));
     } catch (error) {
       reports.push({ country, path, certificates: 0, inForce: 0, nearestExpiry: null, problem: 'unreadable', detail: (error as Error).message });
       continue;

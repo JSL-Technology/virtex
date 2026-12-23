@@ -31,7 +31,8 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
   - claves de API con permisos, caducidad, rotación y revocación;
   - webhooks firmados, con reintentos durante 72 horas, registro y reenvío.
 - Alerta cuando la pasada que transmite a la DGII deja de ejecutarse, y cuando se acaba el catálogo de montos del impuesto selectivo.
-- `DB_SSL_CA` admite el certificado como texto, además de la ruta de su archivo, y el motor de IA comprueba con él al servidor de la base.
+- `DB_SSL_CA` y `SIGNING_TRUSTED_CA_BUNDLE_<país>` admiten el PEM como texto, además de la ruta de su archivo. El motor de IA comprueba con `DB_SSL_CA` al servidor de la base.
+- Cada versión publica también la imagen del motor de previsiones, que antes no se podía desplegar.
 - La versión que corre se ve en Configuración, en los ajustes de la caja y en la métrica `virtex_build_info`.
 - Publicar una versión exige etiqueta firmada, notas, y «CI required» en verde en `main` (`tools/ci/release-check.mjs`). Reglas para que nadie mueva ni borre una etiqueta de versión (`.github/rulesets/`).
 - CI ejecuta la versión anterior sobre el esquema nuevo (`npm run verify:previous-version`).

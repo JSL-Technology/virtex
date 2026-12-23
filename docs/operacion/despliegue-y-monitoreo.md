@@ -7,8 +7,9 @@
 | `virtex-api` | `apps/backend/api/Dockerfile` | `runtime` | API NestJS (Chromium incluido para PDF), usuario `node`, `HEALTHCHECK` en `/api/v1/health/live` |
 | `virtex-api-migrate` | `apps/backend/api/Dockerfile` | `migrate` | Job previo al despliegue: `npm run migration:run` |
 | `virtex-web` | `apps/core/client-web/Dockerfile` | — | nginx sin privilegios (puerto 8080): ERP en `/`, POS en `/pos/`, `/healthz` |
+| `virtex-ai-engine` | `apps/ai-engine/Dockerfile` | `runtime` | Motor de previsiones y anomalías (Python). No abre ningún puerto: toma su trabajo de Redis |
 
-- CI (`ci.yml`, job `images`) construye las tres en cada cambio, sin publicarlas.
+- CI (`ci.yml`) construye las cuatro en cada cambio, sin publicarlas.
 - `release.yml` las publica en GHCR al empujar una etiqueta `v*`. Cada imagen lleva:
   - etiquetas de versión y de commit;
   - procedencia SLSA y un SBOM;
@@ -23,7 +24,7 @@ Orden de despliegue:
 1. Respaldo (`tools/db/backup.sh`).
 2. `virtex-api-migrate`.
 3. `virtex-api`.
-4. `virtex-web`.
+4. `virtex-web` y `virtex-ai-engine`.
 
 Los secretos de la API (BD, Redis, `SIGNING_*`, `METRICS_TOKEN`…) se inyectan en tiempo de ejecución, nunca en la imagen.
 

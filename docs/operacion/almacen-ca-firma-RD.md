@@ -69,7 +69,7 @@ npm run trust:build-ca-bundle -- \
 ## 4. Desplegar
 
 - Monta el PEM como archivo de solo lectura. En Kubernetes, un `ConfigMap` o `Secret` montado en `/etc/virtex/trust/`. En Docker, un volumen. No es un secreto: son certificados públicos. Aun así, que solo el operador pueda escribirlo.
-- `SIGNING_TRUSTED_CA_BUNDLE_DO=/etc/virtex/trust/do-ca-bundle.pem`.
+- `SIGNING_TRUSTED_CA_BUNDLE_DO=/etc/virtex/trust/do-ca-bundle.pem`. Donde no se puede montar un archivo, como en Fargate, la variable admite el propio PEM.
 - `SIGNING_TRUST_STORES_REQUIRED` admite tres valores:
   - sin definir, que en producción equivale a `DO`;
   - una lista de países (`DO,MX`);

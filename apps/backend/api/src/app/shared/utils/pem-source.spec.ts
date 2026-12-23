@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sslCa } from './ssl-ca';
+import { pemOf } from './pem-source';
 
-describe('DB_SSL_CA', () => {
+describe('pemOf', () => {
   const pem = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
 
   it('is the certificate itself or the path of its file', () => {
@@ -11,14 +11,14 @@ describe('DB_SSL_CA', () => {
     try {
       const file = join(directory, 'ca.pem');
       writeFileSync(file, pem);
-      expect(sslCa(file)).toBe(pem);
-      expect(sslCa(pem)).toBe(pem);
+      expect(pemOf(file)).toBe(pem);
+      expect(pemOf(pem)).toBe(pem);
     } finally {
       rmSync(directory, { recursive: true });
     }
   });
 
-  it('fails on a path that leads nowhere, rather than connect without checking', () => {
-    expect(() => sslCa('/no/such/ca.pem')).toThrow(/ENOENT/);
+  it('fails on a path that leads nowhere, rather than go on without checking', () => {
+    expect(() => pemOf('/no/such/ca.pem')).toThrow(/ENOENT/);
   });
 });
