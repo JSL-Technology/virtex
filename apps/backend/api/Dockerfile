@@ -62,6 +62,9 @@ ARG APP_VERSION=""
 ARG GIT_COMMIT=""
 ENV APP_VERSION=${APP_VERSION} GIT_COMMIT=${GIT_COMMIT}
 USER node
+# The only place it writes (Chromium's profile, uploads in transit): the rest of the filesystem can be
+# mounted read-only. As a volume, so that a platform that mounts an empty one keeps its permissions.
+VOLUME ["/tmp"]
 EXPOSE 3000
 # Liveness only: readiness (database, Redis) is the orchestrator's probe of /health/ready.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \

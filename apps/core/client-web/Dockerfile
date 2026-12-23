@@ -34,4 +34,6 @@ COPY apps/core/client-web/deploy/security-headers.conf /etc/nginx/snippets/secur
 COPY --from=build /repo/dist/apps/core/client-web/browser/ /usr/share/nginx/html/
 COPY --from=build /repo/dist/apps/pos/browser/ /usr/share/nginx/html/pos/
 EXPOSE 8080
+# The only place nginx writes: the rest of the filesystem can be mounted read-only.
+VOLUME ["/tmp"]
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1

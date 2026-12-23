@@ -415,7 +415,7 @@ jobs:
         env:
           AI_ENGINE_TEST_ADMIN_DSN: host=localhost port=5432 dbname=virtex_ci user=postgres password=postgres
           AI_ENGINE_TEST_ENGINE_DSN: host=localhost port=5432 dbname=virtex_ci user=virtex_ai_engine password=ci-ai-engine-db-password
-        run: docker run --rm --network host -e AI_ENGINE_TEST_ADMIN_DSN -e AI_ENGINE_TEST_ENGINE_DSN virtex-ai-engine:test
+        run: docker run --rm --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -e AI_ENGINE_TEST_ADMIN_DSN -e AI_ENGINE_TEST_ENGINE_DSN virtex-ai-engine:test
 
       - name: tenant isolation holds through the application
         if: ${{ !cancelled() }}
@@ -812,6 +812,22 @@ jobs:
           cache-to: type=gha,mode=max,scope=api
       - name: API image knows its version
         run: docker run --rm --entrypoint node virtex-api:ci -p 'process.env.APP_VERSION + " " + process.env.GIT_COMMIT' | grep -x "0.0.0-ci $GITHUB_SHA"
+      # As production runs it (deploy/terraform/services/containers.tf). Chromium is what writes most.
+      - name: API image prints a PDF without writing outside /tmp
+        run: |
+          docker run --rm -i --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint node virtex-api:ci - <<'JS'
+          const puppeteer = require('/app/node_modules/puppeteer');
+          (async () => {
+            const args = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'];
+            const browser = await puppeteer.launch({ headless: true, args });
+            const page = await browser.newPage();
+            await page.setContent('<h1>Factura</h1>');
+            const pdf = Buffer.from(await page.pdf({ format: 'A4' }));
+            await browser.close();
+            if (!pdf.subarray(0, 5).equals(Buffer.from('%PDF-'))) throw new Error('What it printed is not a PDF');
+            console.log(`PDF of ${pdf.length} bytes`);
+          })().catch((error) => { console.error(error); process.exit(1); });
+          JS
       - name: Migration image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
@@ -840,13 +856,19 @@ jobs:
       # The nginx configuration is only proven by nginx: start the image and ask it for each app.
       - name: Web image serves the ERP, the POS and its health check
         run: |
-          docker run -d --name web -p 8080:8080 virtex-web:ci
+          docker run -d --name web -p 8080:8080 --read-only --cap-drop ALL --security-opt no-new-privileges virtex-web:ci
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:8080/healthz
           curl -fsS http://127.0.0.1:8080/ | grep -q '<base href="/"'
           curl -fsS http://127.0.0.1:8080/pos/ | grep -q '<base href="/pos/"'
           curl -fsS http://127.0.0.1:8080/pos/terminal | grep -q '<base href="/pos/"'
           curl -fsSI http://127.0.0.1:8080/ | grep -qi '^x-content-type-options: nosniff'
+          # A year only for what changes its name with its content, and never for a file that is not there:
+          # during a deployment, one replica is asked for a bundle that only the other one has.
+          bundle=$(curl -fsS http://127.0.0.1:8080/ | grep -oE 'main-[A-Z0-9]{8}\.js' | head -1)
+          curl -fsSI "http://127.0.0.1:8080/$bundle" | grep -qi '^cache-control: .*immutable'
+          curl -fsSI http://127.0.0.1:8080/boot.js | grep -qi '^cache-control: no-cache'
+          curl -sI http://127.0.0.1:8080/main-AAAAAAAA.js | grep -qi '^cache-control: no-store'
           for app in html html/pos; do docker exec web sh -c "grep -lF '0.0.0-ci (${GITHUB_SHA::7})' /usr/share/nginx/$app/*.js"; done
       - name: Web container log
         if: failure()

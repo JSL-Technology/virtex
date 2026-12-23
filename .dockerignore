@@ -18,5 +18,6 @@ docs/fiscal/*
 docs/fiscal/do-republica-dominicana/*
 !docs/fiscal/do-republica-dominicana/05-xsd
 apps/desktop
+deploy
 apps/ai-engine
 **/_shots

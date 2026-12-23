@@ -1,6 +1,7 @@
 import { RegionalLocaleEffect, VirtexTranslateStore, VirtexMissingTranslationHandler } from '@virtex/shared/ui-i18n';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection, isDevMode, provideAppInitializer, inject } from '@angular/core';
-import { provideRouter, withInMemoryScrolling, TitleStrategy } from '@angular/router';
+import { provideRouter, withInMemoryScrolling, withNavigationErrorHandler, TitleStrategy } from '@angular/router';
+import { openNewVersion } from '@virtex/shared/ui-version';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideHighcharts } from 'highcharts-angular';
@@ -65,6 +66,7 @@ const CORE_PROVIDERS = [
   provideRouter(
     APP_ROUTES,
     withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'top' }),
+    withNavigationErrorHandler(openNewVersion),
   ),
   provideAnimations(),
 ];

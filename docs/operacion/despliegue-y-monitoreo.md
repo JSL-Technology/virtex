@@ -26,6 +26,10 @@ Orden de despliegue:
 3. `virtex-api`.
 4. `virtex-web` y `virtex-ai-engine`.
 
+Las tres imágenes que sirven escriben solo en `/tmp`: se ejecutan con el resto del sistema de archivos en solo lectura y sin privilegios (`docker run --read-only --cap-drop ALL --security-opt no-new-privileges`). CI las prueba así, con un PDF impreso por la API. La excepción es una API con `STORAGE_DRIVER=local`: necesita un volumen en `STORAGE_LOCAL_DIR`.
+
+nginx guarda un año solo los archivos cuyo nombre cambia con su contenido. Los demás (`index.html`, `boot.js`, logos) se vuelven a comprobar cada vez. Quien tenga la página abierta durante un despliegue no tiene que hacer nada: si pide una pantalla que la versión nueva ya no tiene, se abre en la nueva, y el navegador avisa antes si hay algo sin guardar.
+
 Los secretos de la API (BD, Redis, `SIGNING_*`, `METRICS_TOKEN`…) se inyectan en tiempo de ejecución, nunca en la imagen.
 
 ## Métricas
@@ -64,7 +68,7 @@ Al recibir SIGTERM, la API responde 503 en `/api/v1/health/ready`, contesta las 
 | Rol | Quién lo crea | Qué necesita |
 |---|---|---|
 | Propietario del esquema (`DB_MIGRATION_USERNAME`) | Quien instala | Ser dueño de la base y tener `CREATEROLE`. No hace falta que sea superusuario ni que tenga `BYPASSRLS`, que un PostgreSQL gestionado no siempre concede |
-| `virtex_app` (`DB_USERNAME`) | Las migraciones | Contraseña (`APP_DB_PASSWORD` al migrar). La API no arranca con otro rol que esté exento del aislamiento |
+| `virtex_app` (`DB_USERNAME`) | Las migraciones | Contraseña (`APP_DB_PASSWORD` al migrar; para cambiarla después, `npm run db:role-passwords` en la imagen de migraciones, con las contraseñas nuevas en sus variables, y reinicia la API y el motor). La API no arranca con otro rol que esté exento del aislamiento |
 | `virtex_ai_engine` | Las migraciones | Contraseña (`AI_ENGINE_DB_PASSWORD` al migrar) |
 
 En un PostgreSQL propio con `pgvector`, un superusuario ejecuta antes `CREATE EXTENSION vector` en la base. En uno gestionado la crean las migraciones, y sin la extensión se instala todo menos la búsqueda por similitud.

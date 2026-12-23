@@ -37,6 +37,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Publicar una versión exige etiqueta firmada, notas, y «CI required» en verde en `main` (`tools/ci/release-check.mjs`). Reglas para que nadie mueva ni borre una etiqueta de versión (`.github/rulesets/`).
 - CI ejecuta la versión anterior sobre el esquema nuevo (`npm run verify:previous-version`).
 - Recuperación ante desastres: procedimiento (`docs/operacion/recuperacion-ante-desastres.md`) y simulacro semanal que pierde una base en plena venta, la recupera y mide cuánto se perdió y cuánto tardó (`tools/db/recovery-drill.sh`).
+- `npm run db:role-passwords` cambia las contraseñas con las que el producto entra en la base, sin escribir SQL.
 - Al restaurar la base, los números fiscales emitidos en los minutos perdidos se apartan y no se repiten (`npm run db:after-recovery`). La empresa los ve en Configuración y decide si los anula.
 
 ### Cambiado
@@ -55,6 +56,8 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Una respuesta 401 de la DGII renueva el token y repite la petición.
 - «Hoy» se calcula en el calendario de la empresa en todas las pantallas y fechas límite.
 - El estado de resultados y el balance general se prueban contra libros calculados a mano; el gasto de impuesto sobre la renta tiene su cuenta y su categoría.
+- Una pestaña abierta durante un despliegue dejaba de abrir pantallas, sin decir nada. Ahora la pantalla se abre en la versión nueva.
+- `boot.js` y los logos se guardaban un año en el navegador y no se actualizaban con una versión nueva. También se guardaba un año la respuesta «no existe» de un archivo que otra réplica ya tenía.
 - Un cursor de paginación falsificado en la API pública daba error 500.
 - Textos: nombres internos en pantalla, denominaciones oficiales de los comprobantes y rutas que se pueden seguir.
 - Seguridad: ningún XML externo con DOCTYPE o entidades; ningún aviso crítico en las dependencias, ni uno sin justificar, con revisión diaria.
