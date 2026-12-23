@@ -19,9 +19,9 @@ export interface QaTaxpayer {
 
 export const QA_HEADER = 'RNC,RAZÓN SOCIAL,ACTIVIDAD ECONÓMICA,FECHA DE INICIO OPERACIONES,ESTADO,RÉGIMEN DE PAGO';
 
-/** The `n`-th company RNC of the test range, check digit included. */
+/** The `n`-th company RNC of the test ranges, check digit included: two hundred thousand of them. */
 export function qaCompanyRnc(n: number): string {
-  return withRncDigit(`199${String(n % 100_000).padStart(5, '0')}`);
+  return withRncDigit(`${n % 200_000 < 100_000 ? '199' : '499'}${String(n % 100_000).padStart(5, '0')}`);
 }
 
 /** The `n`-th cédula of the test range, check digit included. */

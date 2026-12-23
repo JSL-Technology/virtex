@@ -289,6 +289,23 @@ Masters › Exchange rates.
 Which publication is official for which purpose — books, invoices, taxes — and from which day is a
 question for a local accountant in each market; the feed definitions cite the basis they follow.
 
+## 6c. Taxpayer registry
+
+Where a market's authority publishes its registry of taxpayers and the product reads it — the
+Dominican Republic today — a platform operator uploads the published file on Masters › Taxpayer
+registry ([ADR-0034](arquitectura/adr/0034-registro-de-contribuyentes.md)). Nothing is configured in
+the environment and nothing is downloaded: until a file is in use, numbers are validated by their
+check digit alone.
+
+- **Two people** need the seeded *Platform Operations* role: whoever sends a file cannot release it, and
+  the first one is always held.
+- The migration creates `virtex_registry_loader`, a role nobody can log in as, which owns the only
+  functions that write the registry. The migrating user needs `CREATEROLE`, as for `virtex_app`.
+- The file is kept in the object store under `taxpayer-registry/` (40 MB at most; the published one is
+  27 MB). A reverse proxy with a smaller body limit refuses it: raise it for that route.
+- It starts in observation. Setting it to work, the daily routine and what to do when it fails:
+  [operating manual](operacion/registro-de-contribuyentes.md).
+
 ## 7. AI platform
 
 Everything here is optional: without it every screen works by hand, and the AI-assisted parts

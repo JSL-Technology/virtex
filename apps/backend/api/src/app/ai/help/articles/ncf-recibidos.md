@@ -10,7 +10,7 @@ Un NCF tradicional tiene 11 caracteres: la letra B, dos dígitos del tipo de com
 
 ## El RNC del proveedor
 
-El 606 identifica cada compra por el RNC o la cédula del proveedor, así que una factura con NCF necesita un proveedor con RNC válido (se comprueba el dígito verificador). Las excepciones son los comprobantes que emite tu propia empresa para gastos menores (B13, E43) y para pagos al exterior (B17, E47), donde la contraparte no tiene RNC dominicano.
+El 606 identifica cada compra por el RNC o la cédula del proveedor, así que una factura con NCF necesita un proveedor con un RNC válido: el que aparece en el registro de contribuyentes de la DGII o, si todavía no aparece, uno con el dígito verificador correcto. Las excepciones son los comprobantes que emite tu propia empresa para gastos menores (B13, E43) y para pagos al exterior (B17, E47), donde la contraparte no tiene RNC dominicano.
 
 ## NCF repetido
 

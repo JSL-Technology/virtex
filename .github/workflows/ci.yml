@@ -759,6 +759,20 @@ jobs:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
 
+      # The registry of taxpayers (ADR-0034), over the HTTP API with two platform operators and a
+      # company: a file held until somebody else lets it through, what it answers and withholds, the
+      # notices, a company's own number stopping its documents, what a till takes with it, the next
+      # day's file taking force alone — and again as `virtex_app`, which cannot write a taxpayer.
+      - name: npm run verify:taxpayer-registry
+        if: ${{ !cancelled() }}
+        run: npm run verify:taxpayer-registry
+      - name: npm run verify:taxpayer-registry (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:taxpayer-registry
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
       # Group operations under the row-level policies (PLAT-02, PLAT-03): a subsidiary created and
       # entered at once, a mapping and a consolidation that read each member in its own context, a
       # person refused for a member they cannot read, an intercompany movement whose other half

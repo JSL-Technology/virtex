@@ -42,7 +42,15 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Infraestructura en AWS como código (`deploy/terraform/`), en dos regiones: base con réplica, copias inmutables durante 10 años, secretos fuera del estado, cortafuegos, alarmas y paso a la otra región. Probada con AWS simulado; **sin aplicar en ninguna cuenta**.
 - Al restaurar la base, los números fiscales emitidos en los minutos perdidos se apartan y no se repiten (`npm run db:after-recovery`). La empresa los ve en Configuración y decide si los anula.
 
+- Registro de contribuyentes de la DGII dentro del producto (ADR-0034):
+  - al escribir un RNC o una cédula se ve de quién es y en qué estado está, en clientes, proveedores, ventas, compras, alta de la empresa y caja, también sin conexión;
+  - se revisan de una vez los clientes y proveedores que no están activos, y se avisa cuando uno cambia;
+  - los operadores de la plataforma suben el archivo publicado, en Maestros; el que cambia más de lo normal espera a una segunda persona, y se puede volver a uno anterior.
+- Los e-CF de una empresa que la DGII no tiene activa se guardan en vez de enviarse, hasta que se regularice o un administrador lo autorice con un motivo.
+
 ### Cambiado
+- Un RNC o una cédula que la DGII asignó con otro dígito verificador se acepta: antes se rechazaban 45 contribuyentes reales.
+- Las consultas de RNC ya no salen a `api.digital.gob.do`.
 - Un e-CF se valida entero antes de asignarle número. Uno rechazado, o que la DGII nunca recibió, dice «Sin validez fiscal» y tiene salida: corregirlo y emitirlo de nuevo.
 - Las aprobaciones corren en el motor de procesos, que ahora es el único.
 - El inventario ofrece un solo método de costo, el promedio ponderado: los demás se podían elegir y no se calculaban. El IR-2 y el IR-1 avisan a quien declara UEPS.

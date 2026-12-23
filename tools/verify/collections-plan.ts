@@ -38,22 +38,13 @@ import { AutomaticRemindersService } from '../../apps/backend/api/src/app/collec
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
 import { purgeProbeAccounts } from './probe-cleanup';
+import { qaCompanyRnc } from '../../apps/backend/api/src/app/taxpayer-registry/testing/qa-registry';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
   console.log(`${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
   if (!ok) failures.push(label);
 };
-
-/** A Dominican RNC with its DGII check digit (the probe needs a valid, unused one). */
-function dominicanRnc(prefix: string): string {
-  const weights = [7, 9, 8, 6, 5, 4, 3, 2];
-  const base = prefix.padStart(8, '0').slice(0, 8);
-  const sum = base.split('').reduce((acc, d, i) => acc + Number(d) * weights[i], 0);
-  const remainder = sum % 11;
-  const digit = remainder === 0 ? 2 : remainder === 1 ? 1 : 11 - remainder;
-  return `${base}${digit}`;
-}
 
 function cookiesOf(raw: string | string[] | undefined): Record<string, string> {
   const jar: Record<string, string> = {};
@@ -111,7 +102,7 @@ async function main() {
       phoneVerified: false,
       passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
       organizationName: `QA-COBRANZA ${stamp}`,
-      taxId: dominicanRnc(String(13200000 + (stamp % 700000))),
+      taxId: qaCompanyRnc(stamp),
       taxpayerKind: 'company',
       fiscalProfile: {},
       fiscalRegionId: region.id,

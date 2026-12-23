@@ -10,7 +10,7 @@ A traditional NCF has 11 characters: the letter B, two digits for the document t
 
 ## The supplier's RNC
 
-The 606 identifies each purchase by the supplier's RNC or cédula, so a bill with an NCF needs a supplier with a valid RNC (its check digit is verified). The exceptions are the documents your own company issues for minor expenses (B13, E43) and for payments abroad (B17, E47), where the counterparty has no Dominican RNC.
+The 606 identifies each purchase by the supplier's RNC or cédula, so a bill with an NCF needs a supplier with a valid RNC: one listed in the DGII taxpayer registry or, if it is not listed yet, one whose check digit is right. The exceptions are the documents your own company issues for minor expenses (B13, E43) and for payments abroad (B17, E47), where the counterparty has no Dominican RNC.
 
 ## Repeated NCF
 

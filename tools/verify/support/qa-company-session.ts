@@ -26,18 +26,9 @@ import {
   PendingRegistrationStatus,
 } from '../../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
 import { runAsTenantJob } from '../../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { qaCompanyRnc } from '../../../apps/backend/api/src/app/taxpayer-registry/testing/qa-registry';
 import { purgeProbeAccounts } from '../probe-cleanup';
 import { Test } from '@nestjs/testing';
-
-/** A Dominican RNC with its DGII check digit (the probe needs a valid, unused one). */
-function dominicanRnc(prefix: string): string {
-  const weights = [7, 9, 8, 6, 5, 4, 3, 2];
-  const base = prefix.padStart(8, '0').slice(0, 8);
-  const sum = base.split('').reduce((acc, d, i) => acc + Number(d) * weights[i], 0);
-  const remainder = sum % 11;
-  const digit = remainder === 0 ? 2 : remainder === 1 ? 1 : 11 - remainder;
-  return `${base}${digit}`;
-}
 
 /** An Argentine company CUIT (prefix 30) with its AFIP check digit; the seed picks the eight digits. */
 function argentineCompanyCuit(seed: number): string {
@@ -56,7 +47,7 @@ export const QA_OWNER_PASSWORD = 'QaVerificador!2026';
 
 /** What the signup of a QA company in each market needs that differs between them. */
 export const MARKET_FIXTURES: Record<string, (stamp: number) => { taxId: string; city: string; state: string; postalCode: string }> = {
-  DO: (stamp) => ({ taxId: dominicanRnc(String(13400000 + (stamp % 500000))), city: 'Santo Domingo', state: '32', postalCode: '10101' }),
+  DO: (stamp) => ({ taxId: qaCompanyRnc(stamp), city: 'Santo Domingo', state: '32', postalCode: '10101' }),
   AR: (stamp) => ({ taxId: argentineCompanyCuit(stamp), city: 'Buenos Aires', state: 'C', postalCode: 'C1001' }),
 };
 

@@ -95,6 +95,14 @@ describeWithDb('Taxpayer registry', () => {
       expect(await desk.status(second)).toBe('DISCARDED');
     });
 
+    it('holds a file that changes hundreds of thousands, as one of another list would', async () => {
+      await desk.putInForce(base, '2026-12-01');
+      const crowd = Array.from({ length: 215_000 }, (_, n) => ({ taxId: qaCedula(n + 1_000), name: `QA-PERSONA ${n}` }));
+      const id = await desk.send([...base, ...crowd], '2026-12-02');
+      await desk.work();
+      expect(await desk.operations.version('DO', id)).toMatchObject({ status: 'QUARANTINED', added: crowd.length, warnings: [{ code: 'added' }] });
+    }, 60_000);
+
     it('does not let whoever loosened the limits past them with a file of their own', async () => {
       await desk.putInForce(base, '2026-12-01');
       await desk.operations.configure('DO', { maxRemovedBp: 10_000 }, desk.sender);

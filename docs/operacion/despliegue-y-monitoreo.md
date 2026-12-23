@@ -57,6 +57,12 @@ Los «Estándares de Comportamiento Esperado en la Integración» de la DGII (§
 - **Sondeo.** Mientras la autoridad no haya dado veredicto (aceptado o rechazado) sobre un comprobante enviado después de la última vez que no respondió, solo salen los 3 más antiguos por pasada. El estado se guarda en `fiscal_authority_reachability`. Esos 3 salen en cuanto el portal de estado de la DGII dice que el servicio está arriba; sin portal, salen a su hora de reintento. El resto espera el veredicto. Si una de esas consultas pasa 30 minutos sin veredicto, deja de retener el resto.
 - **Vaciado.** Con el primer veredicto, lo pendiente se reprograma para ya y sale del más antiguo al más reciente. Cada pasada envía como máximo `FISCAL_RECOVERY_PER_PASS` comprobantes (200 por defecto, máximo 2000). Si la autoridad vuelve a no responder, la empresa vuelve a sondeo.
 
+### Registro de contribuyentes
+
+Cada diez minutos se miden `taxpayer_registry_age_days`, `taxpayer_registry_taxpayers`, `taxpayer_registry_reviews_waiting` y `taxpayer_registry_loads_stuck`, por país (`country`). Qué significan y qué hacer: [registro-de-contribuyentes.md](registro-de-contribuyentes.md). Aún no tienen regla de alerta.
+
+### Alertas
+
 Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`, y sus pruebas, en `fiscal-alerts.test.yml` (`promtool test rules`).
 
 ## Apagado de una réplica

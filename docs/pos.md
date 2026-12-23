@@ -108,6 +108,16 @@ ones to declare void.
   Use a certificate dedicated to invoicing, keep the hours as short as the shop allows, and withdraw
   a lost device at once.
 
+### Whose tax number it is
+
+With the server, the till says whose number the buyer gave and in what state, from the authority's
+registry ([ADR-0034](arquitectura/adr/0034-registro-de-contribuyentes.md)), and fills in the registered
+name of a company when the cashier typed none. Without it, it answers from two filters it renews with
+its numbers: one of the active taxpayers, one of the real numbers whose check digit is wrong. A filter
+says whether a number is in it and cannot be read back into a list. A number that is neither active nor
+invalid is sold to with a word of caution; only an invalid one is refused. The server checks every sale
+when it receives it, and the till shows what it has to say.
+
 ### When the answer is lost
 
 If the connection drops after the server recorded a sale and before the till knew, the cashier
@@ -129,6 +139,7 @@ server recognises the pair, and the till asks for the one the customer does not 
 | GET | `/pos/sales/:id` | `pos:view` | One sale (reprint) |
 | POST | `/pos/sales/:id/void` | `pos:manage_shifts` | Void on an open shift (`Idempotency-Key` required) |
 | GET/POST | `/pos/offline-numbers` | `pos:operate` | Numbers the till holds / top them up |
+| GET | `/pos/offline-taxpayers?have=` | `pos:operate` | The filters of the registry in use, when it is not the one held |
 | POST | `/pos/offline-numbers/release` | `pos:operate` | Give back the ones it did not use |
 | GET | `/pos/offline-duplicates?terminalId=` | `pos:operate` | Sales recorded twice, to be returned |
 | GET | `/pos/offline-signing/terminal` | `pos:operate` | Where this device stands |

@@ -138,6 +138,7 @@ verdad contra PostgreSQL y recorren un caso completo:
 | `verify:tenancy` | La pertenencia cruzada entre empresas funciona de extremo a extremo. |
 | `verify:auth-contract` | La superficie de autenticación se comporta como se especifica. |
 | `verify:public-api` | Un programa externo, con una clave de API y nada más, crea clientes y emite facturas, y cada respuesta cumple el contrato publicado. |
+| `verify:taxpayer-registry` | El registro de contribuyentes se recibe, lo aprueba otra persona, responde, avisa a la empresa y detiene los envíos de la que no está activa. |
 | `verify:upgrade-path` | Una base existente llega al esquema de hoy. |
 | `verify:cited-paths` | Todo archivo que cita un documento vivo existe. Las auditorías y planes fechados son registro y no se tocan. |
 | `docs:product-status` | El estado del producto dominicano sale del código, y cada capacidad «Hecho» cita su código y su prueba. |
@@ -150,6 +151,9 @@ verdad contra PostgreSQL y recorren un caso completo:
   simulado. Los defectos que esta regla encontró —un trigger de inmutabilidad, una restricción
   diferida, un `DEFAULT` de columna— son invisibles para un mock.
 - Un arreglo lleva la prueba que **falla antes y pasa después**, y el commit cita las dos.
+- Ninguna prueba, ejemplo ni certificado lleva el RNC o la cédula de alguien real. Los números salen de
+  los rangos 199, 499, 599 y 999, que la DGII no ha asignado (`verify:test-identities`; los generadores
+  están en `taxpayer-registry/testing/qa-registry.ts`).
 
 ## 11. Qué hacer cuando algo no encaja
 

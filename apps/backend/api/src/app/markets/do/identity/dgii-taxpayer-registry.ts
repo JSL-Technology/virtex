@@ -4,7 +4,7 @@ import type { MarketTaxpayerRegistry, PublishedTaxpayer, RegisteredTaxpayerKind,
 
 /**
  * «Listado de RNC», the registry the DGII publishes as a ZIP with one CSV: six quoted columns,
- * ISO-8859-1, one line per taxpayer in every state (docs/plataforma/padron-rnc).
+ * ISO-8859-1, one line per taxpayer in every state (ADR-0034).
  *
  * The reader is strict: a header, a state, a regime or a number it does not know refuses the file
  * instead of guessing, because what it says decides what every company of the market is told.

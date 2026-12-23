@@ -37,6 +37,7 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0029](0029-virtex-accounting.md) | VIRTEX Accounting: producto para firmas contables, con acceso delegado multicliente | Aceptada |
 | [ADR-0030](0030-documento-emitido-inmutable-y-redondeo-unico.md) | El documento emitido es una instantánea inmutable, y los importes se redondean con una sola regla | Aceptada |
 | [ADR-0031](0031-un-solo-motor-de-procesos.md) | Un solo motor de procesos: las aprobaciones corren sobre `workflow-engine` | Aceptada |
+| [ADR-0034](0034-registro-de-contribuyentes.md) | El registro de contribuyentes de cada autoridad vive dentro de VIRTEX: se carga por versiones, informa sin bloquear y manda sobre el dígito verificador | Aceptada |
 
 ## Plantilla
 

@@ -670,16 +670,16 @@ const FUNCTIONS: ReadonlyArray<readonly [string, string]> = [
          concerns := concerns || jsonb_build_object('code', 'first_version');
        ELSE
          base := current_version.row_count;
-         IF gone * 10000 > base * rules.max_removed_bp THEN
+         IF gone > base * rules.max_removed_bp / 10000 THEN
            concerns := concerns || jsonb_build_object('code', 'removed', 'count', gone, 'limit', floor(base * rules.max_removed_bp / 10000));
          END IF;
-         IF n.status_changed * 10000 > base * rules.max_status_changed_bp THEN
+         IF n.status_changed > base * rules.max_status_changed_bp / 10000 THEN
            concerns := concerns || jsonb_build_object('code', 'status_changed', 'count', n.status_changed, 'limit', floor(base * rules.max_status_changed_bp / 10000));
          END IF;
-         IF n.name_changed * 10000 > base * rules.max_name_changed_bp THEN
+         IF n.name_changed > base * rules.max_name_changed_bp / 10000 THEN
            concerns := concerns || jsonb_build_object('code', 'name_changed', 'count', n.name_changed, 'limit', floor(base * rules.max_name_changed_bp / 10000));
          END IF;
-         IF n.added * 10000 > base * rules.max_added_bp THEN
+         IF n.added > base * rules.max_added_bp / 10000 THEN
            concerns := concerns || jsonb_build_object('code', 'added', 'count', n.added, 'limit', floor(base * rules.max_added_bp / 10000));
          END IF;
        END IF;

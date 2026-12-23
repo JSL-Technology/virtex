@@ -48,16 +48,7 @@ import { FiscalContingencyScope } from '../../apps/backend/api/src/app/einvoicin
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { makeTestCertificate } from './support/test-certificate';
 import { grantProbeSubscription } from './support/probe-subscription';
-
-/** Dominican RNC check digit: weights 7-9-8-6-5-4-3-2, modulo 11. */
-function dominicanRnc(prefix: string): string {
-  const weights = [7, 9, 8, 6, 5, 4, 3, 2];
-  const base = prefix.padStart(8, '0').slice(0, 8);
-  const sum = base.split('').reduce((acc, d, i) => acc + Number(d) * weights[i], 0);
-  const remainder = sum % 11;
-  const digit = remainder === 0 ? 2 : remainder === 1 ? 1 : 11 - remainder;
-  return `${base}${digit}`;
-}
+import { qaCompanyRnc } from '../../apps/backend/api/src/app/taxpayer-registry/testing/qa-registry';
 
 /** A Colombian NIT with its DIAN check digit (módulo 11 with the DIAN's prime weights). */
 function colombianNit(base: string): string {
@@ -100,7 +91,7 @@ async function main(): Promise<void> {
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
     legalName: `Sonda Facturación ${stamp}`,
-    taxId: dominicanRnc(String(13100000 + (stamp % 800000))),
+    taxId: qaCompanyRnc(stamp),
     country: 'DO',
     fiscalRegionId: region!.id,
     address: 'Av. Winston Churchill 1099',
@@ -198,7 +189,7 @@ async function main(): Promise<void> {
   const customer: { id: string } = await customers.create(
     {
       companyName: 'Cliente Crédito Fiscal', email: `cliente${stamp}@example.com`,
-      phone: '8095550101', taxId: dominicanRnc(String(10100000 + (stamp % 700000))),
+      phone: '8095550101', taxId: qaCompanyRnc(stamp + 1),
       // The document type is chosen, not guessed: without it the country's default (the Cédula)
       // applies, and a nine-digit RNC is not a valid Cédula. The customer form always sends it.
       identityDocumentTypeCode: 'RNC',
