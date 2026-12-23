@@ -12,14 +12,34 @@
 /** The zone read when the given one is unknown. UTC is the honest default: it is never silently wrong by an hour. */
 export const FALLBACK_TIME_ZONE = 'UTC';
 
+/** One per zone the runtime knows: making one costs ten times what using it does, and a sale dates a dozen things. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** The clock of a zone; undefined when the runtime does not recognise it. */
+function formatterOf(timeZone: string): Intl.DateTimeFormat | undefined {
+  const kept = formatters.get(timeZone);
+  if (kept) return kept;
+  try {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    formatters.set(timeZone, formatter);
+    return formatter;
+  } catch {
+    return undefined;
+  }
+}
+
 /** True when the runtime recognises the zone. An unknown zone must not take down a document. */
 export function isValidTimeZone(timeZone: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone }).format(new Date());
-    return true;
-  } catch {
-    return false;
-  }
+  return formatterOf(timeZone) !== undefined;
 }
 
 export interface ZonedDateTime {
@@ -33,16 +53,7 @@ export interface ZonedDateTime {
 
 /** The moment `at` as a clock on the wall of `timeZone` shows it, each part with its leading zero. */
 export function zonedDateTime(timeZone: string, at: Date): ZonedDateTime {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: isValidTimeZone(timeZone) ? timeZone : FALLBACK_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
+  const formatter = formatterOf(timeZone) ?? (formatterOf(FALLBACK_TIME_ZONE) as Intl.DateTimeFormat);
   const found: Record<string, string> = {};
   for (const part of formatter.formatToParts(at)) {
     if (part.type !== 'literal') found[part.type] = part.value;

@@ -94,4 +94,19 @@ describe('fiscal-clock', () => {
     expect(isValidTimeZone('Mars/Olympus_Mons')).toBe(false);
     expect(() => fiscalDate('Mars/Olympus_Mons', lateAugustEvening)).not.toThrow();
   });
+
+  /** R-15: a sale dates a dozen things, and making a formatter costs ten times what using it does. */
+  it('makes one clock per zone, and each keeps its own time', () => {
+    const lateEvening = new Date('2026-12-19T01:00:00Z');
+    const made = jest.spyOn(Intl, 'DateTimeFormat');
+    try {
+      for (let sale = 0; sale < 50; sale++) {
+        expect(fiscalDate('Pacific/Chatham', lateEvening)).toBe('2026-12-19');
+        expect(fiscalDate('America/Noronha', lateEvening)).toBe('2026-12-18');
+      }
+      expect(made).toHaveBeenCalledTimes(2);
+    } finally {
+      made.mockRestore();
+    }
+  });
 });

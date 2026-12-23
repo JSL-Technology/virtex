@@ -48,6 +48,12 @@ module.exports = {
           glob: '*.xsd',
           output: 'dgii-xsd',
         },
+        // The thread that validates against them: Node loads it as it is, so it is not bundled.
+        {
+          input: './src/app/einvoicing/regimes/do',
+          glob: '*.worker.mjs',
+          output: '.',
+        },
         // The in-app help the assistant searches, indexed at start-up (ai/help/help.service.ts).
         {
           input: './src/app/ai/help/articles',

@@ -196,7 +196,7 @@ export class JournalEntriesService {
     if (replayed) return replayed;
 
     const prepared = await this.prepare(manager, createDto, organizationId, context);
-    return this.markPosted(manager, prepared.entry, organizationId, context);
+    return this.markPosted(manager, prepared.entry, organizationId, context, { periodHeld: true });
   }
 
   /**
@@ -706,6 +706,11 @@ export class JournalEntriesService {
     entry: JournalEntry,
     organizationId: string,
     context: PostingContext,
+    /**
+     * `periodHeld`: `prepare` resolved the period on this same transaction a moment ago, and its row is
+     * still locked, so nobody can have closed it since. Never for an entry prepared in another.
+     */
+    { periodHeld = false }: { periodHeld?: boolean } = {},
   ): Promise<JournalEntry> {
     // The period is checked again HERE, not only in `prepare`.
     //
@@ -713,19 +718,21 @@ export class JournalEntriesService {
     // approves it, and those are different moments — days apart in a tenant with a real approval
     // chain. If the period closed in between, `prepare`'s check is stale and the entry would land
     // in a month the taxpayer has already declared. This is the only place every posting passes
-    // through, so it is where the check has to be for it to be unskippable.
-    await resolvePostingPeriod(
-      manager,
-      organizationId,
-      entry.date,
-      context.module ?? ModuleSlug.GL,
-      {
-        allowClosedPeriod:
-          entry.entryType === JournalEntryType.AUDIT_ADJUSTMENT ||
-          context.allowClosedPeriod === true,
-        createIfMissing: entry.entryType !== JournalEntryType.AUDIT_ADJUSTMENT,
-      },
-    );
+    // through, so it is where the check has to be: only who has just made it may say so.
+    if (!periodHeld) {
+      await resolvePostingPeriod(
+        manager,
+        organizationId,
+        entry.date,
+        context.module ?? ModuleSlug.GL,
+        {
+          allowClosedPeriod:
+            entry.entryType === JournalEntryType.AUDIT_ADJUSTMENT ||
+            context.allowClosedPeriod === true,
+          createIfMissing: entry.entryType !== JournalEntryType.AUDIT_ADJUSTMENT,
+        },
+      );
+    }
 
     const journal = await manager.findOneByOrFail(Journal, { id: entry.journalId });
 

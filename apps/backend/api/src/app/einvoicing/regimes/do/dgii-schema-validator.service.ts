@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { validateXML } from 'xmllint-wasm';
-import { DgiiSchemaName, loadDgiiSchema } from './dgii-xsd';
+import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { DgiiSchemaEngine } from './dgii-schema-engine';
+import type { DgiiSchemaName } from './dgii-xsd';
 import { EcfValidationError, EcfValidationIssue } from './ecf-validator.service';
 
 /** One way a document fails the DGII's schema, as libxml2 words it. */
@@ -21,8 +21,8 @@ export interface DgiiSchemaViolation {
  * the schema is what reception checks. So every comprobante is now validated against it on the way
  * out — before a signature is spent on it — and a document the schema refuses is never transmitted.
  *
- * The engine is libxml2 compiled to WebAssembly (`xmllint-wasm`): no native build, the same engine
- * as the `xmllint` the audit used, and ~50 ms per document.
+ * The engine is libxml2 compiled to WebAssembly: no native build, and the same engine as the `xmllint`
+ * the audit used. It runs in a thread that keeps the schemas compiled ({@link DgiiSchemaEngine}).
  *
  * ## The signature slot
  *
@@ -32,18 +32,17 @@ export interface DgiiSchemaViolation {
  * run BEFORE the signature rather than after it.
  */
 @Injectable()
-export class DgiiSchemaValidatorService {
+export class DgiiSchemaValidatorService implements OnModuleDestroy {
+  private readonly engine = new DgiiSchemaEngine();
+
+  onModuleDestroy(): Promise<void> {
+    return this.engine.close();
+  }
+
   /** Every way `xml` fails `schema`; empty when it validates. */
   async validate(xml: string, schema: DgiiSchemaName): Promise<DgiiSchemaViolation[]> {
-    const result = await validateXML({
-      xml: [{ fileName: 'document.xml', contents: xml }],
-      schema: [{ fileName: schema, contents: loadDgiiSchema(schema) }],
-    });
-    if (result.valid) return [];
-    return result.errors.map((error) => {
-      const message = error.message.replace(/^Schemas validity error : /, '').trim();
-      return { element: /Element '([^']+)'/.exec(message)?.[1] ?? null, message };
-    });
+    const messages = await this.engine.validate(xml, schema);
+    return messages.map((message) => ({ element: /Element '([^']+)'/.exec(message)?.[1] ?? null, message }));
   }
 
   /** As {@link validate}, for a document whose `<Signature>` has not been applied yet. */
