@@ -49,6 +49,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - La factura de proveedor calcula el impuesto por línea, con la misma aritmética en el servidor y en los clientes.
 - Un e-CF se valida contra los XSD de la DGII en un hilo que conserva el esquema compilado: medio milisegundo por documento, antes unos 60 (R-15).
 - Quien espera el mismo producto o la misma secuencia fiscal pasa por orden de llegada.
+- Una venta de caja hace unas 100 consultas a la base, antes unas 145: los datos de la empresa, sus diarios y su período se leen una vez por transacción (R-15).
 
 ### Corregido
 - Dos documentos con los mismos productos en distinto orden, o una venta a la vez que una factura, una nota de crédito o una devolución, se bloqueaban entre sí: PostgreSQL cancelaba uno y la venta se perdía con un error 409. Todos toman ahora primero la mercancía, después el número y al final los diarios (R-15).

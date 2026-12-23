@@ -1,8 +1,8 @@
 import { EntityManager } from 'typeorm';
-import { Organization } from '../entities/organization.entity';
 import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { fiscalAuthorityOf, resolveDocumentFiscalAttributes } from '../../markets';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { companyOf } from './company.contract';
 
 /** Who the company is before a tax authority: its market, its identifier and what kind of taxpayer. */
 export interface OrganizationFiscalIdentity {
@@ -32,10 +32,7 @@ export async function organizationFiscalIdentity(
   manager: EntityManager,
   organizationId: string,
 ): Promise<OrganizationFiscalIdentity | null> {
-  const organization = await manager.findOne(Organization, {
-    where: { id: organizationId },
-    select: ['id', 'country', 'taxId', 'taxpayerKind', 'legalName', 'fiscalProfile', 'timezone'],
-  });
+  const organization = await companyOf(manager, organizationId);
   if (!organization) return null;
   return {
     country: organization.country ? organization.country.toUpperCase() : null,
@@ -67,10 +64,7 @@ export async function organizationIssuerParticulars(
   manager: EntityManager,
   organizationId: string,
 ): Promise<OrganizationIssuerParticulars | null> {
-  return manager.findOne(Organization, {
-    where: { id: organizationId },
-    select: ['id', 'taxId', 'legalName', 'commercialName', 'address', 'city', 'state', 'phone', 'email', 'website', 'fiscalProfile', 'timezone'],
-  });
+  return companyOf(manager, organizationId);
 }
 
 /**

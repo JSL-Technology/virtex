@@ -2,6 +2,7 @@ import { EntityManager } from 'typeorm';
 import type { ProductPicturesPort } from './product-pictures.contract';
 import { Product, ProductKind, ProductStatus } from '../entities/product.entity';
 import { marketExcise } from '../../markets';
+import { companyCountryOf } from '../../organizations/contracts/company.contract';
 
 /**
  * What a sales channel needs to know to price one line: the catalogue's own answer, never the
@@ -49,7 +50,7 @@ export async function findSellableProduct(
     price: Number(product.price),
     taxRate: effectiveProductTaxRate(product, await standardSalesTaxRate(manager, organizationId)),
     stocked: product.kind !== ProductKind.SERVICE,
-    bearsExcise: productBearsExcise(product, await organizationCountry(manager, organizationId)),
+    bearsExcise: productBearsExcise(product, await companyCountryOf(manager, organizationId)),
   };
 }
 
@@ -60,11 +61,6 @@ export function productBearsExcise(
 ): boolean {
   if (Number(product.exciseRate ?? 0) > 0 || Boolean(product.exciseTaxId)) return true;
   return marketExcise(countryCode)?.appliesTo(product.fiscalCodes ?? null) ?? false;
-}
-
-async function organizationCountry(manager: EntityManager, organizationId: string): Promise<string | null> {
-  const rows: Array<{ country: string | null }> = await manager.query(`SELECT "country" FROM "organizations" WHERE "id" = $1`, [organizationId]);
-  return rows[0]?.country ?? null;
 }
 
 /**
@@ -169,7 +165,7 @@ export async function listSellableCatalogue(
       .take(SELLABLE_CATALOGUE_LIMIT)
       .getMany(),
     standardSalesTaxRate(manager, organizationId),
-    organizationCountry(manager, organizationId),
+    companyCountryOf(manager, organizationId),
   ]);
   // A product that bears an excise is not offered to a till, which cannot charge it (N-03).
   const sellable = products.filter((product) => !productBearsExcise(product, country));

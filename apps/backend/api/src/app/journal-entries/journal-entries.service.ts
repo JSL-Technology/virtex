@@ -36,7 +36,6 @@ import { resolvePostingPeriod } from '../accounting/period-status';
 import { toIsoDate } from '../common/dates';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { AccountPeriodLock } from '../accounting/entities/account-period-lock.entity';
-import { Journal } from './entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { WorkflowsService } from '../workflows/workflows.service';
 import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
@@ -44,7 +43,9 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Readable } from 'stream';
 import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
 import { normaliseDimensionTags } from '../dimensions/dimension-tags';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { companySettingsOf } from '../organizations/contracts/company.contract';
+import { updateInPlace } from '../shared/database/update-in-place';
+import { defaultLedgerOf, journalsOf, mappingRulesOf } from './books-of-company';
 import { JournalEntryLineValuation } from './entities/journal-entry-line-valuation.entity';
 import { LedgerMappingRule } from '../accounting/entities/ledger-mapping-rule.entity';
 import { SaasService } from '../saas/saas.service';
@@ -275,10 +276,7 @@ export class JournalEntriesService {
       );
     }
 
-    const defaultLedger = await manager.findOneBy(Ledger, {
-      organizationId,
-      isDefault: true,
-    });
+    const defaultLedger = await defaultLedgerOf(manager, organizationId);
     if (!defaultLedger) {
       throw new BadRequestError(
         'journal_entries.no_default_ledger_has_configured_organization',
@@ -296,7 +294,7 @@ export class JournalEntriesService {
         throw new BadRequestError('journal_entries.specified_ledger_does_not_exist_organization');
       }
       const baseForLedger =
-        (await manager.findOneBy(OrganizationSettings, { organizationId }))?.baseCurrency ??
+        (await companySettingsOf(manager, organizationId))?.baseCurrency ??
         defaultLedger.currency;
       if (requested.currency && baseForLedger && requested.currency !== baseForLedger) {
         throw new BadRequestError('journal_entries.secondary_ledger_currency_differs', {
@@ -308,7 +306,7 @@ export class JournalEntriesService {
       postingLedger = requested;
     }
 
-    const journal = await manager.findOneBy(Journal, { id: journalId, organizationId });
+    const journal = (await journalsOf(manager, organizationId)).find(({ id }) => id === journalId);
     if (!journal) {
       throw new BadRequestError('journal_entries.specified_journal_does_not_exist_organization');
     }
@@ -471,7 +469,7 @@ export class JournalEntriesService {
     // or loss at will — and in every jurisdiction that publishes an obligatory rate (DGII, DOF,
     // TRM, BNA) that is also a filing defect. A caller-supplied rate is now only accepted inside a
     // tolerance band around the resolved one, and what it was resolved from is recorded.
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
+    const settings = await companySettingsOf(manager, organizationId);
     if (!settings) throw new BadRequestError('shared.organization_settings_not_found');
     const baseCurrency = settings.baseCurrency;
     const isForeignCurrency = Boolean(currencyCode && currencyCode !== baseCurrency);
@@ -709,8 +707,12 @@ export class JournalEntriesService {
     /**
      * `periodHeld`: `prepare` resolved the period on this same transaction a moment ago, and its row is
      * still locked, so nobody can have closed it since. Never for an entry prepared in another.
+     * The rest is the entry this one undoes or replaces.
      */
-    { periodHeld = false }: { periodHeld?: boolean } = {},
+    {
+      periodHeld = false,
+      ...from
+    }: { periodHeld?: boolean } & Partial<Pick<JournalEntry, 'reversesEntryId' | 'modifiedFromEntryId' | 'modificationReason'>> = {},
   ): Promise<JournalEntry> {
     // The period is checked again HERE, not only in `prepare`.
     //
@@ -734,18 +736,23 @@ export class JournalEntriesService {
       );
     }
 
-    const journal = await manager.findOneByOrFail(Journal, { id: entry.journalId });
+    const journal = (await journalsOf(manager, organizationId)).find(({ id }) => id === entry.journalId);
+    if (!journal) throw new BadRequestError('journal_entries.specified_journal_does_not_exist_organization');
 
-    entry.entryNumber = await this.numbering.allocate(
+    const entryNumber = await this.numbering.allocate(
       manager,
       organizationId,
       journal,
       entry.date instanceof Date ? entry.date : new Date(`${entry.date}T00:00:00Z`),
     );
-    entry.status = JournalEntryStatus.POSTED;
-    entry.postedByUserId = context.actorUserId ?? null;
-    entry.postedAt = new Date();
-    const posted = await manager.save(entry);
+    // Its header, and nothing of its lines: they are as they were written.
+    const posted = await updateInPlace(manager, JournalEntry, entry, {
+      entryNumber,
+      status: JournalEntryStatus.POSTED,
+      postedByUserId: context.actorUserId ?? null,
+      postedAt: new Date(),
+      ...from,
+    });
 
     await this.recordAudit(
       manager,
@@ -920,7 +927,7 @@ export class JournalEntriesService {
     manager: EntityManager,
     organizationId: string,
   ): Promise<Map<string, LedgerMappingRule[]>> {
-    const rules = await manager.find(LedgerMappingRule, { where: { organizationId } });
+    const rules = await mappingRulesOf(manager, organizationId);
     const bySource = new Map<string, LedgerMappingRule[]>();
     for (const rule of rules) {
       const key = `${rule.sourceLedgerId}-${rule.sourceAccountId}`;
@@ -1331,13 +1338,7 @@ export class JournalEntriesService {
       // A reversal carries the original's tags as they were.
       { ...context, systemReason: context.systemReason ?? 'reversal', tagsFromLedger: true },
     );
-    prepared.entry.reversesEntryId = original.id;
-    const reversal = await this.markPosted(
-      manager,
-      prepared.entry,
-      organizationId,
-      context,
-    );
+    const reversal = await this.markPosted(manager, prepared.entry, organizationId, context, { reversesEntryId: original.id });
 
     // Targeted UPDATE rather than `save` on a stale in-memory copy. Saving the entity that was
     // loaded before the reversal ran writes back every column it holds, which is how `isReversed`
@@ -1474,14 +1475,10 @@ export class JournalEntriesService {
       );
 
       const prepared = await this.prepare(manager, updateDto, organizationId, context);
-      prepared.entry.modifiedFromEntryId = original.id;
-      prepared.entry.modificationReason = updateDto.modificationReason;
-      const replacement = await this.markPosted(
-        manager,
-        prepared.entry,
-        organizationId,
-        context,
-      );
+      const replacement = await this.markPosted(manager, prepared.entry, organizationId, context, {
+        modifiedFromEntryId: original.id,
+        modificationReason: updateDto.modificationReason,
+      });
 
       await manager.update(
         JournalEntry,

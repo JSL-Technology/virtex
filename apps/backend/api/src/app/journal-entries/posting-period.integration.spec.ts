@@ -82,6 +82,25 @@ describeWithDb('the period of an entry, against the real schema', () => {
     });
   });
 
+  it('waits for a close under way, and then finds the period closed (GL-04)', async () => {
+    const closing = ds.createQueryRunner();
+    await closing.startTransaction();
+    try {
+      await closing.query(`UPDATE accounting_periods SET status = 'CLOSED' WHERE organization_id = $1`, [organizationId]);
+      const posting = ds.transaction((manager) => entries.createWithManager(manager, entry, organizationId, { actorUserId: ACTOR })).then(
+        () => 'posted',
+        (error: { messageKey?: string }) => error.messageKey,
+      );
+      expect(await Promise.race([posting, new Promise((resolve) => setTimeout(() => resolve('waiting'), 500))])).toBe('waiting');
+      await closing.commitTransaction();
+      expect(await posting).toBe('accounting.transaction_date_falls_accounting_period_name');
+    } finally {
+      if (closing.isTransactionActive) await closing.rollbackTransaction();
+      await closing.release();
+      await setPeriod('OPEN');
+    }
+  });
+
   it('refuses the entry approved after its period closed', async () => {
     const pending = await ds.transaction(async (manager) => {
       const composed = await entries.createWithManager(manager, entry, organizationId, { actorUserId: ACTOR });

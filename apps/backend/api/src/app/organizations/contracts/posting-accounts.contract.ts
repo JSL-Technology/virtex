@@ -1,5 +1,5 @@
 import { EntityManager } from 'typeorm';
-import { OrganizationSettings } from '../entities/organization-settings.entity';
+import { companySettingsOf } from './company.contract';
 
 /** The company's default posting accounts, as a module that posts a subledger needs them. */
 export interface OrganizationPostingAccounts {
@@ -21,7 +21,7 @@ export async function organizationPostingAccounts(
   manager: EntityManager,
   organizationId: string,
 ): Promise<OrganizationPostingAccounts | null> {
-  const settings = await manager.findOne(OrganizationSettings, { where: { organizationId } });
+  const settings = await companySettingsOf(manager, organizationId);
   if (!settings) return null;
   return {
     baseCurrency: settings.baseCurrency ?? null,

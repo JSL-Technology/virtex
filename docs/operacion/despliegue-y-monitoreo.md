@@ -86,6 +86,24 @@ Cada petición de una empresa ocupa una conexión mientras se atiende, así que 
 
 La suma de `DB_POOL_SIZE` de todas las réplicas debe quedar por debajo de `max_connections` del servidor, con margen para las migraciones y el mantenimiento. Un `database_busy` sostenido pide más réplicas o un grupo mayor; uno aislado es una ráfaga.
 
+## Capacidad
+
+Cuántas ventas de caja admite el servicio y qué lo limita. Medido el 23-12-2026 con `npm run measure:pos-capacity`: 6 cajas por réplica, una venta tras otra durante 10 segundos, cada una numerada, contabilizada, descontada del inventario, sellada y firmada.
+
+| Entre la API y PostgreSQL | Empresas distintas: 1 réplica | Empresas distintas: 3 réplicas | Una sola empresa: 1 o 3 réplicas |
+|---|---|---|---|
+| Misma máquina (3 medidas) | 9 a 10 ventas/s | 18 a 24 ventas/s | 7 a 12 ventas/s |
+| ≈ 0,9 ms por consulta (2 medidas) | 6 a 7 ventas/s | 17 a 19 ventas/s | 6 a 8 ventas/s |
+| ≈ 1,5 ms por consulta (1 medida) | 5 ventas/s | 15 ventas/s | 5 ventas/s |
+
+La máquina tenía 4 procesadores compartidos entre las réplicas, PostgreSQL y Redis, y la distancia de red era emulada. **No son cifras de producción.** Lo que sí se traslada a otro entorno:
+
+- **Coste de una venta:** unos 100 ms de procesador en la API, unos 50 ms en PostgreSQL y unas 100 consultas, una detrás de otra. El servicio crece con las réplicas mientras haya procesador y conexiones (`DB_POOL_SIZE`).
+- **Límite de una empresa:** sus ventas pasan de una en una por su secuencia fiscal, que no puede tener huecos ni repetirse. Más réplicas no lo mueven; lo mueve la distancia a la base. Como referencia, 100 cajas que cobran una vez por minuto son 1,7 ventas por segundo.
+- **La API y PostgreSQL van en la misma zona.** Cada milisegundo entre ellos añade unos 100 ms a una venta.
+
+CI ejecuta `npm run verify:load` en cada cambio: falla si una venta pasa de 250 ms de procesador o de 115 consultas, si se pierde un documento o si PostgreSQL detecta un interbloqueo. En el entorno definitivo, repite la medida con `CAPACITY_INSTANCES`, `CAPACITY_TILLS` y `CAPACITY_SECONDS` antes de fijar el número de réplicas. La herramienta crea empresas de prueba: apúntala a una base desechable, no a la de producción.
+
 ## La infraestructura
 
 `deploy/terraform/` la describe en AWS, en dos regiones: PostgreSQL con recuperación puntual, réplica y copias inmutables durante 10 años (`conservacion-fiscal.md`), claves en KMS, secretos, TLS, cortafuegos y límites de tasa en el borde, réplicas y alarmas. Su `README.md` dice cómo aplicarla, desplegar una versión, cambiar un secreto y pasar a la otra región. **No se ha aplicado todavía en ninguna cuenta.**

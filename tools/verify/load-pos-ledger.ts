@@ -56,7 +56,7 @@ const OUT_DIR = process.env.OUT_DIR;
  * processor's has room for a slower machine; the queries' has little, since they are the same everywhere.
  */
 const MAX_CPU_MS_PER_SALE = Number(process.env.LOAD_MAX_CPU_MS ?? 250);
-const MAX_QUERIES_PER_SALE = Number(process.env.LOAD_MAX_QUERIES ?? 160);
+const MAX_QUERIES_PER_SALE = Number(process.env.LOAD_MAX_QUERIES ?? 115);
 
 /** Every statement this process sends to the database. */
 let queries = 0;

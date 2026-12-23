@@ -53,6 +53,7 @@ import {
 } from '../fiscal-regime.types';
 import { dgiiVerdict } from './dgii-estado';
 import { organizationBaseCurrency } from '../../../organizations/contracts/base-currency.contract';
+import { companyOf } from '../../../organizations/contracts/company.contract';
 
 /**
  * Dominican Republic — DGII e-CF.
@@ -765,8 +766,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     return (invoice.fiscalNumber ?? '').substring(1, 3);
   }
 
-  private async organizationOf(context: FiscalRegimeContext): Promise<Organization> {
-    const organization = await context.manager.findOne(Organization, { where: { id: context.organizationId } });
+  private async organizationOf(context: FiscalRegimeContext): Promise<Readonly<Organization>> {
+    const organization = await companyOf(context.manager, context.organizationId);
     if (!organization) throw new BadRequestError('einvoicing.do.organization_not_found');
     if (!organization.taxId) {
       throw new BadRequestError('einvoicing.certificate.organization_has_no_tax_id', { label: 'RNC' });

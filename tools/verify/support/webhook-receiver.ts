@@ -6,7 +6,7 @@
  * product's to it through the same client, with a name server that answers with this machine: the
  * bytes really travel, and only the address check is left out, which has tests of its own.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer, Server } from 'node:http';
 import { AddressInfo, LookupFunction } from 'node:net';
 import { OutboundAnswer, requestPublicAddress } from '../../../apps/backend/api/src/app/common/net/public-request';
@@ -24,6 +24,8 @@ const here: LookupFunction = (_host, options, callback) =>
   (options as { all?: boolean }).all ? (callback as (e: null, list: object[]) => void)(null, [{ address: '127.0.0.1', family: 4 }]) : callback(null, '127.0.0.1', 4);
 
 export class WebhookReceiver {
+  /** Its own address: whatever other companies of the same database still have to send is not for it. */
+  readonly path = `/avisos/${randomUUID()}`;
   readonly received: ReceivedMessage[] = [];
   /** Requests whose signature, moment or identifier did not hold. */
   readonly refused: string[] = [];
@@ -37,6 +39,10 @@ export class WebhookReceiver {
       const chunks: Buffer[] = [];
       request.on('data', (chunk) => chunks.push(chunk));
       request.on('end', () => {
+        if (new URL(request.url ?? '/', 'http://receptor.test').pathname !== this.path) {
+          response.writeHead(404).end();
+          return;
+        }
         const body = Buffer.concat(chunks);
         const problem = this.problemWith(request.headers as Record<string, string>, body);
         if (problem) {
