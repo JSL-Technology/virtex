@@ -13,7 +13,7 @@
  *    quien sí puede, o se la enseña a quien no;
  * 3. una acción declarada como dato (`permission` en un menú o en un `*.actions.ts`) no pide lo que
  *    exige la API (`dato-con-otro-permiso`);
- * 4. un atributo de permiso (`appRequires`, `vxEditOnly`…) está en una plantilla cuyo componente no
+ * 4. un atributo de permiso (`appRequires`, `appEditOnly`…) está en una plantilla cuyo componente no
  *    importa su directiva (`atributo-sin-efecto`): Angular lo deja pasar en silencio y no protege nada;
  * 5. el cliente llama a una ruta que la API no tiene (`ruta-inexistente`).
  *
@@ -30,9 +30,9 @@
  * ## Cómo se arregla un fallo
  *
  * - Si la pantalla entera se abre para mirar y se cambia con otro permiso: `editPermission` en su ruta del
- *   manifiesto, y `vxEditOnly` o `fieldset[vxEditLock]` en lo que la cambia.
+ *   manifiesto, y `appEditOnly` o `fieldset[appEditLock]` en lo que la cambia.
  * - Si es una acción suelta con su propio permiso: `*appHasPermission`, o `permission` en su `MenuItem`.
- * - Si es un enlace a otra pantalla: `appCanOpen`, `vxRecordLink` o `appRequires`.
+ * - Si es un enlace a otra pantalla: `appCanOpen`, `appRecordLink` o `appRequires`.
  *
  * `npm run verify:screen-permissions -- --report` lo lista todo con archivo y línea, sin fallar.
  */

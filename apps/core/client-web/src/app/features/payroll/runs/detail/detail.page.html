@@ -19,7 +19,7 @@
     <div class="run-page">
       @if (paying()) {
         <!-- De qué cuenta sale el dinero: el servidor lo exige y la pantalla no lo preguntaba (C-09). -->
-        <section vxReveal class="pay-panel" role="region" [attr.aria-label]="'payroll.runs.pay_title' | translate">
+        <section appReveal class="pay-panel" role="region" [attr.aria-label]="'payroll.runs.pay_title' | translate">
           <h2 class="pay-panel__title">{{ 'payroll.runs.pay_title' | translate }}</h2>
           <label class="pay-panel__field">
             <span>{{ 'payroll.runs.pay_from' | translate }}</span>

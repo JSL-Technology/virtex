@@ -50,7 +50,7 @@
     <span class="lots__legend">{{ (serial() ? 'inventory.lots.editor.serials_title' : 'inventory.lots.editor.lots_title') | translate }}:</span>
     @for (row of rows(); track $index; let last = $last) {
       @if (row.lotId) {
-        <a [vxRecordLink]="['/inventory/lots', row.lotId]">{{ row.code }}</a>
+        <a [appRecordLink]="['/inventory/lots', row.lotId]">{{ row.code }}</a>
       } @else {
         {{ row.code }}
       }

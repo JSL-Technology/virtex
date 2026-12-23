@@ -7,7 +7,7 @@
   [empty]="isEmpty()"
   (reload)="reload()"
 >
-  <button vxEditOnly
+  <button appEditOnly
     listActions
     type="button"
     class="primary-button"
@@ -34,7 +34,7 @@
           <th>{{ 'inventory.categories.name' | translate }}</th>
           <th>{{ 'inventory.categories.code' | translate }}</th>
           <th>{{ 'inventory.categories.status' | translate }}</th>
-          <th vxEditOnly class="text-right">{{ 'common.actions' | translate }}</th>
+          <th appEditOnly class="text-right">{{ 'common.actions' | translate }}</th>
         </tr>
       </thead>
       <tbody>
@@ -100,7 +100,7 @@
                   }}
                 </vx-badge>
               </td>
-              <td vxEditOnly class="text-right row-actions">
+              <td appEditOnly class="text-right row-actions">
                 <button
                   type="button"
                   class="icon-button"

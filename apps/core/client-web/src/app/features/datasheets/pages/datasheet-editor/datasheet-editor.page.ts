@@ -39,14 +39,14 @@ import { injectScreenAccess } from '../../../../core/modules/screen-access';
           </div>
           <div class="separator"></div>
           <div class="actions">
-            <button vxEditOnly type="button" (click)="saveBook()" class="btn-icon" [title]="'datasheets.save' | translate" [attr.aria-label]="'datasheets.save' | translate">
+            <button appEditOnly type="button" (click)="saveBook()" class="btn-icon" [title]="'datasheets.save' | translate" [attr.aria-label]="'datasheets.save' | translate">
               <lucide-icon [name]="SaveIcon" [size]="18"></lucide-icon>
             </button>
             <button type="button" (click)="refreshGrid()" class="btn-icon" [title]="'datasheets.refresh_data' | translate" [attr.aria-label]="'datasheets.refresh_data' | translate">
               <lucide-icon [name]="RefreshIcon" [size]="18"></lucide-icon>
             </button>
             <div class="separator"></div>
-            <div vxEditOnly class="mode-toggle">
+            <div appEditOnly class="mode-toggle">
                <span class="mode-label">{{ (isSnapshot ? 'datasheets.mode_snapshot' : 'datasheets.mode_live') | translate }}</span>
                <button (click)="toggleMode()" class="toggle-switch" [class.active]="!isSnapshot">
                   <div class="toggle-dot"></div>
@@ -58,7 +58,7 @@ import { injectScreenAccess } from '../../../../core/modules/screen-access';
         <!-- History, Share and Insert chart were buttons with nothing behind them (QA R3-A06); they
              return when they do something. «Import from the ERP» opens the wizard. -->
         <div class="toolbar-right">
-          <button vxEditOnly type="button" class="btn-secondary" (click)="sidebarTab.set('import')">
+          <button appEditOnly type="button" class="btn-secondary" (click)="sidebarTab.set('import')">
             <lucide-icon [name]="DatabaseIcon" [size]="16"></lucide-icon>
             {{ 'datasheets.import_erp' | translate }}
           </button>
@@ -105,7 +105,7 @@ import { injectScreenAccess } from '../../../../core/modules/screen-access';
 
         <!-- Sidebar -->
         <!-- The panel formats cells and imports into them: a reader has nothing to do in it. -->
-        <div vxEditOnly class="sidebar-container">
+        <div appEditOnly class="sidebar-container">
            <app-datasheet-sidebar [activeTab]="sidebarTab()" (importRequested)="onImportRequested($event)" (cellTypeChange)="grid.setCellType($event)"></app-datasheet-sidebar>
         </div>
       </div>

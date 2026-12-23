@@ -103,7 +103,7 @@
                     @if (line.lots?.length) {
                       <div class="muted">
                         @for (lot of line.lots; track lot.lotId; let last = $last) {
-                          <a [vxRecordLink]="['/inventory/lots', lot.lotId]">{{ lot.code }}</a>
+                          <a [appRecordLink]="['/inventory/lots', lot.lotId]">{{ lot.code }}</a>
                           ({{ lot.quantity | vxNumber: '1.0-6' }}@if (lot.expiryDate) { · {{ lot.expiryDate | vxDate: 'date' }} })@if (!last) {, }
                         }
                       </div>

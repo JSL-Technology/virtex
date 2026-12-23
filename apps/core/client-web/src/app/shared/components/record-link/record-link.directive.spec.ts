@@ -8,10 +8,25 @@ import { RecordLinkDirective } from './record-link.directive';
 @Component({
   standalone: true,
   imports: [RecordLinkDirective],
-  template: `<a [vxRecordLink]="link()">Caribe SRL</a>`,
+  template: `<a [appRecordLink]="link()">Caribe SRL</a>`,
 })
 class Host {
   readonly link = signal<string | unknown[] | null>(['/contacts/customers', 'c-1', 'edit']);
+}
+
+@Component({
+  standalone: true,
+  imports: [RecordLinkDirective],
+  template: `
+    <table><tbody>
+      <tr tabindex="0" (click)="opened.push('row')" (keydown.enter)="opened.push('row')">
+        <td><a [appRecordLink]="['/contacts/customers', 'c-1', 'edit']">Caribe SRL</a></td>
+      </tr>
+    </tbody></table>
+  `,
+})
+class RowHost {
+  readonly opened: string[] = [];
 }
 
 /** The name is information, for everybody; the link is an offer, for whoever can open it (V-06). */
@@ -57,5 +72,32 @@ describe('RecordLinkDirective', () => {
     fixture.componentInstance.link.set('/nowhere/at-all');
     fixture.detectChanges();
     expect(anchor().getAttribute('href')).toBe('/nowhere/at-all');
+  });
+
+  describe('inside a row that opens on its own click', () => {
+    const press = (held: string[]) => {
+      TestBed.configureTestingModule({
+        imports: [RowHost],
+        providers: [
+          provideRouter([]),
+          { provide: AuthService, useValue: { ...authServiceMock({ user: { id: 'u1' }, permissions: held }), hasModule: () => true, hasFeature: () => true } },
+        ],
+      });
+      const fixture = TestBed.createComponent(RowHost);
+      fixture.detectChanges();
+      const anchor = fixture.nativeElement.querySelector('a') as HTMLAnchorElement;
+      anchor.addEventListener('click', (event) => event.preventDefault());
+      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      anchor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      return fixture.componentInstance.opened;
+    };
+
+    it('the link wins, with the mouse and with Enter', () => {
+      expect(press(['customers:view'])).toEqual([]);
+    });
+
+    it('the text of whoever has no link is part of the row', () => {
+      expect(press(['inventory:view'])).toEqual(['row', 'row']);
+    });
   });
 });

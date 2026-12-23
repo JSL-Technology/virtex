@@ -4,13 +4,13 @@ import { DestroyRef, Directive, ElementRef, afterNextRender, inject } from '@ang
  * A panel that an action opened somewhere else on the page: brought into view, with the keyboard in
  * its first field.
  *
- *     @if (crediting()) { <section vxReveal> … </section> }
+ *     @if (crediting()) { <section appReveal> … </section> }
  *
  * The actions of a document are in its header and the panels they open are part of its body. Without
  * this, pressing «Nota de crédito» at the top of a long invoice changed something below the fold, and
  * read as a button that does nothing.
  */
-@Directive({ selector: '[vxReveal]', standalone: true })
+@Directive({ selector: '[appReveal]', standalone: true })
 export class RevealDirective {
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

@@ -24,7 +24,7 @@
         <app-ai-provenance-badge entityType="purchase_order" [entityId]="current()!.id" />
         @if (current()!.requisitionId) {
           <a class="doc-status__link"
-             [vxRecordLink]="['/purchasing/requisitions', current()!.requisitionId, 'edit']">
+             [appRecordLink]="['/purchasing/requisitions', current()!.requisitionId, 'edit']">
             {{ 'purchasing.orders.form.from_requisition' | translate }}
           </a>
         }
@@ -213,7 +213,7 @@
                     <tr [class.voided]="receipt.status === 'VOID'">
                       <td>
                         @if (first) {
-                          <a [vxRecordLink]="['/purchasing/receipts', receipt.id]">{{ receipt.number }}</a>
+                          <a [appRecordLink]="['/purchasing/receipts', receipt.id]">{{ receipt.number }}</a>
                           @if (receipt.status === 'VOID') {
                             <span class="muted"> · {{ 'purchasing.receipts.status.void' | translate }}</span>
                           }

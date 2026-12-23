@@ -3,7 +3,7 @@
   [count]="concepts().length"
   [empty]="isEmpty()"
 >
-  <button listActions type="button" class="primary-button" [disabled]="busy()" vxEditOnly (click)="startCreate()">
+  <button listActions type="button" class="primary-button" [disabled]="busy()" appEditOnly (click)="startCreate()">
     <lucide-icon [img]="AddIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'payroll.concepts.new' | translate }}</span>
   </button>
@@ -112,11 +112,11 @@
                 -->
                 <span class="tag">{{ 'payroll.concepts.system' | translate }}</span>
               } @else {
-                <button vxEditOnly type="button" class="icon-button" (click)="startEdit(concept)"
+                <button appEditOnly type="button" class="icon-button" (click)="startEdit(concept)"
                   [attr.aria-label]="'common.edit' | translate">
                   <lucide-icon [img]="EditIcon" size="15"></lucide-icon>
                 </button>
-                <button vxEditOnly type="button" class="icon-button" [disabled]="busy()" (click)="remove(concept)"
+                <button appEditOnly type="button" class="icon-button" [disabled]="busy()" (click)="remove(concept)"
                   [attr.aria-label]="'common.delete' | translate">
                   <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
                 </button>

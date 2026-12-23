@@ -26,7 +26,7 @@
           <span class="doc-status__reason">{{ 'sales.quotes.reason' | translate: { reason: quote.rejectionReason } }}</span>
         }
         @if (invoiceLink(); as link) {
-          <a class="doc-status__link" [vxRecordLink]="link">{{ 'sales.quotes.view_invoice' | translate }}</a>
+          <a class="doc-status__link" [appRecordLink]="link">{{ 'sales.quotes.view_invoice' | translate }}</a>
         }
       </div>
     }

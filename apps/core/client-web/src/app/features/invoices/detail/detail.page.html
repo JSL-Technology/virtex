@@ -212,7 +212,7 @@
   </div>
 
   @if (crediting()) {
-    <div vxReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.credit_note_title' | translate">
+    <div appReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.credit_note_title' | translate">
       <div class="card-body">
         <h3>{{ 'invoices.detail.credit_note_title' | translate }}</h3>
         <p class="hint">{{ 'invoices.detail.credit_note_message' | translate }}</p>
@@ -263,7 +263,7 @@
 
   @if (debiting()) {
     <!-- Una nota de débito: cada cargo declara su tratamiento fiscal; el servidor no lo supone (FAC-INV-05). -->
-    <div vxReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.debit_note_title' | translate">
+    <div appReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.debit_note_title' | translate">
       <div class="card-body">
         <h3>{{ 'invoices.detail.debit_note_title' | translate }}</h3>
         <p class="hint">{{ 'invoices.detail.debit_note_message' | translate }}</p>
@@ -335,7 +335,7 @@
 
   @if (cancelling(); as options) {
     <!-- Anular como lo permite el mercado de la factura: anulación comercial, o anulación declarada con el motivo de la autoridad. -->
-    <div vxReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.cancel_title' | translate">
+    <div appReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.cancel_title' | translate">
       <div class="card-body">
         <h3>{{ 'invoices.detail.cancel_title' | translate }}</h3>
         <p class="hint">
@@ -453,7 +453,7 @@
           }
 
           @if (reissuing()) {
-            <div vxReveal class="credit-panel" role="region" [attr.aria-label]="'invoices.detail.rejection.reissue_title' | translate">
+            <div appReveal class="credit-panel" role="region" [attr.aria-label]="'invoices.detail.rejection.reissue_title' | translate">
               <h4>{{ 'invoices.detail.rejection.reissue_title' | translate }}</h4>
               <p class="hint">{{ 'invoices.detail.rejection.reissue_hint' | translate }}</p>
               <label class="field">

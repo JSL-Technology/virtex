@@ -65,7 +65,7 @@
           <div>
             <dt>{{ 'inventory.common.product' | translate }}</dt>
             <dd>
-              <a [vxRecordLink]="['/inventory/products', t.lot.productId, 'edit']">{{ t.lot.productName }}</a>
+              <a [appRecordLink]="['/inventory/products', t.lot.productId, 'edit']">{{ t.lot.productName }}</a>
               @if (t.lot.sku) {
                 <span class="muted"> · {{ t.lot.sku }}</span>
               }
@@ -159,7 +159,7 @@
                 <tr>
                   <td>
                     @if (party.partyId) {
-                      <a [vxRecordLink]="['/contacts/customers', party.partyId, 'edit']">{{ party.partyName }}</a>
+                      <a [appRecordLink]="['/contacts/customers', party.partyId, 'edit']">{{ party.partyName }}</a>
                     } @else {
                       {{ party.partyName }}
                     }

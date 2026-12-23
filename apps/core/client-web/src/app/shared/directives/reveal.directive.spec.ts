@@ -8,7 +8,7 @@ import { RevealDirective } from './reveal.directive';
   template: `
     <button type="button">Nota de crédito</button>
     @if (open()) {
-      <section vxReveal><label>Motivo <input id="reason" /></label></section>
+      <section appReveal><label>Motivo <input id="reason" /></label></section>
     }
   `,
 })
@@ -17,7 +17,7 @@ class Host {
 }
 
 /** An action in the header opens a panel below the fold: without this it read as a dead button. */
-describe('vxReveal', () => {
+describe('appReveal', () => {
   it('brings the panel into view and puts the keyboard in its first field', async () => {
     const scrolled = jest.fn();
     const original = Element.prototype.scrollIntoView;

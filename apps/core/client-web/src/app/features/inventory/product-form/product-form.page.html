@@ -44,7 +44,7 @@
               <label for="barcode">{{ 'ai.product.barcode' | translate }} @if (confidenceOf('barcode'); as c) {<span class="ai-badge" [title]="'ai.photo.suggested_hint' | translate">{{ 'ai.photo.suggested_badge' | translate: { confidence: (c | vxPercent) } }}</span>}</label>
               <div class="barcode-input">
                 <input id="barcode" formControlName="barcode" maxlength="64" inputmode="numeric" autocomplete="off" />
-                <button vxEditOnly type="button" class="btn-secondary barcode-input__scan" (click)="scanning.set(true)"
+                <button appEditOnly type="button" class="btn-secondary barcode-input__scan" (click)="scanning.set(true)"
                         [attr.aria-label]="'ai.scan.open' | translate" [title]="'ai.scan.open' | translate">
                   <lucide-icon [img]="ScanIcon" size="16" aria-hidden="true"></lucide-icon>
                   <span>{{ 'ai.scan.button' | translate }}</span>
@@ -137,7 +137,7 @@
                 <li class="attribute-chip">
                   <span class="attribute-chip__key">{{ attribute.key }}</span>
                   <span>{{ attribute.value }}</span>
-                  <button vxEditOnly type="button" class="icon-button" (click)="removeAttribute(attribute.key)"
+                  <button appEditOnly type="button" class="icon-button" (click)="removeAttribute(attribute.key)"
                           [attr.aria-label]="'ai.product.remove_attribute' | translate: { name: attribute.key }">
                     <lucide-icon [img]="RemoveIcon" size="14" aria-hidden="true"></lucide-icon>
                   </button>
@@ -145,7 +145,7 @@
               }
             </ul>
           }
-          <div vxEditOnly class="form-row attribute-add">
+          <div appEditOnly class="form-row attribute-add">
             <div class="form-field">
               <label for="attrKey">{{ 'ai.product.attribute_name' | translate }}</label>
               <input id="attrKey" #attrKey maxlength="40" />
@@ -267,7 +267,7 @@
           </div>
           @if (productForm.get('kind')?.value !== 'SERVICE') {
             <!-- Comprar por caja y vender por unidad, o consumir en gramos lo que se compra en kilos (INV-14). -->
-            <fieldset vxEditLock class="unit-conversions">
+            <fieldset appEditLock class="unit-conversions">
               <legend>{{ 'inventory.product_form.units_and_packagings' | translate }}</legend>
               <p class="field-hint">{{ 'inventory.product_form.units_and_packagings_help' | translate: { unit: stockUnit() } }}</p>
               <div class="form-row">
@@ -322,7 +322,7 @@
                         </span>
                       </td>
                       <td>
-                        <button vxEditOnly type="button" class="icon-button delete" (click)="removePackaging(i)"
+                        <button appEditOnly type="button" class="icon-button delete" (click)="removePackaging(i)"
                           [attr.aria-label]="'inventory.product_form.packaging_remove' | translate"><lucide-icon [img]="RemoveIcon" size="16" aria-hidden="true"></lucide-icon></button>
                       </td>
                     </tr>
@@ -332,10 +332,10 @@
               @if (packagingProblem(); as problem) {
                 <p class="field-error" role="alert">{{ problem | translate }}</p>
               }
-              <button vxEditOnly type="button" class="secondary-button" (click)="addPackaging()">{{ 'inventory.product_form.packaging_add' | translate }}</button>
+              <button appEditOnly type="button" class="secondary-button" (click)="addPackaging()">{{ 'inventory.product_form.packaging_add' | translate }}</button>
             </fieldset>
             <!-- Lotes, números de serie y vencimiento (V4): fijos mientras haya existencias. -->
-            <fieldset vxEditLock class="unit-conversions">
+            <fieldset appEditLock class="unit-conversions">
               <legend>{{ 'inventory.product_form.tracking_section' | translate }}</legend>
               <p class="field-hint">{{ 'inventory.product_form.tracking_help' | translate }}</p>
               <div class="form-row">
@@ -399,7 +399,7 @@
           }
           @if (fiscalFields().length) {
             <!-- Lo que la DGII recalcula del ítem con ISC (Tabla I del Formato e-CF; auditoría N-03). -->
-            <fieldset vxEditLock class="fiscal-codes">
+            <fieldset appEditLock class="fiscal-codes">
               <legend>{{ 'inventory.product_form.excise_codes' | translate }}</legend>
               <p class="field-hint">{{ 'inventory.product_form.excise_codes_help' | translate }}</p>
               @for (field of fiscalFields(); track field.key) {

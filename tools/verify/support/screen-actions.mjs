@@ -15,7 +15,7 @@
  *  3. Plantillas: las lee con el compilador de Angular (`parseTemplate`), entra en los componentes
  *     hijos y arrastra las condiciones que rodean a cada elemento. Cuentan como protección las
  *     directivas del proyecto (`*appHasPermission`, `appRequires`, `appCanOpen`, `a[listActions]`,
- *     `vxRecordLink`, `vxEditOnly`, `vxEditLock`), el modo de solo lectura del marco de los borradores, y
+ *     `appRecordLink`, `appEditOnly`, `appEditLock`), el modo de solo lectura del marco de los borradores, y
  *     cualquier condición,
  *     `[disabled]` o `[hidden]` que dependa de `hasPermissions(...)`, de `ScreenAccess.canEdit` o del
  *     `canEdit` del panel de Ajustes.
@@ -1128,11 +1128,11 @@ export async function analyseScreenActions(root, inventory, options = {}) {
   const GUARD_DIRECTIVES = {
     appRequires: 'CanOpenDirective',
     appCanOpen: 'CanOpenDirective',
-    vxEditOnly: 'EditOnlyDirective',
-    vxEditLock: 'EditLockDirective',
+    appEditOnly: 'EditOnlyDirective',
+    appEditLock: 'EditLockDirective',
   };
   /** Las protecciones que quitan el elemento de la vista, y con él todo lo que contiene. */
-  const HIDES = new Set(['vxEditOnly', 'appRequires', 'appCanOpen', '[hidden]']);
+  const HIDES = new Set(['appEditOnly', 'appRequires', 'appCanOpen', '[hidden]']);
   const unimported = new Map();
 
   /** Si el componente importa esa directiva, por su nombre o dentro de una lista (`...VX_LIST`). */
@@ -1329,23 +1329,23 @@ export async function analyseScreenActions(root, inventory, options = {}) {
             via: 'appRequires',
             perms: literalPerms(bound.get('appRequires')),
           });
-        // `vxEditOnly` en un botón y `fieldset[vxEditLock]` en un grupo: el permiso de edición de la pantalla.
+        // `appEditOnly` en un botón y `fieldset[appEditLock]` en un grupo: el permiso de edición de la pantalla.
         if (
-          (text.has('vxEditOnly') && imports(comp, 'EditOnlyDirective')) ||
-          (text.has('vxEditLock') && imports(comp, 'EditLockDirective'))
+          (text.has('appEditOnly') && imports(comp, 'EditOnlyDirective')) ||
+          (text.has('appEditLock') && imports(comp, 'EditLockDirective'))
         )
-          own.push({ via: 'vxEditOnly', perms: [SCREEN_EDIT] });
+          own.push({ via: 'appEditOnly', perms: [SCREEN_EDIT] });
         const link = text.has('routerLink')
           ? text.get('routerLink')
           : bound.has('routerLink')
             ? linkValue(bound.get('routerLink'))
-            : bound.has('vxRecordLink')
-              ? linkValue(bound.get('vxRecordLink'))
+            : bound.has('appRecordLink')
+              ? linkValue(bound.get('appRecordLink'))
               : null;
         if (
           (canOpen && text.has('appCanOpen')) ||
           bound.has('appCanOpen') ||
-          bound.has('vxRecordLink') ||
+          bound.has('appRecordLink') ||
           (canOpen && el.name === 'a' && text.has('listActions'))
         ) {
           const r = link ? matchRoute(link) : null;

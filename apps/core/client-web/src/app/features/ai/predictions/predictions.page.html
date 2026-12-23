@@ -177,7 +177,7 @@
               </button>
             </td>
             <td>
-              <a class="table-link" [vxRecordLink]="'/inventory/movements'" [queryParams]="{ productId: row.productId, warehouseId: row.warehouseId }">{{ row.productName }}</a>
+              <a class="table-link" [appRecordLink]="'/inventory/movements'" [queryParams]="{ productId: row.productId, warehouseId: row.warehouseId }">{{ row.productName }}</a>
               @if (row.sku) { <span class="muted"> · {{ row.sku }}</span> }
             </td>
             <td>{{ row.warehouseName }}</td>

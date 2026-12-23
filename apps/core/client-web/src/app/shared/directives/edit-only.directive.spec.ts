@@ -7,14 +7,14 @@ import { EditLockDirective, EditOnlyDirective } from './edit-only.directive';
   standalone: true,
   imports: [EditOnlyDirective, EditLockDirective],
   template: `
-    <button vxEditOnly type="button">Añadir línea</button>
-    <fieldset vxEditLock><input /></fieldset>
+    <button appEditOnly type="button">Añadir línea</button>
+    <fieldset appEditLock><input /></fieldset>
   `,
 })
 class Host {}
 
 /** The screen declares its editing permission once, in its manifest; the pieces inside only ask. */
-describe('vxEditOnly and vxEditLock', () => {
+describe('appEditOnly and appEditLock', () => {
   const setup = (screen: Parameters<typeof provideScreen>[0]) => {
     TestBed.configureTestingModule({ imports: [Host], providers: provideScreen(screen) });
     const fixture = TestBed.createComponent(Host);

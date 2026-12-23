@@ -147,7 +147,7 @@
                 <th>{{ 'masters.supplier_bank.bank' | translate }}</th>
                 <th>{{ 'masters.supplier_bank.number' | translate }}</th>
                 <th>{{ 'masters.supplier_bank.type' | translate }}</th>
-                <th vxEditOnly>{{ 'common.actions' | translate }}</th>
+                <th appEditOnly>{{ 'common.actions' | translate }}</th>
               </tr>
             </thead>
             <tbody>
@@ -160,16 +160,16 @@
                     @if (account.isDefault) {
                       <span>{{ 'masters.supplier_bank.default' | translate }}</span>
                     } @else {
-                      <button vxEditOnly type="button" class="link-button" (click)="makeDefault(account.id)">{{ 'masters.supplier_bank.make_default' | translate }}</button>
+                      <button appEditOnly type="button" class="link-button" (click)="makeDefault(account.id)">{{ 'masters.supplier_bank.make_default' | translate }}</button>
                     }
-                    <button vxEditOnly type="button" class="link-button" (click)="removeBankAccount(account.id)">{{ 'masters.supplier_bank.remove' | translate }}</button>
+                    <button appEditOnly type="button" class="link-button" (click)="removeBankAccount(account.id)">{{ 'masters.supplier_bank.remove' | translate }}</button>
                   </td>
                 </tr>
               }
             </tbody>
           </table>
         }
-        <div vxEditOnly class="form-grid">
+        <div appEditOnly class="form-grid">
           <div class="form-field">
             <label for="bankName">{{ 'masters.supplier_bank.bank' | translate }}</label>
             <input id="bankName" [value]="bankDraft().bankName" (input)="patchBankDraft({ bankName: $any($event.target).value })" />
@@ -186,7 +186,7 @@
             </select>
           </div>
           <div class="form-field">
-            <button vxEditOnly type="button" class="secondary-button" (click)="addBankAccount()">{{ 'masters.supplier_bank.add' | translate }}</button>
+            <button appEditOnly type="button" class="secondary-button" (click)="addBankAccount()">{{ 'masters.supplier_bank.add' | translate }}</button>
           </div>
         </div>
       </section>
