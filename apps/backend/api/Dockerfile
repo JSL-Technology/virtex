@@ -49,7 +49,11 @@ FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 ENV NODE_ENV=production \
     PUPPETEER_SKIP_DOWNLOAD=1 \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
+    XDG_CONFIG_HOME=/tmp/.config \
+    XDG_CACHE_HOME=/tmp/.cache \
     PORT=3000
+# XDG_*: where Chromium keeps its own. Without a place to write, its crash handler does not start, and
+# whether the browser outlives that is a race: the same image printed on one machine and not on another.
 # Chromium for the printed documents (invoice-renderer.service.ts); fonts so they print in Spanish.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-dejavu-core ca-certificates tini \
