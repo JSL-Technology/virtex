@@ -28,7 +28,7 @@ import { MfaEnrolmentGuard } from './auth/guards/mfa-enrolment.guard';
 import { GoogleRecaptchaModule } from '@nestlab/google-recaptcha';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
-import * as fs from 'fs';
+import { sslCa } from './database/ssl-ca';
 
 
 import { CacheModule } from './cache/cache.module';
@@ -211,7 +211,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
           ? {
               rejectUnauthorized: config.get<boolean>('DB_SSL_REJECT_UNAUTHORIZED', true),
               ...(config.get<string>('DB_SSL_CA')
-                ? { ca: fs.readFileSync(config.get<string>('DB_SSL_CA') as string).toString() }
+                ? { ca: sslCa(config.get<string>('DB_SSL_CA') as string) }
                 : {}),
             }
           : false,

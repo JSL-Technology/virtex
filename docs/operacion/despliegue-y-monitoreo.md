@@ -59,6 +59,8 @@ Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`.
 | `virtex_app` (`DB_USERNAME`) | Las migraciones | Contraseña (`APP_DB_PASSWORD` al migrar). La API no arranca con otro rol que esté exento del aislamiento |
 | `virtex_ai_engine` | Las migraciones | Contraseña (`AI_ENGINE_DB_PASSWORD` al migrar) |
 
+En un PostgreSQL propio con `pgvector`, un superusuario ejecuta antes `CREATE EXTENSION vector` en la base. En uno gestionado la crean las migraciones, y sin la extensión se instala todo menos la búsqueda por similitud.
+
 El propietario ve todas las filas de sus tablas por una política propia (`schema_owner`). Una migración que añade una tabla con aislamiento termina con `SELECT virtex_let_owner_maintain()`; `verify:rls` lo exige.
 
 ## Conexiones a PostgreSQL

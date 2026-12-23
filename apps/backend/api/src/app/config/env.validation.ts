@@ -519,6 +519,7 @@ export const envValidation = Joi.object({
   // application reads is declared here for that reason.
   DB_SSL: Joi.boolean().default(false),
   DB_SSL_REJECT_UNAUTHORIZED: Joi.boolean().default(true),
+  // The path of a PEM file, or the PEM itself (`database/ssl-ca.ts`).
   DB_SSL_CA: Joi.string().optional(),
   DB_LOGGING: Joi.boolean().default(false),
 

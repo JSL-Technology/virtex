@@ -101,6 +101,9 @@ archive_command = 'test ! -f $work/archive/%f && cp %p $work/archive/%f.part && 
 EOF
 server "$work/primary" "$DB_PORT"
 DB=postgres sql "CREATE ROLE $owner LOGIN CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS" >/dev/null
+# A provider lets the owner create this one. A PostgreSQL of one's own keeps it for a superuser, so
+# every database made from here on is born with it.
+[ -z "$(DB=postgres sql "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'")" ] || DB=template1 sql 'CREATE EXTENSION vector' >/dev/null
 DB=postgres sql "CREATE DATABASE virtex OWNER $owner" >/dev/null
 npm run -s migration:run >"$out/migrate.log" 2>&1 </dev/null || { tail -20 "$out/migrate.log"; exit 1; }
 sql "SET ROLE $owner; CREATE SCHEMA drill; CREATE TABLE drill.heartbeat (at timestamptz PRIMARY KEY)" >/dev/null

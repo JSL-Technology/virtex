@@ -31,7 +31,10 @@ const bool = (value, fallback = false) =>
 const ssl = bool(process.env.DB_SSL)
   ? {
       rejectUnauthorized: bool(process.env.DB_SSL_REJECT_UNAUTHORIZED, true),
-      ...(process.env.DB_SSL_CA ? { ca: readFileSync(process.env.DB_SSL_CA).toString() } : {}),
+      // The path of the PEM or the PEM itself, as `ssl-ca.ts` takes it for the API.
+      ...(process.env.DB_SSL_CA
+        ? { ca: process.env.DB_SSL_CA.includes('-----BEGIN CERTIFICATE-----') ? process.env.DB_SSL_CA : readFileSync(process.env.DB_SSL_CA, 'utf8') }
+        : {}),
     }
   : false;
 
