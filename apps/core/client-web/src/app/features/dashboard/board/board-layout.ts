@@ -38,7 +38,7 @@ export function readBoard(payload: unknown): PlacedIndicator[] | null {
     const card = { id, cols, rows, ...(type ? { chartType: type } : {}) };
     board = x === null || y === null ? [...board, { ...card, ...firstFree(board, cols, rows) }] : settle([...board, { ...card, x, y }], id);
   }
-  return inOrder(board);
+  return tidy(board);
 }
 
 /** What is saved: the arrangement and nothing else, with none of what the grid library adds to a card. */
@@ -53,11 +53,11 @@ export function sameBoard(a: Board, b: Board): boolean {
 export function addCard(board: Board, id: IndicatorId): PlacedIndicator[] {
   if (board.some((card) => card.id === id)) return [...board];
   const { cols, rows } = INDICATORS[id];
-  return inOrder([...board, { id, cols, rows, ...firstFree(board, cols, rows) }]);
+  return tidy([...board, { id, cols, rows, ...firstFree(board, cols, rows) }]);
 }
 
 export function removeCard(board: Board, id: IndicatorId): PlacedIndicator[] {
-  return board.filter((card) => card.id !== id);
+  return tidy(board.filter((card) => card.id !== id));
 }
 
 /** What changes a card: where it is, how big it is, how it is drawn. Kept inside the board, and nothing overlaps. */
@@ -72,7 +72,7 @@ export function changeCard(board: Board, id: IndicatorId, change: Partial<Omit<P
       y: Math.max(0, change.y ?? card.y),
     };
   });
-  return inOrder(settle(next, id));
+  return tidy(settle(next, id));
 }
 
 /**
@@ -93,11 +93,28 @@ export function moveCard(board: Board, id: IndicatorId, direction: 'up' | 'down'
   if (!below) return [...board];
   // The one below takes the place this one leaves, and this one goes right after it.
   const swapped = board.map((one) => (one === below ? { ...one, y: card.y } : one === card ? { ...one, y: card.y + below.rows } : one));
-  return inOrder(settle(settle(swapped, below.id), id));
+  return tidy(settle(settle(swapped, below.id), id));
+}
+
+/**
+ * The board as it is kept: every card as high as the ones over it let it be, in the order it is seen.
+ *
+ * A card dropped half a row down left a hole over it and one beside it, and the keyboard and a screen
+ * reader kept going through the cards in the order they had before the drag (WCAG 1.3.2). The grid
+ * library closes the holes the same way while dragging (`CompactUp`), so nothing jumps on release.
+ */
+export function tidy(board: Board): PlacedIndicator[] {
+  const placed: PlacedIndicator[] = [];
+  for (const card of inOrder(board)) {
+    let y = card.y;
+    while (y > 0 && !placed.some((one) => overlap(one, { ...card, y: y - 1 }))) y--;
+    placed.push({ ...card, y });
+  }
+  return inOrder(placed);
 }
 
 /** From top to bottom and from left to right: the order they are read in, and stacked in on a phone. */
-export function inOrder(board: Board): PlacedIndicator[] {
+function inOrder(board: Board): PlacedIndicator[] {
   return [...board].sort((a, b) => a.y - b.y || a.x - b.x);
 }
 

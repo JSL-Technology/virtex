@@ -38,6 +38,8 @@ export class FigureComponent {
   readonly warningKey = input<string | null>(null);
   /** Sin tarjeta propia: dentro de otra, junto a otras cifras. */
   readonly bare = input(false, { transform: booleanAttribute });
+  /** Sin nombre ni explicación: quien la rodea ya dice cuál es, y no hay sitio para las dos cosas. */
+  readonly valueOnly = input(false, { transform: booleanAttribute });
   /** La lista de donde sale. Solo enlaza para quien puede abrirla. */
   readonly link = input<string | null>(null);
 

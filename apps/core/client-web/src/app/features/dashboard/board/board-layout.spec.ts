@@ -1,4 +1,4 @@
-import { addCard, boardPayload, changeCard, moveCard, readBoard, removeCard, sameBoard, type Board } from './board-layout';
+import { addCard, boardPayload, changeCard, moveCard, readBoard, removeCard, sameBoard, tidy, type Board } from './board-layout';
 import { BOARD_COLUMNS, DEFAULT_BOARD, INDICATORS, INDICATOR_IDS, type PlacedIndicator } from './indicator-catalogue';
 
 const card = (id: PlacedIndicator['id'], x: number, y: number, cols = 1, rows = 3): PlacedIndicator => ({ id, x, y, cols, rows });
@@ -86,7 +86,34 @@ describe('the board of indicators', () => {
     });
   });
 
-  it('takes a card out', () => {
-    expect(removeCard(DEFAULT_BOARD, 'alerts').some((one) => one.id === 'alerts')).toBe(false);
+  it('takes a card out, and what was under it goes up', () => {
+    const board = [card('ebitda', 0, 0), card('net-margin', 1, 0), card('alerts', 0, 3, 2, 7), card('expenses', 0, 10, 2, 8)];
+    const left = removeCard(board, 'alerts');
+    expect(left.map((one) => one.id)).toEqual(['ebitda', 'net-margin', 'expenses']);
+    expect(where(left, 'expenses')).toEqual([0, 3]);
+  });
+
+  describe('leaves no gap, whoever arranged it', () => {
+    it('a card dropped half way down goes up until it meets another', () => {
+      const dropped = [card('ebitda', 2, 1), card('net-margin', 1, 0), card('free-cash-flow', 3, 0), card('debt-to-equity', 3, 3), card('cash-flow', 2, 9, 2, 8)];
+      const board = tidy(dropped);
+      expect(where(board, 'ebitda')).toEqual([2, 0]);
+      expect(where(board, 'cash-flow')).toEqual([2, 6]);
+      expect(overlaps(board)).toEqual([]);
+    });
+
+    it('never passes over the card it was under', () => {
+      const board = tidy([card('alerts', 0, 0, 4, 3), card('ebitda', 0, 9), card('expenses', 0, 4, 2, 4)]);
+      expect(board.map((one) => [one.id, one.y])).toEqual([['alerts', 0], ['expenses', 3], ['ebitda', 7]]);
+    });
+
+    it('is read in the order it is seen', () => {
+      const board = tidy([card('ebitda', 3, 0), card('net-margin', 0, 0), card('alerts', 0, 3, 4, 7)]);
+      expect(board.map((one) => one.id)).toEqual(['net-margin', 'ebitda', 'alerts']);
+    });
+
+    it('nor a saved one that had them', () => {
+      expect(where(readBoard({ items: [card('ebitda', 0, 12)] }) ?? [], 'ebitda')).toEqual([0, 0]);
+    });
   });
 });

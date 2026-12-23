@@ -11,7 +11,9 @@
  *     tabla «verbo + ruta → permisos».
  *  2. Cliente: compila el programa del cliente con TypeScript. Para cada manejador de una plantilla
  *     sigue las llamadas (`this.x()` → servicio → `HttpClient.post/put/patch/delete`), evalúa la URL y
- *     la empareja con la tabla de la API. Las navegaciones se emparejan con la ruta del cliente.
+ *     la empareja con la tabla de la API. Las navegaciones se emparejan con la ruta del cliente —un
+ *     `…/new` que cae en la ruta de un registro pide su permiso de edición—, y los enlaces a otra
+ *     aplicación de la casa (la caja), con el permiso de entrar en ella.
  *  3. Plantillas: las lee con el compilador de Angular (`parseTemplate`), entra en los componentes
  *     hijos y arrastra las condiciones que rodean a cada elemento. Cuentan como protección las
  *     directivas del proyecto (`*appHasPermission`, `appRequires`, `appCanOpen`, `a[listActions]`,
@@ -257,8 +259,33 @@ export async function analyseScreenActions(root, inventory, options = {}) {
           ? AUTH
           : r.permission,
       also: r.alsoNeeds ?? [],
+      edit: r.editPermission ?? null,
     })),
   );
+  /**
+   * Lo que hace falta para seguir un enlace a una pantalla del cliente. `/datasheets/new` caía en la ruta
+   * `/datasheets/:id`, que se abre para mirar: el enlace pasaba por bueno y al guardar la API rechazaba.
+   */
+  function needOf(url, r) {
+    const creates =
+      segments(url).at(-1) === 'new' && segments(r.path).at(-1).startsWith(':');
+    return creates && r.edit
+      ? { op: `crear en ${r.path}`, perms: [r.edit, ...r.also] }
+      : { op: `abrir ${r.path}`, perms: [r.perm, ...r.also] };
+  }
+  /**
+   * Las otras aplicaciones de la casa, por la constante que guarda su dirección. Un enlace a una de ellas
+   * es un `href`, no una ruta, y nadie miraba si la persona puede entrar allí.
+   */
+  const APPLICATIONS = new Map([
+    [
+      'POS_URL',
+      [
+        { op: 'abrir la caja', perms: ['pos:view'] },
+        { op: 'vender en la caja', perms: ['pos:operate'] },
+      ],
+    ],
+  ]);
   function matchRoute(url) {
     const want = segments(url);
     let best = null;
@@ -960,7 +987,9 @@ export async function analyseScreenActions(root, inventory, options = {}) {
           }
         }
         deps = deps.flatMap((p) =>
-          p.startsWith(INPUT) ? (childFlags.get(p.slice(INPUT.length)) ?? []) : [p],
+          p.startsWith(INPUT)
+            ? (childFlags.get(p.slice(INPUT.length)) ?? [])
+            : [p],
         );
         if (deps.length) {
           deps.forEach((p) => perms.add(p));
@@ -1034,6 +1063,16 @@ export async function analyseScreenActions(root, inventory, options = {}) {
         .replace(/\/+/g, '/');
     const v = part(node);
     return v === PLACE ? null : v;
+  }
+
+  /** La aplicación a la que lleva un `[href]`, si su valor es una de las constantes de `APPLICATIONS`. */
+  function applicationOf(inputs, comp) {
+    const href = inputs.find((i) => i.name === 'href');
+    const [name] = (href && chainOf(unwrap(href.value))) ?? [];
+    const member =
+      name && comp.node.members.find((m) => m.name?.getText() === name);
+    const constant = member?.initializer?.getText();
+    return APPLICATIONS.has(constant) ? constant : null;
   }
 
   /** Señales que la pantalla pone al arrancar (constructor, ngOnInit, efectos): no dependen de ningún clic. */
@@ -1132,7 +1171,12 @@ export async function analyseScreenActions(root, inventory, options = {}) {
     appEditLock: 'EditLockDirective',
   };
   /** Las protecciones que quitan el elemento de la vista, y con él todo lo que contiene. */
-  const HIDES = new Set(['appEditOnly', 'appRequires', 'appCanOpen', '[hidden]']);
+  const HIDES = new Set([
+    'appEditOnly',
+    'appRequires',
+    'appCanOpen',
+    '[hidden]',
+  ]);
   const unimported = new Map();
 
   /** Si el componente importa esa directiva, por su nombre o dentro de una lista (`...VX_LIST`). */
@@ -1182,7 +1226,8 @@ export async function analyseScreenActions(root, inventory, options = {}) {
       return null;
     const name = chainOf(unwrap(e.left))?.join('.');
     const value = unwrap(e.right);
-    if (!fixed.has(name) || !(value instanceof ng.LiteralPrimitive)) return null;
+    if (!fixed.has(name) || !(value instanceof ng.LiteralPrimitive))
+      return null;
     return (fixed.get(name) === value.value) === (e.operation === '===');
   }
 
@@ -1346,7 +1391,11 @@ export async function analyseScreenActions(root, inventory, options = {}) {
           (canOpen && text.has('appCanOpen')) ||
           bound.has('appCanOpen') ||
           bound.has('appRecordLink') ||
-          (canOpen && el.name === 'a' && text.has('listActions'))
+          // La directiva pregunta por la ruta del enlace: sin ruta, no protege nada.
+          (canOpen &&
+            el.name === 'a' &&
+            text.has('listActions') &&
+            (text.has('routerLink') || bound.has('routerLink')))
         ) {
           const r = link ? matchRoute(link) : null;
           own.push({
@@ -1419,11 +1468,23 @@ export async function analyseScreenActions(root, inventory, options = {}) {
                   own,
                 );
             }
+            const outside = applicationOf(inputs, comp);
+            if (outside)
+              record(
+                n,
+                'enlace',
+                {
+                  llamada: outside,
+                  escrituras: [],
+                  navegaciones: [outside],
+                  senales: [],
+                },
+                c,
+                own,
+              );
             // Un `fieldset` desactivado lo está con todo lo suyo, y lo que se oculta se oculta entero.
             const reach =
-              n.name === 'fieldset'
-                ? own
-                : own.filter((g) => HIDES.has(g.via));
+              n.name === 'fieldset' ? own : own.filter((g) => HIDES.has(g.via));
             const inner = reach.length
               ? { ...c, guards: [...c.guards, ...reach] }
               : c;
@@ -1488,7 +1549,9 @@ export async function analyseScreenActions(root, inventory, options = {}) {
           } else if (n instanceof ng.TmplAstIfBlock) {
             let inverseBefore = [];
             for (const b of n.branches) {
-              const known = b.expression ? decided(b.expression, c.fixed) : null;
+              const known = b.expression
+                ? decided(b.expression, c.fixed)
+                : null;
               if (known === false) continue;
               let next = c;
               if (b.expression) {
@@ -1636,7 +1699,7 @@ export async function analyseScreenActions(root, inventory, options = {}) {
         ops.push({ op: `${w.verb} ${h.path}`, perms: h.perms });
     for (const u of done.nav) {
       const r = matchRoute(u);
-      if (r) ops.push({ op: `abrir ${r.path}`, perms: [r.perm, ...r.also] });
+      if (r) ops.push(needOf(u, r));
     }
     const label = prop('label');
     const key =
@@ -1822,7 +1885,8 @@ export async function analyseScreenActions(root, inventory, options = {}) {
   const everyAction = [];
 
   for (const page of measured) {
-    if (!cache.has(cacheKey(page))) cache.set(cacheKey(page), analysePage(page));
+    if (!cache.has(cacheKey(page)))
+      cache.set(cacheKey(page), analysePage(page));
     const actions = cache.get(cacheKey(page));
     // Quien tiene `x:create` tiene `x:view`: no se cuenta como fallo volver a la lista del mismo dominio.
     const held = heldBy(page);
@@ -1844,13 +1908,10 @@ export async function analyseScreenActions(root, inventory, options = {}) {
           });
       }
       for (const u of a.navegaciones) {
+        for (const o of APPLICATIONS.get(u) ?? [])
+          api.push({ ...o, api: null });
         const r = matchRoute(u);
-        if (r)
-          api.push({
-            op: `abrir ${r.path}`,
-            perms: [r.perm, ...r.also],
-            api: null,
-          });
+        if (r) api.push({ ...needOf(u, r), api: null });
       }
       const seen = new Set();
       return {

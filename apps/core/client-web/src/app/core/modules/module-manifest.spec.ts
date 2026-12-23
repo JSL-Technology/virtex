@@ -245,6 +245,15 @@ describe('manifiestos de módulo', () => {
       expect(sinDeclarar).toEqual(PENDIENTES);
     });
 
+    it('ninguna alta se abre con un permiso de ver', () => {
+      // «Nuevo libro» entraba por `/datasheets/:id`, que se abre para mirar, y al guardar la API rechazaba.
+      const altas = ROUTE_INDEX.filter((entry) => entry.path.endsWith('/new'));
+      expect(altas.length).toBeGreaterThan(25);
+      expect(altas.filter((entry) => /:view(_\w+)?$/.test(entry.route.permission)).map((entry) => entry.path)).toEqual([]);
+      expect(resolveRoute('/datasheets/new')?.entry.route.permission).toBe('datasheets:manage');
+      expect(resolveRoute('/datasheets/7d0f')?.entry.route.permission).toBe('datasheets:view');
+    });
+
     it('la ruta de Angular lo lleva hasta la página, que es quien lo pregunta', () => {
       const declaradas = ROUTE_INDEX.filter((entry) => entry.route.editPermission);
       expect(declaradas.length).toBeGreaterThan(10);

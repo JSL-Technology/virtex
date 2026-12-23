@@ -25,6 +25,7 @@ import { SUMMARY_FIGURES, financialFigure, isFinancial, type FigureReader, type 
       [descriptionKey]="view()?.descriptionKey ?? null"
       [link]="link()"
       [bare]="bare()"
+      [valueOnly]="valueOnly()"
     />
   `,
   styles: [':host { display: block; height: 100%; }'],
@@ -37,6 +38,7 @@ export class IndicatorFigureComponent {
 
   readonly figure = input.required<FigureId>();
   readonly bare = input(false, { transform: booleanAttribute });
+  readonly valueOnly = input(false, { transform: booleanAttribute });
 
   protected readonly labelKey = computed(() => INDICATORS[this.figure()].nameKey);
   protected readonly read = computed(() => (isFinancial(this.figure()) ? this.store.kpis : this.store.summary));

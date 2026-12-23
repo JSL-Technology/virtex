@@ -7,6 +7,7 @@ const reader = (type: ChartType = 'column'): ChartReader => ({
   money: (amount) => `$${amount}`,
   short: (amount) => `~${amount}`,
   month: (date) => date.slice(0, 7),
+  monthTick: (date) => date.slice(2, 7),
 });
 
 const points = (series: unknown) =>
@@ -23,6 +24,8 @@ describe('the charts of the board', () => {
     expect(drawn?.table.rows.map((row) => row.values[0])).toEqual([100, 50, -30, 10, 130]);
     const [series] = drawn?.options.series ?? [];
     expect(points(series)).toEqual([100, 50, -30, 10, 130]);
+    // An amount written on a violet bar in the ink of the page could not be read.
+    expect(series).toMatchObject({ dataLabels: { enabled: true, inside: false } });
     expect((series as { data: { isSum?: boolean }[] }).data.map((point) => !!point.isSum)).toEqual([false, false, false, false, true]);
   });
 
@@ -34,6 +37,8 @@ describe('the charts of the board', () => {
       rows: [{ label: '2026-09', values: [100, 80] }, { label: '2026-10', values: [0, 5] }],
     });
     expect(drawn?.options.legend?.enabled).toBe(true);
+    // Twelve months share the axis: short there, whole in the table.
+    expect((drawn?.options.xAxis as { categories: string[] }).categories).toEqual(['26-09', '26-10']);
   });
 
   it('says there is nothing to draw instead of drawing zeros', () => {

@@ -1,5 +1,7 @@
 <div class="fg" [class.fg--bare]="bare()">
-  <a class="fg__label" [appRecordLink]="link()">{{ labelKey() | translate }}</a>
+  @if (!valueOnly()) {
+    <a class="fg__label" [appRecordLink]="link()">{{ labelKey() | translate }}</a>
+  }
 
   @switch (state()) {
     @case ('loading') {
@@ -36,7 +38,7 @@
       }
     }
   }
-  @if (descriptionKey(); as description) {
+  @if (!valueOnly() && descriptionKey(); as description) {
     <p class="fg__description">{{ description | translate }}</p>
   }
 </div>

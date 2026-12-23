@@ -95,8 +95,10 @@ async function visit(s, route) {
       await go(s, '/overview');
       const areas = await s.page.locator('nav.rail button[title]').evaluateAll((all) => all.map((one) => one.getAttribute('title')));
       await go(s, '/reports/data-quality');
-      const text = squash(await s.page.locator('main').first().innerText());
-      found[who] = { areas, calidad_de_datos: /Acceso denegado|No tienes/i.test(text) ? 'no se abre' : text.slice(0, 160) };
+      // Whoever may not open it is taken to a page of its own, outside the workspace.
+      const refused = /\/unauthorized/.test(s.page.url());
+      const text = refused ? '' : squash(await s.page.locator('main').first().innerText());
+      found[who] = { areas, calidad_de_datos: refused ? 'no se abre' : text.slice(0, 160) };
       await shot(s.page, `c-v11-calidad-${who}`);
       await s.save();
       await s.context.close();
@@ -167,21 +169,40 @@ async function visit(s, route) {
 
   await step('v06', async () => {
     const { readClientScreens } = await import('../../../../../../tools/verify/support/client-screens.mjs');
-    const all = readClientScreens(path.join(__dirname, '../../../../../..'));
-    const routes = [...new Set((all.screens ?? all).filter((one) => !/:/.test(one.route) && !/\/new$/.test(one.route) && one.menu !== false).map((one) => one.route))];
-    const found = { pantallas: routes.length, rechazos: {}, ofrece_escribir: {} };
-    const queue = [...routes];
+    const { modulos, ajustes } = readClientScreens(path.join(__dirname, '../../../../../..'));
+    // Every screen with an address of its own: those of one record need the record, and those of a new one are for writing.
+    const screens = [...new Set(modulos.flatMap((one) => one.rutas.map((route) => route.path)))].filter((one) => !/:/.test(one) && !/\/new$/.test(one));
+    // Settings is a window over the screen, by fragment. A personal section is the person's own to change.
+    const sections = ajustes.map((one) => ({ route: `#settings/${one.id}`, own: one.scope === 'personal' }));
+    const queue = [...screens.map((route) => ({ route })), ...sections];
+    const found = { pantallas: screens.length, secciones_de_ajustes: sections.length, abiertas: 0, sin_permiso_para_abrirla: [], rechazos: {}, ofrece_escribir: {}, sin_dibujar: [] };
+    const WRITES = /^\s*(Nuev[oa]|Crear|Editar|Eliminar|Emitir|Aprobar|Anular|Guardar|Agregar|Añadir|Invitar|Importar|Conectar|Subir)\b/;
     await Promise.all([0, 1, 2].map(async (at) => {
       const s = await openAs(browser, PEOPLE['solo-lectura'], member);
       const seen = await listen(s.page);
-      for (let route = queue.shift(); route; route = queue.shift()) {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const { route, own: personal } = next;
+        const settings = route.startsWith('#');
         seen.refused.length = 0;
         await visit(s, route);
+        const place = s.page.locator(settings ? 'main.sm-content' : 'main').first();
+        const drawn = await place.waitFor({ timeout: 8000 }).then(() => true, () => false);
+        const refused = settings ? await s.page.locator('main.sm-content .sm-state').isVisible() : /\/unauthorized/.test(s.page.url());
+        if (refused) found.sin_permiso_para_abrirla.push(route);
+        else if (drawn) found.abiertas++;
+        else found.sin_dibujar.push(route);
         if (seen.refused.length) found.rechazos[route] = [...new Set(seen.refused)];
-        const writes = await s.page.locator('.dv-active-group button, .dv-active-group a').filter({ visible: true, hasText: /^\s*(Nuev[oa]|Crear|Editar|Eliminar|Emitir|Aprobar|Anular|Guardar|Agregar|Añadir)\b/ }).allInnerTexts();
+        const writes = refused || personal ? [] : await place.locator('button:not([disabled]), a').filter({ visible: true, hasText: WRITES }).allInnerTexts();
         if (writes.length) found.ofrece_escribir[route] = writes.map(squash);
       }
-      if (at === 0) await s.save();
+      if (at === 0) {
+        for (const [name, route] of [['tickets-de-caja', '/sales/history'], ['datasheets', '/datasheets'], ['ajustes-fiscal', '#settings/fiscal'], ['ajustes-ia', '#settings/ai']]) {
+          await visit(s, route);
+          await shot(s.page, `c-v06-solo-lectura-${name}`);
+          await s.page.keyboard.press('Escape');
+        }
+        await s.save();
+      }
       await s.context.close();
     }));
     return found;

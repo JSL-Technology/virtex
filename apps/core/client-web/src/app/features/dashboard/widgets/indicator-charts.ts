@@ -27,6 +27,8 @@ export interface ChartReader {
   /** Short, for an axis or on top of a bar: «1.2 M». */
   short(amount: number): string;
   month(date: string): string;
+  /** The month where twelve of them share an axis: «ene 26». */
+  monthTick(date: string): string;
 }
 
 interface Column {
@@ -43,7 +45,7 @@ interface Column {
  * Colour follows a rule: one series is drawn in one hue, since the bars are told apart by their
  * names on the axis; a colour per bar is kept for when it says something — paid or overdue.
  */
-function amounts(reader: ChartReader, categoryLabel: string, categories: string[], columns: Column[]): ChartContent {
+function amounts(reader: ChartReader, categoryLabel: string, categories: string[], columns: Column[], ticks = categories): ChartContent {
   const base = baseChartOptions();
   const { type } = reader;
   const sided = type === 'bar';
@@ -55,7 +57,18 @@ function amounts(reader: ChartReader, categoryLabel: string, categories: string[
       ...base,
       chart: { ...base.chart, type },
       legend: { ...base.legend, enabled: columns.length > 1 },
-      xAxis: { ...(base.xAxis as Highcharts.XAxisOptions), categories, crosshair: !sided },
+      xAxis: {
+        ...(base.xAxis as Highcharts.XAxisOptions),
+        categories: ticks,
+        crosshair: !sided,
+        // Two lines rather than a slope: names set at an angle are read with the head tilted.
+        labels: {
+          ...(base.xAxis as Highcharts.XAxisOptions).labels,
+          autoRotation: undefined,
+          // The year of every month under it, and not only of those that did not fit in one line.
+          ...(ticks === categories ? {} : { formatter: ({ value }) => String(value).replace(/\s(?=\S+$)/, '<br>') }),
+        },
+      },
       yAxis: {
         ...(base.yAxis as Highcharts.YAxisOptions),
         title: { text: undefined },
@@ -116,7 +129,7 @@ export const CHARTS: { readonly [K in ChartId]: { emptyKey: string; captionKey: 
         : amounts(reader, reader.t('indicators.chart.month'), points.map((point) => reader.month(point.month)), [
             { name: reader.t('indicators.chart.budget_vs_actual.budgeted'), color: semanticColors().neutral, values: points.map((point) => point.budgeted) },
             { name: reader.t('indicators.chart.budget_vs_actual.actual'), color: firstHue(), values: points.map((point) => point.actual) },
-          ]),
+          ], points.map((point) => reader.monthTick(point.month))),
   },
 
   'sales-trend': {
@@ -127,7 +140,7 @@ export const CHARTS: { readonly [K in ChartId]: { emptyKey: string; captionKey: 
         ? null
         : amounts(reader, reader.t('indicators.chart.month'), points.map((point) => reader.month(point.month)), [
             { name: reader.t('indicators.chart.sales_trend.name'), color: firstHue(), values: points.map((point) => point.amount) },
-          ]),
+          ], points.map((point) => reader.monthTick(point.month))),
   },
 
   expenses: {
@@ -207,7 +220,8 @@ export const CHARTS: { readonly [K in ChartId]: { emptyKey: string; captionKey: 
               upColor: positive,
               color: negative,
               borderWidth: 0,
-              dataLabels: { ...amountLabel(reader), enabled: true },
+              // Beside the bar: on it, black over violet could not be read.
+              dataLabels: { ...amountLabel(reader), enabled: true, inside: false },
               // The first bar is the balance the period opened with, not an entry of money; the last
               // is where the three of the middle leave it.
               data: steps.map((step, at) => ({ name: step.name, y: step.y, ...(step.total ? { color: firstHue(), isSum: at === steps.length - 1 } : {}) })),

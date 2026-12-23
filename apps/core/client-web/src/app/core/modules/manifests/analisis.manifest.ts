@@ -41,13 +41,14 @@ export const ANALISIS_MODULE: ModuleManifest = {
       load: () => import('../../../features/dashboard/dashboard.page').then((m) => m.DashboardPage),
     },
     {
-      //  Clientes, proveedores y productos probablemente repetidos. Cada tipo lo filtra el servidor
-      //  con su propio permiso (ver, decidir), así que la ventana no exige uno concreto: basta con
-      //  poder ver alguno. Sin ninguno no hay nada que enseñar, y no se ofrece (auditoría V-11).
+      //  Clientes, proveedores y productos probablemente repetidos: una cola de decisiones («es el
+      //  mismo», «son dos»). La abre quien puede decidir sobre algún tipo, y el servidor filtra cada
+      //  uno con su propio permiso. Se enseñaba a todo el mundo, y para quien solo consulta era un
+      //  área entera, «Análisis», con una única entrada en la que no había nada que hacer (V-11).
       path: 'data-quality',
       kind: WindowKind.LIST,
       permission: AUTHENTICATED_ONLY,
-      anyOf: ['customers:view', 'suppliers:view', 'products:view'],
+      anyOf: ['customers:edit', 'suppliers:edit', 'products:edit'],
       // In every plan, and still the AI API (`ai/data-quality`): only the products that run on
       // intelligence reach it.
       platformModule: 'inteligencia',
@@ -156,6 +157,17 @@ export const DATASHEETS_MODULE: ModuleManifest = {
       entityKeyFn: () => 'analisis:datasheets',
       menu: { group: 'analysis', labelKey: 'sidebar.reports.reporting_sub.datasheets' },
       load: () => import('../../../features/datasheets/pages/datasheet-list/datasheet-list.page').then((m) => m.DatasheetListPage),
+    },
+    {
+      //  Un libro nuevo tiene ruta propia porque pide otro permiso. Entraba por `:id`, que se abre para
+      //  mirar: quien solo consulta componía una hoja entera y al guardarla recibía el rechazo (V-06).
+      path: 'new',
+      kind: WindowKind.CANVAS,
+      permission: 'datasheets:manage',
+      icon: 'Table2',
+      titleKey: 'page_titles.datasheet_new',
+      entityKeyFn: () => 'analisis:datasheet:new',
+      load: () => import('../../../features/datasheets/pages/datasheet-editor/datasheet-editor.page').then((m) => m.DatasheetEditorPage),
     },
     {
       //  Una hoja de cálculo: barra de fórmulas, rejilla y panel de variables. No es un documento

@@ -932,11 +932,6 @@
     "en": "Electronic only",
     "pt": "Somente eletrônicos"
   },
-  "settings.fiscal.mode.load_failed": {
-    "es": "No se pudo cargar la modalidad de emisión.",
-    "en": "The emission mode could not be loaded.",
-    "pt": "Não foi possível carregar a modalidade de emissão."
-  },
   "settings.fiscal.mode.save_failed": {
     "es": "No se pudo guardar la modalidad de emisión.",
     "en": "The emission mode could not be saved.",

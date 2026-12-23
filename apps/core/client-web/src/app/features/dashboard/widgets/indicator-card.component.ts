@@ -15,7 +15,7 @@ import { LowStockPanelComponent } from './low-stock-panel.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (indicator().kind) {
-      @case ('figure') { <app-indicator-figure [figure]="figure()" bare /> }
+      @case ('figure') { <app-indicator-figure [figure]="figure()" bare [valueOnly]="arranging()" /> }
       @case ('chart') { <app-indicator-chart [chart]="chart()" [type]="card().chartType" /> }
       @case ('ratios') {
         <h2 class="ic__title">{{ indicator().nameKey | translate }}</h2>
@@ -42,6 +42,8 @@ import { LowStockPanelComponent } from './low-stock-panel.component';
 })
 export class IndicatorCardComponent {
   readonly card = input.required<PlacedIndicator>();
+  /** While the board is being arranged, the bar over the card already says which indicator it is. */
+  readonly arranging = input(false);
   protected readonly indicator = computed(() => INDICATORS[this.card().id]);
   protected readonly figure = computed(() => this.card().id as FigureId);
   protected readonly chart = computed(() => this.card().id as ChartId);

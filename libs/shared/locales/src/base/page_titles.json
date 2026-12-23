@@ -194,6 +194,11 @@
     "en": "Datasheet",
     "pt": "Folha de dados"
   },
+  "page_titles.datasheet_new": {
+    "es": "Nuevo libro",
+    "en": "New book",
+    "pt": "Nova pasta de trabalho"
+  },
   "page_titles.datasheets": {
     "es": "Hojas de datos",
     "en": "DataSheets",

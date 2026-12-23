@@ -19,7 +19,6 @@
     <!-- How the company issues and what it can issue today: the same card in every market. -->
     <vx-emission-mode-card
       [context]="invoicing()"
-      (modeChange)="emissionMode.set($event)"
       (changed)="loadInvoicingState()"
     />
 
@@ -156,7 +155,7 @@
     <!-- The ranges the authority granted: the same card, and the same rules, in every market. -->
     <vx-fiscal-ranges-card
       [documentTypes]="documentTypes()"
-      [emissionMode]="emissionMode()"
+      [emissionMode]="invoicing()?.emissionMode ?? 'BOTH'"
       [emissionModeApplies]="invoicing()?.emissionModeApplies === true"
       [secretKind]="secretKind()"
       (changed)="loadInvoicingState()"

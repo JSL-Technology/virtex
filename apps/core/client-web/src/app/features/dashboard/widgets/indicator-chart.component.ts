@@ -48,6 +48,7 @@ export class IndicatorChartComponent {
       money: (amount) => this.format.money(amount),
       short: (amount) => this.format.compact(amount),
       month: (date) => this.format.date(date, 'monthYear', { dateOnly: true }),
+      monthTick: (date) => this.format.date(date, 'monthYearShort', { dateOnly: true }),
     };
   });
 

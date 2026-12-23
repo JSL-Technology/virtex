@@ -8,7 +8,9 @@
  * documento— con el `@HasPermission` de la ruta de la API a la que llega y con el permiso de la pantalla
  * desde la que se ofrece. Falla si:
  *
- * 1. una acción se ofrece a quien puede abrir la pantalla y no puede hacerla (`sin-permiso`);
+ * 1. una acción se ofrece a quien puede abrir la pantalla y no puede hacerla (`sin-permiso`); cuenta
+ *    también un «Nuevo» que cae en la ruta de un registro, que se abre para mirar, y un enlace a otra
+ *    aplicación de la casa (la caja), que es un `href` y no una ruta;
  * 2. una protección pide un permiso distinto del que exige la API (`otro-permiso`): esconde la acción a
  *    quien sí puede, o se la enseña a quien no;
  * 3. una acción declarada como dato (`permission` en un menú o en un `*.actions.ts`) no pide lo que

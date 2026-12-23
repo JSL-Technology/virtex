@@ -121,6 +121,27 @@ describe('DashboardPage: the business indicators', () => {
     put.flush({ schemaVersion: 1, revision: 1, payload: put.request.body.payload, updatedAt: '' });
   });
 
+  it('says each name once while arranging, and leaves the figure whole', async () => {
+    await settle();
+    const first = () => element().querySelector('.db-card')?.textContent ?? '';
+    expect(first()).toContain('indicators.figure.ebitda.about');
+    press('indicators.board.arrange');
+    expect(first().split('indicators.figure.ebitda.name')).toHaveLength(2);
+    expect(first()).not.toContain('indicators.figure.ebitda.about');
+  });
+
+  it('is read in the order it is seen after a drag', async () => {
+    await settle();
+    press('indicators.board.arrange');
+    // What the library does on release: it writes the new places on the tiles, and says so.
+    const [ebitda, margin] = fixture.componentInstance['tiles']();
+    [ebitda.x, margin.x] = [margin.x, ebitda.x];
+    fixture.componentInstance['gridOptions'].itemChangeCallback?.(ebitda, undefined as never);
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(cards().slice(0, 2)).toEqual(['indicators.figure.net_margin.name', 'indicators.figure.ebitda.name']);
+  });
+
   it('removes a card and brings another from the list, which offers only what is not there', async () => {
     await settle();
     press('indicators.board.arrange');

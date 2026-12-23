@@ -8,7 +8,20 @@ const path = require('path');
 const DIR =
   process.env.QA_SESSIONS || path.join(require('./comun').DIR, 'sesiones');
 
-async function openAs(
+/** Varias pestañas de la misma persona entran de una en una: la primera renueva la sesión y las demás la reutilizan. */
+const turns = new Map();
+function openAs(browser, email, options) {
+  const turn = (turns.get(email) ?? Promise.resolve()).then(() =>
+    enter(browser, email, options),
+  );
+  turns.set(
+    email,
+    turn.catch(() => {}),
+  );
+  return turn;
+}
+
+async function enter(
   browser,
   email,
   { password = process.env.QA_PASSWORD || 'QaMiembro!2026', ...options } = {},

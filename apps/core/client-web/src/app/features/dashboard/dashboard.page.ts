@@ -13,7 +13,7 @@ import { ContextMenuService, type MenuItem, type MenuSection } from '../../share
 import { VxDialogComponent } from '../../shared/components/dialog';
 import { PinnedChartsComponent } from '../ai/copilot/pinned-charts.component';
 import { BoardService } from './board/board.service';
-import { addCard, changeCard, moveCard, removeCard } from './board/board-layout';
+import { addCard, changeCard, moveCard, removeCard, tidy } from './board/board-layout';
 import { BOARD_COLUMNS, INDICATORS, INDICATOR_IDS, type ChartType, type IndicatorId, type PlacedIndicator } from './board/indicator-catalogue';
 import { IndicatorsStore } from './data/indicators.store';
 import { IndicatorCardComponent } from './widgets/indicator-card.component';
@@ -176,7 +176,7 @@ export class DashboardPage implements OnInit, TabAware {
     this.reading = true;
     queueMicrotask(() => {
       this.reading = false;
-      if (this.arranging()) this.board.change(this.tiles().map(({ card, x, y, cols, rows }) => ({ ...card, x, y, cols, rows })));
+      if (this.arranging()) this.board.change(tidy(this.tiles().map(({ card, x, y, cols, rows }) => ({ ...card, x, y, cols, rows }))));
     });
   };
   private reading = false;
@@ -205,7 +205,8 @@ export class DashboardPage implements OnInit, TabAware {
   private options(arranging: boolean): GridsterConfig {
     return {
       gridType: GridType.VerticalFixed,
-      compactType: CompactType.None,
+      // No holes, which is also how `tidy` keeps the board.
+      compactType: CompactType.CompactUp,
       margin: 14,
       outerMargin: true,
       outerMarginTop: 0,

@@ -20,7 +20,7 @@ import {
   TransmissionSettings,
   TransmissionSettingsInput,
 } from '../../data/fiscal-settings.service';
-import { FiscalEmissionMode, InvoicesService, InvoicingContext } from '../../../../core/services/invoices';
+import { InvoicesService, InvoicingContext } from '../../../../core/services/invoices';
 import {
   EmissionModeCardComponent,
   FiscalRangeSecretKind,
@@ -99,7 +99,6 @@ export class EinvoicingRegimePage implements OnInit {
    * certificate card read it.
    */
   readonly invoicing = signal<InvoicingContext | null>(null);
-  readonly emissionMode = signal<FiscalEmissionMode>('BOTH');
 
   /**
    * The market's comprobante types, from the catalogue: what a range can be registered for. It was

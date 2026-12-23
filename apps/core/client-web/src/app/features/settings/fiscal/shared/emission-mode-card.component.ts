@@ -1,5 +1,5 @@
 import { AuthService } from '../../../../core/services/auth';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { FiscalEmissionMode, InvoicingContext } from '../../../../core/services/invoices';
 import { NotificationService } from '../../../../core/services/notification';
@@ -39,12 +39,15 @@ export class EmissionModeCardComponent {
   private readonly auth = inject(AuthService);
   /** Shown, not changeable: the mode is a setting of the company, and that is the permission its route asks for. */
   protected readonly readonly = computed(() => !this.auth.hasPermissions(['settings:edit_company']));
-  /** The mode, once read and every time it is changed. */
-  readonly modeChange = output<FiscalEmissionMode>();
   /** The mode was saved: whatever depends on it should be read again. */
   readonly changed = output<void>();
 
-  readonly mode = signal<FiscalEmissionMode>('BOTH');
+  /**
+   * The mode, from the context the card already gets, and what was just chosen until the context is
+   * read again. It used to be asked of the company's settings, which only who may change them may read:
+   * everybody else got a refusal, and saw «both» as if it were the company's choice (auditoría V-06).
+   */
+  readonly mode = linkedSignal<FiscalEmissionMode | null>(() => this.context()?.emissionMode ?? null);
   readonly saving = signal(false);
 
   readonly choices: EmissionModeChoice[] = [
@@ -68,32 +71,6 @@ export class EmissionModeCardComponent {
   /** The market issues fiscal documents at all; elsewhere there is nothing to summarise. */
   readonly hasTypes = computed(() => (this.context()?.fiscalDocumentTypes ?? []).length > 0);
 
-  /**
-   * The mode is read once the server says the market has both kinds: a market with only one has no
-   * mode to show, and asking for it would be a request for nothing.
-   */
-  private loaded = false;
-  constructor() {
-    effect(() => {
-      if (!this.applies() || this.loaded) return;
-      this.loaded = true;
-      untracked(() => this.loadMode());
-    });
-  }
-
-  private loadMode(): void {
-    this.organizationSettings.get('fiscal').subscribe({
-      next: (view) => {
-        const mode = view.fields['fiscalEmissionMode'];
-        if (mode === 'BOTH' || mode === 'ELECTRONIC' || mode === 'TRADITIONAL') {
-          this.mode.set(mode);
-          this.modeChange.emit(mode);
-        }
-      },
-      error: () => this.notifications.showError('settings.fiscal.mode.load_failed'),
-    });
-  }
-
   /** Change how the company issues. Saved at once: it is one choice, not a form. */
   select(mode: FiscalEmissionMode): void {
     if (mode === this.mode() || this.saving()) return;
@@ -103,7 +80,6 @@ export class EmissionModeCardComponent {
     this.organizationSettings.update('fiscal', { fields: { fiscalEmissionMode: mode } }).subscribe({
       next: () => {
         this.saving.set(false);
-        this.modeChange.emit(mode);
         this.changed.emit();
         this.notifications.showSuccess('settings.fiscal.mode.saved');
       },

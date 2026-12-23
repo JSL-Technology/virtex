@@ -1,12 +1,12 @@
 <div class="fiscal-page">
 
   <!-- ── 1. How the company issues, and what it can issue today ────────────────── -->
-  <vx-emission-mode-card [context]="invoicing()" (modeChange)="onModeChange($event)" (changed)="refreshInvoicingState()" />
+  <vx-emission-mode-card [context]="invoicing()" (changed)="refreshInvoicingState()" />
 
   <!-- ── 2. Authorised ranges: the same card, and the same rules, in every market ─────── -->
   <vx-fiscal-ranges-card
     [documentTypes]="documentTypes()"
-    [emissionMode]="emissionMode()"
+    [emissionMode]="invoicing()?.emissionMode ?? 'BOTH'"
     [emissionModeApplies]="invoicing()?.emissionModeApplies === true"
     (changed)="refreshInvoicingState()"
   />

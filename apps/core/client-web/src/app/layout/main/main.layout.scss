@@ -1483,11 +1483,6 @@ router-outlet + * {
   overflow-y: auto;
 }
 
-.gridster-row,
-.gridster-column {
-  border-color: var(--border-color) !important;
-}
-
 // ── Mega-menú de módulo (barra superior) ──────────────────────────
 .nav-module {
   position: relative;
