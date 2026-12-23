@@ -51,6 +51,16 @@ Los «Estándares de Comportamiento Esperado en la Integración» de la DGII (§
 
 Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`.
 
+## Roles de PostgreSQL
+
+| Rol | Quién lo crea | Qué necesita |
+|---|---|---|
+| Propietario del esquema (`DB_MIGRATION_USERNAME`) | Quien instala | Ser dueño de la base y tener `CREATEROLE`. No hace falta que sea superusuario ni que tenga `BYPASSRLS`, que un PostgreSQL gestionado no siempre concede |
+| `virtex_app` (`DB_USERNAME`) | Las migraciones | Contraseña (`APP_DB_PASSWORD` al migrar). La API no arranca con otro rol que esté exento del aislamiento |
+| `virtex_ai_engine` | Las migraciones | Contraseña (`AI_ENGINE_DB_PASSWORD` al migrar) |
+
+El propietario ve todas las filas de sus tablas por una política propia (`schema_owner`). Una migración que añade una tabla con aislamiento termina con `SELECT virtex_let_owner_maintain()`; `verify:rls` lo exige.
+
 ## Conexiones a PostgreSQL
 
 Cada petición de una empresa ocupa una conexión mientras se atiende, así que el tamaño del grupo es la concurrencia de cada réplica.

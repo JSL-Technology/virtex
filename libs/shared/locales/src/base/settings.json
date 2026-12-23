@@ -1372,6 +1372,11 @@
     "en": "Not issued: your next documents take these",
     "pt": "Não emitidos: daqui saem seus próximos documentos"
   },
+  "settings.fiscal.unused.origin_recovered": {
+    "es": "Apartados al restaurar los datos. Antes de anularlos, comprueba que {{authority}} no tiene comprobantes con estos números",
+    "en": "Set aside when the data was restored. Before voiding them, check that {{authority}} has no documents with these numbers",
+    "pt": "Reservados ao restaurar os dados. Antes de anulá-los, verifique se {{authority}} não tem documentos com esses números"
+  },
   "settings.fiscal.unused.origin_released": {
     "es": "Los dejó libres un comprobante retirado o rechazado",
     "en": "Freed by a withdrawn or rejected document",

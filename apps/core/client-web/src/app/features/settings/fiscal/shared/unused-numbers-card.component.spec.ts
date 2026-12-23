@@ -104,6 +104,11 @@ describe('UnusedNumbersCardComponent', () => {
     expect(rows[2]).toContain('settings.fiscal.unused.origin_in_force');
   });
 
+  it('says of the numbers a restore set aside that they may be in use (R-14)', () => {
+    create({ limitation: null, stretches: [{ ...released, origin: 'RECOVERED' }] });
+    expect(text()).toContain('settings.fiscal.unused.origin_recovered');
+  });
+
   it('proposes the whole of what is left over, and closes it only once its cost is understood', () => {
     create({ limitation: null, stretches: [leftover] });
     const changed = jest.fn();

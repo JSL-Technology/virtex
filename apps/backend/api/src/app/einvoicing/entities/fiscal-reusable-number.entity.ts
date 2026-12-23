@@ -1,6 +1,12 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
+ * Since when a number that may only be declared void counts as lapsed. A version that does not know
+ * `voidOnly`, back after a rollback, would issue it again; a lapsed one no version takes.
+ */
+export const NEVER_VALID = '1900-01-01';
+
+/**
  * A fiscal number the authority rejected without consuming it (`secuenciaUtilizada = false`), given
  * back when the document that carried it was annulled (audit 2026-12-12, N-02).
  *
@@ -16,6 +22,8 @@ import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedCo
   where: '"reused_at" IS NULL AND "voided_at" IS NULL',
 })
 @Check('CHK_fiscal_reusable_numbers_one_fate', `"reused_at" IS NULL OR "voided_at" IS NULL`)
+@Check('CHK_fiscal_reusable_numbers_recovered', `"recovered_to" IS NULL OR "void_only"`)
+@Check('CHK_fiscal_reusable_numbers_void_only_lapsed', `NOT "void_only" OR ("valid_until" IS NOT NULL AND "valid_until" = '1900-01-01')`)
 export class FiscalReusableNumber {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -43,6 +51,7 @@ export class FiscalReusableNumber {
   @Column({ name: 'fiscal_number', type: 'varchar', length: 64 })
   fiscalNumber: string;
 
+  /** The last day it may be issued: {@link NEVER_VALID} for one that may only be declared void. */
   @Column({ name: 'valid_until', type: 'date', nullable: true })
   validUntil: string | null;
 
@@ -75,4 +84,14 @@ export class FiscalReusableNumber {
     comment: 'The number may be on a document nobody has received (a lost till): it may be declared void, never issued.',
   })
   voidOnly: boolean;
+
+  /** Set aside after a restore (`database/recovery/lost-fiscal-numbers.ts`), and to which instant. */
+  @Column({
+    name: 'recovered_to',
+    type: 'timestamptz',
+    nullable: true,
+    comment:
+      'The database was restored to this instant, and a document lost with it may carry the number: it may be declared void once the authority does not have it, never issued.',
+  })
+  recoveredTo: Date | null;
 }

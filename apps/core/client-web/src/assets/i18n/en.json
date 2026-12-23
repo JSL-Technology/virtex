@@ -9947,6 +9947,7 @@
   "settings.fiscal.unused.not_declared": "The numbers are closed, but {{authority}} did not accept the declaration. Correct what its answer says and send it again.",
   "settings.fiscal.unused.numbers": "Numbers",
   "settings.fiscal.unused.origin_in_force": "Not issued: your next documents take these",
+  "settings.fiscal.unused.origin_recovered": "Set aside when the data was restored. Before voiding them, check that {{authority}} has no documents with these numbers",
   "settings.fiscal.unused.origin_released": "Freed by a withdrawn or rejected document",
   "settings.fiscal.unused.origin_retired": "Left over in a retired or expired range",
   "settings.fiscal.unused.resend": "Send again",

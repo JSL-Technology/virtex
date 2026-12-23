@@ -9947,6 +9947,7 @@
   "settings.fiscal.unused.not_declared": "Los números quedaron cerrados, pero {{authority}} no aceptó la declaración. Corrige lo que indica su respuesta y envíala de nuevo.",
   "settings.fiscal.unused.numbers": "Números",
   "settings.fiscal.unused.origin_in_force": "Sin emitir: de aquí salen tus próximos comprobantes",
+  "settings.fiscal.unused.origin_recovered": "Apartados al restaurar los datos. Antes de anularlos, comprueba que {{authority}} no tiene comprobantes con estos números",
   "settings.fiscal.unused.origin_released": "Los dejó libres un comprobante retirado o rechazado",
   "settings.fiscal.unused.origin_retired": "Quedaron en un rango retirado o vencido",
   "settings.fiscal.unused.resend": "Enviar de nuevo",

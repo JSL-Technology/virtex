@@ -33,6 +33,8 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - La versión que corre se ve en Configuración, en los ajustes de la caja y en la métrica `virtex_build_info`.
 - Publicar una versión exige etiqueta firmada, notas, y «CI required» en verde en `main` (`tools/ci/release-check.mjs`). Reglas para que nadie mueva ni borre una etiqueta de versión (`.github/rulesets/`).
 - CI ejecuta la versión anterior sobre el esquema nuevo (`npm run verify:previous-version`).
+- Recuperación ante desastres: procedimiento (`docs/operacion/recuperacion-ante-desastres.md`) y simulacro semanal que pierde una base en plena venta, la recupera y mide cuánto se perdió y cuánto tardó (`tools/db/recovery-drill.sh`).
+- Al restaurar la base, los números fiscales emitidos en los minutos perdidos se apartan y no se repiten (`npm run db:after-recovery`). La empresa los ve en Configuración y decide si los anula.
 
 ### Cambiado
 - Un e-CF se valida entero antes de asignarle número. Uno rechazado, o que la DGII nunca recibió, dice «Sin validez fiscal» y tiene salida: corregirlo y emitirlo de nuevo.
@@ -57,6 +59,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Una venta POS cuya respuesta se perdió ya no queda bloqueada ni se duplica al reintentarla (P-01).
 - Un asiento contable cuya respuesta se perdió tampoco queda bloqueado ni se duplica al reintentarlo (P-01).
 - Tarjeta «Autoridad fiscal»: nombra la autoridad (antes «—»), el historial se lee en palabras y con el formato de fecha de la empresa, y una venta de resultado desconocido muestra su motivo vigente.
+- Las migraciones exigían un superusuario, así que no se podía instalar en ningún PostgreSQL gestionado (RDS, Cloud SQL, Azure). Basta ahora un propietario con `CREATEROLE`, sin `BYPASSRLS`, y también puede hacer y restaurar copias con `tools/db/backup.sh`.
 - Bajo carga, las ventas POS, las devoluciones y la emisión de facturas consultaban la contingencia por una segunda conexión del pool mientras tenían el turno bloqueado. Con tantas ventas simultáneas como conexiones, se bloqueaban 120 s y fallaban (P-02).
 - El mismo patrón se corrigió en la lectura de clientes (cotizaciones, facturas, notas de débito, retenciones) y en el conteo de movimientos del plan de cuentas.
 - Con tantas ventas POS electrónicas simultáneas como conexiones tiene el pool, la API dejaba de responder a todas las empresas: cada tarea de sellado retenía una conexión y esperaba otra (P-03). Dentro de una tarea en segundo plano, `dataSource.query`, `dataSource.manager` y `dataSource.createQueryBuilder()` usan ahora la conexión de la tarea.
@@ -68,5 +71,5 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - `1790131400000-FiscalSubmissionUnknownStatus`.
 - `1790131500000-FiscalSubmissionDeliveryLedger`: su `down()` se niega a revertir si ya hay registros.
 - `1790131600000-PosSaleIdempotencyKey`.
-- De `1790131700000-ReturnDispensationPolicy` a `1790134200000-Webhooks`: 27 migraciones.
+- De `1790131700000-ReturnDispensationPolicy` a `1790134400000-SchemaOwnerMaintainsEveryRow`: 29 migraciones.
 - La versión anterior funciona sobre este esquema, y CI lo comprueba (`npm run verify:previous-version`): ver la tabla de compatibilidad en `docs/operacion/releases-y-reversion.md`.

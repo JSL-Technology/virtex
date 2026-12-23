@@ -314,8 +314,11 @@ export interface VoidableStretch {
   /** The ends as the authority writes them. */
   firstNumber: string;
   lastNumber: string;
-  /** Past the last number issued, or given back by a document that was withdrawn or annulled. */
-  origin: 'UNISSUED' | 'RELEASED';
+  /**
+   * Past the last number issued; given back by a document that was withdrawn or annulled; or set
+   * aside when the database was restored, because a document lost with it may carry them.
+   */
+  origin: 'UNISSUED' | 'RELEASED' | 'RECOVERED';
   /** Its range is in force: the next documents of its type take these numbers. */
   inForce: boolean;
   validUntil: string | null;

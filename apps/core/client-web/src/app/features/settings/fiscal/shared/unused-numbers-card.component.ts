@@ -91,6 +91,7 @@ export class UnusedNumbersCardComponent implements OnInit {
   /** Why the numbers are unused, as the list says it. */
   protected originKey(stretch: VoidableStretch): string {
     if (stretch.origin === 'RELEASED') return 'settings.fiscal.unused.origin_released';
+    if (stretch.origin === 'RECOVERED') return 'settings.fiscal.unused.origin_recovered';
     return stretch.inForce ? 'settings.fiscal.unused.origin_in_force' : 'settings.fiscal.unused.origin_retired';
   }
 

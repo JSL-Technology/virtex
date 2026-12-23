@@ -35,7 +35,7 @@
                     }
                   </td>
                   <td class="num">{{ stretch.count | vxNumber: '1.0-0' }}</td>
-                  <td>{{ originKey(stretch) | translate }}</td>
+                  <td>{{ originKey(stretch) | translate: { authority: authority() } }}</td>
                   <td class="actions">
                     @if (!numbers.limitation) {
                       <button

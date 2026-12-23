@@ -263,12 +263,13 @@ export class PosOfflineNumbersService {
     issuedOn: string,
     deviceId: string | null = null,
   ): Promise<PosOfflineNumber> {
-    const row = await manager
-      .createQueryBuilder(PosOfflineNumber, 'number')
-      .where('number.organizationId = :organizationId', { organizationId })
-      .andWhere('number.fiscalNumber = :fiscalNumber', { fiscalNumber })
-      .setLock('pessimistic_write')
-      .getOne();
+    const row =
+      (await manager
+        .createQueryBuilder(PosOfflineNumber, 'number')
+        .where('number.organizationId = :organizationId', { organizationId })
+        .andWhere('number.fiscalNumber = :fiscalNumber', { fiscalNumber })
+        .setLock('pessimistic_write')
+        .getOne()) ?? (await this.recovered(manager, organizationId, terminalId, fiscalNumber, deviceId));
     // An electronic number is good only on a document of the device that holds it, and a pre-printed
     // one on none that was signed.
     if (!row || row.terminalId !== terminalId || (row.deviceId ?? null) !== deviceId) {
@@ -289,6 +290,33 @@ export class PosOfflineNumbersService {
       throw new BadRequestError('pos.offline_number_expired', { fiscalNumber, expiresOn });
     }
     return row;
+  }
+
+  /**
+   * The reserve of a number the database forgot when it was restored to before the till drew it: the
+   * sale is real, its customer has the receipt, and refusing it would hold the till's queue for good.
+   */
+  private async recovered(
+    manager: EntityManager,
+    organizationId: string,
+    terminalId: string,
+    fiscalNumber: string,
+    deviceId: string | null,
+  ): Promise<PosOfflineNumber | null> {
+    const number = await this.ranges.reclaimRecovered(manager, organizationId, fiscalNumber);
+    if (!number) return null;
+    return manager.save(
+      manager.create(PosOfflineNumber, {
+        organizationId,
+        terminalId,
+        deviceId,
+        fiscalNumber,
+        fiscalDocumentType: number.documentType,
+        fiscalSequence: Number(number.sequence),
+        fiscalSeries: number.series,
+        expiresOn: number.validUntil,
+      }),
+    );
   }
 
   async markSpent(manager: EntityManager, row: PosOfflineNumber, saleId: string): Promise<void> {

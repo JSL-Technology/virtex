@@ -32,7 +32,7 @@ describe('SettingsDialogComponent', () => {
   });
 
   it('says which version the till runs, and nothing where none was published', () => {
-    const line = (root: HTMLElement) => [...root.querySelectorAll('p')].filter((p) => p.textContent?.includes('pos.settings.version'));
+    const line = (root: HTMLElement) => Array.from(root.querySelectorAll('p')).filter((p) => p.textContent?.includes('pos.settings.version'));
     expect(line(create().root)).toHaveLength(0);
     TestBed.resetTestingModule();
     jest.replaceProperty(environment, 'version', '1.4.0 (784df47)');

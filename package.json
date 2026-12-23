@@ -52,6 +52,7 @@
     "verify:subscription-writes": "node tools/verify/subscription-writes.mjs",
     "verify:public-api": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/public-api.ts",
     "verify:public-api-compat": "node --test tools/verify/public-api-compat.test.mjs && node tools/verify/public-api-compat.mjs",
+    "db:after-recovery": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/db/after-recovery.ts",
     "verify:previous-version": "bash tools/verify/previous-version.sh",
     "verify:invoicing": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/invoicing-lifecycle.ts",
     "verify:control-plane-access": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/control-plane-access.ts",

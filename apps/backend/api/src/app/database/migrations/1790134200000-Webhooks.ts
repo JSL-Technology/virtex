@@ -1,4 +1,5 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
+import { giveFunctionTo } from './support/give-function-to';
 
 const TABLES = ['webhook_endpoints', 'integration_events', 'webhook_deliveries'] as const;
 
@@ -192,7 +193,6 @@ export class Webhooks1790134200000 implements MigrationInterface {
          ORDER BY due."next_attempt_at"
          LIMIT at_most
       $$`);
-    await q.query(`ALTER FUNCTION "virtex_due_webhook_deliveries"(int, int, uuid[]) OWNER TO virtex_webhook_dispatch`);
     await q.query(`REVOKE ALL ON FUNCTION "virtex_due_webhook_deliveries"(int, int, uuid[]) FROM PUBLIC`);
 
     // An event is never changed, so nobody may.
@@ -207,6 +207,7 @@ export class Webhooks1790134200000 implements MigrationInterface {
         END IF;
       END
       $$;`);
+    await giveFunctionTo(q, '"virtex_due_webhook_deliveries"(int, int, uuid[])', 'virtex_webhook_dispatch');
     await q.query(`SELECT virtex_install_same_tenant_guards()`);
   }
 

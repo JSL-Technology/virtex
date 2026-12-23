@@ -154,6 +154,18 @@ async function main() {
       .filter((table: string) => !declaredCrossTenant.has(table)),
     []);
 
+  // 6-ante-bis. El dueño del esquema las mantiene sin ser superusuario, que ningún PostgreSQL
+  // gestionado concede. Con FORCE las políticas también le aplican: una migración que corrigiera
+  // filas no encontraría ninguna, sin decir nada, y `pg_dump` se negaría (R-14).
+  const closedToOwner = await owner.query(`
+    SELECT c.oid::regclass::text AS name FROM pg_class c
+     WHERE c.relkind IN ('r', 'p') AND c.relrowsecurity
+       AND NOT EXISTS (SELECT 1 FROM pg_policy p
+                        WHERE p.polrelid = c.oid AND p.polname = 'schema_owner' AND p.polroles = ARRAY[c.relowner])
+     ORDER BY 1`);
+  check('el dueño del esquema puede mantener toda tabla con política (SELECT virtex_let_owner_maintain() al final de la migración)',
+    closedToOwner.rows.map((r: { name: string }) => r.name), []);
+
   // 6-bis. La comprobación de arriba solo puede ver las columnas que se llaman
   // `organization_id`. Catorce tablas se llamaban `"organizationId"` —sus entidades no declaraban
   // `name` y la estrategia por defecto de TypeORM la escribe así—, de modo que ni recibían

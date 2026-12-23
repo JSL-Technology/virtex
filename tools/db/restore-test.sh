@@ -32,11 +32,12 @@ cleanup() { dropdb --if-exists "$scratch" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
 createdb "$scratch"
+# `--enable-row-security` lets an owner that is no superuser restore too; see backup.sh.
 psql -q -d "$scratch" -c 'CREATE EXTENSION IF NOT EXISTS vector' >/dev/null 2>&1 || true
 if [[ "$dump" == *.gpg ]]; then
-  gpg --batch --decrypt "$dump" | pg_restore --no-owner --exit-on-error --dbname="$scratch"
+  gpg --batch --decrypt "$dump" | pg_restore --no-owner --enable-row-security --exit-on-error --dbname="$scratch"
 else
-  pg_restore --no-owner --exit-on-error --dbname="$scratch" "$dump"
+  pg_restore --no-owner --enable-row-security --exit-on-error --dbname="$scratch" "$dump"
 fi
 
 q() { psql -At -d "$1" -c "$2"; }

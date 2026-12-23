@@ -127,9 +127,11 @@ producción existan: eso se verifica en la operación.
 | Objetivo | Valor | Cómo se consigue |
 |---|---|---|
 | RPO (pérdida máxima) | ≤ 5 min | Archivado continuo de WAL o PITR del proveedor gestionado (RDS, Cloud SQL, Azure Flexible Server). |
-| RTO (tiempo de recuperación) | ≤ 4 h | Restauración de PITR más el despliegue de la imagen de la API (`apps/backend/api/Dockerfile`). |
+| RTO (tiempo de recuperación) | ≤ 60 min | Restauración de PITR más el despliegue de la imagen de la API (`apps/backend/api/Dockerfile`). |
 | Copia lógica | diaria, cifrada, fuera de la región | `tools/db/backup.sh` con `BACKUP_GPG_RECIPIENT`, almacenamiento con bloqueo de objetos (WORM) y retención ≥ 10 años para los volcados mensuales. |
 | Prueba de restauración | mensual | `tools/db/restore-test.sh` sobre el último volcado de producción; archivar la salida como evidencia. |
+
+El procedimiento de recuperación, y el simulacro que lo mide, están en `recuperacion-ante-desastres.md`.
 
 ### 3.2 Lo que queda fuera del código
 

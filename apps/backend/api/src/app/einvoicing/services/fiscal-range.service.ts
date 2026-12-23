@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
+import { EntityManager, In, IsNull, Not } from 'typeorm';
 import {
   FiscalDocumentRange,
   FiscalRangeSecretKind,
 } from '../entities/fiscal-document-range.entity';
-import { FiscalReusableNumber } from '../entities/fiscal-reusable-number.entity';
+import { FiscalReusableNumber, NEVER_VALID } from '../entities/fiscal-reusable-number.entity';
 import { CertificateVaultService } from './certificate-vault.service';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../../i18n/localized.exception';
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
@@ -58,7 +58,9 @@ export type UnusedNumbersOrigin =
   /** Past the last number the range handed out. */
   | 'UNISSUED'
   /** Given back by a document that was withdrawn, or annulled after the authority rejected it. */
-  | 'RELEASED';
+  | 'RELEASED'
+  /** Set aside after a restore: a document lost with the database may carry them (R-14). */
+  | 'RECOVERED';
 
 /** Consecutive numbers of a range no document carries, which the company may declare void (QA-15). */
 export interface UnusedStretch {
@@ -260,7 +262,7 @@ export class FiscalRangeService {
         released.series ?? '',
         String(sequence),
         released.fiscalNumber,
-        released.validUntil,
+        released.voidOnly ? NEVER_VALID : released.validUntil,
         released.submissionId,
         released.voidOnly ?? false,
       ],
@@ -281,6 +283,28 @@ export class FiscalRangeService {
       .andWhere('"reused_at" IS NULL AND "voided_at" IS NULL')
       .execute();
     return (taken.affected ?? 0) > 0;
+  }
+
+  /**
+   * A number set aside after a restore, taken by the document that turned up carrying it: what the
+   * restored database no longer knew of it, or null when it was not one, or was declared void since.
+   */
+  async reclaimRecovered(
+    manager: EntityManager,
+    organizationId: string,
+    fiscalNumber: string,
+  ): Promise<Pick<FiscalReusableNumber, 'documentType' | 'series' | 'sequence' | 'validUntil'> | null> {
+    const found = await manager.findOne(FiscalReusableNumber, {
+      where: { organizationId, fiscalNumber, recoveredTo: Not(IsNull()) },
+    });
+    if (!found || !(await this.reclaim(manager, organizationId, fiscalNumber))) return null;
+    const { countryCode, documentType, series, sequence } = found;
+    const range = await manager
+      .createQueryBuilder(FiscalDocumentRange, 'range')
+      .where({ organizationId, countryCode, documentType, series })
+      .andWhere(':sequence BETWEEN range.startsAt AND range.endsAt', { sequence })
+      .getOne();
+    return { documentType, series, sequence, validUntil: range?.validUntil ?? null };
   }
 
   /** The lowest free reusable numbers of the locked range, up to `limit`, marked taken. */
@@ -408,12 +432,12 @@ export class FiscalRangeService {
       where: { organizationId, countryCode, documentType: In(documentTypes) },
       order: { documentType: 'ASC', series: 'ASC', startsAt: 'ASC' },
     });
-    const released: Array<{ range_id: string; from: string; to: string }> = ranges.length
+    const released: Array<{ range_id: string; recovered: boolean; from: string; to: string }> = ranges.length
       ? await manager.query(
           // Consecutive numbers share the difference between the number and its position.
-          `SELECT "range_id", min("sequence") AS "from", max("sequence") AS "to"
-             FROM (SELECT r."id" AS "range_id", n."sequence",
-                          n."sequence" - row_number() OVER (PARTITION BY r."id" ORDER BY n."sequence") AS "run"
+          `SELECT "range_id", "recovered", min("sequence") AS "from", max("sequence") AS "to"
+             FROM (SELECT r."id" AS "range_id", n."sequence", n."recovered_to" IS NOT NULL AS "recovered",
+                          n."sequence" - row_number() OVER (PARTITION BY r."id", n."recovered_to" IS NOT NULL ORDER BY n."sequence") AS "run"
                      FROM "fiscal_reusable_numbers" n
                      JOIN "fiscal_document_ranges" r
                        ON r."organization_id" = n."organization_id" AND r."country_code" = n."country_code"
@@ -421,7 +445,7 @@ export class FiscalRangeService {
                       AND n."sequence" BETWEEN r."starts_at" AND r."current_sequence"
                     WHERE n."organization_id" = $1 AND n."country_code" = $2 AND n."document_type" = ANY($3::text[])
                       AND n."reused_at" IS NULL AND n."voided_at" IS NULL) free
-            GROUP BY "range_id", "run"
+            GROUP BY "range_id", "recovered", "run"
             ORDER BY min("sequence")`,
           [organizationId, countryCode, documentTypes],
         )
@@ -438,7 +462,7 @@ export class FiscalRangeService {
       };
       const stretches: UnusedStretch[] = released
         .filter((row) => row.range_id === range.id)
-        .map((row) => ({ ...common, from: Number(row.from), to: Number(row.to), origin: 'RELEASED' as const }));
+        .map((row) => ({ ...common, from: Number(row.from), to: Number(row.to), origin: row.recovered ? ('RECOVERED' as const) : ('RELEASED' as const) }));
       if (current < end) stretches.push({ ...common, from: current + 1, to: end, origin: 'UNISSUED' });
       return stretches;
     });
