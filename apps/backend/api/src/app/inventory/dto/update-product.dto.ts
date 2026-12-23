@@ -8,5 +8,8 @@ import { CreateProductDto } from './create-product.dto';
  * changing the quantity on hand is an inventory adjustment, a document with a warehouse, a reason
  * and its own entry (`POST /inventory/adjustments`). The unit cost likewise, once there is stock
  * to revalue. See `InventoryService.update`.
+ *
+ * `imageIds` are photos stored for this product (`POST /inventory/:id/images`): the first becomes its
+ * picture, and the ones it had stay in its gallery.
  */
-export class UpdateProductDto extends PartialType(OmitType(CreateProductDto, ['warehouseId', 'imageIds', 'openingLots'] as const)) {}
+export class UpdateProductDto extends PartialType(OmitType(CreateProductDto, ['warehouseId', 'openingLots'] as const)) {}

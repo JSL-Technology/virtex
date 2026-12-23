@@ -7,7 +7,7 @@
   [empty]="!loading() && !error() && units().length === 0"
   (reload)="load()"
 >
-  @if (canManage()) {
+  @if (access.canEdit()) {
     <button listActions type="button" class="primary-button" (click)="toggleCreate()" [attr.aria-expanded]="creating()">
       <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>
       <span>{{ 'masters.units_of_measure.new_unit' | translate }}</span>
@@ -80,7 +80,7 @@
             </td>
             <td class="text-center">{{ unit.symbol }}</td>
             <td>
-              @if (editingId() === unit.id) {
+              @if (access.canEdit() && editingId() === unit.id) {
                 <form class="ratio-edit" (ngSubmit)="saveRatio(unit)">
                   <span>1 {{ unit.symbol }} =</span>
                   <input [id]="'uom-ratio-' + unit.id" name="ratio" type="number" min="0" step="any" inputmode="decimal"
@@ -103,13 +103,13 @@
               }
             </td>
             <td class="actions-column">
-              @if (unit.scope === 'company' && canManage() && editingId() !== unit.id) {
+              @if (unit.scope === 'company' && access.canEdit() && editingId() !== unit.id) {
                 <button type="button" class="icon-button" (click)="startEdit(unit)"
                   [attr.aria-label]="'masters.units_of_measure.edit_ratio_named' | translate: { name: nameOf(unit) }">
                   <lucide-icon [img]="PencilIcon" size="16" aria-hidden="true"></lucide-icon>
                 </button>
               }
-              @if (unit.scope === 'company' && canManage()) {
+              @if (unit.scope === 'company' && access.canEdit()) {
                 <button type="button" class="icon-button delete" (click)="remove(unit)"
                   [attr.aria-label]="'masters.units_of_measure.delete_named' | translate: { name: nameOf(unit) }">
                   <lucide-icon [img]="TrashIcon" size="16" aria-hidden="true"></lucide-icon>

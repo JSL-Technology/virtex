@@ -269,7 +269,7 @@ export class ProductsPage implements OnInit {
       name: product.name,
       check: () => this.inventoryService.productDependents(product.id),
       remove: () => this.inventoryService.deleteProduct(product.id),
-      deactivate: () => this.inventoryService.updateProduct(product.id, { status: 'Inactive' }),
+      deactivate: { permission: 'products:edit', run: () => this.inventoryService.updateProduct(product.id, { status: 'Inactive' }) },
       keys: {
         confirmTitle: 'dialog.delete_product.title',
         confirmMessage: 'dialog.delete_product.message',

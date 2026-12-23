@@ -60,7 +60,7 @@ export class EmployeesPage {
         {
           id: 'document',
           items: [
-            { id: 'severance', label: 'hcm.employees.form.severance_calculation', icon: Calculator, permission: 'payroll:view_compensation', run: () => ask('severance') },
+            { id: 'severance', label: 'hcm.employees.form.severance_calculation', icon: Calculator, permission: 'payroll:process', run: () => ask('severance') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.reloadEmployees() }] },

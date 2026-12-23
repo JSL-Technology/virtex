@@ -69,8 +69,9 @@ export class BillCaptureController {
     return (await this.capture.list(user.organizationId, id)).map(publicAttachment);
   }
 
+  // Completing a recorded bill is editing it: whoever could open its form and change it was refused here.
   @Post(':id/attachments')
-  @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_CREATE)
+  @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_EDIT)
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({ summary: "Add a supplier's document to a recorded bill." })

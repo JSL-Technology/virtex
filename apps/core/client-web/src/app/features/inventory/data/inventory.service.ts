@@ -8,14 +8,27 @@ import { Product } from './product.model';
 export type CreateProductDto = Omit<Product, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'> & {
   /** Where the opening stock is. Omitted: the company's default warehouse. */
   warehouseId?: string;
-  /** Photos uploaded before the product existed; the first becomes its image. */
+  /** Photos already stored (`uploadProductImage`); the first becomes the product's image. */
   imageIds?: string[];
 };
 /**
  * Editing the catalogue entry. Not what is held: the quantity on hand changes through inventory
  * adjustments and transfers, and the cost of stock already held through a revaluing adjustment.
  */
-export type UpdateProductDto = Partial<Omit<CreateProductDto, 'stock' | 'warehouseId' | 'imageIds'>>;
+export type UpdateProductDto = Partial<Omit<CreateProductDto, 'stock' | 'warehouseId'>>;
+
+/** A photo as the server kept it. */
+export interface StoredPhoto {
+  id: string;
+  width: number;
+  height: number;
+}
+
+function photoBody(file: File): FormData {
+  const body = new FormData();
+  body.append('file', file);
+  return body;
+}
 
 /**
  * Inventory HTTP client — canonical location is `features/inventory/data/`.
@@ -61,13 +74,16 @@ export class InventoryService {
   }
 
   /**
-   * Store a product photo before the product exists. The create request claims it by id. The server
-   * strips its metadata (GPS included) and re-encodes it.
+   * Store a photo for a product being created; creating it claims the photo by id. The server strips
+   * its metadata (GPS included) and re-encodes it.
    */
-  uploadProductImage(file: File): Observable<{ id: string; width: number; height: number }> {
-    const body = new FormData();
-    body.append('file', file);
-    return this.http.post<{ id: string; width: number; height: number }>(`${this.apiUrl}/images`, body);
+  uploadProductImage(file: File): Observable<StoredPhoto> {
+    return this.http.post<StoredPhoto>(`${this.apiUrl}/images`, photoBody(file));
+  }
+
+  /** The same for a product that exists: saving it makes the photo its picture. Editing is enough to do it. */
+  uploadImageFor(productId: string, file: File): Observable<StoredPhoto> {
+    return this.http.post<StoredPhoto>(`${this.apiUrl}/${productId}/images`, photoBody(file));
   }
 
   deleteProduct(id: string): Observable<void> {

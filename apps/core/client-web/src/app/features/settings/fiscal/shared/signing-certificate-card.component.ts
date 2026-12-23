@@ -1,3 +1,4 @@
+import { AuthService } from '../../../../core/services/auth';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -42,8 +43,12 @@ export class SigningCertificateCardComponent {
   private readonly notifications = inject(NotificationService);
 
   readonly context = input<InvoicingContext | null>(null);
-  /** Shown, not changeable: the reader may see the fiscal set-up without `taxes:edit`. */
-  readonly readonly = input(false);
+  /**
+   * The company's private key: its routes ask for `settings:edit_company` even to list it. Without it
+   * the card is not drawn and nothing is asked; it used to be, and the answer was a refusal.
+   */
+  private readonly auth = inject(AuthService);
+  readonly allowed = computed(() => this.auth.hasPermissions(['settings:edit_company']));
   /** A certificate was loaded or switched off: readiness should be read again. */
   readonly changed = output<void>();
 
@@ -77,7 +82,7 @@ export class SigningCertificateCardComponent {
   private loaded = false;
   constructor() {
     effect(() => {
-      if (!this.required() || this.loaded) return;
+      if (!this.required() || !this.allowed() || this.loaded) return;
       this.loaded = true;
       untracked(() => this.load());
     });

@@ -15,6 +15,7 @@ import { ANALISIS_MODULE, DATASHEETS_MODULE } from './manifests/analisis.manifes
 import { RRHH_MODULE } from './manifests/rrhh.manifest';
 import { MOVED_ROUTES } from './moved-routes';
 import type { AccessRequirement } from './route-access';
+import { EDIT_PERMISSION_DATA } from './screen-access';
 
 /**
  * Every module the ERP has. The one list.
@@ -53,9 +54,24 @@ export function platformModuleOf(module: ModuleManifest, route: ModuleRoute): Pl
   return route.platformModule ?? module.platformModule;
 }
 
+/**
+ * The permission that changes a window, as the data its page receives.
+ *
+ * Both hosts of a page —the router and the tab— hand it over under the same key, so
+ * `injectScreenAccess` reads one place whichever of them mounted the page.
+ */
+export function editDataOf(route: ModuleRoute): Record<string, string> {
+  return route.editPermission ? { [EDIT_PERMISSION_DATA]: route.editPermission } : {};
+}
+
 /** What opening a route takes, in the shape the one access rule reads (`canAccess`). */
 export function accessOf(module: ModuleManifest, route: ModuleRoute): AccessRequirement {
-  return { permission: route.permission, module: platformModuleOf(module, route), ...(route.feature ? { feature: route.feature } : {}) };
+  return {
+    permission: route.permission,
+    ...(route.alsoNeeds ? { alsoNeeds: route.alsoNeeds } : {}),
+    module: platformModuleOf(module, route),
+    ...(route.feature ? { feature: route.feature } : {}),
+  };
 }
 
 /**
@@ -165,7 +181,9 @@ export function buildModuleRoutes(): Routes {
       ...(route.data ?? {}),
       // `authenticated` is not grantable — see `requiredPermissionsFor`. Passing it through
       // as a required permission is what locked every non-wildcard role out of Home.
-      permissions: requiredPermissionsFor(route.permission),
+      permissions: requiredPermissionsFor(route.permission, route.alsoNeeds),
+      // What the page and its frame read to know whether this person may change it (`ScreenAccess`).
+      ...editDataOf(route),
       // The plan capability, checked by the same guard: an address typed or bookmarked does not
       // open what the menu does not offer.
       ...(route.feature ? { feature: route.feature } : {}),
@@ -216,9 +234,8 @@ export function buildMenu(module: ModuleManifest): MenuSection[] {
         path: fullPath(source, route),
         labelKey: route.menu.labelKey,
         icon: route.icon ?? source.icon,
-        permission: route.permission,
+        ...accessOf(source, route),
         module: platformModuleOf(source, route),
-        ...(route.feature ? { feature: route.feature } : {}),
       };
       const list = sections.get(route.menu.group);
       if (list) list.push(entry);

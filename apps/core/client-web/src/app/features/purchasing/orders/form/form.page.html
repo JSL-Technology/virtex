@@ -8,9 +8,12 @@
   [invalid]="form.invalid"
   [problems]="problems()"
   [form]="form"
+  [readOnly]="!editableByStatus()"
   (save)="save()"
   (cancelled)="cancel()"
 >
+  <vx-action-bar draftActions [actions]="actions()" [busy]="saving()" [unsaved]="form.dirty" />
+
   <div class="form-body" [formGroup]="form">
 
     @if (current()) {
@@ -21,7 +24,7 @@
         <app-ai-provenance-badge entityType="purchase_order" [entityId]="current()!.id" />
         @if (current()!.requisitionId) {
           <a class="doc-status__link"
-             [routerLink]="['/purchasing/requisitions', current()!.requisitionId, 'edit']">
+             [vxRecordLink]="['/purchasing/requisitions', current()!.requisitionId, 'edit']">
             {{ 'purchasing.orders.form.from_requisition' | translate }}
           </a>
         }
@@ -190,50 +193,10 @@
       </div>
     </section>
 
-    @if (current()) {
-      <section class="form-section doc-actions">
-        @if (canSubmit()) {
-          <button class="primary-button" type="button" [disabled]="saving()" (click)="submit()">
-            {{ 'purchasing.orders.form.submit' | translate }}
-          </button>
-        }
-        @if (canApprove()) {
-          <button class="primary-button" type="button" [disabled]="saving()" (click)="approve()">
-            {{ 'purchasing.orders.form.approve' | translate }}
-          </button>
-          <button class="danger-button" type="button" [disabled]="saving()" (click)="startReject()">
-            {{ 'purchasing.orders.form.reject' | translate }}
-          </button>
-        }
-        @if (canSend()) {
-          <button class="primary-button" type="button" [disabled]="saving()" (click)="send()">
-            {{ 'purchasing.orders.form.send' | translate }}
-          </button>
-        }
-        @if (canReceive()) {
-          <a class="primary-button" [routerLink]="['/purchasing/receipts/new']" [queryParams]="{ orderId: current()!.id }">
-            {{ 'purchasing.orders.form.receive' | translate }}
-          </a>
-        }
-        @if (canBill()) {
-          <button class="secondary-button" type="button" [disabled]="saving()" (click)="createBill()">
-            {{ 'purchasing.orders.form.create_bill' | translate }}
-          </button>
-        }
-        @if (canClose()) {
-          <button class="secondary-button" type="button" [disabled]="saving()" (click)="closeOrder()">
-            {{ 'purchasing.orders.form.close_order' | translate }}
-          </button>
-        }
-        @if (canCancel()) {
-          <button class="danger-button" type="button" [disabled]="saving()" (click)="startCancel()">
-            {{ 'purchasing.orders.form.cancel_order' | translate }}
-          </button>
-        }
-
-        @if (receipts().length) {
-          <div class="action-box">
-            <h3 class="action-box__title">{{ 'purchasing.orders.form.receipts_title' | translate }}</h3>
+    @if (receipts().length) {
+      <section class="form-section">
+        <h2 class="form-section-title">{{ 'purchasing.orders.form.receipts_title' | translate }}</h2>
+        <div class="table-wrapper">
             <table class="lines-table">
               <thead>
                 <tr>
@@ -250,7 +213,7 @@
                     <tr [class.voided]="receipt.status === 'VOID'">
                       <td>
                         @if (first) {
-                          <a [routerLink]="['/purchasing/receipts', receipt.id]">{{ receipt.number }}</a>
+                          <a [vxRecordLink]="['/purchasing/receipts', receipt.id]">{{ receipt.number }}</a>
                           @if (receipt.status === 'VOID') {
                             <span class="muted"> · {{ 'purchasing.receipts.status.void' | translate }}</span>
                           }
@@ -265,50 +228,7 @@
                 }
               </tbody>
             </table>
-          </div>
-        }
-
-        @if (rejecting()) {
-          <div class="action-box">
-            <label class="field">
-              <span>{{ 'purchasing.orders.form.reject_reason' | translate }}</span>
-              <textarea rows="2" maxlength="500"
-                [value]="rejectionReason()"
-                (input)="rejectionReason.set($any($event.target).value)"></textarea>
-            </label>
-            <div class="action-box__actions">
-              <button class="danger-button" type="button"
-                [disabled]="rejectionReason().trim().length < 3"
-                (click)="confirmReject()">
-                {{ 'purchasing.orders.form.confirm_reject' | translate }}
-              </button>
-              <button class="secondary-button" type="button" (click)="abortReject()">
-                {{ 'common.cancel' | translate }}
-              </button>
-            </div>
-          </div>
-        }
-
-        @if (cancelling()) {
-          <div class="action-box">
-            <label class="field">
-              <span>{{ 'purchasing.orders.form.cancel_reason' | translate }}</span>
-              <textarea rows="2" maxlength="500"
-                [value]="cancellationReason()"
-                (input)="cancellationReason.set($any($event.target).value)"></textarea>
-            </label>
-            <div class="action-box__actions">
-              <button class="danger-button" type="button"
-                [disabled]="cancellationReason().trim().length < 3"
-                (click)="confirmCancel()">
-                {{ 'purchasing.orders.form.confirm_cancel' | translate }}
-              </button>
-              <button class="secondary-button" type="button" (click)="abortCancel()">
-                {{ 'common.cancel' | translate }}
-              </button>
-            </div>
-          </div>
-        }
+        </div>
       </section>
     }
 

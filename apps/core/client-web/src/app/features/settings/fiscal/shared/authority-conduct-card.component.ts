@@ -1,3 +1,4 @@
+import { AuthService } from '../../../../core/services/auth';
 import { TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRef, computed, inject, input, signal } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -20,6 +21,7 @@ import { DialogService } from '../../../../core/services/dialog.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { StepUpSubject, authorization } from '../../../../core/services/step-up-actions';
+import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 
 const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
   TEST: 'settings.fiscal.authority.env_test',
@@ -53,7 +55,7 @@ const SUBMISSION_STATUSES = new Set([
 @Component({
   selector: 'vx-authority-conduct-card',
   standalone: true,
-  imports: [NonePipe, TranslateModule, VxBadgeComponent, VxDatePipe],
+  imports: [HasPermissionDirective, NonePipe, TranslateModule, VxBadgeComponent, VxDatePipe],
   templateUrl: './authority-conduct-card.component.html',
   styleUrls: ['./authority-conduct-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,7 +70,9 @@ export class AuthorityConductCardComponent implements OnInit {
   private readonly viewContainerRef = inject(ViewContainerRef);
   private readonly countries = inject(CountryService);
 
-  readonly readonly = input(false);
+  private readonly auth = inject(AuthService);
+  /** Shown, not changeable: the environment, the suspension and an authorized resend are `taxes:edit`. */
+  protected readonly readonly = computed(() => !this.auth.hasPermissions(['taxes:edit']));
   /** What the page already knows of the company's market: the authority is named from it. */
   readonly context = input<InvoicingContext | null>(null);
 

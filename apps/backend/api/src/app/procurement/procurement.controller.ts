@@ -1,16 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Patch,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { ProcurementService } from './procurement.service';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -18,6 +6,7 @@ import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { UpdatePurchaseRequisitionDto } from './dto/update-purchase-requisition.dto';
 import { RejectDto } from './dto/purchase-order.dto';
 import { InModule } from '../shared/product-scope/product-scope';
@@ -26,6 +15,11 @@ import { InModule } from '../shared/product-scope/product-scope';
 @Controller('procurement/requisitions')
 export class ProcurementController {
   constructor(private readonly procurementService: ProcurementService) {}
+
+  /** What the requisition's screen receives: the document, and why this person cannot approve it if they cannot. */
+  private async forViewer(requisition: Promise<PurchaseRequisition>, user: AuthenticatedUser) {
+    return this.procurementService.forApproval(await requisition, user.id);
+  }
 
   @Get()
   @HasPermission(PERMISSIONS.PROCUREMENT_VIEW)
@@ -43,7 +37,7 @@ export class ProcurementController {
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.procurementService.findOne(id, user.organizationId);
+    return this.forViewer(this.procurementService.findOne(id, user.organizationId), user);
   }
 
   @Post()
@@ -62,21 +56,21 @@ export class ProcurementController {
     @Body() dto: UpdatePurchaseRequisitionDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.procurementService.update(id, dto, user.organizationId);
+    return this.forViewer(this.procurementService.update(id, dto, user.organizationId), user);
   }
 
   @Post(':id/submit')
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
   submit(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.procurementService.submit(id, user.organizationId);
+    return this.forViewer(this.procurementService.submit(id, user.organizationId), user);
   }
 
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
   approve(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.procurementService.approve(id, user.organizationId, user.id);
+    return this.forViewer(this.procurementService.approve(id, user.organizationId, user.id), user);
   }
 
   @Post(':id/reject')
@@ -87,14 +81,14 @@ export class ProcurementController {
     @Body() dto: RejectDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.procurementService.reject(id, user.organizationId, user.id, dto.reason);
+    return this.forViewer(this.procurementService.reject(id, user.organizationId, user.id, dto.reason), user);
   }
 
   @Post(':id/reopen')
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
   reopen(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.procurementService.reopen(id, user.organizationId);
+    return this.forViewer(this.procurementService.reopen(id, user.organizationId), user);
   }
 
   @Delete(':id')

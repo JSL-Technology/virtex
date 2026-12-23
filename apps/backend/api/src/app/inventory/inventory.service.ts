@@ -371,7 +371,7 @@ export class InventoryService implements GoodsReceiptPort {
       if (!product) {
         throw new NotFoundError('inventory.product_id_not_found', { id });
       }
-      const { unitConversions, ...changes } = updateProductDto;
+      const { unitConversions, imageIds = [], ...changes } = updateProductDto;
       // How the stock is tracked changes only while there is none (V4): units already counted
       // without lots cannot be split into lots afterwards, nor lots merged into none. Read under
       // the product's lock, the one every movement takes first, so no receipt slips in between.
@@ -446,6 +446,8 @@ export class InventoryService implements GoodsReceiptPort {
       // A price or cost that changes leaves a row behind: who, when, from what, to what.
       const before = { price: Number(product.price), cost: Number(product.cost) };
       const saved = await manager.save(manager.merge(Product, product, changes));
+      // A new photo becomes the product's picture with the rest of the edit, or not at all.
+      if (imageIds.length) await this.images.claimImages(manager, organizationId, saved.id, imageIds);
       if (
         unitConversions !== undefined ||
         changes.unitOfMeasure !== undefined ||

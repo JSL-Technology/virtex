@@ -1,3 +1,4 @@
+import { AuthService } from '../../../../core/services/auth';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { FiscalEmissionMode, InvoicingContext } from '../../../../core/services/invoices';
@@ -35,8 +36,9 @@ export class EmissionModeCardComponent {
 
   /** What the invoice form will offer, as the server computes it. */
   readonly context = input<InvoicingContext | null>(null);
-  /** Shown, not changeable: the reader may see the fiscal set-up without `taxes:edit`. */
-  readonly readonly = input(false);
+  private readonly auth = inject(AuthService);
+  /** Shown, not changeable: the mode is a setting of the company, and that is the permission its route asks for. */
+  protected readonly readonly = computed(() => !this.auth.hasPermissions(['settings:edit_company']));
   /** The mode, once read and every time it is changed. */
   readonly modeChange = output<FiscalEmissionMode>();
   /** The mode was saved: whatever depends on it should be read again. */

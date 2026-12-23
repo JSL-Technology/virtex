@@ -27,6 +27,11 @@ import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { SuppliersService } from '../../../../core/api/suppliers.service';
 import { Supplier } from '../../../../core/models/supplier.model';
+import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
+import { DialogService } from '../../../../core/services/dialog.service';
+import { MenuItem } from '../../../../shared/components/context-menu';
+import { injectScreenAccess } from '../../../../core/modules/screen-access';
+import { PurchaseRequisitionAction, purchaseRequisitionActions } from '../../data/purchase-requisition.actions';
 
 /**
  * Raising and deciding a purchase requisition.
@@ -43,7 +48,7 @@ import { Supplier } from '../../../../core/models/supplier.model';
 @Component({
   selector: 'app-requisition-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [ActionBarComponent, VxNumberInputDirective, 
     CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
@@ -63,16 +68,11 @@ export class RequisitionFormPage implements OnInit {
   private readonly documentIntents = handleDocumentIntents({
     route: () => (this.current()?.id ? `/purchasing/requisitions/${this.current()!.id}/edit` : null),
     ready: () => !!this.current(),
-    actions: {
-      'submit': () => this.canSubmit() && this.submit(),
-      'approve': () => this.canDecide() && this.approve(),
-      'reject': () => this.canDecide() && this.startReject(),
-      'reopen': () => this.canReopen() && this.reopen(),
-      'convert': () => this.canConvert() && document.getElementById('convertSupplier')?.focus(),
-    },
+    actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
   });
 
   private readonly fb = inject(FormBuilder);
+  private readonly dialog = inject(DialogService);
   private readonly router = inject(Router);
   private readonly purchasing = inject(PurchasingService);
   private readonly inventory = inject(InventoryService);
@@ -113,11 +113,29 @@ export class RequisitionFormPage implements OnInit {
   });
 
   /** Only a draft may be edited: a document under review cannot change under its reviewer. */
-  readonly editable = computed(() => this.isNew() || this.status() === 'DRAFT');
-  readonly canSubmit = computed(() => this.status() === 'DRAFT');
-  readonly canDecide = computed(() => this.status() === 'PENDING_APPROVAL');
-  /** An approved requisition becomes an order: the step the lifecycle shows next (QA R3-M07). */
-  readonly canConvert = computed(() => this.status() === 'APPROVED');
+  readonly editableByStatus = computed(() => this.isNew() || this.status() === 'DRAFT');
+  private readonly access = injectScreenAccess();
+  readonly editable = computed(() => this.editableByStatus() && this.access.canEdit());
+
+  /** What can be done with the requisition: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
+    const requisition = this.current();
+    return requisition ? purchaseRequisitionActions(requisition, (action) => this.runAction(action)) : [];
+  });
+
+  private runAction(action: PurchaseRequisitionAction): void {
+    const steps: Record<PurchaseRequisitionAction, () => unknown> = {
+      submit: () => this.submit(),
+      approve: () => this.approve(),
+      convert: () => this.convertToOrder(),
+      reopen: () => this.reopen(),
+      reject: () => this.reject(),
+    };
+    void steps[action]();
+  }
+
+  /** An approved requisition becomes an order (QA R3-M07), once it is known who will supply it. */
+  protected readonly choosingSupplier = computed(() => this.status() === 'APPROVED' && this.access.canEdit());
   readonly convertSupplier = new FormControl<string | null>(null, Validators.required);
   private readonly suppliersApi = inject(SuppliersService);
   protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> =>
@@ -126,9 +144,6 @@ export class RequisitionFormPage implements OnInit {
   protected readonly supplierName = (supplier: Supplier): string => supplier.name;
   protected readonly supplierIdOf = (supplier: Supplier): string => supplier.id;
   protected readonly supplierTaxId = (supplier: Supplier): string | null => supplier.taxId ?? null;
-  readonly canReopen = computed(
-    () => this.status() === 'REJECTED' || this.status() === 'PENDING_APPROVAL',
-  );
 
   readonly total = signal(0);
 
@@ -326,6 +341,7 @@ export class RequisitionFormPage implements OnInit {
     const supplierId = this.convertSupplier.value;
     if (!supplierId) {
       this.convertSupplier.markAsTouched();
+      document.getElementById('convertSupplier')?.focus();
       return;
     }
     this.saving.set(true);
@@ -342,29 +358,19 @@ export class RequisitionFormPage implements OnInit {
     this.act(this.purchasing.approveRequisition(this.current()!.id));
   }
 
-  /**
-   * Rejecting asks for a reason first.
-   *
-   * Inline rather than through a browser prompt: a rejection with no reason leaves the requester
-   * guessing what to change, and `window.prompt` cannot be styled, translated or tested.
-   */
-  readonly rejecting = signal(false);
-  readonly rejectionReason = signal('');
-
-  startReject(): void {
-    this.rejecting.set(true);
-  }
-
-  cancelReject(): void {
-    this.rejecting.set(false);
-    this.rejectionReason.set('');
-  }
-
-  confirmReject(): void {
-    const reason = this.rejectionReason().trim();
-    if (reason.length < 3) return;
-    this.act(this.purchasing.rejectRequisition(this.current()!.id, reason));
-    this.cancelReject();
+  /** Rejecting asks for a reason first: without one the requester is left guessing what to change. */
+  async reject(): Promise<void> {
+    const reason = await this.dialog.prompt({
+      title: 'purchasing.requisitions.form.reject_title',
+      message: 'purchasing.requisitions.form.reject_message',
+      placeholder: 'purchasing.requisitions.form.reject_reason',
+      minLength: 3,
+      tooShort: 'purchasing.orders.form.close_reason_too_short',
+      confirmText: 'purchasing.requisitions.form.confirm_reject',
+      variant: 'danger',
+    });
+    if (!reason) return;
+    this.act(this.purchasing.rejectRequisition(this.current()!.id, reason.trim()));
   }
 
   reopen(): void {

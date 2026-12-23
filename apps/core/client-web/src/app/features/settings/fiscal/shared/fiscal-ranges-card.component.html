@@ -4,8 +4,8 @@
       <h2 id="fiscal-ranges-title" class="card__title">{{ 'settings.pages.einvoicing.ranges_title' | translate }}</h2>
       <p class="card__subtitle">{{ 'settings.pages.einvoicing.ranges_note' | translate }}</p>
     </div>
-    <!-- Registering a range is `taxes:edit`; without it the ranges are read, not added to (CG-17). -->
-    @if (!readonly()) {
+    <!-- Registering a range is `taxes:create`; without it the ranges are read, not added to (CG-17). -->
+    @if (canRegister()) {
       <button class="primary-button" type="button" (click)="toggleForm()">
         {{ (showForm() ? 'settings.pages.einvoicing.cancel' : 'settings.pages.einvoicing.add_range') | translate }}
       </button>
@@ -13,7 +13,7 @@
   </div>
 
   <div class="card__body">
-    @if (showForm() && !readonly()) {
+    @if (showForm() && canRegister()) {
       <form class="ranges__form" [formGroup]="form" (ngSubmit)="register()">
         <div class="ranges__grid">
           <label class="form-field">

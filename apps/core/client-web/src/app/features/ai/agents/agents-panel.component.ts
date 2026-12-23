@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -37,6 +37,8 @@ export class AiAgentsPanelComponent implements OnInit {
   readonly proposals = signal<CopilotProposalEntry[]>([]);
   readonly feedback = signal<CopilotFeedbackReport | null>(null);
   readonly running = signal(false);
+  /** Turning the agent on and bounding it is `ai_agents:manage`; reading what it did is not. */
+  protected readonly canManage = computed(() => this.auth.hasPermissions(['ai_agents:manage']));
 
   /** The replenishment agent is a plan feature (`ai_agents`); the log of runs is not. */
   readonly agentsInPlan = this.auth.hasFeature('ai_agents');

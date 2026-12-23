@@ -2,7 +2,7 @@ import { Injectable, inject, Type } from '@angular/core';
 import { TabDefinition, TabType } from './tab.model';
 import { GenericModulePage } from './components/generic-module.page';
 import { AuthService } from '../services/auth';
-import { resolveRoute, RegisteredRoute } from '../modules/module-registry';
+import { editDataOf, resolveRoute, RegisteredRoute } from '../modules/module-registry';
 import { WindowKind, requiredPermissionsFor} from '../modules/module-manifest';
 
 export interface ResolvedTab {
@@ -115,12 +115,12 @@ export class TabRegistryService {
       previewable: route.previewable,
       // `authenticated` means "any signed-in user"; it is not a grantable permission, so it must
       // not be handed to hasPermissions() — which would deny it for everyone.
-      permissions: requiredPermissionsFor(route.permission),
+      permissions: requiredPermissionsFor(route.permission, route.alsoNeeds),
       module: entry.access.module ?? undefined,
       feature: route.feature,
       entityKeyFn: route.entityKeyFn ?? (() => `module:${path}`),
       titleFn: route.titleFn,
-      data: route.data,
+      data: { ...(route.data ?? {}), ...editDataOf(route) },
       load: route.load as () => Promise<Type<unknown>>,
     };
   }

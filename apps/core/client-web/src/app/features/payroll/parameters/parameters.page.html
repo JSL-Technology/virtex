@@ -273,7 +273,7 @@
       }
     </header>
 
-    @if (contributionDraft(); as draft) {
+    @if (canManage() && contributionDraft(); as draft) {
       <div class="editor">
         <label class="field">
           <span>{{ 'payroll.parameters.regime' | translate }}</span>
@@ -377,7 +377,7 @@
       }
     </header>
 
-    @if (referenceDraft(); as draft) {
+    @if (canManage() && referenceDraft(); as draft) {
       <div class="editor">
         <label class="field">
           <span>{{ 'payroll.parameters.key' | translate }}</span>

@@ -15,6 +15,8 @@ import { InventoryService } from '../../../core/api/inventory.service';
 import { CurrenciesService } from '../../../core/api/currencies.service';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { NotificationService } from '../../../core/services/notification';
+import { AuthService } from '../../../core/services/auth';
+import { authServiceMock } from '../../../../testing/service-mocks';
 
 /**
  * Editing a draft (`/invoices/:id/edit`).
@@ -115,6 +117,7 @@ describe('NewInvoicePage, editing a draft', () => {
           { provide: ProductUnitsService, useValue: productUnitsStub() },
           { provide: PriceListsService, useValue: { resolvePrices: jest.fn(() => of([])) } },
           { provide: NotificationService, useValue: notifications },
+        { provide: AuthService, useValue: authServiceMock({ user: { id: 'u1' }, permissions: ['*'] }) },
         ],
       })
       .compileComponents();

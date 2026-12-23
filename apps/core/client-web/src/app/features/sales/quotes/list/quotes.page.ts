@@ -6,7 +6,7 @@ import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../../sha
 import { BranchesService } from '../../../../core/tenancy/branches.service';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Ban, CheckCircle, Copy, FileText, LucideAngularModule, PlusCircle, RotateCw, Send, XCircle } from 'lucide-angular';
+import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../../shared/components/gestures';
@@ -18,6 +18,8 @@ import { RowLinkDirective } from '../../../../shared/directives/row-link.directi
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
 import { InboundMailInboxComponent } from '../../../inbound-mail/inbound-mail-inbox.component';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { rowSections } from '../../../../shared/components/action-bar';
+import { quoteActions } from '../data/quote.actions';
 
 /** The colour each state carries. Expired overrides the stored state: it is what matters. */
 export const QUOTE_TONE: Record<QuoteStatus, VxTone> = {
@@ -54,24 +56,8 @@ export class QuotesPage implements OnInit {
     row: (ctx) => {
       const quote = ctx.entity as Quote;
       const path = `/quotes/${quote.id}/edit`;
-      const ask = (action: string) => this.menuIntents.request(path, action);
       return [
-        {
-          id: 'document',
-          items: [
-            { id: 'mark-sent', label: 'sales.quotes.mark_sent', icon: Send, permission: 'invoices:create', visible: () => quote.status === 'DRAFT', run: () => ask('mark-sent') },
-            { id: 'accept', label: 'sales.quotes.accept', icon: CheckCircle, permission: 'invoices:create', visible: () => ['DRAFT', 'SENT'].includes(quote.status), run: () => ask('accept') },
-            { id: 'convert', label: 'sales.quotes.convert', icon: FileText, permission: 'invoices:create', visible: () => quote.status === 'ACCEPTED', run: () => ask('convert') },
-            { id: 'duplicate', label: 'sales.quotes.duplicate', icon: Copy, permission: 'invoices:create', run: () => ask('duplicate') },
-          ],
-        },
-        {
-          id: 'corrections',
-          items: [
-            { id: 'reject', label: 'sales.quotes.reject', icon: XCircle, danger: true, permission: 'invoices:create', visible: () => ['DRAFT', 'SENT', 'ACCEPTED'].includes(quote.status), run: () => ask('reject') },
-            { id: 'cancel', label: 'sales.quotes.cancel_quote', icon: Ban, danger: true, permission: 'invoices:create', visible: () => ['DRAFT', 'SENT'].includes(quote.status), run: () => ask('cancel') },
-          ],
-        },
+        ...rowSections(quoteActions(quote, (action) => this.menuIntents.request(path, action))),
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },
       ];
     },

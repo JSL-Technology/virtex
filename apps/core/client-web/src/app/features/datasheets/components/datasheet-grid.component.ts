@@ -1,12 +1,5 @@
 
-import {
-  Component,
-  ElementRef,
-  Input,
-  OnDestroy,
-  OnInit,
-  ViewChild,
-  ViewEncapsulation, inject } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, ViewChild, ViewEncapsulation, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NotificationService } from '../../../core/services/notification';
 import { HotTableComponent } from '@handsontable/angular-wrapper';
@@ -32,6 +25,10 @@ registerAllModules();
 export class DatasheetGridComponent implements OnInit, OnDestroy {
   private readonly notificationService = inject(NotificationService);
   @Input() id = 'hot-editor';
+  /** The book is only being looked at: its cells do not open and the menu does not insert or delete. */
+  @Input() set readOnly(value: boolean) {
+    this.hotSettings = { ...this.hotSettings, readOnly: value, contextMenu: !value };
+  }
   @ViewChild(HotTableComponent) private hotTable?: HotTableComponent;
 
   /**

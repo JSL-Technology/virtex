@@ -23,6 +23,7 @@ import {
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { NotificationService } from '../../core/services/notification';
 import { VX_SORT, sortable } from '../../shared/components/sort';
+import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 
 /**
  * The extensions manager: install signed extensions into the tenant, grant them capabilities, run
@@ -35,7 +36,7 @@ import { VX_SORT, sortable } from '../../shared/components/sort';
 @Component({
   selector: 'app-extensions-page',
   standalone: true,
-  imports: [...VX_SORT, 
+  imports: [HasPermissionDirective, ...VX_SORT, 
     CommonModule,
     RouterLink,
     ReactiveFormsModule,
@@ -86,8 +87,11 @@ export class ExtensionsPage {
    * Exact strings, matching the server's `hasPlatformPermission`.
    */
   private readonly platformPermissions = computed(() => new Set(this.auth.currentUser()?.permissions ?? []));
-  readonly canPublish = computed(() => this.platformPermissions().has('platform:extensions:publish'));
-  readonly canRevoke = computed(() => this.platformPermissions().has('platform:extensions:revoke'));
+  private readonly canManage = computed(() => this.auth.hasPermissions(['extensions:manage']));
+  readonly canPublish = computed(() => this.canManage() && this.platformPermissions().has('platform:extensions:publish'));
+  readonly canRevoke = computed(() => this.canManage() && this.platformPermissions().has('platform:extensions:revoke'));
+  /** What the company consents to is `extensions:install`; without it the switch only tells. */
+  readonly canInstall = computed(() => this.auth.hasPermissions(['extensions:install']));
 
   readonly registerForm = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2)]],

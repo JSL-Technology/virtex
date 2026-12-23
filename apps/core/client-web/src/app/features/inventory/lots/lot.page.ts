@@ -13,6 +13,7 @@ import { StockLotEventKind, StockLotMovementRow, StockLotTrace, StockService } f
 import { stockSourceLink } from '../data/stock-source-routes';
 import { LOT_STATUS_TONE } from './lots.page';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -27,7 +28,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 @Component({
   selector: 'app-stock-lot-page',
   standalone: true,
-  imports: [NonePipe, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
+  imports: [RecordLinkDirective, NonePipe, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
   templateUrl: './lot.page.html',
   styleUrls: ['../../../shared/styles/document-form.scss', './lot.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

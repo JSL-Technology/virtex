@@ -9,6 +9,7 @@
   [invalid]="priceListForm.invalid"
   [problems]="problems()"
   [form]="priceListForm"
+  [recordName]="recordName()"
   saveLabelKey="masters.price_lists_form.save_list"
   cancelLabelKey="masters.price_lists_form.cancel"
   (save)="savePriceList()"
@@ -96,7 +97,7 @@
                                         [attr.aria-label]="'masters.price_lists_form.price' | translate">
                                 </td>
                                 <td class="actions-column text-center">
-                                    <button type="button" class="icon-button delete" (click)="removeLine(i)" [disabled]="lines.length <= 1">
+                                    <button vxEditOnly type="button" class="icon-button delete" (click)="removeLine(i)" [disabled]="lines.length <= 1">
                                         <lucide-icon [img]="TrashIcon" size="16"></lucide-icon>
                                     </button>
                                 </td>
@@ -105,7 +106,7 @@
                     </tbody>
                 </table>
             </div>
-      <button type="button" class="secondary-button add-line-btn" (click)="addLine()">
+      <button vxEditOnly type="button" class="secondary-button add-line-btn" (click)="addLine()">
         <lucide-icon [img]="PlusIcon" size="16" aria-hidden="true"></lucide-icon>
         <span>{{ 'masters.price_lists_form.add_line' | translate }}</span>
       </button>

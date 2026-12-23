@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { Ban, Banknote, Calculator, CheckCircle, LucideAngularModule, Plus, RotateCw } from 'lucide-angular';
+import { LucideAngularModule, Plus, RotateCw } from 'lucide-angular';
 import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -20,6 +20,9 @@ import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
+import { AuthService } from '../../../core/services/auth';
+import { rowSections } from '../../../shared/components/action-bar';
+import { payrollRunActions } from '../data/payroll-run.actions';
 
 /**
  * Lo que significa cada estado de una nómina, no de qué color se pinta.
@@ -56,6 +59,7 @@ const STATUS_TONE: Record<PayrollRunStatus, VxTone> = {
 })
 export class PayrollRunsPage {
   private readonly menuIntents = inject(DocumentIntentService);
+  private readonly menuAuth = inject(AuthService);
   private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly runsMenu: ListMenuConfig<PayrollRun> = {
@@ -64,22 +68,9 @@ export class PayrollRunsPage {
     row: (ctx) => {
       const run = ctx.entity as PayrollRun;
       const path = `/payroll/runs/${run.id}`;
-      const ask = (action: string) => this.menuIntents.request(path, action);
+      const viewerId = this.menuAuth.currentUser()?.id ?? null;
       return [
-        {
-          id: 'document',
-          items: [
-            { id: 'calculate', label: 'payroll.runs.calculate', icon: Calculator, permission: 'payroll:process', visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('calculate') },
-            { id: 'approve', label: 'payroll.runs.approve', icon: CheckCircle, permission: 'payroll:approve', visible: () => run.status === 'CALCULATED', run: () => ask('approve') },
-            { id: 'pay', label: 'payroll.runs.pay', icon: Banknote, permission: 'payroll:pay', visible: () => run.status === 'APPROVED', run: () => ask('pay') },
-          ],
-        },
-        {
-          id: 'corrections',
-          items: [
-            { id: 'cancel', label: 'payroll.runs.cancel', icon: Ban, danger: true, permission: 'payroll:process', visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('cancel') },
-          ],
-        },
+        ...rowSections(payrollRunActions(run, viewerId, (action) => this.menuIntents.request(path, action))),
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.reload() }] },
       ];
     },

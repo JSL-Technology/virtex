@@ -1,3 +1,4 @@
+import { AuthService } from '../../../core/services/auth';
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.component';
 import type { DocumentLot } from '../../inventory/data/stock.service';
@@ -35,7 +36,6 @@ import { CurrenciesService, Currency } from '../../../core/api/currencies.servic
 import { Customer } from '../../../core/models/customer.model';
 import { Product } from '../../../core/models/product.model';
 import { NotificationService } from '../../../core/services/notification';
-import { InvoiceToolbarComponent } from '../components/invoice-toolbar/invoice-toolbar.component';
 import { InvoiceSelectionDialogComponent } from '../components/invoice-selection-dialog/invoice-selection-dialog.component';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
@@ -53,6 +53,8 @@ import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payme
 import { VxFiscalFieldsComponent, answeredFiscalFields, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
+import { FileUp, LucideAngularModule } from 'lucide-angular';
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 
 /**
  * Issuing a sales document.
@@ -72,11 +74,12 @@ import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 @Component({
   selector: 'app-new-invoice-page',
   standalone: true,
-  imports: [NonePipe, LotLinesEditorComponent, VxNumberInputDirective, PercentInputDirective, VxFiscalFieldsComponent,
+  imports: [
+    CanOpenDirective,
+    LucideAngularModule,NonePipe, LotLinesEditorComponent, VxNumberInputDirective, PercentInputDirective, VxFiscalFieldsComponent,
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
-    InvoiceToolbarComponent,
     InvoiceSelectionDialogComponent,
     TranslateModule,
     ...FORMAT_PIPES,
@@ -90,6 +93,7 @@ import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NewInvoicePage implements OnInit {
+  protected readonly CopyFromIcon = FileUp;
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
   private readonly translate = inject(TranslateService);
@@ -539,6 +543,8 @@ export class NewInvoicePage implements OnInit {
 
   /** Lo tecleado cuando se pidió crear, para que el diálogo arranque con ello. */
   protected readonly newCustomerName = signal('');
+  /** «Crear cliente» from the field: only for whoever may register customers. */
+  protected readonly canCreateCustomer = inject(AuthService).hasPermissions(['customers:create']);
   protected readonly creatingCustomer = signal(false);
   /** Por dónde le responde el diálogo al campo. Ver `createCustomer`. */
   private customerCreation: Subject<Customer | null> | null = null;

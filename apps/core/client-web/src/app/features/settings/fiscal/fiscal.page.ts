@@ -1,4 +1,3 @@
-import { SettingsShellService } from '../shell';
 import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FiscalEmissionMode, InvoicesService, InvoicingContext } from '../../../core/services/invoices';
@@ -37,9 +36,6 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FiscalSettingsPage implements OnInit {
-  /** Whether this person may change the fiscal set-up (`taxes:edit`); read only otherwise. */
-  protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
-
   private invoices = inject(InvoicesService);
   private notifications = inject(NotificationService);
   private fiscalSettings = inject(FiscalSettingsService);

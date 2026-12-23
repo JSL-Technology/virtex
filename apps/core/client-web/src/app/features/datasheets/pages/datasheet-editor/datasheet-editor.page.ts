@@ -15,11 +15,13 @@ import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxErrorStateComponent } from '../../../../shared/components/feedback';
 import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
+import { EditOnlyDirective } from '../../../../shared/directives/edit-only.directive';
+import { injectScreenAccess } from '../../../../core/modules/screen-access';
 
 @Component({
   selector: 'app-datasheet-editor',
   standalone: true,
-  imports: [CommonModule, VxErrorStateComponent, RouterModule, TranslateModule, LucideAngularModule, DatasheetGridComponent, DatasheetSidebarComponent, FormsModule, ...VX_FORM_A11Y],
+  imports: [EditOnlyDirective, CommonModule, VxErrorStateComponent, RouterModule, TranslateModule, LucideAngularModule, DatasheetGridComponent, DatasheetSidebarComponent, FormsModule, ...VX_FORM_A11Y],
   styleUrl: './datasheet-editor.page.scss',
   template: `
     @if (loadError(); as error) {
@@ -33,18 +35,18 @@ import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
             <div class="icon-wrapper">
               <lucide-icon [name]="FileSpreadsheetIcon" [size]="18"></lucide-icon>
             </div>
-            <input type="text" [value]="bookName()" (input)="bookName.set($any($event.target).value)" />
+            <input type="text" [readOnly]="!access.canEdit()" [attr.aria-label]="'datasheets.book_name' | translate" [value]="bookName()" (input)="bookName.set($any($event.target).value)" />
           </div>
           <div class="separator"></div>
           <div class="actions">
-            <button type="button" (click)="saveBook()" class="btn-icon" [title]="'datasheets.save' | translate" [attr.aria-label]="'datasheets.save' | translate">
+            <button vxEditOnly type="button" (click)="saveBook()" class="btn-icon" [title]="'datasheets.save' | translate" [attr.aria-label]="'datasheets.save' | translate">
               <lucide-icon [name]="SaveIcon" [size]="18"></lucide-icon>
             </button>
             <button type="button" (click)="refreshGrid()" class="btn-icon" [title]="'datasheets.refresh_data' | translate" [attr.aria-label]="'datasheets.refresh_data' | translate">
               <lucide-icon [name]="RefreshIcon" [size]="18"></lucide-icon>
             </button>
             <div class="separator"></div>
-            <div class="mode-toggle">
+            <div vxEditOnly class="mode-toggle">
                <span class="mode-label">{{ (isSnapshot ? 'datasheets.mode_snapshot' : 'datasheets.mode_live') | translate }}</span>
                <button (click)="toggleMode()" class="toggle-switch" [class.active]="!isSnapshot">
                   <div class="toggle-dot"></div>
@@ -56,7 +58,7 @@ import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
         <!-- History, Share and Insert chart were buttons with nothing behind them (QA R3-A06); they
              return when they do something. «Import from the ERP» opens the wizard. -->
         <div class="toolbar-right">
-          <button type="button" class="btn-secondary" (click)="sidebarTab.set('import')">
+          <button vxEditOnly type="button" class="btn-secondary" (click)="sidebarTab.set('import')">
             <lucide-icon [name]="DatabaseIcon" [size]="16"></lucide-icon>
             {{ 'datasheets.import_erp' | translate }}
           </button>
@@ -70,6 +72,7 @@ import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
         <div class="fx-icon">fx</div>
         <input
           type="text"
+          [readOnly]="!access.canEdit()"
           [(ngModel)]="formulaValue"
           (input)="onFormulaInput($event)"
           [placeholder]="'datasheets.formula_placeholder' | translate"
@@ -97,11 +100,12 @@ import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
       <!-- Grid Area -->
       <div class="grid-area">
         <div class="spreadsheet-container">
-           <app-datasheet-grid></app-datasheet-grid>
+           <app-datasheet-grid [readOnly]="!access.canEdit()"></app-datasheet-grid>
         </div>
 
         <!-- Sidebar -->
-        <div class="sidebar-container">
+        <!-- The panel formats cells and imports into them: a reader has nothing to do in it. -->
+        <div vxEditOnly class="sidebar-container">
            <app-datasheet-sidebar [activeTab]="sidebarTab()" (importRequested)="onImportRequested($event)" (cellTypeChange)="grid.setCellType($event)"></app-datasheet-sidebar>
         </div>
       </div>
@@ -117,6 +121,8 @@ import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
   `
 })
 export class DatasheetEditorPage implements OnInit {
+  /** Whoever may only look at the book reads it: no name, cells or mode to change (V-06). */
+  protected readonly access = injectScreenAccess();
   private readonly notificationService = inject(NotificationService);
   @ViewChild(DatasheetGridComponent) grid!: DatasheetGridComponent;
 
@@ -205,7 +211,7 @@ export class DatasheetEditorPage implements OnInit {
   }
 
   async saveBook() {
-    if (!this.opened) return;
+    if (!this.opened || !this.access.canEdit()) return;
     try {
       const saved = await firstValueFrom(this.variablesService.saveBook({
          id: this.bookId && this.bookId !== 'new' ? this.bookId : undefined,

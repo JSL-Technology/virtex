@@ -1,3 +1,4 @@
+import { AuthService } from '../../../../core/services/auth';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -46,8 +47,11 @@ export class FiscalRangesCardComponent implements OnInit {
   readonly emissionModeApplies = input(false);
   /** What the market's authority issues with a range, or null where it issues nothing. */
   readonly secretKind = input<FiscalRangeSecretKind | null>(null);
-  /** Shown, not changeable: the reader may see the ranges without `taxes:edit`. */
-  readonly readonly = input(false);
+  private readonly auth = inject(AuthService);
+  /** Shown, not changeable: retiring a range and putting it back in force are `taxes:edit`. */
+  protected readonly readonly = computed(() => !this.auth.hasPermissions(['taxes:edit']));
+  /** Registering a range is `taxes:create`, which a person may hold without the other. */
+  protected readonly canRegister = computed(() => this.auth.hasPermissions(['taxes:create']));
   /** A range was registered, retired or reactivated: whatever depends on it should be read again. */
   readonly changed = output<void>();
 

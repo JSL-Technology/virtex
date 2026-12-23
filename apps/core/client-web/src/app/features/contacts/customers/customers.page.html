@@ -59,7 +59,7 @@
                 >
                   <lucide-icon [img]="StatementIcon" size="18" aria-hidden="true"></lucide-icon>
                 </a>
-                <a
+                <a *appHasPermission="'customers:edit'"
                   [routerLink]="['/contacts/customers', customer.id, 'edit']"
                   class="icon-button"
                   [attr.aria-label]="'contacts.customers.edit' | translate"
@@ -67,7 +67,7 @@
                   <lucide-icon [img]="EditIcon" size="18" aria-hidden="true"></lucide-icon>
                 </a>
                 @if (!customer.isFinalConsumer) {
-                  <button
+                  <button *appHasPermission="'customers:delete'"
                     type="button"
                     class="icon-button delete"
                     [attr.aria-label]="'contacts.customers.delete' | translate"

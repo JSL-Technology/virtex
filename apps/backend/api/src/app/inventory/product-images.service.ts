@@ -83,11 +83,12 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
   }
 
   /**
-   * Give a new product the photos it was created from.
+   * Give a product its photos: the ones it was created from, or new ones added while editing it.
    *
    * Only images of this tenant that no product has claimed yet: an image id from another tenant is
    * invisible here, and one already on a product cannot be stolen by naming it. The first becomes
-   * the primary image, which every read of the product shows (`urlsFor`). Its URL is not copied onto
+   * the primary image, which every read of the product shows (`urlsFor`); the one that was primary
+   * stays in its gallery. Its URL is not copied onto
    * the product: that copy was a presigned URL, and it died fifteen minutes later.
    */
   async claimImages(
@@ -105,6 +106,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
     if (images.length !== unique.length) {
       throw new NotFoundError('inventory.product_image.not_found');
     }
+    await manager.update(ProductImage, { organizationId, productId, isPrimary: true }, { isPrimary: false });
     const ordered = unique.map((id) => images.find((image) => image.id === id)!);
     for (const [index, image] of ordered.entries()) {
       image.productId = productId;

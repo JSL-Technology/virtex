@@ -1,3 +1,4 @@
+import { AuthService } from './auth';
 import { Injectable, inject } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
@@ -15,8 +16,11 @@ export interface SafeDeleteOptions {
   /** Asks the server what still uses the record. */
   check: () => Observable<RecordDependents>;
   remove: () => Observable<unknown>;
-  /** Present when the record can be deactivated instead; absent hides that offer. */
-  deactivate?: () => Observable<unknown>;
+  /**
+   * Present when the record can be deactivated instead. Deactivating is an edit, with its own
+   * permission: whoever may delete but not edit is told why it cannot go, not offered a refusal.
+   */
+  deactivate?: { permission: string; run: () => Observable<unknown> };
   keys: {
     /** Confirmation for a record nothing uses. */
     confirmTitle: string;
@@ -43,6 +47,7 @@ export type SafeDeleteOutcome = 'deleted' | 'deactivated' | 'cancelled';
  */
 @Injectable({ providedIn: 'root' })
 export class SafeDeleteService {
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(DialogService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
@@ -60,11 +65,13 @@ export class SafeDeleteService {
 
     if (usage.dependents.length > 0) {
       const summary = this.summary(usage.dependents);
-      if (!options.deactivate) {
-        // Nothing to decide: an alert, not a confirmation with a «Cancel» that calls off nothing.
+      const { deactivate: alternative } = options;
+      if (!alternative || !this.auth.hasPermissions([alternative.permission])) {
+        // Nothing to decide: an alert, not a confirmation with a «Cancel» that calls off nothing. The
+        // record's own sentence suggests deactivating it, which is not this person's to do.
         await this.dialog.alert({
           title: keys.blockedTitle,
-          message: this.translate.instant(keys.blockedMessage, { name, summary }),
+          message: this.translate.instant(alternative ? 'common.record_in_use' : keys.blockedMessage, { name, summary }),
           variant: 'warning',
         });
         return 'cancelled';
@@ -78,7 +85,7 @@ export class SafeDeleteService {
       });
       if (!deactivate) return 'cancelled';
       try {
-        await firstValueFrom(options.deactivate());
+        await firstValueFrom(alternative.run());
         this.notifications.showSuccess(keys.deactivated ?? 'common.record_deactivated', { name });
         return 'deactivated';
       } catch (error) {

@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, si
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { LucideAngularModule, Calculator, CheckCircle, Banknote, XCircle, Plus, Trash2 } from 'lucide-angular';
+import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable, catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 import { TreasuryService, CashPositionRow } from '../../../accounting/data/treasury.service';
 import { DocumentShellComponent, DocumentTone } from '../../../../shared/components/gestures';
@@ -23,6 +23,11 @@ import { refreshWhenStale } from '../../../../core/data/data-version.service';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
 import { AuthService } from '../../../../core/services/auth';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
+import { MenuItem } from '../../../../shared/components/context-menu';
+import { injectScreenAccess } from '../../../../core/modules/screen-access';
+import { PayrollRunAction, payrollRunActions } from '../../data/payroll-run.actions';
+import { RevealDirective } from '../../../../shared/directives/reveal.directive';
 
 /**
  * One payroll run, from draft to paid.
@@ -46,7 +51,7 @@ import { NonePipe } from '../../../../core/http/reads/none.pipe';
 @Component({
   selector: 'app-payroll-run-detail-page',
   standalone: true,
-  imports: [NonePipe, ...VX_SORT, CommonModule, DocumentShellComponent, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent],
+  imports: [RevealDirective, ActionBarComponent, NonePipe, ...VX_SORT, CommonModule, DocumentShellComponent, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent],
   templateUrl: './detail.page.html',
   styleUrls: ['./detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,12 +64,7 @@ export class PayrollRunDetailPage implements OnInit {
   private readonly documentIntents = handleDocumentIntents({
     route: () => (this.run()?.id ? `/payroll/runs/${this.run()!.id}` : null),
     ready: () => !!this.run(),
-    actions: {
-      'calculate': () => this.canCalculate() && this.calculate(),
-      'approve': () => this.canApprove() && this.approve(),
-      'pay': () => this.canPay() && this.pay(),
-      'cancel': () => this.canCancel() && this.cancel(),
-    },
+    actions: injectDocumentActions(() => this.actions(), () => this.inputsDirty()),
   });
 
   /** Sortable by its headers (QA B-01). */
@@ -80,10 +80,6 @@ export class PayrollRunDetailPage implements OnInit {
 
   @Input() id?: string;
 
-  protected readonly CalculateIcon = Calculator;
-  protected readonly ApproveIcon = CheckCircle;
-  protected readonly PayIcon = Banknote;
-  protected readonly CancelIcon = XCircle;
   protected readonly AddIcon = Plus;
   protected readonly RemoveIcon = Trash2;
 
@@ -92,7 +88,7 @@ export class PayrollRunDetailPage implements OnInit {
   readonly payslips = signal<Payslip[]>([]);
   readonly inputs = signal<PayrollInput[]>([]);
   /** Inputs typed and not saved yet: a refresh must never overwrite them. */
-  private readonly inputsDirty = signal(false);
+  protected readonly inputsDirty = signal(false);
 
   /**
    * The run's status, payslips and totals follow an approval or a payment made in another tab
@@ -110,11 +106,21 @@ export class PayrollRunDetailPage implements OnInit {
   readonly status = computed(() => this.run()?.status ?? null);
   /** Set when the run could not be read at all, so the shell offers a retry instead of a blank. */
   readonly failed = signal(false);
-  readonly editable = computed(() => this.status() === 'DRAFT');
-  readonly canCalculate = computed(() => this.status() === 'DRAFT' || this.status() === 'CALCULATED');
-  readonly canApprove = computed(() => this.status() === 'CALCULATED');
-  readonly canPay = computed(() => this.status() === 'APPROVED');
-  readonly canCancel = computed(() => this.status() === 'DRAFT' || this.status() === 'CALCULATED');
+  private readonly access = injectScreenAccess();
+  readonly editable = computed(() => this.status() === 'DRAFT' && this.access.canEdit());
+
+  /** What can be done with the payroll: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
+    const run = this.run();
+    if (!run) return [];
+    const steps: Record<PayrollRunAction, () => unknown> = {
+      calculate: () => this.calculate(),
+      approve: () => this.approve(),
+      pay: () => this.pay(),
+      cancel: () => this.cancel(),
+    };
+    return payrollRunActions(run, this.auth.currentUser()?.id ?? null, (action) => void steps[action]());
+  });
   /** `Nómina de septiembre 2026`, already composed — the shell takes a name, not a key. */
   readonly documentTitle = computed(() => this.run()?.name ?? '');
 
@@ -169,13 +175,6 @@ export class PayrollRunDetailPage implements OnInit {
   calculate(): void { this.act(this.payroll.calculate(this.id!)); }
 
   async approve(): Promise<void> {
-    // The server refuses the person who calculated the run; say so before asking for a password
-    // that could only lead to that refusal (QA R3-M06).
-    const me = this.auth.currentUser()?.id;
-    if (me && this.run()?.calculatedBy === me) {
-      this.notifications.showWarning('payroll.whoever_approves_payroll_cannot_whoever_calculated');
-      return;
-    }
     // Approving posts to the ledger and closes the run to edits. Worth asking once.
     const confirmed = await this.dialog.confirm({
       title: 'dialog.approve_payroll_run.title',

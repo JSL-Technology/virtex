@@ -1,4 +1,5 @@
 import {
+  AfterContentChecked,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -17,6 +18,9 @@ import { Subscription, merge } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, ArrowLeft, AlertTriangle, Check, Loader } from 'lucide-angular';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
+import { VxBadgeComponent } from '../badge';
 import { RelationshipMapLinkComponent } from '../relationship-map-link';
 
 /** Un fallo de validación, con el campo al que pertenece. */
@@ -69,15 +73,23 @@ const COMMON_FIELD_KEYS: Record<string, string> = {
 @Component({
   selector: 'vx-draft-shell',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, RelationshipMapLinkComponent],
+  imports: [TranslateModule, LucideAngularModule, RelationshipMapLinkComponent, VxBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './draft-shell.component.html',
   styleUrls: ['./draft-shell.component.scss'],
 })
-export class DraftShellComponent {
+export class DraftShellComponent implements AfterContentChecked {
   /** Nombre del borrador, ya compuesto: `Nueva factura`, `Editar producto — Tornillo M6`. */
   readonly title = input.required<string>();
   readonly subtitle = input<string | null>(null);
+
+  /**
+   * The record's own name, once it is known: «Colmado La Esquina», «Tornillo M6».
+   *
+   * It names the window, so two open customers are not two tabs called «Editar cliente», and it is
+   * the heading for whoever only looks: «Editar cliente» over fields they cannot edit is not true.
+   */
+  readonly recordName = input<string | null | undefined>(null);
 
   /** Hay cambios sin guardar. */
   readonly dirty = input(false);
@@ -122,7 +134,14 @@ export class DraftShellComponent {
   /** Se incrementa con cada cambio de validez del formulario, para reevaluar la poda. */
   private readonly formRevision = signal(0);
 
+  private readonly tab = inject(TAB_CONTEXT, { optional: true });
+
   constructor() {
+    effect(() => {
+      const name = this.recordName();
+      if (name) this.tab?.setTitle(name);
+    });
+
     let subscription: Subscription | null = null;
     effect((onCleanup) => {
       const group = this.effectiveForm();
@@ -137,6 +156,17 @@ export class DraftShellComponent {
       );
       onCleanup(() => subscription?.unsubscribe());
     });
+  }
+
+  /**
+   * Quien solo consulta lee los campos con su valor y no puede escribir en ellos.
+   *
+   * Se comprueba en cada pasada y no una vez: una línea que llega con los datos se añade habilitada, y
+   * una página que habilita un campo según otro («tiene existencias») lo hace sin avisar a nadie.
+   */
+  ngAfterContentChecked(): void {
+    const form = this.effectiveForm();
+    if (this.lookingOnly() && form?.enabled) form.disable({ emitEvent: false });
   }
 
   /**
@@ -234,6 +264,19 @@ export class DraftShellComponent {
    * «Save» that did nothing when pressed (QA M5).
    */
   readonly readOnly = input(false);
+
+  /**
+   * What the person looking may do here, from the window's own declaration (`editPermission`).
+   *
+   * The page does not pass it: a permission each page had to remember is the one 33 of 35 forgot
+   * (auditoría V-06).
+   */
+  private readonly access = injectScreenAccess();
+  /** Nothing to save: the record does not allow it, or this person does not. */
+  protected readonly locked = computed(() => this.readOnly() || !this.access.canEdit());
+  /** Said only when it is the person's: a posted document already shows why in its status. */
+  protected readonly lookingOnly = computed(() => !this.access.canEdit());
+  protected readonly heading = computed(() => (this.lookingOnly() && this.recordName()) || this.title());
 
   readonly saveLabelKey = input('common.save');
   readonly cancelLabelKey = input('common.cancel');

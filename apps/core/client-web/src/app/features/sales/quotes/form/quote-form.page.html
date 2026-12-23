@@ -8,9 +8,12 @@
   [invalid]="form.invalid"
   [problems]="problems()"
   [form]="form"
+  [readOnly]="!editableByStatus()"
   (save)="save()"
   (cancelled)="cancel()"
 >
+  <vx-action-bar draftActions [actions]="actions()" [busy]="saving()" [unsaved]="form.dirty" />
+
   <div class="form-body" [formGroup]="form">
     @if (current(); as quote) {
       <div class="doc-status">
@@ -23,7 +26,7 @@
           <span class="doc-status__reason">{{ 'sales.quotes.reason' | translate: { reason: quote.rejectionReason } }}</span>
         }
         @if (invoiceLink(); as link) {
-          <a class="doc-status__link" [routerLink]="link">{{ 'sales.quotes.view_invoice' | translate }}</a>
+          <a class="doc-status__link" [vxRecordLink]="link">{{ 'sales.quotes.view_invoice' | translate }}</a>
         }
       </div>
     }
@@ -147,31 +150,5 @@
         }
       </div>
     </section>
-
-    @if (current()) {
-      <section class="form-section doc-actions">
-        @if (canSend()) {
-          <button class="secondary-button" type="button" [disabled]="saving() || form.dirty" (click)="markSent()">{{ 'sales.quotes.mark_sent' | translate }}</button>
-        }
-        @if (canAccept()) {
-          <button class="primary-button" type="button" [disabled]="saving() || form.dirty" (click)="accept()">{{ 'sales.quotes.accept' | translate }}</button>
-        }
-        @if (canConvert()) {
-          <button class="primary-button" type="button" [disabled]="saving()" (click)="convert()">{{ 'sales.quotes.convert' | translate }}</button>
-        }
-        @if (canReject()) {
-          <button class="danger-button" type="button" [disabled]="saving()" (click)="reject()">{{ 'sales.quotes.reject' | translate }}</button>
-        }
-        @if (canCancel()) {
-          <button class="danger-button" type="button" [disabled]="saving()" (click)="cancelQuote()">{{ 'sales.quotes.cancel_quote' | translate }}</button>
-        }
-        @if (canDuplicate()) {
-          <button class="secondary-button" type="button" [disabled]="saving()" (click)="duplicate()">{{ 'sales.quotes.duplicate' | translate }}</button>
-        }
-        @if (form.dirty && editable()) {
-          <p class="hint">{{ 'sales.quotes.save_first' | translate }}</p>
-        }
-      </section>
-    }
   </div>
 </vx-draft-shell>

@@ -88,6 +88,8 @@ export interface VendorBill {
   balance: number;
   status: VendorBillStatus;
   matchExceptions?: MatchException[] | null;
+  /** Who sent it when the match held it: the one person who cannot release it. */
+  matchHeldBy?: string | null;
   matchReleaseReason?: string | null;
   matchReleasedAt?: string | null;
   lines?: VendorBillLine[];

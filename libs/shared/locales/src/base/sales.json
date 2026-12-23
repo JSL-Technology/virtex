@@ -277,6 +277,11 @@
     "en": "No quotes yet",
     "pt": "Ainda não há cotações"
   },
+  "sales.quotes.expired_block": {
+    "es": "Venció. Ponle una fecha nueva o duplícala.",
+    "en": "It has expired. Give it a new date or duplicate it.",
+    "pt": "Venceu. Defina uma nova data ou duplique-a."
+  },
   "sales.quotes.expired_note": {
     "es": "Pasó su fecha de validez: no puede aceptarse. Duplícala con fechas nuevas.",
     "en": "Past its validity date: it cannot be accepted. Duplicate it with new dates.",
@@ -396,11 +401,6 @@
     "es": "No se pudo guardar la cotización.",
     "en": "The quote could not be saved.",
     "pt": "Não foi possível salvar a cotação."
-  },
-  "sales.quotes.save_first": {
-    "es": "Guarda los cambios antes de enviar o aceptar.",
-    "en": "Save your changes before sending or accepting.",
-    "pt": "Salve as alterações antes de enviar ou aceitar."
   },
   "sales.quotes.saved": {
     "es": "Cotización {{number}} guardada.",

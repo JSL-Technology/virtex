@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Check, ChevronRight } from 'lucide-angular';
 import { VxKbdComponent } from '../kbd';
+import { BlockReasonPipe } from './block-reason.pipe';
 import { MenuContext, MenuItem } from './context-menu.types';
 
 /**
@@ -15,7 +16,7 @@ import { MenuContext, MenuItem } from './context-menu.types';
 @Component({
   selector: 'app-context-menu-item',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, VxKbdComponent],
+  imports: [TranslateModule, LucideAngularModule, VxKbdComponent, BlockReasonPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span class="vx-ctx-item__check">
@@ -26,7 +27,12 @@ import { MenuContext, MenuItem } from './context-menu.types';
     @if (item().icon; as icon) {
       <lucide-icon class="vx-ctx-item__icon" [img]="icon" size="16" aria-hidden="true" />
     }
-    <span class="vx-ctx-item__label">{{ item().text ?? (label().key | translate: label().params) }}</span>
+    <span class="vx-ctx-item__text">
+      <span class="vx-ctx-item__label">{{ item().text ?? (label().key | translate: label().params) }}</span>
+      @if (blocked(); as reason) {
+        <span class="vx-ctx-item__reason">{{ reason | vxBlockReason }}</span>
+      }
+    </span>
     @if (item().chord; as chord) {
       <vx-kbd class="vx-ctx-item__kbd" [chord]="chord" />
     }
@@ -49,6 +55,9 @@ export class ContextMenuItemComponent {
     const value = typeof raw === 'function' ? raw(this.ctx() ?? EMPTY_CONTEXT) : raw;
     return typeof value === 'string' ? { key: value, params: undefined } : value;
   });
+
+  /** Why the record's state holds it back, said under the action it holds back. */
+  protected readonly blocked = computed(() => this.item().blocked?.(this.ctx() ?? EMPTY_CONTEXT) ?? null);
 
   protected readonly checked = computed(() => {
     const ctx = this.ctx();

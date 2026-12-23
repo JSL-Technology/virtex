@@ -1,13 +1,13 @@
 <div class="s-page">
   <ng-template appSettingsActions>
-    @if (canEdit()) {
+    @if (canAdd()) {
     <button [class]="showForm() ? 'secondary-button' : 'primary-button'" type="button" (click)="toggleForm()" [attr.aria-expanded]="showForm()">
       {{ (showForm() ? 'settings.pages.withholding.cancel' : 'settings.pages.withholding.add') | translate }}
     </button>
     }
   </ng-template>
 
-  @if (showForm()) {
+  @if (canAdd() && showForm()) {
     <form class="card w-form" [formGroup]="form" (ngSubmit)="save()">
       <div class="w-grid">
         <label class="form-field">
@@ -73,7 +73,7 @@
     <p class="s-state">{{ 'settings.pages.withholding.loading' | translate }}</p>
   } @else if (regimes().length === 0) {
     <vx-empty-state class="card" titleKey="settings.pages.withholding.empty" descriptionKey="settings.pages.withholding.empty_hint">
-      @if (canEdit() && !showForm()) {
+      @if (canAdd() && !showForm()) {
         <button action type="button" class="primary-button" (click)="toggleForm()">{{ 'settings.pages.withholding.add' | translate }}</button>
       }
     </vx-empty-state>
@@ -99,7 +99,7 @@
               <td class="numeric">{{ percent(row.rate) | vxNumber: '1.2-4' }}%</td>
               <td class="w-basis">{{ row.legalBasis }}</td>
               <td>
-                <button class="secondary-button" type="button" (click)="remove(row)">
+                <button *appHasPermission="'taxes:delete'" class="secondary-button" type="button" (click)="remove(row)">
                   {{ 'settings.pages.withholding.delete' | translate }}
                 </button>
               </td>

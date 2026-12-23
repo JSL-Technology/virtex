@@ -2,7 +2,7 @@ import { AuthService } from '../../../core/services/auth';
 import { VX_DATE } from '../../../shared/components/date';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Mail, PhoneCall, RefreshCw, Sparkles, X } from 'lucide-angular';
 import { FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
@@ -22,6 +22,7 @@ import {
   ReminderTone,
 } from './collections.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 /** The filters offered, in the order a collector works through them. */
 const ACTIONS: CollectionAction[] = ['call', 'firm_reminder', 'reminder', 'courtesy_reminder', 'await_promise', 'wait'];
@@ -42,7 +43,7 @@ const ACTIONS: CollectionAction[] = ['call', 'firm_reminder', 'reminder', 'court
 @Component({
   selector: 'app-collections-page',
   standalone: true,
-  imports: [NonePipe, VxNumberInputDirective, ...VX_DATE, FormsModule, RouterLink, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, HasPermissionDirective, VxBadgeComponent, ListShellComponent],
+  imports: [RecordLinkDirective, NonePipe, VxNumberInputDirective, ...VX_DATE, FormsModule, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, HasPermissionDirective, VxBadgeComponent, ListShellComponent],
   templateUrl: './collections.page.html',
   styleUrl: './collections.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

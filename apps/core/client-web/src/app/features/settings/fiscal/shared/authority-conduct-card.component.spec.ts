@@ -8,6 +8,8 @@ import { StepUpSubject, authorization } from '../../../../core/services/step-up-
 import { StepUpService } from '../../../../core/services/step-up.service';
 import { CountryService } from '../../../../core/services/country.service';
 import { signal } from '@angular/core';
+import { AuthService } from '../../../../core/services/auth';
+import { authServiceMock } from '../../../../../testing/service-mocks';
 import { environment } from '../../../../../environments/environment';
 
 /**
@@ -30,13 +32,14 @@ describe('AuthorityConductCardComponent', () => {
     view: AuthorityEnvironment,
     suspension: AuthoritySuspension | null = null,
     review: SubmissionForReview[] = [],
-    readonly = false,
+    held: string[] = ['taxes:edit', 'invoices:edit'],
     context: { fiscalAuthority: string | null } | null = null,
   ) => {
+    TestBed.overrideProvider(AuthService, { useValue: authServiceMock({ user: { id: 'u1' }, permissions: held }) });
     fixture = TestBed.createComponent(AuthorityConductCardComponent);
-    fixture.componentRef.setInput('readonly', readonly);
     fixture.componentRef.setInput('context', context);
     fixture.detectChanges();
+    httpMock = TestBed.inject(HttpTestingController);
     httpMock.expectOne(`${regime}/environment`).flush(view);
     httpMock.expectOne(`${regime}/authority/suspension`).flush({ suspension });
     httpMock.expectOne(`${regime}/submissions/review`).flush(review);
@@ -65,7 +68,6 @@ describe('AuthorityConductCardComponent', () => {
         { provide: CountryService, useValue: countries },
       ],
     }).compileComponents();
-    httpMock = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => httpMock.verify());
@@ -219,15 +221,21 @@ describe('AuthorityConductCardComponent', () => {
     it("names the authority from the company's invoicing context, before any country is loaded", () => {
       countries.currentCountry.set(null as never);
       try {
-        create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale], false, { fiscalAuthority: 'DGII' });
+        create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale], undefined, { fiscalAuthority: 'DGII' });
         expect(fixture.componentInstance.fiscalAuthority()).toBe('DGII');
       } finally {
         countries.currentCountry.set({ fiscalAuthority: 'DGII' });
       }
     });
 
+    it('retrying a document is changing an invoice: whoever may not is not offered it (V-06)', () => {
+      create(dominican, null, [unknownSale], ['taxes:edit']);
+      expect(fixture.nativeElement.textContent).toContain('settings.fiscal.authority.history');
+      expect(fixture.nativeElement.textContent).not.toContain('invoices.detail.reconcile.ask_again');
+    });
+
     it('offers no reconciliation without the edit permission, but still the history', () => {
-      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale], true);
+      create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale], ['taxes:view']);
       const text = fixture.nativeElement.textContent as string;
       expect(text).not.toContain('invoices.detail.reconcile.record_handle');
       expect(text).toContain('settings.fiscal.authority.history');
@@ -235,7 +243,7 @@ describe('AuthorityConductCardComponent', () => {
   });
 
   it('cannot be changed without the edit permission', () => {
-    create(dominican, { since: '2026-12-13T10:00:00Z', environment: 'TEST', certificateId: null, reason: null }, [], true);
+    create(dominican, { since: '2026-12-13T10:00:00Z', environment: 'TEST', certificateId: null, reason: null }, [], ['taxes:view']);
     expect((fixture.nativeElement.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('[role="alert"] button')).toBeNull();
   });

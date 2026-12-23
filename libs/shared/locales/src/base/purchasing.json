@@ -354,6 +354,11 @@
     "en": "Approve",
     "pt": "Aprovar"
   },
+  "purchasing.orders.form.cancel_message": {
+    "es": "Ya no será posible recibir ni facturar la orden, y no se puede deshacer.",
+    "en": "The order can no longer be received or billed. This cannot be undone.",
+    "pt": "O pedido não poderá mais ser recebido nem faturado. Não é possível desfazer."
+  },
   "purchasing.orders.form.cancel_order": {
     "es": "Cancelar orden",
     "en": "Cancel order",
@@ -363,6 +368,11 @@
     "es": "Motivo de la cancelación",
     "en": "Why it is being cancelled",
     "pt": "Motivo do cancelamento"
+  },
+  "purchasing.orders.form.cancel_title": {
+    "es": "Cancelar la orden",
+    "en": "Cancel the order",
+    "pt": "Cancelar o pedido"
   },
   "purchasing.orders.form.close_message": {
     "es": "Lo que falta por recibir no llegará. Lo recibido se queda y se puede facturar; la orden ya no recibirá más.",
@@ -474,6 +484,11 @@
     "en": "Notes",
     "pt": "Observações"
   },
+  "purchasing.orders.form.nothing_to_bill": {
+    "es": "Todas sus líneas ya están facturadas.",
+    "en": "All its lines are already billed.",
+    "pt": "Todas as suas linhas já estão faturadas."
+  },
   "purchasing.orders.form.product": {
     "es": "Producto",
     "en": "Product",
@@ -514,10 +529,20 @@
     "en": "Reject",
     "pt": "Rejeitar"
   },
+  "purchasing.orders.form.reject_message": {
+    "es": "Vuelve a borrador con tu motivo, para que quien la hizo la corrija y la envíe de nuevo.",
+    "en": "It goes back to draft with your reason, so whoever raised it can fix it and submit it again.",
+    "pt": "Volta a rascunho com o seu motivo, para que quem o fez o corrija e envie de novo."
+  },
   "purchasing.orders.form.reject_reason": {
     "es": "Motivo del rechazo (lo verá quien la solicitó)",
     "en": "Reason for rejection (the requester will see it)",
     "pt": "Motivo da rejeição (o solicitante verá)"
+  },
+  "purchasing.orders.form.reject_title": {
+    "es": "Rechazar la orden",
+    "en": "Reject the order",
+    "pt": "Rejeitar o pedido"
   },
   "purchasing.orders.form.rejected_reason": {
     "es": "Rechazada: {{reason}}",
@@ -1010,6 +1035,11 @@
     "en": "Confirm rejection",
     "pt": "Confirmar rejeição"
   },
+  "purchasing.requisitions.form.convert_help": {
+    "es": "Elige a quién se le compra y pulsa «Convertir en orden de compra». Las líneas pasan a la orden.",
+    "en": "Choose who you are buying from and press “Convert into a purchase order”. The lines carry over to the order.",
+    "pt": "Escolha de quem se compra e toque em «Converter em pedido de compra». As linhas passam para o pedido."
+  },
   "purchasing.requisitions.form.convert_supplier": {
     "en": "Supplier for the order",
     "es": "Proveedor de la orden",
@@ -1070,10 +1100,20 @@
     "en": "Reject",
     "pt": "Rejeitar"
   },
+  "purchasing.requisitions.form.reject_message": {
+    "es": "Quien la pidió verá tu motivo, y desde ahí la devuelve a borrador para corregirla.",
+    "en": "Whoever asked for it will see your reason and can return it to draft to fix it.",
+    "pt": "Quem a pediu verá o seu motivo e poderá devolvê-la a rascunho para corrigi-la."
+  },
   "purchasing.requisitions.form.reject_reason": {
     "es": "Motivo del rechazo",
     "en": "Why it is being rejected",
     "pt": "Motivo da rejeição"
+  },
+  "purchasing.requisitions.form.reject_title": {
+    "es": "Rechazar la requisición",
+    "en": "Reject the requisition",
+    "pt": "Rejeitar a requisição"
   },
   "purchasing.requisitions.form.reopen": {
     "es": "Devolver a borrador",

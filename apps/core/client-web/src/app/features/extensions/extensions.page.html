@@ -63,6 +63,7 @@
                 <input
                   type="checkbox"
                   [checked]="consentByPlugin().get(ext.name)?.enabled ?? false"
+                  [disabled]="!canInstall()"
                   (change)="toggleEnabled(ext)"
                 />
                 <span>{{ 'extensions.enabled' | translate }}</span>
@@ -148,7 +149,7 @@
     </section>
     }
 
-    <section class="ext__card">
+    <section class="ext__card" *appHasPermission="'extensions:execute'">
       <h2>{{ 'extensions.run_in_sandbox' | translate }}</h2>
       <p class="ext__hint">{{ 'extensions.run_in_sandbox_help' | translate }}</p>
       <form [formGroup]="executeForm" (ngSubmit)="execute()" class="ext__run">

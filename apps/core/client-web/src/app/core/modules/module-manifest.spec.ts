@@ -1,3 +1,4 @@
+import { EDIT_PERMISSION_DATA } from './screen-access';
 import { MODULES, ROUTE_INDEX, resolveRoute, movedTarget, buildModuleRoutes, buildMenu, railModules, ownerOf, platformModuleOf } from './module-registry';
 import { PLATFORM_MODULES } from '@virtex/shared/types';
 import { MOVED_ROUTES } from './moved-routes';
@@ -155,9 +156,9 @@ describe('manifiestos de módulo', () => {
     const routes = buildModuleRoutes().filter((r) => !r.redirectTo);
     for (const route of routes) {
       const match = resolveRoute(`/${route.path}`);
-      const declarado = match?.entry.route.permission;
+      const declared = match?.entry.route;
       expect((route.data as { permissions: string[] }).permissions).toEqual(
-        requiredPermissionsFor(declarado!),
+        requiredPermissionsFor(declared!.permission, declared!.alsoNeeds),
       );
     }
   });
@@ -207,6 +208,41 @@ describe('manifiestos de módulo', () => {
     for (const route of buildModuleRoutes().filter((r) => !r.redirectTo)) {
       expect((route.data as { platformModule: string }).platformModule).toBe(resolveRoute(`/${route.path}`)?.entry.access.module);
     }
+  });
+
+  /**
+   * Una ventana de editar que se abre con un permiso de ver enseñaba el formulario entero, con su
+   * «Guardar», a quien la API iba a rechazar (auditoría V-06). Con los dos permisos declarados, el
+   * marco común la pone en solo lectura para quien solo consulta, sin que la página haga nada.
+   */
+  describe('quién puede cambiar lo que abre', () => {
+    /** Contabilidad las corrige en su propia rama (documento 08): la lista solo puede acortarse. */
+    const PENDIENTES = [
+      '/accounting/budgets/:id',
+      '/accounting/entry-templates/:id',
+      '/accounting/journals/:id/edit',
+      '/accounting/recurring-entries/:id',
+    ];
+    const deEditar = ROUTE_INDEX.filter((entry) => entry.route.kind === 'DRAFT');
+
+    it('toda ventana de editar que se abre con un permiso de ver declara con cuál se cambia', () => {
+      const sinDeclarar = deEditar
+        .filter((entry) => /:view(_\w+)?$/.test(entry.route.permission) && !entry.route.editPermission)
+        .map((entry) => entry.path)
+        .sort();
+      expect(deEditar.length).toBeGreaterThan(20);
+      expect(sinDeclarar).toEqual(PENDIENTES);
+    });
+
+    it('la ruta de Angular lo lleva hasta la página, que es quien lo pregunta', () => {
+      const declaradas = ROUTE_INDEX.filter((entry) => entry.route.editPermission);
+      expect(declaradas.length).toBeGreaterThan(10);
+      const rutas = buildModuleRoutes();
+      for (const entry of declaradas) {
+        const ruta = rutas.find((route) => `/${route.path}` === entry.path);
+        expect({ path: entry.path, edit: ruta?.data?.[EDIT_PERMISSION_DATA] }).toEqual({ path: entry.path, edit: entry.route.editPermission });
+      }
+    });
   });
 
   it('todo icono declarado existe', () => {

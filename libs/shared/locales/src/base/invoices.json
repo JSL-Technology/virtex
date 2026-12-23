@@ -179,16 +179,6 @@
     "en": "Copying the current document into a new draft...",
     "pt": "Copiando o documento atual para um novo rascunho..."
   },
-  "invoices.detail.corrections": {
-    "es": "Correcciones",
-    "en": "Corrections",
-    "pt": "Correções"
-  },
-  "invoices.detail.corrections_hint": {
-    "es": "Un comprobante emitido no se edita ni se borra: se corrige con una nota de crédito o se anula.",
-    "en": "An issued document is never edited or deleted: it is corrected with a credit note or annulled.",
-    "pt": "Um documento emitido não é editado nem excluído: é corrigido com uma nota de crédito ou anulado."
-  },
   "invoices.detail.credit_available": {
     "es": "Por acreditar",
     "en": "Available to credit",
@@ -586,11 +576,6 @@
     "es": "Emitir comprobante",
     "en": "Issue document",
     "pt": "Emitir documento"
-  },
-  "invoices.detail.issuing": {
-    "es": "Emitiendo…",
-    "en": "Issuing…",
-    "pt": "Emitindo…"
   },
   "invoices.detail.logistics": {
     "es": "Logística",
@@ -1519,11 +1504,6 @@
     "en": "Record payment",
     "pt": "Registrar recebimento"
   },
-  "invoices.invoice_toolbar.copy": {
-    "es": "Copiar a",
-    "en": "Copy to",
-    "pt": "Copiar para"
-  },
   "invoices.invoice_toolbar.copy_from": {
     "es": "Copiar de",
     "en": "Copy from",
@@ -1548,16 +1528,6 @@
     "es": "Ayuda",
     "en": "Help",
     "pt": "Ajuda"
-  },
-  "invoices.invoice_toolbar.label": {
-    "es": "Acciones del documento",
-    "en": "Document actions",
-    "pt": "Ações do documento"
-  },
-  "invoices.invoice_toolbar.more": {
-    "es": "Más",
-    "en": "More",
-    "pt": "Mais"
   },
   "invoices.invoice_toolbar.pdf": {
     "es": "PDF",
@@ -2658,5 +2628,20 @@
     "es": "UND",
     "en": "EA",
     "pt": "UN"
+  },
+  "invoices.detail.issue_first": {
+    "es": "Emite la factura primero.",
+    "en": "Issue the invoice first.",
+    "pt": "Emita a fatura primeiro."
+  },
+  "invoices.detail.fully_credited": {
+    "es": "Ya se acreditó por completo.",
+    "en": "It has already been credited in full.",
+    "pt": "Já foi creditada por completo."
+  },
+  "invoices.detail.nothing_owed": {
+    "es": "No queda nada por cobrar.",
+    "en": "Nothing is left to collect.",
+    "pt": "Não resta nada a cobrar."
   }
 }

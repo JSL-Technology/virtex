@@ -469,6 +469,11 @@
     "en": "“{{name}}” was deactivated.",
     "pt": "“{{name}}” foi desativado."
   },
+  "common.record_in_use": {
+    "es": "«{{name}}» aparece en {{summary}}. Esos documentos se conservan, así que el registro también.",
+    "en": "“{{name}}” appears on {{summary}}. Those documents are kept, so the record is too.",
+    "pt": "“{{name}}” aparece em {{summary}}. Esses documentos são mantidos, então o registro também."
+  },
   "common.referenced_record_not_found": {
     "es": "Uno de los registros indicados no existe o no está disponible en esta empresa.",
     "en": "One of the referenced records does not exist or is not available in this company.",

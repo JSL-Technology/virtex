@@ -28,6 +28,7 @@
 
     <section class="card e-settings">
       <h2>{{ 'settings.pages.einvoicing.settings_title' | translate }}</h2>
+      <fieldset class="e-lock" [disabled]="!canEdit()">
       <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
         <div class="e-grid">
 
@@ -90,10 +91,13 @@
           }
         </div>
 
-        <button class="primary-button" type="submit" [disabled]="savingSettings()">
-          {{ 'settings.pages.einvoicing.save' | translate }}
-        </button>
+        @if (canEdit()) {
+          <button class="primary-button" type="submit" [disabled]="savingSettings()">
+            {{ 'settings.pages.einvoicing.save' | translate }}
+          </button>
+        }
       </form>
+      </fieldset>
     </section>
 
     <section class="card e-transmission" aria-labelledby="e-transmission-title">
@@ -104,6 +108,7 @@
           {{ (current.configured ? 'settings.pages.einvoicing.transmission.configured' : 'settings.pages.einvoicing.transmission.not_configured') | translate }}
         </p>
       }
+      <fieldset class="e-lock" [disabled]="!canEdit()">
       <form [formGroup]="transmissionForm" (ngSubmit)="saveTransmission()">
         <div class="e-grid">
           <label class="form-field">
@@ -134,15 +139,18 @@
             </small>
           </label>
         </div>
-        <button class="primary-button" type="submit" [disabled]="savingTransmission()">
-          {{ 'settings.pages.einvoicing.transmission.save' | translate }}
-        </button>
-        @if (transmission()?.hasCredential) {
-          <button class="secondary-button" type="button" [disabled]="savingTransmission()" (click)="saveTransmission(true)">
-            {{ 'settings.pages.einvoicing.transmission.remove_credential' | translate }}
+        @if (canEdit()) {
+          <button class="primary-button" type="submit" [disabled]="savingTransmission()">
+            {{ 'settings.pages.einvoicing.transmission.save' | translate }}
           </button>
+          @if (transmission()?.hasCredential) {
+            <button class="secondary-button" type="button" [disabled]="savingTransmission()" (click)="saveTransmission(true)">
+              {{ 'settings.pages.einvoicing.transmission.remove_credential' | translate }}
+            </button>
+          }
         }
       </form>
+      </fieldset>
     </section>
 
     <!-- The ranges the authority granted: the same card, and the same rules, in every market. -->

@@ -20,6 +20,8 @@ import { CustomersService } from '../../../core/api/customers.service';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { CurrenciesService } from '../../../core/api/currencies.service';
 import { NotificationService } from '../../../core/services/notification';
+import { AuthService } from '../../../core/services/auth';
+import { authServiceMock } from '../../../../testing/service-mocks';
 import { provideTranslateService } from '@ngx-translate/core';
 import { removeRow, shownInRows, typeInRow } from '../../../shared/forms/form-rows.testing';
 
@@ -164,6 +166,7 @@ describe('NewInvoicePage', () => {
           { provide: ProductUnitsService, useValue: productUnitsStub() },
           { provide: PriceListsService, useValue: priceLists },
           { provide: NotificationService, useValue: notifications },
+        { provide: AuthService, useValue: authServiceMock({ user: { id: 'u1' }, permissions: ['*'] }) },
           provideRouter([]),
         ],
       })

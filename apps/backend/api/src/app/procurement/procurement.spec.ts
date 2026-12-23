@@ -188,6 +188,11 @@ describeWithDb('purchasing', () => {
         await expect(requisitions.approve(mine.id, organizationId, REQUESTER)).rejects.toMatchObject({
           messageKey: 'procurement.cannot_approve_own_requisition',
         });
+        // And the document says so beforehand, to each of them: the screen does not offer a button the
+        // server is going to refuse (auditoría V-06).
+        const pending = await requisitions.findOne(mine.id, organizationId);
+        expect((await requisitions.forApproval(pending, REQUESTER)).approvalBlockedKey).toBe('approvals.blocked.own_request');
+        expect((await requisitions.forApproval(pending, colleague.id)).approvalBlockedKey).toBeNull();
         const approved = await requisitions.approve(mine.id, organizationId, colleague.id);
         expect(approved.status).toBe(PurchaseRequisitionStatus.APPROVED);
       } finally {
@@ -199,6 +204,8 @@ describeWithDb('purchasing', () => {
     it('lets a one-person company approve its own request: there is nobody else to ask', async () => {
       const mine = await newRequisition();
       await requisitions.submit(mine.id, organizationId);
+      const pending = await requisitions.findOne(mine.id, organizationId);
+      expect((await requisitions.forApproval(pending, REQUESTER)).approvalBlockedKey).toBeNull();
       const approved = await requisitions.approve(mine.id, organizationId, REQUESTER);
       expect(approved.status).toBe(PurchaseRequisitionStatus.APPROVED);
     });

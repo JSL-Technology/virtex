@@ -7,8 +7,9 @@ import { ListShellComponent } from '../../../shared/components/gestures';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
 import { Department, HcmService } from '../../../core/api/hcm.service';
-import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
 
 /**
  * Departments: the company's own structure, and the cost centre each part posts to.
@@ -23,12 +24,13 @@ import { VX_SORT, sortable } from '../../../shared/components/sort';
 @Component({
   selector: 'app-departments-page',
   standalone: true,
-  imports: [...VX_SORT, CanOpenDirective, CommonModule, LucideAngularModule, TranslateModule, ListShellComponent],
+  imports: [EditOnlyDirective, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ListShellComponent],
   templateUrl: './departments.page.html',
   styleUrls: ['./departments.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DepartmentsPage {
+  protected readonly access = injectScreenAccess();
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.departments());
   private readonly hcm = inject(HcmService);

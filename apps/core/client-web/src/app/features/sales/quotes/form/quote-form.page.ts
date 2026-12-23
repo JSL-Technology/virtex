@@ -31,6 +31,11 @@ import { Quote, QuoteInput, QuotesService } from '../data/quotes.service';
 import { QUOTE_TONE } from '../list/quotes.page';
 import { AiProvenanceBadgeComponent } from '../../../ai/provenance/ai-provenance-badge.component';
 import { InboundMailService } from '../../../inbound-mail/inbound-mail.service';
+import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
+import { MenuItem } from '../../../../shared/components/context-menu';
+import { injectScreenAccess } from '../../../../core/modules/screen-access';
+import { RecordLinkDirective } from '../../../../shared/components/record-link';
+import { QuoteAction, quoteActions } from '../data/quote.actions';
 
 const DEFAULT_VALIDITY_DAYS = 15;
 
@@ -46,7 +51,7 @@ const DEFAULT_VALIDITY_DAYS = 15;
 @Component({
   selector: 'app-quote-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, AiProvenanceBadgeComponent, 
+  imports: [RecordLinkDirective, ActionBarComponent, VxNumberInputDirective, AiProvenanceBadgeComponent, 
     VxBranchPickerComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -73,14 +78,7 @@ export class QuoteFormPage implements OnInit {
   private readonly documentIntents = handleDocumentIntents({
     route: () => (this.current()?.id ? `/quotes/${this.current()!.id}/edit` : null),
     ready: () => !!this.current(),
-    actions: {
-      'mark-sent': () => this.canSend() && this.markSent(),
-      'accept': () => this.canAccept() && this.accept(),
-      'convert': () => this.canConvert() && this.convert(),
-      'duplicate': () => this.canDuplicate() && this.duplicate(),
-      'reject': () => this.canReject() && this.reject(),
-      'cancel': () => this.canCancel() && this.cancelQuote(),
-    },
+    actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
   });
 
   private readonly fb = inject(FormBuilder);
@@ -123,14 +121,28 @@ export class QuoteFormPage implements OnInit {
   private readonly previewRequests = new Subject<QuoteInput>();
 
   readonly status = computed(() => this.current()?.status ?? null);
-  readonly editable = computed(() => !this.current() || this.status() === 'DRAFT');
-  readonly expired = computed(() => !!this.current()?.expired);
-  readonly canSend = computed(() => this.status() === 'DRAFT' && !this.expired());
-  readonly canAccept = computed(() => (this.status() === 'DRAFT' || this.status() === 'SENT') && !this.expired());
-  readonly canReject = computed(() => ['DRAFT', 'SENT', 'ACCEPTED'].includes(this.status() ?? ''));
-  readonly canCancel = computed(() => this.status() === 'DRAFT' || this.status() === 'SENT');
-  readonly canConvert = computed(() => this.status() === 'ACCEPTED');
-  readonly canDuplicate = computed(() => !!this.current());
+  readonly editableByStatus = computed(() => !this.current() || this.status() === 'DRAFT');
+  private readonly access = injectScreenAccess();
+  readonly editable = computed(() => this.editableByStatus() && this.access.canEdit());
+
+  /** What can be done with the quote: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
+    const quote = this.current();
+    return quote ? quoteActions(quote, (action) => this.runAction(action)) : [];
+  });
+
+  private runAction(action: QuoteAction): void {
+    const steps: Record<QuoteAction, () => unknown> = {
+      'mark-sent': () => this.markSent(),
+      accept: () => this.accept(),
+      convert: () => this.convert(),
+      duplicate: () => this.duplicate(),
+      reject: () => this.reject(),
+      cancel: () => this.cancelQuote(),
+    };
+    void steps[action]();
+  }
+
   readonly invoiceLink = computed(() => {
     const invoiceId = this.current()?.invoiceId;
     return invoiceId ? this.organization.urlFor(`/invoices/${invoiceId}`) : null;

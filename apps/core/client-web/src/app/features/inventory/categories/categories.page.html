@@ -7,7 +7,7 @@
   [empty]="isEmpty()"
   (reload)="reload()"
 >
-  <button
+  <button vxEditOnly
     listActions
     type="button"
     class="primary-button"
@@ -34,12 +34,12 @@
           <th>{{ 'inventory.categories.name' | translate }}</th>
           <th>{{ 'inventory.categories.code' | translate }}</th>
           <th>{{ 'inventory.categories.status' | translate }}</th>
-          <th class="text-right">{{ 'common.actions' | translate }}</th>
+          <th vxEditOnly class="text-right">{{ 'common.actions' | translate }}</th>
         </tr>
       </thead>
       <tbody>
         @for (row of rows(); track row.category.id) {
-          @if (editing() === row.category.id) {
+          @if (access.canEdit() && editing() === row.category.id) {
             <tr>
               <td colspan="4">
                 <div class="inline-editor">
@@ -100,7 +100,7 @@
                   }}
                 </vx-badge>
               </td>
-              <td class="text-right row-actions">
+              <td vxEditOnly class="text-right row-actions">
                 <button
                   type="button"
                   class="icon-button"
@@ -144,7 +144,7 @@
     The creation row goes in the footer, outside the list's four states: a tenant with no
     categories at all is exactly who needs it, and the empty state replaces the body.
   -->
-  @if (creating()) {
+  @if (access.canEdit() && creating()) {
     <div listFooter class="inline-editor card">
       <input
         #newName

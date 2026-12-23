@@ -1,3 +1,4 @@
+import { SettingsShellService } from '../shell/settings-shell.service';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { translateOrLiteral, FormatService } from '@virtex/shared/ui-i18n';
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, ViewContainerRef } from '@angular/core';
@@ -164,6 +165,9 @@ export class BillingPage implements OnInit {
   retryLoadPlans(): void {
     this.billingService.loadPlans();
   }
+
+  /** Whether this person may change what the company pays (`billing:manage`); the rest is read. */
+  protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
 
   selectPlan(planSlug: string): void {
     if (planSlug === this.currentPlanSlug()) return;

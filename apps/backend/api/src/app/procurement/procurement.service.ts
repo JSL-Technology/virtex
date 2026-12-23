@@ -19,6 +19,7 @@ import { REQUISITION_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from '../workflows/events/approval.events';
 import { PERMISSIONS } from '../shared/permissions';
+import { ForApproval, OWN_REQUEST_KEY, isOwnToApprove } from './own-document.rule';
 
 /**
  * Purchase requisitions: somebody in the business asking to buy something.
@@ -107,6 +108,14 @@ export class ProcurementService {
     return requisition;
   }
 
+  /** The requisition with the reason this person cannot approve it, if there is one. */
+  async forApproval(requisition: PurchaseRequisition, viewerId: string): Promise<ForApproval<PurchaseRequisition>> {
+    const own =
+      requisition.status === PurchaseRequisitionStatus.PENDING_APPROVAL &&
+      (await isOwnToApprove(this.dataSource, requisition.organizationId, requisition.requestedByUserId, viewerId));
+    return Object.assign(requisition, { approvalBlockedKey: own ? OWN_REQUEST_KEY : null });
+  }
+
   async create(
     dto: CreatePurchaseRequisitionDto,
     organizationId: string,
@@ -175,14 +184,8 @@ export class ProcurementService {
       // Never your own (QA A-11, as for orders in M-08): a requester approving their own request is
       // no control at all. A one-person company has nobody else to ask, so the rule applies only
       // while the organization has another member.
-      if (requisition.requestedByUserId === actorUserId) {
-        const others: Array<{ count: string }> = await manager.query(
-          'SELECT COUNT(*)::int AS count FROM user_organizations WHERE organization_id = $1 AND user_id <> $2',
-          [organizationId, actorUserId],
-        );
-        if (Number(others[0]?.count ?? 0) > 0) {
-          throw new ForbiddenError('procurement.cannot_approve_own_requisition');
-        }
+      if (await isOwnToApprove(manager, organizationId, requisition.requestedByUserId, actorUserId)) {
+        throw new ForbiddenError('procurement.cannot_approve_own_requisition');
       }
       requisition.decidedByUserId = actorUserId;
       requisition.decidedAt = new Date();

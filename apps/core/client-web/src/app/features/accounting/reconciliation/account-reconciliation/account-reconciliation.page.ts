@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import {
   LucideAngularModule,
   AlertCircle,
@@ -34,6 +34,10 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { VxAmountComponent } from '../../../../shared/components/amount';
 import { NotificationService } from '../../../../core/services/notification';
+import { MenuBlock, MenuItem } from '../../../../shared/components/context-menu';
+import { ActionBarComponent } from '../../../../shared/components/action-bar';
+import { EditOnlyDirective } from '../../../../shared/directives/edit-only.directive';
+import { injectScreenAccess } from '../../../../core/modules/screen-access';
 
 /**
  * The bank reconciliation workbench.
@@ -66,9 +70,10 @@ import { NotificationService } from '../../../../core/services/notification';
   selector: 'app-account-reconciliation-page',
   standalone: true,
   imports: [
+    EditOnlyDirective,
+    ActionBarComponent,
     CommonModule,
     FormsModule,
-    RouterLink,
     LucideAngularModule,
     TranslateModule,
     ...FORMAT_PIPES,
@@ -78,11 +83,13 @@ import { NotificationService } from '../../../../core/services/notification';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountReconciliationPage {
+  protected readonly access = injectScreenAccess();
   /** Turns the API's error contract (`code`, `messageKey`, `params`) into the reader's sentence. */
   private readonly errorText = inject(NotificationService);
   private readonly treasury = inject(TreasuryService);
   private readonly api = inject(ReconciliationApiService);
 
+  private readonly router = inject(Router);
   protected readonly ReconciledIcon = CheckCircle;
   protected readonly PendingIcon = Clock;
   protected readonly DifferencesIcon = AlertCircle;
@@ -127,6 +134,82 @@ export class AccountReconciliationPage {
   readonly working = signal(false);
   readonly failed = signal(false);
   readonly errorMessage = signal<string | null>(null);
+
+  /** What can be done with the statement on screen. The bar decides what to show, and to whom. */
+  protected readonly actions = computed<MenuItem[]>(() => {
+    const statement = this.statement();
+    const chosen = this.selectedStatementId() !== null;
+    const reconciled = statement?.status === 'RECONCILED';
+    const match = 'reconciliation:match';
+    const whileOpen = (): MenuBlock | null => (reconciled ? { key: 'accounting.reconciliation.blocked_reconciled' } : null);
+    return [
+      {
+        id: 'import',
+        label: 'accounting.reconciliation.import_statement',
+        icon: this.ImportIcon,
+        permission: 'reconciliation:import',
+        primary: !chosen || reconciled,
+        run: () => void this.router.navigate(['/accounting/reconciliation/import']),
+      },
+      {
+        id: 'apply-safe',
+        label: () => ({ key: 'accounting.reconciliation.apply_safe', params: { count: this.safeCount() } }),
+        icon: this.SafeIcon,
+        permission: match,
+        visible: () => chosen && !reconciled && this.safeCount() > 0,
+        run: () => this.applySafe(),
+      },
+      {
+        id: 'undo-automatic',
+        label: 'accounting.reconciliation.undo_automatic',
+        hint: 'accounting.reconciliation.undo_automatic_hint',
+        icon: this.UndoIcon,
+        permission: match,
+        visible: () => chosen,
+        blocked: whileOpen,
+        run: () => this.undoAutomatic(),
+      },
+      {
+        id: 'apply-rules',
+        label: 'accounting.reconciliation.apply_rules',
+        icon: this.RulesIcon,
+        permission: match,
+        visible: () => chosen,
+        blocked: whileOpen,
+        run: () => this.applyRules(),
+      },
+      {
+        id: 'reopen',
+        label: 'accounting.reconciliation.reopen',
+        icon: this.UndoIcon,
+        permission: match,
+        visible: () => chosen && reconciled,
+        run: () => this.reopen(),
+      },
+      {
+        id: 'close',
+        label: 'accounting.reconciliation.close_reconciliation',
+        icon: this.ReconciledIcon,
+        permission: match,
+        primary: true,
+        visible: () => chosen && !reconciled,
+        blocked: () => this.closingBlock(),
+        run: () => this.close(),
+      },
+    ];
+  });
+
+  /** What is still missing before the statement can be closed: the first thing, which is what to do next. */
+  private closingBlock(): MenuBlock | null {
+    if (this.canClose()) return null;
+    const summary = this.summary();
+    if (!summary) return { key: 'accounting.reconciliation.close_needs_summary' };
+    if (!summary.statementIsInternallyConsistent) return { key: 'accounting.reconciliation.close_needs_consistent' };
+    if (summary.unrecordedStatementCount > 0) {
+      return { key: 'accounting.reconciliation.close_needs_matches', params: { count: summary.unrecordedStatementCount } };
+    }
+    return { key: 'accounting.reconciliation.close_needs_balance' };
+  }
 
   /** Which ledger lines the user has ticked for the movement they are working on. */
   readonly selectedLineIds = signal<Set<string>>(new Set());

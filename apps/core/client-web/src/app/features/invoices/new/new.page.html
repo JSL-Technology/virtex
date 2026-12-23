@@ -30,6 +30,11 @@
     {{ (isSaving() ? 'invoices.new.saving' : 'invoices.new.issue_invoice') | translate }}
   </button>
 
+  <button draftActions type="button" class="secondary-button" [disabled]="isSaving()" (click)="openCopyFrom()">
+    <lucide-icon [img]="CopyFromIcon" size="16" aria-hidden="true"></lucide-icon>
+    <span>{{ 'invoices.invoice_toolbar.copy_from' | translate }}</span>
+  </button>
+
   <div class="form-body">
   <!--
     The one place the gaps are explained. Opening the form used to say it twice — this list AND a red
@@ -49,12 +54,6 @@
     </div>
   }
 
-  <app-invoice-toolbar
-    [canNavigate]="false"
-    [isNew]="true"
-    (back)="router.navigate(['/invoices'])"
-    (copyFrom)="openCopyFrom()"
-  ></app-invoice-toolbar>
   <app-invoice-selection-dialog></app-invoice-selection-dialog>
 
   <!--
@@ -103,7 +102,7 @@
                   [displayWith]="customerName"
                   [valueWith]="customerId"
                   [describeWith]="customerTaxId"
-                  [createWith]="createCustomer"
+                  [createWith]="canCreateCustomer ? createCustomer : null"
                   [required]="true"
                   placeholderKey="invoices.new.customer_placeholder"
                   emptyLabelKey="invoices.new.customer_empty"
@@ -316,10 +315,10 @@
                   }
                 } @else if (untaxedWithoutRegistration()) {
                   {{ 'invoices.new.sales_tax_no_states' | translate }}
-                  <a routerLink="/masters/taxes">{{ 'invoices.new.sales_tax_register_states' | translate }}</a>
+                  <a appCanOpen routerLink="/masters/taxes">{{ 'invoices.new.sales_tax_register_states' | translate }}</a>
                 } @else {
                   {{ 'invoices.new.tax_not_configured_blocks_issue' | translate: { tax: taxColumnHeader() ?? ('invoices.new.tax_column_header' | translate) } }}
-                  <a routerLink="/masters/taxes">{{ 'invoices.new.configure_taxes' | translate }}</a>
+                  <a appCanOpen routerLink="/masters/taxes">{{ 'invoices.new.configure_taxes' | translate }}</a>
                 }
               </p>
             }
@@ -572,7 +571,7 @@
   El alta inline. Se monta fuera del armazón del borrador a propósito: es un diálogo sobre la
   página, no una sección de ella, y colgarlo del formulario lo metería dentro de su envío.
 -->
-@if (creatingCustomer()) {
+@if (canCreateCustomer && creatingCustomer()) {
   <app-customer-quick-create
     [initialName]="newCustomerName()"
     (resolved)="onCustomerCreationResolved($event)"

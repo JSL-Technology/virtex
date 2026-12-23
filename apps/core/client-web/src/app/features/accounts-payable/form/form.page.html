@@ -66,7 +66,7 @@
             <p class="bill-document__note bill-document__note--info">
               {{ 'accounts_payable.capture.supplier_unknown' | translate: { name: (read.supplier.registry?.legalName ?? read.supplier.name ?? ''), taxId: read.supplier.taxId } }}
               @if (newSupplierQuery(); as query) {
-                <a [routerLink]="['/contacts/suppliers/new']" [queryParams]="query">{{ 'accounts_payable.capture.register_supplier' | translate }}</a>
+                <a appCanOpen [routerLink]="['/contacts/suppliers/new']" [queryParams]="query">{{ 'accounts_payable.capture.register_supplier' | translate }}</a>
               }
             </p>
           }

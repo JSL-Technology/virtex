@@ -61,6 +61,7 @@ describe('ProductFormPage — product from photo', () => {
       createProduct: jest.fn().mockReturnValue(of({})),
       updateProduct: jest.fn().mockReturnValue(of({})),
       uploadProductImage: jest.fn().mockReturnValue(of({ id: 'plain-img', width: 10, height: 10 })),
+      uploadImageFor: jest.fn().mockReturnValue(of({ id: 'plain-img', width: 10, height: 10 })),
     };
     notifications = {
       showError: jest.fn(),
@@ -75,7 +76,7 @@ describe('ProductFormPage — product from photo', () => {
         { provide: InventoryService, useValue: inventory },
         { provide: NotificationService, useValue: notifications },
         { provide: AiService, useValue: ai },
-        { provide: AuthService, useValue: { hasPermissions: () => options.permitted ?? true } },
+        { provide: AuthService, useValue: { hasPermissions: () => options.permitted ?? true, isAuthenticated$: of(true), getPermissions$: () => of([]) } },
         {
           provide: ProductCategoriesService,
           useValue: { list: () => of([{ id: 'cat-1', name: 'Café' }]) },
@@ -181,6 +182,27 @@ describe('ProductFormPage — product from photo', () => {
     choose(component, photo());
     expect(ai.suggestProductFromImage).not.toHaveBeenCalled();
     expect(inventory['uploadProductImage']).toHaveBeenCalled();
+  });
+
+  /**
+   * On a product that exists the photo was drawn on screen and never sent: saving lost it and said
+   * «producto actualizado».
+   */
+  it('stores a new photo for a product that exists and sends it when saving', async () => {
+    await setup();
+    inventory['getProductById'].mockReturnValue(of({ id: 'p-1', name: 'Café', price: 100, cost: 60, stock: 0, kind: 'GOOD', taxTreatment: 'TAXED', taxRate: 0.18, unitOfMeasure: 'UND' }));
+    fixture.componentRef.setInput('id', 'p-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const file = photo();
+    choose(component, file);
+    expect(ai.suggestProductFromImage).not.toHaveBeenCalled();
+    expect(inventory['uploadImageFor']).toHaveBeenCalledWith('p-1', file);
+    expect(component.productForm.dirty).toBe(true);
+
+    component.saveProduct();
+    expect(inventory['updateProduct']).toHaveBeenCalledWith('p-1', expect.objectContaining({ imageIds: ['plain-img'] }));
   });
 
   it('warns instead of filling when the photo is not of a product', async () => {

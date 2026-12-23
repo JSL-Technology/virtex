@@ -3,7 +3,7 @@ import { handleDocumentIntents } from '../../../../core/navigation/document-inte
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 
 import { Observable } from 'rxjs';
@@ -33,6 +33,11 @@ import { VxDateFieldComponent, dateOrder } from '../../../../shared/components/d
 import { VX_SELECT } from '../../../../shared/components/select';
 import { PercentInputDirective } from '../../../../shared/directives/percent-input.directive';
 import { AiProvenanceBadgeComponent } from '../../../ai/provenance/ai-provenance-badge.component';
+import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
+import { RecordLinkDirective } from '../../../../shared/components/record-link';
+import { MenuItem } from '../../../../shared/components/context-menu';
+import { injectScreenAccess } from '../../../../core/modules/screen-access';
+import { PurchaseOrderAction, purchaseOrderActions } from '../../data/purchase-order.actions';
 
 /**
  * Raising, approving, sending and receiving a purchase order.
@@ -49,14 +54,13 @@ import { AiProvenanceBadgeComponent } from '../../../ai/provenance/ai-provenance
 @Component({
   selector: 'app-purchase-order-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, AiProvenanceBadgeComponent, PercentInputDirective, VxBranchPickerComponent,
+  imports: [RecordLinkDirective, ActionBarComponent, VxNumberInputDirective, AiProvenanceBadgeComponent, PercentInputDirective, VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
     TranslateModule,
     ...FORMAT_PIPES,
     DraftShellComponent,
-    RouterLink,
     ...VX_FORM_A11Y, VxBadgeComponent, VxLifecycleStripComponent, VxAmountComponent, VxDateFieldComponent, ...VX_SELECT],
   templateUrl: './form.page.html',
   styleUrls: ['./form.page.scss'],
@@ -70,14 +74,7 @@ export class PurchaseOrderFormPage implements OnInit {
   private readonly documentIntents = handleDocumentIntents({
     route: () => (this.current()?.id ? `/purchasing/orders/${this.current()!.id}/edit` : null),
     ready: () => !!this.current(),
-    actions: {
-      'submit': () => this.canSubmit() && this.submit(),
-      'approve': () => this.canApprove() && this.approve(),
-      'send': () => this.canSend() && this.send(),
-      'create-bill': () => this.canBill() && this.createBill(),
-      'reject': () => this.canApprove() && this.startReject(),
-      'cancel': () => this.canCancel() && this.startCancel(),
-    },
+    actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
   });
 
   private readonly fb = inject(FormBuilder);
@@ -169,41 +166,38 @@ export class PurchaseOrderFormPage implements OnInit {
   });
 
   /** Once the supplier has seen it, the terms are not ours alone to change. */
-  readonly editable = computed(
+  readonly editableByStatus = computed(
     () => this.isNew() || this.status() === 'DRAFT' || this.status() === 'PENDING_APPROVAL',
   );
-  readonly canSubmit = computed(() => this.status() === 'DRAFT');
-  readonly canApprove = computed(() => this.status() === 'PENDING_APPROVAL');
-  readonly canSend = computed(() => this.status() === 'APPROVED');
-  readonly canReceive = computed(
-    () => this.status() === 'SENT' || this.status() === 'PARTIALLY_RECEIVED',
-  );
-  /**
-   * Whether a supplier invoice can still be raised from this order: it has been sent and some line
-   * is not fully billed. Opens the vendor-bill form pre-filled and tied to the order lines, which is
-   * what makes the bill clear "goods received not invoiced" instead of receiving the goods again.
-   */
-  readonly canBill = computed(() => {
+  private readonly access = injectScreenAccess();
+  readonly editable = computed(() => this.editableByStatus() && this.access.canEdit());
+
+  /** What can be done with the order: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
     const order = this.current();
-    if (!order || !['SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(order.status)) return false;
-    return (order.lines ?? []).some(
-      (line) => Number(line.quantity) - Number(line.billedQuantity ?? 0) > 0.000001,
-    );
+    return order ? purchaseOrderActions(order, (action) => this.runAction(action)) : [];
   });
+
+  private runAction(action: PurchaseOrderAction): void {
+    const steps: Record<PurchaseOrderAction, () => unknown> = {
+      submit: () => this.submit(),
+      approve: () => this.approve(),
+      send: () => this.send(),
+      receive: () => this.receive(),
+      'create-bill': () => this.createBill(),
+      close: () => this.closeOrder(),
+      reject: () => this.reject(),
+      cancel: () => this.cancelOrder(),
+    };
+    void steps[action]();
+  }
 
   /** Deliveries recorded against the order, with the entry each one posted. */
   readonly receipts = signal<PurchaseOrderReceipt[]>([]);
 
-  readonly canCancel = computed(
-    () => this.status() !== null && !['RECEIVED', 'CANCELLED'].includes(this.status()!),
-  );
-
   readonly subtotal = signal(0);
   readonly taxTotal = signal(0);
   readonly total = signal(0);
-
-  readonly cancelling = signal(false);
-  readonly cancellationReason = signal('');
 
   /**
    * The order's currency (QA A-12): it starts on the books currency — the API already defaulted to
@@ -427,6 +421,11 @@ export class PurchaseOrderFormPage implements OnInit {
   approve(): void { this.act(this.purchasing.approveOrder(this.current()!.id), 'purchasing.orders.form.done.approved'); }
   send(): void { this.act(this.purchasing.sendOrder(this.current()!.id), 'purchasing.orders.form.done.sent'); }
 
+  /** Record what arrived: a receipt of its own, opened with what is still outstanding. */
+  receive(): void {
+    void this.router.navigate(['/purchasing/receipts/new'], { queryParams: { orderId: this.current()!.id } });
+  }
+
   /** Open a supplier invoice for what this order still has to bill. */
   createBill(): void {
     const order = this.current();
@@ -442,8 +441,6 @@ export class PurchaseOrderFormPage implements OnInit {
   }
 
   /** The order will not be delivered in full: close what is outstanding, keep what arrived (CMP-15). */
-  readonly canClose = computed(() => this.status() === 'SENT' || this.status() === 'PARTIALLY_RECEIVED');
-
   async closeOrder(): Promise<void> {
     const reason = await this.dialog.prompt({
       title: 'purchasing.orders.form.close_title',
@@ -456,25 +453,33 @@ export class PurchaseOrderFormPage implements OnInit {
     this.act(this.purchasing.closeOrder(this.current()!.id, reason.trim()), 'purchasing.orders.form.done.closed');
   }
 
-  startCancel(): void { this.cancelling.set(true); }
-  abortCancel(): void { this.cancelling.set(false); this.cancellationReason.set(''); }
-
-  startReject(): void { this.rejecting.set(true); }
-  abortReject(): void { this.rejecting.set(false); this.rejectionReason.set(''); }
-
   /** Back to draft with the reason, so the requester knows what to fix before resubmitting. */
-  confirmReject(): void {
-    const reason = this.rejectionReason().trim();
-    if (reason.length < 3) return;
-    this.act(this.purchasing.rejectOrder(this.current()!.id, reason), 'purchasing.orders.form.done.rejected');
-    this.abortReject();
+  async reject(): Promise<void> {
+    const reason = await this.dialog.prompt({
+      title: 'purchasing.orders.form.reject_title',
+      message: 'purchasing.orders.form.reject_message',
+      placeholder: 'purchasing.orders.form.reject_reason',
+      minLength: 3,
+      tooShort: 'purchasing.orders.form.close_reason_too_short',
+      confirmText: 'purchasing.orders.form.confirm_reject',
+      variant: 'danger',
+    });
+    if (!reason) return;
+    this.act(this.purchasing.rejectOrder(this.current()!.id, reason.trim()), 'purchasing.orders.form.done.rejected');
   }
 
-  confirmCancel(): void {
-    const reason = this.cancellationReason().trim();
-    if (reason.length < 3) return;
-    this.act(this.purchasing.cancelOrder(this.current()!.id, reason), 'purchasing.orders.form.done.cancelled');
-    this.abortCancel();
+  async cancelOrder(): Promise<void> {
+    const reason = await this.dialog.prompt({
+      title: 'purchasing.orders.form.cancel_title',
+      message: 'purchasing.orders.form.cancel_message',
+      placeholder: 'purchasing.orders.form.cancel_reason',
+      minLength: 3,
+      tooShort: 'purchasing.orders.form.close_reason_too_short',
+      confirmText: 'purchasing.orders.form.confirm_cancel',
+      variant: 'danger',
+    });
+    if (!reason) return;
+    this.act(this.purchasing.cancelOrder(this.current()!.id, reason.trim()), 'purchasing.orders.form.done.cancelled');
   }
 
   cancel(): void {

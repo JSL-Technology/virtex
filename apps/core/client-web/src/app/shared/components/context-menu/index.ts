@@ -15,6 +15,8 @@
  * El host (`<vx-context-menu>`) se monta UNA vez en `app.html`; no va por página.
  */
 export * from './context-menu.types';
+export * from './block-reason.pipe';
+export * from './menu-offer';
 export * from './context-menu.service';
 export * from './list-selection.service';
 export * from './context-menu-item.component';

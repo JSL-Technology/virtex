@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NgControl } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of, switchMap } from 'rxjs';
 
@@ -11,6 +10,7 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
 import { ProductTracking, ProductTrackingService } from '../data/product-tracking.service';
 import { DocumentLot, StockLotRow, StockService, TrackingMethod } from '../data/stock.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 /** Quantities are compared to the micro-unit, as the server does. */
 const EPSILON = 0.000001;
@@ -44,7 +44,7 @@ interface EditableLot {
 @Component({
   selector: 'vx-lot-lines',
   standalone: true,
-  imports: [NonePipe, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, VxDateFieldComponent, VxBadgeComponent],
+  imports: [RecordLinkDirective, NonePipe, FormsModule, ...VX_FORM_A11Y, TranslateModule, ...FORMAT_PIPES, VxDateFieldComponent, VxBadgeComponent],
   templateUrl: './lot-lines-editor.component.html',
   styleUrls: ['./lot-lines-editor.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

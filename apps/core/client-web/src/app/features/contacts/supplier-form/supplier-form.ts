@@ -25,10 +25,11 @@ import {
 
 import { formPayload } from '../../../shared/utils/form-payload.util';
 import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
+import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 @Component({
   selector: 'app-supplier-form-page',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT],
+  imports: [EditOnlyDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT],
   templateUrl: './supplier-form.html',
   styleUrls: ['./supplier-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,6 +90,8 @@ export class SupplierForm implements OnInit {
 
   /** Qué falta antes de guardar. Se llena al pulsar, no mientras se teclea el primer campo. */
   readonly problems = signal<DraftProblem[]>([]);
+  /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
+  readonly recordName = signal<string | null>(null);
 
   supplierForm!: FormGroup;
   isEditMode = signal(false);
@@ -197,6 +200,7 @@ export class SupplierForm implements OnInit {
   loadSupplierData(id: string): void {
     this.suppliersService.getSupplierById(id).subscribe({
       next: (supplier) => {
+        this.recordName.set(supplier.name);
         this.supplierForm.patchValue(supplier);
         this.isLoading.set(false);
         this.loadBankAccounts(id);

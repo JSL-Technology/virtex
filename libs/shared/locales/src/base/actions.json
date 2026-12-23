@@ -49,6 +49,11 @@
     "en": "Export {{n}}",
     "pt": "Exportar {{n}}"
   },
+  "actions.more": {
+    "es": "Más acciones",
+    "en": "More actions",
+    "pt": "Mais ações"
+  },
   "actions.new_customer": {
     "es": "Nuevo cliente",
     "en": "New customer",
@@ -69,6 +74,16 @@
     "en": "New quote",
     "pt": "Novo orçamento"
   },
+  "actions.not_in_this_status": {
+    "es": "El estado del documento ya no permite esa acción.",
+    "en": "The document’s status no longer allows that action.",
+    "pt": "O estado do documento já não permite essa ação."
+  },
+  "actions.only_in_status": {
+    "es": "Se puede en estado: {{statuses}}",
+    "en": "Possible when the status is: {{statuses}}",
+    "pt": "Possível no estado: {{statuses}}"
+  },
   "actions.refresh": {
     "es": "Refrescar",
     "en": "Refresh",
@@ -78,6 +93,11 @@
     "es": "Acciones de la fila",
     "en": "Row actions",
     "pt": "Ações da linha"
+  },
+  "actions.save_first": {
+    "es": "Guarda los cambios primero.",
+    "en": "Save the changes first.",
+    "pt": "Salve as alterações primeiro."
   },
   "actions.select_all": {
     "es": "Seleccionar todo",

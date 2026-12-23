@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 
 import { LucideAngularModule, RefreshCw, ChevronDown, ChevronRight } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -22,6 +21,7 @@ import {
   TopSeller,
 } from '../data/ai.service';
 import { ForecastChartComponent } from './forecast-chart.component';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 /** How each status reads: a risk is a danger, a reorder a warning, excess and dead stock information. */
 export const STATUS_TONE: Record<InventoryStatus, VxTone> = {
@@ -46,9 +46,10 @@ export const STATUSES: InventoryStatus[] = ['STOCKOUT_RISK', 'REORDER', 'OVERSTO
   selector: 'app-ai-predictions-page',
   standalone: true,
   imports: [
+    RecordLinkDirective,
     FormsModule,
     ...VX_FORM_A11Y,
-    RouterLink,
+    
     TranslateModule,
     LucideAngularModule,
     ...FORMAT_PIPES,

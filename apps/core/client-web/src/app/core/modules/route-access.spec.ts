@@ -22,6 +22,13 @@ describe('route access', () => {
     expect(accessDenial(holder(['ai_anomalies:view'], []), anomalies)).toBe('plan');
   });
 
+  /** Collections lists what customers owe: with only its own permission the server refused every read. */
+  it('a window that cannot read anything without a second permission asks for both', () => {
+    const collections = { permission: 'collections:view', alsoNeeds: ['accounts_receivable:view'] };
+    expect(accessDenial(holder(['collections:view'], []), collections)).toBe('permission');
+    expect(canAccess(holder(['collections:view', 'accounts_receivable:view'], []), collections)).toBe(true);
+  });
+
   it('the permission is said first: who may not open it learns nothing about the company', () => {
     expect(accessDenial(holder([], []), { permission: 'ai_anomalies:view', feature: 'ai_anomalies' })).toBe('permission');
     expect(accessDenial(holder([], [], []), { permission: 'payroll:view', module: 'rrhh' })).toBe('permission');

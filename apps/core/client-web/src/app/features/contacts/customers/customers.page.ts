@@ -6,7 +6,7 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DialogService } from '../../../core/services/dialog.service';
-import { Edit, FilePen, FileText, Filter, HandCoins, LucideAngularModule, MoreHorizontal, Pencil, PlusCircle, RotateCw, ScrollText, Trash2 } from 'lucide-angular';
+import { Edit, FilePen, FileText, HandCoins, LucideAngularModule, Pencil, PlusCircle, RotateCw, ScrollText, Trash2 } from 'lucide-angular';
 import { Customer } from '../../../core/models/customer.model';
 import { CustomersService } from '../../../core/api/customers.service';
 import { NotificationService } from '../../../core/services/notification';
@@ -96,7 +96,7 @@ export class CustomersPage implements OnInit {
       name,
       check: () => this.customersService.dependents(customer.id),
       remove: () => this.customersService.deleteCustomer(customer.id),
-      deactivate: () => this.customersService.updateCustomer(customer.id, { status: 'INACTIVE' }),
+      deactivate: { permission: 'customers:edit', run: () => this.customersService.updateCustomer(customer.id, { status: 'INACTIVE' }) },
       keys: {
         confirmTitle: 'dialog.delete_customer.title',
         confirmMessage: 'dialog.delete_customer.message_named',

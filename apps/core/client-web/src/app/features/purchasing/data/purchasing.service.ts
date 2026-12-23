@@ -39,6 +39,8 @@ export interface PurchaseRequisition {
   requiredDate: string | null;
   notes: string | null;
   requestedByUserId: string;
+  /** Why the reader cannot approve it (their own request), as a translation key. Only on one document, not in the list. */
+  approvalBlockedKey?: string | null;
   decidedByUserId: string | null;
   decidedAt: string | null;
   rejectionReason: string | null;
@@ -208,6 +210,8 @@ export interface PurchaseOrder {
   taxTotal: number;
   total: number;
   requisitionId: string | null;
+  /** Why the reader cannot approve it (their own order), as a translation key. Only on one document, not in the list. */
+  approvalBlockedKey?: string | null;
   approvedAt: string | null;
   sentAt: string | null;
   cancellationReason: string | null;

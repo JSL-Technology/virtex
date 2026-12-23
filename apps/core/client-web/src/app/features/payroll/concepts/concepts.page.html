@@ -3,7 +3,7 @@
   [count]="concepts().length"
   [empty]="isEmpty()"
 >
-  <button listActions type="button" class="primary-button" [disabled]="busy()" appRequires="payroll:manage" (click)="startCreate()">
+  <button listActions type="button" class="primary-button" [disabled]="busy()" vxEditOnly (click)="startCreate()">
     <lucide-icon [img]="AddIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'payroll.concepts.new' | translate }}</span>
   </button>
@@ -14,7 +14,7 @@
     <span>{{ 'payroll.concepts.include_inactive' | translate }}</span>
   </label>
 
-  @if (creating() || editing()) {
+  @if (access.canEdit() && (creating() || editing())) {
     <div listCreate class="editor card">
       <label class="field">
         <span>{{ 'payroll.concepts.code' | translate }}</span>
@@ -112,11 +112,11 @@
                 -->
                 <span class="tag">{{ 'payroll.concepts.system' | translate }}</span>
               } @else {
-                <button type="button" class="icon-button" (click)="startEdit(concept)"
+                <button vxEditOnly type="button" class="icon-button" (click)="startEdit(concept)"
                   [attr.aria-label]="'common.edit' | translate">
                   <lucide-icon [img]="EditIcon" size="15"></lucide-icon>
                 </button>
-                <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(concept)"
+                <button vxEditOnly type="button" class="icon-button" [disabled]="busy()" (click)="remove(concept)"
                   [attr.aria-label]="'common.delete' | translate">
                   <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
                 </button>

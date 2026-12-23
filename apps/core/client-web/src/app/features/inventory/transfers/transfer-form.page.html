@@ -6,9 +6,12 @@
   [invalid]="form.invalid"
   [problems]="problems()"
   [form]="form"
+  [readOnly]="!editableByStatus()"
   (save)="save()"
   (cancelled)="cancel()"
 >
+  <vx-action-bar draftActions [actions]="actions()" [busy]="saving()" [unsaved]="form.dirty" />
+
   <div class="form-body" [formGroup]="form">
     @if (current(); as transfer) {
       <div class="doc-status">
@@ -112,15 +115,5 @@
         </button>
       }
     </section>
-
-    @if (current() && status() === 'DRAFT') {
-      <section class="form-section doc-actions">
-        <button class="primary-button" type="button" [disabled]="saving() || form.dirty" (click)="post()">{{ 'inventory.transfers.post' | translate }}</button>
-        <button class="danger-button" type="button" [disabled]="saving()" (click)="cancelDocument()">{{ 'inventory.transfers.cancel_document' | translate }}</button>
-        @if (form.dirty) {
-          <p class="form-hint">{{ 'inventory.common.save_first' | translate }}</p>
-        }
-      </section>
-    }
   </div>
 </vx-draft-shell>

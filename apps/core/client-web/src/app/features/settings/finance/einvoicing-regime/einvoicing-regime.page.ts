@@ -1,3 +1,4 @@
+import { SettingsShellService } from '../../shell/settings-shell.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -85,6 +86,9 @@ export class EinvoicingRegimePage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly countryPack = inject(CountryPackService);
+
+  /** Whether this person may change the regime's set-up (`taxes:edit`); read only otherwise. */
+  protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
 
   readonly coverage = signal<MarketCoverage | null>(null);
   readonly savingSettings = signal(false);

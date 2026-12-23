@@ -5,7 +5,7 @@ import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/cont
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Ban, CheckCircle, FileText, LucideAngularModule, Mail, PackageCheck, PlusCircle, RotateCw, Send, XCircle } from 'lucide-angular';
+import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { catchError, of, startWith, switchMap } from 'rxjs';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
@@ -22,6 +22,8 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { rowSections } from '../../../shared/components/action-bar';
+import { purchaseOrderActions } from '../data/purchase-order.actions';
 
 /** Which badge colour each status carries. Green means the goods are in. */
 /** Lo que significa cada estado de un pedido. El color lo pone `vx-badge`, una vez. */
@@ -64,25 +66,12 @@ export class OrdersPage {
     row: (ctx) => {
       const order = ctx.entity as PurchaseOrder;
       const path = `/purchasing/orders/${order.id}/edit`;
-      const ask = (action: string) => this.menuIntents.request(path, action);
+      const actions = purchaseOrderActions(order, (action) => {
+        if (action === 'receive') this.menuNavigation.open(`/purchasing/receipts/new?orderId=${order.id}`, 'preview');
+        else this.menuIntents.request(path, action);
+      });
       return [
-        {
-          id: 'document',
-          items: [
-            { id: 'submit', label: 'purchasing.orders.form.submit', icon: Send, permission: 'procurement:manage', visible: () => order.status === 'DRAFT', run: () => ask('submit') },
-            { id: 'approve', label: 'purchasing.orders.form.approve', icon: CheckCircle, permission: 'procurement:approve', visible: () => order.status === 'PENDING_APPROVAL', run: () => ask('approve') },
-            { id: 'send', label: 'purchasing.orders.form.send', icon: Mail, permission: 'procurement:manage', visible: () => order.status === 'APPROVED', run: () => ask('send') },
-            { id: 'receive', label: 'purchasing.orders.form.receive', icon: PackageCheck, permission: 'procurement:manage', visible: () => ['SENT', 'PARTIALLY_RECEIVED'].includes(order.status), run: () => this.menuNavigation.open(`/purchasing/receipts/new?orderId=${order.id}`, 'preview') },
-            { id: 'create-bill', label: 'purchasing.orders.form.create_bill', icon: FileText, permission: 'accounts_payable:create', visible: () => ['SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(order.status), run: () => ask('create-bill') },
-          ],
-        },
-        {
-          id: 'corrections',
-          items: [
-            { id: 'reject', label: 'purchasing.orders.form.reject', icon: XCircle, danger: true, permission: 'procurement:approve', visible: () => order.status === 'PENDING_APPROVAL', run: () => ask('reject') },
-            { id: 'cancel', label: 'purchasing.orders.form.cancel_order', icon: Ban, danger: true, permission: 'procurement:approve', visible: () => !['RECEIVED', 'CANCELLED'].includes(order.status), run: () => ask('cancel') },
-          ],
-        },
+        ...rowSections(actions),
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.refresh() }] },
       ];
     },

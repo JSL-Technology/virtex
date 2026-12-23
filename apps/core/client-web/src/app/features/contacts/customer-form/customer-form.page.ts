@@ -117,6 +117,8 @@ export class CustomerFormPage implements OnInit {
 
   /** Qué falta antes de guardar. Se llena al pulsar, no mientras se teclea el primer campo. */
   readonly problems = signal<DraftProblem[]>([]);
+  /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
+  readonly recordName = signal<string | null>(null);
 
   customerForm!: FormGroup;
   isEditMode = signal(false);
@@ -249,6 +251,7 @@ export class CustomerFormPage implements OnInit {
     this.isLoading.set(true);
     this.customersService.getCustomerById(id).subscribe({
       next: (customer) => {
+        this.recordName.set(customer.companyName ?? null);
         this.customerForm.patchValue({ ...customer, priceListId: customer.priceListId ?? '' });
         this.isLoading.set(false);
       },

@@ -22,7 +22,7 @@ import { Page, resolvePaging, toPage } from '../common/pagination';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { ProcurementService } from './procurement.service';
-import { roundAmount, toCents } from '../common/money';
+import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { canTransition } from '@virtex/shared/types';
 import { PURCHASE_ORDER_LIFECYCLE } from './procurement-lifecycles';
@@ -32,6 +32,7 @@ import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalReq
 import { PERMISSIONS } from '../shared/permissions';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { ForApproval, OWN_REQUEST_KEY, isOwnToApprove } from './own-document.rule';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
 const QUANTITY_EPSILON = 0.000001;
@@ -153,6 +154,14 @@ export class PurchaseOrdersService {
       assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), order.branchId);
     }
     return order;
+  }
+
+  /** The order with the reason this person cannot approve it, if there is one. */
+  async forApproval(order: PurchaseOrder, viewerId: string): Promise<ForApproval<PurchaseOrder>> {
+    const own =
+      order.status === PurchaseOrderStatus.PENDING_APPROVAL &&
+      (await isOwnToApprove(this.dataSource, order.organizationId, order.createdByUserId, viewerId));
+    return Object.assign(order, { approvalBlockedKey: own ? OWN_REQUEST_KEY : null });
   }
 
   async create(
@@ -355,14 +364,8 @@ export class PurchaseOrdersService {
    */
   async approve(id: string, organizationId: string, actorUserId: string): Promise<PurchaseOrder> {
     const approved = await this.transition(id, organizationId, PurchaseOrderStatus.APPROVED, async (order, manager) => {
-      if (order.createdByUserId && order.createdByUserId === actorUserId) {
-        const others: Array<{ count: string }> = await manager.query(
-          'SELECT COUNT(*)::int AS count FROM user_organizations WHERE organization_id = $1 AND user_id <> $2',
-          [organizationId, actorUserId],
-        );
-        if (Number(others[0]?.count ?? 0) > 0) {
-          throw new ForbiddenError('procurement.cannot_approve_own_order');
-        }
+      if (await isOwnToApprove(manager, organizationId, order.createdByUserId, actorUserId)) {
+        throw new ForbiddenError('procurement.cannot_approve_own_order');
       }
       order.approvedByUserId = actorUserId;
       order.approvedAt = new Date();

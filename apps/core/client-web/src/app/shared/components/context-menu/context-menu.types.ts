@@ -6,7 +6,7 @@ import type { KeyChord } from '../../../core/keyboard/keyboard-shortcuts';
  * o —a futuro— la barra lateral o un texto seleccionado. El contenido del menú se resuelve a partir
  * de este contexto, que es lo que hace que «qué puedo hacer con esto» dependa de dónde se hizo clic.
  */
-export type MenuContextKind = 'row' | 'table' | 'cell' | 'empty';
+export type MenuContextKind = 'row' | 'table' | 'cell' | 'document' | 'empty';
 
 export interface MenuContext<E = unknown> {
   readonly kind: MenuContextKind;
@@ -22,6 +22,25 @@ export interface MenuContext<E = unknown> {
 export interface MenuLabel {
   key: string;
   params?: Record<string, unknown>;
+}
+
+/**
+ * Por qué el ESTADO del registro impide una acción ahora (auditoría V-06).
+ *
+ * Con `statuses` basta casi siempre: los estados en los que sí se puede, por su clave. El motor los
+ * nombra en el idioma de quien lee —«Se puede en estado Enviada o Recibida en parte»— y la página no
+ * redacta un motivo por acción. `key` es para lo que no es un estado: «No queda nada por facturar».
+ */
+export type MenuBlock = MenuLabel | { statuses: readonly string[] };
+
+/**
+ * El motivo de una acción que solo se puede en algunos estados, o `null` si el actual es uno de ellos.
+ *
+ *     blocked: () => onlyInStatus(this.status(), ['DRAFT'], 'purchasing.orders.status_label.')
+ */
+export function onlyInStatus<S extends string>(current: S | null | undefined, allowed: readonly S[], labelPrefix: string): MenuBlock | null {
+  if (current && allowed.includes(current)) return null;
+  return { statuses: allowed.map((status) => labelPrefix + status) };
 }
 
 /**
@@ -44,10 +63,26 @@ export interface MenuItem<C extends MenuContext = MenuContext> {
   permission?: string | string[];
   /** Pinta la acción como destructiva (eliminar). */
   danger?: boolean;
+  /** Clave i18n de una aclaración que la etiqueta no alcanza a decir; la barra la muestra al pasar por encima. */
+  hint?: string;
+  /** El siguiente paso natural del documento: el botón destacado de su barra de acciones. */
+  primary?: boolean;
+  /**
+   * No es de todos los días: en la barra de un documento vive dentro de «Más acciones» aunque se pueda
+   * hacer ya. Lo diario lleva botón propio; ocho botones seguidos no los lee nadie.
+   */
+  occasional?: boolean;
   /** Un ítem con marca de verificación (p.ej. una vista o un filtro activo). */
   checked?: (ctx: C) => boolean;
   visible?: (ctx: C) => boolean;
   disabled?: (ctx: C) => boolean;
+  /**
+   * El estado del registro no la deja ahora: se queda a la vista, desactivada y con el motivo.
+   *
+   * No es lo mismo que no tener permiso, que la oculta (`permission`). Quien no puede aprobar nunca
+   * no gana nada viendo «Aprobar»; quien puede, pero todavía no, necesita saber qué falta.
+   */
+  blocked?: (ctx: C) => MenuBlock | null;
   submenu?: MenuItem<C>[];
   run?: (ctx: C) => void | Promise<void>;
 }

@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { BillingPage } from './billing.page';
 import { BillingOverview, BillingService } from '../../../core/services/billing';
 import { StepUpService } from '../../../core/services/step-up.service';
+import { SettingsShellService } from '../shell/settings-shell.service';
 
 /**
  * The billing screen has one way to change plan, and it is the server's to route.
@@ -42,7 +43,7 @@ describe('BillingPage', () => {
     requireStepUp: jest.fn((_scope: unknown, _vcr: unknown, action: () => unknown) => action()),
   };
 
-  const create = async (search = '') => {
+  const create = async (search = '', canEdit = true) => {
     window.history.replaceState({}, '', `/settings/billing${search}`);
     await TestBed.configureTestingModule({
       imports: [BillingPage],
@@ -51,6 +52,7 @@ describe('BillingPage', () => {
         provideTranslateService(),
         { provide: BillingService, useValue: billing },
         { provide: StepUpService, useValue: stepUp },
+        { provide: SettingsShellService, useValue: { canEdit: signal(canEdit) } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(BillingPage);
@@ -100,6 +102,16 @@ describe('BillingPage', () => {
     const element: HTMLElement = fixture.nativeElement;
     expect(element.textContent).toContain('billing.billed_through_parent');
     expect(element.querySelector('.plan-card, .btn-checkout')).toBeNull();
+  });
+
+  /** Choosing a plan and the card are `billing:manage`; reading what is paid is not (V-06). */
+  it('whoever may only read it sees the plan and the plans, and no way to change them', async () => {
+    await create('', false);
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.textContent).toContain('Starter');
+    expect(element.textContent).toContain('settings.billing.plans');
+    expect(element.querySelector('.plan-card')).not.toBeNull();
+    expect(element.querySelector('button.plan-card, .plan-card button, .btn-checkout')).toBeNull();
   });
 
   it('words an invoice the provider did not describe in the reader’s language', async () => {

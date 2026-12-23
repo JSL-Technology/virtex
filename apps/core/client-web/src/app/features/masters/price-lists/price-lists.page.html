@@ -43,14 +43,14 @@
             </td>
             <td class="actions-column">
               <div class="action-buttons">
-                <a
+                <a *appHasPermission="'price_lists:edit'"
                   [routerLink]="['/masters/price-lists', list.id, 'edit']"
                   class="icon-button"
                   [attr.aria-label]="'masters.price_lists.edit' | translate"
                 >
                   <lucide-icon [img]="EditIcon" size="18" aria-hidden="true"></lucide-icon>
                 </a>
-                <button
+                <button *appHasPermission="'price_lists:delete'"
                   type="button"
                   class="icon-button delete"
                   [attr.aria-label]="'masters.price_lists.delete' | translate"

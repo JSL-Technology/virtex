@@ -214,28 +214,6 @@
   color: var(--content-secondary);
 }
 
-// QA A-18: la acción destructiva, separada de la correctiva.
-.credit-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
-.credit-actions__buttons {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.credit-actions__divider {
-  width: 1px;
-  height: 24px;
-  background: var(--border-color);
-}
-
 .danger-link {
   border: 0;
   background: transparent;

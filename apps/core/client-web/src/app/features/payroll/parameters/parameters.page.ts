@@ -100,7 +100,9 @@ export class PayrollParametersPage {
    * `hasPermission`), so the actions are not offered to someone the server would refuse — and the
    * «Actions» column is not drawn at all for them, instead of standing empty (QA M-13).
    */
-  readonly canManage = computed(() => this.auth.hasPermissions(['platform:payroll:statutory_manage']));
+  readonly canManage = computed(() =>
+    this.auth.hasPermissions(['payroll:parameters_manage', 'platform:payroll:statutory_manage']),
+  );
   /** The company's own parameters: the tenant's parameters grant. */
   readonly canManageCompany = computed(() => this.auth.hasPermissions(['payroll:parameters_manage']));
   private readonly notifications = inject(NotificationService);

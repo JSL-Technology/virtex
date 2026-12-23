@@ -19,6 +19,7 @@ jest.mock('../../components/datasheet-sidebar.component', () => ({ DatasheetSide
   providers: [{ provide: DatasheetGridComponent, useExisting: GridStub }],
 })
 class GridStub {
+  @Input() readOnly = false;
   cells: unknown[][] = [];
   load(cells: unknown[][] | undefined): void {
     this.cells = cells ?? [];

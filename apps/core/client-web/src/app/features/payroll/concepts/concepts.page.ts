@@ -13,8 +13,9 @@ import {
   PayrollConcept,
   PayrollService,
 } from '../../../core/api/payroll.service';
-import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
 
 /**
  * The concept catalogue: every line that can appear on a payslip.
@@ -31,12 +32,13 @@ import { VX_SORT, sortable } from '../../../shared/components/sort';
 @Component({
   selector: 'app-payroll-concepts-page',
   standalone: true,
-  imports: [...VX_SORT, CanOpenDirective, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent],
+  imports: [EditOnlyDirective, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent],
   templateUrl: './concepts.page.html',
   styleUrls: ['./concepts.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PayrollConceptsPage {
+  protected readonly access = injectScreenAccess();
   private readonly translate = inject(TranslateService);
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.concepts(), { type: (concept) => this.translate.instant('payroll.concepts.type_label.' + concept.type), calculation: (concept) => this.translate.instant('payroll.concepts.calc_label.' + concept.calculation) });

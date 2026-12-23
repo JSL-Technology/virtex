@@ -4,12 +4,14 @@ import { TranslateService } from '@ngx-translate/core';
 import { SafeDeleteService, SafeDeleteOptions } from './safe-delete.service';
 import { DialogService } from './dialog.service';
 import { NotificationService } from './notification';
+import { AuthService } from './auth';
 
 /** A delete is offered only when it can succeed; otherwise the reader learns why (QA A-08). */
 describe('SafeDeleteService', () => {
   let dialog: { confirm: jest.Mock; alert: jest.Mock };
   let notifications: { showSuccess: jest.Mock; showHttpError: jest.Mock };
   let service: SafeDeleteService;
+  let held: string[];
 
   const words: Record<string, string> = {
     'common.dependents.invoices': 'facturas',
@@ -19,11 +21,13 @@ describe('SafeDeleteService', () => {
   };
 
   beforeEach(() => {
+    held = ['customers:delete', 'customers:edit'];
     dialog = { confirm: jest.fn().mockResolvedValue(true), alert: jest.fn().mockResolvedValue(undefined) };
     notifications = { showSuccess: jest.fn(), showHttpError: jest.fn() };
     TestBed.configureTestingModule({
       providers: [
         SafeDeleteService,
+        { provide: AuthService, useValue: { hasPermissions: (asked: string[]) => asked.every((one) => held.includes(one)) } },
         { provide: DialogService, useValue: dialog },
         { provide: NotificationService, useValue: notifications },
         {
@@ -57,13 +61,29 @@ describe('SafeDeleteService', () => {
     const deactivate = jest.fn(() => of(undefined));
     const opts = options({
       check: () => of({ dependents: [{ label: 'common.dependents.invoices', count: 2 }, { label: 'common.dependents.quotes', count: 1 }] }),
-      deactivate,
+      deactivate: { permission: 'customers:edit', run: deactivate },
     });
 
     expect(await service.run(opts)).toBe('deactivated');
     expect(opts.remove).not.toHaveBeenCalled();
     expect(dialog.confirm.mock.calls[0][0].messageParams.summary).toBe('2 facturas y 1 cotización');
     expect(deactivate).toHaveBeenCalled();
+  });
+
+  /** Deactivating is an edit: whoever may delete but not edit was offered a step the API refuses (V-06). */
+  it('a quien puede borrar pero no editar le explica qué lo usa y no le ofrece desactivarlo', async () => {
+    held = ['customers:delete'];
+    const deactivate = jest.fn(() => of(undefined));
+    const opts = options({
+      check: () => of({ dependents: [{ label: 'common.dependents.invoices', count: 1 }] }),
+      deactivate: { permission: 'customers:edit', run: deactivate },
+    });
+
+    expect(await service.run(opts)).toBe('cancelled');
+    expect(dialog.confirm).not.toHaveBeenCalled();
+    expect(dialog.alert.mock.calls[0][0].message).toBe('common.record_in_use');
+    expect(deactivate).not.toHaveBeenCalled();
+    expect(opts.remove).not.toHaveBeenCalled();
   });
 
   it('sin estado inactivo, solo explica (sin un «Cancelar» que no cancela nada)', async () => {

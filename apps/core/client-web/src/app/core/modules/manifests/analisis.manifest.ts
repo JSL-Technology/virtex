@@ -149,6 +149,7 @@ export const DATASHEETS_MODULE: ModuleManifest = {
       path: ':id',
       kind: WindowKind.CANVAS,
       permission: 'datasheets:view',
+      editPermission: 'datasheets:manage',
       icon: 'Table2',
       //  El nombre de la hoja lo pone el editor al abrirla; ver la nota en `ventas.manifest.ts`.
       titleKey: 'page_titles.datasheet',

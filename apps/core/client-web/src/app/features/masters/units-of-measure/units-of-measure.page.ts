@@ -4,7 +4,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Check, LucideAngularModule, Pencil, PlusCircle, Trash2, X } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, VxNumberPipe } from '@virtex/shared/ui-i18n';
-import { AuthService } from '../../../core/services/auth';
 
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { UnitOfMeasure, UnitsOfMeasureService } from '../../../core/api/units-of-measure.service';
@@ -15,6 +14,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VxBadgeComponent } from '../../../shared/components/badge';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
 
 type Category = (typeof UNIT_CATEGORIES)[number];
 
@@ -44,7 +44,6 @@ type Category = (typeof UNIT_CATEGORIES)[number];
 export class UnitsOfMeasurePage implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly api = inject(UnitsOfMeasureService);
-  private readonly auth = inject(AuthService);
   private readonly errors = inject(ErrorHandlerService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
@@ -56,8 +55,8 @@ export class UnitsOfMeasurePage implements OnInit {
   protected readonly CancelIcon = X;
   protected readonly CATEGORIES = UNIT_CATEGORIES;
 
-  /** A company's own units are managed by whoever manages its master data. */
-  readonly canManage = computed(() => this.auth.hasPermissions(['units_of_measure:manage']));
+  /** A company's own units are managed by whoever may change this screen (declared in its manifest). */
+  protected readonly access = injectScreenAccess();
 
   readonly units = signal<UnitOfMeasure[]>([]);
   readonly loading = signal(true);

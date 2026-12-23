@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { LucideAngularModule, Banknote, ChevronLeft, Edit, FileMinus, Send, Trash2 } from 'lucide-angular';
+import { ChevronLeft, LucideAngularModule } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
@@ -31,6 +31,10 @@ import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-ba
 import { CapitalizationSource, FixedAssetsService } from '../../accounting/data/fixed-assets.service';
 import { VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { ActionBarComponent, injectDocumentActions } from '../../../shared/components/action-bar';
+import { MenuItem } from '../../../shared/components/context-menu';
+import { AuthService } from '../../../core/services/auth';
+import { VendorBillAction, vendorBillActions } from '../data/vendor-bill.actions';
 
 /**
  * A supplier bill, in full.
@@ -49,7 +53,7 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 @Component({
   selector: 'app-vendor-bill-detail-page',
   standalone: true,
-  imports: [NonePipe, AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
+  imports: [ActionBarComponent, NonePipe, AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
   templateUrl: './detail.page.html',
   styleUrls: ['./detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,20 +66,12 @@ export class VendorBillDetailPage implements OnInit {
   private readonly documentIntents = handleDocumentIntents({
     route: () => (this.bill()?.id ? `/accounts-payable/${this.bill()!.id}` : null),
     ready: () => !!this.bill(),
-    actions: {
-      'submit': () => this.canSubmit() && this.submitForApproval(),
-      'record-supplier-document': () => this.canRecordSupplierDocument() && this.recordSupplierDocument(),
-      'void': () => this.canVoid() && this.voidBill(),
-    },
+    actions: injectDocumentActions(() => this.actions()),
   });
 
   protected readonly BackIcon = ChevronLeft;
-  protected readonly EditIcon = Edit;
-  protected readonly SubmitIcon = Send;
-  protected readonly VoidIcon = Trash2;
-  protected readonly PayIcon = Banknote;
-  protected readonly DebitNoteIcon = FileMinus;
 
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(DialogService);
   /** What this company's market asks about a purchase (QA C-06): declared by the market, not here. */
   private readonly countryPack = inject(CountryPackService);
@@ -98,27 +94,30 @@ export class VendorBillDetailPage implements OnInit {
   readonly debitNotes = signal<VendorDebitNoteRow[]>([]);
   /** Payments still standing: a voided one gave back everything it settled. */
   readonly livePayments = computed(() => this.payments().filter((payment) => payment.paymentBatch?.status !== 'VOID'));
-  /** What the bill still owes can be paid, or reduced by a note. */
-  readonly isPayable = computed(() => {
+  /** What can be done with the bill: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
     const bill = this.bill();
-    return !!bill && (bill.status === 'OPEN' || bill.status === 'PARTIALLY_PAID') && bill.balance > 0;
+    if (!bill) return [];
+    const viewer = { userId: this.auth.currentUser()?.id ?? null, hasPayments: this.livePayments().length > 0 };
+    return vendorBillActions(bill, viewer, (action) => this.runAction(action));
   });
+
+  private runAction(action: VendorBillAction): void {
+    const id = this.bill()!.id;
+    const steps: Record<VendorBillAction, () => unknown> = {
+      edit: () => this.router.navigate(['/accounts-payable', id, 'edit']),
+      submit: () => this.submitForApproval(),
+      'release-hold': () => this.releaseMatchHold(),
+      pay: () => this.router.navigate(['/accounts-payable/payments/new'], { queryParams: { billId: id } }),
+      'debit-note': () => this.router.navigate(['/accounts-payable/debit-notes/new'], { queryParams: { billId: id } }),
+      'record-supplier-document': () => this.recordSupplierDocument(),
+      void: () => this.voidBill(),
+    };
+    void steps[action]();
+  }
+
   readonly isLoading = signal(true);
   readonly errorKey = signal<string | null>(null);
-
-  /** Only a draft can be edited or submitted; only an unpaid bill can be annulled. */
-  readonly canEdit = computed(() => this.bill()?.status === 'DRAFT');
-  readonly canSubmit = computed(() => this.bill()?.status === 'DRAFT');
-  /** Held by the three-way match (CMP-01): released by someone other than the submitter. */
-  readonly isOnHold = computed(() => this.bill()?.status === 'ON_HOLD');
-  /**
-   * A posted bill without the supplier's document number can still receive it — what a purchases
-   * return asks for (QA R3-A04) — in whatever market the company is in.
-   */
-  readonly canRecordSupplierDocument = computed(() => {
-    const bill = this.bill();
-    return !!bill && !bill.supplierFiscalNumber && !['DRAFT', 'VOID', 'REJECTED'].includes(bill.status);
-  });
 
   /**
    * What the market's authority asks about this purchase, answer by answer: the label it declares
@@ -155,11 +154,6 @@ export class VendorBillDetailPage implements OnInit {
     const recorded = this.bill()?.fiscalAttributes ?? {};
     return this.countryPack.purchaseFiscalFields().filter((field) => field.type === 'select' && !recorded[field.key]);
   });
-  readonly canVoid = computed(() => {
-    const status = this.bill()?.status;
-    return status !== undefined && status !== 'VOID' && this.livePayments().length === 0;
-  });
-
   readonly withheldTotal = computed(() => {
     const bill = this.bill();
     if (!bill) return 0;

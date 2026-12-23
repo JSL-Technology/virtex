@@ -6099,5 +6099,10 @@
     "es": "Acciones de {{name}}",
     "en": "Actions for {{name}}",
     "pt": "Ações de {{name}}"
+  },
+  "settings.billing.plans": {
+    "es": "Planes",
+    "en": "Plans",
+    "pt": "Planos"
   }
 }

@@ -24,6 +24,11 @@
     "en": "Back",
     "pt": "Voltar"
   },
+  "datasheets.book_name": {
+    "es": "Nombre de la hoja",
+    "en": "Spreadsheet name",
+    "pt": "Nome da planilha"
+  },
   "datasheets.cell_format": {
     "es": "Formato de celda",
     "en": "Cell format",

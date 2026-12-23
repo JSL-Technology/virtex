@@ -246,6 +246,17 @@
         cursor: default;
     }
 
+    // Only to be read: it neither lifts nor points.
+    &--read {
+        cursor: default;
+
+        &:hover:not(.plan-card--current) {
+            border-color: var(--border-color);
+            transform: none;
+            box-shadow: none;
+        }
+    }
+
     &__badge {
         position: absolute;
         top: -1px;

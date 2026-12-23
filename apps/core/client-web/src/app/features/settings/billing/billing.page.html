@@ -72,6 +72,7 @@
                     [last4]="pm.last4"
                     [expMonth]="pm.expMonth"
                     [expYear]="pm.expYear" />
+                @if (canEdit()) {
                 <button class="btn-outline btn-sm" (click)="manageBilling()" [disabled]="isOpeningPortal()">
                     @if (isOpeningPortal()) {
                         <vx-spinner size="sm" />
@@ -80,9 +81,10 @@
                         {{ 'billing.change_payment_method' | translate }}
                     }
                 </button>
+                }
                 } @else {
                 <p class="info-card__muted">{{ 'settings.billing.no_payment_method_file' | vxNone }}</p>
-                @if (hasActiveSubscription()) {
+                @if (hasActiveSubscription() && canEdit()) {
                 <button class="btn-outline btn-sm" (click)="manageBilling()" [disabled]="isOpeningPortal()">
                     @if (isOpeningPortal()) {
                         <vx-spinner size="sm" />
@@ -140,8 +142,10 @@
     @if (!billedThrough()) {
     <div class="billing-section">
         <div class="billing-section__header">
-            <h2 class="billing-section__title">{{ (hasActiveSubscription() ? 'settings.billing.change_plan' : 'settings.billing.choose_plan') | translate }}</h2>
+            <h2 class="billing-section__title">{{ (!canEdit() ? 'settings.billing.plans' : hasActiveSubscription() ? 'settings.billing.change_plan' : 'settings.billing.choose_plan') | translate }}</h2>
+            @if (canEdit()) {
             <p class="billing-section__subtitle">{{ 'settings.billing.choose_plan_prompt' | translate }}</p>
+            }
         </div>
 
         @switch (plansState()) {
@@ -168,53 +172,22 @@
             } @else {
             <div class="plans-grid">
                 @for (plan of availablePlans(); track plan.id) {
+                @if (canEdit()) {
                 <div class="plan-card"
                      [class.plan-card--selected]="selectedPlan() === plan.slug"
                      [class.plan-card--current]="currentPlanSlug() === plan.slug"
                      (click)="selectPlan(plan.slug)" tabindex="0" role="button" (keydown.enter)="selectPlan(plan.slug)" (keydown.space)="$event.preventDefault(); selectPlan(plan.slug)">
-
-                    @if (currentPlanSlug() === plan.slug) {
-                    <div class="plan-card__badge">{{ 'settings.billing.current_plan_label' | translate }}</div>
-                    }
-
-                    <div class="plan-card__header">
-                        <h3 class="plan-card__name">{{ plan.name }}</h3>
-                        @if (selectedPlan() === plan.slug && currentPlanSlug() !== plan.slug) {
-                        <div class="plan-card__check">
-                            <lucide-icon [img]="CheckCircleIcon" size="18"></lucide-icon>
-                        </div>
-                        }
-                    </div>
-
-                    @if (plan.monthlyPrice) {
-                    <div class="plan-card__price">
-                        <span class="plan-card__price-amount">{{ formatPrice(plan.monthlyPrice, plan.currency, plan.minorUnits) }}</span>
-                        <span class="plan-card__price-period">{{ 'settings.billing.mo' | translate }}</span>
-                    </div>
-                    }
-
-                    <p class="plan-card__desc">{{ planDescription(plan.description) }}</p>
-
-                    @if (plan.limits && plan.limits.length > 0) {
-                    <ul class="plan-card__limits">
-                        @for (limit of plan.limits; track limit.resource + '-' + limit.period) {
-                        <li>
-                            <lucide-icon [img]="CheckCircleIcon" size="13"></lucide-icon>
-                            @if (limit.limit === -1) {
-                                <span>{{ 'billing.unlimited_resource' | translate: { resource: resourceLabel(limit.resource) } }}</span>
-                            } @else {
-                                <span>{{ (limit.period === 'monthly' ? 'settings.billing.limit_monthly' : 'settings.billing.limit_lifetime')
-                                    | translate: { count: (limit.limit | vxNumber), resource: resourceLabel(limit.resource) } }}</span>
-                            }
-                        </li>
-                        }
-                    </ul>
-                    }
+                    <ng-container [ngTemplateOutlet]="planBody" [ngTemplateOutletContext]="{ $implicit: plan }" />
                 </div>
+                } @else {
+                <div class="plan-card plan-card--read" [class.plan-card--current]="currentPlanSlug() === plan.slug">
+                    <ng-container [ngTemplateOutlet]="planBody" [ngTemplateOutletContext]="{ $implicit: plan }" />
+                </div>
+                }
                 }
             </div>
 
-            @if (selectedPlan() && selectedPlan() !== currentPlanSlug()) {
+            @if (canEdit() && selectedPlan() && selectedPlan() !== currentPlanSlug()) {
             <div class="plan-change-banner">
                 <div class="plan-change-banner__info">
                     <lucide-icon [img]="InfoIcon" size="16"></lucide-icon>
@@ -291,3 +264,45 @@
     }
 
 </div>
+
+<!-- One plan, drawn the same whether it can be chosen or only read. -->
+<ng-template #planBody let-plan>
+
+                    @if (currentPlanSlug() === plan.slug) {
+                    <div class="plan-card__badge">{{ 'settings.billing.current_plan_label' | translate }}</div>
+                    }
+
+                    <div class="plan-card__header">
+                        <h3 class="plan-card__name">{{ plan.name }}</h3>
+                        @if (selectedPlan() === plan.slug && currentPlanSlug() !== plan.slug) {
+                        <div class="plan-card__check">
+                            <lucide-icon [img]="CheckCircleIcon" size="18"></lucide-icon>
+                        </div>
+                        }
+                    </div>
+
+                    @if (plan.monthlyPrice) {
+                    <div class="plan-card__price">
+                        <span class="plan-card__price-amount">{{ formatPrice(plan.monthlyPrice, plan.currency, plan.minorUnits) }}</span>
+                        <span class="plan-card__price-period">{{ 'settings.billing.mo' | translate }}</span>
+                    </div>
+                    }
+
+                    <p class="plan-card__desc">{{ planDescription(plan.description) }}</p>
+
+                    @if (plan.limits && plan.limits.length > 0) {
+                    <ul class="plan-card__limits">
+                        @for (limit of plan.limits; track limit.resource + '-' + limit.period) {
+                        <li>
+                            <lucide-icon [img]="CheckCircleIcon" size="13"></lucide-icon>
+                            @if (limit.limit === -1) {
+                                <span>{{ 'billing.unlimited_resource' | translate: { resource: resourceLabel(limit.resource) } }}</span>
+                            } @else {
+                                <span>{{ (limit.period === 'monthly' ? 'settings.billing.limit_monthly' : 'settings.billing.limit_lifetime')
+                                    | translate: { count: (limit.limit | vxNumber), resource: resourceLabel(limit.resource) } }}</span>
+                            }
+                        </li>
+                        }
+                    </ul>
+                    }
+</ng-template>

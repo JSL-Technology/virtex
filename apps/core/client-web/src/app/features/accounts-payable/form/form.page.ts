@@ -52,6 +52,7 @@ import { composeKey } from '@virtex/shared/types';
 import { AuthService } from '../../../core/services/auth';
 import { InboundMailService } from '../../inbound-mail/inbound-mail.service';
 import { FileViewer } from '../../../core/files/file-viewer.service';
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 
 /** The date pickers hand back `YYYY-MM-DD` already; this only normalises what the API returns. */
 function isoOf(value: string | Date): string {
@@ -95,7 +96,7 @@ interface BillTotals {
 @Component({
   selector: 'app-vendor-bill-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [CanOpenDirective, VxNumberInputDirective, 
     VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,

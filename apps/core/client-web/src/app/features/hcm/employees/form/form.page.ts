@@ -70,7 +70,7 @@ export class EmployeeFormPage implements OnInit {
     route: () => (this.current()?.id ? `/hcm/employees/${this.current()!.id}/edit` : null),
     ready: () => !!this.current(),
     actions: {
-      'severance': () => document.getElementById('balanceSheetAsOf')?.focus(),
+      severance: () => document.getElementById('balanceSheetAsOf')?.focus(),
     },
   });
 
@@ -89,6 +89,13 @@ export class EmployeeFormPage implements OnInit {
    * once for it and for the bank account together.
    */
   readonly canSetPay = this.auth.hasPermissions(['payroll:edit_compensation']);
+  /**
+   * What somebody earns is not for everybody who sees the staff list. Without this the section was
+   * drawn anyway, its read was rejected, and it said «Sin salario registrado» about a paid employee.
+   */
+  readonly canSeePay = this.auth.hasPermissions(['payroll:view_compensation']);
+  /** Working out a settlement is part of preparing the payroll: the API asks for the same. */
+  readonly canCalculateSeverance = this.auth.hasPermissions(['payroll:process']);
   readonly initialSalary = signal<number | null>(null);
   readonly initialFrequency = signal<'MONTHLY' | 'BIWEEKLY' | 'WEEKLY'>('MONTHLY');
   protected readonly payFrequencies = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'] as const;
@@ -499,6 +506,7 @@ export class EmployeeFormPage implements OnInit {
   });
 
   private loadCompensation(employeeId: string): void {
+    if (!this.canSeePay) return;
     this.hcm.listCompensation(employeeId, fullName(this.current() ?? {})).pipe(catchError(() => of([] as EmployeeCompensation[]))).subscribe(
       (rows) =>
         // Newest first: the salary in force is the one anybody is looking for.

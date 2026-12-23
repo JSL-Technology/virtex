@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import { LucideAngularModule, Package, AlertCircle } from 'lucide-angular';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { catchError, of } from 'rxjs';
 import { DashboardApiService, LowStockItem } from '../../../../core/api/dashboard-api.service';
 import { VxEmptyStateComponent } from '../../../../shared/components/feedback';
+import { RecordLinkDirective } from '../../../../shared/components/record-link';
 
 /**
  * What is running out, from the catalogue.
@@ -25,7 +25,7 @@ import { VxEmptyStateComponent } from '../../../../shared/components/feedback';
 @Component({
   selector: 'app-low-stock-products',
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule, TranslateModule, VxEmptyStateComponent],
+  imports: [RecordLinkDirective, CommonModule, LucideAngularModule, TranslateModule, VxEmptyStateComponent],
   templateUrl: './low-stock-products.html',
   styleUrls: ['./low-stock-products.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

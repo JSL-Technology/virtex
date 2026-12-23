@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AccountReconciliationPage } from './account-reconciliation.page';
 import { BankAccount } from '../../../../core/api/treasury.service';
 import {
@@ -9,6 +8,8 @@ import {
   ReconciliationSummary,
   TransactionSuggestion,
 } from '../../data/reconciliation.service';
+import { AuthService } from '../../../../core/services/auth';
+import { authServiceMock } from '../../../../../testing/service-mocks';
 import { environment } from '../../../../../environments/environment';
 import { TRANSLATE_STORE_PROVIDERS, apiErrorBody, useCatalogue } from '../../../../../testing/api-errors';
 
@@ -124,7 +125,12 @@ describe('AccountReconciliationPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AccountReconciliationPage],
-      providers: [provideHttpClient(), provideHttpClientTesting(), ...TRANSLATE_STORE_PROVIDERS],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        ...TRANSLATE_STORE_PROVIDERS,
+        { provide: AuthService, useValue: authServiceMock({ user: { id: 'u1' }, permissions: ['*'] }) },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AccountReconciliationPage);

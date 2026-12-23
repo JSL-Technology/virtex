@@ -4,12 +4,12 @@
   [empty]="isEmpty()"
 >
   <button listActions type="button" class="primary-button" [disabled]="busy()"
-    appRequires="hcm:manage" (click)="creating.set(!creating())">
+    vxEditOnly (click)="creating.set(!creating())">
     <lucide-icon [img]="AddIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'hcm.departments.new' | translate }}</span>
   </button>
 
-  @if (creating()) {
+  @if (access.canEdit() && creating()) {
     <div listCreate class="inline-row card">
       <input #newName type="text" maxlength="120" required
         [attr.aria-invalid]="nameError()"
@@ -39,12 +39,12 @@
         <tr>
           <th appSortHeader="name">{{ 'hcm.departments.name' | translate }}</th>
           <th appSortHeader="costCenter">{{ 'hcm.departments.cost_centre' | translate }}</th>
-          <th class="text-right">{{ 'common.actions' | translate }}</th>
+          <th vxEditOnly class="text-right">{{ 'common.actions' | translate }}</th>
         </tr>
       </thead>
       <tbody>
         @for (department of table.rows(); track department.id) {
-          @if (editing() === department.id) {
+          @if (access.canEdit() && editing() === department.id) {
             <tr>
               <td colspan="3">
                 <div class="inline-row">
@@ -65,7 +65,7 @@
             <tr>
               <td>{{ department.name }}</td>
               <td>{{ department.costCenter || '—' }}</td>
-              <td class="text-right row-actions">
+              <td vxEditOnly class="text-right row-actions">
                 <button type="button" class="icon-button" (click)="editing.set(department.id)"
                   [attr.aria-label]="'common.edit' | translate">
                   <lucide-icon [img]="EditIcon" size="15"></lucide-icon>

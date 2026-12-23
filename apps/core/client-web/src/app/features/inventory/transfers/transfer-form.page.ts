@@ -23,6 +23,10 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import { SaveStockTransfer, StockService, StockTransfer } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { STOCK_DOCUMENT_TONE } from '../adjustments/adjustment-form.page';
+import { ActionBarComponent, injectDocumentActions } from '../../../shared/components/action-bar';
+import { MenuItem } from '../../../shared/components/context-menu';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { stockTransferActions } from '../data/stock-transfer.actions';
 
 const todayIso = (): string => tenantToday();
 
@@ -42,7 +46,7 @@ function distinctWarehouses(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-stock-transfer-form',
   standalone: true,
-  imports: [LotLinesEditorComponent, VxNumberInputDirective, 
+  imports: [ActionBarComponent, LotLinesEditorComponent, VxNumberInputDirective, 
     ReactiveFormsModule,
     LucideAngularModule,
     TranslateModule,
@@ -65,10 +69,7 @@ export class StockTransferFormPage implements OnInit {
   private readonly documentIntents = handleDocumentIntents({
     route: () => (this.current()?.id ? `/inventory/transfers/${this.current()!.id}` : null),
     ready: () => !!this.current(),
-    actions: {
-      'post': () => this.status() === 'DRAFT' && this.post(),
-      'cancel': () => this.status() === 'DRAFT' && this.cancelDocument(),
-    },
+    actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
   });
 
   private readonly fb = inject(FormBuilder);
@@ -105,7 +106,16 @@ export class StockTransferFormPage implements OnInit {
   readonly available = signal<Record<number, number | null>>({});
 
   readonly status = computed(() => this.current()?.status ?? null);
-  readonly editable = computed(() => !this.current() || this.status() === 'DRAFT');
+  readonly editableByStatus = computed(() => !this.current() || this.status() === 'DRAFT');
+  private readonly access = injectScreenAccess();
+  readonly editable = computed(() => this.editableByStatus() && this.access.canEdit());
+
+  /** What can be done with the transfer: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
+    const transfer = this.current();
+    if (!transfer) return [];
+    return stockTransferActions(transfer, (action) => void (action === 'post' ? this.post() : this.cancelDocument()));
+  });
   readonly tone = computed<VxTone>(() => STOCK_DOCUMENT_TONE[this.status() ?? 'DRAFT']);
 
   protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>

@@ -31,6 +31,9 @@ import { ProductTrackingService } from '../data/product-tracking.service';
 import { TRACKING_METHODS, TrackingMethod } from '../data/stock.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
+import { EditLockDirective, EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
 
 /** The form's controls and their label keys: what the problem summary names. */
 const PRODUCT_FIELD_LABELS: Record<string, string> = {
@@ -51,12 +54,13 @@ const MAX_UNIT_AMOUNT = 999_999_999_999;
 
 @Component({
   selector: 'app-product-form-page',
-  imports: [NonePipe, VxNumberInputDirective, ReactiveFormsModule, RouterLink, HasPermissionDirective, LucideAngularModule, TranslateModule, DraftShellComponent, BarcodeScannerComponent, LotLinesEditorComponent, ...VX_FORM_A11Y, ...FORMAT_PIPES],
+  imports: [EditLockDirective, EditOnlyDirective, CanOpenDirective, NonePipe, VxNumberInputDirective, ReactiveFormsModule, RouterLink, HasPermissionDirective, LucideAngularModule, TranslateModule, DraftShellComponent, BarcodeScannerComponent, LotLinesEditorComponent, ...VX_FORM_A11Y, ...FORMAT_PIPES],
   templateUrl: './product-form.page.html',
   styleUrls: ['./product-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductFormPage implements OnInit {
+  protected readonly access = injectScreenAccess();
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
   id = input<string>();
@@ -145,6 +149,8 @@ export class ProductFormPage implements OnInit {
 
   /** Qué falta antes de guardar. Se llena al pulsar, no mientras se teclea el primer campo. */
   readonly problems = signal<DraftProblem[]>([]);
+  /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
+  readonly recordName = signal<string | null>(null);
 
   productForm!: FormGroup;
   /**
@@ -371,6 +377,7 @@ export class ProductFormPage implements OnInit {
     this.isLoading.set(true);
     this.inventoryService.getProductById(id).subscribe({
       next: (product) => {
+        this.recordName.set(product.name);
         this.productForm.patchValue(product);
         this.attributes.set(
           Object.entries(product.attributes ?? {}).map(([key, value]) => ({ key, value: String(value) })),
@@ -419,19 +426,24 @@ export class ProductFormPage implements OnInit {
     // Choosing the same file again must fire `change` again.
     input.value = '';
 
-    //  An existing product keeps the behaviour it had: the photo is previewed only.
-    if (this.isEditMode()) return;
     if (this.canUseAi()) this.analysePhoto(file);
     else this.storePhoto(file);
   }
 
-  /** Store the photo so the product can claim it, with no analysis. */
+  /**
+   * Store the photo so the product can claim it when it is saved, with no analysis. For a product that
+   * exists too: its new photo was shown on screen and never sent, and saving lost it in silence.
+   */
   private storePhoto(file: File): void {
     this.photoState.set('uploading');
-    this.inventoryService.uploadProductImage(file).subscribe({
+    const productId = this.id();
+    const upload = productId ? this.inventoryService.uploadImageFor(productId, file) : this.inventoryService.uploadProductImage(file);
+    upload.subscribe({
       next: ({ id }) => {
         this.imageIds.set([id]);
         this.photoState.set('done');
+        // Nothing else on the form may have changed: the photo alone is something to save.
+        this.productForm.markAsDirty();
       },
       error: (err) => {
         this.photoState.set('error');
@@ -641,7 +653,7 @@ export class ProductFormPage implements OnInit {
     formValue.attributes = this.attributes().length
       ? Object.fromEntries(this.attributes().map((a) => [a.key, a.value]))
       : null;
-    if (!productId && this.imageIds().length) formValue.imageIds = this.imageIds();
+    if (this.imageIds().length) formValue.imageIds = this.imageIds();
     const codes = Object.entries(this.fiscalCodes()).filter(([, value]) => value);
     formValue.fiscalCodes = codes.length ? Object.fromEntries(codes) : null;
 

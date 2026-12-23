@@ -1,7 +1,7 @@
 import { provideTestBranches } from '../../../../core/tenancy/branches.service.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { CustomersService } from '../../../../core/api/customers.service';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
@@ -10,6 +10,8 @@ import { DialogService } from '../../../../core/services/dialog.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { Quote, QuotesService } from '../data/quotes.service';
+import { MenuItem } from '../../../../shared/components/context-menu';
+import { DOCUMENT_CONTEXT } from '../../../../shared/components/action-bar';
 import { QuoteFormPage } from './quote-form.page';
 
 /** QA M-09: «Nueva cotización» led to «módulo en construcción». */
@@ -56,6 +58,10 @@ describe('QuoteFormPage', () => {
     return fixture.componentInstance;
   }
 
+  /** What the quote's bar holds, by its state: free, or held back with the reason shown. */
+  const free = (page: QuoteFormPage): string[] =>
+    (page as unknown as { actions: () => MenuItem[] }).actions().filter((action) => !action.blocked?.(DOCUMENT_CONTEXT)).map((action) => action.id);
+
   afterEach(() => jest.clearAllMocks());
 
   it('starts a draft with one line, valid for fifteen days', () => {
@@ -81,8 +87,8 @@ describe('QuoteFormPage', () => {
     expect(page.editable()).toBe(false);
     expect(page.form.disabled).toBe(true);
     expect(page.totals()?.total).toBe(318.6);
-    expect(page.canAccept()).toBe(true);
-    expect(page.canSend()).toBe(false);
+    expect(free(page)).toEqual(expect.arrayContaining(['accept', 'reject', 'cancel']));
+    expect(free(page)).not.toContain('mark-sent');
   });
 
   it('turns an accepted quote into an invoice after confirmation, and opens it', async () => {
@@ -127,7 +133,7 @@ describe('QuoteFormPage', () => {
   it('does not offer acceptance once expired', () => {
     api.get.mockReturnValueOnce(of({ ...sent, expired: true }));
     const page = create('q-1');
-    expect(page.canAccept()).toBe(false);
+    expect(free(page)).not.toContain('accept');
     expect(page.statusKey()).toBe('sales.quotes.status.expired');
   });
 });

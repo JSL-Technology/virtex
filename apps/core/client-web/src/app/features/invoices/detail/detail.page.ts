@@ -1,11 +1,10 @@
-import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { CountryService } from '../../../core/services/country.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { Component, ChangeDetectionStrategy, Input, signal, inject, OnInit, effect, computed, ViewChild, ElementRef, ViewContainerRef } from '@angular/core';
 import { Observable } from 'rxjs';
 import { StepUpService } from '../../../core/services/step-up.service';
-import { CommonModule, Location } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../core/services/dialog.service';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
@@ -17,12 +16,13 @@ import {
 import { FormsModule } from '@angular/forms';
 // Se importa ActivatedRoute para acceder a los parámetros de la URL.
 import { Router, ActivatedRoute } from '@angular/router';
-import { LucideAngularModule } from 'lucide-angular';
+import { FileSpreadsheet, HelpCircle, LucideAngularModule, Search, Settings } from 'lucide-angular';
 import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService, InvoiceStatus, PaymentMethod } from '../../../core/services/invoices';
 import { CounterpartyDeliveryView, EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
 import { NotificationService } from '../../../core/services/notification';
 import { translateOrLiteral } from '@virtex/shared/ui-i18n';
-import { InvoiceToolbarComponent } from '../components/invoice-toolbar/invoice-toolbar.component';
+import { DocumentArrowsComponent } from '../components/document-arrows/document-arrows.component';
+import { InvoiceAction, invoiceActions } from '../data/invoice.actions';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { saveFile } from '../../../core/files/browser-files';
 import { printDocument } from '../../../core/files/print-document';
@@ -45,11 +45,15 @@ import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-ba
 import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { StepUpSubject, authorization } from '../../../core/services/step-up-actions';
+import { ActionBarComponent, injectDocumentActions } from '../../../shared/components/action-bar';
+import { MenuItem } from '../../../shared/components/context-menu';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { RevealDirective } from '../../../shared/directives/reveal.directive';
 
 @Component({
   selector: 'app-invoice-detail-page',
   standalone: true,
-  imports: [VxDialogComponent, CanOpenDirective, AiProvenanceBadgeComponent, TransitionPreviewComponent, CommonModule, LucideAngularModule, InvoiceToolbarComponent, FormsModule, // The QR is the element the norm requires on the printed representation; the page used to show
+  imports: [RevealDirective, HasPermissionDirective, ActionBarComponent, VxDialogComponent, AiProvenanceBadgeComponent, TransitionPreviewComponent, CommonModule, LucideAngularModule, DocumentArrowsComponent, FormsModule, // The QR is the element the norm requires on the printed representation; the page used to show
     // a text link instead, while `angularx-qrcode` was already a dependency of the project.
     QRCodeComponent, TranslateModule, ...FORMAT_PIPES, DocumentShellComponent,
     ...VX_FORM_A11Y, VxBadgeComponent, VxAmountComponent, VxTabsComponent, InvoiceEmailDialogComponent],
@@ -87,7 +91,6 @@ export class InvoiceDetailPage implements OnInit {
   private notificationService = inject(NotificationService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private location = inject(Location);
   private readonly auth = inject(AuthService);
   /**
    * Optional: this page is also reachable through the router outlet, where there is no tab to
@@ -278,18 +281,40 @@ export class InvoiceDetailPage implements OnInit {
   private readonly intents = handleDocumentIntents({
     route: () => (this.id() ? `/invoices/${this.id()}` : null),
     ready: () => this.invoice()?.id === this.id(),
-    actions: {
+    actions: injectDocumentActions(() => this.actions()),
+  });
+
+  /** What can be done with the document: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
+    const invoice = this.invoice();
+    if (!invoice) return [];
+    return [
+      ...invoiceActions(invoice, { debitNotes: this.debitNotesSupported() }, (action) => this.runAction(action, invoice)),
+      // What serves the reader of the page and is not something done to the document.
+      { id: 'excel', label: 'invoices.invoice_toolbar.export_excel', icon: FileSpreadsheet, occasional: true, run: () => this.downloadExcel() },
+      { id: 'search', label: 'invoices.invoice_toolbar.search_within_document', icon: Search, occasional: true, run: () => this.focusLineSearch() },
+      { id: 'settings', label: 'invoices.invoice_toolbar.form_settings', icon: Settings, occasional: true, permission: 'taxes:view', run: () => this.openInvoicingSettings() },
+      { id: 'help', label: 'invoices.invoice_toolbar.help', icon: HelpCircle, occasional: true, run: () => this.openHelp() },
+    ];
+  });
+
+  private runAction(action: InvoiceAction, invoice: Invoice): void {
+    const steps: Record<InvoiceAction, () => unknown> = {
       issue: () => this.previewIssue(),
-      collect: () => this.withInvoice((invoice) => this.collect(invoice)),
+      'edit-draft': () => this.editDraft(),
+      collect: () => this.collect(invoice),
       email: () => this.emailInvoice(),
-      pdf: () => this.downloadPdf(),
       print: () => this.printInvoice(),
+      pdf: () => this.downloadPdf(),
+      'copy-from': () => this.handleCopyFrom(),
       duplicate: () => this.handleCopyTo(),
       'credit-note': () => this.createCreditNote(),
-      void: () => this.withInvoice((invoice) => this.voidInvoice(invoice)),
+      'debit-note': () => this.startDebitNote(),
+      void: () => this.voidInvoice(invoice),
       'delete-draft': () => this.discardDraft(),
-    },
-  });
+    };
+    void steps[action]();
+  }
 
   constructor() {
     // An issued invoice is read here, not edited: when a payment or a credit note lands from
@@ -711,14 +736,6 @@ export class InvoiceDetailPage implements OnInit {
     });
   }
 
-  handleExport(format: 'pdf' | 'excel'): void {
-    if (format === 'pdf') {
-      this.downloadPdf();
-    } else {
-      void this.downloadExcel();
-    }
-  }
-
   /**
    * The document's lines as a spreadsheet — the export an accountant actually reconciles from.
    * It announced "coming soon" (QA A-09); `exceljs` was already a dependency.
@@ -804,14 +821,6 @@ export class InvoiceDetailPage implements OnInit {
     this.router.navigate(['/invoices/new'], { queryParams: { copyFrom: this.id() } });
   }
 
-  goBack(): void {
-    this.location.back();
-  }
-
-  goForward(): void {
-    this.location.forward();
-  }
-
   /**
    * Ask the server what issuing would do, and show it before doing it.
    *
@@ -884,22 +893,6 @@ export class InvoiceDetailPage implements OnInit {
     });
   }
 
-  /** Whether the document can still be corrected: issued, not a note itself, not fully credited. */
-  /** Whether «Registrar cobro» applies: an issued invoice that still has something owed. */
-  canCollect(invoice: Invoice): boolean {
-    return (
-      invoice.type === 'INVOICE' &&
-      ['Pending', 'Partially Paid'].includes(invoice.status) &&
-      Number(invoice.balance ?? 0) > 0
-    );
-  }
-
-  /** Runs a toolbar action on the invoice on screen, once it has loaded; before that, does nothing. */
-  private withInvoice(action: (invoice: Invoice) => void): void {
-    const invoice = this.invoice();
-    if (invoice) action(invoice);
-  }
-
   /**
    * Opens a receipt for this invoice with the customer, the invoice and its balance already filled
    * in (QA C-03): collecting used to require finding the receipts page, whose «New» button did
@@ -909,14 +902,6 @@ export class InvoiceDetailPage implements OnInit {
     void this.router.navigate(['/customer-receipts/new'], {
       queryParams: { customerId: invoice.customerId, invoiceId: invoice.id },
     });
-  }
-
-  canCredit(invoice: Invoice): boolean {
-    return (
-      invoice.type === 'INVOICE' &&
-      !['Draft', 'Void', 'Credit Note'].includes(invoice.status) &&
-      Number(invoice.creditedTotal ?? 0) < Number(invoice.total ?? 0)
-    );
   }
 
   /** The partial credit note being composed: line id → quantity to credit. */
@@ -1085,10 +1070,6 @@ export class InvoiceDetailPage implements OnInit {
     return this.debitNotesSupported() && invoice.type === 'INVOICE' && invoice.consideration !== 'GRATUITOUS'
       && !['Draft', 'Void', 'Credit Note'].includes(invoice.status);
   }
-
-  /** Each correction under the permission the server checks for it: void for credits, create for debits. */
-  readonly mayCredit = computed(() => this.auth.hasPermissions(['invoices:void']));
-  readonly mayDebit = computed(() => this.auth.hasPermissions(['invoices:create']));
 
   /**
    * A charge added to the invoice. Each charge states its tax treatment and whether it is a

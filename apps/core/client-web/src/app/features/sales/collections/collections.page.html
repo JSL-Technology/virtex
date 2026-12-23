@@ -85,7 +85,7 @@
                   }
                 </td>
                 <td>
-                  <a [routerLink]="['/invoices', item.invoiceId]" (click)="$event.stopPropagation()">{{ item.number }}</a>
+                  <a [vxRecordLink]="['/invoices', item.invoiceId]" (click)="$event.stopPropagation()">{{ item.number }}</a>
                   @if (item.draftReminderId) {
                     <vx-badge size="sm" tone="draft">{{ 'collections.has_draft' | translate }}</vx-badge>
                   }

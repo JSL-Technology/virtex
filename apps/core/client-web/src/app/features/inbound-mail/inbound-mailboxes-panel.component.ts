@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Copy, RefreshCw } from 'lucide-angular';
 import { composeKey } from '@virtex/shared/types';
@@ -29,7 +29,9 @@ export class InboundMailboxesPanelComponent implements OnInit {
   private readonly auth = inject(AuthService);
 
   readonly purposes = PURPOSES;
-  readonly canManage = signal(false);
+  private readonly unavailable = signal(false);
+  /** The addresses are a secret: only who manages them sees the panel, and only once they were read. */
+  readonly canManage = computed(() => this.auth.hasPermissions(['inbound_mail:manage']) && !this.unavailable());
   readonly configured = signal(true);
   readonly mailboxes = signal<Partial<Record<InboundMailPurpose, InboundMailbox>>>({});
   readonly busy = signal<InboundMailPurpose | null>(null);
@@ -38,14 +40,13 @@ export class InboundMailboxesPanelComponent implements OnInit {
   protected readonly k = composeKey;
 
   ngOnInit(): void {
-    this.canManage.set(this.auth.hasPermissions(['inbound_mail:manage']));
     if (!this.canManage()) return;
     this.api.mailboxes().subscribe({
       next: ({ configured, mailboxes }) => {
         this.configured.set(configured);
         this.mailboxes.set(Object.fromEntries(mailboxes.map((mailbox) => [mailbox.purpose, mailbox])));
       },
-      error: () => this.canManage.set(false),
+      error: () => this.unavailable.set(true),
     });
   }
 

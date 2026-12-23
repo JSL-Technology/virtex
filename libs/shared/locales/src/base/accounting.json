@@ -2395,6 +2395,11 @@
     "en": "Bank reconciliation",
     "pt": "Conciliação bancária"
   },
+  "accounting.reconciliation.blocked_reconciled": {
+    "es": "El estado de cuenta ya está conciliado. Reábrelo primero.",
+    "en": "The statement is already reconciled. Reopen it first.",
+    "pt": "O extrato já está conciliado. Reabra-o primeiro."
+  },
   "accounting.reconciliation.calibration": {
     "es": "Umbral calibrado: {{score}}. Se mantuvo el {{precision}} de {{samples}} conciliaciones automáticas.",
     "en": "Calibrated threshold: {{score}}. {{precision}} of {{samples}} automatic matches were kept.",
@@ -2419,6 +2424,26 @@
     "es": "Selecciona una cuenta bancaria",
     "en": "Choose a bank account",
     "pt": "Escolha uma conta bancária"
+  },
+  "accounting.reconciliation.close_needs_balance": {
+    "es": "El banco y los libros todavía no cuadran.",
+    "en": "The bank and the books do not agree yet.",
+    "pt": "O banco e os livros ainda não conferem."
+  },
+  "accounting.reconciliation.close_needs_consistent": {
+    "es": "Los movimientos del estado de cuenta no suman su saldo final.",
+    "en": "The statement’s movements do not add up to its closing balance.",
+    "pt": "Os movimentos do extrato não somam o seu saldo final."
+  },
+  "accounting.reconciliation.close_needs_matches": {
+    "es": "Movimientos sin conciliar ni apartar: {{count}}.",
+    "en": "Movements neither matched nor set aside: {{count}}.",
+    "pt": "Movimentos sem conciliar nem separar: {{count}}."
+  },
+  "accounting.reconciliation.close_needs_summary": {
+    "es": "Todavía no se ha calculado el cuadre.",
+    "en": "The balance has not been calculated yet.",
+    "pt": "A conferência ainda não foi calculada."
   },
   "accounting.reconciliation.close_reconciliation": {
     "es": "Cerrar conciliación",

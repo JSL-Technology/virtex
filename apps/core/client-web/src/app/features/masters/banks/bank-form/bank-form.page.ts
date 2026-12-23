@@ -40,6 +40,8 @@ export class BankFormPage implements OnInit {
   readonly isEditMode = signal(false);
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
+  /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
+  readonly recordName = signal<string | null>(null);
   protected readonly kinds = BANK_KINDS;
 
   ngOnInit(): void {
@@ -59,6 +61,7 @@ export class BankFormPage implements OnInit {
       this.isEditMode.set(true);
       this.treasury.findBank(this.id).subscribe({
         next: (bank) => {
+          this.recordName.set(bank.name);
           this.form.patchValue({
             name: bank.name,
             legalName: bank.legalName ?? '',

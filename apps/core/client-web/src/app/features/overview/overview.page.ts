@@ -30,6 +30,7 @@ import {
   EventItem,
 } from './overview.service';
 import { NonePipe } from '../../core/http/reads/none.pipe';
+import { CanOpenDirective } from '../../core/modules/can-open.directive';
 
 type SectionStatus = 'loading' | 'ready' | 'error';
 
@@ -44,7 +45,7 @@ type SectionStatus = 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-overview-page',
   standalone: true,
-  imports: [NonePipe, CommonModule, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, DashboardPage, VxBadgeComponent],
+  imports: [CanOpenDirective, NonePipe, CommonModule, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, DashboardPage, VxBadgeComponent],
   templateUrl: './overview.page.html',
   styleUrls: ['./overview.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

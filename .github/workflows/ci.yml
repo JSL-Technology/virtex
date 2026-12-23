@@ -427,6 +427,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:boundaries
 
+      # Cada acción que el cliente ofrece, cruzada con el @HasPermission de la ruta a la que llega: la
+      # auditoría de diciembre de 2026 contó 161 que se ofrecían a quien la API iba a rechazar (V-06).
+      # También falla si una protección no hace nada (la directiva no está importada) o si el cliente
+      # llama a una ruta que la API no tiene. La lista de pendientes solo puede acortarse.
+      - name: npm run verify:screen-permissions
+        if: ${{ !cancelled() }}
+        run: npm run verify:screen-permissions
+
       # Every controller declares the platform module it belongs to (@InModule), the module of its
       # folder. ProductAccessGuard lets a company in only where a product it works under, in
       # service, runs; a controller that declares nothing would answer 403 to everyone, and one that

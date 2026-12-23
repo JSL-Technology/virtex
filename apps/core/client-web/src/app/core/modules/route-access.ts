@@ -1,14 +1,15 @@
 import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
-import { AUTHENTICATED_ONLY } from './module-manifest';
+import { requiredPermissionsFor } from './module-manifest';
 
 /**
  * What opening a window takes:
- * - a permission;
+ * - a permission, and whatever else its reading asks for (`ModuleRoute.alsoNeeds`);
  * - the platform module it belongs to, which a product of the company must run on;
  * - for a step-up capability, the plan's feature.
  */
 export interface AccessRequirement {
   permission: string;
+  alsoNeeds?: readonly string[];
   module?: PlatformModule | null;
   feature?: SaasFeatureKey | null;
 }
@@ -35,7 +36,8 @@ export interface AccessHolder {
  * manager's report, and each answered 403 when opened (IA-01, IA-02, TES-20).
  */
 export function accessDenial(holder: AccessHolder, requirement: AccessRequirement): 'permission' | 'product' | 'plan' | null {
-  if (requirement.permission !== AUTHENTICATED_ONLY && !holder.hasPermissions([requirement.permission])) return 'permission';
+  const permissions = requiredPermissionsFor(requirement.permission, requirement.alsoNeeds);
+  if (permissions.length && !holder.hasPermissions(permissions)) return 'permission';
   if (requirement.module && !holder.hasModule(requirement.module)) return 'product';
   if (requirement.feature && !holder.hasFeature(requirement.feature)) return 'plan';
   return null;

@@ -50,6 +50,23 @@ export class InventoryController {
     return { id: image.id, width: image.width, height: image.height };
   }
 
+  /**
+   * Store a new photo for a product that exists. It is not the product's picture yet: saving the
+   * product with its id makes it so (`PATCH /inventory/:id`, `imageIds`), so leaving without saving
+   * changes nothing. Whoever may edit the catalogue may do it, without being able to add to it.
+   */
+  @Post(':id/images')
+  @HasPermission(PERMISSIONS.PRODUCTS_EDIT)
+  @ReceivesFile('file', 'productPhoto')
+  async uploadImageFor(
+    @Param('id', UuidParamPipe) id: string,
+    @UploadedFile() photo: InspectedFile<'productPhoto'>,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    await this.inventoryService.findOne(id, user.organizationId);
+    return this.uploadImage(photo, user);
+  }
+
   @Get(':id/images')
   @HasPermission(PERMISSIONS.PRODUCTS_VIEW)
   listImages(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {

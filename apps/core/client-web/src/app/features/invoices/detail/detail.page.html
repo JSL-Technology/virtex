@@ -13,31 +13,14 @@
     puede hacer con el documento —una factura emitida no se edita, una anulada no se cobra—, así
     que enterarse a dos clics es enterarse tarde.
   -->
-  <!--
-    Los nombres de salida son los del componente. La página escuchaba `(navigate)`, `(print)`,
-    `(email)` y `(export)` mientras la barra emitía `navigateRequested`, `printRequested`…: catorce
-    de dieciséis botones no hacían nada (QA A-09).
-  -->
   <app-ai-provenance-badge documentActions entityType="invoice" [entityId]="inv.id" />
-  <app-invoice-toolbar
+  <app-document-arrows
     documentActions
-    [canCopyFrom]="inv.status === 'Draft'"
     [hasPrevious]="!!navigationIds()?.prev"
     [hasNext]="!!navigationIds()?.next"
-    [canCollect]="canCollect(inv)"
-    (collectRequested)="collect(inv)"
-    (navigateRequested)="handleNavigate($event)"
-    (printRequested)="printInvoice()"
-    (emailRequested)="emailInvoice()"
-    (exportRequested)="handleExport($event)"
-    (searchRequested)="focusLineSearch()"
-    (copyFrom)="handleCopyFrom()"
-    (copyTo)="handleCopyTo()"
-    (back)="goBack()"
-    (forward)="goForward()"
-    (tools)="openInvoicingSettings()"
-    (help)="openHelp()"
-  ></app-invoice-toolbar>
+    (moved)="handleNavigate($event)"
+  />
+  <vx-action-bar documentActions [actions]="actions()" [busy]="documentBusy() || previewBusy()" />
 
   <!-- Document Tabs -->
   <vx-tabs
@@ -228,40 +211,8 @@
     </div>
   </div>
 
-  @if ((canCredit(inv) && mayCredit()) || (canDebit(inv) && mayDebit())) {
-    <!--
-      Un documento fiscal emitido no se borra ni se edita: se corrige con una nota (crédito o débito)
-      o se anula como lo permite su mercado. Cada botón bajo el permiso que el servidor exige (QA R3-M04).
-    -->
-    <div class="alert alert-neutral credit-actions" role="group" [attr.aria-label]="'invoices.detail.corrections' | translate">
-      <span>{{ 'invoices.detail.corrections_hint' | translate }}</span>
-      <!--
-        QA A-18: «Anular» (rojo) iba pegado a «Nota de crédito». La acción destructiva se aparta de
-        la correctiva y se presenta como enlace de peligro; además pide motivo antes de ejecutarse.
-      -->
-      <div class="draft-actions credit-actions__buttons">
-        @if (canCredit(inv) && mayCredit()) {
-          <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="createCreditNote()">
-            {{ 'invoices.detail.credit_note' | translate }}
-          </button>
-        }
-        @if (canDebit(inv) && mayDebit()) {
-          <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="startDebitNote()">
-            {{ 'invoices.detail.debit_note' | translate }}
-          </button>
-        }
-        @if (canCredit(inv) && mayCredit()) {
-          <span class="credit-actions__divider" aria-hidden="true"></span>
-          <button type="button" class="danger-link" [disabled]="documentBusy()" (click)="voidInvoice(inv)">
-            {{ 'invoices.detail.void_invoice' | translate }}
-          </button>
-        }
-      </div>
-    </div>
-  }
-
   @if (crediting()) {
-    <div class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.credit_note_title' | translate">
+    <div vxReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.credit_note_title' | translate">
       <div class="card-body">
         <h3>{{ 'invoices.detail.credit_note_title' | translate }}</h3>
         <p class="hint">{{ 'invoices.detail.credit_note_message' | translate }}</p>
@@ -312,7 +263,7 @@
 
   @if (debiting()) {
     <!-- Una nota de débito: cada cargo declara su tratamiento fiscal; el servidor no lo supone (FAC-INV-05). -->
-    <div class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.debit_note_title' | translate">
+    <div vxReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.debit_note_title' | translate">
       <div class="card-body">
         <h3>{{ 'invoices.detail.debit_note_title' | translate }}</h3>
         <p class="hint">{{ 'invoices.detail.debit_note_message' | translate }}</p>
@@ -384,7 +335,7 @@
 
   @if (cancelling(); as options) {
     <!-- Anular como lo permite el mercado de la factura: anulación comercial, o anulación declarada con el motivo de la autoridad. -->
-    <div class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.cancel_title' | translate">
+    <div vxReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.cancel_title' | translate">
       <div class="card-body">
         <h3>{{ 'invoices.detail.cancel_title' | translate }}</h3>
         <p class="hint">
@@ -418,20 +369,6 @@
       <div>
         <strong>{{ 'invoices.detail.document_draft' | translate }}</strong>
         {{ 'invoices.detail.has_no_fiscal_document_number_carries' | translate }}
-      </div>
-      <div class="draft-actions">
-        <button type="button" class="primary-button" [disabled]="documentBusy() || previewBusy()" (click)="previewIssue()">
-          {{
-            (documentBusy() ? 'invoices.detail.issuing' : 'invoices.detail.issue_document')
-              | translate
-          }}
-        </button>
-        <button type="button" class="secondary-button" [appCanOpen]="'/invoices/' + inv.id + '/edit'" (click)="editDraft()">
-          {{ 'invoices.detail.edit_draft' | translate }}
-        </button>
-        <button type="button" class="secondary-button" (click)="discardDraft()">
-          {{ 'invoices.detail.delete_draft' | translate }}
-        </button>
       </div>
     </div>
   }
@@ -500,11 +437,11 @@
                 {{ (r.numberReusable ? 'invoices.detail.rejection.number_reusable' : 'invoices.detail.rejection.number_spent') | translate: { number: s.fiscalNumber ?? '—' } }}
               </p>
               <div class="draft-actions">
-                <button type="button" class="primary-button" [disabled]="documentBusy() || !!r.reissueBlockedBy"
+                <button *appHasPermission="'invoices:create'" type="button" class="primary-button" [disabled]="documentBusy() || !!r.reissueBlockedBy"
                   [attr.title]="r.reissueBlockedBy ? (r.reissueBlockedBy | translate) : null" (click)="openReissue(inv)">
                   {{ 'invoices.detail.rejection.reissue' | translate }}
                 </button>
-                <button type="button" class="danger-button" [disabled]="documentBusy() || !!r.annulBlockedBy"
+                <button *appHasPermission="'invoices:void'" type="button" class="danger-button" [disabled]="documentBusy() || !!r.annulBlockedBy"
                   [attr.title]="r.annulBlockedBy ? (r.annulBlockedBy | translate) : null" (click)="annulRejected(inv)">
                   {{ 'invoices.detail.rejection.annul' | translate }}
                 </button>
@@ -516,7 +453,7 @@
           }
 
           @if (reissuing()) {
-            <div class="credit-panel" role="region" [attr.aria-label]="'invoices.detail.rejection.reissue_title' | translate">
+            <div vxReveal class="credit-panel" role="region" [attr.aria-label]="'invoices.detail.rejection.reissue_title' | translate">
               <h4>{{ 'invoices.detail.rejection.reissue_title' | translate }}</h4>
               <p class="hint">{{ 'invoices.detail.rejection.reissue_hint' | translate }}</p>
               <label class="field">
@@ -587,7 +524,7 @@
                 <button type="button" class="secondary-button" (click)="downloadAcknowledgement()">{{ 'invoices.detail.delivery.download_acknowledgement' | translate }}</button>
               }
               @if (d.status !== 'DELIVERED' && d.status !== 'SKIPPED') {
-                <button type="button" class="secondary-button" [disabled]="deliveryBusy()" (click)="retryDelivery()">
+                <button *appHasPermission="'invoices:create'" type="button" class="secondary-button" [disabled]="deliveryBusy()" (click)="retryDelivery()">
                   {{ (deliveryBusy() ? 'invoices.detail.delivery.retrying' : 'invoices.detail.delivery.retry') | translate }}
                 </button>
               }
@@ -598,7 +535,7 @@
         <div class="authority-actions">
           <button type="button" (click)="downloadSubmissionXml()">{{ 'invoices.detail.download_signed_xml' | translate }}</button>
           @if (s.status !== 'ACCEPTED' && s.status !== 'ACCEPTED_WITH_OBSERVATIONS' && s.status !== 'REJECTED') {
-            <button type="button" [disabled]="documentBusy()" (click)="retrySubmission()">
+            <button *appHasPermission="'invoices:create'" type="button" [disabled]="documentBusy()" (click)="retrySubmission()">
               {{
                 (documentBusy()
                   ? 'invoices.detail.resending'
@@ -610,10 +547,10 @@
             </button>
           }
           @if (s.status === 'UNKNOWN') {
-            <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="recordAuthorityHandle()">
+            <button *appHasPermission="'taxes:edit'" type="button" class="secondary-button" [disabled]="documentBusy()" (click)="recordAuthorityHandle()">
               {{ 'invoices.detail.reconcile.record_handle' | translate }}
             </button>
-            <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="authorizeRetransmission()">
+            <button *appHasPermission="'taxes:edit'" type="button" class="secondary-button" [disabled]="documentBusy()" (click)="authorizeRetransmission()">
               {{ 'invoices.detail.reconcile.authorize' | translate }}
             </button>
           }

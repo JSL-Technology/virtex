@@ -161,6 +161,7 @@
                         @if (item.collectInvoiceId) {
                           <a
                             class="ov-event__action"
+                            appCanOpen
                             [routerLink]="['/customer-receipts/new']"
                             [queryParams]="{ invoiceId: item.collectInvoiceId }"
                             (click)="$event.stopPropagation()"

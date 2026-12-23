@@ -10,7 +10,7 @@
         <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
         <span>{{ 'reports.common.refresh' | translate }}</span>
       </button>
-      <a class="primary-button" routerLink="/accounting/treasury/bank-accounts/new">
+      <a appCanOpen="/accounting/treasury/bank-accounts/new" class="primary-button" routerLink="/accounting/treasury/bank-accounts/new">
         <lucide-icon [img]="BankIcon" size="16"></lucide-icon>
         <span>{{ 'treasury.form.new_bank_account' | translate }}</span>
       </a>

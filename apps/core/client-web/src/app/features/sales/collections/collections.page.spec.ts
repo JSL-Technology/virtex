@@ -69,7 +69,7 @@ describe('CollectionsPage', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(draft ? { draft } : {}) } } },
         { provide: CollectionsApiService, useValue: api },
         { provide: NotificationService, useValue: notifications },
-        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['collections:act']), hasPermissions: () => true, hasFeature: () => true } },
+        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['collections:act']), hasPermissions: () => true, hasModule: () => true, hasFeature: () => true } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(CollectionsPage);
