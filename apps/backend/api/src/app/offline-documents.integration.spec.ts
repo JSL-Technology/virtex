@@ -214,6 +214,8 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     lines?: Array<{ productId: string; name: string; price: number; quantity: number; isService: boolean; taxRate?: number }>;
     payments?: Settlement;
     buyer?: { taxId: string; name: string };
+    /** What the till knows of the numbers listed although their digit is wrong. */
+    listed?: (taxId: string) => boolean;
     attemptKey?: string;
   }
 
@@ -246,6 +248,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
         settlement: netTenders(payments, change),
       },
       signingKey(kit, key),
+      ticket.listed,
     );
     return {
       saleId,
@@ -339,6 +342,11 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     expect(sale).toMatchObject({ fiscalDocumentType: 'E31', customerTaxId: '101234563', cashierId: CASHIER, paymentMethod: 'card' });
     await until(rung.saleId, 'ACCEPTED');
     expect(sent).toEqual([rung.xml]);
+
+    // The authority lists some whose check digit is wrong, and the till was told which: its document stands.
+    const listed = await ringOffline(device, { type: 'E31', buyer: { taxId: '199000014', name: 'QA-Con otro dígito SRL' }, listed: () => true, payments: [{ method: 'card', amount: 149.27 }] });
+    expect(await handOver(listed.dto)).toMatchObject({ customerTaxId: '199000014' });
+    await until(listed.saleId, 'ACCEPTED');
 
     // On paper it is still for consumers only, and only the cashier's own shift is theirs to ring on.
     const paper = { ...rung.dto, offline: { fiscalNumber: 'B0200000001', issuedAt: new Date(Date.now() - HOUR) } } as ProcessSaleDto;

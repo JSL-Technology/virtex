@@ -20,6 +20,7 @@ import { roundAmount } from '@virtex/shared/money';
 import { EntityManager } from 'typeorm';
 import { BadRequestError, ConflictError } from '../../../i18n/localized.exception';
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
+import { validateTaxId } from '../../../markets';
 import { issuedDocumentFiscalAttributes, organizationIssuerParticulars } from '../../../organizations/contracts/fiscal-identity.contract';
 import { fiscalDate, organizationTimeZone } from '../../../shared/fiscal-clock';
 import type { SealedFiscalDocument } from '../fiscal-regime.types';
@@ -102,7 +103,8 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
     const { fiscalAttributes, ...leased } = issuer as unknown as LeasedIssuer;
     const params = { document: sale.fiscalNumber };
     // The rates of the sale itself: it has been issued, and whether they stood that day is the
-    // DGII's to say. A rate that changed while the till was cut off must not keep it from the DGII.
+    // DGII's to say. A rate that changed while the till was cut off must not keep it from the DGII,
+    // nor a buyer the registry stopped listing meanwhile.
     const profile: EcfOfflineProfile = { ...leased, layouts: this.layouts(), itbisRates: sale.lines.map((line) => line.taxRate) };
     const certificate = tagOf(payload, 'X509Certificate') ?? '';
     const value = tagOf(payload, 'SignatureValue') ?? '';
@@ -111,7 +113,7 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
     }
     let expected: string;
     try {
-      const unsigned = buildTillEcf(profile, sale);
+      const unsigned = buildTillEcf(profile, sale, () => true);
       expected = assembleSignedEcf(unsigned, { digest: sha256(ecfDigestInput(unsigned)).toString('base64'), value, certificate });
     } catch (error) {
       if (error instanceof EcfBuildError) throw new ConflictError('einvoicing.do.offline_document_differs', params);
@@ -162,7 +164,7 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
       this.validator.assertValid(ctx, builderOf(profile).declaredAmounts(ctx), profile.itbisRates);
       let xml: string;
       try {
-        xml = buildTillEcf(profile, sale);
+        xml = buildTillEcf(profile, sale, (taxId) => validateTaxId('DO', taxId));
       } catch (error) {
         if (error instanceof EcfBuildError) {
           throw new EcfValidationError([{ field: error.field, messageKey: error.messageKey, params: error.params }]);

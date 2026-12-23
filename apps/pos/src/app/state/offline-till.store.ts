@@ -8,10 +8,12 @@ import { ConnectivityService } from '../core/connectivity.service';
 import { ErrorWordsService } from '../core/error-words.service';
 import { OfflineSignerService } from '../core/offline-signer.service';
 import { OfflineStore } from '../core/offline-store.service';
+import { OfflineTaxpayersService } from '../core/offline-taxpayers.service';
 import { ContingencyDeclaration, DuplicatedSale, PosApiService, PosPayment, PosSale, PosShift } from '../core/pos-api.service';
 import { TerminalConfigService } from '../core/terminal-config.service';
 import { TillScopeService } from '../core/till-scope.service';
 import { ToastService } from '../core/toast.service';
+import { BuyerState, keptState } from '../domain/buyer-state';
 import type { CartLine, CartTotals } from '../domain/cart';
 import { DocumentRefused } from '../domain/document-refused';
 import { newIdempotencyKey, newSaleId } from '../domain/idempotency';
@@ -60,7 +62,7 @@ type Kept = 'holding' | 'queue' | 'contingency' | 'spent';
  * and how that reaches the server afterwards.
  *
  * While connected it keeps ready (`prepare`): the comprobantes the company wants it to hold and,
- * where the company authorised the device, the key it signs with. Cut off, it rings each sale on
+ * where the company authorised the device, the key it signs with and what it says of a buyer's number. Cut off, it rings each sale on
  * what the authority allows (`offlineOutlook`), writing it on the device before anything is shown.
  * Back, it hands the sales over in order (`sync`), and says of any that was recorded twice.
  *
@@ -77,6 +79,7 @@ export class OfflineTillStore {
   private readonly scopes = inject(TillScopeService);
   private readonly signer = inject(OfflineSignerService);
   private readonly store = inject(OfflineStore);
+  private readonly taxpayers = inject(OfflineTaxpayersService);
   private readonly toast = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly words = inject(ErrorWordsService);
@@ -151,6 +154,7 @@ export class OfflineTillStore {
     this.queue.set([]);
     this.duplicates.set([]);
     await this.adoptUnscoped(scope);
+    await this.taxpayers.restore();
     await this.exclusive(scope, async () => {
       const [holding, attestation, queue] = await Promise.all([
         this.read<OfflineHolding>('holding', scope),
@@ -176,6 +180,8 @@ export class OfflineTillStore {
     this.preparedAt = Date.now();
     await this.signer.refresh(shiftOpen);
     if (shiftOpen) await this.topUp();
+    // A buyer who asks for their tax credit is served offline only by a till that signs.
+    if (this.signer.authorization()) await this.taxpayers.refresh();
   }
 
   /** Called as time passes, with whether a shift is open. */
@@ -345,6 +351,11 @@ export class OfflineTillStore {
     });
     this.scheduleRetry();
     return rung;
+  }
+
+  /** What is said of a buyer's number with nobody to ask; null when nothing here can tell. */
+  buyerState(taxId: string): BuyerState | null {
+    return keptState(taxId, this.taxpayers.kept(), this.signer.accepts(taxId));
   }
 
   /** Null when the key turned out not to work; a document the authority would refuse is said. */

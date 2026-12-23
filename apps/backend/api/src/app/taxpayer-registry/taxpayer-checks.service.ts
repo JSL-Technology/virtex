@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
+import { NOTICE_OF_STATE } from '@virtex/shared/types';
 import { DataSource } from 'typeorm';
 import { StatedNumber, TaxpayerAnswer, TaxpayerCheckRequest, TaxpayerChecks, TaxpayerRegistry, TaxpayerRemark, TaxpayerSubjectType } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { addNotice } from '../i18n/request-notices';
@@ -12,15 +13,6 @@ import { TaxpayerCheck } from './entities/taxpayer-check.entity';
 /** Checks of one record shown: the latest, not its whole life. */
 const CHECKS_SHOWN = 50;
 
-/** What is said of a number that is not an active taxpayer's. */
-const STATE_NOTICES: Record<Exclude<TaxpayerStatus, 'ACTIVE'> | 'NOT_LISTED', string> = {
-  NOT_LISTED: 'taxpayer_registry.notice.not_listed',
-  SUSPENDED: 'taxpayer_registry.notice.suspended',
-  TEMPORARY_CLOSURE: 'taxpayer_registry.notice.temporary_closure',
-  DEREGISTERED: 'taxpayer_registry.notice.deregistered',
-  ANNULLED: 'taxpayer_registry.notice.annulled',
-  REJECTED: 'taxpayer_registry.notice.rejected',
-};
 /** Whoever is bought from: their state is also the tax credit of what they sell. */
 const BOUGHT_FROM: readonly TaxpayerSubjectType[] = ['SUPPLIER', 'PURCHASE_DOCUMENT'];
 
@@ -122,7 +114,7 @@ function remarksOf(subjectType: TaxpayerSubjectType, { outcome, taxpayer, taxId,
   if (state === 'ACTIVE') return [];
   const said: TaxpayerRemark = {
     code: state === 'NOT_LISTED' ? 'taxpayer_not_listed' : 'taxpayer_not_active',
-    messageKey: STATE_NOTICES[state],
+    messageKey: NOTICE_OF_STATE[state],
     messageParams: { taxId, authority: source?.authority, date: source?.publishedOn },
   };
   if (state === 'NOT_LISTED' || !BOUGHT_FROM.includes(subjectType)) return [said];

@@ -28,6 +28,7 @@ import {
 } from '@virtex/shared/ui-i18n';
 import { APP_ROUTES } from './app.routes';
 import { apiInterceptor } from './core/api.interceptor';
+import { noticesInterceptor } from './core/notices.interceptor';
 import { sessionExpiryInterceptor } from './core/session-expiry.interceptor';
 import { PosTranslateLoader } from './core/i18n/translate-loader';
 
@@ -47,7 +48,7 @@ export const appConfig: ApplicationConfig = {
     // `apiInterceptor`, which reads the CSRF cookie again — the renewal may have rotated it.
     provideHttpClient(
       withFetch(),
-      withInterceptors([sessionExpiryInterceptor, apiInterceptor]),
+      withInterceptors([sessionExpiryInterceptor, apiInterceptor, noticesInterceptor]),
     ),
 
     provideTranslateService({

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { RegisteredTaxpayer, RegistrySource, TaxpayerAnswer, TaxpayerConcern, TaxpayerOutcome, TaxpayerStatus } from '@virtex/shared/types';
+import type { OfflineTaxpayers, RegisteredTaxpayer, RegistrySource, TaxpayerAnswer, TaxpayerConcern, TaxpayerOutcome, TaxpayerStatus } from '@virtex/shared/types';
 
 /**
  * What the registry of a market's authority says about a number (ADR-0034).
@@ -12,7 +12,7 @@ import type { RegisteredTaxpayer, RegistrySource, TaxpayerAnswer, TaxpayerConcer
  * stops anything is a company's own number (`IssuerStanding`). Its shape is shared with the screens.
  */
 export { CONCERN_OF_STATUS, TAXPAYER_OUTCOMES } from '@virtex/shared/types';
-export type { RegisteredTaxpayer, RegistrySource, TaxpayerAnswer, TaxpayerConcern, TaxpayerOutcome };
+export type { OfflineTaxpayers, RegisteredTaxpayer, RegistrySource, TaxpayerAnswer, TaxpayerConcern, TaxpayerOutcome };
 
 export abstract class TaxpayerRegistry {
   abstract lookup(countryCode: string, taxId: string): Promise<TaxpayerAnswer>;
@@ -24,6 +24,14 @@ export abstract class TaxpayerRegistry {
    * agrees when each word given is in it, two at least.
    */
   abstract nameMatches(countryCode: string, taxId: string, name: string): Promise<boolean | null>;
+}
+
+/** What a till takes with it for when it loses the server. */
+export abstract class OfflineTaxpayersPort {
+  /** Of the version in force; null where no registry answers the companies. */
+  abstract current(countryCode: string): Promise<OfflineTaxpayers | null>;
+  /** Which version that is, without making it. */
+  abstract version(countryCode: string): Promise<number | null>;
 }
 
 // ── A company's own number ───────────────────────────────────────────────────────────────────────

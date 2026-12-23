@@ -33,6 +33,7 @@
     "../../../libs/shared/money/src/**/*.ts",
     "../../../libs/shared/ecf/src/**/*.ts",
     "../../../libs/shared/offline-signing/src/**/*.ts",
-    "../../../libs/shared/fiscal-qr/src/**/*.ts"
+    "../../../libs/shared/fiscal-qr/src/**/*.ts",
+    "../../../libs/shared/membership-filter/src/**/*.ts"
   ]
 }

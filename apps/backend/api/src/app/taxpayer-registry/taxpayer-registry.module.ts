@@ -2,7 +2,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
-import { IssuerStandingPort, TaxpayerChecks, TaxpayerRegistry } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
+import { IssuerStandingPort, OfflineTaxpayersPort, TaxpayerChecks, TaxpayerRegistry } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { CounterpartReviewService } from './counterpart-review.service';
 import { CounterpartWatchService } from './counterpart-watch.service';
 import { TaxpayerCheck } from './entities/taxpayer-check.entity';
@@ -14,6 +14,7 @@ import { TaxpayerRegistrySettings } from './entities/taxpayer-registry-settings.
 import { TaxpayerRegistryVersion } from './entities/taxpayer-registry-version.entity';
 import { IssuerStandingService } from './issuer-standing.service';
 import { ListedNumbersService } from './listed-numbers.service';
+import { OfflineTaxpayersService } from './offline-taxpayers.service';
 import { RegistryLoadingService, TAXPAYER_REGISTRY_QUEUE } from './registry-loading.service';
 import { RegistryOperationsService } from './registry-operations.service';
 import { RegistryStore } from './registry-store';
@@ -29,7 +30,7 @@ import { IssuerStandingController, TaxpayersController } from './taxpayers.contr
  * force and asked, the same for every market. A market that publishes one declares how it is read
  * (`markets/<cc>/identity.ts`, `taxpayerRegistry`) and nothing here changes.
  *
- * Global because what it offers are the three contracts of `contracts/taxpayer-registry`, which
+ * Global because what it offers are the contracts of `contracts/taxpayer-registry`, which
  * registration, sales, purchasing, payroll and electronic invoicing ask for by name without knowing
  * who answers.
  */
@@ -57,6 +58,7 @@ import { IssuerStandingController, TaxpayersController } from './taxpayers.contr
     { provide: TaxpayerRegistry, useExisting: TaxpayerRegistryService },
     { provide: TaxpayerChecks, useExisting: TaxpayerChecksService },
     { provide: IssuerStandingPort, useExisting: IssuerStandingService },
+    { provide: OfflineTaxpayersPort, useClass: OfflineTaxpayersService },
     RegistryStore,
     RegistryLoadingService,
     RegistryOperationsService,
@@ -66,6 +68,6 @@ import { IssuerStandingController, TaxpayersController } from './taxpayers.contr
     CounterpartReviewService,
     TaxpayerRegistryProcessor,
   ],
-  exports: [TaxpayerRegistry, TaxpayerChecks, IssuerStandingPort],
+  exports: [TaxpayerRegistry, TaxpayerChecks, IssuerStandingPort, OfflineTaxpayersPort],
 })
 export class TaxpayerRegistryModule {}

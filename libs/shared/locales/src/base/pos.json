@@ -1875,5 +1875,20 @@
     "es": "Consumidor final",
     "en": "Walk-in customer",
     "pt": "Consumidor final"
+  },
+  "pos.buyer_state.active": {
+    "es": "Activo en el registro de {{authority}} del {{date}}.",
+    "en": "Active in the {{authority}} registry of {{date}}.",
+    "pt": "Ativo no cadastro da {{authority}} de {{date}}."
+  },
+  "pos.buyer_state.unverified": {
+    "es": "No consta como activo en la copia del registro de {{authority}} del {{date}} que guarda esta caja. Compara el número con su documento: se comprobará al volver la conexión.",
+    "en": "Not known to be active in the copy of the {{authority}} registry of {{date}} this till keeps. Compare the number with their document: it will be checked once the connection is back.",
+    "pt": "Não consta como ativo na cópia do cadastro da {{authority}} de {{date}} que este caixa guarda. Confira o número com o documento: será verificado quando a conexão voltar."
+  },
+  "pos.buyer_state.invalid": {
+    "es": "El número no es válido: revisa sus dígitos.",
+    "en": "The number is not valid: check its digits.",
+    "pt": "O número não é válido: verifique os dígitos."
   }
 }

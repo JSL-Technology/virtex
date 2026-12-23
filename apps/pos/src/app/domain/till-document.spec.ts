@@ -38,6 +38,16 @@ describe('the documents a till signs', () => {
   });
   const field = (xml: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1];
 
+  it('takes a buyer whose check digit is wrong only when the authority lists them all the same', async () => {
+    const credit = sale({ fiscalNumber: 'E310000000011', numberExpiresOn: '2099-12-31', buyerTaxId: '199000014', buyerName: 'QA-Con otro dígito SRL' });
+    const strict = await issuer();
+    expect([strict?.accepts('1-99-00001-3'), strict?.accepts('199000014')]).toEqual([true, false]);
+    await expect(strict?.issue(credit)).rejects.toMatchObject({ messageKey: 'einvoicing.do.buyer_rnc_national_id_must_have' });
+    const told = await openDocumentIssuer(crypto, sealedKit(company, publicKey), device.privateKey, (taxId) => taxId === '199000014');
+    expect([told?.accepts('199000014'), told?.accepts('199000015')]).toEqual([true, false]);
+    expect(field((await told?.issue(credit))?.payload ?? '', 'RNCComprador')).toBe('199000014');
+  });
+
   it('signs the ticket it prints, at the hour of the company, with the key it was lent', async () => {
     const document = await (await issuer())?.issue(sale());
     const xml = document?.payload ?? '';

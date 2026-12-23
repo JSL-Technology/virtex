@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Query,
+  ParseIntPipe,
   ParseUUIDPipe,
   Headers,
 } from '@nestjs/common';
@@ -24,6 +25,7 @@ import { ProcessSaleDto, ReserveOfflineNumbersDto } from './dto/process-sale.dto
 import { ReleaseOfflineNumbersDto } from './dto/offline-signing.dto';
 import { PosOfflineDocumentsService } from './pos-offline-documents.service';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
+import { PosOfflineTaxpayersService } from './pos-offline-taxpayers.service';
 import { VoidSaleDto } from './dto/void-sale.dto';
 import { ReturnSaleDto } from './dto/return-sale.dto';
 import { PosReturnsService } from './pos-returns.service';
@@ -45,6 +47,7 @@ export class PosController {
     private readonly returns: PosReturnsService,
     private readonly offlineNumbers: PosOfflineNumbersService,
     private readonly offlineDocuments: PosOfflineDocumentsService,
+    private readonly offlineTaxpayers: PosOfflineTaxpayersService,
     private readonly rejections: PosRejectionService,
   ) {}
 
@@ -94,6 +97,13 @@ export class PosController {
   @BranchScoped(PosShift)
   shiftReport(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.pos.shiftReport(user.organizationId, id);
+  }
+
+  /** What the till keeps of the registry of taxpayers, unless the version it says it has is the one in force. */
+  @Get('offline-taxpayers')
+  @HasPermission(PERMISSIONS.POS_OPERATE)
+  offlineTaxpayersKept(@CurrentUser() user: AuthenticatedUser, @Query('have', new ParseIntPipe({ optional: true })) have?: number) {
+    return this.offlineTaxpayers.take(user.organizationId, have ?? null);
   }
 
   /** The comprobantes this terminal keeps for the sales it may ring offline. */

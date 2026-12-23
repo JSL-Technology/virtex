@@ -314,6 +314,7 @@
       "apps/backend/api/src/app/invoices/adapters",
       "apps/backend/api/src/app/markets/do/taxes/excise.ts",
       "apps/backend/api/src/app/organizations/contracts",
+      "libs/shared/types/src/lib/contracts/taxpayer-registry.contract.ts",
       "libs/shared/ecf/src/lib"
     ]
   },

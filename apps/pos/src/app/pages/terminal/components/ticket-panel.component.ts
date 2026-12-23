@@ -25,6 +25,7 @@ import { AuthService } from '../../../core/auth.service';
 import { lineTotal } from '../../../domain/cart';
 import { OfflineTillStore } from '../../../state/offline-till.store';
 import { TillStore } from '../../../state/till.store';
+import { BuyerStateComponent } from './buyer-state.component';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { roundTyped } from '@virtex/shared/money';
 
@@ -37,7 +38,7 @@ import { roundTyped } from '@virtex/shared/money';
 @Component({
   selector: 'pos-ticket-panel',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
+  imports: [FormsModule, ...VX_FORM_A11Y, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, BuyerStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="head">
@@ -101,6 +102,12 @@ import { roundTyped } from '@virtex/shared/money';
       </label>
       @if (buyerRefusal(); as why) {
         <p class="field-error" id="pos-customer-tax-id-error" role="alert">{{ why | translate }}</p>
+      } @else {
+        <pos-buyer-state
+          [taxId]="till.customerTaxId()"
+          [country]="till.context()?.organization?.country ?? null"
+          (named)="takeRegisteredName($event)"
+        />
       }
     }
 
@@ -567,6 +574,9 @@ export class TicketPanelComponent {
     this.offline.offline() && this.till.customerTaxId().trim() ? this.offline.buyerOutlook().refusal : null,
   );
 
+  /** The name this panel wrote by itself, which it may replace by another; one the cashier typed, never. */
+  private registeredName = '';
+
   readonly chargeRequested = output<void>();
   readonly recallRequested = output<void>();
 
@@ -585,6 +595,14 @@ export class TicketPanelComponent {
   protected readonly opening = signal(false);
 
   protected total = lineTotal;
+
+  /** The document that credits the tax names the buyer: nobody has to type what the registry knows. */
+  protected takeRegisteredName(name: string): void {
+    const written = this.till.customer().trim();
+    if (written && written !== this.registeredName) return;
+    this.registeredName = name;
+    this.till.customer.set(name);
+  }
 
   protected validFloat(): boolean {
     const value = Number(this.openingFloat);

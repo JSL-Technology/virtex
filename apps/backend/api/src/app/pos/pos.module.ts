@@ -18,6 +18,7 @@ import { FiscalNumberingModule } from '../invoices/adapters/fiscal-numbering.mod
 import { PosIssuedFiscalNumbers } from './issued-fiscal-numbers.source';
 import { PosOfflineNumber } from './entities/pos-offline-number.entity';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
+import { PosOfflineTaxpayersService } from './pos-offline-taxpayers.service';
 import { PosOfflinePolicy } from './entities/pos-offline-policy.entity';
 import { PosSigningDevice } from './entities/pos-signing-device.entity';
 import { PosSigningLease } from './entities/pos-signing-lease.entity';
@@ -37,7 +38,7 @@ import { PosOfflineDocumentsService } from './pos-offline-documents.service';
   controllers: [PosController, PosOfflineSigningController],
   // The sales history's export (QA A-13).
   // The receipts already drawn, for the ranges registered after them.
-  providers: [PosService, PosReturnsService, GoodsOfSaleService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers, PosOfflineNumbersService, PosOfflinePolicyService, PosSigningDevicesService, PosOfflineDocumentsService, PosRejectionService],
+  providers: [PosService, PosReturnsService, GoodsOfSaleService, PosSalesDataTransferProvider, PosPostingService, PosIssuedFiscalNumbers, PosOfflineNumbersService, PosOfflineTaxpayersService, PosOfflinePolicyService, PosSigningDevicesService, PosOfflineDocumentsService, PosRejectionService],
   exports: [PosService],
 })
 export class PosModule {}

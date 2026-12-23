@@ -1,4 +1,5 @@
 import type { OfflineSigningKit } from '@virtex/shared/offline-signing';
+import type { OfflineTaxpayers, TaxpayerAnswer } from '@virtex/shared/types';
 import type { OfflineHolding } from '../domain/offline-sale';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -376,6 +377,16 @@ export class PosApiService {
     let params = new HttpParams().set('terminalId', terminalId);
     if (deviceId) params = params.set('deviceId', deviceId);
     return this.http.get<OfflineHolding>(`${this.api}/offline-numbers`, { params });
+  }
+
+  /** What the authority's registry says of a buyer's number. */
+  taxpayer(country: string, taxId: string): Observable<TaxpayerAnswer> {
+    return this.http.get<TaxpayerAnswer>(`${environment.apiUrl}/taxpayers/${encodeURIComponent(country)}/${encodeURIComponent(taxId)}`);
+  }
+
+  /** What the till keeps of that registry for when it is cut off, unless the version it has is still the one in force. */
+  offlineTaxpayers(have: number | null): Observable<{ current: boolean; taxpayers: OfflineTaxpayers | null }> {
+    return this.http.get<{ current: boolean; taxpayers: OfflineTaxpayers | null }>(`${this.api}/offline-taxpayers`, { params: have === null ? {} : { have } });
   }
 
   /** Register a contingency already declared to the authority (`settings:edit_company`). */

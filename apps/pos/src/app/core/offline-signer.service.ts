@@ -8,6 +8,7 @@ import { AuthService } from './auth.service';
 import { ConnectivityService } from './connectivity.service';
 import { ErrorWordsService } from './error-words.service';
 import { OfflineStore } from './offline-store.service';
+import { OfflineTaxpayersService } from './offline-taxpayers.service';
 import { PosApiService, TerminalSigningState } from './pos-api.service';
 import { TerminalConfigService } from './terminal-config.service';
 import { TillScopeService } from './till-scope.service';
@@ -42,6 +43,7 @@ export class OfflineSignerService {
   private readonly connectivity = inject(ConnectivityService);
   private readonly store = inject(OfflineStore);
   private readonly scopes = inject(TillScopeService);
+  private readonly taxpayers = inject(OfflineTaxpayersService);
   private readonly words = inject(ErrorWordsService);
 
   /** What the server last said of this terminal; null until it has. */
@@ -100,6 +102,11 @@ export class OfflineSignerService {
     return moment >= Date.parse(authorization.issuedAt) - CLOCK_TOLERANCE_MS && moment <= Date.parse(authorization.expiresAt)
       ? authorization.documentTypes
       : null;
+  }
+
+  /** Whether a buyer's number would stand on a document signed here; null when this device signs none. */
+  accepts(taxId: string): boolean | null {
+    return this.issuer()?.accepts(taxId) ?? null;
   }
 
   /** Sign the document of a sale. Rejects with `DocumentRefused` for one the authority would not take. */
@@ -177,7 +184,7 @@ export class OfflineSignerService {
   private async adopt(kit: OfflineSigningKit, key: DeviceKey, receivedAt: number): Promise<void> {
     // Loaded now, while there is a connection to load it with.
     const { openDocumentIssuer } = await import('../domain/till-document');
-    const issuer = await openDocumentIssuer(globalThis.crypto, kit, key.privateKey).catch(() => null);
+    const issuer = await openDocumentIssuer(globalThis.crypto, kit, key.privateKey, (taxId) => this.taxpayers.isListedDespiteCheckDigit(taxId)).catch(() => null);
     if (!issuer) {
       this.failed();
       return;

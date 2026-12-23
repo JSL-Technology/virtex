@@ -9,9 +9,11 @@ import { ISSUER_MAY_SEND } from '../contracts/taxpayer-registry/taxpayer-registr
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { RequestNotice, collectNotices } from '../i18n/request-notices';
 import { expectLocalizedError } from '../i18n/testing/expect-localized-error';
+import { MembershipFilter } from '@virtex/shared/membership-filter';
 import { validateTaxId } from '../markets';
 import { CounterpartReviewService } from './counterpart-review.service';
 import { IssuerStandingService } from './issuer-standing.service';
+import { OfflineTaxpayersService } from './offline-taxpayers.service';
 import { TaxpayerChecksService } from './taxpayer-checks.service';
 import { QaTaxpayer, qaCedula, qaCompanyRnc, qaPopulation, withWrongDigit } from './testing/qa-registry';
 import { RegistryDesk } from './testing/registry-desk';
@@ -224,6 +226,32 @@ describeWithDb('Taxpayer registry', () => {
       expect(await ask(exception)).toMatchObject({ outcome: 'REGISTERED' });
       expect(validateTaxId('DO', exception)).toBe(true);
       expect((await desk.registry.lookupMany('DO', [company.taxId, exception, '1'])).size).toBe(3);
+    });
+
+    it('to a till that will be cut off, who is active and which numbers stand despite their digit, and no number', async () => {
+      const offline = new OfflineTaxpayersService(dataSource);
+      const twin = new OfflineTaxpayersService(dataSource);
+      expect([await offline.version('DO'), await offline.current('DO'), await offline.current('MX')]).toEqual([null, null, null]);
+      const first = await desk.putInForce(population, '2026-12-01');
+      expect(await offline.current('DO')).toBeNull();
+
+      await desk.operations.configure('DO', { mode: 'ACTIVE' }, desk.reviewer);
+      const [taken, again, ofAnotherReplica] = await Promise.all([offline.current('do'), offline.current('DO'), twin.current('DO')]);
+      expect(again).toBe(taken);
+      expect(ofAnotherReplica).toEqual(taken);
+      expect(taken).toMatchObject({ versionId: first, authority: 'DGII', publishedOn: '2026-12-01' });
+      const filter = (which: 'active' | 'despiteCheckDigit', of = taken) => MembershipFilter.read(Buffer.from(of?.[which] ?? '', 'base64')) as MembershipFilter;
+      const isActive = ({ status }: { status?: string }) => (status ?? 'ACTIVO') === 'ACTIVO';
+      expect(population.filter(isActive).every(({ taxId }) => filter('active').has(taxId))).toBe(true);
+      // One in 256 passes for another: of the hundred or so that are not active, a few at most.
+      const others = population.filter((taxpayer) => !isActive(taxpayer));
+      expect(others.filter(({ taxId }) => filter('active').has(taxId)).length).toBeLessThan(5);
+      expect([filter('despiteCheckDigit').has(exception), filter('despiteCheckDigit').has(withWrongDigit(qaCompanyRnc(950)))]).toEqual([true, false]);
+
+      const next = await desk.putInForce(population.map((taxpayer) => (taxpayer.taxId === company.taxId ? { ...company, status: 'ACTIVO' } : taxpayer)), '2026-12-02');
+      const replaced = await offline.current('DO');
+      expect(replaced?.versionId).toBe(next);
+      expect(filter('active', replaced).has(company.taxId)).toBe(true);
     });
 
     it('withholds people’s names unless told otherwise, and still says whether a name is theirs', async () => {

@@ -66,6 +66,30 @@ export interface TaxpayerAnswer {
   readonly source: RegistrySource | null;
 }
 
+/** What is said of a number that is not an active taxpayer's, with `taxId`, `authority` and `date`. */
+export const NOTICE_OF_STATE: Record<Exclude<TaxpayerStatus, 'ACTIVE'> | 'NOT_LISTED', string> = {
+  NOT_LISTED: 'taxpayer_registry.notice.not_listed',
+  SUSPENDED: 'taxpayer_registry.notice.suspended',
+  TEMPORARY_CLOSURE: 'taxpayer_registry.notice.temporary_closure',
+  DEREGISTERED: 'taxpayer_registry.notice.deregistered',
+  ANNULLED: 'taxpayer_registry.notice.annulled',
+  REJECTED: 'taxpayer_registry.notice.rejected',
+};
+
+/**
+ * What a till keeps to say something of a buyer's number while it has no server to ask (ADR-0034):
+ * two membership filters (`@virtex/shared/membership-filter`), base64, from which no number can be read.
+ */
+export interface OfflineTaxpayers {
+  readonly versionId: number;
+  readonly authority: string;
+  readonly publishedOn: string;
+  /** The numbers listed as active; one in 256 of the others passes for one of them. */
+  readonly active: string;
+  /** The numbers listed although their check digit is wrong; one in 65,536 of the others passes for one. */
+  readonly despiteCheckDigit: string;
+}
+
 /** What the registry says of the number somebody signs up with, and never a person's name. */
 export interface SignupTaxpayer {
   /** Of a person, nothing that says who they are. */

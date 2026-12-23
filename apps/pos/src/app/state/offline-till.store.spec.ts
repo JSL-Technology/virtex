@@ -6,6 +6,7 @@ import { LocaleStore, VirtexTranslateStore } from '@virtex/shared/ui-i18n';
 import { Observable, of, throwError } from 'rxjs';
 import catalogue from '../../assets/i18n/es.json';
 import { MemoryStore } from '../../testing/memory-store';
+import { offlineTaxpayers } from '../../testing/offline-taxpayers';
 import { CompanyKey, companyKey, sealedKit, useWebCrypto } from '../../testing/signing-kit';
 import { AuthService } from '../core/auth.service';
 import { ConnectivityService } from '../core/connectivity.service';
@@ -76,6 +77,7 @@ describe('OfflineTillStore', () => {
       reserveOfflineNumbers: jest.fn(() => of({ numbers: [], contingencyRequired: true })),
       releaseOfflineNumbers: jest.fn(() => of(null)),
       offlineDuplicates: jest.fn(() => of([])),
+      offlineTaxpayers: jest.fn(() => of({ current: false, taxpayers: null })),
       processSale: jest.fn(() => of({ id: 'sale' })),
       declareContingency: jest.fn(() => of({ id: 'c1' })),
       sale: jest.fn(),
@@ -119,6 +121,18 @@ describe('OfflineTillStore', () => {
   };
 
   describe('on a device that signs (R-05)', () => {
+    it('knows of a buyer’s number what it was told before it was cut off, and serves one the authority lists despite its digit', async () => {
+      const taxpayers = await offlineTaxpayers(['199000013', '199000014'], ['199000014']);
+      api['offlineTaxpayers'].mockImplementation(() => of({ current: false, taxpayers }));
+      expect(store.buyerState('199000013')).toBeNull();
+      await authorised();
+      connectivity.online.set(false);
+      const said = (taxId: string) => store.buyerState(taxId)?.key;
+      expect([said('199000013'), said('199000021'), said('199000015')]).toEqual(['pos.buyer_state.active', 'pos.buyer_state.unverified', 'pos.buyer_state.invalid']);
+      const { sale } = await store.ring(order({ customerTaxId: '199000014', customerName: 'QA-Con otro dígito SRL' }));
+      expect(sale).toMatchObject({ fiscalNumber: 'E310000000011', customerTaxId: '199000014' });
+    });
+
     it('rings a sale on an electronic document it signs, kept before the ticket, and sends that very document', async () => {
       await authorised();
       expect(api['reserveOfflineNumbers']).toHaveBeenCalledWith('main', 'd1', expect.any(String));

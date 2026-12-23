@@ -5,6 +5,7 @@ import {
   EcfBuildError,
   EcfOfflineProfile,
   EcfSigningKey,
+  isValidDominicanTaxId,
   signTillEcf,
 } from '@virtex/shared/ecf';
 import { fiscalQrDataUri } from '@virtex/shared/fiscal-qr';
@@ -50,9 +51,13 @@ export interface DocumentIssuer {
   readonly authorization: Pick<OfflineSigningKit, 'leaseId' | 'issuedAt' | 'expiresAt' | 'documentTypes'>;
   /** Rejects with {@link DocumentRefused} for a sale the authority would not take. */
   issue(sale: DocumentedSale): Promise<TillDocument>;
+  /** Whether a buyer's number would stand on one of its documents. */
+  accepts(taxId: string): boolean;
 }
 
-type Format = (kit: OfflineSigningKit, key: DocumentKey) => (sale: DocumentedSale) => Promise<TillDocument>;
+/** Whether the authority lists a number whose check digit is wrong, as far as this till knows. */
+type ListedDespiteCheckDigit = (taxId: string) => boolean;
+type Format = (kit: OfflineSigningKit, key: DocumentKey, listed: ListedDespiteCheckDigit) => Pick<DocumentIssuer, 'issue' | 'accepts'>;
 
 interface DocumentKey {
   sign(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array>;
@@ -65,25 +70,35 @@ const FORMATS: Readonly<Record<string, Format>> = { [ECF_OFFLINE_FORMAT]: domini
  * Opens a kit on the device it was sealed for. Null when this till does not know the kit's format;
  * rejects when the kit was made for another device or altered on the way.
  */
-export async function openDocumentIssuer(crypto: WebCrypto, kit: OfflineSigningKit, devicePrivateKey: WebCryptoKey): Promise<DocumentIssuer | null> {
+export async function openDocumentIssuer(
+  crypto: WebCrypto,
+  kit: OfflineSigningKit,
+  devicePrivateKey: WebCryptoKey,
+  listed: ListedDespiteCheckDigit = () => false,
+): Promise<DocumentIssuer | null> {
   const format = Object.hasOwn(FORMATS, kit.format) ? FORMATS[kit.format] : null;
   if (!format) return null;
   const key = await openSigningKey(crypto, kit, devicePrivateKey);
   const { leaseId, issuedAt, expiresAt, documentTypes } = kit;
   return {
     authorization: { leaseId, issuedAt, expiresAt, documentTypes },
-    issue: format(kit, {
-      sign: async (data) => new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, data)),
-      digest: async (data) => new Uint8Array(await crypto.subtle.digest('SHA-256', data)),
-    }),
+    ...format(
+      kit,
+      {
+        sign: async (data) => new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, data)),
+        digest: async (data) => new Uint8Array(await crypto.subtle.digest('SHA-256', data)),
+      },
+      listed,
+    ),
   };
 }
 
 /** The Dominican e-CF: consumo (32) and crédito fiscal (31). */
-function dominicanEcf(kit: OfflineSigningKit, key: DocumentKey) {
+function dominicanEcf(kit: OfflineSigningKit, key: DocumentKey, listed: ListedDespiteCheckDigit): ReturnType<Format> {
   const profile = kit.profile as EcfOfflineProfile;
   const signer: EcfSigningKey = { certificate: kit.certificate.der, ...key };
-  return async (sale: DocumentedSale): Promise<TillDocument> => {
+  const isTaxId = (taxId: string) => isValidDominicanTaxId(taxId) || listed(taxId);
+  const issue = async (sale: DocumentedSale): Promise<TillDocument> => {
     try {
       const signed = await signTillEcf(
         profile,
@@ -105,6 +120,7 @@ function dominicanEcf(kit: OfflineSigningKit, key: DocumentKey) {
           settlement: netTenders(sale.payments, sale.changeDue),
         },
         signer,
+        isTaxId,
       );
       return {
         payload: signed.xml,
@@ -125,4 +141,5 @@ function dominicanEcf(kit: OfflineSigningKit, key: DocumentKey) {
       throw error;
     }
   };
+  return { issue, accepts: (taxId) => isTaxId(taxId.replace(/\D/g, '')) };
 }

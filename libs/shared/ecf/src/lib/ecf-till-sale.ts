@@ -124,12 +124,15 @@ export function builderOf(profile: Pick<EcfOfflineProfile, 'layouts'>): EcfBuild
  * With the server out of reach its rules are checked here, before a number is spent and a customer
  * is handed a comprobante that will not stand: who the buyer is, on what the DGII makes that
  * depend, and rates in force. The builder checks the rest as it lays the document out.
+ *
+ * @param isTaxId what passes for a taxpayer's number: its check digit, or what whoever calls knows
+ * besides — the DGII lists a few dozen whose digit is wrong (ADR-0034).
  */
-export function buildTillEcf(profile: EcfOfflineProfile, sale: EcfTillSale): string {
+export function buildTillEcf(profile: EcfOfflineProfile, sale: EcfTillSale, isTaxId: (taxId: string) => boolean = isValidDominicanTaxId): string {
   const ctx = ecfOfTillSale(profile, sale);
   const builder = builderOf(profile);
   const taxId = ctx.comprador?.rnc ?? '';
-  if (taxId && !isValidDominicanTaxId(taxId)) {
+  if (taxId && !isTaxId(taxId)) {
     throw new EcfBuildError('RNCComprador', 'einvoicing.do.buyer_rnc_national_id_must_have');
   }
   if ((ctx.tipoECF as EcfType) === ECF_TAXPAYER_TYPE) {
@@ -164,8 +167,13 @@ export interface SignedTillEcf {
   verificationUrl: string;
 }
 
-export async function signTillEcf(profile: EcfOfflineProfile, sale: EcfTillSale, key: EcfSigningKey): Promise<SignedTillEcf> {
-  const xml = await signEcfXml(buildTillEcf(profile, sale), key);
+export async function signTillEcf(
+  profile: EcfOfflineProfile,
+  sale: EcfTillSale,
+  key: EcfSigningKey,
+  isTaxId?: (taxId: string) => boolean,
+): Promise<SignedTillEcf> {
+  const xml = await signEcfXml(buildTillEcf(profile, sale, isTaxId), key);
   const securityCode = securityCodeOf(xml);
   const signedAt = tagOf(xml, 'FechaHoraFirma');
   if (!securityCode || !signedAt) throw new Error('The signed document has no security code or no signing time');
