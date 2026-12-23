@@ -25,7 +25,8 @@
  *    one sale, however many arrive together.
  *  - **Every document that moves goods, at once** (R-15): sales, invoices, credit notes and returns of
  *    the same two products, in either order. All go through, and PostgreSQL reports no deadlock.
- *  - **What a sale costs** (R-15): processor time and statements to the database, each with a limit.
+ *  - **What a sale costs** (R-15): processor time and statements to the database, each with a limit,
+ *    with the scheduled jobs stopped meanwhile.
  *
  * Rate limiting is raised for the run (`THROTTLE_LIMIT`), since every request comes from one
  * address. The limiter is not what is measured.
@@ -40,6 +41,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
+import { SchedulerRegistry } from '@nestjs/schedule';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Client } from 'pg';
 // First, and for its effect: it says where the authority is before anything reads it.
 import { sellingCompany } from './support/selling-company';
@@ -65,6 +68,21 @@ Client.prototype.query = function (this: Client, ...args: unknown[]) {
   queries++;
   return send.apply(this, args);
 } as never;
+
+/**
+ * Leaves the sales alone with the database while what they cost is counted. A scheduled job visits every
+ * company: one that fell inside the measurement added its queries to the sales' (160 per sale, where a
+ * sale makes 102). Those already running are waited for. Returns how to start them again.
+ */
+async function withoutScheduledJobs(app: NestFastifyApplication): Promise<() => void> {
+  const jobs = [...app.get(SchedulerRegistry).getCronJobs().values()];
+  for (const job of jobs) await job.stop();
+  for (let seen = -1, waited = 0; seen !== queries && waited < 120; waited++) {
+    seen = queries;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return () => jobs.forEach((job) => job.start());
+}
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -149,10 +167,12 @@ async function main() {
 
   // ── A. POS sales under load ──────────────────────────────────────────────────────────────
   const stamp = Date.now();
+  const resumeScheduledJobs = await withoutScheduledJobs(app);
   const [cpuBefore, queriesBefore] = [process.cpuUsage(), queries];
   const sales = await pool(REQUESTS, CONCURRENCY, (i) => timed(() => company.call('POST', '/api/v1/pos/sales', sale, { 'idempotency-key': `load-${stamp}-${i}` })));
   const cpu = process.cpuUsage(cpuBefore);
   const perSale = { cpuMs: +((cpu.user + cpu.system) / 1000 / REQUESTS).toFixed(1), queries: +((queries - queriesBefore) / REQUESTS).toFixed(1) };
+  resumeScheduledJobs();
   results.posSales = { ...summary('POST /pos/sales', sales), stampedTickets: stamped(sales.samples), perSale };
   check(`a sale costs at most ${MAX_CPU_MS_PER_SALE} ms of processor`, perSale.cpuMs <= MAX_CPU_MS_PER_SALE, `${perSale.cpuMs} ms`);
   check(`and at most ${MAX_QUERIES_PER_SALE} queries`, perSale.queries <= MAX_QUERIES_PER_SALE, String(perSale.queries));
