@@ -44,6 +44,16 @@
     "en": "File type not accepted",
     "pt": "Tipo de arquivo não aceito"
   },
+  "inbound_mail.attachment_reason.not_in_plan": {
+    "es": "Tu plan no incluye leerlo con IA",
+    "en": "Your plan does not include reading it with AI",
+    "pt": "Seu plano não inclui a leitura com IA"
+  },
+  "inbound_mail.attachment_reason.reader_unavailable": {
+    "es": "La lectura con IA no estaba disponible",
+    "en": "Reading with AI was not available",
+    "pt": "A leitura com IA não estava disponível"
+  },
   "inbound_mail.attachment_reason.too_large": {
     "es": "Demasiado grande",
     "en": "Too large",

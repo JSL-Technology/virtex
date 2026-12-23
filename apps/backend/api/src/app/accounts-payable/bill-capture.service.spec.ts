@@ -178,6 +178,9 @@ describe('a supplier’s electronic document (QA-17)', () => {
     await expect(service.capture('org-1', null, { kind: 'jpeg', fileName: 'f.jpg', buffer: Buffer.from('') } as never)).rejects.toMatchObject({
       messageKey: 'ai.not_configured',
     });
+    // Kept with the bill being entered, which is all a company without AI is offered: it is read too.
+    expect(await service.keep('org-1', 'user-1', document)).toMatchObject({ attachment, reading: { source: 'ELECTRONIC_DOCUMENT', bill: { total: 1062 } } });
+    expect(await service.keep('org-1', 'user-1', { kind: 'pdf', fileName: 'f.pdf', buffer: Buffer.from('') } as never)).toEqual({ attachment, reading: null });
   });
 
   it('keeps the price billed when it gives the amount, and otherwise works out what each unit cost', () => {

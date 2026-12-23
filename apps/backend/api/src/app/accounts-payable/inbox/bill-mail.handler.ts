@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import {
+  InboundMailAttachment,
   InboundMailHandler,
   InboundMailHandlerRegistry,
   InboundMailMessage,
@@ -12,7 +13,7 @@ import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { AiAssistPort } from '../../contracts/ai/ai-assist.contract';
 import { withTenant } from '../../shared/tenancy/tenant-job';
 import { isLocalizedError } from '../../i18n/localized.exception';
-import { BillCaptureService, BillCaptureSuggestion } from '../bill-capture.service';
+import { BillCaptureService, BillCaptureSuggestion, SupplierDocument } from '../bill-capture.service';
 import { AccountsPayableService } from '../accounts-payable.service';
 import { CreateVendorBillDto } from '../dto/create-vendor-bill.dto';
 import { matchPurchaseOrder, OpenOrder, OrderMatch } from './purchase-order-match';
@@ -74,22 +75,36 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
   async handle(message: InboundMailMessage): Promise<InboundMailOutcome> {
     const organizationId = message.organizationId;
     if (!message.attachments.length) return { status: 'REJECTED', reason: 'inbound_mail.no_document', records: [] };
-    const allowed = await withTenant(this.dataSource, organizationId, () => this.entitlements.checkFeature(organizationId, 'ai_vision'));
-    if (!allowed) return { status: 'REJECTED', reason: 'inbound_mail.not_in_plan', records: [] };
-    if (!this.ai.available()) throw new Error('AI not available'); // retried later by the queue
+    const inPlan = await withTenant(this.dataSource, organizationId, () => this.entitlements.checkFeature(organizationId, 'ai_vision'));
+    const modelReads = inPlan && this.ai.available();
 
     const records: InboundMailOutcome['records'] = [];
     const review: BillReviewItem[] = [];
     const unread: UnreadAttachment[] = [];
+    const electronic: ElectronicDocument[] = [];
+    const needModel: InboundMailAttachment[] = [];
     // One at a time: each is read from storage, judged and sent to the model before the next is
     // read, so a message holds one document in memory, not ten.
-    for (const attachment of message.attachments) {
+    for (const attachment of electronicFirst(message.attachments)) {
       const verdict = await this.inspector.examine({ originalname: attachment.fileName, buffer: await attachment.read() }, 'vendorBill');
       if ('refused' in verdict) {
         unread.push({ attachmentId: attachment.id, fileName: attachment.fileName, reason: verdict.refused });
         continue;
       }
-      const suggestion = await this.capture.capture(organizationId, null, verdict.file, { kind: 'mail', inboundMessageId: message.id });
+      // What an electronic document states is read field by field: no plan or model has a part in it.
+      const stated = await this.capture.readElectronicDocument(organizationId, null, verdict.file);
+      const original = stated ? null : electronic.find((document) => isPrintedCopy(attachment.fileName, document));
+      if (original) {
+        await this.keepPrintedCopy(organizationId, original, verdict.file);
+        continue;
+      }
+      if (!stated && !modelReads) {
+        needModel.push(attachment);
+        continue;
+      }
+      const suggestion = stated ?? (await this.capture.capture(organizationId, null, verdict.file, { kind: 'mail', inboundMessageId: message.id }));
+      const document: ElectronicDocument = { fileName: attachment.fileName, number: suggestion.bill.supplierFiscalNumber, billId: null };
+      if (stated) electronic.push(document);
       const purchaseOrder = suggestion.supplier.match ? await this.purchaseOrderFor(organizationId, suggestion) : null;
       const reasons = reviewReasons(suggestion);
       if (reasons.length) {
@@ -98,6 +113,7 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
       }
       try {
         const bill = await withTenant(this.dataSource, organizationId, () => this.bills.create(draftFrom(suggestion, purchaseOrder), organizationId, null));
+        document.billId = bill.id;
         records.push({ type: 'vendor_bill', id: bill.id, label: bill.supplierFiscalNumber ?? suggestion.supplier.match!.name, link: `/accounts-payable/${bill.id}` });
       } catch (error) {
         // The bill's own rules refused it (a closed period, a fiscal check): a person decides.
@@ -112,6 +128,12 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
         });
       }
     }
+    if (needModel.length && !records.length && !review.length) {
+      if (inPlan) throw new Error('AI not available'); // retried later by the queue: nothing was made of the message yet
+      return { status: 'REJECTED', reason: 'inbound_mail.not_in_plan', records: [], ...(unread.length ? { review: { unread } } : {}) };
+    }
+    // The message is settled by its electronic documents: the rest is named, never read again with them.
+    for (const { id, fileName } of needModel) unread.push({ attachmentId: id, fileName, reason: inPlan ? 'reader_unavailable' : 'not_in_plan' });
     // Nothing a bill could be read from: rejected, with what each attachment was refused for.
     if (!records.length && !review.length) {
       return { status: 'REJECTED', reason: 'inbound_mail.no_document', records: [], review: { unread } };
@@ -123,6 +145,15 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
       records,
       ...(needsReview ? { review: { bills: review, unread } } : {}),
     };
+  }
+
+  /** The PDF a supplier sends beside its electronic document is that bill's evidence, not another bill. */
+  private async keepPrintedCopy(organizationId: string, { billId }: ElectronicDocument, file: SupplierDocument): Promise<void> {
+    // Left for a person: the copy stays in the message, beside the document it prints.
+    if (!billId) return;
+    await withTenant(this.dataSource, organizationId, async () => {
+      await this.capture.attach(organizationId, billId, await this.capture.stage(organizationId, null, file));
+    });
   }
 
   private purchaseOrderFor(organizationId: string, suggestion: BillCaptureSuggestion): Promise<OrderMatch | null> {
@@ -155,6 +186,26 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
       });
     });
   }
+}
+
+/** An electronic document of the message, already read, and the draft made of it (null: left for a person). */
+interface ElectronicDocument {
+  fileName: string;
+  number: string | null;
+  billId: string | null;
+}
+
+/** What may be electronic is read first, so its printed copy is known for what it is whatever the order it came in. */
+function electronicFirst(attachments: InboundMailAttachment[]): InboundMailAttachment[] {
+  const mayBeElectronic = ({ fileName, mimeType }: InboundMailAttachment) => /\.xml$/i.test(fileName) || /\bxml\b/i.test(mimeType);
+  return [...attachments.filter(mayBeElectronic), ...attachments.filter((attachment) => !mayBeElectronic(attachment))];
+}
+
+/** The same name as the electronic document, or one that carries its number: how issuers name the copy they print. */
+function isPrintedCopy(fileName: string, document: ElectronicDocument): boolean {
+  const stem = (name: string) => name.replace(/\.[^.]*$/, '').trim().toUpperCase();
+  const name = stem(fileName);
+  return name === stem(document.fileName) || (!!document.number && name.includes(document.number.toUpperCase()));
 }
 
 /** Everything that keeps a read bill from becoming a draft on its own. */

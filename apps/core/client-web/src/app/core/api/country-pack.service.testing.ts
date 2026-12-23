@@ -11,6 +11,7 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
     supplierFiscalNumber: true,
     supplierDocumentNumberKey: 'localization.country_pack.supplier_document.ncf',
     supplierDocumentExample: 'B0100000001',
+    supplierElectronicDocument: true,
     purchaseClassification: true,
   },
   products: { fiscalAttributes: [] },

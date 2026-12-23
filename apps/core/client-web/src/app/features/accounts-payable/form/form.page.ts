@@ -211,6 +211,13 @@ export class VendorBillFormPage implements OnInit {
 
   /** Whether the plan and the server can read documents now; asked only of someone who may. */
   private readonly visionAvailable = signal(false);
+  /** What attaching the supplier's document does here, for this company and this market. */
+  protected readonly documentIntro = computed(() => {
+    if (this.canRead()) return 'accounts_payable.capture.intro_read';
+    return !this.isEditMode() && this.countryPack.pack()?.documents.supplierElectronicDocument
+      ? 'accounts_payable.capture.intro_attach_electronic'
+      : 'accounts_payable.capture.intro_attach';
+  });
   readonly canRead = computed(() => !this.isEditMode() && this.visionAvailable());
   readonly documentState = signal<'idle' | 'reading' | 'uploading' | 'done' | 'error'>('idle');
   /** Files staged for the bill being entered, or kept with the bill being edited. */
@@ -288,7 +295,12 @@ export class VendorBillFormPage implements OnInit {
     if (!this.canRead()) {
       this.documentState.set('uploading');
       this.accountsPayable.stageAttachment(file).subscribe({
-        next: (attachment) => this.keepAttachment(attachment),
+        next: ({ reading, ...attachment }) => {
+          // Without AI, a photo or a PDF is only kept; what an electronic document states is read all the same.
+          if (reading) this.capture.set(reading);
+          this.keepAttachment(attachment);
+          if (reading) this.applyCapture(reading);
+        },
         error: (err) => this.documentFailed(err),
       });
       return;

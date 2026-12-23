@@ -1378,9 +1378,9 @@
     "pt": "Reservados ao restaurar os dados. Antes de anulá-los, verifique se {{authority}} não tem documentos com esses números"
   },
   "settings.fiscal.unused.origin_released": {
-    "es": "Los dejó libres un comprobante retirado o rechazado",
-    "en": "Freed by a withdrawn or rejected document",
-    "pt": "Liberados por um documento retirado ou rejeitado"
+    "es": "Los dejó libres un comprobante retirado o rechazado, o una caja que no los usó",
+    "en": "Freed by a withdrawn or rejected document, or by a till that did not use them",
+    "pt": "Liberados por um documento retirado ou rejeitado, ou por um caixa que não os usou"
   },
   "settings.fiscal.unused.origin_retired": {
     "es": "Quedaron en un rango retirado o vencido",

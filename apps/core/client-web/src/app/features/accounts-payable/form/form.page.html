@@ -21,7 +21,7 @@
       </div>
       <div class="card-body">
         <p class="hint">
-          {{ (canRead() ? 'accounts_payable.capture.intro_read' : 'accounts_payable.capture.intro_attach') | translate }}
+          {{ documentIntro() | translate }}
         </p>
         <input
           type="file"

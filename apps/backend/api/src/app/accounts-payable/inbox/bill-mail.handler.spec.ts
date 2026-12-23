@@ -6,6 +6,9 @@ import { UploadInspector } from '../../common/uploads/upload-inspector';
 import { brokenPng, sampleHeic, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 
+/** The electronic document a supplier mails: what it states needs no model to be read. */
+const electronicXml = Buffer.from('<?xml version="1.0"?><ECF><Encabezado><IdDoc><eNCF>E310000000101</eNCF></IdDoc></Encabezado></ECF>');
+
 const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCaptureSuggestion =>
   ({
     attachment: { id: 'att-1', fileName: 'f.pdf', mimeType: 'application/pdf' },
@@ -54,17 +57,26 @@ const message: InboundMailMessage = {
   mailboxOwnerUserId: null,
 };
 
-function build(read: BillCaptureSuggestion, poRows: unknown[] = []) {
+function build(
+  read: BillCaptureSuggestion,
+  poRows: unknown[] = [],
+  { inPlan = true, available = true, electronic = read }: { inPlan?: boolean; available?: boolean; electronic?: BillCaptureSuggestion } = {},
+) {
   const dataSource = fakeTenantDataSource();
   (dataSource as unknown as { query: unknown }).query = jest.fn(async () => poRows);
-  const capture = { capture: jest.fn(async () => read) };
+  const capture = {
+    capture: jest.fn(async () => read),
+    readElectronicDocument: jest.fn(async (_organizationId: string, _userId: null, document: SupplierDocument) => (document.kind === 'xml' ? electronic : null)),
+    stage: jest.fn(async (_organizationId: string, _userId: null, document: SupplierDocument) => ({ id: `staged-${document.fileName}` })),
+    attach: jest.fn(async () => undefined),
+  };
   const bills = { create: jest.fn(async () => ({ id: 'bill-1', supplierFiscalNumber: 'B0100000123' })) };
   const handler = new BillMailHandler(
     new InboundMailHandlerRegistry(),
     capture as never,
     bills as never,
-    { checkFeature: async () => true } as never,
-    { available: () => true } as never,
+    { checkFeature: async () => inPlan } as never,
+    { available: () => available } as never,
     new UploadInspector(),
     dataSource,
   );
@@ -163,6 +175,51 @@ describe('BillMailHandler', () => {
     expect([read.width, read.height]).toEqual([800, 2000]);
     expect(read.exif).toBeUndefined();
     expect(read.orientation).toBeUndefined();
+  });
+
+  // The electronic document is read field by field: neither a plan with AI nor the model has a part in it.
+  describe('an electronic document needs no model', () => {
+    const xml = attached('x', 'E310000000101.xml', electronicXml, 'text/xml');
+    const printed = attached('p', 'E310000000101.pdf', samplePdf(), 'application/pdf');
+    const another = attached('o', 'cotizacion.pdf', samplePdf(), 'application/pdf');
+    const electronic = suggestion({ bill: { ...suggestion().bill, supplierFiscalNumber: 'E310000000101' } });
+    const drafted = [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123', link: '/accounts-payable/bill-1' }];
+
+    it.each([
+      ['the plan has no AI', { inPlan: false }],
+      ['the model is not available', { available: false }],
+    ])('is drafted when %s', async (_name, how) => {
+      const { handler, capture } = build(suggestion(), [], { ...how, electronic });
+      expect(await handler.handle({ ...message, attachments: [xml] })).toEqual({ status: 'PROCESSED', records: drafted });
+      expect(capture.capture).not.toHaveBeenCalled();
+    });
+
+    it('keeps its printed copy with the bill, whichever comes first, and asks no model to read it again', async () => {
+      const { handler, capture, bills } = build(suggestion(), [], { electronic });
+      expect(await handler.handle({ ...message, attachments: [printed, xml] })).toEqual({ status: 'PROCESSED', records: drafted });
+      expect(bills.create).toHaveBeenCalledTimes(1);
+      expect(capture.capture).not.toHaveBeenCalled();
+      expect(capture.attach).toHaveBeenCalledWith('org-1', 'bill-1', { id: 'staged-E310000000101.pdf' });
+    });
+
+    it.each([
+      ['not_in_plan', { inPlan: false }],
+      ['reader_unavailable', { available: false }],
+    ])('names the other files nobody read: %s', async (reason, how) => {
+      const { handler } = build(suggestion(), [], { ...how, electronic });
+      expect(await handler.handle({ ...message, attachments: [another, xml] })).toEqual({
+        status: 'NEEDS_REVIEW',
+        records: drafted,
+        review: { bills: [], unread: [{ attachmentId: 'o', fileName: 'cotizacion.pdf', reason }] },
+      });
+    });
+
+    it('without one, a message waits for the model, or says that the plan does not read it', async () => {
+      const waiting = build(suggestion(), [], { available: false });
+      await expect(waiting.handler.handle(message)).rejects.toThrow('AI not available');
+      expect(await build(suggestion(), [], { inPlan: false }).handler.handle(message)).toMatchObject({ status: 'REJECTED', reason: 'inbound_mail.not_in_plan' });
+      expect(waiting.bills.create).not.toHaveBeenCalled();
+    });
   });
 
   it('names every reason a read bill needs a person', () => {

@@ -689,9 +689,12 @@ export class AccountsPayableService {
     return this.http.post<ReceivedDocumentAnswer>(`${this.apiUrl}/received-documents/${id}/answer/resend`, {});
   }
 
-  /** Keep a supplier's document for the bill being entered, without reading it. */
-  stageAttachment(file: File): Observable<VendorBillAttachment> {
-    return this.http.post<VendorBillAttachment>(`${this.apiUrl}/attachments`, fileForm(file));
+  /**
+   * Keep a supplier's document for the bill being entered. `reading`: the bill an electronic one
+   * states, which takes no AI; null for a photo or a PDF.
+   */
+  stageAttachment(file: File): Observable<VendorBillAttachment & { reading: BillCaptureSuggestion | null }> {
+    return this.http.post<VendorBillAttachment & { reading: BillCaptureSuggestion | null }>(`${this.apiUrl}/attachments`, fileForm(file));
   }
 
   attachToBill(billId: string, file: File): Observable<VendorBillAttachment> {

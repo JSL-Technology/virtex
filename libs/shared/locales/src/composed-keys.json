@@ -773,10 +773,13 @@
       "encrypted",
       "unpacks_too_large",
       "unreadable_image",
-      "count"
+      "count",
+      "not_in_plan",
+      "reader_unavailable"
     ],
     "inbound_mail.bill_reason": [
       "unknown_supplier",
+      "other_buyer",
       "not_a_bill",
       "possible_duplicate",
       "document_number",

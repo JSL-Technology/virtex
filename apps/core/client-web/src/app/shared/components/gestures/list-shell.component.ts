@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Search, Inbox, AlertTriangle, RotateCw, X } from 'lucide-angular';
 import { refreshWhenStale } from '../../../core/data/data-version.service';
@@ -53,6 +53,12 @@ export class ListShellComponent {
    * page (it said «Extensiones» twice, one above the other) and so are the padding and the canvas.
    */
   readonly embedded = input(false);
+  /**
+   * The page is more than its list: other tables, panels, drafts. Then the page scrolls and each
+   * block keeps its height. Alone, the table scrolls in a body as tall as the window; beside other
+   * blocks, it was the one that shrank to make them room — down to a line (`gesture-conformance.spec`).
+   */
+  readonly stacked = input(false, { transform: booleanAttribute });
 
   /** Número de registros mostrados. `null` lo oculta — no todas las listas lo saben. */
   readonly count = input<number | null>(null);

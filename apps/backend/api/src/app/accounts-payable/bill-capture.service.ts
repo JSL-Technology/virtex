@@ -345,8 +345,23 @@ export class BillCaptureService {
     });
   }
 
+  /**
+   * Keep a supplier's document for the bill being entered, with what it states where it is an
+   * electronic one: that takes no model, so it is not left to the companies that have one.
+   */
+  keep(
+    organizationId: string,
+    userId: string,
+    document: SupplierDocument,
+  ): Promise<{ attachment: VendorBillAttachment; reading: BillCaptureSuggestion | null }> {
+    return withTenant(this.dataSource, organizationId, async () => ({
+      attachment: await this.stage(organizationId, userId, document),
+      reading: await this.readElectronicDocument(organizationId, userId, document),
+    }));
+  }
+
   /** The supplier's electronic document, read by its market's own reader; null when there is none for it. */
-  private async readElectronicDocument(
+  async readElectronicDocument(
     organizationId: string,
     userId: string | null,
     document: SupplierDocument,

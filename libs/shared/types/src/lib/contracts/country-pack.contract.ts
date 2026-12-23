@@ -123,6 +123,8 @@ export interface PublicCountryPack {
     supplierDocumentNumberKey: string;
     /** A number of that shape, as the field's placeholder; null where the market publishes none. */
     supplierDocumentExample: string | null;
+    /** The product reads a supplier's electronic document in this market: attaching its XML fills in the bill. */
+    supplierElectronicDocument: boolean;
     /** Purchases are classified for an authority report (DGII 606 «Tipo de bienes y servicios»). */
     purchaseClassification: boolean;
   };
