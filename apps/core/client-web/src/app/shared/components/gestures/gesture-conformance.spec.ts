@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, globSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseTemplate } from '@angular/compiler';
 import { MODULES } from '../../../core/modules/module-registry';
@@ -102,7 +102,10 @@ describe('conformidad de los gestos', () => {
       const code = readFileSync(file, 'utf8');
       return file.endsWith('.html') ? code : (code.match(/template: `([\s\S]*?)`/)?.[1] ?? '');
     };
-    const files = globSync(join(APP, 'features', '**', '*.{html,ts}')).filter((file) => !file.endsWith('.spec.ts') && templateOf(file).includes('<vx-list-shell'));
+    const files = readdirSync(join(APP, 'features'), { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.(html|ts)$/.test(file) && !file.endsWith('.spec.ts'))
+      .map((file) => join(APP, 'features', file))
+      .filter((file) => templateOf(file).includes('<vx-list-shell'));
     expect(files.length).toBeGreaterThan(60);
     const squeezed = files.filter((file) =>
       lists(parseTemplate(templateOf(file), file).nodes as Node[]).some((list) => {
