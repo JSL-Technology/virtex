@@ -45,10 +45,10 @@
                     <p class="info-card__muted">{{ 'billing.billed_through_parent' | translate: { name: parent.name } }}</p>
                     }
                     } @else {
-                    <div class="plan-status">{{ 'settings.billing.no_active_subscription' | translate }}</div>
+                    <div class="plan-status">{{ 'settings.billing.no_active_subscription' | vxNone }}</div>
                     }
                 } @else {
-                    <div class="plan-name">{{ 'settings.billing.no_plan' | translate }}</div>
+                    <div class="plan-name">{{ 'settings.billing.no_plan' | vxNone }}</div>
                     <p class="info-card__muted">{{ 'settings.billing.you_do_not_have_plan_yet' | translate }}</p>
                 }
             </div>
@@ -81,7 +81,7 @@
                     }
                 </button>
                 } @else {
-                <p class="info-card__muted">{{ 'settings.billing.no_payment_method_file' | translate }}</p>
+                <p class="info-card__muted">{{ 'settings.billing.no_payment_method_file' | vxNone }}</p>
                 @if (hasActiveSubscription()) {
                 <button class="btn-outline btn-sm" (click)="manageBilling()" [disabled]="isOpeningPortal()">
                     @if (isOpeningPortal()) {
@@ -163,7 +163,7 @@
             @if (availablePlans().length === 0) {
             <div class="plans-error">
                 <lucide-icon [img]="InfoIcon" size="20"></lucide-icon>
-                <span>{{ 'settings.billing.no_plans_available_moment' | translate }}</span>
+                <span>{{ 'settings.billing.no_plans_available_moment' | vxNone }}</span>
             </div>
             } @else {
             <div class="plans-grid">

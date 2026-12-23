@@ -1442,11 +1442,6 @@
     "en": "Test sent to {{to}}.",
     "pt": "Teste enviado para {{to}}."
   },
-  "settings.modal.close_settings": {
-    "es": "Cerrar configuración",
-    "en": "Close settings",
-    "pt": "Fechar configurações"
-  },
   "settings.modal.loading": {
     "es": "Cargando...",
     "en": "Loading...",
@@ -5490,11 +5485,6 @@
     "en": "Subsidiary updated.",
     "pt": "Subsidiária atualizada."
   },
-  "settings.user_management.action_cannot_undone": {
-    "es": "Esta acción no se puede deshacer.",
-    "en": "This action cannot be undone.",
-    "pt": "Esta ação não pode ser desfeita."
-  },
   "settings.user_management.block_sign_out": {
     "es": "Bloquear y cerrar sesión",
     "en": "Block and sign out",
@@ -5509,16 +5499,6 @@
     "es": "Mensaje personalizado para el usuario...",
     "en": "Custom message for the user...",
     "pt": "Mensagem personalizada para o usuário..."
-  },
-  "settings.user_management.delete_account": {
-    "es": "Eliminar cuenta",
-    "en": "Delete account",
-    "pt": "Excluir conta"
-  },
-  "settings.user_management.delete_permanently": {
-    "es": "Eliminar permanentemente",
-    "en": "Delete permanently",
-    "pt": "Excluir permanentemente"
   },
   "settings.user_management.delete_user": {
     "es": "Eliminar usuario",
@@ -5679,14 +5659,6 @@
     "es": "No se pudieron cargar los usuarios.",
     "en": "The users could not be loaded.",
     "pt": "Não foi possível carregar os usuários."
-  },
-  "settings.user_management.value": {
-    "literal": "×"
-  },
-  "settings.user_management.you_sure_you_want_permanently_delete": {
-    "es": "¿Está seguro que desea eliminar permanentemente al usuario",
-    "en": "Are you sure you want to permanently delete the user",
-    "pt": "Tem certeza de que deseja excluir permanentemente o usuário"
   },
   "settings.declarations.pos": {
     "es": "Punto de venta",
@@ -6072,5 +6044,60 @@
     "es": "No se pudieron guardar los formatos de etiqueta.",
     "en": "The label layouts could not be saved.",
     "pt": "Não foi possível salvar os formatos de etiqueta."
+  },
+  "settings.sso.domains_load_failed": {
+    "es": "No se pudieron cargar los dominios.",
+    "en": "The domains could not be loaded.",
+    "pt": "Não foi possível carregar os domínios."
+  },
+  "settings.sso.providers_load_failed": {
+    "es": "No se pudieron cargar los proveedores.",
+    "en": "The providers could not be loaded.",
+    "pt": "Não foi possível carregar os provedores."
+  },
+  "settings.sso.domain_added": {
+    "es": "Dominio agregado. Publica el registro DNS TXT y verifícalo.",
+    "en": "Domain added. Publish the DNS TXT record and verify it.",
+    "pt": "Domínio adicionado. Publique o registro DNS TXT e verifique-o."
+  },
+  "settings.sso.domain_verified_notice": {
+    "es": "Dominio {{domain}} verificado.",
+    "en": "Domain {{domain}} verified.",
+    "pt": "Domínio {{domain}} verificado."
+  },
+  "settings.sso.domain_delete_failed": {
+    "es": "No se pudo eliminar el dominio.",
+    "en": "The domain could not be deleted.",
+    "pt": "Não foi possível excluir o domínio."
+  },
+  "settings.sso.copied": {
+    "es": "Copiado al portapapeles.",
+    "en": "Copied to the clipboard.",
+    "pt": "Copiado para a área de transferência."
+  },
+  "settings.sso.client_secret_required": {
+    "es": "El secreto de cliente es obligatorio al crear un proveedor.",
+    "en": "The client secret is required to create a provider.",
+    "pt": "O segredo do cliente é obrigatório ao criar um provedor."
+  },
+  "settings.sso.provider_created": {
+    "es": "Proveedor creado. Verifica un dominio y actívalo.",
+    "en": "Provider created. Verify a domain and turn it on.",
+    "pt": "Provedor criado. Verifique um domínio e ative-o."
+  },
+  "settings.sso.provider_updated": {
+    "es": "Proveedor actualizado.",
+    "en": "Provider updated.",
+    "pt": "Provedor atualizado."
+  },
+  "settings.sso.provider_delete_failed": {
+    "es": "No se pudo eliminar el proveedor.",
+    "en": "The provider could not be deleted.",
+    "pt": "Não foi possível excluir o provedor."
+  },
+  "settings.user_management.actions_for": {
+    "es": "Acciones de {{name}}",
+    "en": "Actions for {{name}}",
+    "pt": "Ações de {{name}}"
   }
 }

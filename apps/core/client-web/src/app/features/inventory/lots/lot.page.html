@@ -116,7 +116,7 @@
               </tbody>
             </table>
           } @else {
-            <p class="muted">{{ 'inventory.lots.nothing_in_stock' | translate }}</p>
+            <p class="muted">{{ 'inventory.lots.nothing_in_stock' | vxNone }}</p>
           }
         </section>
 
@@ -137,7 +137,7 @@
               </tbody>
             </table>
           } @else {
-            <p class="muted">{{ 'inventory.lots.no_suppliers' | translate }}</p>
+            <p class="muted">{{ 'inventory.lots.no_suppliers' | vxNone }}</p>
           }
         </section>
       </div>
@@ -182,7 +182,7 @@
             </tbody>
           </table>
         } @else {
-          <p class="muted">{{ 'inventory.lots.no_customers' | translate }}</p>
+          <p class="muted">{{ 'inventory.lots.no_customers' | vxNone }}</p>
         }
       </section>
 
@@ -260,7 +260,7 @@
             — {{ event.reason }}
           </p>
         } @empty {
-          <p class="muted">{{ 'inventory.lots.no_history' | translate }}</p>
+          <p class="muted">{{ 'inventory.lots.no_history' | vxNone }}</p>
         }
       </section>
     </div>

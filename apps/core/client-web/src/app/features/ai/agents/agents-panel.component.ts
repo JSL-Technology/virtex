@@ -9,6 +9,7 @@ import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { AgentRun, AgentsApiService, CopilotFeedbackReport, CopilotProposalEntry, ReplenishmentSettings } from './agents.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /**
  * Admin › AI › Agents: the replenishment agent's settings, a run on request, and the log of
@@ -20,7 +21,7 @@ import { AgentRun, AgentsApiService, CopilotFeedbackReport, CopilotProposalEntry
 @Component({
   selector: 'app-ai-agents-panel',
   standalone: true,
-  imports: [VxNumberInputDirective, FormsModule, RouterLink, TranslatePipe, HasPermissionDirective, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [NonePipe, VxNumberInputDirective, FormsModule, RouterLink, TranslatePipe, HasPermissionDirective, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './agents-panel.component.html',
   styleUrl: './agents-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

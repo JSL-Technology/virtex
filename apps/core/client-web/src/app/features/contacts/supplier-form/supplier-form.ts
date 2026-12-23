@@ -241,7 +241,7 @@ export class SupplierForm implements OnInit {
       this.notificationService.showError('masters.supplier_bank.fill_bank_and_number');
       return;
     }
-    this.suppliersService.addBankAccount(id, { ...draft, bankName: draft.bankName.trim() }).subscribe({
+    this.suppliersService.addBankAccount(id, { ...draft, bankName: draft.bankName.trim() }, this.supplierForm.value.name ?? '').subscribe({
       next: () => {
         this.bankDraft.set({ bankName: '', accountNumber: '', accountType: 'CHECKING' });
         this.notificationService.showSuccess('masters.supplier_bank.added');
@@ -251,10 +251,18 @@ export class SupplierForm implements OnInit {
     });
   }
 
+  private accountSubject(accountId: string): { supplier: string; account_number: string | null } {
+    const account = this.bankAccounts().find((candidate) => candidate.id === accountId);
+    return {
+      supplier: this.supplierForm.value.name ?? '',
+      account_number: account ? `${account.bankName} · •••• ${account.accountLast4}` : null,
+    };
+  }
+
   makeDefault(accountId: string): void {
     const id = this.supplierId;
     if (!id) return;
-    this.suppliersService.makeDefaultBankAccount(id, accountId).subscribe({
+    this.suppliersService.makeDefaultBankAccount(id, accountId, this.accountSubject(accountId)).subscribe({
       next: () => this.loadBankAccounts(id),
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });
@@ -263,7 +271,7 @@ export class SupplierForm implements OnInit {
   removeBankAccount(accountId: string): void {
     const id = this.supplierId;
     if (!id) return;
-    this.suppliersService.removeBankAccount(id, accountId).subscribe({
+    this.suppliersService.removeBankAccount(id, accountId, this.accountSubject(accountId)).subscribe({
       next: () => this.loadBankAccounts(id),
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });

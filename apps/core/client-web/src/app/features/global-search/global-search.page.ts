@@ -44,6 +44,7 @@ export class GlobalSearchPage implements OnInit {
   totalResults = signal(0);
   resultGroups = signal<SearchResultGroup[]>([]);
   isLoading = signal(false);
+  readonly error = signal<string | null>(null);
 
   constructor() {
     //  El armazón escribe en `searchQuery` letra a letra. Buscar en cada pulsación sería una
@@ -84,6 +85,7 @@ export class GlobalSearchPage implements OnInit {
     }
     
     this.isLoading.set(true);
+    this.error.set(null);
     this.searchService.search(query).subscribe({
       next: (groups) => {
         const enhancedGroups = groups.map(group => ({
@@ -101,7 +103,7 @@ export class GlobalSearchPage implements OnInit {
         this.isLoading.set(false);
         this.resultGroups.set([]);
         this.totalResults.set(0);
-        // Aquí podrías manejar el error, por ejemplo, mostrando un mensaje al usuario.
+        this.error.set('main.search_failed');
       }
     });
   }

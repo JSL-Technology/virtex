@@ -117,7 +117,7 @@ export class RolesManagementPage implements OnInit {
 
   /** Clona un rol existente */
   cloneRole(role: Role): void {
-    this.rolesService.cloneRole(role.id).subscribe({
+    this.rolesService.cloneRole(role).subscribe({
       next: () => {
         this.notificationService.showSuccess('settings.roles.role_name_cloned_successfully', { name: role.name });
         this.loadRoles();
@@ -188,7 +188,7 @@ export class RolesManagementPage implements OnInit {
     });
     if (!confirmed) return;
 
-    this.rolesService.deleteRole(role.id).subscribe({
+    this.rolesService.deleteRole(role).subscribe({
       next: () => {
         this.notificationService.showSuccess('settings.roles.role_deleted_successfully');
         this.loadRoles();

@@ -2,9 +2,11 @@
   titleKey="page_titles.search"
   [count]="totalResults()"
   [loading]="isLoading()"
+  [error]="error()"
   [empty]="totalResults() === 0"
   [searchable]="true"
   [(search)]="searchQuery"
+  (reload)="performSearch(searchQuery())"
   searchPlaceholderKey="global_search.search_everywhere"
 >
   <!--

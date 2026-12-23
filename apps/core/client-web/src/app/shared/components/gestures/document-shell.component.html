@@ -61,14 +61,7 @@
           </div>
         }
         @case ('error') {
-          <div class="ds__state" role="alert">
-            <lucide-icon [img]="AlertIcon" size="28" aria-hidden="true"></lucide-icon>
-            <p class="ds__state-title">{{ error() | translate }}</p>
-            <button type="button" class="ds__retry" (click)="reload.emit()">
-              <lucide-icon [img]="ReloadIcon" size="15" aria-hidden="true"></lucide-icon>
-              <span>{{ 'common.retry' | translate }}</span>
-            </button>
-          </div>
+          <vx-error-state class="ds__state" [titleKey]="error()!" (retry)="reload.emit()" />
         }
         @default {
           <ng-content></ng-content>

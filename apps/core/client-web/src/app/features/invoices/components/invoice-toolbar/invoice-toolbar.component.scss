@@ -89,7 +89,7 @@
     position: absolute;
     right: 0;
     top: calc(100% + 4px);
-    z-index: 20;
+    z-index: var(--z-dropdown);
     min-width: 240px;
     margin: 0;
     padding: 4px;

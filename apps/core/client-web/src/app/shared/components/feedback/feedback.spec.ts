@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { VX_FEEDBACK } from './index';
+import { VX_FEEDBACK, VxSpinnerComponent } from './index';
 
 @Component({
   standalone: true,
@@ -69,5 +69,16 @@ describe('estados de una pantalla', () => {
     expect(
       (fixture.nativeElement.querySelector('vx-error-state') as HTMLElement).textContent,
     ).toContain('El período ya está cerrado.');
+  });
+
+  it('`withLabel` escrito como atributo suelto enseña el texto (V-23)', () => {
+    // `<vx-spinner withLabel>` passes the empty string, which is falsy: the label never appeared.
+    @Component({ standalone: true, imports: [VxSpinnerComponent], template: '<vx-spinner withLabel /><vx-spinner />' })
+    class Spinners {}
+    const fixture = TestBed.createComponent(Spinners);
+    fixture.detectChanges();
+    const [labelled, bare] = [...(fixture.nativeElement as HTMLElement).querySelectorAll('vx-spinner')];
+    expect(labelled.querySelector('.vx-spinner__caption')).not.toBeNull();
+    expect(bare.querySelector('.vx-spinner__caption')).toBeNull();
   });
 });

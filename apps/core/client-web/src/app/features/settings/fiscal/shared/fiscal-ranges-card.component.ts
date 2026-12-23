@@ -9,6 +9,7 @@ import { FiscalDocumentTypeView, FiscalRange, FiscalSettingsService } from '../.
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 
 /** What the authority issues with a range, where it issues anything (the CAF, a technical key). */
 export type FiscalRangeSecretKind = 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
@@ -26,7 +27,7 @@ export type FiscalRangeSecretKind = 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
 @Component({
   selector: 'vx-fiscal-ranges-card',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SORT, VxNumberInputDirective, VxBadgeComponent, VxDateFieldComponent],
+  imports: [NonePipe, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SORT, VxNumberInputDirective, VxBadgeComponent, VxDateFieldComponent],
   templateUrl: './fiscal-ranges-card.component.html',
   styleUrls: ['./fiscal-ranges-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -2,9 +2,9 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { CountryService } from '../../../core/services/country.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
-import { Component, ChangeDetectionStrategy, HostListener, Input, signal, inject, OnInit, effect, computed, ViewChild, ElementRef, ViewContainerRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, Input, signal, inject, OnInit, effect, computed, ViewChild, ElementRef, ViewContainerRef } from '@angular/core';
 import { Observable } from 'rxjs';
-import { StepUpScope, StepUpService } from '../../../core/services/step-up.service';
+import { StepUpService } from '../../../core/services/step-up.service';
 import { CommonModule, Location } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -42,11 +42,14 @@ import { finalize, map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { IdentityDocumentsService } from '../../../core/api/identity-documents.service';
 import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-badge.component';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
+import { VxDialogComponent } from '../../../shared/components/dialog';
+import { StepUpSubject, authorization } from '../../../core/services/step-up-actions';
 
 @Component({
   selector: 'app-invoice-detail-page',
   standalone: true,
-  imports: [CanOpenDirective, AiProvenanceBadgeComponent, TransitionPreviewComponent, CommonModule, LucideAngularModule, InvoiceToolbarComponent, FormsModule, // The QR is the element the norm requires on the printed representation; the page used to show
+  imports: [VxDialogComponent, CanOpenDirective, AiProvenanceBadgeComponent, TransitionPreviewComponent, CommonModule, LucideAngularModule, InvoiceToolbarComponent, FormsModule, // The QR is the element the norm requires on the printed representation; the page used to show
     // a text link instead, while `angularx-qrcode` was already a dependency of the project.
     QRCodeComponent, TranslateModule, ...FORMAT_PIPES, DocumentShellComponent,
     ...VX_FORM_A11Y, VxBadgeComponent, VxAmountComponent, VxTabsComponent, InvoiceEmailDialogComponent],
@@ -124,7 +127,7 @@ export class InvoiceDetailPage implements OnInit {
 
   /** The documents that identify a party on an invoice in this market, from the catalogue. */
   private readonly identityDocuments = inject(IdentityDocumentsService);
-  private readonly invoicingDocuments = toSignal(this.identityDocuments.list({ usedFor: 'invoicing' }), {
+  private readonly invoicingDocuments = toSignal(this.identityDocuments.list({ usedFor: 'invoicing' }).pipe(leaveToWindow()), {
     initialValue: [],
   });
 
@@ -516,7 +519,7 @@ export class InvoiceDetailPage implements OnInit {
       variant: 'danger',
     });
     if (!reason) return;
-    this.reconcile(() => this.einvoicingService.authorizeRetransmission(submission.id, reason));
+    this.reconcile(authorization('authorize_retransmission', { document: this.documentNumber() }), () => this.einvoicingService.authorizeRetransmission(submission.id, reason));
   }
 
   /** The handle the authority's portal shows for this document, recorded by hand and confirmed with the authority. */
@@ -542,12 +545,18 @@ export class InvoiceDetailPage implements OnInit {
       confirmText: 'invoices.detail.reconcile.record_handle',
     });
     if (!reason) return;
-    this.reconcile(() => this.einvoicingService.recordAuthorityHandle(submission.id, trackingId.trim(), reason));
+    this.reconcile(authorization('record_authority_handle', { document: this.documentNumber(), tracking: trackingId }), () =>
+      this.einvoicingService.recordAuthorityHandle(submission.id, trackingId.trim(), reason),
+    );
   }
 
-  private reconcile(action: () => Observable<FiscalSubmissionView>): void {
+  private documentNumber(): string | null {
+    return this.submission()?.fiscalNumber ?? this.invoice()?.invoiceNumber ?? null;
+  }
+
+  private reconcile(subject: StepUpSubject, action: () => Observable<FiscalSubmissionView>): void {
     this.documentBusy.set(true);
-    this.stepUp.requireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT, this.viewContainerRef, action).subscribe({
+    this.stepUp.requireStepUp(subject, this.viewContainerRef, action).subscribe({
       next: (submission) => {
         this.submission.set(submission);
         this.documentBusy.set(false);
@@ -604,7 +613,7 @@ export class InvoiceDetailPage implements OnInit {
    * the server, gives the same navigation for a fraction of the cost.
    */
   loadNavigation(): void {
-    this.invoicesService.getInvoices({ limit: 50 }).subscribe((result) => {
+    this.invoicesService.getInvoices({ limit: 50 }).pipe(leaveToWindow()).subscribe((result) => {
       const ids = result.items.map((invoice) => invoice.id);
       const index = ids.indexOf(this.id());
       if (index < 0) {
@@ -829,18 +838,6 @@ export class InvoiceDetailPage implements OnInit {
 
   dismissPreview(): void {
     this.issuePreview.set(null);
-  }
-
-  /**
-   * Escape closes the issue preview.
-   *
-   * The dialog could only be dismissed by clicking — the backdrop or the Cancel button — so a
-   * keyboard user who opened it had no way out of it, on the screen that asks them to confirm
-   * issuing a fiscal document.
-   */
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    if (this.issuePreview()) this.dismissPreview();
   }
 
   /** Issue a draft: assigns the e-NCF, posts the ledger entry and transmits the comprobante. */
@@ -1077,7 +1074,7 @@ export class InvoiceDetailPage implements OnInit {
   // ── Debit notes (FAC-INV-05) ─────────────────────────────────────────────────
 
   readonly debitReasons: readonly DebitNoteReason[] = DEBIT_NOTE_REASONS;
-  readonly debitNotesSupported = toSignal(this.invoicesService.context().pipe(map((context) => context.debitNotes === true)), { initialValue: false });
+  readonly debitNotesSupported = toSignal(this.invoicesService.context().pipe(map((context) => context.debitNotes === true), leaveToWindow()), { initialValue: false });
   readonly debiting = signal(false);
   readonly debitReason = signal<DebitNoteReason>('LATE_PAYMENT_INTEREST');
   readonly debitDescription = signal('');

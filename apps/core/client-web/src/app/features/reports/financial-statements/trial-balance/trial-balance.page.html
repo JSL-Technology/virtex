@@ -75,7 +75,7 @@
     }
 
     @if (data.rows.length === 0) {
-      <p class="report-state">{{ 'reports.common.no_posted_movements_range' | translate }}</p>
+      <p class="report-state">{{ 'reports.common.no_posted_movements_range' | vxNone }}</p>
     } @else {
       <div class="table-wrapper card">
         <table [appSort]="table.sort" class="trial-balance">

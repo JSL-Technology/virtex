@@ -17,6 +17,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ExportLanguagePreference } from '../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../shared/components/export-language';
 import { NotificationService } from '../../../core/services/notification';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /**
  * Gross margin by product.
@@ -35,7 +36,7 @@ import { NotificationService } from '../../../core/services/notification';
 @Component({
   selector: 'app-profitability-by-product-page',
   standalone: true,
-  imports: [VxExportLanguageComponent, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
+  imports: [NonePipe, VxExportLanguageComponent, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
   templateUrl: './profitability-by-product.page.html',
   styleUrls: ['./profitability-by-product.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -4,6 +4,7 @@ import { LucideAngularModule, ChevronRight, CheckCircle2 } from 'lucide-angular'
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { DatasheetImportService, ImportModule } from '../services/datasheet-import.service';
 import { firstValueFrom } from 'rxjs';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 export type DatasheetSidebarTab = 'properties' | 'import';
 export type DatasheetCellType = 'general' | 'number' | 'currency' | 'date';
@@ -19,7 +20,7 @@ export type DatasheetCellType = 'general' | 'number' | 'currency' | 'date';
 @Component({
   selector: 'app-datasheet-sidebar',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule],
+  imports: [NonePipe, CommonModule, LucideAngularModule, TranslateModule],
   template: `
     <div class="ds-side">
       <div class="ds-side__tabs" role="tablist">
@@ -57,7 +58,7 @@ export type DatasheetCellType = 'general' | 'number' | 'currency' | 'date';
                 <lucide-icon [img]="ChevronRightIcon" [size]="16" aria-hidden="true"></lucide-icon>
               </button>
             } @empty {
-              <p class="ds-side__hint">{{ 'datasheets.no_import_modules' | translate }}</p>
+              <p class="ds-side__hint">{{ 'datasheets.no_import_modules' | vxNone }}</p>
             }
           } @else if (!selectedSet) {
             <button type="button" class="ds-side__back" (click)="selectedModule = null">← {{ 'datasheets.back' | translate }}</button>

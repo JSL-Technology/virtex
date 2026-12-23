@@ -14,7 +14,7 @@
       Said plainly rather than shown as an empty form. A market with no implemented regime is not
       a market whose configuration is merely unfilled, and a blank form invites the tenant to try.
     -->
-    <p class="e-empty">{{ 'settings.pages.einvoicing.no_regime' | translate }}</p>
+    <p class="e-empty">{{ 'settings.pages.einvoicing.no_regime' | vxNone }}</p>
   } @else {
     <!-- How the company issues and what it can issue today: the same card in every market. -->
     <vx-emission-mode-card

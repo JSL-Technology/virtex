@@ -4,6 +4,7 @@ import { VxDialogComponent } from '../../../shared/components/dialog';
 import { NotificationService } from '../../../core/services/notification';
 import { WorkflowDefinition, WorkflowInstance, WorkflowService } from '../data/workflow.service';
 import { WorkflowFieldsComponent, fieldProblems } from './workflow-fields.component';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /**
  * Start a run of a published process by hand.
@@ -15,7 +16,7 @@ import { WorkflowFieldsComponent, fieldProblems } from './workflow-fields.compon
 @Component({
   selector: 'app-workflow-start-run-dialog',
   standalone: true,
-  imports: [TranslateModule, VxDialogComponent, WorkflowFieldsComponent],
+  imports: [NonePipe, TranslateModule, VxDialogComponent, WorkflowFieldsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <vx-dialog titleKey="workflow_engine.start.title" size="md" [busy]="busy()" (dismissed)="dismissed.emit()">
@@ -35,7 +36,7 @@ import { WorkflowFieldsComponent, fieldProblems } from './workflow-fields.compon
             <app-workflow-fields [fields]="fields()" [value]="values()" [submitted]="submitted()" idPrefix="wf-start" (valueChange)="values.set($event)" />
           </fieldset>
         } @else {
-          <p class="wfs__hint">{{ 'workflow_engine.start.no_data' | translate }}</p>
+          <p class="wfs__hint">{{ 'workflow_engine.start.no_data' | vxNone }}</p>
         }
       </form>
       <div dialogActions>

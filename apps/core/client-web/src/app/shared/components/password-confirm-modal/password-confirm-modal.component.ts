@@ -1,4 +1,4 @@
-import { Component, signal, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Signal, signal, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Shield, AlertCircle, KeyRound } from 'lucide-angular';
@@ -6,6 +6,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDialogComponent } from '../dialog';
 import { VxSpinnerComponent } from '../feedback';
+import type { StepUpSubject } from '../../../core/services/step-up-actions';
 
 /**
  * Which credential the server will accept for this step-up. Decided by the server, not here.
@@ -48,6 +49,12 @@ export class PasswordConfirmModalComponent {
   @Input() factor: StepUpFactor = 'password';
   /** Name of the identity provider, when the server named one. Shown on the federated prompt. */
   @Input() idpName: string | null = null;
+
+  /** What the password is asked for. Two requests of one screen can share a prompt: both are named. */
+  subjects: Signal<readonly StepUpSubject[]> = signal<readonly StepUpSubject[]>([]);
+  /** Whether the proof is spent by this action, or covers others of its kind for a while. */
+  @Input() singleUse = true;
+  protected readonly subjectId = 'step-up-subject';
 
   @Output() confirmed = new EventEmitter<string>();
   /** Raised when the user accepts being sent to their identity provider to re-authenticate. */

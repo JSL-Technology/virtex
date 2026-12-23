@@ -4,7 +4,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { ApplicationRef, ViewContainerRef, createComponent } from '@angular/core';
 import { of } from 'rxjs';
 
-import { StepUpService, StepUpScope } from './step-up.service';
+import { StepUpScope, StepUpSubject, authorization } from './step-up-actions';
+import { StepUpService } from './step-up.service';
 import {
   PasswordConfirmModalComponent,
   StepUpFactor,
@@ -63,33 +64,35 @@ describe('StepUpService', () => {
    * captured by intercepting `createComponent` and letting it through.
    */
   function openPrompt(
-    scope: StepUpScope,
+    subject: StepUpSubject,
     challenge: { factor: StepUpFactor; ssoStartPath?: string; idpName?: string },
     action = () => of('done'),
   ) {
     let instance!: PasswordConfirmModalComponent;
+    let render!: () => void;
     const create = vcr.createComponent.bind(vcr);
     jest.spyOn(vcr, 'createComponent').mockImplementation(((component: never) => {
       const ref = create(component);
       instance = ref.instance as PasswordConfirmModalComponent;
+      render = () => ref.changeDetectorRef.detectChanges();
       return ref;
     }) as never);
 
     const emitted: string[] = [];
-    service.requireStepUp(scope, vcr, action).subscribe({
+    service.requireStepUp(subject, vcr, action).subscribe({
       next: (v) => emitted.push(v as string),
     });
 
     http.expectOne((r) => r.url === `${api}/step-up/status`).flush({ valid: false });
     http.expectOne(`${api}/step-up/challenge`).flush(challenge);
 
-    return { emitted, get instance() { return instance; } };
+    return { emitted, render, get instance() { return instance; } };
   }
 
   it('runs the action immediately when a proof for the scope is already held', () => {
     const action = jest.fn(() => of('ran'));
     const seen: string[] = [];
-    service.requireStepUp(StepUpScope.MANAGE_USERS, vcr, action).subscribe((v) => seen.push(v));
+    service.requireStepUp(authorization('resend_invitation', { person: 'QA- Ana' }), vcr, action).subscribe((v) => seen.push(v));
 
     const req = http.expectOne((r) => r.url === `${api}/step-up/status`);
     expect(req.request.params.get('scope')).toBe(StepUpScope.MANAGE_USERS);
@@ -104,7 +107,7 @@ describe('StepUpService', () => {
   it('sends a federated account to its identity provider instead of asking for a password', () => {
     currentPath.mockReturnValue('/settings/billing?tab=plan' as never);
 
-    const { instance } = openPrompt(StepUpScope.MANAGE_PAYMENT, {
+    const { instance } = openPrompt(authorization('open_billing_portal'), {
       factor: 'sso',
       ssoStartPath: '/auth/step-up/sso',
       idpName: 'Okta',
@@ -133,7 +136,7 @@ describe('StepUpService', () => {
     // The server marks the return (`step_up=ok|failed`); the scope the user left to verify is not
     // stored anywhere a script on the page could read it back.
     const setItem = jest.spyOn(Storage.prototype, 'setItem');
-    const { instance } = openPrompt(StepUpScope.CHANGE_PASSWORD, { factor: 'sso' });
+    const { instance } = openPrompt(authorization('change_password'), { factor: 'sso' });
     instance.onConfirm();
 
     expect(redirect).toHaveBeenCalledTimes(1);
@@ -142,7 +145,7 @@ describe('StepUpService', () => {
   });
 
   it('still collects a TOTP code when the account uses one', () => {
-    const { emitted, instance } = openPrompt(StepUpScope.DISABLE_2FA, { factor: 'otp' });
+    const { emitted, instance } = openPrompt(authorization('disable_2fa'), { factor: 'otp' });
 
     expect(instance.needsCredential).toBe(true);
     instance.credential.set('123456');
@@ -156,7 +159,7 @@ describe('StepUpService', () => {
   });
 
   it('still collects a password when the account has one', () => {
-    const { emitted, instance } = openPrompt(StepUpScope.CHANGE_EMAIL, { factor: 'password' });
+    const { emitted, instance } = openPrompt(authorization('change_email', { new_email: 'qa@example.test' }), { factor: 'password' });
 
     instance.credential.set('hunter2');
     instance.onConfirm();
@@ -177,7 +180,7 @@ describe('StepUpService', () => {
       return ref;
     }) as never);
 
-    service.requireStepUp(StepUpScope.MANAGE_USERS, vcr, () => of('done')).subscribe();
+    service.requireStepUp(authorization('resend_invitation', { person: 'QA- Ana' }), vcr, () => of('done')).subscribe();
 
     http.expectOne((r) => r.url === `${api}/step-up/status`).flush({ valid: false });
     http
@@ -189,7 +192,7 @@ describe('StepUpService', () => {
 
   it('treats a failed status probe as "not verified" rather than blocking the user', () => {
     const action = jest.fn(() => of('ran'));
-    service.requireStepUp(StepUpScope.REVOKE_SESSION, vcr, action).subscribe();
+    service.requireStepUp(authorization('revoke_other_sessions'), vcr, action).subscribe();
 
     http
       .expectOne((r) => r.url === `${api}/step-up/status`)
@@ -199,12 +202,56 @@ describe('StepUpService', () => {
     expect(action).not.toHaveBeenCalled();
   });
 
+  describe('la ventana dice qué autorizas (V-37)', () => {
+    const paid = authorization('pay_suppliers', { amount: 'RD$ 41,192.17', from_account: 'Caja general', supplier: 'QA- Suplidora' });
+const shown = () =>
+      [...document.querySelectorAll('.subject p, .subject dt, .subject dd')].map((part) => part.textContent?.trim()).join(' ');
+
+    it('nombra la acción y sus datos antes de pedir la contraseña', () => {
+      const prompt = openPrompt(paid, { factor: 'password' });
+      prompt.render();
+
+      expect(prompt.instance.subjects()).toEqual([paid]);
+      expect(shown()).toBe(
+        'auth.step_up.about_to auth.step_up.action.pay_suppliers ' +
+          'auth.step_up.detail.amount RD$ 41,192.17 auth.step_up.detail.from_account Caja general ' +
+          'auth.step_up.detail.supplier QA- Suplidora auth.step_up.valid_once',
+      );
+      // Whoever does not see the window hears it when the focus lands on the field.
+      const field = document.getElementById('step-up-credential');
+      expect(field?.getAttribute('aria-describedby')).toBe(document.querySelector('.subject')?.id);
+      prompt.instance.onCancel();
+    });
+
+    it('si dos peticiones comparten la ventana, nombra las dos y ninguna dos veces', () => {
+      const payslips = authorization('view_payslips', { period: 'QA- Nómina 1' });
+      const inputs = authorization('view_payroll_inputs', { period: 'QA- Nómina 1' });
+      const prompt = openPrompt(payslips, { factor: 'password' });
+      for (const subject of [inputs, payslips]) {
+        service.requireStepUp(subject, vcr, () => of('done')).subscribe();
+        http.expectOne((r) => r.url === `${api}/step-up/status`).flush({ valid: false });
+      }
+      prompt.render();
+
+      expect(prompt.instance.subjects()).toEqual([payslips, inputs]);
+      // This proof covers other reads for a few minutes, and the window does not hide it.
+      expect(shown()).toContain('auth.step_up.valid_for_a_while');
+      prompt.instance.onCancel();
+    });
+
+    it('calla el dato que no se conoce, en vez de mostrar un hueco', () => {
+      expect(authorization('pay_suppliers', { amount: 'RD$ 1.00', from_account: null, supplier: ' ' }).details).toEqual([
+        { name: 'amount', value: 'RD$ 1.00' },
+      ]);
+    });
+  });
+
   describe('requireStepUpWithPassword (QA R3-B07)', () => {
     it('uses the password the form already asked for, without a second prompt', () => {
       const create = jest.spyOn(vcr, 'createComponent');
       const emitted: string[] = [];
       service
-        .requireStepUpWithPassword(StepUpScope.CHANGE_PASSWORD, vcr, 'Actual-123!', () => of('changed'))
+        .requireStepUpWithPassword(authorization('change_password'), vcr, 'Actual-123!', () => of('changed'))
         .subscribe((v) => emitted.push(v));
       http.expectOne(`${api}/step-up/challenge`).flush({ factor: 'password' });
       const proof = http.expectOne(`${api}/step-up`);
@@ -218,7 +265,7 @@ describe('StepUpService', () => {
       const errors: unknown[] = [];
       const action = jest.fn(() => of('changed'));
       service
-        .requireStepUpWithPassword(StepUpScope.CHANGE_PASSWORD, vcr, 'mala', action)
+        .requireStepUpWithPassword(authorization('change_password'), vcr, 'mala', action)
         .subscribe({ error: (e) => errors.push(e) });
       http.expectOne(`${api}/step-up/challenge`).flush({ factor: 'password' });
       http

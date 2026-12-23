@@ -1,14 +1,14 @@
 import { FitWordDirective } from './fit-word.directive';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, Lock } from 'lucide-angular';
+import { type LucideIconData, LucideAngularModule, Lock } from 'lucide-angular';
 import { ActiveModuleService, ReachableModule } from '../../core/modules/active-module.service';
 import { moduleIcon } from '../../core/modules/module-icons';
 import { ModuleInboxService } from '../../core/inbox/module-inbox.service';
 
 /** One strip entry: what the shell already computed, plus the drawing. */
 interface RailItem extends ReachableModule {
-  readonly icon: unknown;
+  readonly icon: LucideIconData;
   /**
    * Cuántas cosas esperan en este módulo.
    *

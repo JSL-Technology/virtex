@@ -113,6 +113,7 @@ import { SidebarResizeService } from '../../core/services/sidebar-resize.service
 import { CanOpenDirective } from '../../core/modules/can-open.directive';
 import { canAccess } from '../../core/modules/route-access';
 import { resolveRoute } from '../../core/modules/module-registry';
+import { ambientRead } from '../../core/http/reads/read-failure';
 
 @Component({
   selector: 'app-main-layout',
@@ -231,8 +232,14 @@ export class MainLayout implements OnInit {
         switchMap((query) => {
           if (query.trim().length > 0) {
             return this.searchService
-              .search(query.trim())
-              .pipe(catchError(() => of([] as SearchResultGroup[])));
+              .search(query.trim(), ambientRead())
+              .pipe(
+                tap(() => this.searchFailed.set(false)),
+                catchError(() => {
+                  this.searchFailed.set(true);
+                  return of([] as SearchResultGroup[]);
+                }),
+              );
           } else {
             return of([] as SearchResultGroup[]);
           }
@@ -311,6 +318,8 @@ export class MainLayout implements OnInit {
     this.isSidebarOpen.set(false);
   }
   searchResults = signal<SearchResultGroup[]>([]);
+  /** The last search did not come back: «no results» is not known. */
+  readonly searchFailed = signal(false);
   isSearchLoading = signal(false);
   private searchQuery$ = new Subject<string>();
 

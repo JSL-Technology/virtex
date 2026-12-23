@@ -1,4 +1,4 @@
-import { Injectable, inject, ViewContainerRef } from '@angular/core';
+import { Injectable, Signal, WritableSignal, inject, signal, ViewContainerRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, of, switchMap, take, catchError, finalize, shareReplay } from 'rxjs';
 import {
@@ -6,68 +6,7 @@ import {
   StepUpFactor,
 } from '../../shared/components/password-confirm-modal/password-confirm-modal.component';
 import { environment } from '../../../environments/environment';
-
-/**
- * Actions that require a fresh proof of identity. Mirrors `StepUpScope` on the server; the
- * server rejects a token whose scope does not match the route, so a value that drifts here fails
- * loudly rather than silently authorising the wrong thing.
- */
-export enum StepUpScope {
-  ENABLE_2FA = 'enable_2fa',
-  DISABLE_2FA = 'disable_2fa',
-  REGENERATE_BACKUP_CODES = 'regenerate_backup_codes',
-  CHANGE_PASSWORD = 'change_password',
-  CHANGE_EMAIL = 'change_email',
-  DELETE_ACCOUNT = 'delete_account',
-  MANAGE_PAYMENT = 'manage_payment',
-  REVOKE_SESSION = 'revoke_session',
-  IMPERSONATE = 'impersonate',
-  MANAGE_ROLES = 'manage_roles',
-  REGISTER_PASSKEY = 'register_passkey',
-  REMOVE_PASSKEY = 'remove_passkey',
-  MANAGE_USERS = 'manage_users',
-  MANAGE_USER_STATUS = 'manage_user_status',
-  MANAGE_USER_CREDENTIALS = 'manage_user_credentials',
-  REVEAL_SESSION_ORIGIN = 'reveal_session_origin',
-  MANAGE_SSO = 'manage_sso',
-  PUBLISH_EXTENSION = 'publish_extension',
-  APPROVE_PAYROLL = 'approve_payroll',
-  VIEW_PAYROLL_DATA = 'view_payroll_data',
-  REBUILD_ANALYTICAL_VIEW = 'rebuild_analytical_view',
-  MANAGE_COMPENSATION = 'manage_compensation',
-  MOVE_FUNDS = 'move_funds',
-  MANAGE_BANK_ACCOUNTS = 'manage_bank_accounts',
-  MANAGE_FISCAL_CREDENTIALS = 'manage_fiscal_credentials',
-  RECONCILE_FISCAL_DOCUMENT = 'reconcile_fiscal_document',
-}
-
-/**
- * Mirrors `SINGLE_USE_SCOPES` on the server: a proof for these is spent by the action it
- * authorises, so two actions need two proofs and their prompts cannot be shared.
- */
-export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
-  StepUpScope.DISABLE_2FA,
-  StepUpScope.REGENERATE_BACKUP_CODES,
-  StepUpScope.CHANGE_PASSWORD,
-  StepUpScope.CHANGE_EMAIL,
-  StepUpScope.DELETE_ACCOUNT,
-  StepUpScope.MANAGE_PAYMENT,
-  StepUpScope.IMPERSONATE,
-  StepUpScope.REVOKE_SESSION,
-  StepUpScope.REGISTER_PASSKEY,
-  StepUpScope.REMOVE_PASSKEY,
-  StepUpScope.ENABLE_2FA,
-  StepUpScope.MANAGE_ROLES,
-  StepUpScope.REVEAL_SESSION_ORIGIN,
-  StepUpScope.MANAGE_SSO,
-  StepUpScope.PUBLISH_EXTENSION,
-  StepUpScope.APPROVE_PAYROLL,
-  StepUpScope.REBUILD_ANALYTICAL_VIEW,
-  StepUpScope.MOVE_FUNDS,
-  StepUpScope.MANAGE_BANK_ACCOUNTS,
-  StepUpScope.MANAGE_FISCAL_CREDENTIALS,
-  StepUpScope.RECONCILE_FISCAL_DOCUMENT,
-]);
+import { SINGLE_USE_SCOPES, STEP_UP_ACTIONS, StepUpScope, StepUpSubject } from './step-up-actions';
 
 /**
  * The message for a failed verification.
@@ -116,6 +55,10 @@ interface StepUpChallenge {
   idpName?: string;
 }
 
+/** The same operation on the same data. */
+const same = (a: StepUpSubject, b: StepUpSubject) =>
+  a.action === b.action && JSON.stringify(a.details) === JSON.stringify(b.details);
+
 @Injectable({
   providedIn: 'root',
 })
@@ -163,8 +106,14 @@ export class StepUpService {
    * account with 2FA enabled the server requires a TOTP code instead, and on a federated account
    * it requires the identity provider — neither of which a password prompt can satisfy.
    */
-  requireStepUp<T>(
+  requireStepUp<T>(subject: StepUpSubject, viewContainerRef: ViewContainerRef, action: () => Observable<T>): Observable<T> {
+    return this.answerChallenge(STEP_UP_ACTIONS[subject.action].scope, subject, viewContainerRef, action);
+  }
+
+  /** The same, when it is the server that names the scope (`stepUpInterceptor`). */
+  answerChallenge<T>(
     scope: StepUpScope,
+    subject: StepUpSubject | null,
     viewContainerRef: ViewContainerRef,
     action: () => Observable<T>,
   ): Observable<T> {
@@ -185,7 +134,7 @@ export class StepUpService {
           run();
           return;
         }
-        this.proofFor(scope, viewContainerRef).subscribe((proven) => {
+        this.proofFor(scope, subject, viewContainerRef).subscribe((proven) => {
           if (proven) run();
           else resultSubject.complete();
         });
@@ -204,7 +153,7 @@ export class StepUpService {
    * second factor or its identity provider still gets the prompt: that is not a repetition.
    */
   requireStepUpWithPassword<T>(
-    scope: StepUpScope,
+    subject: StepUpSubject,
     viewContainerRef: ViewContainerRef,
     password: string,
     action: () => Observable<T>,
@@ -212,7 +161,8 @@ export class StepUpService {
     return this.challenge().pipe(
       take(1),
       switchMap((challenge) => {
-        if (challenge.factor !== 'password') return this.requireStepUp(scope, viewContainerRef, action);
+        if (challenge.factor !== 'password') return this.requireStepUp(subject, viewContainerRef, action);
+        const { scope } = STEP_UP_ACTIONS[subject.action];
         return this.http
           .post<{ success: boolean }>(`${this.apiUrl}/step-up`, { scope, password }, { withCredentials: true })
           .pipe(switchMap(() => action()));
@@ -229,29 +179,39 @@ export class StepUpService {
    * reusable scope now share the in-flight prompt and all proceed once it succeeds. A single-use
    * scope cannot be shared (each action spends its own proof), so its prompts are queued one
    * after another instead of stacked.
+   *
+   * A shared prompt names every operation it is being asked for: the password covers them all.
    */
-  private readonly inflight = new Map<StepUpScope, Observable<boolean>>();
+  private readonly inflight = new Map<StepUpScope, { proof$: Observable<boolean>; subjects: WritableSignal<readonly StepUpSubject[]> }>();
 
-  private proofFor(scope: StepUpScope, host: ViewContainerRef): Observable<boolean> {
+  private proofFor(scope: StepUpScope, subject: StepUpSubject | null, host: ViewContainerRef): Observable<boolean> {
     const existing = this.inflight.get(scope);
-    if (existing && !SINGLE_USE_SCOPES.has(scope)) return existing;
+    if (existing && !SINGLE_USE_SCOPES.has(scope)) {
+      if (subject) existing.subjects.update((all) => (all.some((one) => same(one, subject)) ? all : [...all, subject]));
+      return existing.proof$;
+    }
 
-    const prompt$ = (existing ?? of(true)).pipe(
+    const subjects = signal<readonly StepUpSubject[]>(subject ? [subject] : []);
+    const prompt$ = (existing?.proof$ ?? of(true)).pipe(
       take(1),
       // Queued behind a previous single-use prompt: whatever it resolved to, this action needs its
       // own proof.
-      switchMap(() => this.prompt(scope, host)),
+      switchMap(() => this.prompt(scope, subjects, host)),
       finalize(() => {
-        if (this.inflight.get(scope) === shared$) this.inflight.delete(scope);
+        if (this.inflight.get(scope)?.proof$ === shared$) this.inflight.delete(scope);
       }),
     );
     const shared$ = prompt$.pipe(shareReplay({ bufferSize: 1, refCount: false }));
-    this.inflight.set(scope, shared$);
+    this.inflight.set(scope, { proof$: shared$, subjects });
     return shared$;
   }
 
   /** Show the prompt and obtain the proof. Emits `true` once proven, `false` if cancelled. */
-  private prompt(scope: StepUpScope, viewContainerRef: ViewContainerRef): Observable<boolean> {
+  private prompt(
+    scope: StepUpScope,
+    subjects: Signal<readonly StepUpSubject[]>,
+    viewContainerRef: ViewContainerRef,
+  ): Observable<boolean> {
     return new Observable<boolean>((subscriber) => {
       this.challenge()
         .pipe(take(1))
@@ -259,6 +219,8 @@ export class StepUpService {
           const componentRef = viewContainerRef.createComponent(PasswordConfirmModalComponent);
           const instance = componentRef.instance;
           instance.factor = challenge.factor;
+          instance.subjects = subjects;
+          instance.singleUse = SINGLE_USE_SCOPES.has(scope);
           instance.idpName = challenge.idpName ?? null;
           const finish = (proven: boolean) => {
             componentRef.destroy();

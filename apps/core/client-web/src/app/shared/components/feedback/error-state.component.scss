@@ -14,7 +14,14 @@
 
   .empty-description {
     margin: 0;
+    max-width: 34rem;
   }
+}
+
+//  Lack of access is not a fault: it is said without the colour of an error.
+:host(.vx-error-state--denied) {
+  .empty-icon { color: var(--content-tertiary); }
+  .empty-title { color: var(--content-primary); }
 }
 
 .vx-error-state__retry {

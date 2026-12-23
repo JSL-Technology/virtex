@@ -122,6 +122,7 @@
       "users",
       "validation",
       "widgets",
+      "window_reads",
       "wms",
       "workflow_engine",
       "workflows"

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { FFlowModule } from '@foblex/flow';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { ChevronDown, LucideAngularModule, Rows3, Search, X } from 'lucide-angular';
+import { type LucideIconData, ChevronDown, LucideAngularModule, Rows3, Search, X } from 'lucide-angular';
 import { NODE_ICONS, nodeTypeKey } from '../data/workflow-labels';
 import { WorkflowGraphNode, WorkflowNodeType } from '../data/workflow.service';
 import { DesignerCatalogs } from './designer-catalogs';
@@ -19,7 +19,7 @@ export interface PaletteItem {
   preset?: Partial<WorkflowGraphNode>;
   label: string;
   description: string;
-  icon: unknown;
+  icon: LucideIconData;
 }
 
 const CATEGORY_ORDER: PaletteCategory[] = ['people', 'logic', 'automation', 'flow', 'structure'];

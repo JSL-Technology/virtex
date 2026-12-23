@@ -20,6 +20,7 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
 import { Observable } from 'rxjs';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /**
  * Recording a collection from a customer.
@@ -45,7 +46,7 @@ import { Observable } from 'rxjs';
 @Component({
   selector: 'app-customer-receipt-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [NonePipe, VxNumberInputDirective, 
     VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,

@@ -21,40 +21,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../core/services/dialog.service';
-import {
-  LucideAngularModule,
-  UserPlus,
-  Save,
-  X,
-  Send,
-  User,
-  History,
-  Trash2,
-  Key,
-  Search,
-  Filter,
-  MoreHorizontal,
-  FilePenLine,
-  Ban,
-  UserCog,
-  Mail,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  RefreshCw,
-  Power,
-  PowerOff,
-  Building,
-  Lock,
-  Archive,
-  UserCheck,
-  Zap,
-  FileInput,
-  FileOutput,
-  UserCircle2,
-  LogOut,
-  MapPin,
-} from 'lucide-angular';
+import { LucideAngularModule, UserPlus, User, Trash2, Key, Search, MoreHorizontal, FilePenLine, Ban, UserCog, Mail, Plus, RefreshCw, PowerOff, MapPin } from 'lucide-angular';
 import { NotificationService } from '../../../core/services/notification';
 import { UserBranchAccessDialogComponent } from './branch-access/branch-access.dialog';
 import {
@@ -70,7 +37,7 @@ import { UserStatus } from '../../../shared/enums/user-status.enum';
 import { WebSocketService } from '../../../core/services/websocket.service';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { debounceTime, distinctUntilChanged, Subject, Subscription } from 'rxjs';
-import { StepUpService, StepUpScope } from '../../../core/services/step-up.service';
+import { StepUpService } from '../../../core/services/step-up.service';
 import { composeKey } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxSpinnerComponent } from '../../../shared/components/feedback';
@@ -78,18 +45,23 @@ import { VxPagerComponent } from '../../../shared/components/pager';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VX_SELECT } from '../../../shared/components/select';
 import { TableSort, VX_SORT, sortable } from '../../../shared/components/sort';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
+import { VxDialogComponent } from '../../../shared/components/dialog';
+import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
+import { StepUpShown, authorization } from '../../../core/services/step-up-actions';
 
 @Component({
   selector: 'app-user-management-page',
   standalone: true,
-  imports: [SettingsActionsDirective, ...VX_SORT, ...FORMAT_PIPES, RoleNamePipe, 
+  imports: [NonePipe, SettingsActionsDirective, ...VX_SORT, ...FORMAT_PIPES, RoleNamePipe,
     CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
     TranslateModule,
     HasPermissionDirective,
     ...VX_FORM_A11Y, ...VX_SELECT, VxSpinnerComponent, VxPagerComponent, VxBadgeComponent,
-    UserBranchAccessDialogComponent],
+    UserBranchAccessDialogComponent, VxDialogComponent, ...VX_CONTEXT_MENU],
   templateUrl: './user-management.page.html',
   styleUrls: ['./user-management.page.scss'],
 })
@@ -113,39 +85,12 @@ export class UserManagementPage implements OnInit, OnDestroy {
 
   // Iconos
   protected readonly UserPlusIcon = UserPlus;
-  protected readonly SaveIcon = Save;
-  protected readonly CloseIcon = X;
-  protected readonly ActivateIcon = Power;
-  protected readonly DeactivateIcon = PowerOff;
-  protected readonly ResetPasswordIcon = Send;
-  protected readonly HistoryIcon = History;
-  protected readonly BuildingIcon = Building;
-  protected readonly LockIcon = Lock;
-  protected readonly ArchiveIcon = Archive;
-  protected readonly TrashIcon = Trash2;
-  protected readonly KeyIcon = Key;
-  protected readonly BranchIcon = MapPin;
   /** The person whose branches are being edited, while that dialog is open. */
   readonly branchAccessUser = signal<{ id: string; name: string } | null>(null);
-  protected readonly UserIcon = User;
-  protected readonly UserCheckIcon = UserCheck;
-  protected readonly ZapIcon = Zap;
-  protected readonly FileInputIcon = FileInput;
   protected readonly RefreshCwIcon = RefreshCw;
-  protected readonly FileOutputIcon = FileOutput;
-  protected readonly UserCircleIcon = UserCircle2;
-  protected readonly LogOutIcon = LogOut;
   protected readonly SearchIcon = Search;
-  protected readonly FilterIcon = Filter;
   protected readonly MoreHorizontalIcon = MoreHorizontal;
-  protected readonly EditIcon = FilePenLine;
-  protected readonly BanIcon = Ban;
-  protected readonly UserCogIcon = UserCog;
-  protected readonly MailIcon = Mail;
-  protected readonly ChevronLeftIcon = ChevronLeft;
-  protected readonly ChevronRightIcon = ChevronRight;
   protected readonly PlusIcon = Plus;
-  protected readonly PowerOff = PowerOff;
 
   // Formulario
   userForm!: FormGroup;
@@ -159,12 +104,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
   loading = signal(true);
   isEditMode = signal(false);
   userModalOpen = signal(false);
-  deleteModalOpen = signal(false);
   selectedUser: ApiUser | null = null;
-  contextMenuUser: ApiUser | null = null;
-  showContextMenu = false;
-  contextMenuPosition = { x: 0, y: 0 };
-  activeTab: 'general' | 'permissions' | 'advanced' = 'general';
 
   // Paginación y Filtros
   currentPage = signal(1);
@@ -313,21 +253,14 @@ export class UserManagementPage implements OnInit, OnDestroy {
   loadRoles(): void {
     this.rolesService
       .getRoles()
-      .subscribe({ next: (roles) => this.roles.set(roles) });
+      .pipe(leaveToWindow())
+      .subscribe((roles) => this.roles.set(roles));
   }
 
   openInviteModal(): void {
     this.isEditMode.set(false);
     this.userForm.reset({ roleId: null });
     this.userModalOpen.set(true);
-    this.focusUserModal();
-  }
-
-  /** Focus moves into the dialog, so the keyboard — and Escape — act on it, not on what is behind. */
-  private focusUserModal(): void {
-    setTimeout(() =>
-      document.querySelector<HTMLElement>('[aria-labelledby="user-modal-title"] input, [aria-labelledby="user-modal-title"]')?.focus(),
-    );
   }
 
   openEditModal(user: ApiUser): void {
@@ -341,21 +274,10 @@ export class UserManagementPage implements OnInit, OnDestroy {
       roleId: user.roles?.[0]?.id || null,
     });
     this.userModalOpen.set(true);
-    this.focusUserModal();
   }
 
   closeUserModal(): void {
     this.userModalOpen.set(false);
-    this.selectedUser = null;
-  }
-
-  openDeleteModal(user: ApiUser): void {
-    this.selectedUser = user;
-    this.deleteModalOpen.set(true);
-  }
-
-  closeDeleteModal(): void {
-    this.deleteModalOpen.set(false);
     this.selectedUser = null;
   }
 
@@ -387,7 +309,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
         roleId: formValue.roleId,
       };
       this.stepUp
-        .requireStepUp(StepUpScope.MANAGE_USERS, this.viewContainerRef, () =>
+        .requireStepUp(authorization('edit_user', this.draftSubject()), this.viewContainerRef, () =>
           this.usersService.updateUser(formValue.id, payload),
         )
         .subscribe({
@@ -410,7 +332,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
         roleId: formValue.roleId,
       };
       this.stepUp
-        .requireStepUp(StepUpScope.MANAGE_USERS, this.viewContainerRef, () =>
+        .requireStepUp(authorization('invite_user', this.draftSubject()), this.viewContainerRef, () =>
           this.usersService.inviteUser(payload),
         )
         .subscribe({
@@ -429,64 +351,81 @@ export class UserManagementPage implements OnInit, OnDestroy {
     }
   }
 
-  confirmDelete(): void {
-    if (!this.selectedUser) return;
-    this.loading.set(true);
-    const userId = this.selectedUser.id;
+  /**
+   * What can be done to a person: on the row's button, its right click and the keyboard, in the
+   * product's one menu. This page drew its own, which opened past the edge of the window and which
+   * no key could reach (auditoría V-24). An item the reader may not use is not offered.
+   */
+  protected readonly rowMenus: ListMenuConfig<ApiUser> = {
+    resource: 'users',
+    row: ({ entity: user }) =>
+      !user
+        ? []
+        : [
+            {
+              id: 'account',
+              items: [
+                { id: 'edit', label: 'settings.user_management.edit_user', icon: FilePenLine, permission: 'users:edit', run: () => this.openEditModal(user) },
+                {
+                  id: 'resend-invitation',
+                  label: 'settings.user_management.resend_invitation',
+                  icon: Mail,
+                  permission: 'users:create',
+                  visible: () => user.status === UserStatus.PENDING,
+                  run: () => this.resendInvitation(user),
+                },
+                {
+                  id: 'branches',
+                  label: 'branches.access.menu',
+                  icon: MapPin,
+                  permission: 'branches:manage',
+                  run: () => this.branchAccessUser.set({ id: user.id, name: nameOf(user) }),
+                },
+                { id: 'reset-password', label: 'settings.user_management.reset_password', icon: Key, permission: 'users:password_reset', run: () => this.resetPassword(user) },
+              ],
+            },
+            {
+              id: 'access',
+              items: [
+                { id: 'impersonate', label: 'settings.user_management.impersonate_user', icon: UserCog, permission: 'users:impersonate', run: () => this.impersonateUser(user) },
+                { id: 'force-logout', label: 'settings.user_management.force_sign_out', icon: PowerOff, permission: 'users:force_logout', run: () => this.forceLogout(user) },
+                { id: 'block-and-logout', label: 'settings.user_management.block_sign_out', icon: Ban, permission: 'users:manage_status', run: () => this.blockAndLogout(user) },
+              ],
+            },
+            {
+              id: 'danger',
+              items: [{ id: 'delete', label: 'settings.user_management.delete_user', icon: Trash2, danger: true, permission: 'users:delete', run: () => this.deleteUser(user) }],
+            },
+          ],
+  };
+
+  /** Who is being invited or edited, and with which role: a role is what they will be able to do. */
+  private draftSubject(): StepUpShown<'invite_user' | 'edit_user'> {
+    const { firstName, lastName, email, roleId } = this.userForm.value;
+    const role = this.roles().find((candidate) => candidate.id === roleId);
+    return {
+      person: [`${firstName ?? ''} ${lastName ?? ''}`.trim(), email].filter(Boolean).join(' · '),
+      role: role ? this.roleName(role) : null,
+    };
+  }
+
+  async deleteUser(user: ApiUser): Promise<void> {
+    if (!(await this.ask('DELETE_USER', user, 'danger', 'settings.user_management.delete_user'))) return;
     this.stepUp
-      .requireStepUp(StepUpScope.DELETE_ACCOUNT, this.viewContainerRef, () =>
-        this.usersService.deleteUser(userId),
-      )
+      .requireStepUp(authorization('delete_user', { person: nameOf(user) }), this.viewContainerRef, () => this.usersService.deleteUser(user.id))
       .subscribe({
         next: () => {
           this.notificationService.showSuccess('settings.user_management.user_deleted_successfully');
-          this.closeDeleteModal();
           this.loadUsers();
         },
-        error: (err) => {
-          this.notificationService.showHttpError(err, 'errors.delete_user');
-          this.loading.set(false);
-          this.closeDeleteModal();
-        },
-        complete: () => this.loading.set(false),
+        error: (err) => this.notificationService.showHttpError(err, 'errors.delete_user'),
       });
-  }
-
-  handleAction(action: string, user: ApiUser): void {
-    this.closeContextMenu();
-    this.selectedUser = user;
-    switch (action) {
-      case 'edit':
-        this.openEditModal(user);
-        break;
-      case 'resetPassword':
-        this.resetPassword(user);
-        break;
-      case 'delete':
-        this.openDeleteModal(user);
-        break;
-      case 'force-logout':
-        this.forceLogout(user);
-        break;
-      case 'block-and-logout':
-        this.blockAndLogout(user);
-        break;
-      case 'impersonate':
-        this.impersonateUser(user);
-        break;
-      case 'branches':
-        this.branchAccessUser.set({ id: user.id, name: `${user.firstName} ${user.lastName}`.trim() || user.email });
-        break;
-      case 'resend-invitation':
-        this.resendInvitation(user);
-        break;
-    }
   }
 
   /** A pending member gets a new link; the previous one stops working (QA B-02). */
   resendInvitation(user: ApiUser): void {
     this.stepUp
-      .requireStepUp(StepUpScope.MANAGE_USERS, this.viewContainerRef, () => this.usersService.resendInvitation(user.id))
+      .requireStepUp(authorization('resend_invitation', { person: nameOf(user) }), this.viewContainerRef, () => this.usersService.resendInvitation(user.id))
       .subscribe({
         next: ({ email }) => this.notificationService.showSuccess('settings.user_management.invitation_resent', { email }),
         error: (err) => this.notificationService.showHttpError(err, 'errors.send_mail'),
@@ -500,19 +439,20 @@ export class UserManagementPage implements OnInit, OnDestroy {
    * English-speaking administrator was asked, in Spanish, whether to block a user. The dialog is
    * the product's own, and the sentence names the person it concerns.
    */
-  private ask(section: string, user: ApiUser, variant: 'primary' | 'warning' | 'danger'): Promise<boolean> {
+  private ask(section: string, user: ApiUser, variant: 'primary' | 'warning' | 'danger', confirmText?: string): Promise<boolean> {
     return this.dialog.confirm({
       title: composeKey('dialog', section, 'title'),
       message: composeKey('dialog', section, 'message'),
-      messageParams: { name: `${user.firstName} ${user.lastName ?? ''}`.trim() },
+      messageParams: { name: nameOf(user) },
       variant,
+      confirmText,
     });
   }
 
   async resetPassword(user: ApiUser): Promise<void> {
     if (await this.ask('RESET_PASSWORD', user, 'primary')) {
       this.stepUp
-        .requireStepUp(StepUpScope.MANAGE_USER_CREDENTIALS, this.viewContainerRef, () =>
+        .requireStepUp(authorization('reset_user_password', { person: nameOf(user) }), this.viewContainerRef, () =>
           this.usersService.sendPasswordReset(user.id),
         )
         .subscribe({
@@ -526,7 +466,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
   async forceLogout(user: ApiUser): Promise<void> {
     if (await this.ask('REVOKE_SESSION', user, 'warning')) {
       this.stepUp
-        .requireStepUp(StepUpScope.MANAGE_USER_CREDENTIALS, this.viewContainerRef, () =>
+        .requireStepUp(authorization('force_logout', { person: nameOf(user) }), this.viewContainerRef, () =>
           this.usersService.forceLogout(user.id),
         )
         .subscribe({
@@ -540,7 +480,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
   async blockAndLogout(user: ApiUser): Promise<void> {
     if (await this.ask('BLOCK_USER', user, 'danger')) {
       this.stepUp
-        .requireStepUp(StepUpScope.MANAGE_USER_STATUS, this.viewContainerRef, () =>
+        .requireStepUp(authorization('block_user', { person: nameOf(user) }), this.viewContainerRef, () =>
           this.usersService.blockAndLogout(user.id),
         )
         .subscribe({
@@ -557,7 +497,7 @@ export class UserManagementPage implements OnInit, OnDestroy {
   async impersonateUser(user: ApiUser): Promise<void> {
     if (await this.ask('IMPERSONATE_USER', user, 'warning')) {
       this.stepUp
-        .requireStepUp(StepUpScope.IMPERSONATE, this.viewContainerRef, () =>
+        .requireStepUp(authorization('impersonate', { person: nameOf(user) }), this.viewContainerRef, () =>
           this.authService.impersonate(user.id),
         )
         .subscribe({
@@ -604,16 +544,6 @@ export class UserManagementPage implements OnInit, OnDestroy {
   statusTone(status: UserStatus): VxTone {
     return this.statusToneMap[status] ?? 'neutral';
   }
-
-  openUserActions(event: MouseEvent, user: ApiUser): void {
-    event.stopPropagation();
-    this.contextMenuUser = user;
-    this.showContextMenu = true;
-    this.contextMenuPosition = { x: event.clientX, y: event.clientY };
-  }
-
-  closeContextMenu(): void {
-    this.showContextMenu = false;
-    this.contextMenuUser = null;
-  }
 }
+
+const nameOf = (user: ApiUser): string => `${user.firstName} ${user.lastName ?? ''}`.trim() || user.email;

@@ -42,7 +42,7 @@
   box-shadow: var(--shadow-lg);
   border-radius: var(--radius-lg);
   padding: 0.375rem;
-  z-index: 200;
+  z-index: var(--z-dropdown);
   animation: dd-pop 0.15s ease;
   display: flex;
   flex-direction: column;

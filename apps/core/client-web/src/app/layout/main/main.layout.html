@@ -152,10 +152,10 @@
             <div class="no-results-container">
               <lucide-icon [img]="FileSearchIcon" size="48"></lucide-icon>
               <span class="no-results-title"
-                >{{ 'main.no_results_found' | translate }}</span
+                >{{ (searchFailed() ? 'main.search_failed' : 'main.no_results_found') | translate }}</span
               >
               <span class="no-results-description"
-                >{{ 'main.try_another_keyword_check_spelling' |
+                >{{ (searchFailed() ? 'main.search_failed_help' : 'main.try_another_keyword_check_spelling') |
                 translate }}</span
               >
             </div>
@@ -329,7 +329,7 @@
               } @empty {
               <div class="no-notifications">
                 <lucide-icon [img]="BellIcon" size="32"></lucide-icon>
-                <p>{{ 'notifications.no_notifications' | translate }}</p>
+                <p>{{ (notificationCenter.loadFailed() ? 'notifications.load_failed' : 'notifications.no_notifications') | translate }}</p>
               </div>
               }
             </div>

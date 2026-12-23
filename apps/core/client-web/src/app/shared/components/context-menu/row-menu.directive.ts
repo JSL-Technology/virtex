@@ -45,9 +45,10 @@ export class RowMenuDirective<E = unknown> {
     this.open(event);
   }
 
-  onKeyboard(event: KeyboardEvent): void {
+  /** Angular types a key event with a modifier (`keydown.shift.F10`) as a plain `Event`. */
+  onKeyboard(event: Event): void {
     event.stopPropagation();
-    this.open(event);
+    this.open(event as KeyboardEvent);
   }
 
   open(event: MouseEvent | KeyboardEvent): void {

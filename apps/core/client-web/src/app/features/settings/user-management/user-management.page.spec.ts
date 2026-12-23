@@ -15,7 +15,9 @@ import { LucideAngularModule, UserPlus, Save, X, Send, User, History, Trash2, Ke
 import { User as ApiUser } from '../../../shared/interfaces/user.interface';
 import { UserStatus } from '../../../shared/enums/user-status.enum';
 import { authServiceMock } from '../../../../testing/service-mocks';
-import { StepUpService, StepUpScope } from '../../../core/services/step-up.service';
+import { ContextMenuService } from '../../../shared/components/context-menu';
+import { StepUpActionId } from '../../../core/services/step-up-actions';
+import { StepUpService } from '../../../core/services/step-up.service';
 import { DialogService } from '../../../core/services/dialog.service';
 
 const mockUsers: any[] = [
@@ -201,19 +203,49 @@ describe('UserManagementPage', () => {
     expect(mockUsersService.getUsers).toHaveBeenCalledTimes(2);
   }));
 
-  it('should delete a user', fakeAsync(() => {
-    const userToDelete = mockUsers[0];
-    component.openDeleteModal(userToDelete);
-    expect(component.deleteModalOpen()).toBe(true);
-    expect(component.selectedUser).toBe(userToDelete);
+  it('elimina a una persona después de preguntar, y no si se dice que no', async () => {
+    mockDialogService.confirm.mockResolvedValueOnce(false);
+    await component.deleteUser(mockUsers[0]);
+    expect(mockUsersService.deleteUser).not.toHaveBeenCalled();
 
-    component.confirmDelete();
-    tick();
-
-    expect(mockUsersService.deleteUser).toHaveBeenCalledWith(userToDelete.id);
+    await component.deleteUser(mockUsers[0]);
+    expect(mockDialogService.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ variant: 'danger', messageParams: { name: 'John Doe' } }),
+    );
+    expect(mockUsersService.deleteUser).toHaveBeenCalledWith(mockUsers[0].id);
     expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('settings.user_management.user_deleted_successfully');
     expect(mockUsersService.getUsers).toHaveBeenCalledTimes(2);
-  }));
+  });
+
+  describe('las acciones de una persona, en el menú común (V-24)', () => {
+    const itemsFor = (user: (typeof mockUsers)[number]) => {
+      const open = jest.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      const row = mockUsers.indexOf(user);
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')[row].click();
+      const [, sections, context] = open.mock.calls[0];
+      return sections.flatMap((section) => section.items).filter((item) => !item.visible || item.visible(context));
+    };
+
+    it('las abre desde el botón de la fila, que tiene nombre', () => {
+      expect(itemsFor(mockUsers[0]).map((item) => item.id)).toEqual(
+        expect.arrayContaining(['edit', 'branches', 'reset-password', 'impersonate', 'force-logout', 'block-and-logout', 'delete']),
+      );
+      const button = (fixture.nativeElement as HTMLElement).querySelector('button[aria-haspopup="menu"]');
+      expect(button?.getAttribute('aria-label')).toBeTruthy();
+    });
+
+    it('cada una declara el permiso que el servidor pide', () => {
+      const permissions = Object.fromEntries(itemsFor(mockUsers[0]).map((item) => [item.id, item.permission]));
+      expect(permissions).toMatchObject({
+        edit: 'users:edit',
+        'reset-password': 'users:password_reset',
+        'force-logout': 'users:force_logout',
+        'block-and-logout': 'users:manage_status',
+        impersonate: 'users:impersonate',
+        delete: 'users:delete',
+      });
+    });
+  });
 
   /**
    * The guarantee this screen lost and regained.
@@ -221,30 +253,29 @@ describe('UserManagementPage', () => {
    * Every mutation here is protected server-side by StepUpGuard, which requires a fresh proof of
    * the operator's identity delivered as a cookie. The previous guard expected that proof in a
    * request header no client ever sent, so each of these actions returned 403 — the screen
-   * rendered, the buttons worked, and nothing happened. Asserting the scope, not just that some
+   * rendered, the buttons worked, and nothing happened. Asserting the action, not just that some
    * step-up occurred, means a mutation cannot quietly be re-scoped to something weaker.
    */
   describe('re-authentication', () => {
     it.each([
-      ['invite', StepUpScope.MANAGE_USERS, () => {
+      ['invite', 'invite_user', () => {
         component.openInviteModal();
         component.userForm.patchValue({ firstName: 'A', lastName: 'B', email: 'a@b.com', roleId: '1' });
         component.save();
       }],
-      ['delete', StepUpScope.DELETE_ACCOUNT, () => {
-        component.openDeleteModal(mockUsers[0]);
-        component.confirmDelete();
+      ['delete', 'delete_user', () => {
+        component.deleteUser(mockUsers[0]);
       }],
-      ['block', StepUpScope.MANAGE_USER_STATUS, () => {
+      ['block', 'block_user', () => {
         component.blockAndLogout(mockUsers[0]);
       }],
-      ['force logout', StepUpScope.MANAGE_USER_CREDENTIALS, () => {
+      ['force logout', 'force_logout', () => {
         component.forceLogout(mockUsers[0]);
       }],
-      ['password reset', StepUpScope.MANAGE_USER_CREDENTIALS, () => {
+      ['password reset', 'reset_user_password', () => {
         component.resetPassword(mockUsers[0]);
       }],
-      ['impersonate', StepUpScope.IMPERSONATE, () => {
+      ['impersonate', 'impersonate', () => {
         component.impersonateUser(mockUsers[0]);
       }],
     /*
@@ -257,14 +288,15 @@ describe('UserManagementPage', () => {
      * `es2016`, where TypeScript downlevels `await` into the patched promise and `tick()` does
      * flush it: the test passed against a build of the component that production never runs.
      */
-    ])('requires step-up before %s', async (_label: string, scope: StepUpScope, act: () => void) => {
+    ])('requires step-up before %s', async (_label: string, action: StepUpActionId, act: () => void) => {
       act();
       // One turn of the microtask queue per `await` the page performs before the step-up call.
       await Promise.resolve();
       await Promise.resolve();
 
       expect(mockStepUpService.requireStepUp).toHaveBeenCalledWith(
-        scope,
+        // Named, and about somebody: the prompt says to whom (V-37).
+        expect.objectContaining({ action, details: expect.arrayContaining([expect.objectContaining({ name: 'person' })]) }),
         expect.anything(),
         expect.any(Function),
       );

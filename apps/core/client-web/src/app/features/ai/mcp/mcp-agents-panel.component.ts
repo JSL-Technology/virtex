@@ -4,12 +4,13 @@ import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/services/auth';
 import { NotificationService } from '../../../core/services/notification';
 import { McpGrant, McpService } from './mcp.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /** The external AI agents this person connected (MCP), and the address to connect one. */
 @Component({
   selector: 'app-mcp-agents-panel',
   standalone: true,
-  imports: [TranslatePipe, ...FORMAT_PIPES],
+  imports: [NonePipe, TranslatePipe, ...FORMAT_PIPES],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (allowed) {
@@ -29,7 +30,7 @@ import { McpGrant, McpService } from './mcp.service';
             }
           </ul>
         } @else {
-          <p>{{ 'ai.mcp.no_agents' | translate }}</p>
+          <p>{{ 'ai.mcp.no_agents' | vxNone }}</p>
         }
       </section>
     }

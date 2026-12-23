@@ -30,6 +30,7 @@ import { refreshWhenStale } from '../../../core/data/data-version.service';
 import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-badge.component';
 import { CapitalizationSource, FixedAssetsService } from '../../accounting/data/fixed-assets.service';
 import { VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /**
  * A supplier bill, in full.
@@ -48,7 +49,7 @@ import { VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 @Component({
   selector: 'app-vendor-bill-detail-page',
   standalone: true,
-  imports: [AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
+  imports: [NonePipe, AiProvenanceBadgeComponent, RouterLink, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
   templateUrl: './detail.page.html',
   styleUrls: ['./detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

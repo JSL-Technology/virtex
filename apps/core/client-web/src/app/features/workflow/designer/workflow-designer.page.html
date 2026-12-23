@@ -196,7 +196,8 @@
               <input id="wd-search-input" #searchInput type="search" autocomplete="off" [value]="searchQuery()"
                 [placeholder]="'workflow_engine.designer.search_steps' | translate"
                 (input)="setSearch($any($event.target).value)"
-                (keydown.enter)="$event.preventDefault(); nextMatch($event.shiftKey)"
+                (keydown.enter)="$event.preventDefault(); nextMatch()"
+                (keydown.shift.enter)="$event.preventDefault(); nextMatch(true)"
                 (keydown.escape)="$event.stopPropagation(); closeSearch()" />
               <span class="wd-search__count" aria-live="polite">
                 @if (matches(); as m) { {{ 'workflow_engine.designer.matches' | vxPluralKey: m.size | translate: { count: m.size } }} }
@@ -370,7 +371,7 @@
     <vx-dialog titleKey="workflow_engine.versions.title" size="md" (dismissed)="versionsOpen.set(false)">
       @if (versions(); as list) {
         @if (!list.length) {
-          <p>{{ 'workflow_engine.versions.empty' | translate }}</p>
+          <p>{{ 'workflow_engine.versions.empty' | vxNone }}</p>
         } @else {
           <ul class="wd-versions">
             @for (version of list; track version.id) {

@@ -97,7 +97,7 @@
                   <div class="authority-history" role="region" [attr.aria-label]="'settings.fiscal.authority.history' | translate">
                     @if (history(); as h) {
                       @if (!h.attempts.length && !h.transitions.length) {
-                        <p class="field-hint">{{ 'settings.fiscal.authority.history_empty' | translate }}</p>
+                        <p class="field-hint">{{ 'settings.fiscal.authority.history_empty' | vxNone }}</p>
                       }
                       @if (h.attempts.length) {
                         <h4 class="authority-history__title">{{ 'settings.fiscal.authority.history_attempts' | translate }}</h4>

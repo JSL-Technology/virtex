@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
 
 export type EmploymentStatus = 'ACTIVE' | 'SUSPENDED' | 'TERMINATED';
 export type ContractType = 'INDEFINITE' | 'FIXED_TERM' | 'OCCASIONAL';
@@ -130,6 +131,10 @@ export type SaveEmployee = Partial<
  * People: the employee register and the company's departments.
  * Canonical location is `features/hcm/data/`. `core/api/hcm.service.ts` re-exports from here.
  */
+export function fullName({ firstName, lastName }: { firstName?: string; lastName?: string }): string {
+  return `${firstName ?? ''} ${lastName ?? ''}`.trim();
+}
+
 @Injectable({ providedIn: 'root' })
 export class HcmService {
   private readonly http = inject(HttpClient);
@@ -178,16 +183,16 @@ export class HcmService {
    * A separate call on purpose: reading them is a privileged act that the server audits, and
    * folding them into the ordinary read would audit every list refresh as a disclosure.
    */
-  getSensitive(id: string): Observable<Employee> {
-    return this.http.get<Employee>(`${this.apiUrl}/employees/${id}/sensitive`);
+  getSensitive({ id, ...person }: Pick<Employee, 'id' | 'firstName' | 'lastName'>): Observable<Employee> {
+    return this.http.get<Employee>(`${this.apiUrl}/employees/${id}/sensitive`, authorizing('view_employee_sensitive', { employee: fullName(person) }));
   }
 
   createEmployee(body: SaveEmployee): Observable<Employee> {
-    return this.http.post<Employee>(`${this.apiUrl}/employees`, body);
+    return this.http.post<Employee>(`${this.apiUrl}/employees`, body, authorizing('create_employee', { employee: fullName(body) }));
   }
 
-  updateEmployee(id: string, body: Partial<SaveEmployee>): Observable<Employee> {
-    return this.http.patch<Employee>(`${this.apiUrl}/employees/${id}`, body);
+  updateEmployee(id: string, body: Partial<SaveEmployee>, employee: string): Observable<Employee> {
+    return this.http.patch<Employee>(`${this.apiUrl}/employees/${id}`, body, authorizing('change_payout_account', { employee }));
   }
 
   /** A soft delete: a person with payroll history is deactivated, never physically removed. */
@@ -198,19 +203,22 @@ export class HcmService {
   // ── Compensation ───────────────────────────────────────────────────────────
 
   /** The whole history, so a past payslip can still be explained by the salary it was computed on. */
-  listCompensation(employeeId: string): Observable<EmployeeCompensation[]> {
+  listCompensation(employeeId: string, employee: string | null): Observable<EmployeeCompensation[]> {
     return this.http.get<EmployeeCompensation[]>(
       `${this.apiUrl}/employees/${employeeId}/compensation`,
+      authorizing('view_compensation', { employee }),
     );
   }
 
   addCompensation(
     employeeId: string,
     body: { effectiveFrom: string; baseSalary: number; payFrequency?: PayFrequency; currencyCode?: string },
+    shown: StepUpShown<'add_compensation'>,
   ): Observable<EmployeeCompensation> {
     return this.http.post<EmployeeCompensation>(
       `${this.apiUrl}/employees/${employeeId}/compensation`,
       body,
+      authorizing('add_compensation', shown),
     );
   }
 

@@ -5,6 +5,7 @@ import { Observable, catchError, tap } from 'rxjs';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import { readBlobError } from '../http/read-blob-error';
 import { environment } from '../../../environments/environment';
+import { StepUpShown, authorizing } from './step-up-actions';
 
 /**
  * Mirrors `VendorBillStatus` on the server.
@@ -505,8 +506,8 @@ export class AccountsPayableService {
    * was exposed by no controller and called by nothing, so a supplier invoice could be recorded and
    * approved but never paid.
    */
-  payBills(dto: PayVendorBillsDto): Observable<PaymentBatch> {
-    return this.http.post<PaymentBatch>(`${this.apiUrl}/payments`, dto);
+  payBills(dto: PayVendorBillsDto, shown: StepUpShown<'pay_suppliers'>): Observable<PaymentBatch> {
+    return this.http.post<PaymentBatch>(`${this.apiUrl}/payments`, dto, authorizing('pay_suppliers', shown));
   }
 
   listPayments(billId: string): Observable<VendorPayment[]> {

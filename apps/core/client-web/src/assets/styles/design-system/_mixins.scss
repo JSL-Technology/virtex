@@ -361,41 +361,6 @@
 }
 
 // -----------------------------------------------------------------------------
-//  DIÁLOGOS
-// -----------------------------------------------------------------------------
-@mixin modal-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-scrim);
-  display: grid;
-  place-items: center;
-  padding: var(--space-4);
-  background-color: var(--scrim);
-
-  //  El desenfoque es caro de componer; solo se aplica donde el navegador lo
-  //  soporta de verdad, para no degradar el rendimiento de scroll.
-  @supports (backdrop-filter: blur(4px)) {
-    backdrop-filter: blur(4px);
-  }
-}
-
-@mixin modal-panel($width: 32rem) {
-  position: relative;
-  z-index: var(--z-modal);
-
-  width: 100%;
-  max-width: $width;
-  max-height: calc(100vh - var(--space-16));
-
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-
-  @include surface-overlay;
-  box-shadow: var(--shadow-xl);
-}
-
-// -----------------------------------------------------------------------------
 //  UTILIDADES DE TEXTO
 // -----------------------------------------------------------------------------
 // -----------------------------------------------------------------------------

@@ -97,7 +97,7 @@ describe('ListShellComponent', () => {
     const alert = el.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('No se pudo conectar');
 
-    (el.querySelector('.ls__retry') as HTMLButtonElement).click();
+    (el.querySelector('[role="alert"] button') as HTMLButtonElement).click();
     expect(host.reloads).toBe(1);
   });
 

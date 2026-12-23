@@ -144,6 +144,11 @@
     "en": "The datasheets could not be loaded.",
     "pt": "Não foi possível carregar as planilhas."
   },
+  "datasheets.load_failed": {
+    "es": "No se pudo abrir la hoja. Tus datos siguen guardados.",
+    "en": "The sheet could not be opened. Your data is still saved.",
+    "pt": "Não foi possível abrir a planilha. Seus dados continuam salvos."
+  },
   "datasheets.mode_live": {
     "es": "En vivo",
     "en": "Live",

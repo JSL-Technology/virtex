@@ -15,6 +15,7 @@ import { saveFile } from '../../core/files/browser-files';
 import { NotificationService } from '../../core/services/notification';
 import { VxBadgeComponent } from '../../shared/components/badge';
 import { transferStatusKey, transferStatusTone } from '../data-exports/transfer-status';
+import { NonePipe } from '../../core/http/reads/none.pipe';
 
 /** Above this the file is refused by the API anyway; said before uploading it. */
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -37,7 +38,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 @Component({
   selector: 'app-data-imports-page',
   standalone: true,
-  imports: [LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent],
+  imports: [NonePipe, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent],
   templateUrl: './data-imports.page.html',
   styleUrls: ['./data-imports.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

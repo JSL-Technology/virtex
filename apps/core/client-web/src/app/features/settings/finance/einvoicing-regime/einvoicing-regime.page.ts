@@ -32,6 +32,7 @@ import { NotificationService } from '../../../../core/services/notification';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { RouterLink } from '@angular/router';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 
 /**
  * Which configuration fields a market's regime actually needs.
@@ -62,6 +63,7 @@ import { RouterLink } from '@angular/router';
   selector: 'app-einvoicing-regime-page',
   standalone: true,
   imports: [
+    NonePipe,
     RouterLink,
     CommonModule,
     ReactiveFormsModule,

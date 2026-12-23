@@ -21,6 +21,7 @@ import {
   CollectionsWorklistItem,
   ReminderTone,
 } from './collections.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /** The filters offered, in the order a collector works through them. */
 const ACTIONS: CollectionAction[] = ['call', 'firm_reminder', 'reminder', 'courtesy_reminder', 'await_promise', 'wait'];
@@ -41,7 +42,7 @@ const ACTIONS: CollectionAction[] = ['call', 'firm_reminder', 'reminder', 'court
 @Component({
   selector: 'app-collections-page',
   standalone: true,
-  imports: [VxNumberInputDirective, ...VX_DATE, FormsModule, RouterLink, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, HasPermissionDirective, VxBadgeComponent, ListShellComponent],
+  imports: [NonePipe, VxNumberInputDirective, ...VX_DATE, FormsModule, RouterLink, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, HasPermissionDirective, VxBadgeComponent, ListShellComponent],
   templateUrl: './collections.page.html',
   styleUrl: './collections.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -16,7 +16,7 @@
         Sin cuenta bancaria activa no se puede pagar. Se dice aquí y no como un error al enviar:
         es una precondición del documento, no un campo mal escrito.
       -->
-      <p class="section-note">{{ 'treasury.no_bank_accounts_have_registered' | translate }}</p>
+      <p class="section-note">{{ 'treasury.no_bank_accounts_have_registered' | vxNone }}</p>
     } @else {
       <section class="form-section">
         <div class="form-grid">
@@ -52,7 +52,7 @@
           Either nothing is owed, or nothing this account can settle: the server accepts a bill in
           the account's own currency, or any bill from an account in the books' currency.
         -->
-        <p class="section-note">{{ 'accounts_payable.payment.no_invoices_account_can_pay' | translate }}</p>
+        <p class="section-note">{{ 'accounts_payable.payment.no_invoices_account_can_pay' | vxNone }}</p>
       } @else {
         <div class="invoice-picker">
           @for (bill of payableBills(); track bill.id) {

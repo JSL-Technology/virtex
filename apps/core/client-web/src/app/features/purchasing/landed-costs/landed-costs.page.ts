@@ -17,6 +17,7 @@ import {
   LandedCostType,
   PurchasingService,
 } from '../data/purchasing.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /**
  * Landed costs (audit 2026-11-07, CMP-21): freight, customs and insurance applied to goods already
@@ -27,7 +28,7 @@ import {
 @Component({
   selector: 'app-landed-costs-page',
   standalone: true,
-  imports: [FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, ListShellComponent, HasPermissionDirective],
+  imports: [NonePipe, FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, ListShellComponent, HasPermissionDirective],
   templateUrl: './landed-costs.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,7 +42,7 @@ export class LandedCostsPage implements OnInit {
   private readonly accounts = inject(ChartOfAccountsApiService);
 
   readonly loading = signal(true);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
   readonly types = signal<LandedCostType[]>([]);
   readonly applied = signal<LandedCostApplication[]>([]);
   readonly receipts = signal<GoodsReceiptRow[]>([]);
@@ -84,11 +85,11 @@ export class LandedCostsPage implements OnInit {
         this.types.set(types);
         this.applied.set(applied);
         this.receipts.set(receipts.items);
-        this.error.set(false);
+        this.error.set(null);
         this.loading.set(false);
       },
-      error: () => {
-        this.error.set(true);
+      error: (error: unknown) => {
+        this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.landed_costs.load_failed'));
         this.loading.set(false);
       },
     });

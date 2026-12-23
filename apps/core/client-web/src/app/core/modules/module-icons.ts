@@ -1,4 +1,5 @@
 import {
+  type LucideIconData,
   ArrowLeftRight, Banknote, BarChart2, Bell, Blocks, BookOpen, BookText, Boxes, Briefcase,
   CalendarCheck, CalendarClock, CalendarRange, CheckCircle, CheckSquare, ClipboardCheck,
   ClipboardList, ClipboardPlus, Clock, Coins, Construction, CreditCard, DownloadCloud, Factory,
@@ -21,7 +22,7 @@ import {
  * be able to take down the navigation. `module-manifest.spec.ts` fails on an unknown name, so the
  * fallback covers the running app while the build covers the mistake.
  */
-const ICONS: Record<string, unknown> = {
+const ICONS: Record<string, LucideIconData> = {
   ArrowLeftRight, Banknote, BarChart2, Bell, Blocks, BookOpen, BookText, Boxes, Briefcase,
   CalendarCheck, CalendarClock, CalendarRange, CheckCircle, CheckSquare, ClipboardCheck,
   ClipboardList, ClipboardPlus, Clock, Coins, Construction, CreditCard, DownloadCloud, Factory,
@@ -33,7 +34,7 @@ const ICONS: Record<string, unknown> = {
   Warehouse, Waves, Workflow,
 };
 
-export function moduleIcon(name: string): unknown {
+export function moduleIcon(name: string): LucideIconData {
   return ICONS[name] ?? LayoutGrid;
 }
 

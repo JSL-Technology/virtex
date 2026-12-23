@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_URL } from '../tokens/api-url.token';
+import { authorizing } from './step-up-actions';
 
 export interface SsoDnsRecord {
   host: string;
@@ -57,15 +58,15 @@ export class SsoAdminService {
   }
 
   createProvider(payload: CreateIdpPayload): Observable<SsoIdentityProvider> {
-    return this.http.post<SsoIdentityProvider>(`${this.baseUrl}/providers`, payload);
+    return this.http.post<SsoIdentityProvider>(`${this.baseUrl}/providers`, payload, authorizing('create_identity_provider', { identity_provider: payload.name }));
   }
 
-  updateProvider(id: string, payload: UpdateIdpPayload): Observable<SsoIdentityProvider> {
-    return this.http.patch<SsoIdentityProvider>(`${this.baseUrl}/providers/${id}`, payload);
+  updateProvider(id: string, payload: UpdateIdpPayload, name: string): Observable<SsoIdentityProvider> {
+    return this.http.patch<SsoIdentityProvider>(`${this.baseUrl}/providers/${id}`, payload, authorizing('edit_identity_provider', { identity_provider: name }));
   }
 
-  deleteProvider(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/providers/${id}`);
+  deleteProvider({ id, name }: Pick<SsoIdentityProvider, 'id' | 'name'>): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/providers/${id}`, authorizing('delete_identity_provider', { identity_provider: name }));
   }
 
   // Domains
@@ -74,14 +75,14 @@ export class SsoAdminService {
   }
 
   addDomain(domain: string): Observable<SsoDomain> {
-    return this.http.post<SsoDomain>(`${this.baseUrl}/domains`, { domain });
+    return this.http.post<SsoDomain>(`${this.baseUrl}/domains`, { domain }, authorizing('add_sso_domain', { domain }));
   }
 
-  verifyDomain(id: string): Observable<{ verified: boolean }> {
-    return this.http.post<{ verified: boolean }>(`${this.baseUrl}/domains/${id}/verify`, {});
+  verifyDomain({ id, domain }: Pick<SsoDomain, 'id' | 'domain'>): Observable<{ verified: boolean }> {
+    return this.http.post<{ verified: boolean }>(`${this.baseUrl}/domains/${id}/verify`, {}, authorizing('verify_sso_domain', { domain }));
   }
 
-  deleteDomain(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/domains/${id}`);
+  deleteDomain({ id, domain }: Pick<SsoDomain, 'id' | 'domain'>): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/domains/${id}`, authorizing('delete_sso_domain', { domain }));
   }
 }

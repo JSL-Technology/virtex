@@ -3,7 +3,9 @@ import { HttpErrorResponse, HttpHandlerFn, HttpRequest, HttpResponse } from '@an
 import { ViewContainerRef } from '@angular/core';
 import { EMPTY, Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { stepUpInterceptor, STEP_UP_RETRIED } from './step-up.interceptor';
-import { StepUpScope, StepUpService, stepUpScopeOf } from '../services/step-up.service';
+import { environment } from '../../../environments/environment';
+import { StepUpScope, authorizing } from '../services/step-up-actions';
+import { StepUpService, stepUpScopeOf } from '../services/step-up.service';
 
 /**
  * Payroll approval and payslips were guarded by step-up on the server and never prompted for in
@@ -17,16 +19,16 @@ describe('stepUpInterceptor', () => {
       error: { messageKey: 'auth.step_up_authentication_required', params: { scope } },
     });
 
-  let requireStepUp: jest.Mock;
+  let answerChallenge: jest.Mock;
 
   const run = (
     next: HttpHandlerFn,
-    req = new HttpRequest('POST', '/api/v1/payroll/runs/1/approve', {}),
+    req = new HttpRequest('POST', `${environment.apiUrl}/payroll/runs/1/approve`, {}),
     host: unknown = {} as ViewContainerRef,
   ) => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [{ provide: StepUpService, useValue: { requireStepUp, defaultHost: host } }],
+      providers: [{ provide: StepUpService, useValue: { answerChallenge, defaultHost: host } }],
     });
     return TestBed.runInInjectionContext(() =>
       firstValueFrom(stepUpInterceptor(req, next)).catch((e) => e),
@@ -34,7 +36,7 @@ describe('stepUpInterceptor', () => {
   };
 
   beforeEach(() => {
-    requireStepUp = jest.fn((_scope, _host, action: () => Observable<unknown>) => action());
+    answerChallenge = jest.fn((_scope, _subject, _host, action: () => Observable<unknown>) => action());
   });
 
   it('asks for exactly the scope the server named, then repeats the request once', async () => {
@@ -46,14 +48,34 @@ describe('stepUpInterceptor', () => {
 
     const result = await run(next as unknown as HttpHandlerFn);
 
-    expect(requireStepUp).toHaveBeenCalledWith(StepUpScope.APPROVE_PAYROLL, expect.anything(), expect.any(Function));
+    expect(answerChallenge).toHaveBeenCalledWith(
+      StepUpScope.APPROVE_PAYROLL,
+      // The caller said nothing about it: the route is enough to name the operation (V-37).
+      { action: 'approve_payroll', details: [] },
+      expect.anything(),
+      expect.any(Function),
+    );
     expect(result).toBe(ok);
     expect(next).toHaveBeenCalledTimes(2);
     expect(next.mock.calls[1][0].context.get(STEP_UP_RETRIED)).toBe(true);
   });
 
+  it('passes on the data the caller attached to the request', async () => {
+    answerChallenge.mockReturnValue(EMPTY);
+    const { context } = authorizing('pay_payroll', { period: 'QA- Nómina 1', net_pay: 'RD$ 41,192.17', from_account: 'Caja general' });
+    await run(() => throwError(() => challenge()), new HttpRequest('POST', `${environment.apiUrl}/payroll/runs/1/pay`, {}, { context }));
+    expect(answerChallenge.mock.calls[0][1]).toEqual({
+      action: 'pay_payroll',
+      details: [
+        { name: 'period', value: 'QA- Nómina 1' },
+        { name: 'net_pay', value: 'RD$ 41,192.17' },
+        { name: 'from_account', value: 'Caja general' },
+      ],
+    });
+  });
+
   it('hands the caller the original error when the user cancels the prompt', async () => {
-    requireStepUp.mockReturnValue(EMPTY);
+    answerChallenge.mockReturnValue(EMPTY);
     const error = challenge();
     const result = await run(() => throwError(() => error));
     expect(result).toBe(error);
@@ -66,14 +88,14 @@ describe('stepUpInterceptor', () => {
     });
     const result = await run(() => throwError(() => error), req);
     expect(result).toBe(error);
-    expect(requireStepUp).not.toHaveBeenCalled();
+    expect(answerChallenge).not.toHaveBeenCalled();
   });
 
   it('leaves other 401s to the auth layer', async () => {
     const expired = new HttpErrorResponse({ status: 401, error: { messageKey: 'auth.session_expired' } });
     const result = await run(() => throwError(() => expired));
     expect(result).toBe(expired);
-    expect(requireStepUp).not.toHaveBeenCalled();
+    expect(answerChallenge).not.toHaveBeenCalled();
   });
 
   it('does not answer a scope the client does not know', () => {

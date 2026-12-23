@@ -2,7 +2,10 @@ import { ChangeDetectionStrategy, Component, TemplateRef, computed, input, outpu
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, AlertTriangle, CheckCircle, RotateCw } from 'lucide-angular';
+import { LucideAngularModule, AlertTriangle, CheckCircle } from 'lucide-angular';
+import { injectMissingReads } from '../../../core/http/reads/window-surface';
+import { VxErrorStateComponent } from '../feedback/error-state.component';
+import { VxUnknownStateComponent } from '../feedback/unknown-state.component';
 
 /** Algo que espera a esta persona. */
 export interface InboxItem {
@@ -52,7 +55,7 @@ export interface InboxSection {
 @Component({
   selector: 'vx-inbox-shell',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterModule, TranslateModule, LucideAngularModule],
+  imports: [NgTemplateOutlet, RouterModule, TranslateModule, LucideAngularModule, VxErrorStateComponent, VxUnknownStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inbox-shell.component.html',
   styleUrls: ['./inbox-shell.component.scss'],
@@ -72,9 +75,10 @@ export class InboxShellComponent {
 
   readonly reload = output<void>();
 
+  private readonly reads = injectMissingReads();
+
   protected readonly OverdueIcon = AlertTriangle;
   protected readonly ClearIcon = CheckCircle;
-  protected readonly ReloadIcon = RotateCw;
 
   protected readonly SKELETON = [1, 2, 3, 4] as const;
 
@@ -83,10 +87,11 @@ export class InboxShellComponent {
     this.sections().reduce((total, section) => total + section.items.length, 0),
   );
 
-  protected readonly state = computed<'loading' | 'error' | 'clear' | 'content'>(() => {
+  protected readonly state = computed<'loading' | 'error' | 'unknown' | 'clear' | 'content'>(() => {
     if (this.loading()) return 'loading';
     if (this.error()) return 'error';
-    if (this.pending() === 0) return 'clear';
+    // «Todo al día» es la respuesta buena, y solo se da cuando se sabe (V-22).
+    if (this.pending() === 0) return this.reads.some() ? 'unknown' : 'clear';
     return 'content';
   });
 }

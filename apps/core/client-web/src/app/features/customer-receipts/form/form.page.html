@@ -110,7 +110,7 @@
     @if (!customerChosen()) {
       <p class="section-note">{{ 'customer_receipts.form.choose_customer_to_see_invoices' | translate }}</p>
     } @else if (openInvoices().length === 0) {
-      <p class="section-note">{{ 'customer_receipts.form.customer_has_no_invoices_with_outstanding' | translate }}</p>
+      <p class="section-note">{{ 'customer_receipts.form.customer_has_no_invoices_with_outstanding' | vxNone }}</p>
     } @else {
       <!--
         Se pulsan. Parecían etiquetas: mismo tamaño, mismo color, sin icono y sin nada que dijera

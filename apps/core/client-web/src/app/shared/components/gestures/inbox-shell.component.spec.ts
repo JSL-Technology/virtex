@@ -122,7 +122,7 @@ describe('InboxShellComponent', () => {
     expect(el.querySelector('[role="alert"]')).not.toBeNull();
     expect(el.querySelector('.ib__state--clear')).toBeNull();
 
-    (el.querySelector('.ib__retry') as HTMLButtonElement).click();
+    (el.querySelector('[role="alert"] button') as HTMLButtonElement).click();
     expect(host.reloads).toBe(1);
   });
 

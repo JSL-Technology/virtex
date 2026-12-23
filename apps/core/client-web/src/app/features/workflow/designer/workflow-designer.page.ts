@@ -105,6 +105,7 @@ import {
   DEFAULT_CANVAS_PREFS,
   WorkflowCanvasComponent,
 } from './workflow-canvas.component';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 type ControlScheme = 'default' | 'select' | 'scroll';
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
@@ -142,6 +143,7 @@ let sessionClipboard: DesignerClipboard | null = null;
   selector: 'app-workflow-designer-page',
   standalone: true,
   imports: [
+    NonePipe,
     VxDatePipe,
     VxPluralKeyPipe,
     TranslateModule,

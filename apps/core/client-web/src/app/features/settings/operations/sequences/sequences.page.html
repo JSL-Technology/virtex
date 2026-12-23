@@ -11,7 +11,7 @@
       }
     </div>
   } @else if (rows().length === 0) {
-    <p class="seq__state">{{ 'settings.sequences.empty' | translate }}</p>
+    <p class="seq__state">{{ 'settings.sequences.empty' | vxNone }}</p>
   } @else {
     <div class="table-container card">
       <table class="seq__table">

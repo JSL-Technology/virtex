@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type { RoleContract } from '@virtex/shared/types';
+import { authorizing } from '../../../core/services/step-up-actions';
 // import { environment } from '../../../../environments/environment';
 
 // The Role shape is defined once in @virtex/shared/types and implemented by the backend's
@@ -60,18 +61,18 @@ export class RolesService {
   }
 
   createRole(role: CreateRoleDto): Observable<Role> {
-    return this.http.post<Role>(this.apiUrl, role);
+    return this.http.post<Role>(this.apiUrl, role, authorizing('create_role', { role: role.name }));
   }
 
   updateRole(id: string, role: UpdateRoleDto): Observable<Role> {
-    return this.http.patch<Role>(`${this.apiUrl}/${id}`, role);
+    return this.http.patch<Role>(`${this.apiUrl}/${id}`, role, authorizing('edit_role', { role: role.name }));
   }
   
-  cloneRole(id: string): Observable<Role> {
-    return this.http.post<Role>(`${this.apiUrl}/clone/${id}`, {});
+  cloneRole({ id, name }: Pick<Role, 'id' | 'name'>): Observable<Role> {
+    return this.http.post<Role>(`${this.apiUrl}/clone/${id}`, {}, authorizing('clone_role', { role: name }));
   }
 
-  deleteRole(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  deleteRole({ id, name }: Pick<Role, 'id' | 'name'>): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`, authorizing('delete_role', { role: name }));
   }
 }

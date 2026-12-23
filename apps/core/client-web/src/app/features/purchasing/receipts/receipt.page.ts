@@ -15,6 +15,7 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { GoodsReceipt, PurchasingService } from '../data/purchasing.service';
 import { GOODS_RECEIPT_TONE } from './receipts.page';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 
 const QUANTITY_EPSILON = 0.000001;
 
@@ -165,7 +166,7 @@ export class GoodsReceiptPage implements OnInit {
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('purchasing.receipts.return_done');
-        this.purchasing.receipt(receipt.id).subscribe((fresh) => this.receipt.set(fresh));
+        this.purchasing.receipt(receipt.id).pipe(leaveToWindow()).subscribe((fresh) => this.receipt.set(fresh));
       },
       error: (error: unknown) => {
         this.busy.set(false);

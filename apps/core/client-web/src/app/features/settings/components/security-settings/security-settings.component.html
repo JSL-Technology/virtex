@@ -71,7 +71,7 @@
     @if (passkeysLoading() && passkeys().length === 0) {
       <p class="passkeys__empty">{{ 'common.loading' | translate }}</p>
     } @else if (passkeys().length === 0) {
-      <p class="passkeys__empty">{{ 'settings.security.passkey_empty' | translate }}</p>
+      <p class="passkeys__empty">{{ 'settings.security.passkey_empty' | vxNone }}</p>
     } @else {
       <ul class="passkeys" role="list">
         @for (passkey of passkeys(); track passkey.id) {

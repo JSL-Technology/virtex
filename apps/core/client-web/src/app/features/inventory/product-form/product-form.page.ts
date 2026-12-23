@@ -29,6 +29,8 @@ import { CountryPackService } from '../../../core/api/country-pack.service';
 import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
 import { ProductTrackingService } from '../data/product-tracking.service';
 import { TRACKING_METHODS, TrackingMethod } from '../data/stock.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 
 /** The form's controls and their label keys: what the problem summary names. */
 const PRODUCT_FIELD_LABELS: Record<string, string> = {
@@ -49,7 +51,7 @@ const MAX_UNIT_AMOUNT = 999_999_999_999;
 
 @Component({
   selector: 'app-product-form-page',
-  imports: [VxNumberInputDirective, ReactiveFormsModule, RouterLink, HasPermissionDirective, LucideAngularModule, TranslateModule, DraftShellComponent, BarcodeScannerComponent, LotLinesEditorComponent, ...VX_FORM_A11Y, ...FORMAT_PIPES],
+  imports: [NonePipe, VxNumberInputDirective, ReactiveFormsModule, RouterLink, HasPermissionDirective, LucideAngularModule, TranslateModule, DraftShellComponent, BarcodeScannerComponent, LotLinesEditorComponent, ...VX_FORM_A11Y, ...FORMAT_PIPES],
   templateUrl: './product-form.page.html',
   styleUrls: ['./product-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -332,7 +334,7 @@ export class ProductFormPage implements OnInit {
   readonly taxRates = computed(() => this.invoicingContext()?.taxRates ?? []);
   /** The fixed taxes in force, to charge per unit beside the rate (FAC-TX-01). */
   readonly fixedTaxes = computed(() => this.invoicingContext()?.fixedTaxes ?? []);
-  private readonly invoicingContext = toSignal(this.invoices.context(), { initialValue: null });
+  private readonly invoicingContext = toSignal(this.invoices.context().pipe(leaveToWindow()), { initialValue: null });
 
   /** Preselect the standard rate on a new product once the market's rates are known. */
   private readonly presetRate = effect(() => {

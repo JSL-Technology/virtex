@@ -7,6 +7,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -15,6 +16,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, startWith, switchMap, tap } from 'rxjs';
 import {
+  type LucideIconData,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -54,11 +56,12 @@ import {
 } from './data/relationship-map.service';
 import { presentationOf } from './data/relationship-map.registry';
 import { downloadCsv, toCsv } from '../../core/export/csv-export';
+import { NonePipe } from '../../core/http/reads/none.pipe';
 
 /** One card as the canvas draws it: the document plus how it sits relative to the selection. */
 export interface MapCard {
   node: FlowNode;
-  icon: unknown;
+  icon: LucideIconData;
   openable: boolean;
   selected: boolean;
   /** Not the selection nor one of its direct links, while something is selected or searched. */
@@ -104,7 +107,7 @@ interface Prefs {
 @Component({
   selector: 'app-relationship-map-page',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, FlowCanvasComponent],
+  imports: [NonePipe, TranslateModule, LucideAngularModule, FlowCanvasComponent],
   templateUrl: './relationship-map.page.html',
   styleUrls: ['./relationship-map.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -362,13 +365,17 @@ export class RelationshipMapPage {
     });
 
     // The finder: types once, search as the user types (debounced, previous cancelled).
+    // Asked once per opening of the finder, never because of the answer: depending on `types()` made a
+    // failure — which leaves the list empty — ask again at once, without end.
     effect(() => {
-      if (!this.hasTarget() && this.types().length === 0) {
+      if (this.hasTarget()) return;
+      untracked(() => {
+        if (this.types().length > 0) return;
         this.service.types().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: (types) => this.types.set(types),
-          error: () => this.types.set([]),
+          error: () => undefined,
         });
-      }
+      });
     });
     const query = computed(() => ({ q: this.searchText().trim(), type: this.searchType() }));
     toObservable(query)
@@ -505,7 +512,7 @@ export class RelationshipMapPage {
     return node.date ? this.format.date(node.date) : '';
   }
 
-  iconOf(type: string): unknown {
+  iconOf(type: string): LucideIconData {
     return presentationOf(type).icon;
   }
 

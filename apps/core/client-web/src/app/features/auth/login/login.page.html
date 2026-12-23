@@ -5,38 +5,23 @@
 
   <!--
     ── Verificación en dos pasos ─────────────────────────────────────────────
-    Va en una lámina propia POR ENCIMA del formulario, no sustituyéndolo. Es una
-    decisión de flujo: si el segundo factor reemplazara la pantalla, volver
-    atrás significaría reconstruir el formulario y perder el correo ya escrito.
-    Con la lámina encima, cancelar devuelve al usuario exactamente donde estaba.
-
-    El contenido de debajo se marca `inert`: sin eso el tabulador sigue entrando
-    en un formulario que el usuario no ve, y el foco desaparece de la pantalla.
+    Va en un diálogo POR ENCIMA del formulario, no sustituyéndolo. Es una decisión de flujo: si el
+    segundo factor reemplazara la pantalla, volver atrás significaría reconstruir el formulario y
+    perder el correo ya escrito. Cancelar devuelve al usuario exactamente donde estaba.
   -->
   @if (show2faInput()) {
-    <div class="tfa-overlay">
-      <div class="tfa-backdrop" (click)="closeTwoFactor()" aria-hidden="true"></div>
-
-      <div class="tfa-dialog"
-           role="dialog"
-           aria-modal="true"
-           [attr.aria-label]="'login.two_factor.title' | translate">
-        <button type="button" class="tfa-close" (click)="closeTwoFactor()">
-          <lucide-icon [img]="icons.ArrowLeft" size="15"></lucide-icon>
+    <vx-dialog titleKey="login.two_factor.title" subtitleKey="login.two_factor.subtitle" size="sm" [closeOnScrim]="false" (dismissed)="closeTwoFactor()">
+      <app-otp [showHeader]="false" [otpLength]="6" (verify)="onOtpVerify($event)"></app-otp>
+      <ng-container dialogActions>
+        <button type="button" class="tfa-back" (click)="closeTwoFactor()">
+          <lucide-icon [img]="icons.ArrowLeft" size="15" aria-hidden="true"></lucide-icon>
           {{ 'login.two_factor.back_to_login' | translate }}
         </button>
-
-        <app-otp
-          [title]="'login.two_factor.title' | translate"
-          [description]="'login.two_factor.subtitle' | translate"
-          [otpLength]="6"
-          (verify)="onOtpVerify($event)">
-        </app-otp>
-      </div>
-    </div>
+      </ng-container>
+    </vx-dialog>
   }
 
-  <div class="login-view" [attr.inert]="show2faInput() ? '' : null">
+  <div class="login-view">
 
     @if (showSsoInput()) {
     <!--

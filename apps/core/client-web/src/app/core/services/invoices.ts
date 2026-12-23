@@ -1,3 +1,4 @@
+import type { LocalizedName } from '@virtex/shared/types';
 import type { FiscalFieldSpec } from './country.service';
 import type { DocumentLot } from '../../features/inventory/data/stock.service';
 import { inject, Injectable } from '@angular/core';
@@ -349,7 +350,7 @@ export interface InvoicingContext {
   /** Rates the market levies, as fractions, standard rate first. */
   taxRates: number[];
   /** Fixed taxes in force, with their amount per unit in the books' currency (FAC-TX-01). */
-  fixedTaxes?: Array<{ id: string; name: string; amount: number }>;
+  fixedTaxes?: Array<{ id: string; name: string; nameTranslations?: LocalizedName; amount: number }>;
   /** Whether the market's regime issues sales debit notes through the product (FAC-INV-05). */
   debitNotes?: boolean;
   /**

@@ -34,7 +34,7 @@ import {
   FSelectionChangeEvent,
   FZoomDirective,
 } from '@foblex/flow';
-import { AlertTriangle, CircleAlert, LucideAngularModule } from 'lucide-angular';
+import { type LucideIconData, AlertTriangle, CircleAlert, LucideAngularModule } from 'lucide-angular';
 import { NODE_ICONS } from '../data/workflow-labels';
 import { ConnectionStyle, WorkflowNodeType, WorkflowPoint } from '../data/workflow.service';
 import { GRID, inputOf, nodeOfConnector, outputOf } from './designer-store';
@@ -529,7 +529,7 @@ export class WorkflowCanvasComponent {
 
   // ── Rendering helpers ───────────────────────────────────────────────────────
 
-  icon(type: WorkflowNodeType): unknown {
+  icon(type: WorkflowNodeType): LucideIconData {
     return NODE_ICONS[type];
   }
 

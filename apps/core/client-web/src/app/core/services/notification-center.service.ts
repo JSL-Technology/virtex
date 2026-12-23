@@ -1,6 +1,8 @@
 import { Injectable, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { EMPTY } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { WebSocketService } from './websocket.service';
 import { PushNotificationService } from './push-notification.service';
 import { environment } from '../../../environments/environment';
@@ -24,6 +26,8 @@ export class NotificationCenterService {
   private readonly apiUrl = `${environment.apiUrl}/notifications`;
 
   notifications = signal<Notification[]>([]);
+  /** The last read of the list failed: what is held may be old, and «nothing new» is not known. */
+  readonly loadFailed = signal(false);
   unreadCount = signal(0);
 
   private http = inject(HttpClient);
@@ -62,11 +66,13 @@ export class NotificationCenterService {
     this.http.get<Notification[]>(this.apiUrl).subscribe({
       next: (notifications) => {
         this.loaded = true;
+        this.loadFailed.set(false);
         this.notifications.set(notifications);
         this.updateUnreadCount();
       },
-      // The bell is not worth an error banner; it keeps what it had and tries again next time.
-      error: () => undefined,
+      // The bell is not worth an error banner: it keeps what it had and tries again next time. The
+      // notifications page and the bell's panel do say it, instead of «you are all caught up».
+      error: () => this.loadFailed.set(true),
     });
   }
 
@@ -81,7 +87,7 @@ export class NotificationCenterService {
   }
 
   markAsRead(notificationId: string) {
-    this.http.post(`${this.apiUrl}/${notificationId}/read`, {}).subscribe(() => {
+    this.http.post(`${this.apiUrl}/${notificationId}/read`, {}).pipe(catchError(() => EMPTY)).subscribe(() => {
       this.notifications.update(notifications =>
         notifications.map(n => n.id === notificationId ? { ...n, read: true } : n)
       );
@@ -105,7 +111,7 @@ export class NotificationCenterService {
   }
 
   markAllAsRead() {
-    this.http.post(`${this.apiUrl}/read-all`, {}).subscribe(() => {
+    this.http.post(`${this.apiUrl}/read-all`, {}).pipe(catchError(() => EMPTY)).subscribe(() => {
       this.notifications.update(notifications =>
         notifications.map(n => ({ ...n, read: true }))
       );

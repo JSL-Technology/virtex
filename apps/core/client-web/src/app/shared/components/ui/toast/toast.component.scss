@@ -6,8 +6,8 @@
 //  `rgba(var(--accent-solid-rgb), 0.9)`— y que además dependía de una clase
 //  `.dark` que ya no pone nadie: el tema vive en `data-theme`. Es decir, un
 //  aviso de error en tema oscuro debía salir azul, y ni siquiera salía, porque
-//  la regla no llegaba a aplicarse. Los tokens lo resuelven sin ramas: la misma
-//  declaración da vidrio lechoso en claro y ahumado en oscuro.
+//  la regla no llegaba a aplicarse. Los tokens lo resuelven sin ramas. Es
+//  opaco: un aviso se lee encima de cualquier cosa.
 //
 //  El aviso conserva su filo de color a la izquierda, que es lo que permite
 //  identificar el tipo de un vistazo sin leerlo — y va acompañado del icono,
@@ -17,7 +17,7 @@
 
 .toast-item {
   // `relative` + `overflow: hidden` anchor the progress bar to the card and clip it to the same
-  // rounded corners, so it does not spill past the glass edge.
+  // rounded corners, so it does not spill past the edge.
   position: relative;
   overflow: hidden;
 
@@ -31,7 +31,7 @@
 
   border-radius: var(--radius-xl);
   box-shadow: var(--glass-shadow);
-  @include ds.glass-surface('strong', var(--glass-blur-strong));
+  @include ds.popover-surface;
 
   pointer-events: auto;
   user-select: none;

@@ -29,7 +29,7 @@ import { PwaService } from '../../../core/services/pwa.service';
       top: 0;
       left: 0;
       right: 0;
-      z-index: 9999;
+      z-index: var(--z-toast);
       background: var(--bg-card);
       backdrop-filter: blur(20px);
       border-bottom: 1px solid var(--border-color);

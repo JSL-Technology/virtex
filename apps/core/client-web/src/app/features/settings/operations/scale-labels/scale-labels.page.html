@@ -12,7 +12,7 @@
     </div>
   } @else {
     @if (rows().length === 0) {
-      <p class="sl__state" data-testid="scale-labels-empty">{{ 'settings.scale_labels.empty' | translate }}</p>
+      <p class="sl__state" data-testid="scale-labels-empty">{{ 'settings.scale_labels.empty' | vxNone }}</p>
     } @else {
       <div class="table-container card">
         <table class="sl__table" data-testid="scale-labels-table">

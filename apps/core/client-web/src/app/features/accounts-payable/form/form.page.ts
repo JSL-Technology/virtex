@@ -21,7 +21,7 @@ import { LucideAngularModule, Plus, Trash2, FileText, Sparkles, Paperclip } from
 import { Observable, of, map } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { CountryPackService } from '../../../core/api/country-pack.service';
-import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
+import { PaymentMethodsService, type PaymentMethodRow } from '../../../core/api/payment-methods.service';
 
 import {
   AccountsPayableService,
@@ -146,7 +146,7 @@ export class VendorBillFormPage implements OnInit {
    * company's methods carry the DGII's 606 codes because its methods do, not because this screen
    * holds that catalogue.
    */
-  protected readonly paymentMethods = signal<ReadonlyArray<{ code: string; name: string }>>([]);
+  protected readonly paymentMethods = signal<ReadonlyArray<Pick<PaymentMethodRow, 'code' | 'name' | 'nameTranslations'>>>([]);
 
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
@@ -493,7 +493,7 @@ export class VendorBillFormPage implements OnInit {
     this.paymentMethodsApi.active().subscribe({
       next: (methods) => {
         if (methods.length === 0) return;
-        this.paymentMethods.set(methods.map((method) => ({ code: method.code, name: method.name })));
+        this.paymentMethods.set(methods);
         const control = this.form.get('paymentMethodCode');
         if (control && !control.dirty && !methods.some((method) => method.code === control.value)) {
           control.setValue(methods[0].code, { emitEvent: false });

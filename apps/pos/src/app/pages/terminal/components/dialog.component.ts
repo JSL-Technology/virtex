@@ -55,7 +55,7 @@ let nextId = 0;
       :host {
         position: fixed;
         inset: 0;
-        z-index: 50;
+        z-index: var(--pos-z-dialog);
         display: grid;
         place-items: center;
         padding: 16px;

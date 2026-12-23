@@ -13,14 +13,19 @@ import { DatasheetVariablesService } from '../../services/datasheet-variables.se
 import { firstValueFrom } from 'rxjs';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxErrorStateComponent } from '../../../../shared/components/feedback';
+import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
 
 @Component({
   selector: 'app-datasheet-editor',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslateModule, LucideAngularModule, DatasheetGridComponent, DatasheetSidebarComponent, FormsModule, ...VX_FORM_A11Y],
+  imports: [CommonModule, VxErrorStateComponent, RouterModule, TranslateModule, LucideAngularModule, DatasheetGridComponent, DatasheetSidebarComponent, FormsModule, ...VX_FORM_A11Y],
   styleUrl: './datasheet-editor.page.scss',
   template: `
-    <div class="editor-container">
+    @if (loadError(); as error) {
+      <vx-error-state [titleKey]="error" (retry)="open()" />
+    }
+    <div class="editor-container" [style.display]="loadError() ? 'none' : null">
       <!-- Toolbar -->
       <div class="toolbar">
         <div class="toolbar-left">
@@ -138,21 +143,42 @@ export class DatasheetEditorPage implements OnInit {
   /** Optional: also reachable through the router outlet, where there is no tab to rename. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
-async ngOnInit(): Promise<void> {
+  /**
+   * The book could not be read. The grid would then be blank under the real book's id, and saving
+   * it would replace the person's cells with nothing: the editor is not shown and does not save.
+   */
+  readonly loadError = signal<string | null>(null);
+  /** Whether what is on the grid is the book, so that saving it saves the book. */
+  private opened = false;
+
+  ngOnInit(): void {
+    this.variablesService
+      .getVariables()
+      .pipe(leaveToWindow())
+      .subscribe((variables) => (this.allVariables = variables));
+    void this.open();
+  }
+
+  protected async open(): Promise<void> {
+    this.loadError.set(null);
     this.bookId = this.route.snapshot.paramMap.get('id');
     if (!this.bookId || this.bookId === 'new') {
-       this.bookName.set(this.translate.instant('datasheets.untitled_book'));
+      this.bookName.set(this.translate.instant('datasheets.untitled_book'));
+      this.opened = true;
+      return;
     }
-    if (this.bookId && this.bookId !== 'new') {
-       const book = await firstValueFrom(this.variablesService.getBook(this.bookId));
-       this.bookName.set(book.name);
-       // The saved cells: a reopened book used to show an empty grid, as if nothing had been kept.
-       this.grid?.load(book.sheets?.[0]?.cells);
-       //  La hoja se llama por su nombre, no por el UUID con el que se abrió la pestaña.
-       this.tab?.setTitle(book.name);
-       this.isSnapshot = book.mode === 'snapshot';
+    try {
+      const book = await firstValueFrom(this.variablesService.getBook(this.bookId));
+      this.bookName.set(book.name);
+      // The saved cells: a reopened book used to show an empty grid, as if nothing had been kept.
+      this.grid?.load(book.sheets?.[0]?.cells);
+      //  La hoja se llama por su nombre, no por el UUID con el que se abrió la pestaña.
+      this.tab?.setTitle(book.name);
+      this.isSnapshot = book.mode === 'snapshot';
+      this.opened = true;
+    } catch (error) {
+      this.loadError.set(this.notificationService.httpErrorMessage(error, 'datasheets.load_failed'));
     }
-    this.allVariables = await firstValueFrom(this.variablesService.getVariables());
   }
 
   toggleMode() {
@@ -179,6 +205,7 @@ async ngOnInit(): Promise<void> {
   }
 
   async saveBook() {
+    if (!this.opened) return;
     try {
       const saved = await firstValueFrom(this.variablesService.saveBook({
          id: this.bookId && this.bookId !== 'new' ? this.bookId : undefined,

@@ -2,7 +2,9 @@
   titleKey="notifications.notifications"
   subtitleKey="notifications.keep_up_with_latest_updates_alerts"
   [count]="unreadCount()"
+  [error]="loadError()"
   [empty]="notificationGroups().length === 0"
+  (reload)="notificationCenter.fetchNotifications()"
 >
   <button listActions class="secondary-button" type="button" (click)="markAllAsRead()">
     <lucide-icon [img]="MarkAllReadIcon" size="16" aria-hidden="true"></lucide-icon>

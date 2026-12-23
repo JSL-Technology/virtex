@@ -14,6 +14,8 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { SuppliersService } from '../../../core/api/suppliers.service';
 import { Supplier } from '../../../core/models/supplier.model';
 import { PurchaseRequisition, PurchasingService, Rfq, RfqComparison, RfqStatus } from '../data/purchasing.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 
 const STATUS_TONE: Record<RfqStatus, VxTone> = { DRAFT: 'neutral', SENT: 'info', AWARDED: 'ok', CANCELLED: 'danger' };
 
@@ -27,7 +29,7 @@ interface DraftLine { description: string; quantity: number | null }
 @Component({
   selector: 'app-rfqs-page',
   standalone: true,
-  imports: [FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxDateFieldComponent, ListShellComponent, HasPermissionDirective, VxBadgeComponent, RouterLink],
+  imports: [NonePipe, FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxDateFieldComponent, ListShellComponent, HasPermissionDirective, VxBadgeComponent, RouterLink],
   templateUrl: './rfqs.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,7 +42,7 @@ export class RfqsPage implements OnInit {
   private readonly router = inject(Router);
 
   readonly loading = signal(true);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
   readonly rfqs = signal<Rfq[]>([]);
   readonly requisitions = signal<PurchaseRequisition[]>([]);
   readonly selected = signal<Rfq | null>(null);
@@ -74,11 +76,11 @@ export class RfqsPage implements OnInit {
       next: ({ rfqs, requisitions }) => {
         this.rfqs.set(rfqs);
         this.requisitions.set(requisitions.rows.filter((r) => r.status === 'APPROVED'));
-        this.error.set(false);
+        this.error.set(null);
         this.loading.set(false);
       },
-      error: () => {
-        this.error.set(true);
+      error: (error: unknown) => {
+        this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.rfqs.load_failed'));
         this.loading.set(false);
       },
     });
@@ -90,7 +92,7 @@ export class RfqsPage implements OnInit {
 
   private rememberSupplier(id: string): void {
     if (this.supplierNames()[id]) return;
-    this.suppliersApi.getSupplierById(id).subscribe((supplier) => this.supplierNames.update((names) => ({ ...names, [id]: supplier.name })));
+    this.suppliersApi.getSupplierById(id).pipe(leaveToWindow()).subscribe((supplier) => this.supplierNames.update((names) => ({ ...names, [id]: supplier.name })));
   }
 
   // ── Create ──────────────────────────────────────────────────────────────
@@ -153,7 +155,7 @@ export class RfqsPage implements OnInit {
         this.selected.set(rfq);
         this.quote.set(this.emptyQuote());
         for (const invite of rfq.suppliers ?? []) this.rememberSupplier(invite.supplierId);
-        (rfq.status === 'DRAFT' ? of(null) : this.purchasing.rfqComparison(rfq.id)).subscribe((comparison) => this.comparison.set(comparison));
+        (rfq.status === 'DRAFT' ? of(null) : this.purchasing.rfqComparison(rfq.id).pipe(leaveToWindow())).subscribe((comparison) => this.comparison.set(comparison));
       },
       error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.rfqs.not_saved'),
     });

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, RotateCcw, TriangleAlert } from 'lucide-angular';
+import { LucideAngularModule, Lock, RotateCcw, TriangleAlert } from 'lucide-angular';
+import { injectMissingReads } from '../../../core/http/reads/window-surface';
 
 /**
  * It failed, and here is how to try again.
@@ -14,18 +15,29 @@ import { LucideAngularModule, RotateCcw, TriangleAlert } from 'lucide-angular';
  * The audit found the opposite everywhere: a failed request set a `loading` flag back to false and
  * the panel simply rendered as if the answer had been "nothing". "No data" and "we could not ask"
  * are different facts and a reader cannot tell them apart.
+ *
+ * ## «You may not» is not «it failed»
+ *
+ * When everything the window is missing was refused for lack of access, it says that, says whom to
+ * ask, and offers no retry: asking again gives the same answer (auditoría V-22). The reason comes
+ * from the window's own reads, so the screen does not have to classify its error.
  */
 @Component({
   selector: 'vx-error-state',
   standalone: true,
   imports: [TranslateModule, LucideAngularModule],
   template: `
-    <lucide-icon [img]="AlertIcon" class="empty-icon" aria-hidden="true"></lucide-icon>
-    <p class="empty-title">{{ titleKey() | translate }}</p>
-    @if (detail(); as message) {
+    <lucide-icon [img]="denied() ? LockIcon : AlertIcon" class="empty-icon" aria-hidden="true"></lucide-icon>
+    <p class="empty-title">{{ (denied() ? 'window_reads.denied_title' : titleKey()) | translate }}</p>
+    @if (denied()) {
+      <p class="empty-description">
+        @if (reads.names(); as list) { {{ 'window_reads.missing' | translate: { list } }} }
+        {{ 'window_reads.denied_help' | translate }}
+      </p>
+    } @else if (detail(); as message) {
       <p class="empty-description">{{ message }}</p>
     }
-    @if (retryable()) {
+    @if (retryable() && !denied()) {
       <button type="button" class="vx-error-state__retry" (click)="retry.emit()">
         <lucide-icon [img]="RetryIcon" aria-hidden="true"></lucide-icon>
         {{ 'common.retry' | translate }}
@@ -34,9 +46,10 @@ import { LucideAngularModule, RotateCcw, TriangleAlert } from 'lucide-angular';
   `,
   styleUrls: ['./error-state.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-error-state', role: 'alert' },
+  host: { class: 'vx-error-state', role: 'alert', '[class.vx-error-state--denied]': 'denied()' },
 })
 export class VxErrorStateComponent {
+  /** What failed: a catalogue key, or a sentence the API already localised — the pipe leaves it as it is. */
   readonly titleKey = input('common.load_failed');
   /**
    * The server's own words, already translated.
@@ -49,6 +62,14 @@ export class VxErrorStateComponent {
   readonly retryable = input(true);
   readonly retry = output<void>();
 
+  protected readonly reads = injectMissingReads();
+  protected readonly denied = computed(() => this.reads.denied());
+
   protected readonly AlertIcon = TriangleAlert;
+  protected readonly LockIcon = Lock;
   protected readonly RetryIcon = RotateCcw;
+
+  constructor() {
+    this.reads.explainWhile(() => true);
+  }
 }

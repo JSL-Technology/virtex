@@ -223,7 +223,6 @@
 }
 
 .ib__state--clear { color: var(--success-text); }
-.ib__state--error { color: var(--error-text); }
 
 .ib__state-title {
   margin: 0;
@@ -231,7 +230,3 @@
   color: inherit;
 }
 
-.ib__retry {
-  @include ds.button-secondary('md');
-  gap: var(--space-2);
-}

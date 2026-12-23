@@ -14,6 +14,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { SuppliersService } from '../../../core/api/suppliers.service';
 import { Supplier } from '../../../core/models/supplier.model';
 import { AgreementStatus, PurchaseAgreement, PurchasingService } from '../data/purchasing.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 const STATUS_TONE: Record<AgreementStatus, VxTone> = { DRAFT: 'neutral', ACTIVE: 'ok', CLOSED: 'info', CANCELLED: 'danger' };
 
@@ -27,7 +28,7 @@ interface DraftLine { description: string; unitPrice: number | null; taxPercent:
 @Component({
   selector: 'app-purchase-agreements-page',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, ListShellComponent, HasPermissionDirective, VxBadgeComponent],
+  imports: [NonePipe, FormsModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, ListShellComponent, HasPermissionDirective, VxBadgeComponent],
   templateUrl: './agreements.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,7 +41,7 @@ export class PurchaseAgreementsPage implements OnInit {
   private readonly router = inject(Router);
 
   readonly loading = signal(true);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
   readonly agreements = signal<PurchaseAgreement[]>([]);
   readonly selected = signal<PurchaseAgreement | null>(null);
   readonly busy = signal(false);
@@ -72,11 +73,11 @@ export class PurchaseAgreementsPage implements OnInit {
     this.purchasing.agreements().subscribe({
       next: (rows) => {
         this.agreements.set(rows);
-        this.error.set(false);
+        this.error.set(null);
         this.loading.set(false);
       },
-      error: () => {
-        this.error.set(true);
+      error: (error: unknown) => {
+        this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.agreements.load_failed'));
         this.loading.set(false);
       },
     });

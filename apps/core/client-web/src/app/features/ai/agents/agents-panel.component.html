@@ -28,7 +28,7 @@
 
   <h3 class="ag__h3">{{ 'ai.agents.log' | translate }}</h3>
   @if (!runs().length) {
-    <p class="ag__muted">{{ 'ai.agents.log_empty' | translate }}</p>
+    <p class="ag__muted">{{ 'ai.agents.log_empty' | vxNone }}</p>
   } @else {
     <ul class="ag__runs">
       @for (run of runs(); track run.id) {
@@ -57,7 +57,7 @@
 
   <h3 class="ag__h3">{{ 'ai.agents.copilot' | translate }}</h3>
   @if (!proposals().length) {
-    <p class="ag__muted">{{ 'ai.agents.copilot_empty' | translate }}</p>
+    <p class="ag__muted">{{ 'ai.agents.copilot_empty' | vxNone }}</p>
   } @else {
     <ul class="ag__runs">
       @for (item of proposals(); track item.id) {
@@ -87,7 +87,7 @@
         }
       </ul>
     } @else {
-      <p class="ag__muted">{{ 'ai.agents.feedback_empty' | translate }}</p>
+      <p class="ag__muted">{{ 'ai.agents.feedback_empty' | vxNone }}</p>
     }
   }
 </section>

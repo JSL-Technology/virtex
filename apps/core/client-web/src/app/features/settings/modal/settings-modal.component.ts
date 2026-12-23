@@ -17,13 +17,15 @@ import {
 import { NgComponentOutlet, NgTemplateOutlet, DOCUMENT } from '@angular/common';
 import { Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { A11yModule } from '@angular/cdk/a11y';
 import { TranslateService } from '@ngx-translate/core';
-import { LucideAngularModule, ArrowLeft, Search, X, Lock, CheckCircle2 } from 'lucide-angular';
+import { LucideAngularModule, ArrowLeft, Search, Lock, CheckCircle2 } from 'lucide-angular';
 import { TranslateModule, LocaleStore, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 
 import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
+import { WindowReadsService } from '../../../core/http/reads/window-reads.service';
+import { WINDOW_SURFACE, type WindowSurface } from '../../../core/http/reads/window-surface';
+import { WindowReadsNoticeComponent } from '../../../core/tabs/components/window-reads-notice.component';
 import {
   SETTINGS_ALIASES,
   SETTINGS_GROUPS,
@@ -31,6 +33,7 @@ import {
   SettingsSectionDef,
   SettingsShellService,
 } from '../shell';
+import { VxDialogComponent } from '../../../shared/components/dialog';
 
 /** Below this width the sidebar and the section cannot both be readable: one pane at a time. */
 const COMPACT_BREAKPOINT = 900;
@@ -64,10 +67,10 @@ const normalise = (text: string): string =>
 @Component({
   selector: 'app-settings-modal',
   standalone: true,
-  imports: [NgComponentOutlet, NgTemplateOutlet, A11yModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
+  imports: [NgComponentOutlet, NgTemplateOutlet, VxDialogComponent, LucideAngularModule, TranslateModule, WindowReadsNoticeComponent, ...FORMAT_PIPES],
   templateUrl: './settings-modal.component.html',
   styleUrls: ['./settings-modal.component.scss'],
-  providers: [SettingsShellService],
+  providers: [SettingsShellService, { provide: WINDOW_SURFACE, useFactory: () => inject(SettingsModalComponent).surface }],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsModalComponent implements AfterViewInit {
@@ -80,15 +83,17 @@ export class SettingsModalComponent implements AfterViewInit {
   private readonly title = inject(Title);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly reads = inject(WindowReadsService);
+
+  /** Settings is a window of its own over the tabs: what fails to load here is missing here (V-22). */
+  readonly surface: WindowSurface = { id: 'settings', reload: () => void this.reloadSection() };
 
   protected readonly BackIcon = ArrowLeft;
   protected readonly SearchIcon = Search;
-  protected readonly CloseIcon = X;
   protected readonly LockIcon = Lock;
   protected readonly SavedIcon = CheckCircle2;
   protected readonly groups = SETTINGS_GROUPS;
 
-  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
 
   /** The section asked for, after resolving the ids that used to exist. */
@@ -157,7 +162,6 @@ export class SettingsModalComponent implements AfterViewInit {
   }));
 
   private previousTitle = '';
-  private previouslyFocused: HTMLElement | null = null;
   private loadToken = 0;
 
   constructor() {
@@ -168,13 +172,13 @@ export class SettingsModalComponent implements AfterViewInit {
       untracked(() => {
         this.shell.reset();
         this.shell.canEdit.set(this.canEdit());
-        this.component.set(null);
-        if (!section || denied) return;
-        const token = ++this.loadToken;
-        void section.load().then((type) => {
-          if (token === this.loadToken) this.component.set(type);
-        });
+        void this.mountSection(denied ? null : section);
       });
+    });
+    const leave = this.reads.enter(this.surface.id);
+    this.destroyRef.onDestroy(() => {
+      leave();
+      this.reads.clear(this.surface.id);
     });
     effect(() => this.shell.canEdit.set(this.canEdit()));
 
@@ -187,12 +191,7 @@ export class SettingsModalComponent implements AfterViewInit {
       this.title.setTitle(label ? `${label} · ${settings} | Virtex` : `${settings} | Virtex`);
     });
 
-    this.previouslyFocused = this.document.activeElement as HTMLElement | null;
-    this.destroyRef.onDestroy(() => {
-      this.title.setTitle(this.previousTitle);
-      // Focus goes back where it was before Settings opened.
-      this.previouslyFocused?.focus?.();
-    });
+    this.destroyRef.onDestroy(() => this.title.setTitle(this.previousTitle));
   }
 
   ngAfterViewInit(): void {
@@ -204,14 +203,6 @@ export class SettingsModalComponent implements AfterViewInit {
   @HostListener('window:resize')
   measure(): void {
     this.compact.set((this.document.defaultView?.innerWidth ?? 1200) < COMPACT_BREAKPOINT);
-  }
-
-  /** Escape closes — unless another dialog (a step-up, a confirmation) is the one on top. */
-  @HostListener('document:keydown.escape', ['$event'])
-  onEscape(event: KeyboardEvent): void {
-    if (this.document.querySelector('.cdk-overlay-container [role="dialog"], .cdk-overlay-container [role="alertdialog"], app-dialog-host [role="dialog"], app-dialog-host [role="alertdialog"]')) return;
-    event.preventDefault();
-    void this.close();
   }
 
   isActive(section: SettingsSectionDef): boolean {
@@ -267,6 +258,23 @@ export class SettingsModalComponent implements AfterViewInit {
     if (decision === 'save') return this.shell.save();
     this.shell.discard();
     return true;
+  }
+
+  private async mountSection(section: SettingsSectionDef | null): Promise<void> {
+    const token = ++this.loadToken;
+    this.component.set(null);
+    this.reads.clear(this.surface.id);
+    if (!section) return;
+    const type = await section.load();
+    if (token === this.loadToken) this.component.set(type);
+  }
+
+  /** Loads the section again after a failed read, asking first when that would lose unsaved work. */
+  private async reloadSection(): Promise<void> {
+    if (!(await this.confirmLeave())) return;
+    this.shell.reset();
+    this.shell.canEdit.set(this.canEdit());
+    await this.mountSection(this.denied() ? null : this.current());
   }
 
   private applies(section: SettingsSectionDef): boolean {

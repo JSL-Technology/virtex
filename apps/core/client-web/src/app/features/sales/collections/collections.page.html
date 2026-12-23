@@ -267,7 +267,7 @@
         <section class="co__block">
           <h3 class="co__h3">{{ 'collections.history' | translate }}</h3>
           @if (!activities().length) {
-            <p class="co__muted">{{ 'collections.history_empty' | translate }}</p>
+            <p class="co__muted">{{ 'collections.history_empty' | vxNone }}</p>
           } @else {
             <ol class="co__timeline">
               @for (activity of activities(); track activity.id) {

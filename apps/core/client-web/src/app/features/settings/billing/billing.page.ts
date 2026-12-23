@@ -5,18 +5,20 @@ import { CommonModule } from '@angular/common';
 import { LucideAngularModule, CreditCard, Download, CheckCircle, Info, Zap, ExternalLink, AlertTriangle, RefreshCw, Settings } from 'lucide-angular';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BillingService, BillingOverview, BillingInvoice, UsageMetric } from '../../../core/services/billing';
-import { StepUpService, StepUpScope } from '../../../core/services/step-up.service';
+import { StepUpService } from '../../../core/services/step-up.service';
 import { formatPlanPrice, minorUnitFactorFor } from '../../../core/models/plan.model';
 import { LanguageService } from '../../../core/services/language';
 import { TranslateService } from '@ngx-translate/core';
 import { composeKey } from '@virtex/shared/types';
 import { VxSpinnerComponent } from '../../../shared/components/feedback';
 import { VxPaymentCardComponent } from '../../../shared/components/payment-card';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { authorization } from '../../../core/services/step-up-actions';
 
 @Component({
   selector: 'app-billing-page',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, VxSpinnerComponent, VxPaymentCardComponent, ...FORMAT_PIPES],
+  imports: [NonePipe, CommonModule, LucideAngularModule, TranslateModule, VxSpinnerComponent, VxPaymentCardComponent, ...FORMAT_PIPES],
   templateUrl: './billing.page.html',
   styleUrls: ['./billing.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -177,7 +179,7 @@ export class BillingPage implements OnInit {
     this.isRedirecting.set(true);
     this.checkoutError.set(null);
 
-    this.stepUpService.requireStepUp(StepUpScope.MANAGE_PAYMENT, this.viewContainerRef, () =>
+    this.stepUpService.requireStepUp(authorization('change_plan', { plan: this.availablePlans().find((plan) => plan.slug === planSlug)?.name }), this.viewContainerRef, () =>
       this.billingService.changePlan(planSlug),
     ).subscribe({
       next: (ok) => {
@@ -198,7 +200,7 @@ export class BillingPage implements OnInit {
     this.isOpeningPortal.set(true);
     this.checkoutError.set(null);
 
-    this.stepUpService.requireStepUp(StepUpScope.MANAGE_PAYMENT, this.viewContainerRef, () => {
+    this.stepUpService.requireStepUp(authorization('open_billing_portal'), this.viewContainerRef, () => {
       return this.billingService.openBillingPortal();
     }).subscribe({
       next: (ok) => {

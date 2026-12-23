@@ -16,6 +16,7 @@ import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { ExportLanguagePreference } from '../../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../../shared/components/export-language';
 import { NotificationService } from '../../../../core/services/notification';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 
 /**
  * The balance sheet.
@@ -37,7 +38,7 @@ import { NotificationService } from '../../../../core/services/notification';
 @Component({
   selector: 'app-balance-sheet-page',
   standalone: true,
-  imports: [VxExportLanguageComponent, CommonModule, FormsModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxAmountComponent, VxDimensionFilterComponent, VxDateFieldComponent],
+  imports: [NonePipe, VxExportLanguageComponent, CommonModule, FormsModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxAmountComponent, VxDimensionFilterComponent, VxDateFieldComponent],
   templateUrl: './balance-sheet.page.html',
   styleUrls: ['./balance-sheet.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

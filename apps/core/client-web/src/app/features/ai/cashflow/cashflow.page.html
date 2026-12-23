@@ -98,7 +98,7 @@
               }
             </ul>
           } @else {
-            <p class="cf__muted">{{ 'ai.cashflow.drivers.none' | translate }}</p>
+            <p class="cf__muted">{{ 'ai.cashflow.drivers.none' | vxNone }}</p>
           }
         </section>
       </div>
@@ -152,7 +152,7 @@
             <p class="cf__muted">{{ 'ai.cashflow.documents.showing' | translate: { shown: documents().length, total: documentsTotal() } }}</p>
           }
         } @else {
-          <p class="cf__muted">{{ 'ai.cashflow.documents.none' | translate }}</p>
+          <p class="cf__muted">{{ 'ai.cashflow.documents.none' | vxNone }}</p>
         }
       </section>
 

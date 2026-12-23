@@ -79,7 +79,7 @@
           }
           @default {
             @if (activity().length === 0) {
-              <div class="ov-state ov-state--empty">{{ 'overview.activity.empty' | translate }}</div>
+              <div class="ov-state ov-state--empty">{{ 'overview.activity.empty' | vxNone }}</div>
             } @else {
               <ul class="ov-activity-list">
                 @for (item of activity(); track item.id) {
@@ -136,7 +136,7 @@
             }
             @default {
               @if (events().length === 0) {
-                <div class="ov-state ov-state--empty">{{ 'overview.events.empty' | translate }}</div>
+                <div class="ov-state ov-state--empty">{{ 'overview.events.empty' | vxNone }}</div>
               } @else {
                 <ul class="ov-events-list">
                   @for (item of events(); track item.id) {

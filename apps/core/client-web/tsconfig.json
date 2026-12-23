@@ -26,11 +26,14 @@
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,
-    "strictInjectionParameters": false,
-    "strictInputAccessModifiers": false,
-    "typeCheckHostBindings": false,
-    "strictTemplates": false,
-    "fullTemplateTypeCheck": false
+    // Every option that makes the compiler read the templates. They were off, and four lists wrote
+    // the word «true» where a message goes, the status bar never showed the company's currency and
+    // two catalogues lost their translations on the way to the screen (auditoría 2026-12-21, V-23).
+    // Fix the type at its source; `$any()` only for what the platform itself leaves untyped.
+    "strictTemplates": true,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true,
+    "typeCheckHostBindings": true
   },
   "files": [],
   "include": [],

@@ -26,7 +26,7 @@ export class ReceivedPurchaseDocumentsPage implements OnInit {
 
   readonly rows = signal<ReceivedPurchaseDocument[]>([]);
   readonly loading = signal(false);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
   readonly onlyPending = signal(true);
   readonly visible = computed(() => (this.onlyPending() ? this.rows().filter((row) => !row.billId) : this.rows()));
   readonly empty = computed(() => !this.loading() && !this.error() && this.visible().length === 0);
@@ -37,16 +37,15 @@ export class ReceivedPurchaseDocumentsPage implements OnInit {
 
   load(): void {
     this.loading.set(true);
-    this.error.set(false);
+    this.error.set(null);
     this.accountsPayable.receivedDocuments().subscribe({
       next: (rows) => {
         this.rows.set(rows);
         this.loading.set(false);
       },
-      error: (err) => {
+      error: (error: unknown) => {
         this.loading.set(false);
-        this.error.set(true);
-        this.notifications.showHttpError(err, 'accounts_payable.received.load_failed');
+        this.error.set(this.notifications.httpErrorMessage(error, 'accounts_payable.received.load_failed'));
       },
     });
   }

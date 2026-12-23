@@ -6,11 +6,13 @@ import { DashboardApiService } from '../../../../core/api/dashboard-api.service'
 import { Observable, map } from 'rxjs';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { KpiPendingComponent } from '../kpi-pending.component';
+import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
 
 @Component({
   selector: 'app-kpi-quick-ratio',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
+  imports: [CommonModule, KpiPendingComponent, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
   templateUrl: './kpi-quick-ratio.html',
   styleUrls: ['../kpi-roe/kpi-roe.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,7 +29,7 @@ export class KpiQuickRatio implements OnInit {
 
   ngOnInit(): void {
     this.kpi$ = this.dashboardApiService.getQuickRatio().pipe(
-      map(data => ({
+      map((data): Kpi => ({
         title: 'dash.widget.kpi_quick_ratio.title',
         value: data.quickRatio.toString(), // CORRECCIÓN: Se envía el número directamente
         comparisonValue: '', // El backend no provee comparación aún
@@ -35,7 +37,8 @@ export class KpiQuickRatio implements OnInit {
         isPositive: data.quickRatio > 1, // Un ratio > 1 se considera saludable
         iconName: 'FlaskConical',
         color: 'green'
-      }))
+      })),
+      leaveToWindow(),
     );
   }
 

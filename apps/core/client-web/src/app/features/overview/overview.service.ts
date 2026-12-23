@@ -17,6 +17,7 @@ import {
   Workflow,
   CreditCard,
   Users,
+  type LucideIconData,
 } from 'lucide-angular';
 
 import { environment } from '../../../environments/environment';
@@ -114,7 +115,7 @@ export class OverviewService {
  * on the dashboard — nothing at all). A deleted record has nothing to open, so it leads to `route`,
  * the list, as does an entity with no screen of its own.
  */
-const ENTITY_VIEW: Record<string, { kind: ActivityKind; icon: unknown; key: string; route: string; record?: (id: string) => string }> = {
+const ENTITY_VIEW: Record<string, { kind: ActivityKind; icon: LucideIconData; key: string; route: string; record?: (id: string) => string }> = {
   invoices:          { kind: 'invoice', icon: Receipt,    key: 'INVOICES',          route: '/invoices',                  record: (id) => `/invoices/${id}` },
   customer_payments: { kind: 'payment', icon: CreditCard, key: 'CUSTOMER_PAYMENTS', route: '/customer-receipts' },
   vendor_bills:      { kind: 'bill',    icon: Truck,      key: 'VENDOR_BILLS',      route: '/accounts-payable',          record: (id) => `/accounts-payable/${id}` },
@@ -126,7 +127,7 @@ const ENTITY_VIEW: Record<string, { kind: ActivityKind; icon: unknown; key: stri
   workflow_definitions: { kind: 'entry', icon: Workflow,  key: 'WORKFLOW_DEFINITIONS', route: '/workflows',                  record: (id) => `/workflows/${id}/edit` },
 };
 
-const EVENT_VIEW: Record<string, { icon: unknown; overdue: boolean }> = {
+const EVENT_VIEW: Record<string, { icon: LucideIconData; overdue: boolean }> = {
   RECEIVABLE_DUE:      { icon: Receipt,       overdue: false },
   RECEIVABLE_OVERDUE:  { icon: AlertTriangle, overdue: true  },
   PAYABLE_DUE:         { icon: Truck,         overdue: false },
@@ -229,7 +230,7 @@ export interface QuickAction {
   /** Clave i18n de la etiqueta. */
   labelKey: string;
   /** Icono Lucide (objeto de datos del icono). */
-  icon: unknown;
+  icon: LucideIconData;
   /** Ruta del workspace que abre/enfoca la pestaña correspondiente. */
   route: string;
   /** Permisos requeridos (espejo del permissionsGuard). */
@@ -242,7 +243,7 @@ export type ActivityKind = 'invoice' | 'bill' | 'entry' | 'product' | 'contact' 
 export interface ActivityItem {
   id: string;
   kind: ActivityKind;
-  icon: unknown;
+  icon: LucideIconData;
   /** i18n key of the sentence; `reference` is its only parameter. */
   titleKey: string;
   reference: string | null;
@@ -259,7 +260,7 @@ export interface EventItem {
   id: string;
   /** The invoice «Registrar cobro» opens a receipt for, when the event is a receivable. */
   collectInvoiceId: string | null;
-  icon: unknown;
+  icon: LucideIconData;
   /** Past its date: worth showing differently from something merely upcoming. */
   overdue: boolean;
   titleKey: string;

@@ -59,6 +59,11 @@
     "en": "Someone else puts it in force. What is used is computed from the releases still standing: cancelling one gives its units back.",
     "pt": "Outra pessoa o põe em vigor. O usado calcula-se das ordens emitidas que continuam de pé: anular uma devolve as suas unidades."
   },
+  "purchasing.agreements.load_failed": {
+    "es": "No se pudieron cargar los acuerdos de compra.",
+    "en": "The purchase agreements could not be loaded.",
+    "pt": "Não foi possível carregar os acordos de compra."
+  },
   "purchasing.agreements.max_amount": {
     "es": "Tope total (sin impuesto)",
     "en": "Overall ceiling (before tax)",
@@ -208,6 +213,11 @@
     "es": "Se prorratea sobre las líneas de inventario según el método del tipo: lo que sigue en almacén sube de costo promedio y lo ya vendido va al costo de ventas.",
     "en": "It is prorated over the stocked lines by the type’s method: what is still in the warehouse rises in average cost, and what was already sold goes to the cost of sales.",
     "pt": "É rateado pelas linhas de inventário segundo o método do tipo: o que está em armazém sobe de custo médio e o já vendido vai para o custo das vendas."
+  },
+  "purchasing.landed_costs.load_failed": {
+    "es": "No se pudieron cargar los costos de importación.",
+    "en": "The landed costs could not be loaded.",
+    "pt": "Não foi possível carregar os custos de importação."
   },
   "purchasing.landed_costs.method.quantity": {
     "es": "por cantidad",
@@ -1297,6 +1307,11 @@
     "es": "Las líneas se toman de la solicitud de compra.",
     "en": "The lines are taken from the requisition.",
     "pt": "As linhas são tiradas da requisição."
+  },
+  "purchasing.rfqs.load_failed": {
+    "es": "No se pudieron cargar las solicitudes de cotización.",
+    "en": "The requests for quotation could not be loaded.",
+    "pt": "Não foi possível carregar os pedidos de cotação."
   },
   "purchasing.rfqs.net": {
     "es": "Neto",

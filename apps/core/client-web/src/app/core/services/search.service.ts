@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -51,9 +51,9 @@ export class SearchService {
    * The server needs two characters at least (one matches half the catalogue and says nothing),
    * so a shorter query is answered here with nothing rather than sent to be refused.
    */
-  search(query: string): Observable<SearchResultGroup[]> {
+  search(query: string, context?: HttpContext): Observable<SearchResultGroup[]> {
     const q = (query ?? '').trim();
     if (q.length < SEARCH_MIN_LENGTH) return of([]);
-    return this.http.get<SearchResultGroup[]>(this.apiUrl, { params: { q } });
+    return this.http.get<SearchResultGroup[]>(this.apiUrl, { params: { q }, context });
   }
 }

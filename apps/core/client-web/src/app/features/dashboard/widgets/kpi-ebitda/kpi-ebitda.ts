@@ -6,11 +6,13 @@ import { DashboardApiService } from '../../../../core/api/dashboard-api.service'
 import { Observable, map } from 'rxjs';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { KpiPendingComponent } from '../kpi-pending.component';
+import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
 
 @Component({
   selector: 'app-kpi-ebitda',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
+  imports: [CommonModule, KpiPendingComponent, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
   templateUrl: './kpi-ebitda.html',
   styleUrls: ['../kpi-roe/kpi-roe.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,7 +29,7 @@ export class KpiEbitdaComponent implements OnInit {
 
   ngOnInit(): void {
     this.kpi$ = this.dashboardApiService.getEBITDA().pipe(
-      map(data => ({
+      map((data): Kpi => ({
         title: 'dash.widget.kpi_ebitda.title',
         value: data.ebitda.toFixed(2),
         comparisonValue: '', // El backend no provee comparación aún
@@ -35,7 +37,8 @@ export class KpiEbitdaComponent implements OnInit {
         isPositive: data.ebitda > 0,
         iconName: 'DollarSign',
         color: 'purple'
-      }))
+      })),
+      leaveToWindow(),
     );
   }
 

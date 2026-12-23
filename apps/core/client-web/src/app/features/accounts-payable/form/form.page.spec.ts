@@ -7,7 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { VendorBillFormPage } from './form.page';
 import { DialogService } from '../../../core/services/dialog.service';
 import { environment } from '../../../../environments/environment';
@@ -109,6 +109,8 @@ describe('VendorBillFormPage', () => {
     },
   ];
 
+  const paymentMethods = [{ code: '03', name: 'Cheque', nameTranslations: { es: 'Cheque', en: 'Cheque QA' } }];
+
   const flushPickers = () => {
     //  Ni la lista de proveedores ni el plan de cuentas se descargan al abrir: los dos selectores
     //  buscan en el servidor mientras el usuario teclea. Lo que queda es lo que la página sí
@@ -144,7 +146,7 @@ describe('VendorBillFormPage', () => {
       imports: [VendorBillFormPage],
       providers: [
         provideTestCountryPack(),
-        { provide: PaymentMethodsService, useValue: { active: () => of([]), list: () => of([]) } },
+        { provide: PaymentMethodsService, useValue: { active: () => of(paymentMethods), list: () => of(paymentMethods) } },
         provideTestBranches(),provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
 
@@ -157,6 +159,18 @@ describe('VendorBillFormPage', () => {
   afterEach(() => {
     flushResolvedPickers();
     httpMock.verify();
+  });
+
+  it('ofrece la forma de pago en el idioma de quien lee, no solo en el del libro (V-23)', () => {
+    // The row was typed without its translations, so the template asked for a field that was always
+    // undefined and nothing said so until the templates were compiled in strict mode.
+    flushPickers();
+    const locale = TestBed.inject(LocaleStore);
+    locale.setTenantContext({ booksLanguage: 'es' } as Parameters<LocaleStore['setTenantContext']>[0]);
+    locale.setLanguage('en');
+    fixture.detectChanges();
+    const options = [...(fixture.nativeElement as HTMLElement).querySelectorAll('option')].map((option) => option.textContent?.trim());
+    expect(options).toContain('03 — Cheque QA');
   });
 
   /**

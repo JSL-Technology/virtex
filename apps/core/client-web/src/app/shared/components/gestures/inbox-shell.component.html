@@ -28,14 +28,10 @@
         </div>
       }
       @case ('error') {
-        <div class="ib__state ib__state--error" role="alert">
-          <lucide-icon [img]="OverdueIcon" size="28" aria-hidden="true"></lucide-icon>
-          <p class="ib__state-title">{{ error() | translate }}</p>
-          <button type="button" class="ib__retry" (click)="reload.emit()">
-            <lucide-icon [img]="ReloadIcon" size="15" aria-hidden="true"></lucide-icon>
-            <span>{{ 'common.retry' | translate }}</span>
-          </button>
-        </div>
+        <vx-error-state class="ib__state" [titleKey]="error()!" (retry)="reload.emit()" />
+      }
+      @case ('unknown') {
+        <vx-unknown-state class="ib__state" />
       }
       @case ('clear') {
         <!-- La bandeja vacía es la respuesta buena, y se dice como tal. -->

@@ -11,6 +11,7 @@ import {
   ProductCategory,
 } from '../../../core/api/product-categories.service';
 import { VxBadgeComponent } from '../../../shared/components/badge';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /** One row as the table draws it: the category plus how deep it sits in the tree. */
 interface CategoryRow {
@@ -39,7 +40,7 @@ interface CategoryRow {
 @Component({
   selector: 'app-categories-page',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, ListShellComponent, VxBadgeComponent],
+  imports: [NonePipe, CommonModule, LucideAngularModule, TranslateModule, ListShellComponent, VxBadgeComponent],
   templateUrl: './categories.page.html',
   styleUrls: ['./categories.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

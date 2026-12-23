@@ -40,17 +40,6 @@
   font-size: var(--text-xs);
 }
 
-.jurisdictional__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-
-  p { margin: 0; }
-}
-
-.jurisdictional__empty-title { font-weight: 600; }
-
 .jurisdictional__form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

@@ -1,3 +1,4 @@
+import type { LocalizedName } from '@virtex/shared/types';
 import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
@@ -186,7 +187,7 @@ export interface InvoicingContext {
    * The fixed taxes of the tenant's catalogue in force today (FAC-TX-01), with their amount per
    * unit in the books' currency: what a product can carry beside its rate.
    */
-  fixedTaxes: Array<{ id: string; name: string; amount: number }>;
+  fixedTaxes: Array<{ id: string; name: string; nameTranslations: LocalizedName; amount: number }>;
   /**
    * Whether the market's regime issues sales debit notes through the product (FAC-INV-05): the
    * screen offers one only where the server would issue it.
@@ -2908,7 +2909,7 @@ export class InvoicesService {
         })
       )
         .filter((tax) => (!tax.effectiveFrom || tax.effectiveFrom <= today) && (!tax.effectiveTo || tax.effectiveTo >= today))
-        .map((tax) => ({ id: tax.id, name: tax.name, amount: Number(tax.rate) })),
+        .map((tax) => ({ id: tax.id, name: tax.name, nameTranslations: tax.nameTranslations, amount: Number(tax.rate) })),
       debitNotes: typeof this.fiscalAdapterFactory.forCountry(countryCode).assignDebitNoteNumber === 'function',
       taxRequiresConfiguration: market.taxes.scheme.configurationRequired,
       taxModel: market.taxes.model,

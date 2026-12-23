@@ -5,7 +5,7 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Calculator, CheckCircle, Banknote, XCircle, Plus, Trash2 } from 'lucide-angular';
-import { Observable, catchError, finalize, forkJoin, of } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 import { TreasuryService, CashPositionRow } from '../../../accounting/data/treasury.service';
 import { DocumentShellComponent, DocumentTone } from '../../../../shared/components/gestures';
 import { NotificationService } from '../../../../core/services/notification';
@@ -22,6 +22,7 @@ import { VxAmountComponent } from '../../../../shared/components/amount';
 import { refreshWhenStale } from '../../../../core/data/data-version.service';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
 import { AuthService } from '../../../../core/services/auth';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 
 /**
  * One payroll run, from draft to paid.
@@ -45,7 +46,7 @@ import { AuthService } from '../../../../core/services/auth';
 @Component({
   selector: 'app-payroll-run-detail-page',
   standalone: true,
-  imports: [...VX_SORT, CommonModule, DocumentShellComponent, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent],
+  imports: [NonePipe, ...VX_SORT, CommonModule, DocumentShellComponent, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent],
   templateUrl: './detail.page.html',
   styleUrls: ['./detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -195,7 +196,7 @@ export class PayrollRunDetailPage implements OnInit {
       });
       if (!acknowledged) return;
     }
-    this.act(this.payroll.approve(this.id!, warnings.length > 0));
+    this.act(this.payroll.approve(this.id!, { ...this.whatIsPaid(), people: String(this.payslips().length) }, warnings.length > 0));
   }
 
   /**
@@ -218,6 +219,12 @@ export class PayrollRunDetailPage implements OnInit {
     const net = Number(this.run()?.totalNet ?? 0);
     return !!account && Number(account.balanceInBaseCurrency) < net;
   });
+
+  /** What the password will be asked for: which payroll and how much it comes to. */
+  private whatIsPaid(): { period: string; net_pay: string } {
+    const run = this.run();
+    return { period: this.documentTitle(), net_pay: this.format.money(Number(run?.totalNet ?? 0), run?.currencyCode ?? null) };
+  }
 
   pay(): void {
     const run = this.run();
@@ -261,7 +268,7 @@ export class PayrollRunDetailPage implements OnInit {
       if (!proceed) return;
     }
     this.paying.set(false);
-    this.act(this.payroll.pay(this.id!, { bankAccountId: accountId }));
+    this.act(this.payroll.pay(this.id!, { bankAccountId: accountId }, { ...this.whatIsPaid(), from_account: this.payFromAccount()?.name }));
   }
 
   cancelPay(): void {
@@ -320,7 +327,7 @@ export class PayrollRunDetailPage implements OnInit {
       if (calculation === 'PERCENTAGE') return { ...base, ...(row.rate !== null && row.rate !== undefined ? { rate: row.rate } : {}) };
       return { ...base, amount: row.amount ?? 0 };
     });
-    this.payroll.replaceInputs(this.id!, items as PayrollInput[]).subscribe({
+    this.payroll.replaceInputs(this.id!, items as PayrollInput[], this.documentTitle()).subscribe({
       next: (rows) => {
         this.busy.set(false);
         this.inputs.set(rows);
@@ -364,17 +371,27 @@ export class PayrollRunDetailPage implements OnInit {
   private load(id: string): void {
     this.loading.set(true);
     this.failed.set(false);
+    //  The payroll first: reading its payslips asks for the password, and the prompt says which one.
+    //  Without a payroll there is nothing to ask it for.
+    const run$ = this.payroll.getRun(id).pipe(
+      catchError(() => of(null)),
+      switchMap((run) =>
+        forkJoin({
+          run: of(run),
+          payslips: run ? this.payroll.payslips(id, run.name).pipe(catchError(() => of([] as Payslip[]))) : of([] as Payslip[]),
+          inputs: run ? this.payroll.listInputs(id, run.name).pipe(catchError(() => of([] as PayrollInput[]))) : of([] as PayrollInput[]),
+        }),
+      ),
+    );
     forkJoin({
-      run: this.payroll.getRun(id).pipe(catchError(() => of(null))),
-      payslips: this.payroll.payslips(id).pipe(catchError(() => of([] as Payslip[]))),
-      inputs: this.payroll.listInputs(id).pipe(catchError(() => of([] as PayrollInput[]))),
+      protectedData: run$,
       concepts: this.payroll.listConcepts().pipe(catchError(() => of([] as PayrollConcept[]))),
       employees: this.hcm.listEmployees({ pageSize: 500 }).pipe(catchError(() => of(null))),
     })
       //  Si alguna fuente terminara sin emitir, `forkJoin` no llamaría a `subscribe` y la pestaña
       //  se quedaría en «Cargando» para siempre (QA A-03). `finalize` garantiza que la carga acabe.
       .pipe(finalize(() => this.loading.set(false)))
-      .subscribe(({ run, payslips, inputs, concepts, employees }) => {
+      .subscribe(({ protectedData: { run, payslips, inputs }, concepts, employees }) => {
       this.run.set(run);
       this.payslips.set(payslips);
       this.inputs.set(inputs);

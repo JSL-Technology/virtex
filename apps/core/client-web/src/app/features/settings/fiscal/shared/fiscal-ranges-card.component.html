@@ -73,7 +73,7 @@
     @if (loading()) {
       <p class="ranges__empty">{{ 'common.loading' | translate }}</p>
     } @else if (ranges().length === 0) {
-      <p class="ranges__empty">{{ 'settings.pages.einvoicing.no_ranges' | translate }}</p>
+      <p class="ranges__empty">{{ 'settings.pages.einvoicing.no_ranges' | vxNone }}</p>
     } @else {
       <div class="table-scroll">
         <table [appSort]="table.sort" class="data-table">

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, effect, HostListener, ElementRef, DestroyRef, afterNextRender } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, effect, ElementRef, DestroyRef, afterNextRender } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { GridsterModule, GridsterConfig, GridType, CompactType, DisplayGrid } from 'angular-gridster2';
 import { DashboardService, DashboardWidget } from '../../core/services/dashboard';
@@ -30,6 +30,7 @@ import { KpiFcfComponent } from './widgets/kpi-fcf/kpi-fcf';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PinnedChartsComponent } from '../ai/copilot/pinned-charts.component';
 import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { VxDialogComponent } from '../../shared/components/dialog';
 
 /**
  * The business indicators: configurable widgets over the tenant's own figures.
@@ -41,7 +42,7 @@ import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [CommonModule, GridsterModule, LucideAngularModule, // ✅ CORRECCIÓN: Se añaden todos los widgets a la lista de imports
+  imports: [VxDialogComponent, CommonModule, GridsterModule, LucideAngularModule, // ✅ CORRECCIÓN: Se añaden todos los widgets a la lista de imports
     StatSummary, ComparisonChart, AlertsPanel, SalesChart, InvoiceStatus, LowStockProducts, TopProductsChart, RecentActivity, CashflowChart, ExpensesChart, ArAgingChart, FinancialRatios, KpiRoe, KpiRoa, KpiCurrentRatio, KpiQuickRatio, KpiWorkingCapital, KpiLeverageComponent, KpiNetMarginComponent, KpiEbitdaComponent, KpiFcfComponent, PinnedChartsComponent, TranslatePipe, ...FORMAT_PIPES],
   templateUrl: './dashboard.page.html',
   styleUrls: ['./dashboard.page.scss'],
@@ -104,20 +105,6 @@ export class DashboardPage implements OnInit {
 
   ngOnInit(): void {
     this.updateGridOptions(this.isEditMode());
-  }
-
-  /**
-   * Escape closes the widget drawer.
-   *
-   * The overlay's click handler is a mouse convenience; Escape is the keyboard equivalent, and it
-   * is handled here at the document level rather than by giving the overlay a tab stop it should
-   * not have.
-   */
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
-    if (this.isAddPanelOpen()) {
-      this.isAddPanelOpen.set(false);
-    }
   }
 
   toggleEditMode(): void {

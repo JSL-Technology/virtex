@@ -40,7 +40,7 @@ import {
 import { AuthService } from '../../../core/services/auth';
 import { NotificationService } from '../../../core/services/notification';
 import { UsersService } from '../../../core/api/users.service';
-import { StepUpService, StepUpScope } from '../../../core/services/step-up.service';
+import { StepUpService } from '../../../core/services/step-up.service';
 import { SecuritySettingsComponent } from '../components/security-settings/security-settings.component';
 import { PhoneVerificationModalComponent } from '../components/phone-verification-modal/phone-verification-modal.component';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -64,6 +64,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
 };
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
+import { authorization } from '../../../core/services/step-up-actions';
 
 // Typed Form Interface
 interface ProfileForm {
@@ -395,7 +396,7 @@ export class MyProfilePage implements OnInit {
     const { currentPassword, newPassword } = this.passwordForm.getRawValue();
 
     // The current password is the step-up proof too: it is not asked for twice (QA R3-B07).
-    this.stepUpService.requireStepUpWithPassword(StepUpScope.CHANGE_PASSWORD, this.viewContainerRef, currentPassword ?? '', () =>
+    this.stepUpService.requireStepUpWithPassword(authorization('change_password'), this.viewContainerRef, currentPassword ?? '', () =>
       this.authService.changePassword({ currentPassword: currentPassword ?? '', newPassword: newPassword ?? '' }),
     ).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
@@ -458,7 +459,7 @@ export class MyProfilePage implements OnInit {
     }
 
     this.stepUpService
-      .requireStepUp(StepUpScope.CHANGE_EMAIL, this.viewContainerRef, () =>
+      .requireStepUp(authorization('change_email', { new_email: newEmail }), this.viewContainerRef, () =>
         // The password field is unused: StepUpGuard has already re-verified identity with the
         // strongest factor the account holds, and the service is told so explicitly.
         this.usersService.requestEmailChange({ newEmail, currentPassword: '' }),

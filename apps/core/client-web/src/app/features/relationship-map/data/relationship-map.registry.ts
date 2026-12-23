@@ -17,6 +17,7 @@ import {
   Target,
   Users,
   Wallet,
+  type LucideIconData,
 } from 'lucide-angular';
 import { FlowDocumentType } from './relationship-map.models';
 
@@ -29,7 +30,7 @@ import { FlowDocumentType } from './relationship-map.models';
  * Every route is relative to the organisation (`ActiveOrganizationService.urlFor` prefixes it).
  */
 export interface FlowTypePresentation {
-  icon: unknown;
+  icon: LucideIconData;
   route: ((id: string) => string) | null;
 }
 

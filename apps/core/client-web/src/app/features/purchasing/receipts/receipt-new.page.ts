@@ -14,6 +14,7 @@ import { Warehouse, WarehousesService } from '../../masters/data/warehouses.serv
 import { PurchaseOrder, PurchasingService } from '../data/purchasing.service';
 import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.component';
 import type { DocumentLot } from '../../inventory/data/stock.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 const QUANTITY_EPSILON = 0.000001;
 const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
@@ -42,7 +43,7 @@ interface ReceiptLineValue {
 @Component({
   selector: 'app-goods-receipt-new-page',
   standalone: true,
-  imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent, LotLinesEditorComponent],
+  imports: [NonePipe, VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent, LotLinesEditorComponent],
   templateUrl: './receipt-new.page.html',
   styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

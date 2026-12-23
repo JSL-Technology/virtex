@@ -169,6 +169,16 @@
     "en": "Delete tax",
     "pt": "Excluir imposto"
   },
+  "dialog.delete_user.message": {
+    "es": "Vas a eliminar a {{name}}. Esta acción no se puede deshacer. ¿Quieres continuar?",
+    "en": "You are about to delete {{name}}. This cannot be undone. Continue?",
+    "pt": "Você vai excluir {{name}}. Esta ação não pode ser desfeita. Deseja continuar?"
+  },
+  "dialog.delete_user.title": {
+    "es": "Eliminar al usuario",
+    "en": "Delete the user",
+    "pt": "Excluir o usuário"
+  },
   "dialog.impersonate_user.message": {
     "es": "Vas a usar el sistema como {{name}}. Todo lo que hagas quedará registrado. ¿Quieres continuar?",
     "en": "You will use the system as {{name}}. Everything you do is recorded. Continue?",

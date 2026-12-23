@@ -202,7 +202,7 @@
                   <td>{{ 'hcm.employees.form.frequency_label.' + pay.payFrequency | translate }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="3" class="muted">{{ 'hcm.employees.form.no_pay' | translate }}</td></tr>
+                <tr><td colspan="3" class="muted">{{ 'hcm.employees.form.no_pay' | vxNone }}</td></tr>
               }
             </tbody>
           </table>

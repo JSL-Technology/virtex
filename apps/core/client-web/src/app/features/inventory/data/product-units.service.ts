@@ -2,6 +2,7 @@ import { Injectable, Signal, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, catchError, of, shareReplay } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 
 /** One unit a document line of a product can be in, and the stock units one of it holds. */
 export interface ProductUnitOption {
@@ -96,7 +97,7 @@ export class LineUnits {
   /** Loads a product's units; `then` runs once they are known (never, if the server fails). */
   load(productId: string | null | undefined, then?: (units: ProductUnits) => void): void {
     if (!productId) return;
-    this.service.unitsOf(productId).subscribe((units) => {
+    this.service.unitsOf(productId).pipe(leaveToWindow()).subscribe((units) => {
       if (!units) return;
       if (this.loaded().get(productId) !== units) this.loaded.update((map) => new Map(map).set(productId, units));
       then?.(units);

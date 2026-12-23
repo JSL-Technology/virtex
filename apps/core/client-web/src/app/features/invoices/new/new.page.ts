@@ -51,6 +51,8 @@ import { PercentInputDirective } from '../../../shared/directives/percent-input.
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payment-methods.service';
 import { VxFiscalFieldsComponent, answeredFiscalFields, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 
 /**
  * Issuing a sales document.
@@ -70,7 +72,7 @@ import { VxFiscalFieldsComponent, answeredFiscalFields, syncFiscalFieldControls 
 @Component({
   selector: 'app-new-invoice-page',
   standalone: true,
-  imports: [LotLinesEditorComponent, VxNumberInputDirective, PercentInputDirective, VxFiscalFieldsComponent,
+  imports: [NonePipe, LotLinesEditorComponent, VxNumberInputDirective, PercentInputDirective, VxFiscalFieldsComponent,
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
@@ -328,7 +330,7 @@ export class NewInvoicePage implements OnInit {
     this.loadPaymentMethods();
     //  Los clientes ya NO se descargan enteros al abrir: el campo los busca en el servidor. Ver
     //  `searchCustomers` más abajo.
-    this.currenciesService.getCurrencies().subscribe((data) => this.currencies.set(data));
+    this.currenciesService.getCurrencies().pipe(leaveToWindow()).subscribe((data) => this.currencies.set(data));
     if (this.editingId) this.loadDraft(this.editingId);
     else this.checkCopyFrom();
 
@@ -791,7 +793,7 @@ export class NewInvoicePage implements OnInit {
   }
 
   private copyFromInvoice(copyFromId: string): void {
-    this.invoicesService.getInvoiceById(copyFromId).subscribe((invoice) => {
+    this.invoicesService.getInvoiceById(copyFromId).pipe(leaveToWindow()).subscribe((invoice) => {
       const note = this.translate.instant('invoices.new.copied_from_note', {
         number: invoice.fiscalNumber ?? invoice.invoiceNumber,
       });

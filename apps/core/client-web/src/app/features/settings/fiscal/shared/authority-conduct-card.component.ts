@@ -1,3 +1,4 @@
+import { TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRef, computed, inject, input, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,10 +14,12 @@ import {
 } from '../../data/fiscal-settings.service';
 import { CountryService } from '../../../../core/services/country.service';
 import { InvoicingContext } from '../../../../core/services/invoices';
-import { StepUpScope, StepUpService } from '../../../../core/services/step-up.service';
+import { StepUpService } from '../../../../core/services/step-up.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { StepUpSubject, authorization } from '../../../../core/services/step-up-actions';
 
 const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
   TEST: 'settings.fiscal.authority.env_test',
@@ -50,7 +53,7 @@ const SUBMISSION_STATUSES = new Set([
 @Component({
   selector: 'vx-authority-conduct-card',
   standalone: true,
-  imports: [TranslateModule, VxBadgeComponent, VxDatePipe],
+  imports: [NonePipe, TranslateModule, VxBadgeComponent, VxDatePipe],
   templateUrl: './authority-conduct-card.component.html',
   styleUrls: ['./authority-conduct-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,6 +62,7 @@ export class AuthorityConductCardComponent implements OnInit {
   private readonly api = inject(FiscalSettingsService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
+  private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly stepUp = inject(StepUpService);
   private readonly viewContainerRef = inject(ViewContainerRef);
@@ -137,7 +141,7 @@ export class AuthorityConductCardComponent implements OnInit {
     if (!confirmed) return;
     this.busy.set(true);
     this.api
-      .setAuthorityEnvironment(next)
+      .setAuthorityEnvironment(next, { environment: this.translate.instant(this.labelOf(next)) })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
@@ -249,7 +253,7 @@ export class AuthorityConductCardComponent implements OnInit {
       variant: 'danger',
     });
     if (!reason) return;
-    this.reconcile(() => this.api.authorizeRetransmission(row.id, reason));
+    this.reconcile(authorization('authorize_retransmission', { document: row.fiscalNumber }), () => this.api.authorizeRetransmission(row.id, reason));
   }
 
   /** The handle the authority's portal shows for the document, recorded by hand and confirmed with the authority. */
@@ -274,13 +278,15 @@ export class AuthorityConductCardComponent implements OnInit {
       confirmText: 'invoices.detail.reconcile.record_handle',
     });
     if (!reason) return;
-    this.reconcile(() => this.api.recordAuthorityHandle(row.id, trackingId.trim(), reason));
+    this.reconcile(authorization('record_authority_handle', { document: row.fiscalNumber, tracking: trackingId }), () =>
+      this.api.recordAuthorityHandle(row.id, trackingId.trim(), reason),
+    );
   }
 
-  private reconcile(action: () => Observable<unknown>): void {
+  private reconcile(subject: StepUpSubject, action: () => Observable<unknown>): void {
     this.busy.set(true);
     this.stepUp
-      .requireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT, this.viewContainerRef, action)
+      .requireStepUp(subject, this.viewContainerRef, action)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

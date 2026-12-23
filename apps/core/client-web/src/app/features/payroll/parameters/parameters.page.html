@@ -173,7 +173,7 @@
     }
 
     @if (companyParameters().length === 0) {
-      <p class="section-note">{{ 'payroll.parameters.company_empty' | translate }}</p>
+      <p class="section-note">{{ 'payroll.parameters.company_empty' | vxNone }}</p>
     } @else {
       <div class="table-wrapper">
         <table class="data-table">

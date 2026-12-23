@@ -61,6 +61,8 @@ export class OtpComponent implements OnInit, OnChanges, OnDestroy {
   @Input() title?: string;
   @Input() description?: string;
   @Input() showLengthSelector = false;
+  /** Off inside a dialog, whose own title says it already. */
+  @Input() showHeader = true;
   @Input() mode: 'email' | 'app' = 'email';
 
   // ── Outputs ─────────────────────────────────────────────

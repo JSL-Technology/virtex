@@ -34,6 +34,8 @@ import { idempotencyInterceptor } from './core/http/idempotency.interceptor';
 import { activeOrganizationInterceptor } from './core/tenancy/active-organization.interceptor';
 import { dataVersionInterceptor } from './core/data/data-version.interceptor';
 import { noticesInterceptor } from './core/http/notices.interceptor';
+import { readFailuresInterceptor } from './core/http/reads/read-failures.interceptor';
+import { transientRetryInterceptor } from './core/http/reads/transient-retry.interceptor';
 
 const CORE_PROVIDERS = [
   // Resolve the session before the first route is evaluated, so the guards never see a "pending"
@@ -141,12 +143,17 @@ export const appConfig: ApplicationConfig = {
       // y la clave de idempotencia se calcula sobre la petición con su empresa dentro —la misma
       // operación en dos empresas no es la misma operación—.
       withInterceptors([
+        // Outermost: it notes against the window the outcome that counts, after the session was
+        // renewed and a passing failure was repeated (V-22).
+        readFailuresInterceptor,
         authInterceptor,
         // Inside authInterceptor, so a step-up challenge is answered before it can be mistaken
         // for an expired session.
         stepUpInterceptor,
         activeOrganizationInterceptor,
         idempotencyInterceptor,
+        // Repeats a read that failed for a passing reason. Reads only: a write is never repeated.
+        transientRetryInterceptor,
         // Innermost: it must see the response the write actually got, after a step-up retry.
         dataVersionInterceptor,
         // What the API said about a request that succeeded with a caveat (FINB-06). Innermost too,

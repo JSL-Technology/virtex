@@ -222,7 +222,7 @@
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="5" class="muted">{{ 'payroll.runs.no_inputs' | translate }}</td>
+                    <td colspan="5" class="muted">{{ 'payroll.runs.no_inputs' | vxNone }}</td>
                   </tr>
                 }
               </tbody>
@@ -237,7 +237,7 @@
         </header>
 
         @if (payslips().length === 0) {
-          <p class="section-note">{{ 'payroll.runs.no_payslips' | translate }}</p>
+          <p class="section-note">{{ 'payroll.runs.no_payslips' | vxNone }}</p>
         } @else {
           <div class="table-wrapper">
             <table [appSort]="payslipsTable.sort" class="data-table">

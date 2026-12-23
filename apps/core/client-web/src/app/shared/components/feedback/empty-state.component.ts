@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, Inbox } from 'lucide-angular';
+import { type LucideIconData, LucideAngularModule, Inbox } from 'lucide-angular';
+import { injectMissingReads } from '../../../core/http/reads/window-surface';
+import { VxUnknownStateComponent } from './unknown-state.component';
 
 /**
  * There is nothing here, and this says what to do about it.
@@ -20,18 +22,28 @@ import { LucideAngularModule, Inbox } from 'lucide-angular';
  * The whole point of an empty state is the way out of it, and the way out is different every
  * time: a link, a button that opens a dialog, an upload field. `<ng-content select="[action]">`
  * takes whatever the caller already has rather than reinventing a button API.
+ *
+ * ## It does not say «there is nothing» when nobody knows
+ *
+ * If the window could not read something it asked for, an empty panel proves nothing, so the state
+ * says that instead (V-22). `local` opts out: a search that found nothing among what IS on screen,
+ * or a canvas nobody has drawn on, is empty whatever the network did.
  */
 @Component({
   selector: 'vx-empty-state',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule],
+  imports: [TranslateModule, LucideAngularModule, VxUnknownStateComponent],
   template: `
-    <lucide-icon [img]="icon()" class="empty-icon" aria-hidden="true"></lucide-icon>
-    <p class="empty-title">{{ titleKey() | translate: params() }}</p>
-    @if (descriptionKey(); as description) {
-      <p class="empty-description">{{ description | translate: params() }}</p>
+    @if (reads.some() && !local()) {
+      <vx-unknown-state />
+    } @else {
+      <lucide-icon [img]="icon()" class="empty-icon" aria-hidden="true"></lucide-icon>
+      <p class="empty-title">{{ titleKey() | translate: params() }}</p>
+      @if (descriptionKey(); as description) {
+        <p class="empty-description">{{ description | translate: params() }}</p>
+      }
+      <ng-content select="[action]" />
     }
-    <ng-content select="[action]" />
   `,
   styleUrls: ['./empty-state.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,5 +56,9 @@ export class VxEmptyStateComponent {
   readonly descriptionKey = input<string | null>(null);
   /** Interpolation for both, so an empty search can name the term that found nothing. */
   readonly params = input<Record<string, unknown>>({});
-  readonly icon = input<unknown>(Inbox);
+  readonly icon = input<LucideIconData>(Inbox);
+  /** Empty for a reason that has nothing to do with reading from the server. */
+  readonly local = input(false, { transform: booleanAttribute });
+
+  protected readonly reads = injectMissingReads();
 }

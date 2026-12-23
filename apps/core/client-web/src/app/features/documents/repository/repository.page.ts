@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, ElementRe
 import { CommonModule } from '@angular/common';
 
 import {
+  type LucideIconData,
   LucideAngularModule,
   Folder,
   File as FileIcon,
@@ -272,7 +273,7 @@ export class RepositoryPage {
 
   // ── Presentation ───────────────────────────────────────────────────────────
 
-  iconFor(node: DocumentNode): unknown {
+  iconFor(node: DocumentNode): LucideIconData {
     if (node.kind === 'FOLDER') return Folder;
     const mime = node.mimeType ?? '';
     if (mime.startsWith('image/')) return ImageIcon;

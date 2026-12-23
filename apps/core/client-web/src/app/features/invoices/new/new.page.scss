@@ -697,7 +697,7 @@ select.form-control {
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   max-height: 200px;
   overflow-y: auto;
-  z-index: 10;
+  z-index: var(--z-dropdown);
 }
 
 .product-suggestion {

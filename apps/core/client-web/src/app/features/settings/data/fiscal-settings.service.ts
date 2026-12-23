@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
 
 /** Where the tenant is registered to collect tax, and at what rate. */
 export interface TaxJurisdiction {
@@ -323,8 +324,8 @@ export class FiscalSettingsService {
   }
 
   /** Re-authenticated on the server: it decides whether documents have legal effect. */
-  setAuthorityEnvironment(environment: FiscalEnvironment): Observable<AuthorityEnvironment> {
-    return this.http.put<AuthorityEnvironment>(`${this.einvoicing}/environment`, { environment });
+  setAuthorityEnvironment(environment: FiscalEnvironment, shown: StepUpShown<'change_fiscal_environment'>): Observable<AuthorityEnvironment> {
+    return this.http.put<AuthorityEnvironment>(`${this.einvoicing}/environment`, { environment }, authorizing('change_fiscal_environment', shown));
   }
 
   authoritySuspension(): Observable<{ suspension: AuthoritySuspension | null }> {

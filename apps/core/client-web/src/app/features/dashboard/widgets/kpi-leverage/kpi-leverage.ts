@@ -6,11 +6,13 @@ import { DashboardApiService } from '../../../../core/api/dashboard-api.service'
 import { Observable, map } from 'rxjs';
 
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { KpiPendingComponent } from '../kpi-pending.component';
+import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
 
 @Component({
   selector: 'app-kpi-leverage',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
+  imports: [CommonModule, KpiPendingComponent, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
   templateUrl: './kpi-leverage.html',
   styleUrls: ['../kpi-roe/kpi-roe.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,7 +29,7 @@ export class KpiLeverageComponent implements OnInit {
 
   ngOnInit(): void {
     this.kpi$ = this.dashboardApiService.getLeverage().pipe(
-      map(data => ({
+      map((data): Kpi => ({
         title: 'dash.widget.kpi_leverage.title',
         value: data.leverage.toFixed(2),
         comparisonValue: '', // El backend no provee comparación aún
@@ -35,7 +37,8 @@ export class KpiLeverageComponent implements OnInit {
         isPositive: data.leverage < 1, // Un ratio < 1 se considera saludable
         iconName: 'Scale',
         color: 'blue'
-      }))
+      })),
+      leaveToWindow(),
     );
   }
 

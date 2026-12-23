@@ -12,6 +12,7 @@ import {
 } from '../data/workflow.service';
 import { ConditionVariable } from './condition-editor.component';
 import { DesignerStore } from './designer-store';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 
 export interface PersonOption {
   id: string;
@@ -88,8 +89,8 @@ export class DesignerCatalogs {
   });
 
   load(): void {
-    this.service.actions().subscribe({ next: (actions) => this.actions.set(actions) });
-    this.service.events().subscribe({ next: (events) => this.events.set(events) });
+    this.service.actions().pipe(leaveToWindow()).subscribe({ next: (actions) => this.actions.set(actions) });
+    this.service.events().pipe(leaveToWindow()).subscribe({ next: (events) => this.events.set(events) });
     this.service.catalogue().subscribe({
       next: (list) => this.processes.set(list.map((item) => ({ key: item.key, name: item.name }))),
       error: () => undefined,

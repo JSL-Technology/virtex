@@ -1,3 +1,4 @@
+import { TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
@@ -20,6 +21,7 @@ import { CountryPackService } from '../../../core/api/country-pack.service';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../shared/components/date';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /** A bracket as the editor holds it: the rate as the percentage a person types. */
 interface BracketDraft {
@@ -74,6 +76,7 @@ interface CompanyParameterDraft {
   selector: 'app-payroll-parameters-page',
   standalone: true,
   imports: [
+    NonePipe,
     CommonModule,
     LucideAngularModule,
     TranslateModule,
@@ -107,6 +110,7 @@ export class PayrollParametersPage {
   protected readonly RemoveIcon = Trash2;
 
   /** The company's market: its statutory tables, not one country's for everybody. */
+  private readonly translate = inject(TranslateService);
   private readonly locale = inject(LocaleStore);
   readonly country = signal((this.locale.tenantContext()?.countryCode ?? '').toUpperCase());
   readonly contributions = signal<StatutoryContribution[]>([]);
@@ -175,7 +179,7 @@ export class PayrollParametersPage {
     const draft = this.contributionDraft();
     if (!draft) return;
     this.busy.set(true);
-    this.payroll.upsertContribution(draft).subscribe({
+    this.payroll.upsertContribution(draft, this.translate.instant(this.conceptLabel(draft.code) ?? draft.code)).subscribe({
       next: () => { this.busy.set(false); this.contributionDraft.set(null); this.reload(); },
       error: (error: unknown) => this.fail(error),
     });
@@ -202,7 +206,7 @@ export class PayrollParametersPage {
     const draft = this.referenceDraft();
     if (!draft) return;
     this.busy.set(true);
-    this.payroll.upsertReference(draft).subscribe({
+    this.payroll.upsertReference(draft, this.translate.instant('payroll.parameters.key_label.' + draft.key)).subscribe({
       next: () => { this.busy.set(false); this.referenceDraft.set(null); this.reload(); },
       error: (error: unknown) => this.fail(error),
     });
@@ -339,7 +343,7 @@ export class PayrollParametersPage {
 
   toggleCompanyActive(row: CompanyPayrollParameter): void {
     this.busy.set(true);
-    this.payroll.setCompanyParameterActive(row.id, !row.active).subscribe({
+    this.payroll.setCompanyParameterActive(row, !row.active).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess(

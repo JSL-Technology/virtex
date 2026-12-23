@@ -175,7 +175,7 @@
         <p class="lots__hint">{{ 'inventory.lots.editor.fefo_hint' | translate }}</p>
       }
       @if (available().length === 0) {
-        <p class="lots__hint lots__hint--warn">{{ 'inventory.lots.editor.none_available' | translate }}</p>
+        <p class="lots__hint lots__hint--warn">{{ 'inventory.lots.editor.none_available' | vxNone }}</p>
       } @else {
         <table class="lots__table">
           <thead>

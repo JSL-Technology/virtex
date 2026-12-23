@@ -33,7 +33,10 @@ export type UserStatusValue = 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED' | '
 export interface RoleContract {
   id: string;
   name: string;
+  /** What the customer typed, for a role they created. */
   description?: string | null;
+  /** Catalogue key of the description of a role the product ships. One of the two is set. */
+  descriptionKey?: string | null;
   /** Effective permission strings. Supports prefix wildcards ('users:*') and the global '*'. */
   permissions: string[];
   isSystemRole: boolean;

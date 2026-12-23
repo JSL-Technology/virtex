@@ -6,7 +6,7 @@ import { Router } from '@angular/router';
 import { TabRegistryService } from './tab-registry.service';
 import { TabPreferencesService } from './tab-preferences.service';
 import { DialogService } from '../services/dialog.service';
-import { NotificationService } from '../services/notification';
+import { NotificationAction, NotificationService } from '../services/notification';
 import { TabEventBusService, TabEvent } from './tab-event-bus.service';
 import { uniqueById } from './workspace-merge';
 
@@ -98,7 +98,11 @@ export class TabStateService {
 
   // ── Apertura / activación ────────────────────────────────────────────────
 
-  openTab(config: OpenTabConfig): void {
+  /**
+   * Opens the page, or focuses the tab that already shows it. False when it refused — no permission,
+   * or no room for another tab — and the person stays where they were.
+   */
+  openTab(config: OpenTabConfig): boolean {
     const { definition, params } = this.registry.resolve(config.route);
 
     // §5.3 / §10: permisos y plan (espejo de permissionsGuard).
@@ -134,7 +138,7 @@ export class TabStateService {
           },
         });
       }
-      return;
+      return false;
     }
 
     const entityKey = definition.entityKeyFn
@@ -159,7 +163,7 @@ export class TabStateService {
         // (doble clic / navegación explícita = «mantener abierta»).
         if (!asPreview && existing.isPreview) this.markPermanent(existing.id);
         if (config.activate !== false) this.activateTab(existing.id);
-        return;
+        return true;
       }
     }
 
@@ -198,12 +202,12 @@ export class TabStateService {
           entityKey,
         });
         if (config.activate !== false) this.activateTab(preview.id);
-        return;
+        return true;
       }
     }
 
     // §10: respetar el máximo de pestañas.
-    if (!this.enforceMaxTabs()) return;
+    if (!this.enforceMaxTabs()) return false;
 
     const now = new Date();
     const newTab: TabModel = {
@@ -228,6 +232,7 @@ export class TabStateService {
 
     this.tabsSignal.update((tabs) => this.sortPinned([...tabs, newTab]));
     if (config.activate !== false) this.activateTab(newTab.id);
+    return true;
   }
 
   /**
@@ -240,8 +245,8 @@ export class TabStateService {
    * sobre una vista previa es el caso de todos los días), solo se enfoca y conserva su estado: una
    * recarga no es una decisión de mantenerla abierta.
    */
-  openFromLink(route: string, queryParams?: Record<string, string>): void {
-    this.openTab({
+  openFromLink(route: string, queryParams?: Record<string, string>): boolean {
+    return this.openTab({
       route,
       queryParams,
       preview: this.findTabFor(route, queryParams) ? undefined : false,
@@ -395,35 +400,51 @@ export class TabStateService {
   }
 
   closeOthers(tabId: string): void {
-    const keep = this.tabsSignal().filter(
-      (t) => t.id === tabId || t.isPinned || (t.isDirty)
-    );
-    this.tabsSignal.set(this.sortPinned(keep));
-    this.activateTab(tabId);
+    this.closeMany((tab) => tab.id !== tabId, tabId);
   }
 
-  /** Cierra las pestañas situadas a la derecha de `tabId` (no fijadas, no dirty). */
+  /** Cierra las pestañas situadas a la derecha de `tabId`. */
   closeToRight(tabId: string): void {
-    const tabs = this.tabsSignal();
-    const index = tabs.findIndex((t) => t.id === tabId);
+    const index = this.tabsSignal().findIndex((t) => t.id === tabId);
     if (index === -1) return;
-    const keep = tabs.filter(
-      (t, i) => i <= index || t.isPinned || t.isDirty || !t.isCloseable
-    );
-    this.tabsSignal.set(this.sortPinned(keep));
-    if (!keep.some((t) => t.id === this.activeTabIdSignal())) {
-      this.activateTab(tabId);
+    const right = new Set(this.tabsSignal().slice(index + 1).map((t) => t.id));
+    this.closeMany((tab) => right.has(tab.id), tabId);
+  }
+
+  closeAll(): void {
+    this.closeMany(() => true);
+  }
+
+  /**
+   * Closes the tabs asked for, except pinned ones and those with unsaved changes — and says which of
+   * the latter stayed. «Close all» left them open without a word, which read as a button that does
+   * not work (auditoría V-36). What it closes can be reopened, like a tab closed one by one.
+   */
+  private closeMany(asked: (tab: TabModel) => boolean, focus?: string): void {
+    const targets = this.tabsSignal().filter((tab) => asked(tab) && !tab.isPinned && tab.isCloseable);
+    const unsaved = targets.filter((tab) => tab.isDirty);
+    const closing = new Set(targets.filter((tab) => !tab.isDirty).map((tab) => tab.id));
+    for (const tab of targets) if (closing.has(tab.id)) this.recordClosed(tab);
+    for (const id of closing) this.closeHandlers.delete(id);
+    this.tabsSignal.update((tabs) => this.sortPinned(tabs.filter((tab) => !closing.has(tab.id))));
+
+    const activeId = this.activeTabIdSignal();
+    if (!this.tabsSignal().some((tab) => tab.id === activeId)) {
+      const next = focus ?? unsaved[0]?.id ?? this.tabsSignal()[0]?.id;
+      if (next) this.activateTab(next);
+      else this.activeTabIdSignal.set(null);
+    }
+    if (unsaved.length > 0) {
+      this.notify.showInfo(
+        'core.tabs.kept_unsaved',
+        { count: unsaved.length, tabs: unsaved.map((tab) => tab.title).join(', ') },
+        this.goTo(unsaved[0]),
+      );
     }
   }
 
-  closeAll(opts: { keepPinned?: boolean } = { keepPinned: true }): void {
-    const keepPinned = opts.keepPinned !== false;
-    const remaining = this.tabsSignal().filter(
-      (t) => (keepPinned && t.isPinned) || t.isDirty
-    );
-    this.tabsSignal.set(this.sortPinned(remaining));
-    const next = this.tabsSignal();
-    this.activeTabIdSignal.set(next.length ? next[0].id : null);
+  private goTo(tab: TabModel): NotificationAction {
+    return { labelKey: 'core.tabs.go_to_unsaved', labelParams: { tab: tab.title }, handler: () => this.activateTab(tab.id) };
   }
 
   // ── Estado de pestaña ───────────────────────────────────────────────────
@@ -586,25 +607,33 @@ export class TabStateService {
   // ── Reglas de workspace ─────────────────────────────────────────────────
 
   /**
-   * Garantiza que quepa una pestaña más cerrando la más antigua no-dirty y
-   * no-pinned. Devuelve false si no se puede liberar espacio (todas dirty).
+   * Makes room for one more tab by closing the one unused the longest, and says so: a tab that
+   * disappears by itself and cannot be brought back looks like lost work (auditoría V-36).
+   * False when there is none to close — every tab is pinned or has unsaved changes.
    */
   enforceMaxTabs(): boolean {
+    if (this.tabsSignal().length > this.maxTabs) this.trimToLimit();
     const tabs = this.tabsSignal();
     if (tabs.length < this.maxTabs) return true;
-    if (tabs.length > this.maxTabs) this.trimToLimit();
-    if (this.tabsSignal().length < this.maxTabs) return true;
 
-    const candidate = [...tabs]
-      .filter((t) => !t.isPinned && !t.isDirty && t.isCloseable)
-      .sort((a, b) => a.lastActivatedAt.getTime() - b.lastActivatedAt.getTime())[0];
-
-    if (!candidate) {
-      this.notify.showWarning('core.tabs.you_have_reached_maximum_max_tabs', { maxTabs: this.maxTabs });
+    const byAge = [...tabs]
+      .filter((t) => !t.isPinned && t.isCloseable)
+      .sort((a, b) => a.lastActivatedAt.getTime() - b.lastActivatedAt.getTime());
+    const oldest = byAge.find((t) => !t.isDirty);
+    if (!oldest) {
+      this.notify.showWarning('core.tabs.you_have_reached_maximum_max_tabs', { maxTabs: this.maxTabs }, byAge[0] && this.goTo(byAge[0]));
       return false;
     }
-    // Desalojo automático por límite: no se ofrece reabrir (no lo cerró el usuario).
-    this.removeTabSilently(candidate.id, false);
+
+    this.removeTabSilently(oldest.id);
+    if (!oldest.isPreview) {
+      const { route, queryParams, title, icon } = oldest;
+      this.notify.showInfo(
+        'core.tabs.oldest_closed_for_limit',
+        { tab: title, maxTabs: this.maxTabs },
+        { labelKey: 'core.tabs.reopen', handler: () => this.openTab({ route, queryParams, title, icon, preview: false }) },
+      );
+    }
     return true;
   }
 
@@ -703,6 +732,7 @@ export class TabStateService {
       .slice(0, excess);
     if (evictable.length === 0) return;
     const drop = new Set(evictable.map((t) => t.id));
+    for (const tab of evictable) this.recordClosed(tab);
     for (const id of drop) this.closeHandlers.delete(id);
     this.tabsSignal.set(this.sortPinned(tabs.filter((t) => !drop.has(t.id))));
   }

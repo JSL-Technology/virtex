@@ -4,7 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { AuthorityConductCardComponent } from './authority-conduct-card.component';
 import { AuthorityEnvironment, AuthoritySuspension, SubmissionForReview } from '../../data/fiscal-settings.service';
 import { DialogService } from '../../../../core/services/dialog.service';
-import { StepUpScope, StepUpService } from '../../../../core/services/step-up.service';
+import { StepUpSubject, authorization } from '../../../../core/services/step-up-actions';
+import { StepUpService } from '../../../../core/services/step-up.service';
 import { CountryService } from '../../../../core/services/country.service';
 import { signal } from '@angular/core';
 import { environment } from '../../../../../environments/environment';
@@ -22,7 +23,7 @@ describe('AuthorityConductCardComponent', () => {
   const prompts: Array<string | null> = [];
   const dialog = { confirm: jest.fn(async () => confirmed), prompt: jest.fn(async () => prompts.shift() ?? null) };
   // The re-authentication itself is the step-up service's; here it passes and runs the action.
-  const stepUp = { requireStepUp: jest.fn((_scope: StepUpScope, _ref: unknown, action: () => unknown) => action()) };
+  const stepUp = { requireStepUp: jest.fn((_subject: StepUpSubject, _ref: unknown, action: () => unknown) => action()) };
   const countries = { currentCountry: signal({ fiscalAuthority: 'DGII' }) };
 
   const create = (
@@ -155,7 +156,8 @@ describe('AuthorityConductCardComponent', () => {
       create({ environment: 'PRODUCTION', offered: dominican.offered }, null, [unknownSale]);
       prompts.push(' TRACK-123 ', 'Consultado en el portal de la DGII hoy');
       await fixture.componentInstance.recordAuthorityHandle(unknownSale);
-      expect(stepUp.requireStepUp).toHaveBeenCalledWith(StepUpScope.RECONCILE_FISCAL_DOCUMENT, expect.anything(), expect.any(Function));
+      expect(stepUp.requireStepUp).toHaveBeenCalledWith(
+        authorization('record_authority_handle', { document: unknownSale.fiscalNumber, tracking: 'TRACK-123' }), expect.anything(), expect.any(Function));
       const sent = httpMock.expectOne((r) => r.url === `${regime}/submissions/s-9/authority-handle` && r.method === 'POST');
       expect(sent.request.body).toEqual({ trackingId: 'TRACK-123', reason: 'Consultado en el portal de la DGII hoy' });
       sent.flush({});

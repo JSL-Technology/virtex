@@ -1,5 +1,5 @@
 import {
-  Component, ChangeDetectionStrategy, ViewChild, ViewContainerRef, ElementRef,
+  Component, ChangeDetectionStrategy, ErrorHandler, ViewChild, ViewContainerRef, ElementRef,
   AfterViewInit, OnDestroy, ComponentRef, Injector, Type, EffectRef, inject, effect, signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -10,6 +10,10 @@ import { TabStateService } from '../tab-state.service';
 import { TabRegistryService } from '../tab-registry.service';
 import { TabEventBusService } from '../tab-event-bus.service';
 import { TAB_CONTEXT, TabContext } from '../tab-context';
+import { WindowReadsService } from '../../http/reads/window-reads.service';
+import { WINDOW_SURFACE, type WindowSurface } from '../../http/reads/window-surface';
+import { DialogService } from '../../services/dialog.service';
+import { WindowReadsNoticeComponent } from './window-reads-notice.component';
 import { TabModel, TabType, isTabAware } from '../tab.model';
 
 interface WrapperParams {
@@ -38,10 +42,14 @@ interface WrapperParams {
 @Component({
   selector: 'app-tab-wrapper',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, WindowReadsNoticeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // What this window could not read is known by its pieces — its lists, its empty states — and by
+  // its frame through the same object (V-22).
+  providers: [{ provide: WINDOW_SURFACE, useFactory: () => inject(TabWrapperComponent).surface }],
   template: `
     <div class="tab-scroll" #scroll>
+      <app-window-reads-notice />
       @if (loading()) {
         <div class="tab-loading">
           <div class="tab-spinner"></div>
@@ -90,6 +98,12 @@ export class TabWrapperComponent implements AfterViewInit, OnDestroy {
   private registry = inject(TabRegistryService);
   private bus = inject(TabEventBusService);
   private parentInjector = inject(Injector);
+  private readonly reads = inject(WindowReadsService);
+  private readonly dialog = inject(DialogService);
+  private readonly errorHandler = inject(ErrorHandler);
+
+  /** This window, as the pieces mounted inside it know it. The id is Dockview's, known only later. */
+  readonly surface: WindowSurface = surfaceOf(() => this.tabId, () => void this.reload());
 
   @ViewChild('host', { read: ViewContainerRef, static: true }) host!: ViewContainerRef;
   @ViewChild('scroll', { static: true }) scrollRef!: ElementRef<HTMLElement>;
@@ -226,6 +240,7 @@ export class TabWrapperComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     this.pendingMount?.dispose?.();
+    this.reads.clear(this.tabId);
     this.saveScroll();
     const scroll = this.scrollRef?.nativeElement;
     if (scroll) {
@@ -290,6 +305,25 @@ export class TabWrapperComponent implements AfterViewInit, OnDestroy {
   /** Ruta + entidad + query: lo que define «qué se muestra» dentro del panel. */
   private signature(t: TabModel): string {
     return `${t.route}|${t.entityKey ?? ''}|${JSON.stringify(t.queryParams ?? {})}`;
+  }
+
+  /**
+   * Loads the screen again because something it needed did not come back. Mounting it again is the
+   * only way that serves every screen — each reads its catalogues once, when it opens — and it
+   * would lose what was typed, so with unsaved work it asks first.
+   */
+  async reload(): Promise<void> {
+    if (this.currentTab()?.isDirty) {
+      const accepted = await this.dialog.confirm({
+        title: 'window_reads.reload_confirm_title',
+        message: 'window_reads.reload_confirm_message',
+        confirmText: 'window_reads.reload_confirm_action',
+        variant: 'danger',
+      });
+      if (!accepted) return;
+      this.tabState.markClean(this.tabId);
+    }
+    this.retry();
   }
 
   /** Reintenta el montaje tras un fallo (red caída al cargar el chunk, error transitorio). */
@@ -357,9 +391,17 @@ export class TabWrapperComponent implements AfterViewInit, OnDestroy {
         parent: this.parentInjector,
       });
 
-      this.compRef = this.host.createComponent(type, { injector });
-      this.applyInputs(type, { ...(tab.routeParams ?? {}), ...(tab.queryParams ?? {}) });
-      this.compRef.changeDetectorRef.markForCheck();
+      this.reads.clear(tabId);
+      const leave = this.reads.enter(tabId);
+      try {
+        this.compRef = this.host.createComponent(type, { injector });
+        this.applyInputs(type, { ...(tab.routeParams ?? {}), ...(tab.queryParams ?? {}) });
+        // The first pass runs here and not on the next tick, so that what the page asks for in
+        // `ngOnInit` is known to be this window's even when two windows open at once.
+        this.firstPass(this.compRef);
+      } finally {
+        leave();
+      }
 
       this.tabState.setLoading(tab.id, false);
       this.loading.set(false);
@@ -369,6 +411,16 @@ export class TabWrapperComponent implements AfterViewInit, OnDestroy {
       this.loading.set(false);
       this.failed.set(true);
     }
+  }
+
+  /** An error in the first render is reported like any other render's; it does not undo the mount. */
+  private firstPass(ref: ComponentRef<unknown>): void {
+    try {
+      ref.changeDetectorRef.detectChanges();
+    } catch (error) {
+      this.errorHandler.handleError(error);
+    }
+    ref.changeDetectorRef.markForCheck();
   }
 
   /** Sustituye el componente montado por el de la nueva ruta (misma pestaña). */
@@ -412,6 +464,15 @@ export class TabWrapperComponent implements AfterViewInit, OnDestroy {
       this.tabState.setScroll(this.tabId, el.scrollTop);
     }
   }
+}
+
+function surfaceOf(id: () => string, reload: () => void): WindowSurface {
+  return {
+    get id() {
+      return id();
+    },
+    reload,
+  };
 }
 
 /** An `ActivatedRoute`-shaped view of a tab's own parameters and data. See the provider above. */

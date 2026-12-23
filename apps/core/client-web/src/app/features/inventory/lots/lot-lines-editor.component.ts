@@ -10,6 +10,7 @@ import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { ProductTracking, ProductTrackingService } from '../data/product-tracking.service';
 import { DocumentLot, StockLotRow, StockService, TrackingMethod } from '../data/stock.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /** Quantities are compared to the micro-unit, as the server does. */
 const EPSILON = 0.000001;
@@ -43,7 +44,7 @@ interface EditableLot {
 @Component({
   selector: 'vx-lot-lines',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, VxDateFieldComponent, VxBadgeComponent],
+  imports: [NonePipe, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, VxDateFieldComponent, VxBadgeComponent],
   templateUrl: './lot-lines-editor.component.html',
   styleUrls: ['./lot-lines-editor.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
