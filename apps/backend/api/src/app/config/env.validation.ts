@@ -482,6 +482,23 @@ export const envValidation = Joi.object({
     otherwise: Joi.boolean().truthy('true').falsy('false').valid(false).default(false),
   }),
 
+  // ── The process itself ────────────────────────────────────────────────────
+  PORT: Joi.number().port().default(3000),
+  // The proxies in front, whose word on the client's address is taken (`shared/http/trust-proxy.ts`):
+  // how many, or which. No default here: without it, it depends on the environment.
+  TRUST_PROXY: Joi.string().allow('').optional(),
+  // What the product is called in its emails, authenticator apps and passkeys.
+  APP_NAME: Joi.string().empty('').default('Virtex'),
+  CACHE_TTL: Joi.number().integer().min(0).default(600_000),
+  // Who may read the API's documentation outside production. Without a password, nobody.
+  SWAGGER_USER: Joi.string().empty('').default('admin'),
+  SWAGGER_PASSWORD: Joi.string().allow('').default(''),
+  // The plan of the companies the development seed creates.
+  DEV_SEED_PLAN: Joi.string().optional(),
+  // The directory of Microsoft accounts that may sign in: `common`, `organizations`, or one company's.
+  MICROSOFT_TENANT: Joi.string().empty('').default('common'),
+  PAC_TIMEOUT_MS: Joi.number().integer().positive().default(30_000),
+
   // ── Operational doors ─────────────────────────────────────────────────────
   //
   // Start with NO row-level isolation policies in the database. The first deployment, before the
@@ -499,6 +516,10 @@ export const envValidation = Joi.object({
   RS_PRIVATE_KEY: Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: Joi.string().optional() }),
   RS_PUBLIC_KEY: Joi.when('NODE_ENV', { is: 'production', then: Joi.string().required(), otherwise: Joi.string().optional() }),
   RS_KEY_ID: Joi.string().optional().default('key-1'),
+  // The public halves of the keys before this one, as JSON by key id, while tokens they signed last.
+  RS_RETIRED_PUBLIC_KEYS: Joi.string().allow('').optional(),
+  // With its unit: a bare number would be milliseconds, and nobody would stay signed in.
+  JWT_EXPIRATION_TIME: Joi.string().pattern(/^\d+[smhd]$/, 'a number and s, m, h or d').default('1h'),
 
   // Database. The development defaults match the `docker run postgres:16` command in the README
   // exactly, so a checkout plus that one container is a working environment with no .env at all.
@@ -507,6 +528,12 @@ export const envValidation = Joi.object({
   // the platform waits before it kills it.
   SHUTDOWN_WAIT_MS: Joi.number().integer().min(0).max(600_000).default(100_000),
   DB_PORT: Joi.number().port().default(5432),
+  // Connections of each replica, how long a request waits for one, and how long a statement and an
+  // idle transaction may hold it. All the replicas together must fit in PostgreSQL's `max_connections`.
+  DB_POOL_SIZE: Joi.number().integer().min(2).max(500).default(20),
+  DB_POOL_WAIT_MS: Joi.number().integer().min(0).default(30_000),
+  DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(0).default(120_000),
+  DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: Joi.number().integer().min(0).default(60_000),
   DB_USERNAME: devDefault('postgres'),
   DB_PASSWORD: devDefault('postgres', Joi.string().allow('')),
   DB_NAME: devDefault('erp'),

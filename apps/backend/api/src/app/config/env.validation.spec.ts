@@ -442,4 +442,36 @@ describe('environment validation', () => {
       }
     });
   });
+
+  describe('what the code used to read with a default of its own', () => {
+    const keys = (env: Record<string, string>) => check(env).error?.details.map((d) => d.context?.key) ?? [];
+
+    it('says what each one is worth when nobody sets it', () => {
+      expect(check(productionEnv()).value).toMatchObject({
+        PORT: 3000,
+        DB_POOL_SIZE: 20,
+        DB_POOL_WAIT_MS: 30_000,
+        DB_STATEMENT_TIMEOUT_MS: 120_000,
+        DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: 60_000,
+        JWT_EXPIRATION_TIME: '1h',
+        APP_NAME: 'Virtex',
+        MICROSOFT_TENANT: 'common',
+      });
+    });
+
+    it.each([
+      ['DB_POOL_SIZE', 'twenty'],
+      ['DB_POOL_SIZE', '0'],
+      ['PORT', '99999'],
+      ['PAC_TIMEOUT_MS', '30s'],
+      // jsonwebtoken takes a bare number in a string for milliseconds.
+      ['JWT_EXPIRATION_TIME', '900'],
+    ])('refuses %s=%s on starting, and not on the first request', (key, value) => {
+      expect(keys({ ...productionEnv(), [key]: value })).toContain(key);
+    });
+
+    it('takes a variable left empty in the file as not set', () => {
+      expect(check({ ...productionEnv(), APP_NAME: '', MICROSOFT_TENANT: '', TRUST_PROXY: '' }).value).toMatchObject({ APP_NAME: 'Virtex', MICROSOFT_TENANT: 'common', TRUST_PROXY: '' });
+    });
+  });
 });
