@@ -1,4 +1,4 @@
-import type { MarketReturnResult, ReturnDataset, ReturnPurchaseRecord, ReturnSalesLine, ReturnSalesRecord } from '../../contracts';
+import type { MarketReturnResult, ReturnDataset, ReturnPurchaseRecord, ReturnSalesLine, ReturnSalesRecord, ReturnWithholdingSuffered } from '../../contracts';
 import { DO_FILINGS, itbisIt1 } from './index';
 
 /**
@@ -9,7 +9,33 @@ import { DO_FILINGS, itbisIt1 } from './index';
 describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
   const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
 
-  const dataset = (sales: readonly ReturnSalesRecord[], purchases: readonly ReturnPurchaseRecord[] = []): ReturnDataset => ({
+  /** What a customer withheld when it paid, on a receipt of the period. */
+  const withholding = (overrides: Partial<ReturnWithholdingSuffered> = {}): ReturnWithholdingSuffered => ({
+    payerTaxId: '101234563',
+    payerName: 'Cliente SRL',
+    payerType: 'COMPANY',
+    fiscalNumber: 'E310000000001',
+    issueDate: '2026-08-15',
+    withheldOn: '2026-08-20',
+    incomeTaxWithheld: 0,
+    taxWithheld: 54,
+    method: 'TRANSFER',
+    reference: null,
+    bankName: null,
+    ...overrides,
+  });
+
+  /** The receipts of the period behind what its sales say was withheld. */
+  const receiptsOf = (sales: readonly ReturnSalesRecord[]) =>
+    sales
+      .filter((sale) => sale.taxWithheld > 0 && sale.withheldOn && sale.withheldOn <= period.to)
+      .map(({ fiscalNumber, issueDate, taxWithheld, withheldOn }) => withholding({ fiscalNumber, issueDate, taxWithheld, withheldOn: withheldOn as string }));
+
+  const dataset = (
+    sales: readonly ReturnSalesRecord[],
+    purchases: readonly ReturnPurchaseRecord[] = [],
+    withholdings: readonly ReturnWithholdingSuffered[] = receiptsOf(sales),
+  ): ReturnDataset => ({
     filer: { taxId: '131-19031-6', legalName: 'Mi Empresa SRL', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
     period,
     sales: async () => sales,
@@ -19,7 +45,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     journals: async () => [],
     payslips: async () => [],
     employeeEvents: async () => [],
-    withholdingsSuffered: async () => [],
+    withholdingsSuffered: async () => withholdings,
   });
 
   const line = (overrides: Partial<ReturnSalesLine> = {}): ReturnSalesLine => ({
@@ -211,8 +237,9 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     sales: readonly ReturnSalesRecord[],
     purchases: readonly ReturnPurchaseRecord[] = [],
     options: Record<string, string> = {},
+    withholdings?: readonly ReturnWithholdingSuffered[],
   ) => {
-    const result: MarketReturnResult = await itbisIt1.build(dataset(sales, purchases), options);
+    const result: MarketReturnResult = await itbisIt1.build(dataset(sales, purchases, withholdings), options);
     if (!result.file) throw new Error(`refused: ${result.refusal?.messageKey}`);
     return { file: result.file, boxes: boxesOf(result.file) };
   };
@@ -253,6 +280,36 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     expect(boxes.get('A29')).toEqual(['0.00']);
     expect(boxes.get('A31')).toEqual(['180.00']);
     expect(boxes.get('A33')).toEqual(['180.00']);
+  });
+
+  describe('what customers withheld when they paid (Anexo A, boxes 29 and 31)', () => {
+    const july = { issueDate: '2026-07-10', withheldOn: '2026-08-05' };
+
+    it('counts it in the month of the receipt, though the comprobante is of an earlier one, and says which', async () => {
+      const { boxes, file } = await build([sale()], [], {}, [
+        withholding({ ...july, fiscalNumber: 'E310000000088', taxWithheld: 54 }),
+        withholding({ ...july, fiscalNumber: 'E450000000007', taxWithheld: 90 }),
+        // A comprobante with no number of its own, paid by an entity of the State.
+        withholding({ ...july, fiscalNumber: null, payerType: 'GOVERNMENT', taxWithheld: 10 }),
+        // Income tax alone is not ITBIS.
+        withholding({ ...july, fiscalNumber: 'E310000000089', taxWithheld: 0, incomeTaxWithheld: 100 }),
+      ]);
+      expect(boxes.get('A29')).toEqual(['54.00']);
+      expect(boxes.get('A31')).toEqual(['100.00']);
+      expect(boxes.get('A33')).toEqual(['154.00']);
+      expect(boxes.get('I30')).toEqual(['154.00']);
+      expect(file).toContain('incluyen 154.00 de ITBIS que los clientes retuvieron en este período al pagar comprobantes de meses anteriores: E310000000088, E450000000007, —.');
+      expect(file).not.toContain('E310000000089');
+      expect(file).not.toContain('se suma a mano');
+    });
+
+    it('leaves for its own month what is withheld later, also when an invoice is paid in two parts', async () => {
+      // 180 withheld in all: 54 on a receipt of August, the rest on one of September.
+      const { boxes, file } = await build([sale({ taxWithheld: 180, withheldOn: '2026-09-04' })], [], {}, [withholding({ taxWithheld: 54 })]);
+      expect(boxes.get('A29')).toEqual(['54.00']);
+      expect(file).toContain('cobrado después de él (126.00)');
+      expect(file).not.toContain('meses anteriores');
+    });
   });
 
   it('splits the operations from the lines: exports, exempt, by destination and by rate (IT-1, II)', async () => {
