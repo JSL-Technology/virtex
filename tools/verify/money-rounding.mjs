@@ -99,7 +99,7 @@ const SANCTIONED = [
   },
   {
     file: join('apps', 'backend', 'api', 'src', 'app', 'einvoicing', 'services', 'signing-trust-store.check.ts'),
-    contains: 'nearestExpirySeconds',
+    contains: 'nearestExpiry) this.set(',
     why: 'Seconds until a certificate expires, for a metric.',
   },
   {
