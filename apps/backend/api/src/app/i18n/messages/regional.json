@@ -39,6 +39,7 @@
   "es-DO": {
     "accounts_payable.capture.duplicate": "Ya registraste una factura de este proveedor con el NCF {{ncf}}.",
     "accounts_payable.capture.intro_attach": "Adjunta la foto, el PDF o el XML de la factura: queda guardado con ella como evidencia para la DGII.",
+    "accounts_payable.capture.intro_attach_electronic": "Adjunta la foto, el PDF o el XML de la factura: queda guardado con ella como evidencia para la DGII. Si es el XML de un e-CF, llenamos el formulario con lo que dice.",
     "accounts_payable.capture.supplier_unknown": "No tienes un proveedor con el RNC {{taxId}} ({{name}}).",
     "accounts_payable.debit_notes.supplier_document": "NCF del proveedor",
     "accounts_payable.detail.document_not_recorded": "No se pudo registrar el NCF.",

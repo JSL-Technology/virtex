@@ -837,6 +837,30 @@ describe('VendorBillFormPage', () => {
       expect(new Set(badges)).toEqual(new Set(['accounts_payable.capture.document_badge']));
     });
 
+    // A company without AI attached the XML and typed the bill anyway: nothing in it needs a model.
+    it('fills the form from the XML attached where there is no AI, and only keeps a photo', () => {
+      flushPickers();
+      fixture.detectChanges();
+      expect(page().textContent).toContain('accounts_payable.capture.intro_attach_electronic');
+      const choose = (name: string) => component.onDocumentSelected({ target: { files: [new File(['x'], name)], value: name } } as never);
+      const kept = (id: string, fileName: string) => ({ id, vendorBillId: null, fileName, mimeType: 'x', fileSize: 1, createdAt: '' });
+
+      choose('recibo.jpg');
+      httpMock.expectOne(`${API}/accounts-payable/attachments`).flush({ ...kept('att-j', 'recibo.jpg'), reading: null });
+      expect(component.capture()).toBeNull();
+      expect(component.form.get('supplierFiscalNumber')?.value).toBe('');
+
+      choose('E310000000101.xml');
+      const reading = received();
+      httpMock
+        .expectOne(`${API}/accounts-payable/attachments`)
+        .flush({ ...kept('att-x', 'E310000000101.xml'), reading: { ...reading, checks: { ...reading.checks, otherBuyerTaxId: '101234563' } } });
+      expect(component.form.get('supplierFiscalNumber')?.value).toBe('E310000000101');
+      expect(component.lines.at(0).value).toMatchObject({ quantity: 1, unitPrice: 15000, taxRate: 0.18, nature: 'SERVICES' });
+      expect(component.captureNotes().map((note) => note.key)).toContain('accounts_payable.capture.other_buyer');
+      expect(component.attachments()).toEqual([kept('att-j', 'recibo.jpg'), kept('att-x', 'E310000000101.xml')]);
+    });
+
     const createButton = () => [...page().querySelectorAll('button')].find((item) => item.textContent?.includes('accounts_payable.capture.create_supplier'));
 
     it('offers no supplier to create to who may not create one', () => {

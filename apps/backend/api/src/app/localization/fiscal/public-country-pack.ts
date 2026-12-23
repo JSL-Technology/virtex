@@ -43,6 +43,7 @@ export function publicCountryPack(countryCode: string | null | undefined): Tenan
       supplierFiscalNumber: market.purchases.supplierFiscalNumber,
       supplierDocumentNumberKey: market.purchases.receivedDocument.labelKey,
       supplierDocumentExample: market.purchases.receivedDocument.example ?? null,
+      supplierElectronicDocument: !!market.purchases.receivedDocument.read,
       purchaseClassification: market.purchases.purchaseClassification,
     },
     purchases: {
