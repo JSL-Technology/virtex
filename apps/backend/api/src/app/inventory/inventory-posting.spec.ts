@@ -671,10 +671,9 @@ describeWithDb('inventory posting', () => {
 
       // (10 × 40 + 30 × 60) / 40
       expect(Number((await dataSource.getRepository(Product).findOneByOrFail({ id: product.id })).cost)).toBe(55);
-      const methods = await dataSource.query(
-        `SELECT column_name FROM information_schema.columns WHERE table_name = 'products' AND column_name ILIKE '%costing%'`,
-      );
-      expect(methods).toEqual([]);
+      expect(dataSource.getMetadata(Product).columns.map(({ propertyName }) => propertyName).filter((name) => /costing/i.test(name))).toEqual([]);
+      // The column the previous version reads is still there (tools/db/awaiting-removal.json), and admits no other.
+      await expect(dataSource.query(`UPDATE products SET "costingMethod" = 'FIFO' WHERE id = $1`, [product.id])).rejects.toThrow('CHK_products_costing_method');
     });
 
     it('refuses to un-receive goods that have already left the warehouse', async () => {
