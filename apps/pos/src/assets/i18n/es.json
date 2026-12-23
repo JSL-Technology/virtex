@@ -240,6 +240,7 @@
   "einvoicing.document_refused_by_regime_rules": "El comprobante no cumple las reglas de la autoridad fiscal y no se envió. No se reintenta solo: corrígelo y reenvíalo, o retíralo sin enviarlo.",
   "einvoicing.document_type_not_built_by_regime": "Este régimen todavía no construye el tipo de comprobante {{type}}; el documento no puede transmitirse.",
   "einvoicing.invoice_not_found": "No se encontró la factura del documento electrónico.",
+  "einvoicing.issuer_not_active": "El registro de {{authority}} del {{date}} no tiene a tu empresa como contribuyente activo. El documento espera y saldrá cuando eso se regularice, o cuando alguien autorizado responda por enviarlo desde Configuración fiscal.",
   "einvoicing.issuing_organization_not_found": "No se encontró la organización emisora del documento.",
   "einvoicing.missing.do.certificate": "tu certificado digital de la DGII",
   "einvoicing.missing.document_fiscal_number": "el número fiscal del documento",

@@ -30,6 +30,7 @@ import {
 } from '../shared/tenancy/organization-slug';
 import { stampTenantOnTransaction } from '../shared/tenancy/tenant-job';
 import { organizationTimeZone } from '../shared/fiscal-clock';
+import { TaxpayerChecks } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
 import { PlanChangeReason } from '../saas/plan-change';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
@@ -49,6 +50,7 @@ export class OrganizationsService {
     private readonly eventEmitter: EventEmitter2,
     private readonly controlPlane: ControlPlaneService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly taxpayers: TaxpayerChecks,
   ) {}
 
   async findOne(id: string): Promise<Organization> {
@@ -74,6 +76,7 @@ export class OrganizationsService {
    */
   async update(id: string, updateOrganizationDto: UpdateOrganizationDto): Promise<Organization> {
     const organization = await this.findOne(id);
+    const previousTaxId = organization.taxId;
 
     const previousCountry = (organization.country ?? '').trim().toUpperCase();
     const nextCountry =
@@ -140,7 +143,14 @@ export class OrganizationsService {
       organization.fiscalProfile = this.checkedFiscalProfile(organization, fiscalProfile);
     }
 
-    return this.organizationRepository.save(organization);
+    const saved = await this.organizationRepository.save(organization);
+    if (saved.taxId !== previousTaxId) await this.checkTaxpayer(saved.id, saved.country, saved.taxId);
+    return saved;
+  }
+
+  /** What the authority says of a company's own number, kept from the day it was recorded. */
+  private async checkTaxpayer(organizationId: string, countryCode: string | null | undefined, taxId: string | null | undefined): Promise<void> {
+    await this.taxpayers.record({ organizationId, subjectType: 'ORGANIZATION', subjectId: organizationId, occasion: 'RECORDED', countryCode, documentType: null, taxId });
   }
 
   /**
@@ -347,7 +357,7 @@ export class OrganizationsService {
       throw new InternalServerError('organizations.tax_configuration_country_not_available_right');
     }
 
-    return this.organizationRepository.manager.transaction(async (manager) => {
+    const created = await this.organizationRepository.manager.transaction(async (manager) => {
       // Group consolidation is an enterprise capability, and every subsidiary is a second set of
       // books. Unmetered, a starter plan could carry an unlimited group structure.
       await this.saasService.enforceLimit(
@@ -416,6 +426,8 @@ export class OrganizationsService {
 
       return manager.save(subsidiary);
     });
+    await this.checkTaxpayer(created.subsidiaryOrganizationId, country, taxId);
+    return created;
   }
 
   /**

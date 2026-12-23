@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { ISSUER_IN_GOOD_STANDING } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { FiscalSubmissionService, WAITS_FOR_EARLIER } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalSubmissionReconciler } from './fiscal-submission.reconciler';
@@ -94,6 +95,7 @@ describeWithDb('Recovery after an outage, against PostgreSQL (R-09)', () => {
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
+      { standingOf: async () => ISSUER_IN_GOOD_STANDING },
     );
     reconciler = new FiscalSubmissionReconciler(service, ds, {} as never, {} as never);
   });

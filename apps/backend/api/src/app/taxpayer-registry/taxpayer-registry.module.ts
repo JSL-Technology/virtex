@@ -3,6 +3,7 @@ import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { IssuerStandingPort, TaxpayerChecks, TaxpayerRegistry } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
+import { CounterpartReviewService } from './counterpart-review.service';
 import { CounterpartWatchService } from './counterpart-watch.service';
 import { TaxpayerCheck } from './entities/taxpayer-check.entity';
 import { TaxpayerRegistryActivity } from './entities/taxpayer-registry-activity.entity';
@@ -62,6 +63,7 @@ import { IssuerStandingController, TaxpayersController } from './taxpayers.contr
     RegistryUpkeepService,
     ListedNumbersService,
     CounterpartWatchService,
+    CounterpartReviewService,
     TaxpayerRegistryProcessor,
   ],
   exports: [TaxpayerRegistry, TaxpayerChecks, IssuerStandingPort],

@@ -22,7 +22,7 @@ baja.
 | Regla | Puerta |
 |---|---|
 | El producto se llama **virtex**. Ninguna otra grafía aparece en ningún archivo. | `verify:product-name` |
-| Lo que pertenece a un mercado vive en su paquete (`markets/<cc>/`, `einvoicing/regimes/<cc>/`, `localization/drivers/<cc>/`) y se alcanza por su registro. El núcleo no nombra ningún país. | `verify:country-neutrality` (en **0**) |
+| Lo que pertenece a un mercado vive en su paquete (`markets/<cc>/`, `einvoicing/regimes/<cc>/`) y se alcanza por su registro. El núcleo no nombra ningún país. | `verify:country-neutrality` (en **0**) |
 | Ningún texto de interfaz está escrito en el código: todo sale del catálogo, con base neutral por idioma y parche regional por mercado. | `i18n:verify`, `verify:localized-names`, `verify:typescript-prose` |
 | Cada uno de los 19 mercados tiene locale reconocido y parche regional, sin claves huérfanas. | `markets/regional-wording.spec.ts` |
 
@@ -69,7 +69,7 @@ guarda de producción de ningún tipo.
 | Un módulo no importa lo privado de otro: se habla por contrato, en `contracts/`. | `verify:boundaries` (trinquete) |
 | `markets/` no depende de ningún módulo de negocio. | `verify:boundaries` |
 | Un módulo no registra entidades ajenas ni abre transacciones sobre tablas de otro. | `verify:boundaries` |
-| La dependencia se invierte con un **registro**: el emisor registra, el receptor lee (`LedgerPostingRegistry`, `FiscalRegimeRegistry`, `TaxIdRegistryRegistry`, `DataTransferRegistry`…). | `verify:boundaries`, `verify:boot` |
+| La dependencia se invierte con un **registro**: el emisor registra, el receptor lee (`LedgerPostingRegistry`, `FiscalRegimeRegistry`, `TaxpayerSubjectRegistry`, `DataTransferRegistry`…). | `verify:boundaries`, `verify:boot` |
 | El grafo de módulos resuelve: cada proveedor se inyecta de verdad, no solo compila. | `verify:boot` |
 
 ## 6. Datos y persistencia

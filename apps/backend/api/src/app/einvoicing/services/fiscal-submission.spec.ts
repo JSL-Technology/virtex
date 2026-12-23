@@ -1,4 +1,7 @@
 import { DataSource } from 'typeorm';
+import { ISSUER_IN_GOOD_STANDING, IssuerStanding, RegistrySource } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
+import { CounterpartsChangedEvent } from '../../contracts/taxpayer-registry/taxpayer-registry.events';
+import { IssuerStandingListener } from '../issuer-standing.listener';
 import {
   FiscalSubmissionService,
   MAX_STATUS_POLLS,
@@ -75,6 +78,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
   let calls: string[];
   let signedAt: string | null = null;
   let service: FiscalSubmissionService;
+  let standing: IssuerStanding = ISSUER_IN_GOOD_STANDING;
 
   const adapter: FiscalRegimeAdapter = {
     countryCode: 'MX',
@@ -132,6 +136,7 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
+      { standingOf: async () => standing },
     );
   });
 
@@ -204,6 +209,57 @@ describeWithDb('FiscalSubmissionService, against PostgreSQL', () => {
     }
     expect((await row(id)).status).toBe('NOT_CONFIGURED');
     expect(calls).not.toContain('transmit');
+  });
+
+  describe('a company its authority has suspended (ADR-0034)', () => {
+    const source = { authority: 'DGII', versionId: 7, publishedOn: '2026-12-19', publication: 'QA' } as RegistrySource;
+    const inEnvironment = (environment: 'CERTIFICATION' | 'PRODUCTION') =>
+      ds.query(
+        `INSERT INTO fiscal_regime_settings (organization_id, country_code, environment) VALUES ($1, 'MX', $2)
+         ON CONFLICT (organization_id, country_code) DO UPDATE SET environment = EXCLUDED.environment`,
+        [organizationId, environment],
+      );
+    beforeEach(() => {
+      standing = { stopped: true, status: 'SUSPENDED', source, overriddenUntil: null };
+      next = async () => ({ status: 'ACCEPTED', trackingId: 'UUID-S', messages: [] });
+    });
+    afterEach(async () => {
+      standing = ISSUER_IN_GOOD_STANDING;
+      await ds.query(`DELETE FROM fiscal_regime_settings WHERE organization_id = $1`, [organizationId]);
+    });
+
+    it('signs what it issued and does not send it, says why, and sends it when it may', async () => {
+      await inEnvironment('PRODUCTION');
+      const id = await invoice();
+      await service.process(id, organizationId);
+      expect(calls).toEqual(['build', 'certificate', 'seal']);
+      expect(await row(id)).toMatchObject({ status: 'NOT_CONFIGURED', payload: '<cfdi Sello="x"/>', notice: { messageKey: 'einvoicing.issuer_not_active', params: { authority: 'DGII', date: '2026-12-19' } } });
+
+      standing = { ...standing, stopped: false };
+      await new IssuerStandingListener(ds, service).onAnsweredFor({ organizationId, countryCode: 'MX' });
+      expect((await row(id)).next_attempt_at).toBeNull();
+      await service.process(id, organizationId);
+      expect(await row(id)).toMatchObject({ status: 'ACCEPTED' });
+    });
+
+    it('does not stop its tests: a document of the certification environment has no effect for anybody', async () => {
+      await inEnvironment('CERTIFICATION');
+      const id = await invoice();
+      await service.process(id, organizationId);
+      expect(await row(id)).toMatchObject({ status: 'ACCEPTED' });
+    });
+
+    it('sends at once when the authority reinstates it, and not when it is a customer that is', async () => {
+      const requeued = jest.spyOn(service, 'requeueNotConfigured').mockResolvedValue(0);
+      const listener = new IssuerStandingListener(ds, service);
+      const change = { organizationId, countryCode: 'MX', subjectType: 'ORGANIZATION', changes: [{ to: 'ACTIVE' }] } as unknown as CounterpartsChangedEvent;
+      await listener.onReinstated({ ...change, subjectType: 'CUSTOMER' });
+      await listener.onReinstated({ ...change, changes: [{ ...change.changes[0], to: 'DEREGISTERED' }] });
+      expect(requeued).not.toHaveBeenCalled();
+      await listener.onReinstated(change);
+      expect(requeued).toHaveBeenCalledWith(organizationId, 'MX');
+      requeued.mockRestore();
+    });
   });
 
   it('a lost answer is SENT and asked about, never resent', async () => {

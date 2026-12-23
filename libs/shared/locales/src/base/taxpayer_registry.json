@@ -219,5 +219,45 @@
     "es": "Ya no aparece",
     "en": "No longer listed",
     "pt": "Não consta mais"
+  },
+  "taxpayer_registry.notice.not_listed": {
+    "es": "El número {{taxId}} no aparece en el registro de {{authority}} del {{date}}. Puede ser nuevo o estar mal escrito: compáralo con su documento.",
+    "en": "Number {{taxId}} is not in the {{authority}} registry of {{date}}. It may be new or mistyped: compare it with their document.",
+    "pt": "O número {{taxId}} não consta no cadastro da {{authority}} de {{date}}. Pode ser novo ou estar digitado errado: confira com o documento."
+  },
+  "taxpayer_registry.notice.suspended": {
+    "es": "{{authority}} tiene suspendido el número {{taxId}} (registro del {{date}}).",
+    "en": "{{authority}} lists number {{taxId}} as suspended (registry of {{date}}).",
+    "pt": "A {{authority}} tem o número {{taxId}} como suspenso (cadastro de {{date}})."
+  },
+  "taxpayer_registry.notice.temporary_closure": {
+    "es": "{{authority}} tiene el número {{taxId}} en cese temporal (registro del {{date}}).",
+    "en": "{{authority}} lists number {{taxId}} as temporarily closed (registry of {{date}}).",
+    "pt": "A {{authority}} tem o número {{taxId}} em encerramento temporário (cadastro de {{date}})."
+  },
+  "taxpayer_registry.notice.deregistered": {
+    "es": "{{authority}} dio de baja el número {{taxId}} (registro del {{date}}). Confirma con quién estás tratando antes de seguir.",
+    "en": "{{authority}} has deregistered number {{taxId}} (registry of {{date}}). Confirm who you are dealing with before going on.",
+    "pt": "A {{authority}} deu baixa no número {{taxId}} (cadastro de {{date}}). Confirme com quem você está tratando antes de continuar."
+  },
+  "taxpayer_registry.notice.annulled": {
+    "es": "{{authority}} anuló el número {{taxId}} (registro del {{date}}). Confirma con quién estás tratando antes de seguir.",
+    "en": "{{authority}} has annulled number {{taxId}} (registry of {{date}}). Confirm who you are dealing with before going on.",
+    "pt": "A {{authority}} anulou o número {{taxId}} (cadastro de {{date}}). Confirme com quem você está tratando antes de continuar."
+  },
+  "taxpayer_registry.notice.rejected": {
+    "es": "{{authority}} rechazó la inscripción del número {{taxId}} (registro del {{date}}). Confirma con quién estás tratando antes de seguir.",
+    "en": "{{authority}} rejected the registration of number {{taxId}} (registry of {{date}}). Confirm who you are dealing with before going on.",
+    "pt": "A {{authority}} rejeitou a inscrição do número {{taxId}} (cadastro de {{date}}). Confirme com quem você está tratando antes de continuar."
+  },
+  "taxpayer_registry.notice.credit_at_risk": {
+    "es": "El crédito fiscal de lo que le compres puede no ser admitido. Consulta a tu contador antes de usarlo.",
+    "en": "The tax credit on what you buy from them may not be allowed. Ask your accountant before using it.",
+    "pt": "O crédito fiscal do que você comprar deles pode não ser admitido. Consulte seu contador antes de usá-lo."
+  },
+  "taxpayer_registry.notice.of_another": {
+    "es": "El documento de identidad está registrado a otro nombre. Compáralo con el original: uno equivocado hace que devuelvan la declaración de la seguridad social.",
+    "en": "The identity document is registered under another name. Compare it with the original: a wrong one gets the social-security filing returned.",
+    "pt": "O documento de identidade está registrado em outro nome. Compare com o original: um documento errado faz devolver a declaração da previdência."
   }
 }

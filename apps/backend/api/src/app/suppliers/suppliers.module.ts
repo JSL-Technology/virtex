@@ -1,6 +1,7 @@
 import { SupplierBankAccount } from './entities/supplier-bank-account.entity';
 import { SupplierBankAccountsService } from './supplier-bank-accounts.service';
 import { SuppliersDuplicatesSource } from './suppliers-duplicates.source';
+import { SuppliersTaxpayerSource } from './suppliers-taxpayer.source';
 import { SuppliersCopilotTools } from './suppliers.copilot-tools';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -19,7 +20,7 @@ import { LocalizationProvisioningModule } from '../localization/localization-pro
     LocalizationProvisioningModule,
   ],
   controllers: [SuppliersController],
-  providers: [SupplierBankAccountsService, SuppliersDuplicatesSource, SuppliersCopilotTools, SuppliersService, SuppliersDataTransferProvider],
+  providers: [SupplierBankAccountsService, SuppliersDuplicatesSource, SuppliersTaxpayerSource, SuppliersCopilotTools, SuppliersService, SuppliersDataTransferProvider],
   exports: [SuppliersService],
 })
 export class SuppliersModule {}

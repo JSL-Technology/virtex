@@ -439,16 +439,6 @@
     "en": "{{count}} suppliers changed state",
     "pt": "A situação de {{count}} fornecedores mudou"
   },
-  "notifications.taxpayer_registry.changed.employee.title_one": {
-    "es": "Cambió el estado de un empleado",
-    "en": "An employee’s state changed",
-    "pt": "A situação de um funcionário mudou"
-  },
-  "notifications.taxpayer_registry.changed.employee.title_many": {
-    "es": "Cambió el estado de {{count}} empleados",
-    "en": "{{count}} employees changed state",
-    "pt": "A situação de {{count}} funcionários mudou"
-  },
   "notifications.taxpayer_registry.changed.organization.title_one": {
     "es": "Cambió el estado de tu empresa",
     "en": "Your company’s state changed",

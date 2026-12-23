@@ -1,12 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
 import { createTestOrganization, deleteTestOrganizations, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { atInstant } from '../common/testing/clock';
-import { TaxpayerSubjectSource } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
+import { StatedNumber, TaxpayerSubjectSource } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
+import { ISSUER_MAY_SEND } from '../contracts/taxpayer-registry/taxpayer-registry.events';
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
+import { RequestNotice, collectNotices } from '../i18n/request-notices';
 import { expectLocalizedError } from '../i18n/testing/expect-localized-error';
 import { validateTaxId } from '../markets';
+import { CounterpartReviewService } from './counterpart-review.service';
 import { IssuerStandingService } from './issuer-standing.service';
 import { TaxpayerChecksService } from './taxpayer-checks.service';
 import { QaTaxpayer, qaCedula, qaCompanyRnc, qaPopulation, withWrongDigit } from './testing/qa-registry';
@@ -33,6 +37,7 @@ describeWithDb('Taxpayer registry', () => {
     await desk.clear();
   });
   beforeEach(() => desk.clear());
+  afterEach(() => jest.restoreAllMocks());
   afterAll(async () => {
     await desk?.clear();
     await deleteTestOrganizations(dataSource, organizationId);
@@ -252,6 +257,8 @@ describeWithDb('Taxpayer registry', () => {
     const source = (taxId: string): TaxpayerSubjectSource => ({
       type: 'CUSTOMER', permission: 'customers:view', listLink: '/contacts/customers', link: (id) => `/contacts/customers/${id}`,
       withTaxIds: async (organization, _country, taxIds) => (organization === organizationId && taxIds.includes(taxId) ? [{ subjectId: customer, name: 'QA-Cliente', taxId }] : []),
+      records: async (organization, _country, offset, limit) =>
+        organization === organizationId ? base.slice(offset, offset + limit).map((taxpayer) => ({ subjectId: taxpayer.taxId, name: taxpayer.name, taxId: taxpayer.taxId })).concat(offset ? [] : [{ subjectId: 'u', name: 'QA-Sin padrón', taxId: qaCompanyRnc(90_001) }]) : [],
     });
 
     it('is told once which of them changed state, and only when the registry answers companies', async () => {
@@ -278,20 +285,102 @@ describeWithDb('Taxpayer registry', () => {
       await desk.putInForce(base, '2026-12-01');
       await desk.operations.configure('DO', { mode: 'ACTIVE' }, desk.reviewer);
       const checks = new TaxpayerChecksService(dataSource, desk.registry);
-      const request = { organizationId, subjectType: 'SUPPLIER' as const, subjectId: randomUUID(), occasion: 'RECORDED' as const, countryCode: 'DO', taxId: base[7].taxId, actorUserId: null };
+      const request = { organizationId, subjectType: 'SUPPLIER' as const, subjectId: randomUUID(), occasion: 'RECORDED' as const, countryCode: 'DO', documentType: 'RNC', taxId: base[7].taxId };
       expect(await checks.record(request)).toMatchObject({ outcome: 'REGISTERED', concern: 'notice' });
       expect(await checks.history(organizationId, 'SUPPLIER', request.subjectId)).toMatchObject([{ outcome: 'REGISTERED', status: 'SUSPENDED', occasion: 'RECORDED' }]);
       expect(await checks.record({ ...request, subjectId: 'no es un identificador' })).toMatchObject({ outcome: 'REGISTERED' });
+    });
+
+    it('reviews them all at once, counting each state and showing the ones to look at', async () => {
+      await dataSource.query(`UPDATE organizations SET country = 'DO' WHERE id = $1`, [organizationId]);
+      const reviews = new CounterpartReviewService(dataSource, desk.registry);
+      expect(await reviews.review(organizationId, source(''))).toEqual({ source: null, reviewed: 0, counts: {}, records: [] });
+      await desk.putInForce(base, '2026-12-01');
+      await desk.operations.configure('DO', { mode: 'ACTIVE' }, desk.reviewer);
+      const review = await reviews.review(organizationId, source(''));
+      const expected = base.filter(({ status = 'ACTIVO' }) => status !== 'ACTIVO').length;
+      expect(review).toMatchObject({ source: { publishedOn: '2026-12-01' }, reviewed: base.length + 1, counts: { NOT_LISTED: 1 } });
+      expect(review.records).toHaveLength(expected + 1);
+      expect(review.records.find(({ subjectId }) => subjectId === 'u')).toMatchObject({ state: 'NOT_LISTED', link: '/contacts/customers/u' });
+      expect(Object.values(review.counts).reduce((sum, count) => sum + count, 0)).toBe(expected + 1);
+    });
+
+    describe('what is said of them', () => {
+      const stated = (taxId: string | null, documentType: string | null = 'RNC', countryCode = 'DO'): StatedNumber => ({ countryCode, documentType, taxId });
+      const [active, suspended, person] = [base[1], base[7], base[200]];
+      const unlisted = qaCompanyRnc(90_001);
+      let checks: TaxpayerChecksService;
+
+      beforeEach(async () => {
+        await desk.putInForce(base, '2026-12-01');
+        await desk.operations.configure('DO', { mode: 'ACTIVE' }, desk.reviewer);
+        checks = new TaxpayerChecksService(dataSource, desk.registry);
+      });
+
+      it('nothing of an active taxpayer; of the rest, the state, and of who is bought from, the credit', async () => {
+        const codes = async (type: 'CUSTOMER' | 'SUPPLIER') => (await checks.remarksOn(organizationId, type, [active, suspended].map(({ taxId }) => stated(taxId)).concat(stated(unlisted)))).map((remarks) => remarks.map(({ code }) => code));
+        expect(await codes('CUSTOMER')).toEqual([[], ['taxpayer_not_active'], ['taxpayer_not_listed']]);
+        expect(await codes('SUPPLIER')).toEqual([[], ['taxpayer_not_active', 'tax_credit_at_risk'], ['taxpayer_not_listed']]);
+        expect(await checks.remarksOn(organizationId, 'CUSTOMER', [stated(suspended.taxId)])).toEqual([[{ code: 'taxpayer_not_active', messageKey: 'taxpayer_registry.notice.suspended', messageParams: { taxId: suspended.taxId, authority: 'DGII', date: '2026-12-01' } }]]);
+      });
+
+      it('nothing of what the registry does not answer for: no number, a passport, another country', async () => {
+        const read = jest.spyOn(dataSource, 'query');
+        expect(await checks.remarksOn(organizationId, 'CUSTOMER', [stated(null), stated('X1234567', 'PASAPORTE'), stated('DEM010203AB5', 'RFC', 'MX')])).toEqual([[], [], []]);
+        expect(read).not.toHaveBeenCalled();
+      });
+
+      it('takes a number recorded without its document as one of the company’s own country', async () => {
+        await dataSource.query(`UPDATE organizations SET country = 'DO' WHERE id = $1`, [organizationId]);
+        expect(await checks.remarksOn(organizationId, 'CUSTOMER', [{ countryCode: null, documentType: null, taxId: suspended.taxId }])).toMatchObject([[{ code: 'taxpayer_not_active' }]]);
+        await dataSource.query(`UPDATE organizations SET country = 'MX' WHERE id = $1`, [organizationId]);
+        expect(await checks.remarksOn(organizationId, 'CUSTOMER', [{ countryCode: null, documentType: null, taxId: suspended.taxId }])).toEqual([[]]);
+      });
+
+      it('one question for a whole file', async () => {
+        const lookups = jest.spyOn(desk.registry, 'lookupMany');
+        await checks.remarksOn(organizationId, 'CUSTOMER', base.slice(0, 150).map(({ taxId }) => stated(taxId)));
+        expect(lookups).toHaveBeenCalledTimes(1);
+      });
+
+      it('nothing while the registry is only being observed', async () => {
+        await desk.operations.configure('DO', { mode: 'OBSERVE' }, desk.reviewer);
+        expect(await checks.remarksOn(organizationId, 'CUSTOMER', [stated(suspended.taxId), stated(unlisted)])).toEqual([[], []]);
+      });
+
+      it('tells who types a record what it is recording, in the answer to that request', async () => {
+        const notices: RequestNotice[] = [];
+        await collectNotices(notices, () => checks.record({ ...stated(suspended.taxId), organizationId, subjectType: 'SUPPLIER', subjectId: randomUUID(), occasion: 'RECORDED' }));
+        expect(notices.map(({ code }) => code)).toEqual(['taxpayer_not_active', 'tax_credit_at_risk']);
+      });
+
+      it('of a person’s document, only that it is somebody else’s, and never whose', async () => {
+        const told = async (name: string) => {
+          const notices: RequestNotice[] = [];
+          await collectNotices(notices, () => checks.tellIfAnother(stated(person.taxId, 'CEDULA'), name));
+          return notices;
+        };
+        expect(await told(person.name)).toEqual([]);
+        expect(await told('QA-Otra Persona Distinta')).toEqual([{ code: 'document_of_another', messageKey: 'taxpayer_registry.notice.of_another', messageParams: {} }]);
+        expect(JSON.stringify(await told('QA-Otra Persona Distinta'))).not.toContain(person.name);
+      });
+
+      it('nothing, and nothing breaks, when it cannot be asked', async () => {
+        jest.spyOn(desk.registry, 'lookupMany').mockRejectedValueOnce(new Error('connection lost'));
+        expect(await checks.record({ ...stated(suspended.taxId), organizationId, subjectType: 'CUSTOMER', subjectId: randomUUID(), occasion: 'RECORDED' })).toBeNull();
+      });
     });
   });
 
   describe('a company’s own number', () => {
     const own = base[1];
     let standing: IssuerStandingService;
+    const emit = jest.fn();
     const suspended = changed(2, (t) => (t === own ? { ...t, status: 'SUSPENDIDO' } : t));
 
     beforeEach(async () => {
-      standing = new IssuerStandingService(dataSource, desk.registry, { recordChangesWithin: async () => undefined } as unknown as ChangeAuditPort);
+      emit.mockClear();
+      standing = new IssuerStandingService(dataSource, desk.registry, { recordChangesWithin: async () => undefined } as unknown as ChangeAuditPort, { emit } as unknown as EventEmitter2);
       await dataSource.query(`UPDATE organizations SET country = 'DO', tax_id = $2 WHERE id = $1`, [organizationId, own.taxId]);
     });
 
@@ -305,6 +394,8 @@ describeWithDb('Taxpayer registry', () => {
         await desk.putInForce(suspended, '2026-12-02');
         expect(await standing.standingOf(organizationId)).toMatchObject({ stopped: true, status: 'SUSPENDED', overriddenUntil: null });
         expect(await standing.override(organizationId, desk.sender, 'La DGII ya lo levantó, falta publicarlo')).toMatchObject({ stopped: false, status: 'SUSPENDED', overriddenUntil: expect.any(Date) });
+        // What waited goes out at once.
+        expect(emit.mock.calls).toEqual([[ISSUER_MAY_SEND, { organizationId, countryCode: 'DO' }]]);
 
         // They answered for a suspension; not for being struck off.
         await desk.putInForce(changed(2, (t) => (t === own ? { ...t, status: 'DADO DE BAJA' } : t)), '2026-12-03');

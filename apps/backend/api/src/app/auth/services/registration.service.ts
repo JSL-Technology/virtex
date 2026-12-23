@@ -30,12 +30,14 @@ import type { RegisterCheckoutDto } from '../dto/register-checkout.dto';
 import { Plan } from '../../saas/entities/plan.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
 import { UserCacheService } from '../modules/user-cache.service';
-import { canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
+import { type RegisteredTaxpayerKind, type TaxpayerStatus, canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
 import { RegistrationPaymentPort } from '../ports/registration-payment.port';
 import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } from '../../i18n/localized.exception';
 import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
 import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
+import { TaxpayerChecks, TaxpayerOutcome, TaxpayerRegistry } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
+import { SignupTaxpayerDto } from '../dto/signup-taxpayer.dto';
 
 /** Subscription facts captured from Stripe when a pending registration is completed. */
 export interface CompletedSubscriptionInfo {
@@ -73,6 +75,18 @@ const PENDING_REGISTRATION_TTL_MS = AuthConfig.PENDING_REGISTRATION_TTL;
  * Stored for a company added by an existing identity, whose own password is never replaced.
  */
 const UNUSABLE_PASSWORD_HASH = '!unusable';
+
+/** What the registry says of the number somebody signs up with, and never a person's name. */
+export interface SignupTaxpayer {
+  outcome: TaxpayerOutcome;
+  kind: RegisteredTaxpayerKind | null;
+  status: TaxpayerStatus | null;
+  legalName: string | null;
+  /** Of a person who gave a name: whether it is the registered one; null when it cannot be said. */
+  nameMatches: boolean | null;
+  authority: string | null;
+  publishedOn: string | null;
+}
 
 interface MaterializeAccountData {
   email: string;
@@ -123,6 +137,8 @@ export class RegistrationService {
     private readonly userCacheService: UserCacheService,
     private readonly controlPlane: ControlPlaneService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly taxpayers: TaxpayerRegistry,
+    private readonly taxpayerChecks: TaxpayerChecks,
   ) {}
 
   /**
@@ -829,8 +845,10 @@ export class RegistrationService {
    * already created (e.g. webhook + redirect race), returns the existing user.
    */
   async completePendingRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
+    let created: Organization | null;
+    let user: User;
     try {
-      return await this.materializePaidRegistration(pendingId, subscription);
+      ({ user, created } = await this.materializePaidRegistration(pendingId, subscription));
     } catch (error) {
       // The customer has ALREADY been charged at this point. A failure here used to roll the
       // transaction back and stop: no account, a live subscription that would renew next month,
@@ -843,6 +861,35 @@ export class RegistrationService {
       await this.recordMaterializationFailure(pendingId, subscription, error as Error);
       throw error;
     }
+    // What the authority said of the company the day it opened its books.
+    if (created) {
+      await this.taxpayerChecks.record({ organizationId: created.id, subjectType: 'ORGANIZATION', subjectId: created.id, occasion: 'RECORDED', countryCode: created.country, documentType: null, taxId: created.taxId });
+    }
+    return user;
+  }
+
+  /**
+   * Whose a tax number is, for whoever signs up with it: a company's registered name, which is public,
+   * so nobody types it; of a person, only whether the name they gave is the registered one.
+   *
+   * It takes the token their e-mail was verified with and not the six digits, which this route would
+   * otherwise let somebody guess at. What it knows never decides who may sign up: the registry may be
+   * weeks old, and a new company is not in it.
+   */
+  async taxpayerOf(dto: SignupTaxpayerDto): Promise<SignupTaxpayer> {
+    if (!this.isPreVerifiedToken(dto.emailVerificationCode)) throw new BadRequestError('auth.email_verification_code_required');
+    await this.verifyCode(dto.email, VerificationType.EMAIL_VERIFY, dto.emailVerificationCode);
+    const { outcome, taxpayer, source } = await this.taxpayers.lookup(dto.countryCode, dto.taxId);
+    const person = taxpayer?.kind === 'INDIVIDUAL';
+    return {
+      outcome,
+      kind: taxpayer?.kind ?? null,
+      status: taxpayer?.status ?? null,
+      legalName: person ? null : (taxpayer?.legalName ?? null),
+      nameMatches: person && dto.name?.trim() ? await this.taxpayers.nameMatches(dto.countryCode, dto.taxId, dto.name) : null,
+      authority: source?.authority ?? null,
+      publishedOn: source?.publishedOn ?? null,
+    };
   }
 
   /**
@@ -903,7 +950,11 @@ export class RegistrationService {
     }
   }
 
-  private async materializePaidRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
+  /** `created` is null when this signup had already produced its company. */
+  private async materializePaidRegistration(
+    pendingId: string,
+    subscription: CompletedSubscriptionInfo,
+  ): Promise<{ user: User; created: Organization | null }> {
     return this.dataSource.transaction(async (manager) => {
       const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId } });
       if (!pending) {
@@ -930,7 +981,7 @@ export class RegistrationService {
             (await manager.findOne(Organization, { where: { id: pending.organizationId } })) ??
             undefined;
           already.organizationId = pending.organizationId;
-          return already;
+          return { user: already, created: null };
         }
       }
 
@@ -1006,7 +1057,7 @@ export class RegistrationService {
       // Not saved — the person's home organization is left exactly as it was.
       user.organization = organization;
       user.organizationId = organization.id;
-      return user;
+      return { user, created: organization };
     });
   }
 

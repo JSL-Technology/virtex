@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { ISSUER_IN_GOOD_STANDING } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { DataSource } from 'typeorm';
 import {
   createTestOrganization,
@@ -149,6 +150,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
+      { standingOf: async () => ISSUER_IN_GOOD_STANDING },
     );
     contingencies = new FiscalContingencyService(ds);
     replacements = new ContingencyReplacementsService(

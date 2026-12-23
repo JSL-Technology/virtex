@@ -16,6 +16,7 @@ import {
   UnprocessableEntityError,
 } from '../i18n/localized.exception';
 import { Page, resolvePaging, toPage } from '../common/pagination';
+import { TaxpayerChecks } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { blindIndex } from '../common/database/encrypted-column.transformer';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { IdentityDocumentType } from '../localization/entities/identity-document-type.entity';
@@ -45,6 +46,7 @@ export class HcmService {
     private readonly compensationRepository: Repository<EmployeeCompensation>,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
+    private readonly taxpayers: TaxpayerChecks,
   ) {}
 
   // ── Employees ────────────────────────────────────────────────────────────────
@@ -88,6 +90,7 @@ export class HcmService {
       organizationId,
       identityDocumentHash: blindIndex(identity.identityDocument),
     });
+    await this.tellIfAnother(employee);
     if (!initialCompensation) return this.saveEmployee(employee);
 
     // The person and their starting pay, together: a hire saved without the salary it was agreed
@@ -148,8 +151,20 @@ export class HcmService {
       );
       Object.assign(merged, identity);
       merged.identityDocumentHash = blindIndex(identity.identityDocument);
+      await this.tellIfAnother(merged);
     }
     return this.saveEmployee(merged);
+  }
+
+  /**
+   * A document of somebody else is what the social-security filing is returned for, months later. Whose
+   * it is stays unsaid, and so does how they stand with the tax authority.
+   */
+  private tellIfAnother(employee: Employee): Promise<void> {
+    return this.taxpayers.tellIfAnother(
+      { countryCode: employee.identityDocumentCountry, documentType: employee.identityDocumentTypeCode, taxId: employee.identityDocument },
+      `${employee.firstName} ${employee.lastName}`,
+    );
   }
 
   /**

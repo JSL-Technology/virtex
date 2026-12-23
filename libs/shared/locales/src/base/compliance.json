@@ -159,6 +159,11 @@
     "en": "The «{{code}}» return is not filed in {{country}}.",
     "pt": "A declaração «{{code}}» não é apresentada em {{country}}."
   },
+  "compliance.return_numbers_not_listed": {
+    "es": "Números del archivo que no figuran en el padrón de la {{authority}} del {{date}} ({{count}}): {{numbers}}. Compruébalos antes de presentarlo.",
+    "en": "Numbers in the file that the {{authority}} registry of {{date}} does not list ({{count}}): {{numbers}}. Check them before filing it.",
+    "pt": "Números do arquivo que não constam do cadastro da {{authority}} de {{date}} ({{count}}): {{numbers}}. Confira-os antes de apresentá-lo."
+  },
   "compliance.return_option_amount_expected": {
     "es": "El dato «{{option}}» debe ser un monto sin signo, con punto decimal y a lo sumo dos decimales (por ejemplo, 1,500.00); se recibió «{{value}}».",
     "en": "The «{{option}}» value must be an unsigned amount, with a decimal point and at most two decimals (for example, 1,500.00); «{{value}}» was received.",

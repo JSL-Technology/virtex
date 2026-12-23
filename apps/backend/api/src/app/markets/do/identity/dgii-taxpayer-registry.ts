@@ -66,6 +66,7 @@ export const dgiiTaxpayerRegistry: MarketTaxpayerRegistry = {
   publishedAt: 'https://dgii.gov.do/herramientas/consultas/Paginas/RNC.aspx',
   readerVersion: 1,
   rulesVersion: 1,
+  documentTypes: ['RNC', 'CEDULA'],
   columns: COLUMNS,
   encodings: ['iso-8859-1', 'utf-8'],
   regimes: REGIMES,

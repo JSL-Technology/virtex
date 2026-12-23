@@ -16,6 +16,7 @@ import { User } from '../../users/entities/user.entity/user.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { RoleEnum } from '../../roles/enums/role.enum';
 import { RegisterUserDto } from '../dto/register-user.dto';
+import { SignupTaxpayerDto } from '../dto/signup-taxpayer.dto';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
 import { RegistrationStrategyFactory } from '../strategies/registration/registration-strategy.factory';
 import { LocalizationService } from '../../localization/services/localization.service';
@@ -30,6 +31,7 @@ import { ConfigService } from '@nestjs/config';
 import { UserCacheService } from '../modules/user-cache.service';
 import { expectLocalizedError } from '../../i18n/testing/expect-localized-error';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
+import { TaxpayerChecks, TaxpayerRegistry } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
 
 describe('RegistrationService', () => {
@@ -98,6 +100,9 @@ describe('RegistrationService', () => {
       findById: jest.fn().mockResolvedValue({ countryCode: 'DO' })
   };
 
+  const mockTaxpayers = { lookup: jest.fn(), nameMatches: jest.fn() };
+  const mockTaxpayerChecks = { record: jest.fn(async () => null) };
+
   const mockSubscriptions = { subscribe: jest.fn(async () => ({ id: 'subscription-1' })) };
 
   // Signup charges before the account exists, so a materialisation failure has to be compensated.
@@ -138,6 +143,8 @@ describe('RegistrationService', () => {
         { provide: ControlPlaneService, useValue: { recordFounder: jest.fn(async () => undefined) } },
         // The subscription a signup pays for is the new organization's, in the control plane.
         { provide: SubscriptionsService, useValue: mockSubscriptions },
+        { provide: TaxpayerRegistry, useValue: mockTaxpayers },
+        { provide: TaxpayerChecks, useValue: mockTaxpayerChecks },
         { provide: ConfigService, useValue: { get: jest.fn(() => false) } },
       ],
     }).compile();
@@ -334,6 +341,39 @@ describe('RegistrationService', () => {
    * with the number unverified when the SMS channel is down and promises they can confirm it later;
    * the server used to refuse exactly that payload on the last step.
    */
+  describe('whose the number is, while signing up (ADR-0034)', () => {
+    const asked = (over: Partial<SignupTaxpayerDto> = {}): SignupTaxpayerDto => ({ email: 'ana@example.test', emailVerificationCode: 'a.b.c', countryCode: 'DO', taxId: '499000011', ...over });
+    const listed = (kind: 'COMPANY' | 'INDIVIDUAL', legalName: string) => mockTaxpayers.lookup.mockResolvedValue({
+      outcome: 'REGISTERED', taxId: '499000011', taxpayer: { kind, legalName, status: 'ACTIVE' }, source: { authority: 'DGII', publishedOn: '2026-12-19' },
+    });
+    beforeEach(() => {
+      mockTaxpayers.lookup.mockReset();
+      mockTaxpayers.nameMatches.mockReset();
+      const jwt = (service as unknown as { jwtService: { verify: jest.Mock } }).jwtService;
+      jwt.verify.mockReturnValue({ sub: 'ana@example.test', verType: 'EMAIL_VERIFY', type: 'VERIFICATION_PRE_VERIFIED' });
+    });
+
+    it('gives a company its registered name', async () => {
+      listed('COMPANY', 'QA-EMPRESA UNO SRL');
+      expect(await service.taxpayerOf(asked())).toMatchObject({ outcome: 'REGISTERED', kind: 'COMPANY', legalName: 'QA-EMPRESA UNO SRL', nameMatches: null, authority: 'DGII' });
+    });
+
+    it('never gives a person’s name: only whether it is the one they typed', async () => {
+      listed('INDIVIDUAL', 'QA-ANA PRUEBA');
+      mockTaxpayers.nameMatches.mockResolvedValue(false);
+      const answer = await service.taxpayerOf(asked({ name: 'Otra Persona' }));
+      expect(answer).toMatchObject({ kind: 'INDIVIDUAL', legalName: null, nameMatches: false });
+      expect(JSON.stringify(answer)).not.toContain('QA-ANA');
+      expect(await service.taxpayerOf(asked())).toMatchObject({ nameMatches: null });
+    });
+
+    it('answers nobody who has not proved their e-mail in this signup, nor lets a code be guessed here', async () => {
+      await expectLocalizedError(service.taxpayerOf(asked({ emailVerificationCode: '123456' })), 'auth.email_verification_code_required');
+      await expectLocalizedError(service.taxpayerOf(asked({ email: 'otra@example.test' })), 'auth.verification_code_does_not_match');
+      expect(mockTaxpayers.lookup).not.toHaveBeenCalled();
+    });
+  });
+
   describe('phone verification at signup', () => {
     const dto = {
       email: 'owner@example.do',

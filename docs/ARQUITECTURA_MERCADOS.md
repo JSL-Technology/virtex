@@ -466,16 +466,16 @@ puerta de neutralidad todavía cuenta —a propósito, y explicada en el baselin
 **Lo demás que sabía de un país.** El registro público de identificación fiscal era un `strategy`
 que `LocalizationService` inyectaba por su nombre de clase, junto con dos clases que devolvían
 `null` (Estados Unidos y «genérica»), y un mapa que el servicio llenaba a mano en su constructor:
-el siguiente mercado con registro era un cambio en un servicio compartido. Ahora es un **puerto con
-registro** (`TaxIdRegistryRegistry`) y el driver vive en `localization/drivers/<cc>/`, declara el
-mercado que sirve y lo recoge el módulo —el mismo patrón, el mismo lugar y la misma puerta que los
-adaptadores de régimen.
+el siguiente mercado con registro era un cambio en un servicio compartido. Pasó a ser un puerto con
+un driver por mercado que preguntaba a un servicio externo en el momento, y desde el ADR-0034 es un
+**dato**: el mercado declara cómo se lee el padrón que publica su autoridad (`taxpayerRegistry` en
+`markets/<cc>/identity.ts`) y `taxpayer-registry/` lo carga, lo compara y lo responde, igual para
+todos los mercados y sin salir de la instalación.
 
 La puerta de neutralidad cuenta el vocabulario de una autoridad dondequiera que esté salvo en los
-tres sitios donde vive por diseño: `markets/<cc>/`, `einvoicing/regimes/<cc>/` y
-`localization/drivers/<cc>/`, más los cuatro archivos que **ensamblan** esos paquetes
-(`markets/catalogue.ts`, `einvoicing/einvoicing.module.ts`, `einvoicing/regimes/fiscal-regime.registry.ts`
-y `localization/localization-provisioning.module.ts`), que los nombran a todos por definición.
+dos sitios donde vive por diseño: `markets/<cc>/` y `einvoicing/regimes/<cc>/`, más los tres
+archivos que **ensamblan** esos paquetes (`markets/catalogue.ts`, `einvoicing/einvoicing.module.ts` y
+`einvoicing/regimes/fiscal-regime.registry.ts`), que los nombran a todos por definición.
 Cerró la fase 9 en **1**: 639 → 176 → 78 → 1.
 
 Los adaptadores viven en `einvoicing/regimes/<cc>/` y no en `markets/<cc>/`: necesitan las entidades
@@ -633,4 +633,4 @@ eso se resuelve en el contrato, no con una rama.
 | 6 | Nómina: motor dominicano a `markets/do/payroll/`, registro de motores y sin `'DOP'` por omisión | ✅ `PayrollEngine` en el contrato del mercado, motor dominicano en `markets/do/payroll/`, el núcleo lo alcanza por el registro y rechaza la nómina de un mercado sin motor; la moneda del período es la del mercado; fuera el módulo `jurisdictions/` (§2.13) |
 | 7 | Cliente: sin ramas por país; pantallas guiadas por la definición pública del mercado | ✅ La pantalla de régimen lee del paquete público qué pide cada mercado (canal, campos, material del rango) y la de declaraciones, qué declara; las declaraciones de la TSS salen del módulo de nómina y de su pantalla (§2.12); ninguna pantalla nombra una autoridad ni compara contra un código de país |
 | 8 | Textos: base neutral y parches regionales para los 19 mercados, con prueba de completitud | ✅ De 8 parches a **19**: EC, UY, PY, BO, VE, PA, CR, GT, SV, HN y NI leen su aguinaldo, su institución de seguridad social y su vocabulario de búsqueda; AR, CL, CO y PE completan el número de seguridad social. El nombre del impuesto sale del paquete del mercado y no de un parche, así que los catorce mercados que imprimían «Impuesto» para su propio impuesto imprimen el suyo. `markets/regional-wording.spec.ts` lo comprueba mercado por mercado (§2.6) |
-| 9 | Puerta de neutralidad en cero, con la lista permitida reducida a `markets/`, parches regionales y migraciones | ✅ 78 → **1**. `signing_certificates` en lugar de `ecf_certificates`, sin valor por omisión y con la política de firma en el paquete del mercado; sobre cifrado versionado con sal aleatoria por registro; secretos y variables de entorno neutrales (`SIGNING_CERT_ENCRYPTION_KEY`, `SIGNING_ALLOW_TEST_CERTIFICATES`, `SIGNING_TRUSTED_CA_BUNDLE_<CC>`, `EINVOICE_<CC>_*`) validadas por forma y no por nombre; servicios del e-CF dentro de `regimes/do/`; puerto y registro para los eventos de documento y para el registro de identificación fiscal (`localization/drivers/<cc>/`); claves de i18n, columnas de importación, variables de plantilla y comentarios de esquema sin vocabulario de una autoridad. Queda 1, explicado en el baseline: la sal heredada que descifra lo ya guardado (§2.11) |
+| 9 | Puerta de neutralidad en cero, con la lista permitida reducida a `markets/`, parches regionales y migraciones | ✅ 78 → **1**. `signing_certificates` en lugar de `ecf_certificates`, sin valor por omisión y con la política de firma en el paquete del mercado; sobre cifrado versionado con sal aleatoria por registro; secretos y variables de entorno neutrales (`SIGNING_CERT_ENCRYPTION_KEY`, `SIGNING_ALLOW_TEST_CERTIFICATES`, `SIGNING_TRUSTED_CA_BUNDLE_<CC>`, `EINVOICE_<CC>_*`) validadas por forma y no por nombre; servicios del e-CF dentro de `regimes/do/`; puerto y registro para los eventos de documento y para el registro de identificación fiscal; claves de i18n, columnas de importación, variables de plantilla y comentarios de esquema sin vocabulario de una autoridad. Queda 1, explicado en el baseline: la sal heredada que descifra lo ya guardado (§2.11) |

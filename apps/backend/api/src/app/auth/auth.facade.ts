@@ -35,6 +35,11 @@ export class AuthFacade {
     return this.registrationService.createPendingRegistration(...args);
   }
 
+  /** Whose a tax number is, for whoever signs up with it. */
+  taxpayerOf(...args: Parameters<RegistrationService['taxpayerOf']>) {
+    return this.registrationService.taxpayerOf(...args);
+  }
+
   async createPendingAdditionalCompany(
     ...args: Parameters<RegistrationService['createPendingAdditionalCompany']>
   ) {

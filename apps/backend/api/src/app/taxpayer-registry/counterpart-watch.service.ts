@@ -21,7 +21,7 @@ const NUMBERS_PER_QUESTION = 5_000;
 const COMPANIES_AT_ONCE = 3;
 
 /**
- * Tells each company which of its own customers, suppliers and employees changed state when a
+ * Tells each company which of its own customers and suppliers changed state when a
  * version took force, and keeps it as evidence (`taxpayer_checks`).
  *
  * A record is told about once per version, whatever the retries: the row is the proof it was, and
@@ -116,6 +116,7 @@ export class CounterpartWatchService {
     if (told.length === 0) return;
     this.events.emit(COUNTERPARTS_CHANGED, {
       organizationId,
+      countryCode: version.countryCode,
       subjectType: source.type,
       permission: source.permission,
       link: told.length === 1 ? source.link(told[0].subjectId) : source.listLink,

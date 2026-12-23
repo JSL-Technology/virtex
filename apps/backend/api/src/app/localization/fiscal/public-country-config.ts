@@ -104,23 +104,6 @@ export interface PublicCountryConfig {
   fiscalRegionId: string;
 }
 
-/**
- * The result of resolving a tax id against a country's registry.
- *
- * `valid` and `found` are separate on purpose. `valid` is the arithmetic verdict — computed here,
- * always available, and the one registration acts on. `found` says only whether a third-party
- * registry answered with a name, which is a convenience for pre-filling a form and must never
- * become a precondition for signing up: a registry outage would otherwise close the funnel.
- */
-export interface TaxIdLookupResult {
-  countryCode: string;
-  taxId: string;
-  valid: boolean;
-  found: boolean;
-  legalName: string | null;
-  status: string | null;
-}
-
 /** Narrowing helper kept beside the type it narrows. */
 export interface SupportedCountrySummary {
   countryCode: string;

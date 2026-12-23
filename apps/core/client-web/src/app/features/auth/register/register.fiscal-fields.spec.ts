@@ -96,7 +96,6 @@ class PreloadedCountryService {
     of([{ countryCode: 'DO', name: 'RD', currency: 'DOP', callingCode: '1' }]),
   );
   getCountryConfig = jest.fn(() => of(DO_WITH_FISCAL));
-  lookupTaxId = jest.fn(() => of({ countryCode: 'DO', taxId: '', valid: true, found: false, legalName: null, status: null }));
   setConfig(c: CountryConfig | null) { this.cfg.set(c); }
 }
 

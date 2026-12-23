@@ -70,6 +70,11 @@ export const sales607: MarketReturnFiling = {
   extension: 'txt',
   tracked: true,
   dispensation: (facts) => simplifiedRegimeDispensation('607', facts) ?? electronicIssuerDispensation('607', facts),
+  // A buyer abroad is named by their own country's document, which is not the DGII's to list.
+  counterparts: async (dataset) =>
+    (await dataset.sales())
+      .filter((sale) => !sale.annulled && (sale.counterpartyDocumentCountry ?? 'DO') === 'DO')
+      .map((sale) => ({ name: sale.counterpartyName, taxId: sale.counterpartyTaxId })),
   dispensationReadsSales: true,
   async build(dataset: ReturnDataset) {
     // Each line states the income type its document declared (`TipoIngresos`), frozen on it when it

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { TaxpayerChecks, TaxpayerRemark } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { Repository } from 'typeorm';
 import { Supplier, SupplierStatus } from './entities/supplier.entity';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
@@ -29,6 +30,7 @@ export class SuppliersService {
     private readonly saasService: SaasService,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
+    private readonly taxpayers: TaxpayerChecks,
   ) {}
 
   /**
@@ -49,6 +51,11 @@ export class SuppliersService {
   async assertImportable(dto: CreateSupplierDto, organizationId: string): Promise<void> {
     await this.resolveIdentityDocument(dto, organizationId);
     await this.assertTaxRegime(dto.taxRegime, organizationId);
+  }
+
+  /** What the authority says of each number of a file, before importing it. */
+  remarksOn(dtos: readonly CreateSupplierDto[], organizationId: string): Promise<TaxpayerRemark[][]> {
+    return this.taxpayers.remarksOn(organizationId, 'SUPPLIER', dtos.map((dto) => ({ countryCode: dto.identityDocumentCountry ?? dto.country, documentType: dto.identityDocumentTypeCode, taxId: dto.taxId })));
   }
 
   private async assertTaxRegime(taxRegime: string | null | undefined, organizationId: string): Promise<void> {
@@ -115,7 +122,7 @@ export class SuppliersService {
     await this.assertTaxRegime(createSupplierDto.taxRegime, organizationId);
     await this.assertCommercialTerms(this.dataSource.manager, organizationId, createSupplierDto);
 
-    return this.dataSource.transaction(async (manager) => {
+    const created = await this.dataSource.transaction(async (manager) => {
       await this.assertTaxIdFree(manager, organizationId, identity.taxId ?? null, null);
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.SUPPLIERS);
 
@@ -125,6 +132,21 @@ export class SuppliersService {
         organizationId,
       });
       return manager.save(supplier);
+    });
+    await this.checkTaxpayer(created);
+    return created;
+  }
+
+  /** What the authority says of the number just recorded: kept, and told to whoever recorded it. */
+  private async checkTaxpayer(supplier: Supplier): Promise<void> {
+    await this.taxpayers.record({
+      organizationId: supplier.organizationId,
+      subjectType: 'SUPPLIER',
+      subjectId: supplier.id,
+      occasion: 'RECORDED',
+      countryCode: supplier.identityDocumentCountry ?? supplier.country,
+      documentType: supplier.identityDocumentTypeCode,
+      taxId: supplier.taxId,
     });
   }
 
@@ -205,6 +227,7 @@ export class SuppliersService {
       blockedReason: updateSupplierDto.blockedReason !== undefined ? updateSupplierDto.blockedReason : supplier.blockedReason,
     });
     await this.assertTaxRegime(updateSupplierDto.taxRegime, organizationId);
+    const numberBefore = supplier.taxId;
     const updatedSupplier = this.supplierRepository.merge(supplier, updateSupplierDto);
     // Reactivating clears the reason: it described a block that no longer exists.
     if (updatedSupplier.status === SupplierStatus.ACTIVE) updatedSupplier.blockedReason = null;
@@ -227,10 +250,12 @@ export class SuppliersService {
     }
     if (!identityTouched) return this.supplierRepository.save(updatedSupplier);
     // In one transaction, so the lock taken by the check holds until the row is written.
-    return this.dataSource.transaction(async (manager) => {
+    const updated = await this.dataSource.transaction(async (manager) => {
       await this.assertTaxIdFree(manager, organizationId, updatedSupplier.taxId ?? null, supplier.id);
       return manager.save(updatedSupplier);
     });
+    if (updated.taxId !== numberBefore) await this.checkTaxpayer(updated);
+    return updated;
   }
 
   /**

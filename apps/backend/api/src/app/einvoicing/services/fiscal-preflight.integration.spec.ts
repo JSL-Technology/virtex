@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { ISSUER_IN_GOOD_STANDING } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { DataSource, EntityManager } from 'typeorm';
 import {
   createTestOrganization,
@@ -156,6 +157,7 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
+      { standingOf: async () => ISSUER_IN_GOOD_STANDING },
     );
     rejections = new FiscalRejectionService(ds, ranges);
   });

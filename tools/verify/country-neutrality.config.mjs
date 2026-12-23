@@ -51,10 +51,9 @@ export const COUNTRY_CODES = ['DO', 'US', 'MX', 'CO', 'CL', 'PE', 'AR', 'BR', 'E
  * Two places, and only two (docs/ARQUITECTURA_MERCADOS.md):
  *
  * - `markets/<cc>/` — the market's own package: its policy, its catalogues, its engines.
- * - `einvoicing/regimes/<cc>/` and `localization/drivers/<cc>/` — the DRIVERS that implement a
- *   market's electronic invoicing and its authority's tax-id registry. They cannot live in the
- *   package: they need the document entities (the invoice, its lines, the customer) and an HTTP
- *   client, and `markets/` depends on no business module (§2.4, §2.11). The package declares the
+ * - `einvoicing/regimes/<cc>/` — the DRIVERS that implement a market's electronic invoicing. They
+ *   cannot live in the package: they need the document entities (the invoice, its lines, the
+ *   customer) and an HTTP client, and `markets/` depends on no business module (§2.4, §2.11). The package declares the
  *   POLICY — whether the law requires a regime, what it is called, what it asks of the company —
  *   and the driver implements it.
  *
@@ -64,23 +63,21 @@ export const COUNTRY_CODES = ['DO', 'US', 'MX', 'CO', 'CL', 'PE', 'AR', 'BR', 'E
  * visible and only goes down as each phase of the plan moves it.
  */
 export const MARKET_PACKAGE = new RegExp(
-  `^/(?:markets|einvoicing/regimes|localization/drivers)/(${COUNTRY_CODES.map((c) => c.toLowerCase()).join('|')})/`,
+  `^/(?:markets|einvoicing/regimes)/(${COUNTRY_CODES.map((c) => c.toLowerCase()).join('|')})/`,
 );
 
 /**
  * The files that ASSEMBLE the packages, and may therefore import them by name.
  *
- * `markets/catalogue.ts` lists every market package; `einvoicing/einvoicing.module.ts` wires every
- * regime adapter into the application and `localization-provisioning.module.ts` every tax-id
- * registry driver, which is the same job for the other halves (§2.11). Every other file reaches a
- * market through the registry (`markets/index.ts`), a regime through `FiscalRegimeRegistry` and a
- * registry driver through `TaxIdRegistryRegistry`.
+ * `markets/catalogue.ts` lists every market package and `einvoicing/einvoicing.module.ts` wires every
+ * regime adapter into the application, which is the same job for the other half (§2.11). Every other
+ * file reaches a market through the registry (`markets/index.ts`) and a regime through
+ * `FiscalRegimeRegistry`.
  */
 export const MARKET_ASSEMBLY = [
   '/markets/catalogue.ts',
   '/einvoicing/einvoicing.module.ts',
   '/einvoicing/regimes/fiscal-regime.registry.ts',
-  '/localization/localization-provisioning.module.ts',
 ];
 
 /**

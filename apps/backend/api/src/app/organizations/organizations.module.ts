@@ -14,6 +14,7 @@ import { UserOrganization } from './entities/user-organization.entity';
 import { MembershipService } from './services/membership.service';
 import { OrganizationsController } from './organizations.controller';
 import { OrganizationsService } from './organizations.service';
+import { OrganizationTaxpayerSource } from './organization-taxpayer.source';
 import { ChartOfAccountsModule } from '../chart-of-accounts/chart-of-accounts.module';
 import { LocalizationProvisioningModule } from '../localization/localization-provisioning.module';
 // SaasModule removed: it is @Global() so SaasService is available everywhere without an explicit import.
@@ -69,6 +70,7 @@ import { ControlPlaneModule } from '../control-plane/control-plane.module';
     // por dentro. `useExisting` en vez de `useClass` para que sea LA misma instancia y no una
     // segunda con su propio repositorio.
     { provide: OrganizationLookupPort, useExisting: OrganizationsService },
+    OrganizationTaxpayerSource,
   ],
   exports: [OrganizationsService, MembershipService, BranchesService, OrgSettingsModule, OrganizationLookupPort]
 })

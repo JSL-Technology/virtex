@@ -87,6 +87,7 @@ describeWithDb('Mexican electronic accounting', () => {
       // By entity name: the class belongs to another module (verify:boundaries).
       dataSource.getRepository('Organization'),
       new ReturnDatasetFactory(dataSource, balances, purchases, payrollRecords),
+      { lookupMany: async () => new Map() } as never,
     );
     entries = new JournalEntriesService(
       dataSource.getRepository(JournalEntry),

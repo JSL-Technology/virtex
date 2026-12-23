@@ -94,6 +94,8 @@ export interface MarketTaxpayerRegistry {
   readonly readerVersion: number;
   /** Raised when the mechanical correction changes. */
   readonly rulesVersion: number;
+  /** The documents of the market's catalogue whose numbers the registry lists, by their codes. */
+  readonly documentTypes: readonly string[];
   /** The header, exactly as published. It also settles the encoding: it has to match in one of them. */
   readonly columns: readonly string[];
   readonly encodings: readonly RegistryEncoding[];

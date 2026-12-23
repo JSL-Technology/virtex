@@ -3,6 +3,7 @@ import { validateSync } from 'class-validator';
 import { ReturnsService } from './returns.service';
 import { GenerateReturnQueryDto, returnOptionsOf } from '../dto/return-query.dto';
 import type { ReturnSalesRecord } from '../../markets/contracts';
+import { RequestNotice, collectNotices } from '../../i18n/request-notices';
 
 /**
  * The door every market's returns go through.
@@ -24,6 +25,10 @@ describe('ReturnsService — one door for every market', () => {
       },
     }) as never;
 
+  /** What the taxpayers' registry answers of the numbers a file names; by default, none is unlisted. */
+  const lookupMany = jest.fn(async (_country: string, _taxIds: readonly string[]) => new Map<string, unknown>());
+  const taxpayers = { lookupMany } as never;
+
   const datasetOf = (sales: ReturnSalesRecord[] = []) => ({
     of: jest.fn(() => ({
       filer: { taxId: '131190317', legalName: 'QA', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
@@ -41,7 +46,7 @@ describe('ReturnsService — one door for every market', () => {
   const datasets = datasetOf() as never;
 
   const service = (country: string, emissionMode: string | null = 'BOTH', policy: string | null = null, data: never = datasets) =>
-    new ReturnsService(organizationOf(country, emissionMode, policy), data);
+    new ReturnsService(organizationOf(country, emissionMode, policy), data, taxpayers);
 
   /** An e-CF the DGII accepted; without an income type, the 607 cannot carry it. */
   const acceptedSale = (overrides: Partial<ReturnSalesRecord> = {}): ReturnSalesRecord => ({
@@ -106,6 +111,36 @@ describe('ReturnsService — one door for every market', () => {
     });
   });
 
+  describe('the parties a file names that the registry does not list (ADR-0034)', () => {
+    const source = { authority: 'DGII', publication: 'QA', versionId: 7, publishedOn: '2026-12-19' };
+    const generating = async (code: string, sales: ReturnSalesRecord[]) => {
+      const notices: RequestNotice[] = [];
+      await collectNotices(notices, () => service('DO', 'BOTH', 'IGNORE', datasetOf(sales) as never).generate('org-1', code, { year: 2026, month: 8 }));
+      return notices;
+    };
+    beforeEach(() => {
+      lookupMany.mockClear();
+      lookupMany.mockImplementation(async (_country, taxIds) => new Map(taxIds.map((taxId) => [taxId, { outcome: taxId === '101234563' ? 'NOT_LISTED' : 'REGISTERED', source }])));
+    });
+    afterEach(() => void lookupMany.mockImplementation(async () => new Map()));
+
+    it('are named beside the file, which is produced all the same', async () => {
+      expect(await generating('607', [acceptedSale(), acceptedSale({ fiscalNumber: 'E310000000002', counterpartyTaxId: '199000013', counterpartyName: 'QA-Listado SRL' })])).toEqual([
+        { code: 'RETURN_NUMBERS_NOT_LISTED', messageKey: 'compliance.return_numbers_not_listed', messageParams: { count: 1, numbers: '101234563 (Cliente SRL)', authority: 'DGII', date: '2026-12-19' } },
+      ]);
+    });
+
+    it('are asked about once each, and never a buyer abroad', async () => {
+      await generating('607', [acceptedSale(), acceptedSale({ fiscalNumber: 'E310000000002' })]);
+      expect(lookupMany.mock.calls).toEqual([['DO', ['101234563']]]);
+    });
+
+    it('are not asked about for a file that names nobody', async () => {
+      await generating('608', [acceptedSale()]);
+      expect(lookupMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('a dispensed filing whose file cannot be built (QA-13)', () => {
     // An all-e-CF month with a comprobante the 607 cannot carry: the 607 refused, and the company never
     // learned that the DGII does not ask for it — it was told to correct a document it need not file.
@@ -136,7 +171,7 @@ describe('ReturnsService — one door for every market', () => {
     const PROFILE = { regimenTributario: 'RST_COMPRAS' };
     const underRst = () => {
       const data = { of: jest.fn((scope: { year: number }) => ({ ...datasetOf().of(), filer: { taxId: '131246753', legalName: 'QA', country: 'DO', fiscalProfile: PROFILE }, period: { year: scope.year, month: 12, from: `${scope.year}-01-01`, to: `${scope.year}-12-31` } })) };
-      return new ReturnsService(organizationOf('DO', 'BOTH', null, PROFILE), data as never);
+      return new ReturnsService(organizationOf('DO', 'BOTH', null, PROFILE), data as never, taxpayers);
     };
 
     it('is offered its annual return, with the options of its own form, and told what that return replaces', async () => {

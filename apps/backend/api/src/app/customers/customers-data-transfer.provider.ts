@@ -50,6 +50,10 @@ export class CustomersDataTransferProvider implements DataTransferDataset<Create
       (await this.customers.count({ where: { organizationId: context.organizationId, taxId: value } })) > 0,
     check: (dto: CreateCustomerDto, context: DataTransferContext) =>
       this.service.assertImportable(dto, context.organizationId),
+    remarks: async (dtos: readonly CreateCustomerDto[], context: DataTransferContext) =>
+      (await this.service.remarksOn(dtos, context.organizationId)).flatMap((remarks, index) =>
+        remarks.map(({ messageKey, messageParams }) => ({ index, column: 'tax_id', key: messageKey, params: messageParams })),
+      ),
     create: async (dto: CreateCustomerDto, context: DataTransferContext) => {
       await this.service.create(dto, context.organizationId);
     },

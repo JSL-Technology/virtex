@@ -10,6 +10,7 @@ import {
   openTestDataSource,
 } from '../common/database/testing/integration-db';
 import { BadRequestError } from '../i18n/localized.exception';
+import { RequestNotice, addNotice, collectNotices } from '../i18n/request-notices';
 import { I18nService } from '../i18n/i18n.service';
 import { AuthenticatedUser } from '../security/principal';
 import { DataTransferService } from './data-transfer.service';
@@ -88,7 +89,9 @@ describeWithDb('data transfer', () => {
       check: async (dto) => {
         if (dto.name === 'Prohibido') throw new BadRequestError('contacts.name_not_allowed');
       },
+      remarks: async (dtos) => dtos.flatMap(({ name }, index) => (name === 'Suspendido' ? [{ index, column: 'nombre', key: 'contacts.suspended' }] : [])),
       create: async (dto) => {
+        addNotice({ code: 'suspended', messageKey: 'contacts.suspended', messageParams: {} });
         stored.push(dto);
       },
     },
@@ -176,6 +179,14 @@ describeWithDb('data transfer', () => {
     const committed = await service.import(admin(), 'contacts', file, 'commit');
     expect(committed).toMatchObject({ status: DataTransferStatus.COMPLETED, importedRows: 2 });
     expect(stored.map((dto) => dto.name)).toEqual(['Ana', 'Luis']);
+  });
+
+  it('says what is worth knowing of a row that is right, by its line, and not again for each one it writes', async () => {
+    const notices: RequestNotice[] = [];
+    const file = await csvFile('nombre,correo,codigo\nAna,,C-1\nSuspendido,,C-2\n');
+    const report = await collectNotices(notices, () => service.import(admin(), 'contacts', file, 'commit'));
+    expect(report).toMatchObject({ status: DataTransferStatus.COMPLETED, importedRows: 2, problems: [], remarks: [{ row: 3, column: 'nombre', key: 'contacts.suspended' }] });
+    expect(notices).toEqual([]);
   });
 
   it('refuses a file with unknown or missing columns before reading any row', async () => {

@@ -102,9 +102,6 @@ export class MockCountryService {
     this.config.set(next);
     return of(next);
   });
-  lookupTaxId = jest.fn(() =>
-    of({ countryCode: 'DO', taxId: '', valid: true, found: false, legalName: null, status: null }),
-  );
 
   /** Lets a spec drive the component through a country change. */
   setConfig(config: CountryConfig | null) {

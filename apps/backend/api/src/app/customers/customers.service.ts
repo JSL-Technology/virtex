@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
+import { TaxpayerChecks, TaxpayerRemark } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Customer } from './entities/customer.entity';
@@ -43,6 +44,7 @@ export class CustomersService {
     private readonly saasService: SaasService,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
+    private readonly taxpayers: TaxpayerChecks,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -75,6 +77,11 @@ export class CustomersService {
   async assertImportable(dto: CreateCustomerDto, organizationId: string): Promise<void> {
     await this.resolveIdentityDocument(dto, organizationId);
     await this.assertTaxRegime(dto.taxRegime, organizationId);
+  }
+
+  /** What the authority says of each number of a file, before importing it. */
+  remarksOn(dtos: readonly CreateCustomerDto[], organizationId: string): Promise<TaxpayerRemark[][]> {
+    return this.taxpayers.remarksOn(organizationId, 'CUSTOMER', dtos.map((dto) => ({ countryCode: dto.identityDocumentCountry, documentType: dto.identityDocumentTypeCode, taxId: dto.taxId })));
   }
 
   private async assertTaxRegime(taxRegime: string | null | undefined, organizationId: string): Promise<void> {
@@ -167,6 +174,7 @@ export class CustomersService {
       await publishIntegrationEvent(manager, organizationId, 'customer.created', () => toPublicCustomer(saved));
       return saved;
     });
+    await this.checkTaxpayer(created);
     // After the commit: a listener reacting to it must find the row.
     this.events?.emit(BUSINESS_EVENTS.CUSTOMER_CREATED, {
       organizationId,
@@ -273,6 +281,7 @@ export class CustomersService {
 
     await this.assertTaxRegime(updateCustomerDto.taxRegime, organizationId);
     const shownBefore = shownOf(customer);
+    const numberBefore = customer.taxId;
     const updatedCustomer = this.customerRepository.merge(customer, updateCustomerDto);
     if (identityTouched) {
       Object.assign(
@@ -289,13 +298,28 @@ export class CustomersService {
         ),
       );
     }
-    return this.dataSource.transaction(async (manager) => {
+    const updated = await this.dataSource.transaction(async (manager) => {
       const saved = await manager.save(updatedCustomer);
       // Which prices they buy at, or whether they are reminded, is the company's own business.
       if (shownOf(saved) !== shownBefore) {
         await publishIntegrationEvent(manager, organizationId, 'customer.updated', () => toPublicCustomer(saved));
       }
       return saved;
+    });
+    if (updated.taxId !== numberBefore) await this.checkTaxpayer(updated);
+    return updated;
+  }
+
+  /** What the authority says of the number just recorded: kept, and told to whoever recorded it. */
+  private async checkTaxpayer(customer: Customer): Promise<void> {
+    await this.taxpayers.record({
+      organizationId: customer.organizationId,
+      subjectType: 'CUSTOMER',
+      subjectId: customer.id,
+      occasion: 'RECORDED',
+      countryCode: customer.identityDocumentCountry,
+      documentType: customer.identityDocumentTypeCode,
+      taxId: customer.taxId,
     });
   }
 

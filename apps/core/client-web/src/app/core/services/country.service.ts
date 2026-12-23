@@ -114,16 +114,6 @@ export interface SupportedCountry {
   callingCode: string;
 }
 
-/** The result of resolving a tax id with the country's registry. */
-export interface TaxIdLookupResult {
-  countryCode: string;
-  taxId: string;
-  valid: boolean;
-  found: boolean;
-  legalName: string | null;
-  status: string | null;
-}
-
 const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = {
   USD: '$', DOP: 'RD$', MXN: '$', COP: '$', CLP: '$', PEN: 'S/', ARS: '$', BRL: 'R$',
   UYU: '$U', PYG: '₲', BOB: 'Bs', VES: 'Bs.', PAB: 'B/.', CRC: '₡', GTQ: 'Q', HNL: 'L', NIO: 'C$',
@@ -251,19 +241,6 @@ export class CountryService {
           this.loadFailed.set(true);
         },
       }),
-    );
-  }
-
-  /**
-   * Resolve a tax id with the country's registry, to pre-fill the legal name.
-   *
-   * Advisory only. `valid` is computed from the check digit and is what registration acts on;
-   * `found` merely says whether a registry answered, and a registry being down must never stop
-   * somebody from signing up.
-   */
-  lookupTaxId(taxId: string, countryCode: string): Observable<TaxIdLookupResult> {
-    return this.http.get<TaxIdLookupResult>(
-      `${environment.apiUrl}/localization/lookup/${encodeURIComponent(taxId)}?country=${encodeURIComponent(countryCode)}`,
     );
   }
 }

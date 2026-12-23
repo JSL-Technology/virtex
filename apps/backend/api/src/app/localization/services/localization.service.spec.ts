@@ -1,16 +1,14 @@
 import { NotFoundException } from '@nestjs/common';
 import { LocalizationService } from './localization.service';
-import { TaxIdRegistryRegistry } from '../drivers/tax-id-registry-lookup';
 import { catalogueForCountry, marketCodes } from '../../markets';
 import { I18nService } from '../../i18n/i18n.service';
 
 /**
- * The two methods the public signup form depends on.
+ * What the public signup form depends on.
  *
- * Both replace behaviour that failed open. `getConfig` used to ask a strategy for its config and
- * fall back to a "generic" strategy for any country it did not know — returning a config with no
- * `fiscalRegionId`, which the form then submitted as `undefined`. `lookupTaxId` forwarded whatever
- * string arrived straight to a government registry, unauthenticated and unvalidated.
+ * It replaces behaviour that failed open: `getConfig` used to ask a strategy for its config and fall
+ * back to a "generic" strategy for any country it did not know — returning a config with no
+ * `fiscalRegionId`, which the form then submitted as `undefined`.
  */
 describe('LocalizationService — public country configuration', () => {
   const REGION_ID = '11111111-1111-4111-8111-111111111111';
@@ -52,10 +50,6 @@ describe('LocalizationService — public country configuration', () => {
       documentTypeRepository as never,
       {} as never, // ChartOfAccountsService — not reached by these tests
       {} as never, // TaxesService
-      // The market's registry driver, reached through the registry the module assembles.
-      new TaxIdRegistryRegistry([
-        { countryCode: 'DO', ...((overrides.doStrategy as object) ?? { getTaxIdDetails: jest.fn() }) } as never,
-      ]) as never,
       {} as never, // TenantBookkeepingProvisioner — only reached when a tenant is provisioned
       // The real catalogue, not a stub: the public country config is asserted on for its
       // TRANSLATED labels, so a stub returning the key would make the test pass on a lie.
@@ -115,65 +109,6 @@ describe('LocalizationService — public country configuration', () => {
         .getSupportedCountries()
         .map((c) => c.countryCode);
       expect(listed).toEqual([...marketCodes()]);
-    });
-  });
-
-  describe('lookupTaxId', () => {
-    it('does not reach the registry when the check digit is wrong', async () => {
-      // The endpoint is public and the registry belongs to a government. Forwarding unvalidated
-      // input to it spends a third party's rate limit under this platform's IP reputation.
-      const doStrategy = { getTaxIdDetails: jest.fn() };
-      const service = makeService({ doStrategy });
-
-      const result = await service.lookupTaxId('DO', '101010102');
-
-      expect(result).toMatchObject({ valid: false, found: false, legalName: null });
-      expect(doStrategy.getTaxIdDetails).not.toHaveBeenCalled();
-    });
-
-    it('returns the registry name when the identifier resolves', async () => {
-      const doStrategy = {
-        getTaxIdDetails: jest.fn().mockResolvedValue({ legalName: 'ACME SRL', status: 'ACTIVO' }),
-      };
-      const service = makeService({ doStrategy });
-
-      await expect(service.lookupTaxId('DO', '101010101')).resolves.toMatchObject({
-        valid: true,
-        found: true,
-        legalName: 'ACME SRL',
-        status: 'ACTIVO',
-      });
-    });
-
-    it('stays valid when the registry is unreachable', async () => {
-      // The check digit is authoritative for accepting the identifier. A registry outage must not
-      // close the signup funnel.
-      const doStrategy = {
-        getTaxIdDetails: jest.fn().mockRejectedValue(new Error('ECONNREFUSED')),
-      };
-      const service = makeService({ doStrategy });
-
-      await expect(service.lookupTaxId('DO', '101010101')).resolves.toMatchObject({
-        valid: true,
-        found: false,
-        legalName: null,
-      });
-    });
-
-    it('reports not-found rather than a name when the registry answers with nothing', async () => {
-      const doStrategy = { getTaxIdDetails: jest.fn().mockResolvedValue(null) };
-      const service = makeService({ doStrategy });
-
-      await expect(service.lookupTaxId('DO', '101010101')).resolves.toMatchObject({
-        valid: true,
-        found: false,
-      });
-    });
-
-    it('refuses a country the product does not sell to', async () => {
-      await expect(makeService().lookupTaxId('FR', '12345678901')).rejects.toThrow(
-        NotFoundException,
-      );
     });
   });
 

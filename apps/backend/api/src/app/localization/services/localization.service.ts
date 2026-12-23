@@ -10,7 +10,6 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import { ChartOfAccountsService } from '../../chart-of-accounts/chart-of-accounts.service';
 import { TaxesService } from '../../taxes/taxes.service';
 import { AccountTemplateDto } from '../entities/coa-template.entity';
-import { TaxIdRegistryRegistry } from '../drivers/tax-id-registry-lookup';
 import {
   FISCAL_DOCUMENT_TYPES,
   STATUTORY_PLAN_REQUIRED,
@@ -31,7 +30,6 @@ import { TaxType } from '../../taxes/entities/tax.entity';
 import {
   PublicCountryConfig,
   PublicIdentityDocumentType,
-  TaxIdLookupResult,
 } from '../fiscal/public-country-config';
 import { IdentityDocumentService } from './identity-document.service';
 import { TenantBookkeepingProvisioner } from '../../accounting/provisioning/tenant-bookkeeping.provisioner';
@@ -53,7 +51,6 @@ export class LocalizationService extends LocalizationProvisioningPort implements
     private readonly documentTypeRepository: Repository<FiscalDocumentTypeDefinition>,
     private readonly coaService: ChartOfAccountsService,
     private readonly taxesService: TaxesService,
-    private readonly taxIdRegistries: TaxIdRegistryRegistry,
     private readonly bookkeeping: TenantBookkeepingProvisioner,
     private readonly i18n: I18nService,
     private readonly identityDocuments: IdentityDocumentService,
@@ -125,34 +122,6 @@ export class LocalizationService extends LocalizationProvisioningPort implements
       order: { sortOrder: 'ASC', code: 'ASC' },
     });
   }
-
-  /**
-   * `loadStrategies()` used to live here, registering a `DbDrivenFiscalStrategy` for every region
-   * without a dedicated class. That strategy read `fiscal_regions.identity_document_config` for a
-   * regex and, finding none, answered `validateTaxId` with `return true` — the same permissive
-   * fallback the `GENERIC` strategy had been removed for. It also owned the only reads of that
-   * column, so deleting it is what made the column removable.
-   *
-   * Nothing is lost. The only thing left to reach per market is its REGISTRY, in `lookupTaxId`,
-   * and a market with no registry driver already takes the `!strategy` branch there, which returns
-   * exactly what the deleted strategy's `getTaxIdDetails()` — a hardcoded `null` — produced.
-   * Validation was never its job: that is `tax-id-validators.ts` for fiscal identifiers and
-   * `IdentityDocumentService` for identity documents, both of which refuse a country they have no
-   * rule for instead of accepting anything.
-   */
-
-  /**
-   * `getStrategy(countryCode)` used to live here, returning the 'GENERIC' strategy for any country
-   * it did not recognise — and that strategy's `validateTaxId` was `return true`. It was the
-   * fallback the DTO validator, the registration factory and the tax-id lookup all reached, so an
-   * unsupported country validated everything and nothing. It has no callers left: validation goes
-   * through `tax-id-validators.ts`, which returns false for a country it has no algorithm for.
-   *
-   * What survives serves one purpose: reaching a market's registry in `lookupTaxId`, through
-   * `TaxIdRegistryRegistry`, by exact country code and with no fallback. The map this service kept
-   * by hand — and the two injected classes that answered `null` for the United States and for
-   * «generic» — are gone: a driver declares the market it serves and the module collects it.
-   */
 
   async findAllFiscalRegions(): Promise<FiscalRegion[]> {
     return this.fiscalRegionRepository.find({ order: { name: 'ASC' } });
@@ -353,9 +322,9 @@ export class LocalizationService extends LocalizationProvisioningPort implements
   /**
    * Arithmetic validation of a fiscal identifier. Total, synchronous, and never network-bound.
    *
-   * This is the check registration must not be able to skip. It is deliberately separate from
-   * {@link lookupTaxId}: a check digit is verifiable offline and always available, whereas a
-   * registry lookup depends on a third party being up.
+   * This is the check registration must not be able to skip: a check digit is verifiable offline and
+   * always available. Whose the number is, and in what state, is the taxpayer registry's to answer
+   * (`contracts/taxpayer-registry`).
    */
   isValidTaxId(countryCode: string, taxId: string): boolean {
     return validateTaxId(countryCode, taxId);
@@ -363,82 +332,6 @@ export class LocalizationService extends LocalizationProvisioningPort implements
 
   isSupportedCountry(countryCode: string): boolean {
     return isKnownMarket(countryCode);
-  }
-
-  /**
-   * Resolve a tax id against the country's registry, to pre-fill the legal name at signup.
-   *
-   * The identifier is validated arithmetically FIRST. That ordering is the point: the endpoint is
-   * public, it reaches somebody else's government API, and forwarding unvalidated input to it is
-   * how a platform spends a third party's rate limit and its own standing with them. A wrong check
-   * digit cannot be a registered taxpayer, so it never needs to leave this process.
-   *
-   * A registry that is unreachable returns `valid: true, found: false` — not an error. The check
-   * digit is authoritative for accepting the identifier; the lookup only saves typing.
-   */
-  async lookupTaxId(countryCode: string, taxId: string): Promise<TaxIdLookupResult> {
-    const market = knownMarket(countryCode);
-    if (!market) {
-      throw new NotFoundError('localization.country_country_code_not_available_registration', { countryCode });
-    }
-
-    if (!validateTaxId(market.code, taxId)) {
-      return {
-        countryCode: market.code,
-        taxId,
-        valid: false,
-        found: false,
-        legalName: null,
-        status: null,
-      };
-    }
-
-    const strategy = this.taxIdRegistries.forCountry(market.code);
-    if (!strategy) {
-      return {
-        countryCode: market.code,
-        taxId,
-        valid: true,
-        found: false,
-        legalName: null,
-        status: null,
-      };
-    }
-
-    try {
-      const details = await strategy.getTaxIdDetails(taxId);
-      if (!details?.legalName) {
-        return {
-          countryCode: market.code,
-          taxId,
-          valid: true,
-          found: false,
-          legalName: null,
-          status: null,
-        };
-      }
-
-      return {
-        countryCode: market.code,
-        taxId,
-        valid: true,
-        found: true,
-        legalName: details.legalName,
-        status: details.status ?? null,
-      };
-    } catch (error) {
-      this.logger.warn(
-        `Consulta al registro fiscal de ${market.code} falló: ${(error as Error).message}`,
-      );
-      return {
-        countryCode: market.code,
-        taxId,
-        valid: true,
-        found: false,
-        legalName: null,
-        status: null,
-      };
-    }
   }
 
   /**

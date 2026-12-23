@@ -51,6 +51,7 @@ import { DgiiRegimeAdapter } from './regimes/do/dgii.adapter';
 import { FiscalSubmission } from './entities/fiscal-submission.entity';
 import { TransmissionConfigService } from './services/transmission-config.service';
 import { AuthorityConductService } from './services/authority-conduct.service';
+import { IssuerStandingListener } from './issuer-standing.listener';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalRejectionService } from './services/fiscal-rejection.service';
 import { SelfIssuedPurchaseDocumentsService } from './services/self-issued-purchase-documents.service';
@@ -171,6 +172,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     FiscalRegimeRegistry,
     TransmissionConfigService,
     FiscalSubmissionService,
+    IssuerStandingListener,
     AuthorityConductService,
     FiscalRejectionService,
     // The documents the company issues itself for a purchase (E41, E43, E47), for Purchasing (QA-01).

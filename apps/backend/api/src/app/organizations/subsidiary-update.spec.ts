@@ -41,6 +41,7 @@ describeWithDb('OrganizationsService.updateSubsidiary', () => {
       {} as never,
       {} as never,
       {} as never,
+      { record: async () => null } as never,
     );
   });
 

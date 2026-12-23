@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { ISSUER_IN_GOOD_STANDING } from './contracts/taxpayer-registry/taxpayer-registry.contract';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
 import { AccountsPayableService } from './accounts-payable/accounts-payable.service';
@@ -120,6 +121,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
       registry,
+      { standingOf: async () => ISSUER_IN_GOOD_STANDING },
     );
     new SelfIssuedPurchaseDocumentsService(
       ds,
@@ -175,6 +177,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       { receiveGoods: async () => ({ journalEntryId: null, stocked: [], warehouseId: null }), returnGoods: async () => null } as never,
       bills,
       new ReceivedDocumentAnswerRegistry(),
+      { record: async () => null } as never,
     );
     records = new PurchaseFiscalRecordsProvider(ds.getRepository(VendorBill), ds.getRepository(VendorDebitNote), new PurchaseFiscalRecordsRegistry(), bills);
   });

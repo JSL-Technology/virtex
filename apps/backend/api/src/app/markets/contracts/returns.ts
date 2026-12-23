@@ -524,6 +524,11 @@ export interface MarketReturnFiling {
    * sales. Without it they are not read: an annual return would load a year of them for nothing.
    */
   dispensationReadsSales?: true;
+  /**
+   * The third parties the file names by their number, so whoever files is told which of them the
+   * authority's registry does not list. Absent for a file that names none, or not as taxpayers.
+   */
+  counterparts?(dataset: ReturnDataset): Promise<readonly ReturnCounterpart[]>;
   /** The file itself, from the period's facts. */
   build(
     dataset: ReturnDataset,
@@ -534,6 +539,12 @@ export interface MarketReturnFiling {
    * and an option (the TSS: `AM_<RNC>_<MMAAAA>.txt`), so both are given; most need the period only.
    */
   fileName(period: ReturnPeriod, context?: ReturnFileNameContext): string;
+}
+
+/** Somebody a return names: whoever sold, bought or withheld. */
+export interface ReturnCounterpart {
+  readonly name: string | null;
+  readonly taxId: string | null;
 }
 
 /** What a file's name may depend on beyond the period. */

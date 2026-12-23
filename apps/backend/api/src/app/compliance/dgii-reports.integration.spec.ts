@@ -85,6 +85,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
         { source: () => ({ fiscalDocuments: async () => [] }) } as never,
         {} as never, // PayrollFiscalRecordsRegistry: nor any payslip
       ),
+      { lookupMany: async () => new Map() } as never, // TaxpayerRegistry: not loaded
     );
     report = async (kind) => (await returns.generate(org, kind, { year: 2026, month: 10 })).body.split('\r\n');
   });
@@ -278,6 +279,7 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
           { source: () => ({ fiscalDocuments: async () => [usdBill], foreignPurchases: async () => [usdBill] }) } as never,
           {} as never,
         ),
+        { lookupMany: async () => new Map() } as never,
       );
     });
 

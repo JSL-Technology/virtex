@@ -28,6 +28,8 @@ import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import type { BillingPeriod } from '../saas/enums/billing-period.enum';
 import { RegisterConfirmDto } from './dto/register-confirm.dto';
+import { SignupTaxpayerDto } from './dto/signup-taxpayer.dto';
+import type { SignupTaxpayer } from './services/registration.service';
 import { SetPasswordFromInvitationDto } from './dto/set-password-from-invitation.dto';
 import { InvitationDetailsDto } from './dto/security-audit.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
@@ -85,6 +87,21 @@ export class AuthRegistrationController {
     // the router does not have.
     private readonly links: FrontendUrlService,
   ) {}
+
+  /**
+   * Whose a tax number is, so a company signing up does not type its own name (ADR-0034). It asks for
+   * the proof that the caller's e-mail was verified in this signup, and is limited per address: it is
+   * help for whoever fills the form, not a directory to read number by number.
+   */
+  @Post('register-taxpayer')
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: AuthConfig.THROTTLE_TTL } })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'De quién es el número con el que alguien se registra: el nombre de una empresa; de una persona, solo si coincide el que dio' })
+  taxpayerOf(@Body() dto: SignupTaxpayerDto): Promise<SignupTaxpayer> {
+    return this.authFacade.taxpayerOf(dto);
+  }
 
   @Post('register-checkout')
   @Public()

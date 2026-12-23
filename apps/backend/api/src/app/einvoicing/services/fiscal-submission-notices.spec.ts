@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { ISSUER_IN_GOOD_STANDING } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { FiscalSubmissionService } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalRegimeAdapter, FiscalTransmissionResult, RegimeNotConfigured } from '../regimes/fiscal-regime.types';
@@ -71,6 +72,7 @@ describeWithDb('FiscalSubmissionService: the authority\'s words and our notices 
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
+      { standingOf: async () => ISSUER_IN_GOOD_STANDING },
     );
   });
 

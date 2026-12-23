@@ -84,6 +84,8 @@ describeWithDb('accounts payable', () => {
   let vendorId: string;
   /** Electronic invoicing's answers, as Purchasing reaches them: the documents the company refused. */
   const refused = jest.fn().mockResolvedValue(false);
+  /** What the taxpayers' registry is asked about, and kept (ADR-0034). */
+  const checked = jest.fn(async () => null);
   const refusals = new ReceivedDocumentAnswerRegistry();
   refusals.registerAnswers({ refused } as never);
   /** A persona física supplier, used by the tests that are about withholding. */
@@ -172,6 +174,7 @@ describeWithDb('accounts payable', () => {
       inventory as never,
       selfIssuedBills(dataSource, afterCommit),
       refusals,
+      { record: checked } as never,
     );
 
     debitNotes = new VendorDebitNotesService(
@@ -374,6 +377,18 @@ describeWithDb('accounts payable', () => {
           organizationId,
         ),
       ).rejects.toThrow();
+    });
+
+    it('keeps what the registry said of whoever sold, once the bill is recorded and not before', async () => {
+      const bill = (supplierId: string) => payables.create(
+        { vendorId: supplierId, date: '2026-03-05', dueDate: '2026-04-04', lines: [{ product: 'Servicio', quantity: 1, unitPrice: 100 }] } as CreateVendorBillDto,
+        organizationId,
+      );
+      checked.mockClear();
+      await expect(bill('99999999-9999-4999-8999-999999999999')).rejects.toThrow();
+      expect(checked).not.toHaveBeenCalled();
+      const recorded = await bill(vendorId);
+      expect(checked.mock.calls).toEqual([[expect.objectContaining({ organizationId, subjectType: 'PURCHASE_DOCUMENT', subjectId: recorded.id, occasion: 'RECORDED' })]]);
     });
 
     it('converts a foreign-currency bill in the right direction', async () => {

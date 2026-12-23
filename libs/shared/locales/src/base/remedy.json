@@ -24,6 +24,11 @@
     "en": "Upload the digital certificate",
     "pt": "Carregar o certificado digital"
   },
+  "remedy.review_issuer_standing": {
+    "es": "Ver la situación de la empresa",
+    "en": "See the company’s standing",
+    "pt": "Ver a situação da empresa"
+  },
   "remedy.view_stock": {
     "es": "Ver existencias",
     "en": "View stock",

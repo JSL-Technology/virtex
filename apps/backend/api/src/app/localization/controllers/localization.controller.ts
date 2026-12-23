@@ -1,5 +1,5 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { LocalizationService } from '../services/localization.service';
 import { IdentityDocumentService } from '../services/identity-document.service';
 import type { DocumentAppliesTo, DocumentContext } from '../../markets';
@@ -15,10 +15,9 @@ import { InModule } from '../../shared/product-scope/product-scope';
 /**
  * Fiscal configuration the signup form needs before anyone has an account.
  *
- * `@Public()` and `@SkipThrottle()` used to sit on the class, which swept in the tax-id lookup
- * below — an unauthenticated, unlimited proxy to a government registry. That is somebody else's
- * rate limit being spent under this platform's IP reputation, and a free bulk-lookup service
- * operated by accident. Throttling is now per-route and the lookup is the strictest of them.
+ * `@Public()` is declared route by route and never on the class: a class-level one once swept in a
+ * tax-id lookup, which handed the names of a registry to whoever asked without signing in. Whose a
+ * number is, is answered to a signed-in user by `taxpayer-registry`.
  */
 @InModule('configuracion')
 @Controller('localization')
@@ -177,19 +176,5 @@ export class LocalizationController {
   @SkipThrottle()
   async getConfig(@Param('countryCode') countryCode: string) {
     return this.localizationService.getPublicCountryConfig(countryCode);
-  }
-
-  /**
-   * Look a tax id up with the country's fiscal authority, to pre-fill the legal name.
-   *
-   * Rate-limited hard and per-IP. It reaches an external government API, so the cost of abuse is
-   * borne by a third party and paid for in this platform's standing with them.
-   */
-  @Get('lookup/:taxId')
-  @Public()
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async lookupTaxId(@Param('taxId') taxId: string, @Query('country') country: string) {
-    return this.localizationService.lookupTaxId(country, taxId);
   }
 }

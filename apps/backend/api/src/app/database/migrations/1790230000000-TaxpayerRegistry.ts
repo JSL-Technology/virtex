@@ -247,7 +247,7 @@ export class TaxpayerRegistry1790230000000 implements MigrationInterface {
         CONSTRAINT "PK_taxpayer_checks" PRIMARY KEY ("id"),
         CONSTRAINT "FK_taxpayer_checks_organization" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE CASCADE,
         CONSTRAINT "FK_taxpayer_checks_version" FOREIGN KEY ("version_id") REFERENCES "taxpayer_registry_versions"("id"),
-        CONSTRAINT "CHK_taxpayer_checks_subject" CHECK ("subject_type" IN ('ORGANIZATION', 'CUSTOMER', 'SUPPLIER', 'EMPLOYEE', 'SALES_DOCUMENT', 'PURCHASE_DOCUMENT')),
+        CONSTRAINT "CHK_taxpayer_checks_subject" CHECK ("subject_type" IN ('ORGANIZATION', 'CUSTOMER', 'SUPPLIER', 'SALES_DOCUMENT', 'PURCHASE_DOCUMENT')),
         CONSTRAINT "CHK_taxpayer_checks_occasion" CHECK ("occasion" IN ('RECORDED', 'ISSUED', 'REGISTRY_CHANGED', 'ISSUER_OVERRIDE')),
         CONSTRAINT "CHK_taxpayer_checks_outcome" CHECK ("outcome" IN ('REGISTERED', 'NOT_LISTED', 'INVALID', 'UNAVAILABLE')),
         CONSTRAINT "CHK_taxpayer_checks_override" CHECK ("occasion" <> 'ISSUER_OVERRIDE' OR ("actor_user_id" IS NOT NULL AND length(btrim("reason")) >= 10))

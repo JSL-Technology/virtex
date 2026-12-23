@@ -8,7 +8,7 @@ import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { s } from '../contracts/copilot/copilot-tools.contract';
 import { StorageService } from '../storage/storage.service';
 import { NotFoundError, ServiceUnavailableError } from '../i18n/localized.exception';
-import { TaxIdRegistryPort } from '../localization/contracts/tax-id.contract';
+import { TaxpayerAnswer, TaxpayerRegistry } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import {
   checkReceivedDocument,
   checkSupplierTaxId,
@@ -116,7 +116,8 @@ export interface BillCaptureSuggestion {
     /** By the market's own rule; null where the market has no identifier this product validates. */
     taxIdValid: boolean | null;
     /** What the tax registry says about an RNC the company has no supplier for. */
-    registry: { legalName: string | null; status: string | null } | null;
+    /** What the authority's registry says of the number; null when there is no valid number to ask about. */
+    registry: TaxpayerAnswer | null;
     /** What their record can start from, where the document states it. */
     contact: ReceivedDocumentReading['supplierContact'] | null;
   };
@@ -265,7 +266,7 @@ export class BillCaptureService {
     private readonly ai: AiAssistPort,
     private readonly storage: StorageService,
     private readonly suppliers: SuppliersService,
-    private readonly registry: TaxIdRegistryPort,
+    private readonly registry: TaxpayerRegistry,
     private readonly dataSource: DataSource,
     @InjectRepository(VendorBillAttachment) private readonly attachments: Repository<VendorBillAttachment>,
   ) {}
@@ -384,14 +385,9 @@ export class BillCaptureService {
     const { canonical: taxId, valid: taxIdValid } = checkSupplierTaxId(profile.countryCode, read.supplierTaxId);
     // An identifier the market's rule rejects is not looked up — it would find the wrong supplier.
     const match = taxId && taxIdValid !== false ? await this.suppliers.findByTaxId(organizationId, taxId) : null;
-    let registry: BillCaptureSuggestion['supplier']['registry'] = null;
-    if (taxId && taxIdValid && !match && profile.countryCode) {
-      const found = await this.registry.lookupTaxId(profile.countryCode, taxId).catch((error: Error) => {
-        this.logger.warn(`Tax registry lookup failed: ${error.message}`);
-        return null;
-      });
-      if (found?.found) registry = { legalName: found.legalName, status: found.status };
-    }
+    // Whose number it is and in what state, known supplier or not: a bill of one the authority
+    // suspended may not be deductible, and whoever enters it is the one who can still ask for another.
+    const registry = taxId && taxIdValid && profile.countryCode ? await this.registry.lookup(profile.countryCode, taxId) : null;
 
     const document = checkReceivedDocument(profile.countryCode, read.supplierFiscalNumber);
     const supplierFiscalNumber = document.normalized;

@@ -1504,6 +1504,11 @@
     "en": "The exchange with the authority is suspended in the {{environment}} environment: it refused the company's credentials. Fix the delegation or the certificate and resume it from Fiscal settings; the document will be sent then.",
     "pt": "O intercâmbio com a autoridade está suspenso no ambiente {{environment}}: ela recusou as credenciais da empresa. Corrija a delegação ou o certificado e retome-o nas Configurações fiscais; o documento será enviado então."
   },
+  "einvoicing.issuer_not_active": {
+    "es": "El registro de {{authority}} del {{date}} no tiene a tu empresa como contribuyente activo. El documento espera y saldrá cuando eso se regularice, o cuando alguien autorizado responda por enviarlo desde Configuración fiscal.",
+    "en": "The {{authority}} registry of {{date}} does not list your company as an active taxpayer. The document waits and will be sent once that is put right, or once somebody authorized answers for sending it from Fiscal settings.",
+    "pt": "O cadastro da {{authority}} de {{date}} não tem sua empresa como contribuinte ativo. O documento aguarda e será enviado quando isso for regularizado, ou quando alguém autorizado responder pelo envio nas Configurações fiscais."
+  },
   "einvoicing.authority_said_verbatim": {
     "es": "«{{text}}»",
     "en": "“{{text}}” (not translated)",

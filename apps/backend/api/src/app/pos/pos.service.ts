@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { TaxpayerChecks } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm';
@@ -182,6 +183,8 @@ export class PosService {
     private readonly offlineNumbers: PosOfflineNumbersService,
     /** The electronic documents tills sign by themselves while they have no connection (R-05). */
     private readonly offlineDocuments: PosOfflineDocumentsService,
+    /** What the authority's registry says of a buyer who asks for their tax credit, kept with the sale. */
+    private readonly taxpayers: TaxpayerChecks,
     /** What becomes of a ticket the authority rejected (audit 2026-12-12, N-02). */
     private readonly rejections?: FiscalRejectionService,
   ) {}
@@ -581,6 +584,9 @@ export class PosService {
         `POS sale ${saleId}`,
         this.fiscalSubmissions.sealsAhead(owedCountry),
       );
+    }
+    if (saved.customerTaxId) {
+      await this.taxpayers.record({ organizationId, subjectType: 'SALES_DOCUMENT', subjectId: saved.id, occasion: 'ISSUED', countryCode: null, documentType: null, taxId: saved.customerTaxId });
     }
     return saved;
   }

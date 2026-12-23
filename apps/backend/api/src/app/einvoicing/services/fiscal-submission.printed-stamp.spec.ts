@@ -18,6 +18,8 @@ describe('FiscalSubmissionService.printedStamp', () => {
       {} as never,
       // Nor for the purchase a document backs.
       {} as never,
+      // Nor what the authority says of the company.
+      {} as never,
     );
     return { service, findOne };
   };

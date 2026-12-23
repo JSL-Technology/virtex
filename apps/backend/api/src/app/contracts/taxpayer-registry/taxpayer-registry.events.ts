@@ -34,10 +34,19 @@ export const COUNTERPARTS_CHANGED = 'taxpayer-registry.counterparts-changed';
 
 export interface CounterpartsChangedEvent {
   readonly organizationId: string;
+  readonly countryCode: string;
   readonly subjectType: TaxpayerSubjectType;
   readonly permission: string;
   readonly link: string;
   readonly authority: string;
   readonly publishedOn: string;
   readonly changes: readonly CounterpartChange[];
+}
+
+/** Nothing stops a company's documents any more: somebody answered for sending them. */
+export const ISSUER_MAY_SEND = 'taxpayer-registry.issuer-may-send';
+
+export interface IssuerMaySendEvent {
+  readonly organizationId: string;
+  readonly countryCode: string;
 }

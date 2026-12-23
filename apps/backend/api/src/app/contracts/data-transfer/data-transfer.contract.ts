@@ -64,6 +64,11 @@ export interface DataTransferImport<TDto extends object = object> {
    */
   checkFile?(dtos: readonly TDto[], context: DataTransferContext): Promise<DataTransferFileProblem[]>;
   /**
+   * What whoever imports the file should know and does not stop it — a number its authority lists as
+   * suspended. Asked once for the whole file, after every row passed, WITHOUT writing.
+   */
+  remarks?(dtos: readonly TDto[], context: DataTransferContext): Promise<DataTransferFileProblem[]>;
+  /**
    * Commits the whole file at once, all or nothing, in place of {@link create} row by row. For
    * rows that only mean something together: half an opening balance is not a smaller opening
    * balance, it is a wrong one.
@@ -80,7 +85,7 @@ export interface DataTransferImport<TDto extends object = object> {
   templateExample?(context: DataTransferContext): Promise<Record<string, string>>;
 }
 
-/** A problem {@link DataTransferImport.checkFile} found. */
+/** A problem {@link DataTransferImport.checkFile} found, or something {@link DataTransferImport.remarks} has to say. */
 export interface DataTransferFileProblem {
   /** The 0-based index of the row it is about; absent when it is about the file as a whole. */
   readonly index?: number;

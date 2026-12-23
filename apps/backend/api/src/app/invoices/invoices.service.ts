@@ -130,6 +130,7 @@ import {
 } from '../shared/transitions/transition-preview';
 import { REMEDIES } from '../shared/transitions/remedies';
 import { issuedDocumentFiscalAttributes } from '../organizations/contracts/fiscal-identity.contract';
+import { IssuerStandingPort, StatedNumber, TaxpayerChecks } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { I18nService } from '../i18n/i18n.service';
 import { currentLanguage } from '../i18n/request-locale';
@@ -342,6 +343,10 @@ export class InvoicesService {
     private readonly fiscalSubmissions: FiscalSubmissionService,
     /** Pre-printed documents of an electronic issuer only under a declared contingency (Decreto 587-24, art. 40.2). */
     private readonly contingencies: FiscalContingencyService,
+    /** What the authority's registry says of the buyer, told and kept, never a reason to refuse the sale. */
+    private readonly taxpayers: TaxpayerChecks,
+    /** Whether what the company issues would be sent. */
+    private readonly issuers: IssuerStandingPort,
   ) {}
 
   /** Invoices whose regime submission was registered in this process, to transmit after commit. */
@@ -387,8 +392,19 @@ export class InvoicesService {
     if (created.status !== InvoiceStatus.DRAFT) {
       this.eventEmitter.emit('invoice.issued', created);
       this.triggerFiscalTransmission(created);
+      await this.checkBuyer(created);
     }
     return created;
+  }
+
+  /** What the authority said of the buyer the day the document was issued: kept, and told to whoever issued it. */
+  private async checkBuyer(invoice: Invoice): Promise<void> {
+    await this.taxpayers.record({ organizationId: invoice.organizationId, subjectType: 'SALES_DOCUMENT', subjectId: invoice.id, occasion: 'ISSUED', ...this.statedBuyer(invoice) });
+  }
+
+  /** The buyer's number as the document states it. */
+  private statedBuyer(invoice: Invoice): StatedNumber {
+    return { countryCode: invoice.customerTaxIdCountry, documentType: invoice.customerTaxIdType, taxId: invoice.customerTaxId };
   }
 
   /** Turn an existing draft into an issued document. */
@@ -415,6 +431,7 @@ export class InvoicesService {
 
     this.eventEmitter.emit('invoice.issued', issued);
     this.triggerFiscalTransmission(issued);
+    await this.checkBuyer(issued);
     return issued;
   }
 
@@ -506,6 +523,7 @@ export class InvoicesService {
         });
       }
 
+      preconditions.push(...(await this.warningsOf(issued)));
       return { canExecute: true, preconditions, effects };
     } catch (error) {
       // A domain error IS the blocking precondition, phrased by the code that would have blocked it.
@@ -525,6 +543,26 @@ export class InvoicesService {
       await runner.rollbackTransaction().catch(() => undefined);
       await runner.release().catch(() => undefined);
     }
+  }
+
+  /** What does not stop the issue and whoever confirms it should know first. */
+  private async warningsOf(invoice: Invoice): Promise<Precondition[]> {
+    const [remarks] = await this.taxpayers.remarksOn(invoice.organizationId, 'SALES_DOCUMENT', [this.statedBuyer(invoice)]);
+    const warnings: Precondition[] = remarks.map(({ code, messageKey, messageParams }) => ({ code, status: 'warning', messageKey, params: messageParams }));
+    // Registered inside the transaction the preview throws away: the electronic documents, and only them.
+    if (this.regimeSubmissionsToSend.delete(invoice.id)) {
+      const { stopped, source } = await this.issuers.standingOf(invoice.organizationId);
+      if (stopped) {
+        warnings.push({
+          code: 'invoices.precondition.issuer_not_active',
+          status: 'warning',
+          messageKey: 'invoices.precondition.issuer_not_active',
+          params: { authority: source?.authority, date: source?.publishedOn },
+          remedy: REMEDIES['invoices.precondition.issuer_not_active'],
+        });
+      }
+    }
+    return warnings;
   }
 
   /** One posted entry, expressed as debit/credit lines a person can read. */
@@ -2160,6 +2198,7 @@ export class InvoicesService {
       return issued;
     });
     this.triggerFiscalTransmission(created);
+    await this.checkBuyer(created);
     return created;
   }
 

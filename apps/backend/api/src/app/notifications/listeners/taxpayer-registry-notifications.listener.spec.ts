@@ -37,7 +37,7 @@ describe('TaxpayerRegistryNotificationsListener', () => {
   describe('to a company', () => {
     const change = (n: number, to: CounterpartChange['to'] = 'SUSPENDED'): CounterpartChange => ({ subjectType: 'CUSTOMER', subjectId: `c${n}`, name: `QA-Cliente ${n}`, from: 'ACTIVE', to });
     const event = (changes: CounterpartChange[]): CounterpartsChangedEvent => ({
-      organizationId: 'org-1', subjectType: 'CUSTOMER', permission: 'customers:view', link: '/contacts/customers', authority: 'DGII', publishedOn: '2026-12-19', changes,
+      organizationId: 'org-1', countryCode: 'DO', subjectType: 'CUSTOMER', permission: 'customers:view', link: '/contacts/customers', authority: 'DGII', publishedOn: '2026-12-19', changes,
     });
     beforeEach(() => query.mockResolvedValue([
       { id: 'seller-1', language: 'es', permissions: 'customers:view' },

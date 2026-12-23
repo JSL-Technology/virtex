@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { ISSUER_IN_GOOD_STANDING } from './contracts/taxpayer-registry/taxpayer-registry.contract';
 import { DataSource } from 'typeorm';
 import { createTestOrganization, describeWithDb, openTestDataSource, purgeFiscalRecords } from './common/database/testing/integration-db';
 import { IssuedFiscalNumbersRegistry } from './contracts/fiscal-records/issued-fiscal-numbers.registry';
@@ -93,6 +94,7 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
+      { standingOf: async () => ISSUER_IN_GOOD_STANDING },
     );
     const rejections = new FiscalRejectionService(ds, ranges);
     contingencies = new FiscalContingencyService(ds);
@@ -118,6 +120,7 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
       contingencies,
       offline,
       {} as never,
+      { record: async () => null } as never,
       rejections,
     );
     returns = new PosReturnsService(ds, stock, ledger, numbering, submissions, signing, contingencies);

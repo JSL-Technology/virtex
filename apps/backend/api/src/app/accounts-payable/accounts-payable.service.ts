@@ -1,4 +1,5 @@
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
+import { StatedNumber, TaxpayerChecks } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
 import { VendorBillLine, VendorBillLineNature } from './entities/vendor-bill-line.entity';
@@ -133,6 +134,8 @@ export class AccountsPayableService {
     private readonly selfIssued: SelfIssuedBillsService,
     /** Whether the company refused the document a bill is entered from (QA-16). */
     private readonly answers: ReceivedDocumentAnswerRegistry,
+    /** What the authority's registry says of the supplier, told to whoever enters the bill and kept. */
+    private readonly taxpayers: TaxpayerChecks,
   ) {}
 
   /**
@@ -196,7 +199,7 @@ export class AccountsPayableService {
     actorUserId: string | null = null,
   ): Promise<VendorBill> {
     const { attachmentIds, allowPossibleDuplicate, issuedElsewhere, ...billFields } = dto;
-    return this.dataSource.transaction(async (manager) => {
+    const { recorded, supplierNumber } = await this.dataSource.transaction(async (manager) => {
       const baseCurrency = await organizationBaseCurrency(manager, organizationId);
 
       // The supplier's commercial terms (audit 2026-11-07, CMP-17): a blocked supplier is not
@@ -220,11 +223,12 @@ export class AccountsPayableService {
       const selfIssuedDocumentType = dto.selfIssuedDocumentType?.trim().toUpperCase() || null;
       const supplier = await manager.findOne(Supplier, {
         where: { id: dto.vendorId, organizationId },
-        select: ['id', 'name', 'taxpayerType', 'taxRegime', 'country', 'taxId'],
+        select: ['id', 'name', 'taxpayerType', 'taxRegime', 'country', 'taxId', 'identityDocumentTypeCode', 'identityDocumentCountry'],
       });
       if (!supplier) {
         throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
       }
+      const supplierNumber: StatedNumber = { countryCode: supplier.identityDocumentCountry ?? supplier.country, documentType: supplier.identityDocumentTypeCode, taxId: supplier.taxId };
       const supplierFiscalNumber = await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier, { issuedElsewhere });
       // A draft may still be missing an answer the authority wants; a key it never asks for is not.
       const fiscalAttributes = await this.purchaseAttributes(manager, organizationId, dto.fiscalAttributes, { required: false });
@@ -313,8 +317,10 @@ export class AccountsPayableService {
         userId: actorUserId,
       });
       this.logger.log(`Factura de proveedor ${saved.id} registrada en borrador.`);
-      return saved;
+      return { recorded: saved, supplierNumber };
     });
+    await this.taxpayers.record({ organizationId, subjectType: 'PURCHASE_DOCUMENT', subjectId: recorded.id, occasion: 'RECORDED', ...supplierNumber });
+    return recorded;
   }
 
   /**

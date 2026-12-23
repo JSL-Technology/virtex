@@ -31,7 +31,8 @@
  *    the inner, manager-taking function never reaches them.
  */
 
-export type PreconditionStatus = 'passed' | 'failed';
+/** `warning`: it does not stop the transition, and whoever confirms it should know it first. */
+export type PreconditionStatus = 'passed' | 'warning' | 'failed';
 
 export interface Precondition {
   /** Stable machine code, so a screen can phrase it in its own words. */

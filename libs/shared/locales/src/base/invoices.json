@@ -2484,6 +2484,11 @@
     "en": "The document is a draft and can be issued.",
     "pt": "O documento está em rascunho e pode ser emitido."
   },
+  "invoices.precondition.issuer_not_active": {
+    "es": "El documento quedará emitido, pero no se enviará a {{authority}} todavía: su registro del {{date}} no tiene a tu empresa como contribuyente activo.",
+    "en": "The document will be issued but not sent to {{authority}} yet: its registry of {{date}} does not list your company as an active taxpayer.",
+    "pt": "O documento será emitido, mas ainda não será enviado à {{authority}}: o cadastro de {{date}} não tem sua empresa como contribuinte ativo."
+  },
   "invoices.precondition.sequence_available": {
     "es": "Secuencia fiscal disponible — siguiente: {{number}}",
     "en": "Fiscal sequence available — next: {{number}}",

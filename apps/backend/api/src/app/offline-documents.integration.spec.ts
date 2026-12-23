@@ -1,4 +1,5 @@
 import { randomUUID, webcrypto } from 'node:crypto';
+import { ISSUER_IN_GOOD_STANDING } from './contracts/taxpayer-registry/taxpayer-registry.contract';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
@@ -112,6 +113,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     const audit = { recordChangesWithin: async (_manager: unknown, changes: typeof audited) => void audited.push(...changes) } as never;
     const submissions = new FiscalSubmissionService(
       ds, regimes as never, { t: (key: string) => key, translate: (key: string) => key } as never, { isConfigured: async () => true } as never, new AuthorityConductService(ds), new SelfIssuedPurchaseRegistry(),
+      { standingOf: async () => ISSUER_IN_GOOD_STANDING },
     );
     authority = new AuthorityStatusService(ds, submissions);
     contingencies = new FiscalContingencyService(ds);
@@ -125,7 +127,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     documents = new PosOfflineDocumentsService(ds, kits, audit);
     till = new PosService(
       ds.getRepository(PosShift), ds.getRepository(PosSale), stock, ds, ledger, numbering, { resolve: async () => [] } as never, {} as never,
-      submissions, signing, contingencies, offline, documents, new FiscalRejectionService(ds, ranges),
+      submissions, signing, contingencies, offline, documents, { record: async () => null } as never, new FiscalRejectionService(ds, ranges),
     );
     returns = new PosReturnsService(ds, stock, ledger, numbering, submissions, signing, contingencies);
   });

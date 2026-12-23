@@ -59,6 +59,7 @@ export const stateWithholdings623: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: false,
+  counterparts: async (dataset) => (await dataset.withholdingsSuffered()).map((withheld) => ({ name: withheld.payerName, taxId: withheld.payerTaxId })),
   async build(dataset: ReturnDataset): Promise<MarketReturnResult> {
     const filer = digitsOnly(dataset.filer.taxId);
     if (!isValidDominicanTaxId(filer)) {

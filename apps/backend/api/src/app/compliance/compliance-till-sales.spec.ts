@@ -53,6 +53,7 @@ describeWithDb('607 / 608 include the tills, against the real schema', () => {
         { source: () => ({ fiscalDocuments: async () => [] }) } as never,
         {} as never, // PayrollFiscalRecordsRegistry: nor any payslip
       ),
+      { lookupMany: async () => new Map() } as never, // TaxpayerRegistry: not loaded
     );
   });
 

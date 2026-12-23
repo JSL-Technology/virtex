@@ -13,7 +13,7 @@ describe('OrganizationsService.update — the fiscal profile', () => {
       findOneBy: jest.fn(async () => ({ ...organization }) as Organization),
       save: jest.fn(async (value: Organization) => value),
     };
-    const service = new OrganizationsService(repository as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    const service = new OrganizationsService(repository as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, { record: async () => null } as never);
     return { service, repository };
   };
   const DOMINICAN = { id: 'org-1', country: 'DO', taxId: '131246753', taxpayerKind: 'company', fiscalProfile: { tipoIngreso: '01' } } as Partial<Organization>;

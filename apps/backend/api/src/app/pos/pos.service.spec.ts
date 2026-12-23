@@ -107,8 +107,9 @@ describe('PosService', () => {
       paperIssuing: jest.fn(async () => ({ declarationRequired: false, covered: true })),
       assertPaperAllowed: jest.fn(async () => undefined),
     };
-    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never, {} as never);
-    return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting, submissions, signing, contingencies };
+    const taxpayers = { record: jest.fn(async () => null) };
+    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never, {} as never, taxpayers as never);
+    return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting, submissions, signing, contingencies, taxpayers };
   };
 
   const openShift = (over: Record<string, unknown> = {}) => ({
@@ -312,6 +313,17 @@ describe('PosService', () => {
 
         expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ buyerTaxId: '101234563' }));
         expect(sale).toMatchObject({ customerTaxId: '101234563', fiscalDocumentType: 'E31' });
+      });
+
+      it('keeps what the registry said of the buyer, and asks nothing of a consumer', async () => {
+        const assignTillReceiptNumber = jest.fn().mockResolvedValue({ fiscalNumber: 'E310000000001', documentType: 'E31', expiresAt: '2027-12-31', sequence: 1, series: '' });
+        const till = () => makeService({ activeShift: openShift(), numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) }, organization });
+        const named = till();
+        await sellTo(named.service, { customerName: 'Comprador SRL', customerTaxId: '1-01-23456-3' });
+        expect(named.taxpayers.record.mock.calls).toEqual([[expect.objectContaining({ organizationId: 'org-1', subjectType: 'SALES_DOCUMENT', occasion: 'ISSUED', countryCode: null, taxId: '101234563' })]]);
+        const consumer = till();
+        await sellTo(consumer.service, {});
+        expect(consumer.taxpayers.record).not.toHaveBeenCalled();
       });
 
       it('refuses an identifier with no name — a crédito fiscal names who it is for', async () => {
@@ -810,7 +822,7 @@ describe('PosService — reports and voids', () => {
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
     const submissions: any = { handles: jest.fn(() => true) };
-    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never, {} as never);
+    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never, {} as never, {} as never);
     return { service, inventory, manager, posting };
   };
 

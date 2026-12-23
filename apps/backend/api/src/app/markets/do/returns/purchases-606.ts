@@ -45,6 +45,7 @@ export const purchases606: MarketReturnFiling = {
   extension: 'txt',
   tracked: true,
   dispensation: (facts) => simplifiedRegimeDispensation('606', facts),
+  counterparts: async (dataset) => (await dataset.purchases()).map((document) => ({ name: document.supplierName, taxId: document.supplierTaxId })),
   async build(dataset: ReturnDataset) {
     const documents = await dataset.purchases();
 

@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { daysBetween } from '../common/dates';
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
-import { IssuerStanding, IssuerStandingPort, TaxpayerRegistry } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
+import { ISSUER_IN_GOOD_STANDING, IssuerStanding, IssuerStandingPort, TaxpayerRegistry } from '../contracts/taxpayer-registry/taxpayer-registry.contract';
+import { ISSUER_MAY_SEND, IssuerMaySendEvent } from '../contracts/taxpayer-registry/taxpayer-registry.events';
 import { ConflictError } from '../i18n/localized.exception';
 import { taxpayerRegistryOf } from '../markets';
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
@@ -15,8 +17,6 @@ import { TaxpayerRegistrySettings } from './entities/taxpayer-registry-settings.
 /** How long someone's word that a company may send stands, while its state is still the one they saw. */
 export const OVERRIDE_DAYS = 30;
 const DAY_MS = 86_400_000;
-
-const IN_GOOD_STANDING: IssuerStanding = { stopped: false, status: null, source: null, overriddenUntil: null };
 
 /**
  * Whether the authority lists the company itself as able to issue.
@@ -37,6 +37,7 @@ export class IssuerStandingService extends IssuerStandingPort {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly registry: TaxpayerRegistry,
     private readonly auditTrail: ChangeAuditPort,
+    private readonly events: EventEmitter2,
   ) {
     super();
   }
@@ -47,10 +48,10 @@ export class IssuerStandingService extends IssuerStandingPort {
 
   private async read(organizationId: string): Promise<IssuerStanding> {
     const identity = await organizationFiscalIdentity(this.dataSource.manager, organizationId);
-    if (!identity?.country || !identity.taxId || !taxpayerRegistryOf(identity.country)) return IN_GOOD_STANDING;
+    if (!identity?.country || !identity.taxId || !taxpayerRegistryOf(identity.country)) return ISSUER_IN_GOOD_STANDING;
     const { taxpayer, source } = await this.registry.lookup(identity.country, identity.taxId);
-    if (!taxpayer || !source) return { ...IN_GOOD_STANDING, source };
-    if (taxpayer.status === 'ACTIVE') return { ...IN_GOOD_STANDING, source };
+    if (!taxpayer || !source) return { ...ISSUER_IN_GOOD_STANDING, source };
+    if (taxpayer.status === 'ACTIVE') return { ...ISSUER_IN_GOOD_STANDING, source };
 
     // tenant-scope-guard-allow: how a country's registry behaves is the deployment's, not a company's.
     const settings = await this.dataSource.manager.findOneByOrFail(TaxpayerRegistrySettings, { countryCode: identity.country });
@@ -90,6 +91,7 @@ export class IssuerStandingService extends IssuerStandingPort {
         { userId: actorUserId, organizationId, entity: 'taxpayer_checks', entityId: identifiers[0]['id'], action: 'CREATE', before: null, after: { status, reason } },
       ]);
     });
+    this.events.emit(ISSUER_MAY_SEND, { organizationId, countryCode: identity?.country as string } satisfies IssuerMaySendEvent);
     return this.standingOf(organizationId);
   }
 }

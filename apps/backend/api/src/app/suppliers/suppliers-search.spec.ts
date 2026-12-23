@@ -18,6 +18,7 @@ describe('SuppliersService — búsqueda de proveedores', () => {
         {} as never,
         {} as never,
         {} as never,
+        {} as never,
       ),
     };
   };

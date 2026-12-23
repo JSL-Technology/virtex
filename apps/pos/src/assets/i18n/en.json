@@ -240,6 +240,7 @@
   "einvoicing.document_refused_by_regime_rules": "The document breaks the tax authority's rules and was not sent. It is not retried on its own: correct and resend it, or withdraw it unsent.",
   "einvoicing.document_type_not_built_by_regime": "This regime does not build document type {{type}} yet; the document cannot be transmitted.",
   "einvoicing.invoice_not_found": "The electronic document's invoice was not found.",
+  "einvoicing.issuer_not_active": "The {{authority}} registry of {{date}} does not list your company as an active taxpayer. The document waits and will be sent once that is put right, or once somebody authorized answers for sending it from Fiscal settings.",
   "einvoicing.issuing_organization_not_found": "The issuing organization was not found.",
   "einvoicing.missing.do.certificate": "your DGII digital certificate",
   "einvoicing.missing.document_fiscal_number": "the document's fiscal number",

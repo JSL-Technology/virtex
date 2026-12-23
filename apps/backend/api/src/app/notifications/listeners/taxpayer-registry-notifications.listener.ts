@@ -34,12 +34,10 @@ const ONE_KEYS: Partial<Record<TaxpayerSubjectType, string>> = {
   ORGANIZATION: 'notifications.taxpayer_registry.changed.organization.title_one',
   CUSTOMER: 'notifications.taxpayer_registry.changed.customer.title_one',
   SUPPLIER: 'notifications.taxpayer_registry.changed.supplier.title_one',
-  EMPLOYEE: 'notifications.taxpayer_registry.changed.employee.title_one',
 };
 const MANY_KEYS: Partial<Record<TaxpayerSubjectType, string>> = {
   CUSTOMER: 'notifications.taxpayer_registry.changed.customer.title_many',
   SUPPLIER: 'notifications.taxpayer_registry.changed.supplier.title_many',
-  EMPLOYEE: 'notifications.taxpayer_registry.changed.employee.title_many',
 };
 const STATUS_KEYS: Record<TaxpayerStatus, string> = {
   ACTIVE: 'taxpayer_registry.status.active',

@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { ISSUER_IN_GOOD_STANDING } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { FiscalSubmissionService } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
@@ -111,6 +112,7 @@ describeWithDb('fiscal outbox reconciliation (audit 2026-12-13, H-02), against P
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
+      { standingOf: async () => ISSUER_IN_GOOD_STANDING },
     );
   });
 
@@ -311,6 +313,7 @@ describeWithDb('fiscal outbox reconciliation (audit 2026-12-13, H-02), against P
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
+      { standingOf: async () => ISSUER_IN_GOOD_STANDING },
     );
     const submissionId = await submissionOf(id);
     script = [async (context) => (context.priorDelivery === 'POSSIBLY_DELIVERED' ? unknown('einvoicing.do.lookup_failed') : { status: 'REJECTED', messages: ['blind'] })];

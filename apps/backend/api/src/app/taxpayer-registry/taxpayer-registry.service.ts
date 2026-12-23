@@ -76,7 +76,7 @@ export class TaxpayerRegistryService extends TaxpayerRegistry {
     const registry = taxpayerRegistryOf(country);
     const rows = registry ? await this.read(country, [canonicalizeTaxId(country, taxId)]) : null;
     const row = rows?.find((candidate) => candidate.tax_id !== null);
-    return row ? comparableName(row.legal_name) === comparableName(name) : null;
+    return row ? namesAgree(row, name) : null;
   }
 
   /** Companies whose registered name has every word, each at least begun. Never a person. */
@@ -144,6 +144,17 @@ function registeredAnswer(country: string, registry: MarketTaxpayerRegistry, row
     },
     source,
   };
+}
+
+/** A company is named in full. A person is by some of their names, whose order and number nobody agrees on. */
+function namesAgree(row: AnswerRow, given: string): boolean {
+  const registered = comparableName(row.legal_name);
+  const stated = comparableName(given);
+  if (registered === stated) return true;
+  if (row.kind === 'COMPANY') return false;
+  const words = new Set(registered.split(' '));
+  const said = stated.split(' ');
+  return said.length > 1 && said.every((word) => words.has(word));
 }
 
 /** A name reduced to its words, whatever their order, accents, dots or case: «Pérez, Ana» is «ANA PEREZ». */

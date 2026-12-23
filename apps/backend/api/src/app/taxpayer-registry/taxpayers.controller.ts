@@ -14,9 +14,12 @@ import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
 import { InModule } from '../shared/product-scope/product-scope';
 import { FindCompaniesQueryDto, LookUpTaxpayersDto, RegistryDecisionDto } from './dto/taxpayer-registry.dto';
+import { CounterpartReviewService } from './counterpart-review.service';
 import { IssuerStandingService } from './issuer-standing.service';
 import { TaxpayerChecksService } from './taxpayer-checks.service';
 import { TaxpayerRegistryService } from './taxpayer-registry.service';
+
+const SUBJECT_TYPES = Object.fromEntries(TAXPAYER_SUBJECT_TYPES.map((type) => [type, type]));
 
 /** Who may read what was answered about a document; for every other record, who may see the record. */
 const DOCUMENT_PERMISSIONS: Partial<Record<TaxpayerSubjectType, string>> = {
@@ -26,7 +29,7 @@ const DOCUMENT_PERMISSIONS: Partial<Record<TaxpayerSubjectType, string>> = {
 
 /**
  * The registry of taxpayers as the companies ask it (ADR-0034): whoever types a number on a customer,
- * a bill, a sale or an employee learns whose it is and in what state.
+ * a bill or a sale learns whose it is and in what state.
  */
 @ApiTags('Taxpayers')
 @ApiBearerAuth()
@@ -37,19 +40,30 @@ export class TaxpayersController {
     private readonly registry: TaxpayerRegistryService,
     private readonly checks: TaxpayerChecksService,
     private readonly subjects: TaxpayerSubjectRegistry,
+    private readonly reviews: CounterpartReviewService,
   ) {}
 
   @Get('checks/:subjectType/:subjectId')
   @AuthenticatedOnly('The permission depends on the record asked about, and is checked against it in the handler.')
   @ApiOperation({ summary: 'Lo que el padrón respondió sobre un registro de la empresa, y cuándo.' })
   history(
-    @Param('subjectType', new ParseEnumPipe(Object.fromEntries(TAXPAYER_SUBJECT_TYPES.map((type) => [type, type])))) subjectType: TaxpayerSubjectType,
+    @Param('subjectType', new ParseEnumPipe(SUBJECT_TYPES)) subjectType: TaxpayerSubjectType,
     @Param('subjectId', UuidParamPipe) subjectId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const permission = DOCUMENT_PERMISSIONS[subjectType] ?? this.subjects.get(subjectType)?.permission;
     if (!permission || !hasPermission(user.permissions, [permission])) throw new ForbiddenError('taxpayer_registry.checks_not_yours');
     return this.checks.history(user.organizationId, subjectType, subjectId);
+  }
+
+  @Get('review/:subjectType')
+  @AuthenticatedOnly('The permission depends on the kind of record asked about, and is checked against it in the handler.')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Los clientes o proveedores de la empresa que el padrón no da por activos, para revisarlos de una vez.' })
+  review(@Param('subjectType', new ParseEnumPipe(SUBJECT_TYPES)) subjectType: TaxpayerSubjectType, @CurrentUser() user: AuthenticatedUser) {
+    const subject = this.subjects.get(subjectType);
+    if (!subject || !hasPermission(user.permissions, [subject.permission])) throw new ForbiddenError('taxpayer_registry.checks_not_yours');
+    return this.reviews.review(user.organizationId, subject);
   }
 
   @Get(':country')
@@ -68,7 +82,7 @@ export class TaxpayersController {
     return this.registry.lookup(known(country), taxId.slice(0, 40));
   }
 
-  /** The state of each number of a page of customers, bills or employees, in one question. */
+  /** The state of each number of a page of customers or bills, in one question. */
   @Post(':country/lookup')
   @AuthenticatedOnly('The authority publishes this registry, the same for every company, and it holds none of their data; people’s names are withheld.')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })

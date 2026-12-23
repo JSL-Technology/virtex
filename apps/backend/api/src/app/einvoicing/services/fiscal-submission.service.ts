@@ -28,6 +28,8 @@ import { PosSaleReturn } from '../../pos/entities/pos-sale-return.entity';
 import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
 import { AuthorityMessageView, adjustmentCodeFor, authorityMessagesOf, citedAuthorityMessages, fiscalAuthorityOf, knownMarket } from '../../markets';
 import { AuthorityConductService } from './authority-conduct.service';
+import { FiscalEnvironment } from '../entities/fiscal-regime-settings.entity';
+import { IssuerStanding, IssuerStandingPort } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { AUTHORITY_VERDICTS, OwedBacklog, PROBE_PATIENCE_MINUTES, QueuePosition } from './contingency-recovery';
 import { SelfIssuedPurchaseRegistry, VENDOR_BILL_PURCHASES } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 import { purchaseAsInvoice } from '../self-issued-purchase-document';
@@ -60,6 +62,8 @@ export const DOCUMENT_REFUSED_BEFORE_ISSUE = 'einvoicing.document_refused_before
 const AUTHORITY_UNREACHABLE = 'einvoicing.transport.authority_unreachable';
 /** The exchange with the authority is suspended for the company's credentials (F-02). */
 const EXCHANGE_SUSPENDED = 'einvoicing.authority_exchange_suspended';
+/** The authority does not list the company as an active taxpayer: its documents wait (ADR-0034). */
+const ISSUER_NOT_ACTIVE = 'einvoicing.issuer_not_active';
 /** An exchange broke off midway: the authority may hold the document, and is asked before any resend. */
 const EXCHANGE_INTERRUPTED = 'einvoicing.submission_exchange_interrupted';
 /** The authority gave no verdict within the budget of status queries (F-03). */
@@ -246,6 +250,8 @@ export class FiscalSubmissionService {
     private readonly conduct: AuthorityConductService,
     /** Purchasing's bills, read out for the documents the company issues itself for a purchase (QA-01). */
     private readonly purchases: SelfIssuedPurchaseRegistry,
+    /** What the authority says of the company's own number. */
+    private readonly issuers: IssuerStandingPort,
   ) {}
 
   /** Whether a market's documents go through this pipeline: every market with a regime. */
@@ -546,7 +552,8 @@ export class FiscalSubmissionService {
    *  2. the document sealed — or the stored seal, checked against its digest — and `onSealed` told,
    *     whatever follows: what the buyer holds printed exists from here on (T-01: even while the
    *     exchange is suspended);
-   *  3. a suspended exchange stops here (F-02);
+   *  3. a suspended exchange stops here (F-02), and so does a company its authority does not list as
+   *     an active taxpayer;
    *  4. what is known of earlier transmissions, from the ledger, handed to the regime;
    *  5. the attempt opened in the ledger BEFORE anything can leave, by a fenced write that also
    *     extends the claim past the longest exchange — so no other worker can claim the document
@@ -613,8 +620,11 @@ export class FiscalSubmissionService {
     // The authority refused the company's credentials: nothing is SENT until that is fixed (F-02).
     // The document is sealed all the same (T-01): it is what the buyer was given.
     if (await this.conduct.activeSuspension(organizationId, claimed.countryCode)) {
-      return this.suspended(claimed, environment);
+      return this.waitForCompany(claimed, EXCHANGE_SUSPENDED, { environment });
     }
+    // Real documents only: the authority's test environments have no taxpayers.
+    const standing = environment === FiscalEnvironment.PRODUCTION ? await this.issuers.standingOf(organizationId) : null;
+    if (standing?.stopped) return this.waitForCompany(claimed, ISSUER_NOT_ACTIVE, issuerNotice(standing));
 
     // A note goes to the authority after the document it modifies, never before (QA-03): it cites
     // that document by its number, and the authority validates a note against a document it holds.
@@ -852,18 +862,19 @@ export class FiscalSubmissionService {
   }
 
   /**
-   * The exchange is suspended for refused credentials: the document waits as not configured, and
-   * is due again at once when the suspension is lifted (`resumeAuthority`, a new certificate).
+   * What the company has to put right before anything is sent: credentials the authority refused, or its
+   * own standing as a taxpayer. The document waits as not configured, and is due again at once when that
+   * is done (`resumeAuthority`, a new certificate, `IssuerStandingListener`).
    */
-  private suspended(claimed: FiscalSubmission, environment: string): Promise<FiscalSubmission> {
+  private waitForCompany(claimed: FiscalSubmission, messageKey: string, params: Record<string, unknown>): Promise<FiscalSubmission> {
     return this.finish(
       claimed,
       {
         status: FiscalSubmissionStatus.NOT_CONFIGURED,
-        lastError: EXCHANGE_SUSPENDED,
+        lastError: messageKey,
         nextAttemptAt: minutesFromNow(NOT_CONFIGURED_RETRY_MINUTES),
       },
-      { messageKey: EXCHANGE_SUSPENDED, params: { environment } },
+      { messageKey, params },
     );
   }
 
@@ -1997,4 +2008,8 @@ export interface PrintedFiscalStamp {
   verificationUrl: string | null;
   qrDataUri: string | null;
   contingencyLegend: string | null;
+}
+
+function issuerNotice({ source }: IssuerStanding): Record<string, unknown> {
+  return { authority: source?.authority, date: source?.publishedOn };
 }

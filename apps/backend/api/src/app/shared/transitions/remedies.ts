@@ -50,6 +50,11 @@ export const REMEDIES: Record<string, Precondition['remedy']> = {
     labelKey: 'remedy.upload_certificate',
     route: '/overview#settings/fiscal',
   },
+  // The authority does not list the company as active: the fiscal settings say why and what can be done.
+  'invoices.precondition.issuer_not_active': {
+    labelKey: 'remedy.review_issuer_standing',
+    route: '/overview#settings/fiscal',
+  },
   'einvoicing.certificate.expired': {
     labelKey: 'remedy.upload_certificate',
     route: '/overview#settings/fiscal',

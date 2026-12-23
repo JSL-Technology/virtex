@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { ISSUER_IN_GOOD_STANDING } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
 import { FiscalSubmissionService, visibleSubmission } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalRejectionService } from './fiscal-rejection.service';
@@ -98,6 +99,7 @@ describeWithDb('a reissued document is sent at once, whatever its rejected prede
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
       new SelfIssuedPurchaseRegistry(),
+      { standingOf: async () => ISSUER_IN_GOOD_STANDING },
     );
     rejections = new FiscalRejectionService(ds, {} as never);
   });

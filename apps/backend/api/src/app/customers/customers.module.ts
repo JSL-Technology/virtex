@@ -1,4 +1,5 @@
 import { CustomersDuplicatesSource } from './customers-duplicates.source';
+import { CustomersTaxpayerSource } from './customers-taxpayer.source';
 import { CustomersCopilotTools } from './customers.copilot-tools';
 
 import { Module } from '@nestjs/common';
@@ -62,7 +63,7 @@ import { CustomersSearchSource } from './customers-search.source';
   ],
   providers: [
     // Makes this module searchable without the search knowing it (contracts/search).
-    CustomersSearchSource,CustomersDuplicatesSource, CustomersCopilotTools, 
+    CustomersSearchSource, CustomersDuplicatesSource, CustomersTaxpayerSource, CustomersCopilotTools,
     CustomerStatementService,
     CustomersService,
     CustomersDataTransferProvider,

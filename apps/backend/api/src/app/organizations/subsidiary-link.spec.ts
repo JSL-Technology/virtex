@@ -81,6 +81,7 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
       {} as never,
       controlPlane,
       subscriptions,
+      { record: async () => null } as never,
     );
   });
 

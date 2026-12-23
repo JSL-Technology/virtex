@@ -50,7 +50,9 @@ function build({ supplier = null as null | { id: string; name: string; taxId: st
     }),
   };
   const suppliers = { findByTaxId: jest.fn(async () => supplier) };
-  const registry = { lookupTaxId: jest.fn(async () => ({ found: !!registryName, legalName: registryName, status: 'ACTIVO' })) };
+  const registry = {
+    lookup: jest.fn(async () => ({ outcome: registryName ? 'REGISTERED' : 'NOT_LISTED', concern: 'notice', taxpayer: registryName && { legalName: registryName, status: 'SUSPENDED' } })),
+  };
   const attachments = { findOne: jest.fn(async () => null) };
   const service = new BillCaptureService({} as never, {} as never, suppliers as never, registry as never, dataSource as never, attachments as never);
   const attachment = { id: 'att-1', fileName: 'f.jpg', mimeType: 'image/jpeg', sha256: 'x'.repeat(64), vendorBillId: null } as never;
@@ -79,14 +81,18 @@ describe('BillCaptureService.review', () => {
     const result = await service.review('org-1', attachment, read({ supplierTaxId: '101012345' }), DO, 'AI_READING');
     expect(result.supplier.taxIdValid).toBe(false);
     expect(suppliers.findByTaxId).not.toHaveBeenCalled();
-    expect(registry.lookupTaxId).not.toHaveBeenCalled();
+    expect(registry.lookup).not.toHaveBeenCalled();
   });
 
-  it('asks the registry about a valid RNC the company has no supplier for', async () => {
+  it('says what the registry has of a valid number, also of a supplier already known', async () => {
+    const known = build({ registryName: 'CARIBE SRL', supplier: { id: 'sup-1', name: 'Caribe', taxId: '131246753' } });
+    const bill = await known.service.review('org-1', known.attachment, read({ supplierTaxId: '131246753' }), DO, 'AI_READING');
+    expect(bill.supplier).toMatchObject({ match: { id: 'sup-1' }, registry: { outcome: 'REGISTERED', concern: 'notice', taxpayer: { status: 'SUSPENDED' } } });
+
     const { service, attachment } = build({ registryName: 'DISTRIBUIDORA CARIBE SRL' });
     const result = await service.review('org-1', attachment, read({ supplierTaxId: '131246753' }), DO, 'AI_READING');
     expect(result.supplier.match).toBeNull();
-    expect(result.supplier.registry).toEqual({ legalName: 'DISTRIBUIDORA CARIBE SRL', status: 'ACTIVO' });
+    expect(result.supplier.registry?.taxpayer?.legalName).toBe('DISTRIBUIDORA CARIBE SRL');
   });
 
   it('flags a bill already entered with the same document number', async () => {

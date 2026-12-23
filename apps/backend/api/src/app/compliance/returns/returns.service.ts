@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
-import type { MarketReturnFiling, MarketReturnOption, ReturnDispensation, ReturnDispensationFacts, ReturnFiler, ReturnPeriod } from '../../markets/contracts';
+import type { MarketReturnFiling, MarketReturnOption, ReturnDataset, ReturnDispensation, ReturnDispensationFacts, ReturnFiler, ReturnPeriod } from '../../markets/contracts';
 import { organizationEmissionMode, organizationReturnDispensations } from '../../organizations/contracts/fiscal-emission-mode.contract';
 import { parseReturnAmount, parseReturnPercent, returnFilingFor, returnFilingsOf } from '../../markets';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -14,6 +14,10 @@ import {
 } from '../../i18n/localized.exception';
 import { ReturnDatasetFactory, returnFilerOf } from './return-dataset';
 import { addNotice } from '../../i18n/request-notices';
+import { TaxpayerRegistry } from '../../contracts/taxpayer-registry/taxpayer-registry.contract';
+
+/** Numbers a notice names; the count says how many there are. */
+const NUMBERS_NAMED = 10;
 
 /** One of a market's filings, as the client lists them. */
 export interface ReturnFilingView {
@@ -62,6 +66,7 @@ export class ReturnsService {
   constructor(
     @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
     private readonly datasets: ReturnDatasetFactory,
+    private readonly taxpayers: TaxpayerRegistry,
   ) {}
 
   /** What this company's market files, for the screen that offers them. */
@@ -173,6 +178,8 @@ export class ReturnsService {
       });
     }
 
+    await this.tellUnlisted(filing, dataset);
+
     return {
       code: filing.code,
       fileName: filing.fileName(dataset.period, { filer: dataset.filer, options: checked }),
@@ -182,6 +189,31 @@ export class ReturnsService {
       tracked: filing.tracked,
       dispensation,
     };
+  }
+
+  /**
+   * Whoever files is told which of the parties the file names the authority does not list: a number
+   * its tool takes as well formed and its review may question. Beside the file, never in its way: the
+   * registry is a copy, and a taxpayer registered this week is not in it. How each of them stands is
+   * not said: it is how they stood on the day of the document that counts, and that is not known here.
+   */
+  private async tellUnlisted(filing: MarketReturnFiling, dataset: ReturnDataset): Promise<void> {
+    if (!filing.counterparts || !dataset.filer.country) return;
+    const named = new Map((await filing.counterparts(dataset)).flatMap(({ taxId, name }) => (taxId ? [[taxId, name] as const] : [])));
+    const answers = await this.taxpayers.lookupMany(dataset.filer.country, [...named.keys()]);
+    const unlisted = [...answers].filter(([, { outcome }]) => outcome === 'NOT_LISTED');
+    if (unlisted.length === 0) return;
+    const { source } = unlisted[0][1];
+    addNotice({
+      code: 'RETURN_NUMBERS_NOT_LISTED',
+      messageKey: 'compliance.return_numbers_not_listed',
+      messageParams: {
+        count: unlisted.length,
+        numbers: unlisted.slice(0, NUMBERS_NAMED).map(([taxId]) => (named.get(taxId) ? `${taxId} (${named.get(taxId)})` : taxId)).join(', '),
+        authority: source?.authority,
+        date: source?.publishedOn,
+      },
+    });
   }
 
   /** Whether this company's market tracks a filing month by month in the calendar. */

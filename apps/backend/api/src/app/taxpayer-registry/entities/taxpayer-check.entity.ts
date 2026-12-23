@@ -16,7 +16,7 @@ import { TaxpayerRegistryVersion } from './taxpayer-registry-version.entity';
   unique: true,
   where: `"occasion" = 'REGISTRY_CHANGED'`,
 })
-@Check('CHK_taxpayer_checks_subject', `"subject_type" IN ('ORGANIZATION', 'CUSTOMER', 'SUPPLIER', 'EMPLOYEE', 'SALES_DOCUMENT', 'PURCHASE_DOCUMENT')`)
+@Check('CHK_taxpayer_checks_subject', `"subject_type" IN ('ORGANIZATION', 'CUSTOMER', 'SUPPLIER', 'SALES_DOCUMENT', 'PURCHASE_DOCUMENT')`)
 @Check('CHK_taxpayer_checks_occasion', `"occasion" IN ('RECORDED', 'ISSUED', 'REGISTRY_CHANGED', 'ISSUER_OVERRIDE')`)
 @Check('CHK_taxpayer_checks_outcome', `"outcome" IN ('REGISTERED', 'NOT_LISTED', 'INVALID', 'UNAVAILABLE')`)
 @Check('CHK_taxpayer_checks_override', `"occasion" <> 'ISSUER_OVERRIDE' OR ("actor_user_id" IS NOT NULL AND length(btrim("reason")) >= 10)`)
