@@ -59,7 +59,7 @@ export interface FiscalRangeCriteria {
 export type UnusedNumbersOrigin =
   /** Past the last number the range handed out. */
   | 'UNISSUED'
-  /** Given back by a document that was withdrawn, or annulled after the authority rejected it. */
+  /** Given back: by a document withdrawn, or annulled after the authority rejected it, or by a till that did not use its reserve. */
   | 'RELEASED'
   /** Set aside after a restore: a document lost with the database may carry them (R-14). */
   | 'RECOVERED';
