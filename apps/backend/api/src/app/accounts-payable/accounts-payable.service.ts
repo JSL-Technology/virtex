@@ -189,7 +189,7 @@ export class AccountsPayableService {
         select: ['id', 'name', 'taxId'],
       });
       if (!supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
-      await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier, { issuedElsewhere: dto.issuedElsewhere });
+      await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier, { issuedElsewhere: dto.issuedElsewhere, date: dto.date });
     });
   }
 
@@ -229,7 +229,7 @@ export class AccountsPayableService {
         throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
       }
       const supplierNumber: StatedNumber = { countryCode: supplier.identityDocumentCountry ?? supplier.country, documentType: supplier.identityDocumentTypeCode, taxId: supplier.taxId };
-      const supplierFiscalNumber = await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier, { issuedElsewhere });
+      const supplierFiscalNumber = await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier, { issuedElsewhere, date: dto.date });
       // A draft may still be missing an answer the authority wants; a key it never asks for is not.
       const fiscalAttributes = await this.purchaseAttributes(manager, organizationId, dto.fiscalAttributes, { required: false });
       await this.assertPurchaseOrderLinks(manager, organizationId, dto, dto.lines);
@@ -433,7 +433,7 @@ export class AccountsPayableService {
       }
       // A bill posted without a document cannot be given one of the company's own afterwards: what is
       // recorded here is a document already issued, by the supplier or with another system.
-      const normalized = await this.assertFiscalIdentity(manager, organizationId, raw, bill.vendor, { billId: bill.id, issuedElsewhere });
+      const normalized = await this.assertFiscalIdentity(manager, organizationId, raw, bill.vendor, { billId: bill.id, issuedElsewhere, date: bill.date });
       bill.supplierFiscalNumber = normalized ?? raw.trim();
       bill.issuedElsewhere = issuedElsewhere;
       return manager.save(VendorBill, bill);
@@ -459,7 +459,7 @@ export class AccountsPayableService {
     organizationId: string,
     raw: string | null | undefined,
     supplier: Pick<Supplier, 'name' | 'taxId'> & { id?: string } | null | undefined,
-    { billId = null, issuedElsewhere = false }: { billId?: string | null; issuedElsewhere?: boolean } = {},
+    { billId = null, issuedElsewhere = false, date }: { billId?: string | null; issuedElsewhere?: boolean; date?: Date | string } = {},
   ): Promise<string | null> {
     if (!raw?.trim()) return null;
     const country = await this.countryOf(manager, organizationId);
@@ -477,6 +477,15 @@ export class AccountsPayableService {
         document: checked.normalized ?? raw.trim(),
         type: checked.type,
         authority,
+      });
+    }
+    if (!issuedElsewhere && checked.type && country && date) {
+      await this.selfIssued.assertPaperNumber(manager, {
+        organizationId,
+        countryCode: country,
+        documentType: checked.type,
+        date: toIsoDate(date),
+        document: checked.normalized ?? raw.trim(),
       });
     }
     // A document the authority issues in the supplier's name cannot be filed for a supplier the
@@ -660,6 +669,7 @@ export class AccountsPayableService {
         (await this.assertFiscalIdentity(manager, organizationId, stated, supplier, {
           billId: bill.id,
           issuedElsewhere: bill.issuedElsewhere,
+          date: bill.date,
         })) ?? (stated || null);
     }
     if (dto.supplierInvoiceNumber !== undefined || dto.vendorId !== undefined) {
@@ -829,6 +839,7 @@ export class AccountsPayableService {
       await this.assertFiscalIdentity(manager, organizationId, bill.supplierFiscalNumber, bill.vendor, {
         billId: bill.id,
         issuedElsewhere: bill.issuedElsewhere,
+        date: bill.date,
       });
       await this.assertSupplierDocumentPresent(manager, organizationId, bill);
       this.selfIssued.assertDocumentable(await this.countryOf(manager, organizationId), bill, bill.vendor);

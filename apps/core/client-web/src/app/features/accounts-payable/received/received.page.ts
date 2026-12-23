@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
@@ -27,28 +28,43 @@ export class ReceivedPurchaseDocumentsPage implements OnInit {
   private readonly notifications = inject(NotificationService);
 
   readonly rows = signal<ReceivedPurchaseDocument[]>([]);
+  /** Where the list continues; null when all of it is on the page. */
+  readonly nextCursor = signal<string | null>(null);
   readonly loading = signal(false);
+  /** Apart from `loading`, which puts a skeleton where the list is. */
+  readonly loadingMore = signal(false);
   readonly error = signal(false);
   readonly onlyPending = signal(true);
   readonly visible = computed(() => (this.onlyPending() ? this.rows().filter((row) => this.toEnter(row)) : this.rows()));
   readonly anyTakesAnswer = computed(() => this.rows().some((row) => row.takesAnswer || row.answer));
+  /** Said only when it is the whole list: of a page, it would be read as all there is. */
+  readonly count = computed(() => (this.nextCursor() ? null : this.visible().length));
   readonly empty = computed(() => !this.loading() && !this.error() && this.visible().length === 0);
+
+  private reading?: Subscription;
 
   ngOnInit(): void {
     this.load();
   }
 
-  load(): void {
-    this.loading.set(true);
+  /** From the newest; with `more`, the page after the last one shown. What was being read is dropped. */
+  load(more = false): void {
+    this.reading?.unsubscribe();
+    this.loading.set(!more);
+    this.loadingMore.set(more);
     this.error.set(false);
-    this.accountsPayable.receivedDocuments().subscribe({
-      next: (rows) => {
-        this.rows.set(rows);
+    this.reading = this.accountsPayable.receivedDocuments(this.onlyPending(), more ? this.nextCursor() : null).subscribe({
+      next: ({ items, nextCursor }) => {
+        this.rows.update((shown) => (more ? [...shown, ...items] : items));
+        this.nextCursor.set(nextCursor);
         this.loading.set(false);
+        this.loadingMore.set(false);
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set(true);
+        this.loadingMore.set(false);
+        // What is on the page already stays: only its next part could not be read.
+        this.error.set(!more);
         this.notifications.showHttpError(err, 'accounts_payable.received.load_failed');
       },
     });
@@ -59,12 +75,14 @@ export class ReceivedPurchaseDocumentsPage implements OnInit {
     return !row.billId && row.answer?.verdict !== 'REJECTED';
   }
 
-  /** The answer just given or sent again, on its row: the list is not read again for it. */
+  /** The answer just given or sent again, on its row: the list is read again only when nothing is left of it and there is more. */
   onAnswered(answer: ReceivedDocumentAnswer): void {
     this.rows.update((rows) => rows.map((row) => (row.id === answer.receivedId ? { ...row, answer } : row)));
+    if (this.visible().length === 0 && this.nextCursor()) this.load();
   }
 
   togglePending(): void {
     this.onlyPending.update((value) => !value);
+    this.load();
   }
 }

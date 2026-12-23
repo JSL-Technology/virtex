@@ -166,6 +166,22 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
     expect((await rows())[0]).toMatchObject({ issuerTaxId: SUPPLIER, issuerName: 'Ferretería Pérez & Hijos' });
   });
 
+  it('lists what the company received, of one kind or of all, a page at a time and none twice', async () => {
+    const ecf = supplierEcf();
+    for (let copy = 0; copy < 3; copy++) await service.receiveEcf(RECEPTOR, ecf);
+    const stored = (await rows()).map((row) => row.id).sort();
+    const read: string[] = [];
+    for (let cursor: string | null | undefined; cursor !== null; ) {
+      const page = await service.list(organizationId, { limit: 1, cursor });
+      expect(page.items.length).toBeLessThanOrEqual(1);
+      read.push(...page.items.map((row) => row.id));
+      cursor = page.nextCursor;
+    }
+    expect(stored).toHaveLength(3);
+    expect(read.sort()).toEqual(stored);
+    expect((await service.list(organizationId, { kind: ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL })).items).toEqual([]);
+  });
+
   it('answers a second copy «envío duplicado» (motive 3) and keeps the first as received', async () => {
     const ecf = supplierEcf();
     await service.receiveEcf(RECEPTOR, ecf);

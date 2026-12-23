@@ -10,6 +10,7 @@ import { BadRequestError, ConflictError, InternalServerError, NotFoundError } fr
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { fiscalAuthorityOf, knownMarket, type SeriesSelector } from '../../markets';
 import { firstComeFirstServed } from '../../shared/database/first-come-first-served';
+import { updateInPlace } from '../../shared/database/update-in-place';
 
 /** A number drawn from an authorised range, with the authorisation it came from. */
 export interface DrawnFiscalNumber {
@@ -195,8 +196,7 @@ export class FiscalRangeService {
 
   /** Move the locked range's cursor to the last number it handed out. */
   private async advanceTo(manager: EntityManager, range: FiscalDocumentRange, last: number): Promise<void> {
-    range.currentSequence = last;
-    await manager.save(range);
+    await updateInPlace(manager, FiscalDocumentRange, range, { currentSequence: last });
     const left = this.cursorOf(range).end - last;
     // Loud on purpose, and only near the end: a range that runs out mid-morning stops the tenant
     // invoicing until an authority grants another, which in several of these markets takes days.

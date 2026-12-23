@@ -128,6 +128,8 @@ describe('market catalogue', () => {
 
     it('says what the taxpayer must supply wherever coverage waits on them', () => {
       for (const line of coverageFor(code).capabilities) {
+        // Read by whoever is choosing the product: no name of a constant.
+        expect(line.detail ?? '').not.toMatch(/\b[A-Z]+_[A-Z_]+\b/);
         if (line.level === 'needs-credentials' || line.level === 'needs-configuration') {
           expect(line.requires?.trim()).toBeTruthy();
         }

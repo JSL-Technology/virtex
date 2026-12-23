@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, type ParamMap, provideRouter } from '@angular/router';
+import { ReplaySubject } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
 import type { VendorBill } from '../../../core/services/accounts-payable';
@@ -13,6 +13,7 @@ import { VendorBillDetailPage } from './detail.page';
 describe('VendorBillDetailPage', () => {
   let fixture: ComponentFixture<VendorBillDetailPage>;
   let httpMock: HttpTestingController;
+  let address: ReplaySubject<ParamMap>;
   const dialog = { prompt: jest.fn(), confirm: jest.fn() };
   const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), showError: jest.fn() };
   const AP = `${environment.apiUrl}/accounts-payable`;
@@ -46,6 +47,7 @@ describe('VendorBillDetailPage', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    address = new ReplaySubject<ParamMap>(1);
     await TestBed.configureTestingModule({
       imports: [VendorBillDetailPage],
       providers: [
@@ -53,14 +55,28 @@ describe('VendorBillDetailPage', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideTestCountryPack(),
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: 'b1' })), snapshot: { paramMap: convertToParamMap({ id: 'b1' }) } } },
+        { provide: ActivatedRoute, useValue: { paramMap: address, snapshot: { paramMap: convertToParamMap({ id: 'b1' }) } } },
         { provide: DialogService, useValue: dialog },
         { provide: NotificationService, useValue: notifications },
       ],
     }).compileComponents();
+    address.next(convertToParamMap({ id: 'b1' }));
     fixture = TestBed.createComponent(VendorBillDetailPage);
     httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+  });
+
+  it('reads the bill once however many times it was read before, and another after one that failed', () => {
+    show();
+    fixture.componentInstance.reload();
+    fixture.componentInstance.reload();
+    address.next(convertToParamMap({ id: 'b2' }));
+    const second = httpMock.match(`${AP}/b2`);
+    expect(second.length).toBe(1);
+    second[0].flush({}, { status: 500, statusText: 'Server Error' });
+    expect(fixture.componentInstance.errorKey()).toBe('accounts_payable.detail.supplier_bill_could_not_loaded');
+    address.next(convertToParamMap({ id: 'b3' }));
+    expect(httpMock.match(`${AP}/b3`).length).toBe(1);
   });
 
   it('waits for a supplier\'s number only on a bill the supplier documents', () => {
@@ -82,19 +98,22 @@ describe('VendorBillDetailPage', () => {
   });
 
   // QA-01: an E41 typed as the supplier's was taken without question, with nothing behind it.
-  it('asks where a number of the company\'s own document came from, and records it only once confirmed', async () => {
+  it.each([
+    ['E410000000007', 'accounts_payable.self_issued_document_typed'],
+    ['B1100000007', 'accounts_payable.self_issued_document_on_paper'],
+  ])('asks where a number of the company\'s own document came from, and records it only once confirmed: %s', async (document, messageKey) => {
     show();
-    dialog.prompt.mockResolvedValue(' E410000000007 ');
+    dialog.prompt.mockResolvedValue(` ${document} `);
     dialog.confirm.mockResolvedValue(true);
     void fixture.componentInstance.recordSupplierDocument();
     await settle();
     const first = httpMock.expectOne(`${AP}/b1/supplier-fiscal-number`);
-    expect(first.request.body).toEqual({ supplierFiscalNumber: 'E410000000007' });
-    first.flush({ messageKey: 'accounts_payable.self_issued_document_typed' }, { status: 400, statusText: 'Bad Request' });
+    expect(first.request.body).toEqual({ supplierFiscalNumber: document });
+    first.flush({ messageKey }, { status: 400, statusText: 'Bad Request' });
     await settle();
-    expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ messageParams: { document: 'E410000000007' } }));
+    expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ messageParams: { document } }));
     const second = httpMock.expectOne(`${AP}/b1/supplier-fiscal-number`);
-    expect(second.request.body).toEqual({ supplierFiscalNumber: 'E410000000007', issuedElsewhere: true });
+    expect(second.request.body).toEqual({ supplierFiscalNumber: document, issuedElsewhere: true });
     expect(notifications.showHttpError).not.toHaveBeenCalled();
   });
 

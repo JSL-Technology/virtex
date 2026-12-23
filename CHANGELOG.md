@@ -57,13 +57,20 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - La factura de proveedor calcula el impuesto por línea, con la misma aritmética en el servidor y en los clientes.
 - Un e-CF se valida contra los XSD de la DGII en un hilo que conserva el esquema compilado: medio milisegundo por documento, antes unos 60 (R-15).
 - Quien espera el mismo producto o la misma secuencia fiscal pasa por orden de llegada.
+- Una venta de caja hace unas 100 consultas a la base, antes unas 145: los datos de la empresa, sus diarios y su período se leen una vez por transacción (R-15).
 
 ### Corregido
 - Dos documentos con los mismos productos en distinto orden, o una venta a la vez que una factura, una nota de crédito o una devolución, se bloqueaban entre sí: PostgreSQL cancelaba uno y la venta se perdía con un error 409. Todos toman ahora primero la mercancía, después el número y al final los diarios (R-15).
+- Una compra con un comprobante propio en papel (B11, B13 o B17) se aceptaba aunque la empresa ya emitiera e-CF y no hubiera contingencia. Ahora se ofrece emitir el electrónico.
+- Un e-CF subido o recibido por correo a nombre de otra empresa se registraba como compra propia. El formulario lo advierte, y el del correo queda para que lo revise una persona.
+- «Documentos recibidos» mostraba los 500 más recientes sin avisar de que había más, y las compras por registrar más antiguas no aparecían. Ahora se leen por páginas y el filtro lo aplica el servidor.
+- Cuatro listas de compras decían «true» en lugar de explicar que no se pudieron cargar.
+- Decidir una tarea de un proceso mientras otra persona lo cancelaba podía bloquear a las dos.
 - Quince variables de configuración, como el tamaño del pool de conexiones o la duración de la sesión, se leían sin validar. Un valor imposible detiene ahora el arranque y dice cuál es.
 - Declaraciones y formatos de la DGII:
   - 606, 607, 608, 609, 623 e IT-1 en la moneda de los libros, cada documento a su tasa;
   - el IT-1 separa lo aceptado de lo pendiente y deja declarar lo que solo tiene el contribuyente;
+  - las casillas 29 y 31 del IT-1 suman también lo retenido este mes sobre facturas de meses anteriores, que había que sumar a mano;
   - los archivos se escriben como los escribe la herramienta oficial;
   - la dispensa de los formatos se decide antes de generar el archivo.
 - URL de recepción de e-CF con el prefijo de la API repetido.

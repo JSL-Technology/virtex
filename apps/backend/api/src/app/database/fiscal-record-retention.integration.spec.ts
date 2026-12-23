@@ -15,11 +15,11 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
   afterAll(() => dropTestOrganization(ds, organizationId));
 
   /** Statements that would leave a mark if the guard failed, in a transaction that never commits. */
-  const undone = async (work: (query: (sql: string) => Promise<unknown>) => Promise<unknown>) => {
+  const undone = async <T>(work: (query: (sql: string) => Promise<unknown>) => Promise<T>): Promise<T> => {
     const runner = ds.createQueryRunner();
     await runner.startTransaction();
     try {
-      await work((sql) => runner.query(sql));
+      return await work((sql) => runner.query(sql));
     } finally {
       await runner.rollbackTransaction();
       await runner.release();
@@ -146,8 +146,25 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
   });
 
   it('refuses to empty a guarded table, which fires no row trigger', async () => {
-    for (const table of ['received_fiscal_documents', 'invoices', 'organizations'])
-      await undone((query) => expect(query(`TRUNCATE "${table}" CASCADE`)).rejects.toMatchObject({ message: expect.stringContaining('no se vacía') }));
+    // It asks for every table that refers to this one, exclusively, in the database the other suites are
+    // using at the same time. PostgreSQL looks for a deadlock after a second of waiting and cancels
+    // either side: given up before that, this never costs another suite its test.
+    const attempt = (table: string) =>
+      undone(async (query) => {
+        await query(`SET LOCAL statement_timeout = '700ms'`);
+        return query(`TRUNCATE "${table}" CASCADE`).then(
+          () => ({ code: null, message: 'emptied' }),
+          (error: { code: string; message: string }) => error,
+        );
+      });
+    for (const table of ['received_fiscal_documents', 'invoices', 'organizations']) {
+      let answer = await attempt(table);
+      for (let again = 0; answer.code === '57014' && again < 60; again++) {
+        await new Promise((resolve) => setTimeout(resolve, 100 + Math.random() * 200));
+        answer = await attempt(table);
+      }
+      expect(answer.message).toContain('no se vacía');
+    }
   });
 
   it('gives the application’s role no way to delete a company or to shorten what the law keeps', async () => {

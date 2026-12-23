@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
 import { BadRequestError } from '../../i18n/localized.exception';
-import { OrganizationSettings } from '../entities/organization-settings.entity';
+import { companySettingsOf } from './company.contract';
 
 /**
  * The currency a company keeps its books in — what a document, an entry or a report with no
@@ -25,9 +25,6 @@ export async function organizationBaseCurrency(manager: EntityManager, organizat
  * caller decides what "not known yet" looks like, in the open.
  */
 export async function findOrganizationBaseCurrency(manager: EntityManager, organizationId: string): Promise<string | null> {
-  const settings = await manager.findOne(OrganizationSettings, {
-    where: { organizationId },
-    select: { organizationId: true, baseCurrency: true },
-  });
+  const settings = await companySettingsOf(manager, organizationId);
   return settings?.baseCurrency ? settings.baseCurrency.toUpperCase() : null;
 }

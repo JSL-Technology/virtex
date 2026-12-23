@@ -14,6 +14,7 @@ import { BadRequestError, ConflictError } from '../../i18n/localized.exception';
 import { authorityMessagesOf, fiscalAuthorityOf, selfIssuedDocumentFor } from '../../markets';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { FiscalContingencyService } from './fiscal-contingency.service';
 import { FiscalRangeService } from './fiscal-range.service';
 import { FiscalRejectionService, UnreceivedCause } from './fiscal-rejection.service';
 import { FiscalSubmissionService } from './fiscal-submission.service';
@@ -56,10 +57,15 @@ export class SelfIssuedPurchaseDocumentsService implements SelfIssuedPurchaseIss
     private readonly signing: SigningReadinessService,
     private readonly submissions: FiscalSubmissionService,
     private readonly rejections: FiscalRejectionService,
+    private readonly contingencies: FiscalContingencyService,
   ) {}
 
   onModuleInit(): void {
     this.registry.registerIssuer(this);
+  }
+
+  electronicOwedFor(manager: EntityManager, request: SelfIssuedRequest): Promise<string | null> {
+    return this.contingencies.electronicOwedOn(manager, request.organizationId, request.documentType, request.date);
   }
 
   async rehearse(

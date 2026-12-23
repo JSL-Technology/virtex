@@ -187,3 +187,6 @@ defaults to `/`), and the bundle is built with `<base href="/pos/">`. Serve `dis
 under `/pos/` **on the ERP's origin**, with SPA fallback to `/pos/index.html`. Its security headers
 are in `apps/pos/public/serve.json` (the ERP's policy plus Google's reCAPTCHA hosts); replicate them
 if another server fronts the bundle. The ERP's link to the till is `POS_URL` (default `/pos/`).
+
+How many sales a server takes, what limits one company and how to measure it on another machine is in
+`docs/operacion/despliegue-y-monitoreo.md`, «Capacidad».

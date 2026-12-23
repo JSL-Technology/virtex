@@ -1,9 +1,9 @@
 <vx-list-shell
   titleKey="accounts_payable.received.title"
   subtitleKey="accounts_payable.received.subtitle"
-  [count]="visible().length"
+  [count]="count()"
   [loading]="loading()"
-  [error]="error()"
+  [error]="error() ? 'accounts_payable.received.load_failed' : null"
   [empty]="empty()"
   (reload)="load()"
 >
@@ -75,4 +75,7 @@
       </tbody>
     </table>
   </div>
+  @if (nextCursor()) {
+    <button type="button" class="secondary-button doc-more" [disabled]="loadingMore()" (click)="load(true)">{{ 'common.load_more' | translate }}</button>
+  }
 </vx-list-shell>

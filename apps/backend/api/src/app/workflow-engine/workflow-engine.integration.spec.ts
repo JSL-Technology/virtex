@@ -277,4 +277,57 @@ describeWithDb('WorkflowEngineService (integration)', () => {
     expect(await engine.escalateOverdue(organizationId, later)).toBe(0);
     expect(notifier.taskOverdue).toHaveBeenCalled();
   });
+
+  /** Someone cancelling holds the process and goes for its tasks: whoever else waits must hold none. */
+  describe('while somebody else holds the process', () => {
+    const inHand = async (work: (task: WorkflowTask, holdTask: () => Promise<unknown>, release: () => Promise<void>) => Promise<void>) => {
+      const definition = await publish({
+        nodes: [
+          { id: 's', type: WorkflowNodeType.START },
+          { id: 't', type: WorkflowNodeType.TASK, config: { assigneeUserId: USER, dueInHours: 1 } },
+          { id: 'e', type: WorkflowNodeType.END },
+        ],
+        edges: [
+          { id: '1', from: 's', to: 't' },
+          { id: '2', from: 't', to: 'e' },
+        ],
+      });
+      const instance = await engine.start(definition, {}, organizationId);
+      const task = await dataSource.getRepository(WorkflowTask).findOneByOrFail({ instanceId: instance.id });
+      const other = dataSource.createQueryRunner();
+      await other.startTransaction();
+      try {
+        await other.query(`SELECT 1 FROM workflow_instances WHERE id = $1 FOR UPDATE`, [instance.id]);
+        await work(
+          task,
+          () => other.query(`SELECT id FROM workflow_tasks WHERE id = $1 FOR UPDATE NOWAIT`, [task.id]),
+          () => other.commitTransaction(),
+        );
+      } finally {
+        if (other.isTransactionActive) await other.rollbackTransaction();
+        await other.release();
+      }
+    };
+    const halfASecond = () => new Promise((resolve) => setTimeout(() => resolve('waiting'), 500));
+
+    it('a decision waits without holding the task, and goes on afterwards', () =>
+      inHand(async (task, holdTask, release) => {
+        const [outcome] = task.outcomes;
+        const decision = engine.completeTask(task.id, organizationId, { outcome }, { userId: USER, roleIds: [] });
+        expect(await Promise.race([decision, halfASecond()])).toBe('waiting');
+        await expect(holdTask()).resolves.toEqual([{ id: task.id }]);
+        await release();
+        expect((await decision).status).toBe(WorkflowInstanceStatus.COMPLETED);
+      }));
+
+    it('a reminder leaves the task for the next round', () =>
+      inHand(async (task, holdTask, release) => {
+        const later = new Date(Date.now() + 2 * 3600_000);
+        const sweep = engine.escalateOverdue(organizationId, later);
+        expect(await Promise.race([sweep, halfASecond()])).not.toBe('waiting');
+        await expect(holdTask()).resolves.toEqual([{ id: task.id }]);
+        await release();
+        expect(await engine.escalateOverdue(organizationId, later)).toBe(1);
+      }));
+  });
 });

@@ -156,7 +156,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
   afterAll(() => dropTestOrganization(ds, organizationId));
 
   it('lists the suppliers’ documents received, with their supplier and the bill entered from each', async () => {
-    const list = await service.list(organizationId);
+    const { items: list } = await service.list(organizationId);
     const byNumber = Object.fromEntries(
       list.map((row) => [row.documentNumber, row]),
     );
@@ -183,8 +183,37 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
     });
   });
 
+  // It gave the newest 500 and nothing said there were more: with a year of e-CF received, the
+  // purchases to enter that were older were not on the page nor anywhere else.
+  it('gives them a page at a time, and leaves out what is not to enter before counting the page', async () => {
+    const walk = async (query: { pending?: boolean; limit: number }) => {
+      const pages: string[][] = [];
+      for (let cursor: string | null | undefined; cursor !== null; ) {
+        const page = await service.list(organizationId, { ...query, cursor });
+        pages.push(page.items.map((row) => row.documentNumber));
+        cursor = page.nextCursor;
+      }
+      return pages;
+    };
+    // Newest first, all received in one millisecond of the test or in several: none twice, none lost.
+    const [everything] = await walk({ limit: 200 });
+    expect(everything).toHaveLength(4);
+    expect(await walk({ limit: 1 })).toEqual(everything.map((number) => [number]));
+    expect((await walk({ limit: 3 })).map((page) => page.length)).toEqual([3, 1]);
+
+    const refused = jest.spyOn(answers, 'answersOf').mockImplementation(
+      async (_org, received) => new Map(received.filter((id) => id === ids.unknownSupplier).map((id) => [id, { verdict: 'REJECTED' } as never])),
+    );
+    const toEnter = everything.filter((number) => !['E310000000123', 'E310000000001'].includes(number));
+    expect(await walk({ pending: true, limit: 200 })).toEqual([toEnter]);
+    // Full pages, though some of what was read for them was left out.
+    expect(await walk({ pending: true, limit: 1 })).toEqual(toEnter.map((number) => [number]));
+    refused.mockRestore();
+    await expect(service.list(organizationId, { cursor: 'bogus' })).rejects.toMatchObject({ messageKey: 'common.invalid_cursor' });
+  });
+
   it('names an issuer the company has not recorded as its document does (QA-16)', async () => {
-    const row = (await service.list(organizationId)).find((one) => one.id === ids.unknownSupplier);
+    const row = (await service.list(organizationId)).items.find((one) => one.id === ids.unknownSupplier);
     expect(row).toMatchObject({ supplier: null, issuerName: 'Colmado La Fe', issuerTaxId: '199234561' });
   });
 
@@ -279,7 +308,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
         `UPDATE "received_fiscal_documents" SET "authority_status" = 'CONDITIONAL', "authority_checked_at" = now() WHERE "id" = $1`,
         [ids.pending],
       );
-      const row = (await service.list(organizationId)).find((r) => r.documentNumber === 'E310000000124');
+      const row = (await service.list(organizationId)).items.find((r) => r.documentNumber === 'E310000000124');
       expect(row).toMatchObject({ authorityStatus: 'CONDITIONAL', authorityCheckedAt: expect.any(Date) });
     });
   });

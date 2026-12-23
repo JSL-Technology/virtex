@@ -8,6 +8,7 @@ import { branchDefaultWarehouseId } from '../organizations/contracts/branch.cont
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { roundAmount } from '../common/money';
 import { firstComeFirstServed } from '../shared/database/first-come-first-served';
+import { updateInPlace } from '../shared/database/update-in-place';
 
 /** Quantities are stored to six decimals; anything smaller is rounding, not stock. */
 const QUANTITY_EPSILON = 1e-9;
@@ -107,8 +108,7 @@ export class StockLedgerService {
       });
     }
 
-    level.quantityOnHand = after;
-    await manager.save(StockLevel, level);
+    await updateInPlace(manager, StockLevel, level, { quantityOnHand: after });
 
     product.stock = roundQuantity(Number(product.stock) + quantity);
     await manager.save(Product, product);

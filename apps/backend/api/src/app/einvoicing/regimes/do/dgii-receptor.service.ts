@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Not, Repository } from 'typeorm';
+import { type CursorQueryDto, cursorPage } from '../../../common/public-api/cursor-page';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import {
   ReceivedFiscalDocument,
@@ -304,13 +305,11 @@ export class DgiiReceptorService {
     };
   }
 
-  /** What the company received, newest first. */
-  list(organizationId: string, kind?: ReceivedFiscalDocumentKind): Promise<ReceivedFiscalDocument[]> {
-    return this.received.find({
-      where: { organizationId, ...(kind ? { kind } : {}) },
-      order: { receivedAt: 'DESC' },
-      take: 500,
-    });
+  /** What the company received, newest first, a page at a time. */
+  list(organizationId: string, { kind, ...page }: CursorQueryDto & { kind?: ReceivedFiscalDocumentKind } = {}) {
+    const found = this.received.createQueryBuilder('received').where('received.organizationId = :organizationId', { organizationId });
+    if (kind) found.andWhere('received.kind = :kind', { kind });
+    return cursorPage(found, page, 'receivedAt');
   }
 
   /**

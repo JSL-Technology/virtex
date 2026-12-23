@@ -94,6 +94,11 @@
     "en": "Does not look like a bill",
     "pt": "Não parece uma fatura"
   },
+  "inbound_mail.bill_reason.other_buyer": {
+    "es": "A nombre de otra empresa",
+    "en": "Made out to another company",
+    "pt": "Em nome de outra empresa"
+  },
   "inbound_mail.bill_reason.possible_duplicate": {
     "es": "Posible duplicado",
     "en": "Possible duplicate",

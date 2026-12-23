@@ -101,6 +101,7 @@
   "common.idempotency_requires_session": "This operation needs a signed-in session.",
   "common.invalid_cursor": "That cursor is not valid. Use the “nextCursor” of the previous page exactly as you received it.",
   "common.load_failed": "The data could not be loaded. Try again.",
+  "common.load_more": "Load more",
   "common.loading": "Loading",
   "common.name_translations.hint": "The name above is the official one, in {{language}}: what the books, the exports and the filings read. These are for whoever reads in another language; left empty, the official one is shown.",
   "common.name_translations.legend": "Name in other languages",

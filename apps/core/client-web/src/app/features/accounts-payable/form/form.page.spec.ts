@@ -573,6 +573,25 @@ describe('VendorBillFormPage', () => {
       request.flush({ id: 'bill-1' });
     });
 
+    it('asks it too of a paper number, once the server says an electronic document was owed', () => {
+      flushPickers();
+      component.form.patchValue({ vendorId: 's1', supplierFiscalNumber: 'b1100000007' });
+      component.lines.at(0).patchValue({ product: 'Plomería', quantity: 1, unitPrice: 100, expenseAccountId: 'a1' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#issuedElsewhere')).toBeNull();
+      component.save();
+      const first = httpMock.expectOne(`${API}/accounts-payable`);
+      expect(first.request.body.issuedElsewhere).toBeUndefined();
+      first.flush({ messageKey: 'accounts_payable.self_issued_document_on_paper' }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#issuedElsewhere')).not.toBeNull();
+      component.form.patchValue({ issuedElsewhere: true });
+      component.save();
+      const second = httpMock.expectOne(`${API}/accounts-payable`);
+      expect(second.request.body).toMatchObject({ supplierFiscalNumber: 'b1100000007', issuedElsewhere: true });
+      second.flush({ id: 'bill-1' });
+    });
+
     it('is not asked in a market whose authority has no such document', () => {
       pack.set(testCountryPack({ purchases: { fiscalAttributes: [], selfIssuedDocuments: [] } }));
       fixture.detectChanges();
@@ -692,6 +711,7 @@ describe('VendorBillFormPage', () => {
         arithmetic: [],
         duplicateBillId: null,
         sameFileBillId: null,
+        otherBuyerTaxId: '199234561',
       },
       confidence: { supplier: 0.9, document: 0.4, dates: 0.9, amounts: 0.9, lines: 0.8 },
     };
@@ -704,6 +724,7 @@ describe('VendorBillFormPage', () => {
     expect(component.form.get('dueDate')?.value).toBe('2026-10-31');
     expect(component.form.get('supplierFiscalNumber')?.value).toBe(''); // failed its check: not written in
     expect(component.captureNotes().map((note) => note.key)).toContain('accounts_payable.capture.document_error.format');
+    expect(component.captureNotes()).toContainEqual({ key: 'accounts_payable.capture.other_buyer', params: { taxId: '199234561' }, tone: 'warning' });
     // A code the market does ask for is filled in, under the market's own key.
     expect(component.form.get('fiscalAttributes')?.get('purchaseCategory')?.value).toBe('06');
     expect(component.confidenceOf('vendorId')).toBe(0.9);

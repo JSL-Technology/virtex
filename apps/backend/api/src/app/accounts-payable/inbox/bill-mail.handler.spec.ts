@@ -27,7 +27,7 @@ const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCapture
       total: 6773.2,
     },
     lines: [{ description: 'Cemento', quantity: 10, unitPrice: 574, total: 5740, productId: 'cement', expenseAccountId: null, matchedBy: 'history' }],
-    checks: { supplierDocument: { status: 'ok', error: null, type: 'B01', warnings: [] }, arithmetic: [], duplicateBillId: null, sameFileBillId: null },
+    checks: { supplierDocument: { status: 'ok', error: null, type: 'B01', warnings: [] }, arithmetic: [], duplicateBillId: null, sameFileBillId: null, otherBuyerTaxId: null },
     confidence: { supplier: 1, document: 1, dates: 1, amounts: 1, lines: 1 },
     ...overrides,
   }) as BillCaptureSuggestion;
@@ -96,6 +96,14 @@ describe('BillMailHandler', () => {
     expect((outcome.review as { bills: Array<{ reasons: string[] }> }).bills[0].reasons).toEqual(['unknown_supplier']);
   });
 
+  it('leaves for a person a document that names another company as its buyer', async () => {
+    const read = suggestion();
+    const { handler, bills } = build({ ...read, checks: { ...read.checks, otherBuyerTaxId: '199862341' } });
+    const outcome = await handler.handle(message);
+    expect(bills.create).not.toHaveBeenCalled();
+    expect((outcome.review as { bills: Array<{ reasons: string[] }> }).bills[0].reasons).toEqual(['other_buyer']);
+  });
+
   it('rejects a message with no document to read', async () => {
     const { handler } = build(suggestion());
     expect(await handler.handle({ ...message, attachments: [] })).toMatchObject({ status: 'REJECTED', reason: 'inbound_mail.no_document' });
@@ -160,7 +168,7 @@ describe('BillMailHandler', () => {
   it('names every reason a read bill needs a person', () => {
     const doubtful = suggestion({
       documentKind: 'receipt',
-      checks: { supplierDocument: { status: 'invalid', error: 'format', type: null, warnings: [] }, arithmetic: [{ kind: 'subtotal_tax_vs_total', computed: 1, total: 2 }], duplicateBillId: 'b', sameFileBillId: null },
+      checks: { supplierDocument: { status: 'invalid', error: 'format', type: null, warnings: [] }, arithmetic: [{ kind: 'subtotal_tax_vs_total', computed: 1, total: 2 }], duplicateBillId: 'b', sameFileBillId: null, otherBuyerTaxId: null },
       lines: [{ description: 'x', quantity: 1, unitPrice: 1, total: 1, nature: null, taxRate: null, productId: null, expenseAccountId: null, matchedBy: null }],
     });
     expect(reviewReasons(doubtful)).toEqual(['not_a_bill', 'possible_duplicate', 'document_number', 'arithmetic', 'unmatched_lines']);

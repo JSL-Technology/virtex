@@ -25,7 +25,7 @@ import { TransmissionConfigService } from './transmission-config.service';
 import { PosSale } from '../../pos/entities/pos-sale.entity';
 import { posReturnAsInvoice, posSaleAsInvoice, settlementOf } from '../../pos/pos-sale-fiscal-document';
 import { PosSaleReturn } from '../../pos/entities/pos-sale-return.entity';
-import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
+import { fiscalDate } from '../../shared/fiscal-clock';
 import { AuthorityMessageView, adjustmentCodeFor, authorityMessagesOf, citedAuthorityMessages, fiscalAuthorityOf, knownMarket } from '../../markets';
 import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalEnvironment } from '../entities/fiscal-regime-settings.entity';
@@ -33,6 +33,7 @@ import { IssuerStanding, IssuerStandingPort } from '../../contracts/taxpayer-reg
 import { AUTHORITY_VERDICTS, OwedBacklog, PROBE_PATIENCE_MINUTES, QueuePosition } from './contingency-recovery';
 import { SelfIssuedPurchaseRegistry, VENDOR_BILL_PURCHASES } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 import { purchaseAsInvoice } from '../self-issued-purchase-document';
+import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -410,22 +411,22 @@ export class FiscalSubmissionService {
    * query of its own does not abort the caller's transaction.
    */
   async assertIssuable(invoice: Pick<Invoice, 'id' | 'organizationId'>, manager: EntityManager): Promise<void> {
-    await this.preflight(manager, invoice.organizationId, 'invoice_id', invoice.id);
+    await this.preflight(manager, invoice.organizationId, 'invoiceId', invoice.id);
   }
 
   /** The same, for a till sale, once it is saved with its number. */
   async assertPosSaleIssuable(sale: Pick<PosSale, 'id' | 'organizationId'>, manager: EntityManager): Promise<void> {
-    await this.preflight(manager, sale.organizationId, 'pos_sale_id', sale.id);
+    await this.preflight(manager, sale.organizationId, 'posSaleId', sale.id);
   }
 
   /** The same, for a till return's credit note, once it is saved with its number. */
   async assertPosReturnIssuable(saleReturn: Pick<PosSaleReturn, 'id' | 'organizationId'>, manager: EntityManager): Promise<void> {
-    await this.preflight(manager, saleReturn.organizationId, 'pos_sale_return_id', saleReturn.id);
+    await this.preflight(manager, saleReturn.organizationId, 'posSaleReturnId', saleReturn.id);
   }
 
   /** The same, for the document a purchase carries, once the purchase holds its number. */
   async assertPurchaseIssuable(manager: EntityManager, organizationId: string, purchaseId: string): Promise<void> {
-    await this.preflight(manager, organizationId, 'vendor_bill_id', purchaseId);
+    await this.preflight(manager, organizationId, 'vendorBillId', purchaseId);
   }
 
   /** The same, by the submission itself: for one that replaces a pre-printed document, whichever it is. */
@@ -436,15 +437,11 @@ export class FiscalSubmissionService {
   private async preflight(
     manager: EntityManager,
     organizationId: string,
-    column: 'id' | 'invoice_id' | 'pos_sale_id' | 'pos_sale_return_id' | 'vendor_bill_id',
+    by: 'id' | 'invoiceId' | 'posSaleId' | 'posSaleReturnId' | 'vendorBillId',
     documentId: string,
   ): Promise<void> {
-    const [row]: Array<{ id: string }> = await manager.query(
-      `SELECT "id" FROM "fiscal_submissions" WHERE "organization_id" = $1 AND "${column}" = $2`,
-      [organizationId, documentId],
-    );
-    if (!row) return;
-    const submission = await manager.findOneOrFail(FiscalSubmission, { where: { id: row.id, organizationId } });
+    const submission = await manager.findOne(FiscalSubmission, { where: { organizationId, [by]: documentId } });
+    if (!submission) return;
     const adapter = this.registry.forCountry(submission.countryCode);
     if (!adapter?.assertIssuable) return;
     const savepoint = manager.queryRunner?.isTransactionActive ? 'fiscal_preflight' : null;
@@ -1461,11 +1458,7 @@ export class FiscalSubmissionService {
       return { ...base, invoice: purchaseAsInvoice(purchase, document.countryCode) };
     }
     if (document.posSaleId || document.posSaleReturnId) {
-      const rows: Array<{ country: string | null; timezone: string | null }> = await manager.query(
-        `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
-        [organizationId],
-      );
-      const timeZone = organizationTimeZone(rows[0]);
+      const timeZone = await organizationTimeZoneOf(manager, organizationId);
       if (document.posSaleReturnId) {
         const saleReturn = await manager.findOne(PosSaleReturn, {
           where: { id: document.posSaleReturnId, organizationId },

@@ -5,6 +5,10 @@ import { countPaperDocuments, NO_PAPER_DOCUMENTS } from './contingency-paper-doc
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { fiscalAuthorityOf, knownMarket } from '../../markets';
 import type { MarketContingencyPolicy } from '../../markets/contracts/documents';
+import { companyCountryOf } from '../../organizations/contracts/company.contract';
+import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
+import { fiscalDate } from '../../shared/fiscal-clock';
+import { FiscalSubmission } from '../entities/fiscal-submission.entity';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A declaration's start may be stated a little ahead of the server's clock, never further. */
@@ -120,7 +124,7 @@ export class FiscalContingencyService {
   // ── Declaration ───────────────────────────────────────────────────────────
 
   async declare(organizationId: string, actorUserId: string | null, input: DeclareContingencyInput): Promise<ContingencyView> {
-    const country = await this.countryOf(this.dataSource.manager, organizationId);
+    const country = await companyCountryOf(this.dataSource.manager, organizationId);
     const policy = this.requirePolicy(country);
     const reason = input.reason?.trim();
     if (!reason) throw new BadRequestError('einvoicing.contingency_reason_required');
@@ -183,7 +187,7 @@ export class FiscalContingencyService {
   }
 
   async end(organizationId: string, contingencyId: string, actorUserId: string | null, input: EndContingencyInput): Promise<ContingencyView> {
-    const country = await this.countryOf(this.dataSource.manager, organizationId);
+    const country = await companyCountryOf(this.dataSource.manager, organizationId);
     const policy = this.requirePolicy(country);
     return this.dataSource.transaction(async (manager) => {
       const contingency = await manager.findOne(FiscalContingency, {
@@ -212,7 +216,7 @@ export class FiscalContingencyService {
   /** The market's terms and the company's latest declarations. */
   async overview(organizationId: string): Promise<ContingencyOverview> {
     const manager = this.dataSource.manager;
-    const country = await this.countryOf(manager, organizationId);
+    const country = await companyCountryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
     if (!country || !policy) return { regime: null, contingencies: [] };
     const contingencies = await manager.find(FiscalContingency, { where: { organizationId }, order: { startedAt: 'DESC' }, take: LISTED });
@@ -276,7 +280,7 @@ export class FiscalContingencyService {
     at: Date = new Date(),
     manager: EntityManager = this.dataSource.manager,
   ): Promise<PaperIssuing> {
-    const country = await this.countryOf(manager, organizationId);
+    const country = await companyCountryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
     if (!policy || !(await this.issuesElectronically(manager, organizationId, country as string))) {
       return { declarationRequired: false, covered: true, coveredUntil: null, termDays: null };
@@ -291,6 +295,27 @@ export class FiscalContingencyService {
     };
   }
 
+  /**
+   * The electronic type owed instead of a paper document dated `date` (`YYYY-MM-DD`), or null where
+   * the paper is good: before the company sent its first electronic document, or on a day of a
+   * contingency it declared, within its term. By dates and not by the hour, because a purchase is
+   * recorded days after its document was written, and only its date is known.
+   */
+  async electronicOwedOn(manager: EntityManager, organizationId: string, documentType: string, date: string): Promise<string | null> {
+    const policy = knownMarket(await companyCountryOf(manager, organizationId))?.documents.contingency ?? null;
+    const electronic = policy?.electronicEquivalent[documentType.toUpperCase()];
+    if (!policy || !electronic) return null;
+    const zone = await organizationTimeZoneOf(manager, organizationId);
+    const [first] = await manager.find(FiscalSubmission, { select: { id: true, createdAt: true }, where: { organizationId }, order: { createdAt: 'ASC' }, take: 1 });
+    if (!first || date < fiscalDate(zone, first.createdAt)) return null;
+    const declared = await manager.find(FiscalContingency, { where: { organizationId }, order: { startedAt: 'DESC' } });
+    const covered = declared.some(({ startedAt, endedAt }) => {
+      const lapses = new Date(startedAt.getTime() + policy.declaredMaxDays * DAY_MS);
+      return date >= fiscalDate(zone, startedAt) && date <= fiscalDate(zone, endedAt && endedAt < lapses ? endedAt : lapses);
+    });
+    return covered ? null : electronic;
+  }
+
   private async paperVerdict(
     organizationId: string,
     documentType: string | null | undefined,
@@ -303,7 +328,7 @@ export class FiscalContingencyService {
   > {
     const type = (documentType ?? '').toUpperCase();
     if (!type) return { allowed: true };
-    const country = await this.countryOf(manager, organizationId);
+    const country = await companyCountryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
     const electronic = policy?.electronicEquivalent[type];
     if (!policy || !electronic) return { allowed: true };
@@ -358,11 +383,6 @@ export class FiscalContingencyService {
     const policy = knownMarket(country)?.documents.contingency ?? null;
     if (!policy) throw new BadRequestError('einvoicing.contingency_not_in_market', { country: country ?? '—' });
     return policy;
-  }
-
-  private async countryOf(manager: EntityManager, organizationId: string): Promise<string | null> {
-    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    return (organization?.country ?? '').toUpperCase() || null;
   }
 
   private async viewsOf(

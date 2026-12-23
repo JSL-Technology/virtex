@@ -382,6 +382,8 @@ export interface BillCaptureSuggestion {
     arithmetic: ArithmeticIssue[];
     duplicateBillId: string | null;
     sameFileBillId: string | null;
+    /** The company the document names as its buyer, when it is not this one. Absent in a message read before it was checked. */
+    otherBuyerTaxId?: string | null;
   };
   confidence: { supplier: number; document: number; dates: number; amounts: number; lines: number };
 }
@@ -662,9 +664,14 @@ export class AccountsPayableService {
     return this.http.post<BillCaptureSuggestion>(`${this.apiUrl}/capture`, fileForm(file));
   }
 
-  /** The suppliers' electronic documents the receptor accepted, newest first. */
-  receivedDocuments(): Observable<ReceivedPurchaseDocument[]> {
-    return this.http.get<ReceivedPurchaseDocument[]>(`${this.apiUrl}/received-documents`);
+  /**
+   * The suppliers' electronic documents the receptor accepted, newest first, a page at a time.
+   * `pending`: only those still a purchase to enter.
+   */
+  receivedDocuments(pending: boolean, cursor: string | null = null): Observable<{ items: ReceivedPurchaseDocument[]; nextCursor: string | null }> {
+    return this.http.get<{ items: ReceivedPurchaseDocument[]; nextCursor: string | null }>(`${this.apiUrl}/received-documents`, {
+      params: { ...(pending ? { pending } : {}), ...(cursor ? { cursor } : {}) },
+    });
   }
 
   /** A received electronic document read into a suggested bill; its XML is kept for the bill. */

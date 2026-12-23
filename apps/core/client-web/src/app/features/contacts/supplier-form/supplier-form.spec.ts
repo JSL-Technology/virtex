@@ -17,10 +17,10 @@ describe('SupplierForm · the tax regime of the supplier', () => {
     updateSupplier: jest.fn(() => of({})),
   };
 
-  const open = async (id: string | null = null) => {
+  const open = async (id: string | null = null, query: Record<string, string> = {}) => {
     jest.clearAllMocks();
     const pack = provideMutableTestCountryPack();
-    const params = { paramMap: convertToParamMap(id ? { id } : {}), queryParamMap: convertToParamMap({}) };
+    const params = { paramMap: convertToParamMap(id ? { id } : {}), queryParamMap: convertToParamMap(query) };
     await TestBed.configureTestingModule({
       imports: [SupplierForm],
       providers: [
@@ -54,6 +54,11 @@ describe('SupplierForm · the tax regime of the supplier', () => {
     form.supplierForm.patchValue({ taxRegime: '' });
     form.saveSupplier();
     expect(suppliers.updateSupplier).toHaveBeenCalledWith('s1', expect.objectContaining({ taxRegime: null }));
+  });
+
+  it('starts from the identifier the document states, letters and length as they are', async () => {
+    const { form } = await open(null, { name: 'Global Trade GmbH', taxId: ' DE123456789-0042 ' });
+    expect(form.supplierForm.value).toMatchObject({ name: 'Global Trade GmbH', taxId: 'DE123456789-0042' });
   });
 
   it('is not asked in a market with no regime of the kind', async () => {

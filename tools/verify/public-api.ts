@@ -169,7 +169,7 @@ async function main(): Promise<void> {
 
   // ── A webhook, before anything happens ───────────────────────────────────────
   const eventTypes = Object.keys(contract.webhooks).filter((type) => type !== 'webhook.test');
-  const endpointRequest = { name: 'Tienda en línea', url: 'https://1.1.1.1/avisos?canal=virtex', events: eventTypes };
+  const endpointRequest = { name: 'Tienda en línea', url: `https://1.1.1.1${receiver.path}?canal=virtex`, events: eventTypes };
   const proveIdentity = (scope = 'manage_integrations') => company.call('POST', '/api/v1/auth/step-up', { scope, password: QA_OWNER_PASSWORD });
   const asOnce = () => ({ 'idempotency-key': randomUUID() });
   await proveIdentity();
@@ -336,8 +336,10 @@ async function main(): Promise<void> {
   receiver.answerWith = 500;
   await create('/customers', { name: 'Durante la avería', country: 'DO' });
   await deliver();
-  type Delivery = { id: string; status: string; nextAttemptAt: string | null; lastAttempt: { httpStatus: number } | null };
-  const [stuck] = (await company.call('GET', `${webhook}/deliveries?status=PENDING`)).json<Page<Delivery>>().data;
+  type Delivery = { id: string; type: string; status: string; nextAttemptAt: string | null; lastAttempt: { httpStatus: number } | null };
+  // By its type: the note above is still on its way to the authority, and what becomes of it may be waiting too.
+  const waiting = (await company.call('GET', `${webhook}/deliveries?status=PENDING`)).json<Page<Delivery>>().data;
+  const stuck = waiting.find(({ type }) => type === 'customer.created');
   check('si el servidor falla, el registro lo dice y cuándo se vuelve a intentar', stuck?.lastAttempt?.httpStatus === 500 && !!stuck.nextAttemptAt, JSON.stringify(stuck));
   receiver.answerWith = 200;
   await proveIdentity();
@@ -381,6 +383,11 @@ async function main(): Promise<void> {
   }
   check('pasado el límite responde 429 y dice cuánto esperar', stopped?.status === 429 && Number(stopped.headers['retry-after']) > 0, JSON.stringify(stopped?.headers));
   check('y el de una clave no frena a las demás', (await call(key, 'GET', '/me')).status === 200);
+
+  await proveIdentity();
+  const gone = await company.call('DELETE', webhook);
+  const [{ left }] = await company.query<{ left: number }>(`SELECT count(*)::int AS left FROM webhook_deliveries WHERE organization_id = $1`, [organizationId]);
+  check('borrar el webhook borra también lo que le quedaba por enviar', gone.statusCode < 300 && left === 0, `${gone.statusCode} ${gone.body.slice(0, 200)} ${left}`);
 
   await receiver.close();
   await ds.destroy().catch(() => undefined);

@@ -3,15 +3,17 @@ import {
   Component,
   ChangeDetectionStrategy,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, Banknote, ChevronLeft, Edit, FileMinus, Send, Trash2 } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
-import { EMPTY, forkJoin, of } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { combineLatest, EMPTY, forkJoin, of, Subject } from 'rxjs';
+import { catchError, startWith, switchMap } from 'rxjs/operators';
 
 import {
   AccountsPayableService,
@@ -34,6 +36,9 @@ import { CapitalizationSource, FixedAssetsService } from '../../accounting/data/
 import { VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 import { SelfIssuedDocumentComponent } from './self-issued-document.component';
 import { roundTyped } from '@virtex/shared/money';
+
+/** The number typed is of a document the company issues, electronic or on paper: only the person knows where it came from. */
+const OWN_DOCUMENT_REFUSALS: ReadonlySet<string> = new Set(['accounts_payable.self_issued_document_typed', 'accounts_payable.self_issued_document_on_paper']);
 
 /**
  * A supplier bill, in full.
@@ -190,8 +195,12 @@ export class VendorBillDetailPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
+    this.follow();
   }
+
+  /** Asks for the bill on screen again. */
+  private readonly again = new Subject<void>();
+  private readonly destroyed = inject(DestroyRef);
 
   /** Read-only: a payment or a debit note from another tab updates the bill on return (QA M-06). */
   private readonly refresh = refreshWhenStale(() => this.load());
@@ -226,9 +235,18 @@ export class VendorBillDetailPage implements OnInit {
   }
 
   private load(): void {
-    this.route.paramMap
+    this.again.next();
+  }
+
+  /**
+   * The bill the address names, and again whenever one is asked for. The address is followed once:
+   * following it on each reload left a watcher more after every action, all reading the next bill.
+   * A bill that cannot be read says so and leaves the page able to read another.
+   */
+  private follow(): void {
+    combineLatest([this.route.paramMap, this.again.pipe(startWith(undefined))])
       .pipe(
-        switchMap((params) => {
+        switchMap(([params]) => {
           const id = params.get('id');
           if (!id) {
             this.handleError('accounts_payable.detail.bill_not_found');
@@ -245,12 +263,14 @@ export class VendorBillDetailPage implements OnInit {
             debitNotes: this.accountsPayable
               .debitNotes({ vendorBillId: id, limit: 200 })
               .pipe(catchError(() => of({ items: [] as VendorDebitNoteRow[] }))),
-          });
+          }).pipe(
+            catchError(() => {
+              this.handleError('accounts_payable.detail.supplier_bill_could_not_loaded');
+              return EMPTY;
+            }),
+          );
         }),
-        catchError(() => {
-          this.handleError('accounts_payable.detail.supplier_bill_could_not_loaded');
-          return EMPTY;
-        }),
+        takeUntilDestroyed(this.destroyed),
       )
       .subscribe(({ bill, payments, debitNotes }) => {
         this.debitNotes.set(debitNotes.items);
@@ -338,7 +358,7 @@ export class VendorBillDetailPage implements OnInit {
       },
       error: (error: unknown) => {
         // The number is of a document the company issues, not the supplier: ask where it came from.
-        if (!issuedElsewhere && serverKey(error) === 'accounts_payable.self_issued_document_typed') {
+        if (!issuedElsewhere && OWN_DOCUMENT_REFUSALS.has(serverKey(error))) {
           void this.confirmIssuedElsewhere(id, document);
           return;
         }

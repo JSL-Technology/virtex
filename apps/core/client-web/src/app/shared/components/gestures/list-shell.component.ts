@@ -64,8 +64,13 @@ export class ListShellComponent {
    * Acepta indistintamente una clave i18n (`accounting.periods.load_failed`) o un mensaje ya
    * localizado del servidor: se pasa por el pipe de traducción, que devuelve intacto lo que no
    * resuelve. Dos entradas para lo mismo obligarían a cada página a elegir, y la mitad elegiría mal.
+   *
+   * También `true`, de la página que solo sabe que falló: se dice con el mensaje común. Cuatro
+   * listas lo pasaban y el título del error decía «true».
    */
-  readonly error = input<string | null>(null);
+  readonly error = input<string | null, string | boolean | null>(null, {
+    transform: (value) => (value === true ? 'common.load_failed' : value || null),
+  });
   readonly empty = input(false);
 
   /**

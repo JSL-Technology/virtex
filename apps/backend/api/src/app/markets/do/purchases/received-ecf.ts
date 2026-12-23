@@ -110,6 +110,7 @@ export function readReceivedEcf(
         'TelefonoEmisor',
       ),
     },
+    buyerTaxId: text(section(header, 'Comprador') ?? '', 'RNCComprador'),
     supplierFiscalNumber: number,
     modifiedSupplierFiscalNumber: text(
       section(xml, 'InformacionReferencia') ?? '',

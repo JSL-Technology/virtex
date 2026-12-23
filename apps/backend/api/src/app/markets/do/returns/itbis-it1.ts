@@ -5,6 +5,7 @@ import type {
   ReturnDataset,
   ReturnPurchaseRecord,
   ReturnSalesRecord,
+  ReturnWithholdingSuffered,
 } from '../../contracts';
 import { checkReceivedNcf } from '../purchases';
 import { dgiiPeriod, digitsOnly, LINE_BREAK, money, round2 } from './formats';
@@ -54,8 +55,8 @@ import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
  *   and is deductible only in the period that withholding is paid (Decreto 265-19, art. 9, párrafo
  *   II). It is deducted in the month of the payment, and in no month before it.
  * * Withholdings: those the company made, from the 606 lines that carry them in this period (the
- *   606's own rule), classified by who was withheld from; those made to the company, from the
- *   receipts of the period's sales.
+ *   606's own rule), classified by who was withheld from; those made to the company (boxes 29 and
+ *   31), from the receipts dated in this period, whichever month the comprobante they paid is of.
  *
  * What it does not compute: surcharges and interest. The 2020 instructivo (boxes 35-36 and 64-65)
  * states Ley 30-26's 3 % per month or fraction plus the monthly interest the DGII sets each year (1.10 % in 2026, CT art. 27), and keeps 10 %
@@ -127,7 +128,7 @@ export const itbisIt1: MarketReturnFiling = {
   options: IT1_TAXPAYER_AMOUNTS.map(({ name, labelKey }) => ({ name, labelKey, kind: 'AMOUNT' as const })),
   async build(dataset: ReturnDataset, options: Readonly<Record<string, string>> = {}): Promise<MarketReturnResult> {
     const stated = statedAmounts(options);
-    const [allSales, purchases] = await Promise.all([dataset.sales(), dataset.purchases()]);
+    const [allSales, purchases, withholdings] = await Promise.all([dataset.sales(), dataset.purchases(), dataset.withholdingsSuffered()]);
     const { declared: sales, onRejected } = declaredSales(allSales);
 
     const unknownType = sales.filter((sale) => !ANNEX_TYPE_BOXES[typeOf(sale.fiscalNumber, sale.documentType)]);
@@ -172,7 +173,8 @@ export const itbisIt1: MarketReturnFiling = {
       );
     }
     const standing = authorityStanding(sales, warnings);
-    const annex = annexSales(sales, dataset, warnings);
+    const annex = annexSales(sales, warnings);
+    const suffered = itbisSuffered(withholdings, sales, dataset.period, warnings);
     const operations = it1Operations(sales, annex.box11, warnings);
     // A purchase whose own E41 the DGII rejected gives no ITBIS to deduct while nothing valid backs
     // it; what was withheld from the supplier is owed all the same, so section A keeps it (QA-01).
@@ -192,7 +194,7 @@ export const itbisIt1: MarketReturnFiling = {
     // may credit once it is (CT art. 354-1, párrafo IV). Box 33 then totals every computable payment.
     const box27 = stated.retencionesTarjeta;
     const box32 = stated.itbisPercibido;
-    const box33 = round2(annex.box33 + box27 + box32);
+    const box33 = round2(suffered.box33 + box27 + box32);
     if (box32 > 0) {
       warnings.push(
         `- El ITBIS percibido por la DGA (${money(box32)}) está en la casilla 32 del Anexo A y suma en la 33. La ley permite acreditarlo si es de períodos no prescritos (Código Tributario, art. 354-1, párrafo IV), pero el instructivo dice que la casilla no está habilitada mientras no haya normas de percepción: si la Oficina Virtual no te deja digitarla, la casilla 33 es ${money(round2(box33 - box32))}; pregunta a la DGII cómo acreditarlo.`,
@@ -254,9 +256,9 @@ export const itbisIt1: MarketReturnFiling = {
       'ANEXO A — V. Pagos computables por retenciones / percepción',
       `27|Retenciones por ventas con tarjeta (Norma 08-04)|${money(box27)}`,
       `28|Retenciones por pasajes aéreos (Norma 02-05, BSP-IATA)|${money(0)}`,
-      `29|Otras retenciones (Norma 02-05)|${money(annex.box29)}`,
+      `29|Otras retenciones (Norma 02-05)|${money(suffered.box29)}`,
       `30|Retenciones por paquetes de alojamiento|${money(0)}`,
-      `31|Retenciones de entidades del Estado|${money(annex.box31)}`,
+      `31|Retenciones de entidades del Estado|${money(suffered.box31)}`,
       `32|ITBIS percibido (importaciones, art. 354-1 CT)|${money(box32)}`,
       `33|Total pagos computables (27 a 32)|${money(box33)}`,
       '',
@@ -495,13 +497,10 @@ function authorityStanding(sales: readonly ReturnSalesRecord[], warnings: string
 }
 
 /** Anexo A, sections II to V, and box 43: from the period's comprobantes. */
-function annexSales(sales: readonly ReturnSalesRecord[], dataset: ReturnDataset, warnings: string[]) {
+function annexSales(sales: readonly ReturnSalesRecord[], warnings: string[]) {
   const count: Record<number, number> = {};
   const amount: Record<number, number> = {};
   const settlement: Record<SettlementKey, number> = { cash: 0, transfer: 0, card: 0, credit: 0, giftCard: 0, swap: 0, other: 0 };
-  let box29 = 0;
-  let box31 = 0;
-  let withheldLater = 0;
 
   for (const sale of sales) {
     const type = typeOf(sale.fiscalNumber, sale.documentType);
@@ -515,14 +514,6 @@ function annexSales(sales: readonly ReturnSalesRecord[], dataset: ReturnDataset,
     // What the customers paid with: a credit note pays nothing, and the 607 states none for it.
     if (!CREDIT_NOTES.has(type)) {
       for (const key of Object.keys(settlement) as SettlementKey[]) settlement[key] += sale.settlement[key];
-    }
-    if (sale.taxWithheld > 0) {
-      if (sale.withheldOn && sale.withheldOn <= dataset.period.to) {
-        if (GOVERNMENT.has(type)) box31 += sale.taxWithheld;
-        else box29 += sale.taxWithheld;
-      } else {
-        withheldLater += sale.taxWithheld;
-      }
     }
   }
 
@@ -549,19 +540,10 @@ function annexSales(sales: readonly ReturnSalesRecord[], dataset: ReturnDataset,
     Object.entries(byDigit).map(([digit, total]) => [19 + Number(digit), round2(total)]),
   );
 
-  if (withheldLater > 0) {
-    warnings.push(
-      `- ITBIS retenido por clientes sobre comprobantes de este período pero cobrado después de él (${money(withheldLater)}): se computa en el período en que se retuvo, no en este.`,
-    );
-  }
-  warnings.push(
-    '- Las casillas 29 y 31 cuentan solo las retenciones sobre comprobantes emitidos en este período. Una retención cobrada este mes sobre un comprobante de un mes anterior se suma a mano.',
-  );
   if (settlement.card > 0) {
     warnings.push('- Hubo ventas con tarjeta: el ITBIS que retuvieron las adquirentes (Norma 08-04) va en la casilla 27; consúltalo en la Oficina Virtual.');
   }
 
-  const box33 = round2(box29 + box31);
   return {
     count,
     amount,
@@ -570,11 +552,47 @@ function annexSales(sales: readonly ReturnSalesRecord[], dataset: ReturnDataset,
     box19,
     income,
     box26: box11,
-    box29: round2(box29),
-    box31: round2(box31),
-    box33,
     box43: round2(amount[9] ?? 0),
   };
+}
+
+/**
+ * Anexo A, section V, boxes 29 and 31: the ITBIS customers withheld when they paid. It counts in the
+ * month of the receipt, so an invoice of July paid in August is here in August, and one of August paid
+ * in September is not here yet.
+ */
+function itbisSuffered(
+  withholdings: readonly ReturnWithholdingSuffered[],
+  sales: readonly ReturnSalesRecord[],
+  period: ReturnDataset['period'],
+  warnings: string[],
+) {
+  let box29 = 0;
+  let box31 = 0;
+  const earlier = new Map<string, number>();
+  const already = new Map<string, number>();
+  for (const { fiscalNumber, issueDate, payerType, taxWithheld } of withholdings) {
+    if (!taxWithheld) continue;
+    if (payerType === 'GOVERNMENT' || GOVERNMENT.has(typeOf(fiscalNumber ?? '', null))) box31 += taxWithheld;
+    else box29 += taxWithheld;
+    const known = issueDate < period.from ? earlier : already;
+    known.set(fiscalNumber ?? '—', (known.get(fiscalNumber ?? '—') ?? 0) + taxWithheld);
+  }
+  const sum = (amounts: Iterable<number>) => round2([...amounts].reduce((total, amount) => total + amount, 0));
+
+  if (earlier.size > 0) {
+    const named = [...earlier.keys()].slice(0, 10).join(', ');
+    warnings.push(
+      `- Las casillas 29 y 31 incluyen ${money(sum(earlier.values()))} de ITBIS que los clientes retuvieron en este período al pagar comprobantes de meses anteriores: ${named}${earlier.size > 10 ? '…' : ''}.`,
+    );
+  }
+  const later = sum(sales.map((sale) => Math.max(0, sale.taxWithheld - (already.get(sale.fiscalNumber ?? '—') ?? 0))));
+  if (later > 0) {
+    warnings.push(
+      `- ITBIS retenido por clientes sobre comprobantes de este período pero cobrado después de él (${money(later)}): se computa en el período en que se retuvo, no en este.`,
+    );
+  }
+  return { box29: round2(box29), box31: round2(box31), box33: round2(box29 + box31) };
 }
 
 /** IT-1 section II: the period's operations by what the law makes of them, from the lines. */
