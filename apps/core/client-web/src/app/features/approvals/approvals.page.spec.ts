@@ -8,9 +8,10 @@ import { NotificationService } from '../../core/services/notification';
 import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
 import { apiErrorBody, useCatalogue } from '../../../testing/api-errors';
 import { ApprovalsPage } from './approvals.page';
-import { PendingDecision } from './data/approvals-inbox.service';
+import type { ModuleInbox } from '@virtex/shared/types';
+import { PendingDecision } from '../../core/inbox/approvals-inbox.service';
 import { signal } from '@angular/core';
-import { ModuleInbox, ModuleInboxService } from '../../core/inbox/module-inbox.service';
+import { ModuleInboxService } from '../../core/inbox/module-inbox.service';
 
 /**
  * The approvals inbox (QA A-11): purchase orders and requisitions waiting for a decision used to be
@@ -153,6 +154,7 @@ describe('ApprovalsPage', () => {
       {
         moduleId: 'contabilidad',
         count: 1,
+        complete: true,
         items: [
           {
             id: 'je-9',

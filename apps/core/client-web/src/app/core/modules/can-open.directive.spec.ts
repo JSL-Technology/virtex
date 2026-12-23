@@ -22,6 +22,7 @@ describe('CanOpenDirective', () => {
       <a listActions id="unknown" routerLink="/nowhere/at/all">?</a>
       <button id="new-warehouse" appRequires="wms:manage">new warehouse</button>
       <button id="new-account" appCanOpen="/accounting/chart-of-accounts/new">new account</button>
+      <a id="bare" appCanOpen routerLink="/contacts/suppliers/new">new supplier</a>
     `,
   })
   class Host {}
@@ -43,6 +44,8 @@ describe('CanOpenDirective', () => {
     expect(hidden('new-invoice')).toBe(true);
     expect(hidden('new-warehouse')).toBe(true);
     expect(hidden('new-account')).toBe(true);
+    // Written bare it took the empty string for the target and hid nothing, on five screens.
+    expect(hidden('bare')).toBe(true);
   });
 
   it('shows it to a seat that may, and leaves an unknown path to the router', () => {
@@ -51,5 +54,6 @@ describe('CanOpenDirective', () => {
     expect(hidden('new-invoice')).toBe(false);
     expect(hidden('new-warehouse')).toBe(false);
     expect(hidden('unknown')).toBe(false);
+    expect(hidden('bare')).toBe(false);
   });
 });

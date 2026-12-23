@@ -109,6 +109,16 @@ export interface ModuleRoute {
   alsoNeeds?: readonly string[];
 
   /**
+   * At least one of these, for a window that gathers several kinds of record and shows each person
+   * the kinds they may read.
+   *
+   * Data quality lists repeated customers, suppliers and products. It was declared open to anybody
+   * signed in, so somebody who could read none of the three was offered an empty screen — and the
+   * Analysis area with it. Any one of the three is a reason to open it; none of them is not.
+   */
+  anyOf?: readonly string[];
+
+  /**
    * The permission that changes what this window shows, when it is not the one that opens it.
    *
    * Opening a purchase order takes `procurement:view`; changing it takes `procurement:manage`. With

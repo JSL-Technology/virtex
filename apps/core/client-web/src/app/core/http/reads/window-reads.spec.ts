@@ -191,6 +191,7 @@ describe('what a window could not read (V-22)', () => {
       expect(isScreenRead(get(path))).toBe(false);
     }
     expect(isScreenRead(get('/invoices'))).toBe(true);
+    expect(isScreenRead(get('/me/preferences/reports.indicators'))).toBe(true);
     expect(isScreenRead(new HttpRequest('POST', `${API}/invoices`, {}))).toBe(false);
     expect(isScreenRead(new HttpRequest('GET', `${API}/invoices/7/pdf`, { responseType: 'blob' }))).toBe(false);
   });

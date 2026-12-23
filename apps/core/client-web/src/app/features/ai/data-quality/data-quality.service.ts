@@ -27,6 +27,8 @@ export interface DuplicateList {
   /** Open pairs per type this person may read. */
   counts: Partial<Record<DuplicateEntityType, number>>;
   items: DuplicateSuggestion[];
+  /** The types this person may decide on. Looking and deciding are two permissions. */
+  decidable: DuplicateEntityType[];
 }
 
 @Injectable({ providedIn: 'root' })

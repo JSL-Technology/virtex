@@ -3,7 +3,7 @@ import { ModuleManifest, WindowKind } from '../module-manifest';
 /**
  * The workspace itself: what belongs to no single domain.
  *
- * Home (with the business indicators on it), the approvals inbox, search, the document repository
+ * Home, the approvals inbox, search, the document repository
  * and the import/export ledger. They are grouped here rather than scattered because none of them is
  * owned by Sales or Accounting — they are the shell the modules live in.
  *
@@ -11,7 +11,8 @@ import { ModuleManifest, WindowKind } from '../module-manifest';
  * «Mi trabajo» returned the approvals the user could decide, under another name; Dashboard was a
  * second home. No reference ERP splits it that way — NetSuite has one Home with portlets, SAP one
  * launchpad and one «My Inbox» — so there is one home, one inbox, and the notifications page is
- * what the bell's «Ver todas» opens.
+ * what the bell's «Ver todas» opens. Home shows each person their own work and the figures of what
+ * they may read; the whole company's indicators are a report, in Analysis.
  */
 export const WORKSPACE_MODULE: ModuleManifest = {
   id: 'workspace',
@@ -64,9 +65,12 @@ export const WORKSPACE_MODULE: ModuleManifest = {
       load: () => import('../../../features/overview/overview.page').then((m) => m.OverviewPage),
     },
     {
+      //  La bandeja de cada quien: lo que puede decidir y lo que sus módulos tienen parado. El servidor
+      //  la filtra por persona, así que la abre cualquiera. Exigía `workflows:decide`, y quien tenía
+      //  facturas sin emitir veía la insignia en el riel sin poder abrir la lista (auditoría V-21).
       path: 'approvals',
       kind: WindowKind.INBOX,
-      permission: 'workflows:decide',
+      permission: 'authenticated',
       titleKey: 'page_titles.approvals',
       icon: 'CheckSquare',
       entityKeyFn: () => 'workspace:approvals',

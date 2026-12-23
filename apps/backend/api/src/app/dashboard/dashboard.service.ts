@@ -5,30 +5,24 @@ import { Injectable, Inject, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import * as cacheManager_1 from 'cache-manager';
 import { ChartOfAccountsService } from '../chart-of-accounts/chart-of-accounts.service';
-import { InventoryService } from '../inventory/inventory.service';
 import { AccountType, AccountCategory } from '../chart-of-accounts/enums/account-enums';
-import { QuickRatioDto } from './dto/quick-ratio.dto';
-import { WorkingCapitalDto } from './dto/working-capital.dto';
-import { CurrentRatioDto } from './dto/current-ratio.dto';
-import { RoadDto } from './dto/roa.dto';
-import { RoeDto } from './dto/roe.dto';
-import { LeverageDto } from './dto/leverage.dto';
-import { NetMarginDto } from './dto/net-margin.dto';
-import { EbitdaDto } from './dto/ebitda.dto';
-import { FcfDto } from './dto/fcf.dto';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { DataSource, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import {
   AccountBalancesService,
   toNaturalAmount,
 } from '../chart-of-accounts/account-balances.service';
 import { roundAmount } from '../common/money';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
-import { CashFlowWaterfallDto } from './dto/cash-flow-waterfall.dto';
-import { startOfYear, endOfDay, format } from 'date-fns';
+import type { CashFlowWaterfall, FinancialKpis } from '@virtex/shared/types';
+import { startOfYear, endOfDay } from 'date-fns';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
+
+/** Long enough to answer a burst of openings once, short enough that a posting shows on the next one. */
+const KPI_TTL_MS = 10_000;
 
 @Injectable()
 export class DashboardService {
@@ -36,7 +30,6 @@ export class DashboardService {
 
   constructor(
     private readonly chartOfAccountsService: ChartOfAccountsService,
-    private readonly inventoryService: InventoryService,
     @Inject(CACHE_MANAGER) private cacheManager: cacheManager_1.Cache,
     private readonly dataSource: DataSource,
     @InjectRepository(Organization)
@@ -45,29 +38,24 @@ export class DashboardService {
     private readonly accountBalances: AccountBalancesService,
   ) {}
 
-  private async getFinancialMetrics(organizationId: string) {
-    const defaultLedger = await this.dataSource.getRepository(Ledger).findOneBy({ organizationId, isDefault: true });
-    if (!defaultLedger) {
-        throw new BadRequestError('dashboard.no_default_ledger_has_configured_organization');
-    }
-
+  private async getFinancialMetrics(organizationId: string, ledgerId: string) {
     // Signed balances, `debit − credit`, straight from the journal. The previous version summed
     // `account.balances`, a stored per-ledger figure maintained asynchronously, and added revenue
     // to a running total without negating it — so `revenue` came out negative and `netIncome`
     // computed as `revenue − expenses` was `−(revenue + expenses)`. Every KPI built on it (ROE,
     // margins, free cash flow) carried that error.
     const accounts = await this.chartOfAccountsService.findAllForOrg(organizationId);
-    const asOf = new Date();
+    // The company's own date, as its documents are dated: late in the evening the server's is tomorrow.
+    const today = await organizationToday(this.dataSource.manager, organizationId);
     const balances = await this.accountBalances.balancesAsOf({
       organizationId,
-      ledgerId: defaultLedger.id,
-      asOf,
+      ledgerId,
+      asOf: today,
     });
 
     // Income-statement figures cover the fiscal year to date, never "since the tenant was created":
     // a margin or a ROE over every year at once describes no period anyone reports on (audit
     // 2026-11-07, IA-B04). Closing entries are left out so a closed year does not net to zero.
-    const today = asOf.toISOString().slice(0, 10);
     const [fiscalYear] = await this.dataSource.query(
       `SELECT to_char(start_date, 'YYYY-MM-DD') AS start FROM fiscal_years
         WHERE organization_id = $1 AND start_date <= $2 AND end_date >= $2
@@ -77,7 +65,7 @@ export class DashboardService {
     const periodFrom: string = fiscalYear?.start ?? `${today.slice(0, 4)}-01-01`;
     const movements = await this.accountBalances.movements({
       organizationId,
-      ledgerId: defaultLedger.id,
+      ledgerId,
       from: periodFrom,
       to: today,
       excludeClosingEntries: true,
@@ -153,102 +141,47 @@ export class DashboardService {
     };
   }
 
-  async getQuickRatio(organizationId: string): Promise<QuickRatioDto> {
-    const cacheKey = `quick-ratio:${organizationId}`;
-    const cachedData = await this.cacheManager.get<QuickRatioDto>(cacheKey);
+  /**
+   * The financial indicators of the company, from one reading of its ledger.
+   *
+   * There were nine methods and nine endpoints, and every one of them read the whole chart, its
+   * balances and its movements again: opening the indicators cost nine times the same work, and two
+   * of them asked a moment apart could disagree. A ratio with nothing to divide by is null, not
+   * zero: a company with no short-term debt was told its liquidity was 0.00.
+   */
+  async getFinancialKpis(organizationId: string): Promise<FinancialKpis> {
+    const cacheKey = `financial-kpis:${organizationId}`;
+    const cached = await this.cacheManager.get<FinancialKpis>(cacheKey);
+    if (cached) return cached;
 
-    if (cachedData) {
-      return cachedData;
-    }
+    const ledger = await this.dataSource.getRepository(Ledger).findOneBy({ organizationId, isDefault: true });
+    if (!ledger) throw new BadRequestError('dashboard.no_default_ledger_has_configured_organization');
 
-    const { currentAssets, currentLiabilities } = await this.getFinancialMetrics(organizationId);
-    const products = await this.inventoryService.findAll(organizationId);
-    const inventoryValue = products.reduce((sum, p) => sum + p.cost * p.stock, 0);
+    const metrics = await this.getFinancialMetrics(organizationId, ledger.id);
+    const [freeCashFlow, inventoryValue] = await Promise.all([
+      this.freeCashFlow(organizationId, ledger.id, metrics.period),
+      this.inventoryValue(organizationId),
+    ]);
 
-    const quickAssets = currentAssets - inventoryValue;
-    const quickRatio = currentLiabilities > 0 ? quickAssets / currentLiabilities : 0;
-
-    const result = {
-      quickRatio: parseFloat(quickRatio.toFixed(2)),
-      date: new Date(),
+    const equity = metrics.totalAssets - metrics.totalLiabilities;
+    const kpis: FinancialKpis = {
+      period: metrics.period,
+      ebitda: metrics.ebitda,
+      netMargin: ratio(metrics.netIncome, metrics.revenue),
+      freeCashFlow,
+      returnOnEquity: ratio(metrics.netIncome, equity),
+      returnOnAssets: ratio(metrics.netIncome, metrics.totalAssets),
+      currentRatio: ratio(metrics.currentAssets, metrics.currentLiabilities),
+      quickRatio: ratio(metrics.currentAssets - inventoryValue, metrics.currentLiabilities),
+      workingCapital: metrics.workingCapital,
+      debtToEquity: ratio(metrics.totalLiabilities, metrics.totalEquity),
     };
-
-    await this.cacheManager.set(cacheKey, result, 3600);
-
-    return result;
-  }
-
-  async getLeverage(organizationId: string): Promise<LeverageDto> {
-    const cacheKey = `leverage:${organizationId}`;
-    const cachedData = await this.cacheManager.get<LeverageDto>(cacheKey);
-
-    if (cachedData) {
-      return cachedData;
-    }
-
-    const { totalLiabilities, totalEquity } = await this.getFinancialMetrics(organizationId);
-    const leverage = totalEquity > 0 ? totalLiabilities / totalEquity : 0;
-
-    const result = {
-      leverage: parseFloat(leverage.toFixed(2)),
-      date: new Date(),
-    };
-
-    await this.cacheManager.set(cacheKey, result, 3600);
-
-    return result;
-  }
-
-  async getNetMargin(organizationId: string): Promise<NetMarginDto> {
-    const cacheKey = `net-margin:${organizationId}`;
-    const cachedData = await this.cacheManager.get<NetMarginDto>(cacheKey);
-
-    if (cachedData) {
-      return cachedData;
-    }
-
-    const { netIncome, revenue } = await this.getFinancialMetrics(organizationId);
-    const netMargin = revenue > 0 ? (netIncome / revenue) * 100 : 0;
-
-    const result = {
-      netMargin: parseFloat(netMargin.toFixed(2)),
-      date: new Date(),
-    };
-
-    await this.cacheManager.set(cacheKey, result, 3600);
-
-    return result;
-  }
-
-  async getEBITDA(organizationId: string): Promise<EbitdaDto> {
-    const cacheKey = `ebitda:${organizationId}`;
-    const cachedData = await this.cacheManager.get<EbitdaDto>(cacheKey);
-
-    if (cachedData) {
-      return cachedData;
-    }
-
-
-
-
-    const { ebitda, operatingIncome, depreciation, period } = await this.getFinancialMetrics(organizationId);
-
-    const result = {
-      ebitda,
-      operatingIncome,
-      depreciation,
-      periodFrom: period.from,
-      periodTo: period.to,
-      date: new Date(),
-    };
-
-    await this.cacheManager.set(cacheKey, result, 3600);
-
-    return result;
+    await this.cacheManager.set(cacheKey, kpis, KPI_TTL_MS);
+    return kpis;
   }
 
   /**
-   * Free cash flow for the year to date: the cash that came in and went out through operations and
+   * Free cash flow for the period: the cash that came in and went out through operations and
    * investment, read from the cash and bank accounts themselves (the direct method).
    *
    * It was `net income − working capital`, a level subtracted from a flow. A company created that
@@ -257,22 +190,11 @@ export class DashboardService {
    * bank account, and not when it is financing — its other side is equity (capital, opening
    * balances, dividends) or long-term debt. Opening stock moves no cash; a sale on credit moves none
    * until it is collected; a machine bought in cash is investment and counts.
+   *
+   * Over the same fiscal year to date as the figures beside it; it used to start in January
+   * whatever the company's year was.
    */
-  async getFreeCashFlow(organizationId: string): Promise<FcfDto> {
-    const cacheKey = `fcf:${organizationId}`;
-    const cachedData = await this.cacheManager.get<FcfDto>(cacheKey);
-
-    if (cachedData) {
-      return cachedData;
-    }
-
-    const defaultLedger = await this.dataSource.getRepository(Ledger).findOneBy({ organizationId, isDefault: true });
-    if (!defaultLedger) {
-      throw new BadRequestError('dashboard.no_default_ledger_has_configured_organization');
-    }
-
-    const today = new Date();
-    const periodStart = startOfYear(today);
+  private async freeCashFlow(organizationId: string, ledgerId: string, period: { from: string; to: string }): Promise<number> {
     const [row]: Array<{ fcf: string | null }> = await this.dataSource.query(
       `WITH cash AS (
          SELECT gl_account_id AS id FROM bank_accounts WHERE organization_id = $1
@@ -295,110 +217,21 @@ export class DashboardService {
           GROUP BY je.id
        )
        SELECT SUM(cash_delta) FILTER (WHERE NOT financing) AS fcf FROM entries`,
-      [organizationId, defaultLedger.id, format(periodStart, 'yyyy-MM-dd'), format(today, 'yyyy-MM-dd')],
+      [organizationId, ledgerId, period.from, period.to],
     );
-    const freeCashFlow = Number(row?.fcf ?? 0);
-
-    const result = {
-      freeCashFlow: parseFloat(freeCashFlow.toFixed(2)),
-      periodStart: format(periodStart, 'yyyy-MM-dd'),
-      date: today,
-    };
-
-    await this.cacheManager.set(cacheKey, result, 3600);
-
-    return result;
+    return roundAmount(Number(row?.fcf ?? 0));
   }
 
-  async getROE(organizationId: string): Promise<RoeDto> {
-    const cacheKey = `roe:${organizationId}`;
-    const cachedData = await this.cacheManager.get<RoeDto>(cacheKey);
-
-    if (cachedData) {
-      return cachedData;
-    }
-
-    const { netIncome, totalAssets, totalLiabilities } = await this.getFinancialMetrics(organizationId);
-    const shareholderEquity = totalAssets - totalLiabilities;
-    const roe = shareholderEquity > 0 ? (netIncome / shareholderEquity) * 100 : 0;
-
-    const result = {
-      roe: parseFloat(roe.toFixed(2)),
-      date: new Date(),
-    };
-
-    await this.cacheManager.set(cacheKey, result, 3600);
-
-    return result;
+  /** What the stock on hand is worth at cost. Added up by the database, not by reading the catalogue. */
+  private async inventoryValue(organizationId: string): Promise<number> {
+    const [row]: Array<{ value: string }> = await this.dataSource.query(
+      `SELECT COALESCE(SUM(p."cost" * p."stock"), 0) AS value FROM "products" p WHERE p."organization_id" = $1`,
+      [organizationId],
+    );
+    return roundAmount(Number(row?.value ?? 0));
   }
 
-  async getROA(organizationId: string): Promise<RoadDto> {
-    const cacheKey = `roa:${organizationId}`;
-    const cachedData = await this.cacheManager.get<RoadDto>(cacheKey);
-
-    if (cachedData) {
-      return cachedData;
-    }
-
-    const { netIncome, totalAssets } = await this.getFinancialMetrics(organizationId);
-
-
-
-
-    const roa = totalAssets > 0 ? (netIncome / totalAssets) * 100 : 0;
-
-    const result = {
-      roa: parseFloat(roa.toFixed(2)),
-      date: new Date(),
-    };
-
-    await this.cacheManager.set(cacheKey, result, 3600);
-
-    return result;
-  }
-
-  async getCurrentRatio(organizationId: string): Promise<CurrentRatioDto> {
-    const cacheKey = `current-ratio:${organizationId}`;
-    const cachedData = await this.cacheManager.get<CurrentRatioDto>(cacheKey);
-
-    if (cachedData) {
-      return cachedData;
-    }
-
-    const { currentAssets, currentLiabilities } = await this.getFinancialMetrics(organizationId);
-    const currentRatio = currentLiabilities > 0 ? currentAssets / currentLiabilities : 0;
-
-    const result = {
-      currentRatio: parseFloat(currentRatio.toFixed(2)),
-      date: new Date(),
-    };
-
-    await this.cacheManager.set(cacheKey, result, 3600);
-
-    return result;
-  }
-
-  async getWorkingCapital(organizationId: string): Promise<WorkingCapitalDto> {
-    const cacheKey = `working-capital:${organizationId}`;
-    const cachedData = await this.cacheManager.get<WorkingCapitalDto>(cacheKey);
-
-    if (cachedData) {
-      return cachedData;
-    }
-
-    const { workingCapital } = await this.getFinancialMetrics(organizationId);
-
-    const result = {
-      workingCapital: parseFloat(workingCapital.toFixed(2)),
-      date: new Date(),
-    };
-
-    await this.cacheManager.set(cacheKey, result, 3600);
-
-    return result;
-  }
-
-  async getConsolidatedCashFlowWaterfall(parentOrganizationId: string): Promise<CashFlowWaterfallDto> {
+  async getConsolidatedCashFlowWaterfall(parentOrganizationId: string): Promise<CashFlowWaterfall> {
     const parentOrg = await this.organizationRepository.findOne({
         where: { id: parentOrganizationId },
         relations: ['subsidiaries', 'subsidiaries.subsidiary'],
@@ -456,4 +289,9 @@ export class DashboardService {
       endingBalance: roundAmount(consolidated.endingBalance),
     };
   }
+}
+
+/** A fraction to four decimals, or null when there is nothing (or less than nothing) to divide by. */
+function ratio(numerator: number, denominator: number): number | null {
+  return denominator > 0 ? roundAmount(numerator / denominator, 4) : null;
 }

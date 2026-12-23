@@ -1,192 +1,164 @@
-<div class="ov-shell">
-
-  <!-- ── Hero / saludo ──────────────────────────────────────────────── -->
-  <header class="ov-hero">
-    <div class="ov-hero__text">
-      <h1 class="ov-hero__title">
-        {{ greetingKey() | translate }}<ng-container *ngIf="firstName()">, {{ firstName() }}</ng-container>
-        <span class="ov-hero__wave" aria-hidden="true">👋</span>
-      </h1>
-      <p class="ov-hero__subtitle">
-        <span class="ov-hero__date">{{ today | vxDate: 'weekday' }}</span>
-        <span class="ov-hero__sep" aria-hidden="true">·</span>
-        <span>{{ 'overview.hero.here_snapshot_your_day' | translate }}</span>
-      </p>
+<div class="ov">
+  <header class="ov__head">
+    <div>
+      <h1 class="ov__title">{{ greetingKey() | translate }}@if (firstName()) {, {{ firstName() }}}</h1>
+      <p class="ov__date">{{ today | vxDate: 'weekday' }}</p>
     </div>
-
-    <div class="ov-hero__actions">
-      <button type="button" class="ov-btn ov-btn--primary" (click)="openNewInvoice()">
-        <lucide-icon [img]="NewInvoiceIcon" size="16"></lucide-icon>
-        <span>{{ 'overview.hero.new_invoice' | translate }}</span>
-      </button>
-    </div>
+    <button type="button" class="icon-button" [attr.aria-label]="'overview.refresh' | translate" [title]="'overview.refresh' | translate" (click)="refresh()">
+      <lucide-icon [img]="RefreshIcon" size="16" aria-hidden="true"></lucide-icon>
+    </button>
   </header>
 
-  <!-- ── Accesos rápidos ────────────────────────────────────────────── -->
-  <section class="ov-section" aria-labelledby="ov-quick-title">
-    <h2 id="ov-quick-title" class="ov-section__title">{{ 'overview.quick.title' | translate }}</h2>
-    <div class="ov-quick-grid">
-      @for (action of quickActions(); track action.id) {
-        <button
-          type="button"
-          class="ov-quick"
-          [attr.data-accent]="action.accent"
-          (click)="open(action.route)">
-          <span class="ov-quick__icon">
-            <lucide-icon [img]="action.icon" size="20"></lucide-icon>
-          </span>
-          <span class="ov-quick__label">{{ action.labelKey | translate }}</span>
-          <lucide-icon class="ov-quick__arrow" [img]="ArrowRightIcon" size="16"></lucide-icon>
-        </button>
+  @if (quickActions().length) {
+    <nav class="ov__quick" [attr.aria-label]="'overview.quick.title' | translate">
+      @for (action of quickActions(); track action.route) {
+        <a class="secondary-button" [routerLink]="action.route">
+          <lucide-icon [img]="action.icon" size="16" aria-hidden="true"></lucide-icon>
+          <span>{{ action.labelKey | translate }}</span>
+        </a>
       }
-    </div>
-  </section>
+    </nav>
+  }
 
-  <!-- ── Cuerpo: actividad + vencimientos ───────────────────────────── -->
-  <div class="ov-grid">
-
-    <!-- Actividad reciente -->
-    <section class="ov-card ov-card--activity" aria-labelledby="ov-activity-title">
-      <header class="ov-card__head">
-        <div class="ov-card__head-left">
-          <lucide-icon class="ov-card__head-icon" [img]="ActivityIcon" size="18"></lucide-icon>
-          <h2 id="ov-activity-title" class="ov-card__title">{{ 'overview.activity.title' | translate }}</h2>
-        </div>
-        <button type="button" class="ov-icon-btn" [title]="'overview.refresh' | translate" (click)="refresh()">
-          <lucide-icon [img]="RefreshIcon" size="15"></lucide-icon>
-        </button>
-      </header>
-
-      <div class="ov-card__body">
-        @switch (activityStatus()) {
-          @case ('loading') {
-            <ul class="ov-activity-list">
-              @for (s of skeletons; track s) {
-                <li class="ov-activity ov-skeleton-row">
-                  <span class="ov-skeleton ov-skeleton--avatar"></span>
-                  <span class="ov-skeleton ov-skeleton--line"></span>
-                </li>
-              }
-            </ul>
+  <div class="ov__grid">
+    <section class="ov__card" aria-labelledby="ov-waiting">
+      <header class="ov__card-head">
+        <h2 id="ov-waiting" class="ov__card-title">
+          {{ 'overview.waiting.title' | translate }}
+          @if (waitingTotal()) {
+            <span class="ov__count">{{ waitingTotal() }}</span>
           }
-          @case ('error') {
-            <div class="ov-state">
-              <p>{{ 'overview.state.error' | translate }}</p>
-              <button type="button" class="ov-btn ov-btn--ghost ov-btn--sm" (click)="refresh()">
-                {{ 'overview.state.retry' | translate }}
-              </button>
-            </div>
-          }
-          @default {
-            @if (activity().length === 0) {
-              <div class="ov-state ov-state--empty">{{ 'overview.activity.empty' | vxNone }}</div>
-            } @else {
-              <ul class="ov-activity-list">
-                @for (item of activity(); track item.id) {
-                  <li class="ov-activity" [class.is-clickable]="item.route" (click)="open(item.route)" tabindex="0" (keydown.enter)="open(item.route)" (keydown.space)="$event.preventDefault(); open(item.route)">
-                    <span class="ov-activity__icon" [attr.data-kind]="item.kind">
-                      <lucide-icon [img]="item.icon" size="16"></lucide-icon>
-                    </span>
-                    <span class="ov-activity__body">
-                      <span class="ov-activity__title">{{ activityTitle(item) }}</span>
-                      <span class="ov-activity__meta">
-                        @if (item.counterparty) { <span>{{ item.counterparty }}</span> · }
-                        <!-- A zero is not worth a line: a receipt funded entirely from an advance
-                             moved no cash, and "DOP 0.00" only makes the reader stop. -->
-                        @if (item.amount) {
-                          <strong>{{ item.amount | vxMoney: item.currencyCode }}</strong> ·
-                        }
-                        @if (item.actorName) { <span>{{ item.actorName }}</span> · }
-                        {{ relativeTime(item.timestamp) }}
-                      </span>
-                    </span>
-                  </li>
-                }
-              </ul>
-            }
-          }
+        </h2>
+        @if (waitingTotal() || waitingIncomplete()) {
+          <a class="ov__more" [routerLink]="'/approvals'">{{ 'overview.waiting.see_all' | translate }}</a>
         }
-      </div>
+      </header>
+      @if (waitingState() === 'loading') {
+        <ng-container [ngTemplateOutlet]="loadingRows" />
+      } @else {
+        @if (waiting().length) {
+          <vx-inbox-list [items]="waiting()" />
+        } @else if (!waitingIncomplete()) {
+          <p class="ov__none">{{ 'overview.waiting.none' | vxNone }}</p>
+        }
+        @if (waitingIncomplete()) {
+          <p class="ov__none" role="status">{{ 'shell.inbox_section_incomplete' | translate }}</p>
+        }
+      }
     </section>
 
-    <!-- Columna lateral: vencimientos próximos -->
-    <div class="ov-aside">
-
-      <!-- Eventos -->
-      <section class="ov-card" aria-labelledby="ov-events-title">
-        <header class="ov-card__head">
-          <div class="ov-card__head-left">
-            <lucide-icon class="ov-card__head-icon" [img]="EventsIcon" size="18"></lucide-icon>
-            <h2 id="ov-events-title" class="ov-card__title">{{ 'overview.events.title' | translate }}</h2>
-          </div>
-        </header>
-
-        <div class="ov-card__body">
-          @switch (eventsStatus()) {
-            @case ('loading') {
-              @for (s of skeletons; track s) {
-                <div class="ov-skeleton-row">
-                  <span class="ov-skeleton ov-skeleton--date"></span>
-                  <span class="ov-skeleton ov-skeleton--line"></span>
+    <section class="ov__card" aria-labelledby="ov-events">
+      <header class="ov__card-head">
+        <h2 id="ov-events" class="ov__card-title">{{ 'overview.events.title' | translate }}</h2>
+      </header>
+      @switch (events.state()) {
+        @case ('loading') {
+          <ng-container [ngTemplateOutlet]="loadingRows" />
+        }
+        @case ('failed') {
+          <p class="ov__none">{{ 'window_reads.unknown_short' | translate }}</p>
+        }
+        @default {
+          <ul class="ov__rows">
+            @for (event of eventRows(); track event.id) {
+              <li class="ov__row" data-context-item>
+                <span class="ov__day">{{ event.day }}</span>
+                <div class="ov__row-body">
+                  <a class="ov__row-title" [appRecordLink]="event.link">{{ event.title }}</a>
+                  <p class="ov__row-meta">
+                    <vx-badge size="sm" [tone]="event.tone">{{ event.kindKey | translate }}</vx-badge>
+                    @if (event.counterparty) {
+                      <span>{{ event.counterparty }}</span>
+                    }
+                    @if (event.amount !== null) {
+                      <strong>{{ event.amount | vxMoney: event.currencyCode }}</strong>
+                    }
+                  </p>
                 </div>
-              }
+              </li>
+            } @empty {
+              <li class="ov__none">{{ 'overview.events.empty' | vxNone }}</li>
             }
-            @case ('error') {
-              <div class="ov-state"><p>{{ 'overview.state.error' | translate }}</p></div>
-            }
-            @default {
-              @if (events().length === 0) {
-                <div class="ov-state ov-state--empty">{{ 'overview.events.empty' | vxNone }}</div>
-              } @else {
-                <ul class="ov-events-list">
-                  @for (item of events(); track item.id) {
-                    <li
-                      class="ov-event is-clickable"
-                      [class.is-overdue]="item.overdue"
-                      tabindex="0"
-                      (click)="open(item.route)"
-                      (keydown.enter)="open(item.route)"
-                      (keydown.space)="$event.preventDefault(); open(item.route)"
-                    >
-                      <span class="ov-event__date">{{ shortDate(item.date) }}</span>
-                      <div class="ov-event__body">
-                        <p class="ov-event__title">{{ eventTitle(item) }}</p>
-                        <p class="ov-event__meta">
-                          <vx-badge class="ov-event__badge" [tone]="item.tone">{{ item.typeKey | translate }}</vx-badge>
-                          @if (item.counterparty) { <span>{{ item.counterparty }}</span> }
-                          @if (item.amount !== null) {
-                            <strong>{{ item.amount | vxMoney: item.currencyCode }}</strong>
-                          }
-                        </p>
-                        @if (item.collectInvoiceId) {
-                          <a
-                            class="ov-event__action"
-                            appCanOpen
-                            [routerLink]="['/customer-receipts/new']"
-                            [queryParams]="{ invoiceId: item.collectInvoiceId }"
-                            (click)="$event.stopPropagation()"
-                            (keydown.enter)="$event.stopPropagation()"
-                          >{{ 'invoices.invoice_toolbar.collect' | translate }}</a>
-                        }
-                      </div>
-                    </li>
-                  }
-                </ul>
-              }
-            }
-          }
-        </div>
-      </section>
-
-    </div>
+          </ul>
+        }
+      }
+    </section>
   </div>
 
-  <!--
-    Indicadores del negocio. Eran una segunda página de inicio («Dashboard») con su propia entrada
-    de menú; viven aquí, en la única, como los portlets de la página Home de NetSuite.
-  -->
-  <section class="ov-section ov-section--indicators" aria-label="{{ 'overview.indicators.title' | translate }}">
-    <app-dashboard-page />
-  </section>
+  @if (figures.state() === 'failed' || figureCards().length || figures.state() === 'loading') {
+    <section aria-labelledby="ov-figures">
+      <header class="ov__card-head ov__card-head--bare">
+        <h2 id="ov-figures" class="ov__card-title">{{ 'overview.figures.title' | translate }}</h2>
+        <a class="ov__more" appCanOpen [routerLink]="'/reports/indicators'">{{ 'page_titles.business_indicators' | translate }}</a>
+      </header>
+      @if (figures.state() === 'failed') {
+        <p class="ov__none">{{ 'window_reads.unknown_short' | translate }}</p>
+      } @else {
+        <div class="ov__figures">
+          @for (figure of figureCards(); track figure.id) {
+            <vx-figure
+              [labelKey]="figure.labelKey"
+              [value]="figure.value"
+              [note]="figure.note"
+              [change]="figure.change"
+              [changeKey]="figure.changeKey"
+              [link]="figure.link"
+            />
+          } @empty {
+            <div class="ov__skeleton ov__skeleton--figure" role="status"><span class="sr-only">{{ 'common.loading' | translate }}</span></div>
+          }
+        </div>
+      }
+    </section>
+  }
 
+  <section class="ov__card" aria-labelledby="ov-activity">
+    <header class="ov__card-head">
+      <h2 id="ov-activity" class="ov__card-title">{{ 'overview.activity.title' | translate }}</h2>
+    </header>
+    @switch (activity.state()) {
+      @case ('loading') {
+        <ng-container [ngTemplateOutlet]="loadingRows" />
+      }
+      @case ('failed') {
+        <p class="ov__none">{{ 'window_reads.unknown_short' | translate }}</p>
+      }
+      @default {
+        <ul class="ov__rows">
+          @for (row of activityRows(); track row.id) {
+            <li class="ov__row" data-context-item>
+              <span class="ov__row-icon"><lucide-icon [img]="row.icon" size="16" aria-hidden="true"></lucide-icon></span>
+              <div class="ov__row-body">
+                <a class="ov__row-title" [appRecordLink]="row.link">{{ row.title }}</a>
+                <p class="ov__row-meta">
+                  @if (row.counterparty) {
+                    <span>{{ row.counterparty }}</span>
+                  }
+                  <!-- A receipt funded from an advance moved no cash, and «DOP 0.00» only stops the reader. -->
+                  @if (row.amount) {
+                    <strong>{{ row.amount | vxMoney: row.currencyCode }}</strong>
+                  }
+                  @if (row.actorName) {
+                    <span>{{ row.actorName }}</span>
+                  }
+                  <span>{{ row.when }}</span>
+                </p>
+              </div>
+            </li>
+          } @empty {
+            <li class="ov__none">{{ 'overview.activity.empty' | vxNone }}</li>
+          }
+        </ul>
+      }
+    }
+  </section>
 </div>
+
+<ng-template #loadingRows>
+  <div class="ov__rows" role="status">
+    <span class="sr-only">{{ 'common.loading' | translate }}</span>
+    @for (row of skeletons; track row) {
+      <div class="ov__skeleton" aria-hidden="true"></div>
+    }
+  </div>
+</ng-template>

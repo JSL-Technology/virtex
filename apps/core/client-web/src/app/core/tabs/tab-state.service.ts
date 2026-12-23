@@ -107,11 +107,12 @@ export class TabStateService {
 
     // §5.3 / §10: permisos y plan (espejo de permissionsGuard).
     const denial = this.registry.denial(definition);
+    const { feature, module } = definition.access ?? {};
     if (denial) {
-      if (denial === 'plan' && definition.feature) {
+      if (denial === 'plan' && feature) {
         // A different answer from a missing permission, with a different remedy: the company's
         // plan, not the person's role (IA-02).
-        this.notify.showWarning('core.tabs.not_in_plan', { feature: this.translate.instant(planFeatureLabelKey(definition.feature)) });
+        this.notify.showWarning('core.tabs.not_in_plan', { feature: this.translate.instant(planFeatureLabelKey(feature)) });
       } else if (denial === 'product') {
         // Neither the role nor the plan: no product the company works under runs on this module.
         this.notify.showWarning('core.tabs.not_in_products');
@@ -133,8 +134,8 @@ export class TabStateService {
         void this.router.navigate(['/unauthorized'], {
           queryParams: {
             url: config.route,
-            ...(denial === 'plan' && definition.feature ? { feature: definition.feature } : {}),
-            ...(denial === 'product' && definition.module ? { module: definition.module } : {}),
+            ...(denial === 'plan' && feature ? { feature } : {}),
+            ...(denial === 'product' && module ? { module } : {}),
           },
         });
       }

@@ -2123,7 +2123,8 @@ export async function analyseScreenActions(root, inventory, options = {}) {
                 ? AUTH
                 : r.permission,
             ) &&
-            (r.alsoNeeds ?? []).every((p) => roleHolds(permisos, p)),
+            (r.alsoNeeds ?? []).every((p) => roleHolds(permisos, p)) &&
+            (!r.anyOf?.length || r.anyOf.some((p) => roleHolds(permisos, p))),
         ).length,
       }))
       .filter((m) => m.entradas);

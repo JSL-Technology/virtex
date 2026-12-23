@@ -56,7 +56,7 @@ const REASONS: Readonly<Record<string, readonly string[]>> = {
   ],
   'nothing among what this browser already holds': [
     'common.no_file_chosen',
-    'dash.add_panel.empty',
+    'indicators.board.empty',
     'main.company_switcher.no_companies_found',
     'main.shortcuts.no_results',
     'reports.hub.empty',

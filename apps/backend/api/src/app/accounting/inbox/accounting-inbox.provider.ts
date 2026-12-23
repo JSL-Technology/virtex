@@ -4,10 +4,12 @@ import { Repository } from 'typeorm';
 
 import {
   INBOX_ITEM_LIMIT,
-  InboxItem,
-  ModuleInbox,
+  InboxAnswer,
+  InboxQueue,
   ModuleInboxPort,
 } from '../../shared/inbox/module-inbox.port';
+import { PERMISSIONS } from '../../shared/permissions';
+import type { Viewer } from '../../shared/viewer';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { JournalEntry, JournalEntryStatus } from '../../journal-entries/entities/journal-entry.entity';
 import { AccountingPeriod, PeriodStatus } from '../entities/accounting-period.entity';
@@ -25,6 +27,19 @@ import { periodCloseDueSql } from '../../shared/database/period-close-due';
 export class AccountingInboxProvider extends ModuleInboxPort implements OnModuleInit {
   readonly moduleId = 'contabilidad';
 
+  readonly queues: readonly InboxQueue[] = [
+    {
+      id: 'contabilidad.overdue_periods',
+      permissions: [PERMISSIONS.ACCOUNTING_VIEW],
+      pending: (viewer) => this.overduePeriods(viewer),
+    },
+    {
+      id: 'contabilidad.drafts',
+      permissions: [PERMISSIONS.JOURNAL_ENTRIES_VIEW, PERMISSIONS.JOURNAL_ENTRIES_EDIT],
+      pending: (viewer) => this.drafts(viewer),
+    },
+  ];
+
   constructor(
     @InjectRepository(JournalEntry)
     private readonly entries: Repository<JournalEntry>,
@@ -40,16 +55,28 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
     this.registry.register(this);
   }
 
-  async pending(organizationId: string): Promise<ModuleInbox> {
-    const [drafts, draftCount] = await this.entries.findAndCount({
+  private async drafts({ organizationId }: Viewer): Promise<InboxAnswer> {
+    const [drafts, count] = await this.entries.findAndCount({
       where: { organizationId, status: JournalEntryStatus.DRAFT },
       order: { date: 'ASC' },
       take: INBOX_ITEM_LIMIT,
     });
+    return {
+      count,
+      items: drafts.map((entry) => ({
+        id: entry.id,
+        titleKey: 'inbox.accounting.draft_entry',
+        titleParams: { number: entry.entryNumber ?? entry.id.slice(0, 8) },
+        route: `/accounting/journal-entries/${entry.id}/edit`,
+        blockedSince: new Date(entry.date).toISOString(),
+      })),
+    };
+  }
 
+  private async overduePeriods({ organizationId }: Viewer): Promise<InboxAnswer> {
     // Un periodo vencido y abierto: su fecha de fin ya pasó y nadie lo cerró — y es de la empresa:
     // terminó después de que empezara a llevar sus libros aquí, o tiene asientos (QA U24).
-    const [overdue, overdueCount] = await this.periods
+    const [overdue, count] = await this.periods
       .createQueryBuilder('p')
       .where('p.organizationId = :organizationId', { organizationId })
       .andWhere('p.status = :open', { open: PeriodStatus.OPEN })
@@ -58,26 +85,15 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
       .orderBy('p.endDate', 'ASC')
       .take(INBOX_ITEM_LIMIT)
       .getManyAndCount();
-
-    const items: InboxItem[] = [
-      ...overdue.map((period) => ({
+    return {
+      count,
+      items: overdue.map((period) => ({
         id: period.id,
         titleKey: 'inbox.accounting.period_overdue',
         titleParams: { period: period.name },
         route: '/accounting/periods',
         blockedSince: new Date(period.endDate).toISOString(),
       })),
-      ...drafts.map((entry) => ({
-        id: entry.id,
-        titleKey: 'inbox.accounting.draft_entry',
-        titleParams: { number: entry.entryNumber ?? entry.id.slice(0, 8) },
-        route: `/accounting/journal-entries/${entry.id}/edit`,
-        blockedSince: new Date(entry.date).toISOString(),
-      })),
-    ]
-      .sort((a, b) => a.blockedSince.localeCompare(b.blockedSince))
-      .slice(0, INBOX_ITEM_LIMIT);
-
-    return { moduleId: this.moduleId, count: draftCount + overdueCount, items };
+    };
   }
 }

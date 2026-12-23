@@ -1,6 +1,6 @@
 import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
 import { Routes } from '@angular/router';
-import { ModuleManifest, ModuleRoute, MenuGroup, fullPath, requiredPermissionsFor} from './module-manifest';
+import { ModuleManifest, ModuleRoute, MenuGroup, fullPath } from './module-manifest';
 import { WORKSPACE_MODULE } from './manifests/workspace.manifest';
 import { VENTAS_MODULE } from './manifests/ventas.manifest';
 import { COMPRAS_MODULE } from './manifests/compras.manifest';
@@ -14,7 +14,7 @@ import {
 import { ANALISIS_MODULE, DATASHEETS_MODULE } from './manifests/analisis.manifest';
 import { RRHH_MODULE } from './manifests/rrhh.manifest';
 import { MOVED_ROUTES } from './moved-routes';
-import type { AccessRequirement } from './route-access';
+import { ACCESS_DATA, type AccessRequirement } from './route-access';
 import { EDIT_PERMISSION_DATA } from './screen-access';
 
 /**
@@ -69,6 +69,7 @@ export function accessOf(module: ModuleManifest, route: ModuleRoute): AccessRequ
   return {
     permission: route.permission,
     ...(route.alsoNeeds ? { alsoNeeds: route.alsoNeeds } : {}),
+    ...(route.anyOf ? { anyOf: route.anyOf } : {}),
     module: platformModuleOf(module, route),
     ...(route.feature ? { feature: route.feature } : {}),
   };
@@ -179,17 +180,11 @@ export function buildModuleRoutes(): Routes {
     title: route.titleKey,
     data: {
       ...(route.data ?? {}),
-      // `authenticated` is not grantable — see `requiredPermissionsFor`. Passing it through
-      // as a required permission is what locked every non-wildcard role out of Home.
-      permissions: requiredPermissionsFor(route.permission, route.alsoNeeds),
+      // The whole requirement, judged by the guard with the rule the menu applies (`accessDenial`):
+      // an address typed or bookmarked does not open what the menu does not offer.
+      [ACCESS_DATA]: access,
       // What the page and its frame read to know whether this person may change it (`ScreenAccess`).
       ...editDataOf(route),
-      // The plan capability, checked by the same guard: an address typed or bookmarked does not
-      // open what the menu does not offer.
-      ...(route.feature ? { feature: route.feature } : {}),
-      // The platform module, checked by the same guard: a window no product of the company runs on
-      // does not open by its address either.
-      platformModule: access.module,
       windowKind: route.kind,
     },
   }));

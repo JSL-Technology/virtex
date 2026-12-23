@@ -154,6 +154,16 @@
     "en": "All clear.",
     "pt": "Em dia."
   },
+  "shell.inbox_section_first": {
+    "es": "Se muestran los {{shown}} que más llevan esperando, de {{total}}.",
+    "en": "Showing the {{shown}} that have waited longest, out of {{total}}.",
+    "pt": "Mostram-se os {{shown}} que esperam há mais tempo, de {{total}}."
+  },
+  "shell.inbox_section_incomplete": {
+    "es": "No se pudo leer todo lo que espera aquí. Puede haber más.",
+    "en": "Not everything waiting here could be read. There may be more.",
+    "pt": "Não foi possível ler tudo o que espera aqui. Pode haver mais."
+  },
   "shell.module_current_window": {
     "es": "aquí está la ventana abierta",
     "en": "your open window is here",

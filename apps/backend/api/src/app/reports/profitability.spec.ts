@@ -3,7 +3,7 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { Product } from '../inventory/entities/product.entity';
-import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
+import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
 import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import { ProfitabilityService } from './profitability.service';
 import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
@@ -114,6 +114,7 @@ describeWithDb('profitability', () => {
     product?: string | null;
     exchangeRate?: number;
     currencyCode?: string;
+    cancellationMode?: CancellationMode;
   }): Promise<Invoice> {
     invoiceCounter += 1;
     // The document and its line in one transaction, as the application issues them: the database
@@ -133,6 +134,7 @@ describeWithDb('profitability', () => {
           balance: 0,
           status: options.status ?? InvoiceStatus.PENDING,
           type: options.type ?? InvoiceType.INVOICE,
+          cancellationMode: options.cancellationMode ?? null,
           currencyCode: options.currencyCode ?? 'DOP',
           exchangeRate: options.exchangeRate ?? 1,
           totalInBaseCurrency: options.lineSubtotal * (options.exchangeRate ?? 1),
@@ -223,6 +225,21 @@ describeWithDb('profitability', () => {
     expect(report.rows[0].totalRevenue).toBe(6_000);
     expect(report.rows[0].totalCost).toBe(3_600);
     expect(report.rows[0].grossProfit).toBe(2_400);
+  });
+
+  /**
+   * Crediting an invoice in full voids it, and it is still the sale its note corrects. The report
+   * left it out for being void and subtracted the note as well: a sale returned whole read as a
+   * loss of the same size.
+   */
+  it('leaves a sale credited in full at zero, not at minus the sale', async () => {
+    const sale = { issueDate: '2026-03-10', quantity: 10, lineSubtotal: 10_000, unitCost: 600 };
+    await issue({ ...sale, status: InvoiceStatus.VOID, cancellationMode: CancellationMode.CREDIT_NOTE });
+    await issue({ ...sale, issueDate: '2026-03-20', type: InvoiceType.CREDIT_NOTE, status: InvoiceStatus.CREDIT_NOTE });
+
+    const report = await profitability.byProduct(organizationId, RANGE);
+    expect(report.totals.totalRevenue).toBe(0);
+    expect(report.rows[0].unitsSold).toBe(0);
   });
 
   it('counts only the documents inside the period', async () => {

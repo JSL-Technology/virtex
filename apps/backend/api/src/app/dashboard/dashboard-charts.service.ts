@@ -1,62 +1,26 @@
 import { LEDGER_STATUSES_SQL } from '../contracts/accounting/ledger-statuses.contract';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { localizedNameIn } from '@virtex/shared/types';
 import { AccountType } from '../chart-of-accounts/enums/account-enums';
 import { InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { roundAmount } from '../common/money';
 import { periodCloseDueSql } from '../shared/database/period-close-due';
-
-/** The headline figures of the dashboard, each against a comparable previous period. */
-export interface DashboardSummaryDto {
-  salesToday: number;
-  /** Fractional change against yesterday, or null when yesterday was zero and there is no ratio. */
-  salesTodayChange: number | null;
-  pendingInvoices: number;
-  pendingInvoicesAmount: number;
-  lowStockProducts: number;
-  outOfStockProducts: number;
-  activeCustomers: number;
-  /** Fractional change against the start of this month. */
-  activeCustomersChange: number | null;
-}
-
-/** One month of a trend, keyed by the first day of the month so the client can format it. */
-export interface TrendPointDto {
-  /** `2026-09-01`. */
-  month: string;
-  amount: number;
-}
-
-export interface BreakdownSliceDto {
-  /** The account's or product's own name. Never a translated label: this is data, not chrome. */
-  label: string;
-  amount: number;
-}
-
-export interface InvoiceStatusSliceDto {
-  status: string;
-  count: number;
-  amount: number;
-}
-
-export interface LowStockItemDto {
-  id: string;
-  name: string;
-  sku: string | null;
-  stock: number;
-  reorderLevel: number | null;
-}
-
-export type DashboardAlertSeverity = 'critical' | 'warning';
-
-export interface DashboardAlertDto {
-  id: string;
-  severity: DashboardAlertSeverity;
-  /** i18n key; the client writes the sentence in the reader's language. */
-  messageKey: string;
-  params: Record<string, string | number>;
-  route: string;
-}
+import { countsAsSaleSql, saleSignSql } from '../shared/database/sales-documents';
+import type {
+  BreakdownSlice,
+  BudgetVsActualPoint,
+  DashboardAlert,
+  DashboardSummary,
+  InvoiceStatusSlice,
+  LowStockItem,
+  ReceivablesAgeingRung,
+  TrendPoint,
+} from '@virtex/shared/types';
+import { currentLanguage } from '../i18n/request-locale';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { AGING_BUCKETS } from '../shared/statements/aging-report';
+import { HeadlineFiguresService, LOW_STOCK_SQL } from './headline-figures.service';
 
 /**
  * The dashboard's charts, from the tenant's own ledger and documents.
@@ -72,36 +36,41 @@ export interface DashboardAlertDto {
  * is not a dashboard; it is a screenshot.
  *
  * The KPI tiles on the same page were already computed from the ledger. These are the rest.
+ *
+ * Every window ends on the company's own today. They were cut on the database's date, which in
+ * Santo Domingo is tomorrow from eight in the evening: on the last night of a month the whole chart
+ * had already moved to the next one.
  */
 @Injectable()
 export class DashboardChartsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly headline: HeadlineFiguresService,
+  ) {}
 
   /**
    * Revenue per month, from issued documents, net of credit notes.
    *
    * Drafts are excluded — they are not revenue — and a credit note subtracts, because a month in
    * which everything was credited back did not earn what it billed. A delivery free of charge, and
-   * a note on one, is excluded from every sales figure on this page: nothing was sold (F-07).
+   * a note on one, is excluded from every sales figure on this page: nothing was sold (F-07). The
+   * whole rule is `countsAsSaleSql`: this series used to add up annulled invoices too.
    */
-  async salesTrend(organizationId: string, months = 12): Promise<TrendPointDto[]> {
+  async salesTrend(organizationId: string, months = 12): Promise<TrendPoint[]> {
+    const today = await this.today(organizationId);
     const rows: { month: string; amount: string }[] = await this.dataSource.query(
       `SELECT to_char(date_trunc('month', i."issueDate"), 'YYYY-MM-DD') AS month,
-              COALESCE(SUM(
-                CASE WHEN i."status" = $3 THEN -i."total_in_base_currency"
-                     ELSE i."total_in_base_currency" END
-              ), 0) AS amount
+              COALESCE(SUM(${saleSignSql('i')} * i."total_in_base_currency"), 0) AS amount
          FROM "invoices" i
         WHERE i."organization_id" = $1
-          AND i."consideration" = 'ONEROUS'
-          AND i."status" <> $4
-          AND i."issueDate" >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
+          AND ${countsAsSaleSql('i')}
+          AND i."issueDate" >= ${WINDOW_START_SQL('$3', '$2')}
         GROUP BY 1
         ORDER BY 1`,
-      [organizationId, months - 1, InvoiceStatus.CREDIT_NOTE, InvoiceStatus.DRAFT],
+      [organizationId, months - 1, today],
     );
 
-    return this.fillMonths(rows, months);
+    return fillMonths(rows, months, today);
   }
 
   /**
@@ -110,8 +79,9 @@ export class DashboardChartsService {
    * By account and not by an invented five-category taxonomy: the chart of accounts is the
    * taxonomy the tenant chose, and it is the one their accountant will reconcile against.
    */
-  async expenseBreakdown(organizationId: string, months = 12, limit = 8): Promise<BreakdownSliceDto[]> {
-    const rows: { label: unknown; amount: string }[] = await this.dataSource.query(
+  async expenseBreakdown(organizationId: string, months = 12, limit = 8): Promise<BreakdownSlice[]> {
+    const today = await this.today(organizationId);
+    const rows: { label: Record<string, string> | string; amount: string }[] = await this.dataSource.query(
       `SELECT a."name" AS label,
               COALESCE(SUM(l."debit" - l."credit"), 0) AS amount
          FROM "journal_entry_lines" l
@@ -120,22 +90,23 @@ export class DashboardChartsService {
         WHERE e."organization_id" = $1
           AND e."status" IN ${LEDGER_STATUSES_SQL}
           AND a."type" = $3
-          AND e."date" >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
+          AND e."date" >= ${WINDOW_START_SQL('$5', '$2')}
         GROUP BY a."id", a."name"
        HAVING COALESCE(SUM(l."debit" - l."credit"), 0) > 0
         ORDER BY 2 DESC
         LIMIT $4`,
-      [organizationId, months - 1, AccountType.EXPENSE, limit],
+      [organizationId, months - 1, AccountType.EXPENSE, limit, today],
     );
 
     return rows.map((row) => ({
-      label: accountName(row.label),
+      // Stored once per language; it was always read in Spanish.
+      label: localizedNameIn(row.label, currentLanguage()),
       amount: roundAmount(Number(row.amount)),
     }));
   }
 
   /** How the receivable book splits by document status — issued, part-paid, settled, annulled. */
-  async invoiceStatusMix(organizationId: string): Promise<InvoiceStatusSliceDto[]> {
+  async invoiceStatusMix(organizationId: string): Promise<InvoiceStatusSlice[]> {
     const rows: { status: string; count: string; amount: string }[] = await this.dataSource.query(
       `SELECT i."status" AS status,
               COUNT(*) AS count,
@@ -155,22 +126,48 @@ export class DashboardChartsService {
     }));
   }
 
-  /** What sold most, by billed value, over the window. */
-  async topProducts(organizationId: string, months = 12, limit = 5): Promise<BreakdownSliceDto[]> {
+  /**
+   * How old what customers owe is: not yet due, and the rungs of the ageing report.
+   *
+   * The chart of this name multiplied one figure by fixed percentages — 45 % current, 25 % up to
+   * thirty days… — so every company had the same collection problem. The documents and the rate are
+   * those of the receivables figure on the same page, so the rungs add up to it.
+   */
+  async receivablesAgeing(organizationId: string): Promise<ReceivablesAgeingRung[]> {
+    const today = await this.today(organizationId);
+    const rows: { rung: string; amount: string }[] = await this.dataSource.query(
+      `SELECT ${RUNG_SQL(`($2::date - i."dueDate"::date)`)} AS rung,
+              SUM(i."balance" * i."exchange_rate") AS amount
+         FROM "invoices" i
+        WHERE i."organization_id" = $1
+          AND i."status" IN ($3, $4)
+        GROUP BY 1`,
+      [organizationId, today, InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID],
+    );
+    const amounts = new Map(rows.map((row) => [Number(row.rung), roundAmount(Number(row.amount))]));
+    return [
+      { from: null, to: null, amount: amounts.get(0) ?? 0 },
+      ...AGING_BUCKETS.map(({ from, to }, index) => ({ from, to, amount: amounts.get(index + 1) ?? 0 })),
+    ];
+  }
+
+  /** What sold most, by billed value net of what was credited back, over the window. */
+  async topProducts(organizationId: string, months = 12, limit = 5): Promise<BreakdownSlice[]> {
+    const today = await this.today(organizationId);
     const rows: { label: string; amount: string }[] = await this.dataSource.query(
       `SELECT COALESCE(p."name", li."description") AS label,
-              COALESCE(SUM(li."line_subtotal" * i."exchange_rate"), 0) AS amount
+              COALESCE(SUM(${saleSignSql('i')} * li."line_subtotal" * i."exchange_rate"), 0) AS amount
          FROM "invoice_line_item" li
          JOIN "invoices" i ON i."id" = li."invoiceId"
          LEFT JOIN "products" p ON p."id" = li."productId"
         WHERE i."organization_id" = $1
-          AND i."consideration" = 'ONEROUS'
-          AND i."status" NOT IN ($3, $4)
-          AND i."issueDate" >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
+          AND ${countsAsSaleSql('i')}
+          AND i."issueDate" >= ${WINDOW_START_SQL('$4', '$2')}
         GROUP BY 1
+       HAVING SUM(${saleSignSql('i')} * li."line_subtotal" * i."exchange_rate") > 0
         ORDER BY 2 DESC
-        LIMIT $5`,
-      [organizationId, months - 1, InvoiceStatus.DRAFT, InvoiceStatus.VOID, limit],
+        LIMIT $3`,
+      [organizationId, months - 1, limit, today],
     );
 
     return rows.map((row) => ({ label: row.label, amount: roundAmount(Number(row.amount)) }));
@@ -183,66 +180,22 @@ export class DashboardChartsService {
    * and `Clientes Activos 312 +1.2%` — literals in the bundle, identical for every tenant, with
    * changes measured against nothing.
    */
-  async summary(organizationId: string): Promise<DashboardSummaryDto> {
-    const [row]: {
-      sales_today: string;
-      sales_yesterday: string;
-      pending_count: string;
-      pending_amount: string;
-      customers: string;
-      customers_prev: string;
-    }[] = await this.dataSource.query(
-      // A day's sales: issued invoices and debit notes, minus credit notes, never drafts or voided
-      // documents — and "today" in the company's own time zone, not the server's. The previous query
-      // counted voided invoices and ADDED credit notes as sales (audit 2026-11-07, IA-B03), and in
-      // Santo Domingo "today" started at 8 p.m. the day before.
-      `WITH tz AS (
-         SELECT (now() AT TIME ZONE COALESCE(NULLIF(o."timezone", ''), 'UTC'))::date AS today
-           FROM "organizations" o WHERE o."id" = $1
-       )
-       SELECT
-         (SELECT COALESCE(SUM(CASE WHEN i."type" = 'CREDIT_NOTE' THEN -i."total_in_base_currency" ELSE i."total_in_base_currency" END), 0)
-            FROM "invoices" i, tz
-           WHERE i."organization_id" = $1 AND i."status" NOT IN ($2, $5) AND i."consideration" = 'ONEROUS'
-             AND i."issueDate" = tz.today) AS sales_today,
-         (SELECT COALESCE(SUM(CASE WHEN i."type" = 'CREDIT_NOTE' THEN -i."total_in_base_currency" ELSE i."total_in_base_currency" END), 0)
-            FROM "invoices" i, tz
-           WHERE i."organization_id" = $1 AND i."status" NOT IN ($2, $5) AND i."consideration" = 'ONEROUS'
-             AND i."issueDate" = tz.today - 1) AS sales_yesterday,
-         (SELECT COUNT(*)
-            FROM "invoices" i
-           WHERE i."organization_id" = $1 AND i."status" IN ($3, $4)) AS pending_count,
-         (SELECT COALESCE(SUM(i."balance" * i."exchange_rate"), 0)
-            FROM "invoices" i
-           WHERE i."organization_id" = $1 AND i."status" IN ($3, $4)) AS pending_amount,
-         (SELECT COUNT(*) FROM "customers" c
-           WHERE c."organization_id" = $1 AND c."status" = 'ACTIVE') AS customers,
-         (SELECT COUNT(*) FROM "customers" c
-           WHERE c."organization_id" = $1 AND c."status" = 'ACTIVE'
-             AND c."created_at" < date_trunc('month', CURRENT_DATE)) AS customers_prev`,
-      [
-        organizationId,
-        InvoiceStatus.DRAFT,
-        InvoiceStatus.PENDING,
-        InvoiceStatus.PARTIALLY_PAID,
-        InvoiceStatus.VOID,
-      ],
-    );
-
-    const lowStock = await this.lowStock(organizationId, 500);
-
+  async summary(organizationId: string): Promise<DashboardSummary> {
+    const [sales, receivables, stock, customers] = await Promise.all([
+      this.headline.sales(organizationId),
+      this.headline.receivables(organizationId),
+      this.headline.stock(organizationId),
+      this.headline.customers(organizationId),
+    ]);
     return {
-      salesToday: roundAmount(Number(row?.sales_today ?? 0)),
-      salesTodayChange: change(Number(row?.sales_today ?? 0), Number(row?.sales_yesterday ?? 0)),
-      pendingInvoices: Number(row?.pending_count ?? 0),
-      pendingInvoicesAmount: roundAmount(Number(row?.pending_amount ?? 0)),
-      lowStockProducts: lowStock.length,
-      outOfStockProducts: lowStock.filter((item) => item.stock <= 0).length,
-      activeCustomers: Number(row?.customers ?? 0),
-      activeCustomersChange: change(
-        Number(row?.customers ?? 0),
-        Number(row?.customers_prev ?? 0),
-      ),
+      salesToday: sales.today,
+      salesTodayChange: sales.change,
+      pendingInvoices: receivables.count,
+      pendingInvoicesAmount: receivables.amount,
+      lowStockProducts: stock.low,
+      outOfStockProducts: stock.out,
+      activeCustomers: customers.active,
+      activeCustomersChange: customers.change,
     };
   }
 
@@ -257,28 +210,32 @@ export class DashboardChartsService {
   async budgetVsActual(
     organizationId: string,
     months = 12,
-  ): Promise<{ month: string; budgeted: number; actual: number }[]> {
+  ): Promise<BudgetVsActualPoint[]> {
+    const today = await this.today(organizationId);
     const budgeted: { month: string; amount: string }[] = await this.dataSource.query(
       `SELECT b."period" || '-01' AS month, COALESCE(SUM(bl."amount"), 0) AS amount
          FROM "budgets" b
          JOIN "budget_lines" bl ON bl."budget_id" = b."id"
         WHERE b."organization_id" = $1
-          AND (b."period" || '-01')::date >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
+          AND (b."period" || '-01')::date >= ${WINDOW_START_SQL('$3', '$2')}
         GROUP BY 1
         ORDER BY 1`,
-      [organizationId, months - 1],
+      [organizationId, months - 1, today],
     );
 
     // Actuals on the very accounts the budget names, so the two sides measure the same thing. A
-    // budget for marketing compared against total spend is a comparison of nothing.
+    // budget for marketing compared against total spend is a comparison of nothing. Each line counts
+    // on its account's own side: added up without their sign, an entry and its reversal were twice
+    // the amount instead of none.
     const actual: { month: string; amount: string }[] = await this.dataSource.query(
       `SELECT to_char(date_trunc('month', e."date"), 'YYYY-MM-DD') AS month,
-              COALESCE(SUM(ABS(l."debit" - l."credit")), 0) AS amount
+              COALESCE(SUM(CASE WHEN a."type" IN ($4, $5) THEN l."debit" - l."credit" ELSE l."credit" - l."debit" END), 0) AS amount
          FROM "journal_entry_lines" l
          JOIN "journal_entries" e ON e."id" = l."journal_entry_id"
+         JOIN "accounts" a ON a."id" = l."account_id"
         WHERE e."organization_id" = $1
           AND e."status" IN ${LEDGER_STATUSES_SQL}
-          AND e."date" >= date_trunc('month', CURRENT_DATE) - ($2 || ' months')::interval
+          AND e."date" >= ${WINDOW_START_SQL('$3', '$2')}
           AND l."account_id" IN (
             SELECT DISTINCT bl."account_id"
               FROM "budget_lines" bl
@@ -287,13 +244,13 @@ export class DashboardChartsService {
           )
         GROUP BY 1
         ORDER BY 1`,
-      [organizationId, months - 1],
+      [organizationId, months - 1, today, AccountType.EXPENSE, AccountType.ASSET],
     );
 
     const budgetByMonth = new Map(budgeted.map((row) => [row.month, roundAmount(Number(row.amount))]));
     const actualByMonth = new Map(actual.map((row) => [row.month, roundAmount(Number(row.amount))]));
 
-    return this.fillMonths([], months).map((point) => ({
+    return fillMonths([], months, today).map((point) => ({
       month: point.month,
       budgeted: budgetByMonth.get(point.month) ?? 0,
       actual: actualByMonth.get(point.month) ?? 0,
@@ -306,7 +263,7 @@ export class DashboardChartsService {
    * A product with no reorder level is only reported when it has actually run out: guessing a
    * threshold would fill the panel with items nobody is worried about.
    */
-  async lowStock(organizationId: string, limit = 10): Promise<LowStockItemDto[]> {
+  async lowStock(organizationId: string, limit = 10): Promise<LowStockItem[]> {
     const rows: {
       id: string;
       name: string;
@@ -316,13 +273,7 @@ export class DashboardChartsService {
     }[] = await this.dataSource.query(
       `SELECT p."id", p."name", p."sku", p."stock", p."reorder_level"
          FROM "products" p
-        WHERE p."organization_id" = $1
-          AND p."kind" = 'GOOD'
-          AND p."status" = 'Active'
-          AND (
-            (p."reorder_level" IS NOT NULL AND p."stock" <= p."reorder_level")
-            OR (p."reorder_level" IS NULL AND p."stock" <= 0)
-          )
+        WHERE p."organization_id" = $1 AND ${LOW_STOCK_SQL('p')}
         ORDER BY p."stock" ASC, p."name" ASC
         LIMIT $2`,
       [organizationId, limit],
@@ -344,112 +295,87 @@ export class DashboardChartsService {
    * that has run out, and a period that is still open after it ended. The panel this replaces
    * announced that the margin on "Laptop Pro" had fallen 15 % — to every customer, for ever.
    */
-  async alerts(organizationId: string): Promise<DashboardAlertDto[]> {
-    const alerts: DashboardAlertDto[] = [];
+  async alerts(organizationId: string): Promise<DashboardAlert[]> {
+    const alerts: DashboardAlert[] = [];
+    const today = await this.today(organizationId);
 
     const [overdue]: { count: string; amount: string }[] = await this.dataSource.query(
       `SELECT COUNT(*) AS count, COALESCE(SUM(i."balance" * i."exchange_rate"), 0) AS amount
          FROM "invoices" i
         WHERE i."organization_id" = $1
           AND i."status" IN ($2, $3)
-          AND i."dueDate" < CURRENT_DATE`,
-      [organizationId, InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID],
+          AND i."dueDate" < $4::date`,
+      [organizationId, InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID, today],
     );
     if (Number(overdue?.count ?? 0) > 0) {
       alerts.push({
         id: 'receivables-overdue',
         severity: 'critical',
-        messageKey: 'dashboard.alerts.receivables_overdue',
         params: { count: Number(overdue.count), amount: roundAmount(Number(overdue.amount)) },
-        route: '/invoices',
       });
     }
 
-    const outOfStock = await this.lowStock(organizationId, 50);
-    const depleted = outOfStock.filter((item) => item.stock <= 0);
-    if (depleted.length > 0) {
+    const stock = await this.headline.stock(organizationId);
+    if (stock.out > 0) {
       alerts.push({
         id: 'stock-depleted',
         severity: 'critical',
-        messageKey: 'dashboard.alerts.count_product_out_stock',
-        params: { count: depleted.length },
-        route: '/inventory',
+        params: { count: stock.out },
       });
-    } else if (outOfStock.length > 0) {
+    } else if (stock.low > 0) {
       alerts.push({
         id: 'stock-low',
         severity: 'warning',
-        messageKey: 'dashboard.alerts.stock_low',
-        params: { count: outOfStock.length },
-        route: '/inventory',
+        params: { count: stock.low },
       });
     }
 
-    const [stalePeriod]: { name: string }[] = await this.dataSource.query(
-      `SELECT p."name"
+    const [stalePeriod]: { ends: string }[] = await this.dataSource.query(
+      `SELECT to_char(p."end_date", 'YYYY-MM-DD') AS ends
          FROM "accounting_periods" p
         WHERE p."organization_id" = $1
           AND p."status" = 'OPEN'
-          AND p."end_date" < CURRENT_DATE
+          AND p."end_date" < $2::date
           AND ${periodCloseDueSql('p', '$1')}
         ORDER BY p."end_date" ASC
         LIMIT 1`,
-      [organizationId],
+      [organizationId, today],
     );
     if (stalePeriod) {
       alerts.push({
         id: 'period-unclosed',
         severity: 'warning',
-        messageKey: 'dashboard.alerts.period_period_still_open_closing_date',
-        params: { period: stalePeriod.name },
-        route: '/accounting/periods',
+        params: { periodEnd: stalePeriod.ends },
       });
     }
 
     return alerts;
   }
 
-  // ── Helpers ────────────────────────────────────────────────────────────────
-
-  /**
-   * A month with no trade is a zero, not a gap.
-   *
-   * Highcharts draws a line straight from May to August if June and July are missing, which reads
-   * as a gentle decline where the truth is two months of nothing.
-   */
-  private fillMonths(rows: { month: string; amount: string }[], months: number): TrendPointDto[] {
-    const byMonth = new Map(rows.map((row) => [row.month, roundAmount(Number(row.amount))]));
-    const out: TrendPointDto[] = [];
-    const cursor = new Date();
-    cursor.setDate(1);
-    cursor.setMonth(cursor.getMonth() - (months - 1));
-
-    for (let index = 0; index < months; index += 1) {
-      const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-01`;
-      out.push({ month: key, amount: byMonth.get(key) ?? 0 });
-      cursor.setMonth(cursor.getMonth() + 1);
-    }
-    return out;
+  private today(organizationId: string): Promise<string> {
+    return organizationToday(this.dataSource.manager, organizationId);
   }
 }
 
-/** Account names are stored per language: `{ "es": "Costo de Ventas" }`. */
-function accountName(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (value && typeof value === 'object') {
-    const map = value as Record<string, string>;
-    return map['es'] ?? map['en'] ?? map['pt'] ?? Object.values(map)[0] ?? '';
-  }
-  return '';
-}
+/** The first day of a window of whole months that ends on the month of `today`. */
+const WINDOW_START_SQL = (today: string, monthsBack: string): string =>
+  `date_trunc('month', ${today}::date) - (${monthsBack} || ' months')::interval`;
+
+/** Which rung of the ageing ladder a number of days overdue falls in; 0 while it is not yet due. */
+const RUNG_SQL = (days: string): string =>
+  `CASE ${AGING_BUCKETS.map((bucket, index) => `WHEN ${days} >= ${bucket.from}${bucket.to === null ? '' : ` AND ${days} <= ${bucket.to}`} THEN ${index + 1}`).join(' ')} ELSE 0 END`;
 
 /**
- * The change from `previous` to `current`, as a fraction.
+ * A month with no trade is a zero, not a gap.
  *
- * Null when there is nothing to compare against: a first day of trading is not "+100 %", and
- * dividing by zero to produce a percentage is how a dashboard starts lying quietly.
+ * Highcharts draws a line straight from May to August if June and July are missing, which reads
+ * as a gentle decline where the truth is two months of nothing.
  */
-function change(current: number, previous: number): number | null {
-  if (previous === 0) return null;
-  return roundAmount((current - previous) / previous);
+function fillMonths(rows: { month: string; amount: string }[], months: number, today: string): TrendPoint[] {
+  const byMonth = new Map(rows.map((row) => [row.month, roundAmount(Number(row.amount))]));
+  const [year, month] = today.split('-').map(Number);
+  return Array.from({ length: months }, (_, index) => {
+    const key = new Date(Date.UTC(year, month - months + index, 1)).toISOString().slice(0, 10);
+    return { month: key, amount: byMonth.get(key) ?? 0 };
+  });
 }

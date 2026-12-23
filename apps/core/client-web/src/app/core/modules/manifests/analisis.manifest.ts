@@ -28,11 +28,26 @@ export const ANALISIS_MODULE: ModuleManifest = {
       load: () => import('../../../features/reports/hub/reports-hub.page').then((m) => m.ReportsHubPage),
     },
     {
+      //  Los indicadores de la empresa entera. Iban dentro de Inicio, que abre todo el mundo, y cada
+      //  una de sus llamadas pide `dashboard:view`: quien no lo tenía empezaba el día con una docena
+      //  de rechazos (auditoría V-21). En Inicio quedan las cifras de los documentos de cada quien.
+      path: 'indicators',
+      kind: WindowKind.OVERVIEW,
+      permission: 'dashboard:view',
+      titleKey: 'page_titles.business_indicators',
+      icon: 'Gauge',
+      entityKeyFn: () => 'analisis:indicators',
+      menu: { group: 'analysis', labelKey: 'page_titles.business_indicators' },
+      load: () => import('../../../features/dashboard/dashboard.page').then((m) => m.DashboardPage),
+    },
+    {
       //  Clientes, proveedores y productos probablemente repetidos. Cada tipo lo filtra el servidor
-      //  con su propio permiso (ver, decidir), así que la ventana no exige uno solo.
+      //  con su propio permiso (ver, decidir), así que la ventana no exige uno concreto: basta con
+      //  poder ver alguno. Sin ninguno no hay nada que enseñar, y no se ofrece (auditoría V-11).
       path: 'data-quality',
       kind: WindowKind.LIST,
       permission: AUTHENTICATED_ONLY,
+      anyOf: ['customers:view', 'suppliers:view', 'products:view'],
       // In every plan, and still the AI API (`ai/data-quality`): only the products that run on
       // intelligence reach it.
       platformModule: 'inteligencia',

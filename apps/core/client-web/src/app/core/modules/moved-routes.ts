@@ -17,7 +17,8 @@ export interface MovedRoute {
 }
 
 export const MOVED_ROUTES: readonly MovedRoute[] = [
-  // Home and dashboard were two homes; the indicators now live on the one home page.
+  // Home and dashboard were two homes. The address goes home, which anybody can open: e-mails the
+  // server sent used it to mean «your workspace». The indicators have an address of their own.
   { from: '/dashboard', to: '/overview' },
   // «Mi trabajo» was the approvals inbox under a second name.
   { from: '/my-work', to: '/approvals' },

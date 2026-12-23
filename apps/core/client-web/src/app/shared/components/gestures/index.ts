@@ -14,3 +14,4 @@ export {
   type InboxItem,
   type InboxSection,
 } from './inbox-shell.component';
+export { InboxListComponent } from './inbox-list.component';

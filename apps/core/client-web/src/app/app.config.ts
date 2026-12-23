@@ -79,11 +79,13 @@ const CHARTS_PROVIDERS = [
       import('highcharts/esm/highcharts-more'),
       import('highcharts/esm/modules/accessibility'),
       import('highcharts/esm/modules/exporting'),
-      import('highcharts/esm/themes/sunset'),
     ]),
     options: {
       title: { style: {} },
       legend: { enabled: false },
+      // An image the browser cannot draw was sent, figures included, to Highcharts' public server to
+      // be drawn there. A company's figures do not leave for that: the image is made here or not at all.
+      exporting: { fallbackToExportServer: false },
     },
   }),
   // Menus, loading text and the screen-reader description, in the reader's language (QA M-17).

@@ -1,251 +1,83 @@
-@use '../../../assets/styles/variables' as *;
+@use '../../../assets/styles/design-system' as ds;
 
-// The indicators live inside the Home page, which scrolls as a whole. They were styled as the
-// full-height page they used to be — `height: 100%` and their own scroller — and inside a section
-// with no height of its own that resolved to nothing: the widgets were cut to a 25 px strip with a
-// scrollbar. They now take the height their rows need (`setGridSize` in the grid options).
-:host {
-  display: block;
-}
+:host { display: block; min-height: 100%; background-color: var(--surface-canvas); }
 
-// ── Shell ─────────────────────────────────────────────────────────
-.db-shell {
+.db {
   display: flex;
   flex-direction: column;
-  background-color: var(--bg-primary);
-}
-
-// ── Header ────────────────────────────────────────────────────────
-.db-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--space-4);
-  padding: 1.125rem 1.5rem;
-  background-color: var(--bg-card);
-  border-bottom: 1px solid var(--border-color);
-  flex-shrink: 0;
-  flex-wrap: wrap;
+  padding: var(--space-6);
 
-  &__left { min-width: 0; flex: 1; }
-
-  &__title {
-    font-size: var(--text-lg);
-    font-weight: var(--font-bold);
-    color: var(--text-primary);
-    margin-bottom: 0.125rem;
-  }
-
-  &__subtitle {
-    font-size: var(--text-sm);
-    color: var(--text-tertiary);
-  }
-
-  &__actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-  }
+  @include ds.bp-down('md') { padding: var(--space-4); }
 }
 
-// ── Header Buttons ────────────────────────────────────────────────
-.db-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  height: 2.125rem;
-  padding: 0 0.875rem;
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-  cursor: pointer;
-  transition: var(--transition);
-  white-space: nowrap;
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-card);
-  color: var(--text-secondary);
+.page-header { @include ds.page-header; }
 
-  &:hover { background-color: var(--bg-hover); color: var(--text-primary); }
+.db__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
-  &--ghost {
-    background-color: transparent;
-    border-color: transparent;
+.db__saving,
+.db__hint { margin: 0; font-size: var(--text-sm); color: var(--content-secondary); }
 
-    &:hover { background-color: var(--bg-hover); border-color: var(--border-color); }
-  }
+.db__skeleton { height: 25rem; border-radius: var(--radius-lg); background-color: var(--surface-hover); }
 
-  &--editing {
-    background-color: var(--primary);
-    border-color: transparent;
-    color: white;
+// ── La rejilla ────────────────────────────────────────────────────
+// La librería la mide y escribe su ancho en línea, contando márgenes que las opciones quitan: dos
+// márgenes más ancha que su columna.
+.db__grid { max-width: 100%; background: transparent; }
 
-    &:hover { background-color: var(--primary-hover); }
-  }
+.db-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  @include ds.surface-card;
 }
 
-// ── Edit Mode Banner ──────────────────────────────────────────────
-.db-edit-banner {
+.db-card--arranging { border-color: var(--accent-solid); }
+
+.db-card__bar {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0.5rem 1.5rem;
-  background-color: var(--primary-light);
-  border-bottom: 1px solid rgba(var(--primary-rgb), 0.2);
-  font-size: var(--text-sm);
-  color: var(--primary);
-  font-weight: var(--font-medium);
-  flex-shrink: 0;
+  padding: var(--space-1) var(--space-2);
+  background-color: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-// ── Grid Wrapper ──────────────────────────────────────────────────
-.db-grid-wrap {
-  padding: 1rem 1.5rem;
-}
-
-// ── Gridster overrides ─────────────────────────────────────────────
-gridster {
-  background: transparent !important;
-  // `setGridSize` writes an inline width that counts the outer margins the options turn off, two
-  // margins wider than the column it sits in; the items fit, the box overflowed into a scrollbar.
-  max-width: 100%;
-
-  // Drag preview placeholder
-  ::ng-deep .gridster-preview {
-    background: var(--primary-light) !important;
-    border: 2px dashed var(--primary) !important;
-    border-radius: var(--radius-lg) !important;
-    opacity: 0.7;
-  }
-
-  // Grid lines in edit mode
-  &.is-editing {
-    ::ng-deep .gridster-row,
-    ::ng-deep .gridster-column {
-      border-color: var(--border-color) !important;
-      opacity: 0.4;
-    }
-  }
-}
-
-gridster-item {
-  border-radius: var(--radius-lg) !important;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
-
-  &:not(.gridster-item-resizing, .gridster-item-dragging):hover {
-    box-shadow: var(--shadow-lg);
-  }
-}
-
-// ── Widget Shell ──────────────────────────────────────────────────
-.db-widget {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  position: relative;
-  transition: border-color 0.15s;
-
-  &--editing {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px var(--primary-light);
-  }
-}
-
-// ── Widget Drag Handle (edit mode only) ───────────────────────────
-.widget-drag-handle {
-  position: absolute;
-  top: 0.5rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-raised);
-  width: 2rem;
-  height: 1.25rem;
+.db-card__handle {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: var(--space-1);
+  color: var(--content-secondary);
   cursor: grab;
-  color: var(--text-tertiary);
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  opacity: 0;
-  transition: opacity 0.15s;
-
-  .db-widget--editing:hover & { opacity: 1; }
 
   &:active { cursor: grabbing; }
 }
 
-// ── Remove Button (edit mode only) ───────────────────────────────
-.widget-remove-btn {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  z-index: var(--z-raised);
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: var(--radius-full);
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  color: var(--text-tertiary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transform: scale(0.8);
-  transition: opacity 0.15s, transform 0.15s, background-color 0.15s, color 0.15s;
+.db-card__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
 
-  .db-widget--editing:hover & {
-    opacity: 1;
-    transform: scale(1);
-  }
+.db-card__content { flex: 1; min-height: 0; }
 
-  &:hover {
-    background-color: var(--error);
-    border-color: var(--error);
-    color: white;
-  }
-}
+// ── Lo que se puede añadir ────────────────────────────────────────
+.db-list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 
-// ── The widgets that can be added ─────────────────────────────────
-.db-widget-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-
-  &__empty {
-    text-align: center;
-    padding: var(--space-6) var(--space-4);
-    color: var(--content-secondary);
-    font-size: var(--text-md);
-  }
-}
-
-.db-widget-item {
+.db-list__item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   width: 100%;
   padding: var(--space-3);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-primary);
+  background-color: var(--surface-base);
   color: var(--content-primary);
   font: inherit;
   text-align: start;
   cursor: pointer;
-  transition: var(--transition);
 
-  &:hover { background-color: var(--bg-hover); border-color: var(--border-strong); }
-  &:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+  &:hover { background-color: var(--surface-hover); }
+  @include ds.focus-ring(2px);
 }

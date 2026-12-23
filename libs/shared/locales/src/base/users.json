@@ -203,5 +203,10 @@
     "es": "No puedes eliminar tu propia cuenta desde la administración de usuarios.",
     "en": "You cannot delete your own account from user management.",
     "pt": "Você não pode excluir sua própria conta pela gestão de usuários."
+  },
+  "users.preference_too_large": {
+    "es": "Esta disposición es demasiado grande para guardarla.",
+    "en": "This arrangement is too large to be saved.",
+    "pt": "Esta disposição é demasiado grande para ser guardada."
   }
 }

@@ -82,6 +82,17 @@ describeWithDb('data quality', () => {
     expect((await service.list(organizationId, admin, { status: 'STALE' })).total).toBe(1);
   });
 
+  it('says which types the person may decide on, and scans only the ones asked for', async () => {
+    expect((await service.list(organizationId, admin, {})).decidable).toEqual(['CUSTOMER']);
+    expect((await service.list(organizationId, clerk, {})).decidable).toEqual([]);
+    // Editing without reading decides on nothing: the pair could not even be looked at.
+    expect(service.decidableTypes({ id: admin.id, permissions: ['customers:edit'] })).toEqual([]);
+
+    // A supplier's buyer asks for a new look: the customers' pairs are neither counted nor touched.
+    expect(await service.scan(organizationId, ['SUPPLIER'])).toEqual({});
+    expect((await service.list(organizationId, admin, {})).total).toBe(0);
+  });
+
   it('shows a type only to who may read it, and lets only an editor decide', async () => {
     await service.scan(organizationId);
     expect((await service.list(organizationId, buyer, {})).items).toHaveLength(0);

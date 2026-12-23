@@ -43,6 +43,9 @@ export class DataQualityPage implements OnInit {
   /** The types this person may read, as the server counted them. */
   readonly types = computed(() => Object.keys(this.data()?.counts ?? {}) as DuplicateEntityType[]);
 
+  /** Looking for new pairs serves whoever can decide something about them, and nobody else. */
+  readonly canScan = computed(() => (this.data()?.decidable.length ?? 0) > 0);
+
   ngOnInit(): void {
     this.load();
   }
@@ -69,6 +72,10 @@ export class DataQualityPage implements OnInit {
   setStatus(status: DuplicateStatus): void {
     this.status.set(status);
     this.load();
+  }
+
+  canDecide(item: DuplicateSuggestion): boolean {
+    return this.data()?.decidable.includes(item.entityType) ?? false;
   }
 
   scan(): void {

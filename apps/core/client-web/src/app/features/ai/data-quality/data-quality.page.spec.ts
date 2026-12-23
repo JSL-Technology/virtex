@@ -8,6 +8,7 @@ import { NotificationService } from '../../../core/services/notification';
 const list: DuplicateList = {
   total: 1,
   counts: { CUSTOMER: 1 },
+  decidable: ['CUSTOMER'],
   items: [
     {
       id: 'd1', entityType: 'CUSTOMER', recordAId: 'a', recordBId: 'b', labelA: 'Distribuidora Peña, S.R.L.', labelB: 'DISTRIBUIDORA PENA SRL',
@@ -57,5 +58,24 @@ describe('DataQualityPage', () => {
     fixture.componentInstance.setType('CUSTOMER');
     fixture.componentInstance.setStatus('NOT_DUPLICATE');
     expect(api['list']).toHaveBeenLastCalledWith({ type: 'CUSTOMER', status: 'NOT_DUPLICATE', limit: 100 });
+  });
+
+  it('offers searching and deciding only to who may decide (V-11)', () => {
+    const buttons = () => [...fixture.nativeElement.querySelectorAll('button')].map((button: HTMLButtonElement) => button.textContent?.trim());
+    expect(buttons()).toEqual(expect.arrayContaining(['ai.data_quality.scan', 'ai.data_quality.same', 'ai.data_quality.not_duplicate']));
+
+    api['list'].mockReturnValue(of({ ...list, decidable: [] }));
+    fixture.componentInstance.load();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Distribuidora Peña, S.R.L.');
+    for (const offer of ['ai.data_quality.scan', 'ai.data_quality.same', 'ai.data_quality.not_duplicate']) expect(buttons()).not.toContain(offer);
+  });
+
+  it('decides on one type and only reads another', () => {
+    api['list'].mockReturnValue(of({ ...list, decidable: ['PRODUCT'] }));
+    fixture.componentInstance.load();
+    expect(fixture.componentInstance.canScan()).toBe(true);
+    expect(fixture.componentInstance.canDecide(list.items[0])).toBe(false);
   });
 });

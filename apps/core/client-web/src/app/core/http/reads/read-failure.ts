@@ -27,7 +27,8 @@ const AMBIENT = [
   // draws, and «no hay proveedores configurados» was read from here after a failure.
   /^\/auth\/session$/,
   /^\/auth\/webauthn\/register\/options$/,
-  /^\/me\//,
+  // Not how the person arranged a screen: that screen shows the usual arrangement, and says why.
+  /^\/me\/(?!preferences\/)/,
   /^\/notifications\b/,
   /^\/push\b/,
   /^\/geo\b/,
@@ -106,6 +107,7 @@ const NAMES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/hcm\/employees\b/, 'page_titles.employees'],
   [/^\/hcm\/departments\b/, 'page_titles.departments'],
   [/^\/payroll\b/, 'page_titles.payroll_runs'],
+  [/^\/me\/preferences\b/, 'window_reads.own_arrangement'],
 ];
 
 export function resourceNameKey(resource: string): string | null {

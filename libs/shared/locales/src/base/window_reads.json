@@ -29,6 +29,11 @@
     "en": "Missing: {{list}}.",
     "pt": "Falta: {{list}}."
   },
+  "window_reads.own_arrangement": {
+    "es": "cómo tenías organizada esta pantalla",
+    "en": "how you had arranged this screen",
+    "pt": "como tinhas organizado este ecrã"
+  },
   "window_reads.reload": {
     "es": "Volver a cargar",
     "en": "Load again",

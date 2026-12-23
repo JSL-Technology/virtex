@@ -19,15 +19,25 @@
     "en": "Invoice {{number}} overdue",
     "pt": "Fatura {{number}} vencida"
   },
+  "inbox.sales.collect": {
+    "es": "Cobrar",
+    "en": "Collect",
+    "pt": "Receber"
+  },
   "inbox.payables.draft_bill": {
     "es": "Factura de proveedor {{number}} en borrador",
     "en": "Supplier bill {{number}} is a draft",
     "pt": "Fatura de fornecedor {{number}} em rascunho"
   },
-  "inbox.payables.awaiting_approval": {
-    "es": "Factura de proveedor {{number}} esperando aprobación",
-    "en": "Supplier bill {{number}} awaiting approval",
-    "pt": "Fatura de fornecedor {{number}} aguardando aprovação"
+  "inbox.payables.overdue_bill": {
+    "es": "Factura de proveedor {{number}} vencida sin pagar",
+    "en": "Supplier bill {{number}} overdue",
+    "pt": "Fatura de fornecedor {{number}} vencida sem pagar"
+  },
+  "inbox.payables.pay": {
+    "es": "Pagar",
+    "en": "Pay",
+    "pt": "Pagar"
   },
   "inbox.blocked_since": {
     "es": "Esperando desde {{date}}",

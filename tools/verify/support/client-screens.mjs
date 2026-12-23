@@ -94,6 +94,7 @@ export function readClientScreens(root) {
               kind: text(route, 'kind'),
               permission: permission === 'AUTHENTICATED_ONLY' ? AUTHENTICATED : permission,
               alsoNeeds: strings(route, 'alsoNeeds'),
+              anyOf: strings(route, 'anyOf'),
               editPermission: text(route, 'editPermission'),
               feature: text(route, 'feature'),
               platformModule: text(route, 'platformModule'),

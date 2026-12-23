@@ -68,8 +68,10 @@ export class DataQualityController {
   @Throttle({ default: { limit: 2, ttl: 60_000 } })
   @ApiOperation({ summary: 'Look for duplicates again now (also done every week).' })
   async scan(@CurrentUser() user: AuthenticatedUser) {
-    if (!this.quality.visibleTypes(user).length) throw new ForbiddenError('ai.data_quality.cannot_view');
-    return this.quality.scan(user.organizationId);
+    // Looking again proposes pairs and retires others: it is for who decides on them, type by type.
+    const types = this.quality.decidableTypes(user);
+    if (!types.length) throw new ForbiddenError('ai.data_quality.cannot_decide');
+    return this.quality.scan(user.organizationId, types);
   }
 
   @Post('duplicates/:id/decision')

@@ -46,56 +46,24 @@
             <h2 class="ib__section-title">
               {{ section.labelKey | translate }}
               @if (section.items.length) {
-                <span class="ib__section-count">{{ section.items.length }}</span>
+                <span class="ib__section-count">{{ countOf(section) }}</span>
               }
             </h2>
 
-            @if (section.items.length === 0) {
+            @if (section.items.length) {
+              <vx-inbox-list class="ib__list" [items]="section.items" [itemActions]="itemActions()" />
+              @if (countOf(section) > section.items.length) {
+                <p class="ib__section-clear">{{ 'shell.inbox_section_first' | translate: { shown: section.items.length, total: countOf(section) } }}</p>
+              }
+            } @else if (!section.incomplete) {
               <!--
                 Un tramo vacío se encoge a una línea en vez de desaparecer: «no hay nada» también
                 es una respuesta, y esconderla obliga a comprobarlo por otro camino.
               -->
               <p class="ib__section-clear">{{ 'shell.inbox_section_clear' | translate }}</p>
-            } @else {
-              <ul class="ib__list">
-                @for (item of section.items; track item.id) {
-                  <!-- data-context-item: its right-click menu offers its link and its own actions (QA R3-B08). -->
-                  <li class="ib__item" data-context-item [class.ib__item--overdue]="item.overdue">
-                    <div class="ib__item-main">
-                      @if (item.link) {
-                        <a [routerLink]="item.link" class="ib__item-title">{{ item.title }}</a>
-                      } @else {
-                        <span class="ib__item-title">{{ item.title }}</span>
-                      }
-                      @if (item.detail) {
-                        <p class="ib__item-detail">{{ item.detail }}</p>
-                      }
-                    </div>
-
-                    <div class="ib__item-meta">
-                      @if (item.amount) {
-                        <span class="ib__item-amount">{{ item.amount }}</span>
-                      }
-                      @if (item.when) {
-                        <span class="ib__item-when">
-                          @if (item.overdue) {
-                            <lucide-icon [img]="OverdueIcon" size="14" aria-hidden="true"></lucide-icon>
-                            <span class="sr-only">{{ 'shell.inbox_overdue' | translate }}</span>
-                          }
-                          {{ item.when }}
-                        </span>
-                      }
-                      @if (itemActions(); as actions) {
-                        <div class="ib__item-actions">
-                          <ng-container
-                            *ngTemplateOutlet="actions; context: { $implicit: item }"
-                          ></ng-container>
-                        </div>
-                      }
-                    </div>
-                  </li>
-                }
-              </ul>
+            }
+            @if (section.incomplete) {
+              <p class="ib__section-incomplete" role="status">{{ 'shell.inbox_section_incomplete' | translate }}</p>
             }
           </section>
         }

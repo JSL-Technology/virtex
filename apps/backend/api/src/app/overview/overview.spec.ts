@@ -1,297 +1,286 @@
-import { DataSource, Repository } from 'typeorm';
-import { Organization } from '../organizations/entities/organization.entity';
-import { AuditLog, ActionType } from '../audit/entities/audit-log.entity';
-import { User } from '../users/entities/user.entity/user.entity';
-import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
-import { VendorBill, VendorBillStatus } from '../accounts-payable/entities/vendor-bill.entity';
+import { DataSource } from 'typeorm';
+
 import {
-  AccountingPeriod,
-  PeriodStatus,
-} from '../accounting/entities/accounting-period.entity';
-import { Customer } from '../customers/entities/customer.entity';
-import { Supplier } from '../suppliers/entities/supplier.entity';
+  createTestOrganization,
+  describeWithDb,
+  openTestDataSource,
+  purgeFiscalRecords,
+  stateTestBooksCurrency,
+} from '../common/database/testing/integration-db';
+import { HeadlineFiguresService } from '../dashboard/headline-figures.service';
 import { PERMISSIONS } from '../shared/permissions';
-import { OverviewService } from './overview.service';
+import type { Viewer } from '../shared/viewer';
+import { OverviewFiguresService } from './overview-figures.service';
+import { RecentActivityService } from './recent-activity.service';
+import { UpcomingEventsService } from './upcoming-events.service';
 
 /**
- * The workspace home page.
+ * The home page.
  *
- * What it showed before was invented in the browser: six invoices and payments that did not exist,
- * three product announcements nobody published and three calendar entries nobody scheduled, served
- * through a simulated delay so the loading states looked convincing. These tests are mostly about
- * the opposite property — that nothing appears here that is not in a table.
+ * What it showed first was invented in the browser: six invoices and payments that did not exist.
+ * What it showed next was right and was for the administrator: a dozen of its calls were refused to
+ * everybody else. These tests are about both properties: nothing appears here that is not in a
+ * table, and each person gets what they may read, within their branches, without a refusal.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
-
-describeWithDb('overview', () => {
+describeWithDb('the home page', () => {
   jest.setTimeout(120_000);
 
   let dataSource: DataSource;
-  let overview: OverviewService;
-  let auditLogs: Repository<AuditLog>;
+  let activity: RecentActivityService;
+  let events: UpcomingEventsService;
+  let figures: OverviewFiguresService;
 
   let organizationId: string;
   let customerId: string;
+  let supplierId: string;
   let actorId: string;
+  let north: string;
+  let south: string;
+  const companies: string[] = [];
 
-  const ALL = ['*'];
-  const SALES_ONLY = [PERMISSIONS.INVOICES_VIEW];
+  /** Whoever holds these permissions, everywhere or only in these branches. */
+  const who = (permissions: string[], branches: string[] | null = null): Viewer => ({ organizationId, userId: actorId, permissions, branches });
+  const admin = () => who(['*']);
+  const seller = (branches: string[] | null = null) => who([PERMISSIONS.INVOICES_VIEW], branches);
+
+  const one = async (sql: string, params: unknown[]): Promise<string> => (await dataSource.query<{ id: string }[]>(`${sql} RETURNING id`, params))[0].id;
+  /** `days` from the company's today, which is not the server's for four hours every evening. */
+  const inDays = async (days: number): Promise<string> =>
+    (await dataSource.query<{ day: string }[]>(`SELECT to_char((now() AT TIME ZONE 'America/Santo_Domingo')::date + $1::int, 'YYYY-MM-DD') AS day`, [days]))[0].day;
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
-    auditLogs = dataSource.getRepository(AuditLog);
-
-    overview = new OverviewService(
-      auditLogs,
-      dataSource.getRepository(User),
-      dataSource.getRepository(Invoice),
-      dataSource.getRepository(VendorBill),
-      dataSource.getRepository(AccountingPeriod),
-    );
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    dataSource = await openTestDataSource();
+    activity = new RecentActivityService(dataSource);
+    events = new UpcomingEventsService(dataSource);
+    figures = new OverviewFiguresService(new HeadlineFiguresService(dataSource), dataSource);
   });
 
   beforeEach(async () => {
-    const org = await dataSource.getRepository(Organization).save(
-      dataSource.getRepository(Organization).create({
-        legalName: `OV ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: 'America/Santo_Domingo',
-      }),
-    );
-    organizationId = org.id;
-
-    const actor = await dataSource.getRepository(User).save(
-      dataSource.getRepository(User).create({
-        email: `ov-${Math.random().toString(36).slice(2, 8)}@ejemplo.do`,
-        firstName: 'Ada',
-        lastName: 'Lovelace',
-        organizationId,
-      }),
-    );
-    actorId = actor.id;
-
-    const customer = await dataSource.getRepository(Customer).save(
-      dataSource.getRepository(Customer).create({
-        organizationId,
-        companyName: 'Distribuidora Nacional',
-        email: `cliente-${Math.random().toString(36).slice(2, 8)}@ejemplo.do`,
-      }),
-    );
-    customerId = customer.id;
+    organizationId = await createTestOrganization(dataSource, 'QA-HOME');
+    companies.push(organizationId);
+    await stateTestBooksCurrency(dataSource, organizationId, 'DOP');
+    actorId = await one(`INSERT INTO users (email, "firstName", "lastName") VALUES ($1, 'Ada', 'Lovelace')`, [
+      `qa-home-${Math.random().toString(36).slice(2, 10)}@example.test`,
+    ]);
+    customerId = await one(`INSERT INTO customers (organization_id, "companyName") VALUES ($1, 'QA-Distribuidora Nacional')`, [organizationId]);
+    supplierId = await one(`INSERT INTO suppliers (organization_id, name) VALUES ($1, 'QA-Suplidora del Este')`, [organizationId]);
+    north = await one(`INSERT INTO branches (organization_id, code, name) VALUES ($1, 'QA-N', 'QA-Norte')`, [organizationId]);
+    south = await one(`INSERT INTO branches (organization_id, code, name) VALUES ($1, 'QA-S', 'QA-Sur')`, [organizationId]);
   });
 
-  const audit = (entity: string, actionType: ActionType, newValue: object) =>
-    auditLogs.save(
-      auditLogs.create({
-        organizationId,
-        userId: actorId,
-        entity,
-        entityId: '00000000-0000-4000-8000-000000000001',
-        actionType,
-        newValue,
-      }),
-    );
+  afterAll(async () => {
+    if (!dataSource?.isInitialized) return;
+    await purgeFiscalRecords(dataSource, [
+      ['DELETE FROM invoices WHERE organization_id = ANY($1::uuid[])', [companies]],
+      ['DELETE FROM vendor_bills WHERE organization_id = ANY($1::uuid[])', [companies]],
+      ['DELETE FROM organizations WHERE id = ANY($1::uuid[])', [companies]],
+    ]);
+    await dataSource.destroy();
+  });
 
-  const openInvoice = (balance: number, dueDate: string, number = 'FAC-0001') =>
-    dataSource.getRepository(Invoice).save(
-      dataSource.getRepository(Invoice).create({
-        organizationId,
-        customerId,
-        customerName: 'Distribuidora Nacional',
-        invoiceNumber: number,
-        issueDate: '2026-05-01',
-        dueDate,
-        status: InvoiceStatus.PENDING,
-        currencyCode: 'DOP',
-        exchangeRate: 1,
-        subtotal: balance,
-        tax: 0,
-        total: balance,
-        netReceivable: balance,
-        balance,
-        totalInBaseCurrency: balance,
-      } as never) as unknown as Invoice,
+  interface InvoiceFixture {
+    balance?: number;
+    issue?: string;
+    due?: string;
+    branch?: string;
+    status?: string;
+    type?: string;
+    cancellation?: string;
+  }
+  const invoice = async (number: string, total: number, options: InvoiceFixture = {}): Promise<string> =>
+    one(
+      `INSERT INTO invoices (organization_id, customer_id, "customerName", "invoiceNumber", "issueDate", "dueDate", status, type,
+                             currency_code, exchange_rate, subtotal, tax, total, net_receivable, balance, total_in_base_currency, version, branch_id, cancellation_mode)
+       VALUES ($1, $2, 'QA-Distribuidora Nacional', $3, $4, $5, $6, $7, 'DOP', 1, $8, 0, $8, $8, $9, $8, 1, $10, $11)`,
+      [
+        organizationId, customerId, number, options.issue ?? (await inDays(0)), options.due ?? (await inDays(5)), options.status ?? 'Pending',
+        options.type ?? 'INVOICE', total, options.balance ?? total, options.branch ?? null, options.cancellation ?? null,
+      ],
     );
+  const bill = async (number: string, total: number, due: string, branch: string | null = null): Promise<string> =>
+    one(
+      `INSERT INTO vendor_bills (organization_id, vendor_id, supplier_fiscal_number, date, "dueDate", total, balance, total_in_base_currency, currency_code, version, status, branch_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $6, $6, 'USD', 1, 'OPEN', $7)`,
+      [organizationId, supplierId, number, await inDays(-10), due, total, branch],
+    );
+  const audited = async (entity: string, action: string, payload: object, entityId = '00000000-0000-4000-8000-000000000001'): Promise<void> => {
+    await dataSource.query(
+      `INSERT INTO audit_logs (organization_id, user_id, entity, entity_id, "actionType", new_value, created_at) VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())`,
+      [organizationId, actorId, entity, entityId, action, JSON.stringify(payload)],
+    );
+  };
+  const period = async (name: string, start: string, end: string): Promise<string> =>
+    one(`INSERT INTO accounting_periods (organization_id, name, start_date, end_date, status) VALUES ($1, $2, $3, $4, 'OPEN')`, [organizationId, name, start, end]);
+
+  it('answers somebody with no permission at all with nothing, never with a refusal', async () => {
+    const id = await invoice('QA-FAC-1', 1_000);
+    await audited('invoices', 'CREATE', { invoiceNumber: 'QA-FAC-1' }, id);
+
+    const nobody = who([]);
+    expect(await activity.list(nobody)).toEqual([]);
+    expect(await events.list(nobody)).toEqual([]);
+    expect(await figures.list(nobody)).toEqual([]);
+  });
 
   describe('activity', () => {
     it('reports what actually happened, with the document’s own number and amount', async () => {
-      await audit('invoices', ActionType.CREATE, {
-        invoiceNumber: 'FAC-00000042',
-        customerName: 'Distribuidora Nacional',
-        total: 45_800,
-        currencyCode: 'DOP',
-      });
+      await audited('invoices', 'CREATE', { invoiceNumber: 'FAC-00000042', customerName: 'QA-Distribuidora Nacional', total: 45_800, currencyCode: 'DOP' });
 
-      const [item] = await overview.activity(organizationId, ALL);
+      const [item] = await activity.list(admin());
       expect(item).toMatchObject({
         entity: 'invoices',
         action: 'CREATE',
         reference: 'FAC-00000042',
-        counterparty: 'Distribuidora Nacional',
+        counterparty: 'QA-Distribuidora Nacional',
         amount: 45_800,
         currencyCode: 'DOP',
         actorName: 'Ada Lovelace',
       });
     });
 
-    it('leaves out the provisioning noise that would otherwise be the whole feed', async () => {
-      // A new tenant writes a hundred of these before anybody does any business.
-      await audit('accounting_periods', ActionType.CREATE, { name: 'Enero 2026' });
-      await audit('document_sequences', ActionType.CREATE, { prefix: 'FAC' });
-      await audit('ledgers', ActionType.CREATE, { name: 'Principal' });
+    it('names the customer or the supplier when the trail holds only their id', async () => {
+      await audited('customer_payments', 'CREATE', { receiptNumber: 'REC-1', totalAmount: 10, customerId }, customerId);
+      await audited('vendor_bills', 'CREATE', { supplierFiscalNumber: 'B01', total: 20, vendorId: supplierId }, supplierId);
 
-      expect(await overview.activity(organizationId, ALL)).toEqual([]);
+      const lines = await activity.list(admin());
+      expect(lines.map((line) => [line.reference, line.counterparty])).toEqual([
+        ['B01', 'QA-Suplidora del Este'],
+        ['REC-1', 'QA-Distribuidora Nacional'],
+      ]);
     });
 
-    it('is not activity when somebody merely looked at something', async () => {
-      await audit('invoices', ActionType.READ, { invoiceNumber: 'FAC-00000042' });
+    it('tells a payment to a supplier once, as the payment and not as each bill it settled', async () => {
+      await audited('payment_batches', 'CREATE', { number: 'PAY-2026-000001' });
+      await audited('vendor_payment', 'CREATE', { amount: 5 }, '00000000-0000-4000-8000-000000000002');
+      await audited('vendor_payment', 'CREATE', { amount: 6 }, '00000000-0000-4000-8000-000000000003');
 
-      expect(await overview.activity(organizationId, ALL)).toEqual([]);
+      expect((await activity.list(admin())).map((line) => [line.entity, line.reference])).toEqual([['payment_batches', 'PAY-2026-000001']]);
     });
 
-    it('shows each seat only the documents it may read', async () => {
-      await audit('invoices', ActionType.CREATE, { invoiceNumber: 'FAC-00000042' });
-      await audit('journal_entries', ActionType.CREATE, { entryNumber: 'NOMINA-2026-000001' });
+    it('gives a document one line, however many times issuing it saved it', async () => {
+      await audited('invoices', 'CREATE', { invoiceNumber: null, total: 5 }, customerId);
+      await audited('invoices', 'UPDATE', { invoiceNumber: 'FAC-7', total: 5 }, customerId);
+      await audited('invoices', 'UPDATE', { invoiceNumber: 'FAC-7', total: 7 }, customerId);
 
-      const seller = await overview.activity(organizationId, SALES_ONLY);
-      expect(seller.map((item) => item.entity)).toEqual(['invoices']);
+      // The latest state, told as the creation it was.
+      expect(await activity.list(admin())).toEqual([expect.objectContaining({ action: 'CREATE', reference: 'FAC-7', amount: 7 })]);
+    });
 
-      // Not "shown but redacted": that the payroll entry exists is most of the secret.
-      expect(seller.some((item) => item.reference === 'NOMINA-2026-000001')).toBe(false);
+    it('leaves out the provisioning noise and whoever merely looked', async () => {
+      await audited('accounting_periods', 'CREATE', { name: 'Enero 2026' });
+      await audited('document_sequences', 'CREATE', { prefix: 'FAC' });
+      await audited('invoices', 'READ', { invoiceNumber: 'FAC-00000042' });
+
+      expect(await activity.list(admin())).toEqual([]);
+    });
+
+    it('shows each person only the documents they may read', async () => {
+      await audited('invoices', 'CREATE', { invoiceNumber: 'FAC-1' });
+      await audited('quotes', 'CREATE', { quoteNumber: 'COT-1' }, customerId);
+      await audited('journal_entries', 'CREATE', { entryNumber: 'NOMINA-2026-000001' });
+
+      // Not "shown but redacted": that the payroll entry exists is most of the secret. And a quote
+      // is read with the permission of its own list.
+      expect((await activity.list(seller())).map((line) => line.reference)).toEqual(['COT-1', 'FAC-1']);
     });
 
     it('understands a wildcard grant the way the permission guard does', async () => {
-      await audit('invoices', ActionType.CREATE, { invoiceNumber: 'FAC-00000042' });
-
-      // An administrator carries `*`, not the literal `invoices:view`. A membership test showed
-      // them an empty page.
-      expect(await overview.activity(organizationId, ['*'])).toHaveLength(1);
-      expect(await overview.activity(organizationId, ['invoices:*'])).toHaveLength(1);
+      await audited('invoices', 'CREATE', { invoiceNumber: 'FAC-00000042' });
+      expect(await activity.list(who(['*']))).toHaveLength(1);
+      expect(await activity.list(who(['invoices:*']))).toHaveLength(1);
     });
 
-    it('says nothing rather than something invented when the tenant is new', async () => {
-      expect(await overview.activity(organizationId, ALL)).toEqual([]);
+    it('shows somebody limited to a branch only their branch’s documents', async () => {
+      const mine = await invoice('FAC-N', 10, { branch: north });
+      const theirs = await invoice('FAC-S', 10, { branch: south });
+      const nobodys = await invoice('FAC-0', 10);
+      for (const [id, number] of [[mine, 'FAC-N'], [theirs, 'FAC-S'], [nobodys, 'FAC-0']]) await audited('invoices', 'CREATE', { invoiceNumber: number }, id);
+      await audited('products', 'CREATE', { name: 'QA-Martillo' });
+
+      const lines = await activity.list(who([PERMISSIONS.INVOICES_VIEW, PERMISSIONS.PRODUCTS_VIEW], [north]));
+      expect(lines.map((line) => line.reference)).toEqual(['QA-Martillo', 'FAC-N']);
+      expect(await activity.list(admin())).toHaveLength(4);
     });
   });
 
-  describe('events', () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const inDays = (days: number) => {
-      const date = new Date();
-      date.setDate(date.getDate() + days);
-      return date.toISOString().slice(0, 10);
-    };
+  describe('what falls due next', () => {
+    it('lists what is to come, and leaves what is late to the inbox', async () => {
+      const today = await invoice('FAC-HOY', 1_000, { due: await inDays(0) });
+      await invoice('FAC-PROXIMA', 1_000, { due: await inDays(5) });
+      await invoice('FAC-VENCIDA', 2_000, { due: await inDays(-5) });
 
-    it('lists what falls due, and marks what already has', async () => {
-      await openInvoice(1_000, inDays(5), 'FAC-0002');
-      await openInvoice(2_000, inDays(-5), 'FAC-0003');
-
-      const events = await overview.events(organizationId, ALL);
-      expect(events.find((e) => e.reference === 'FAC-0002')?.kind).toBe('RECEIVABLE_DUE');
-      expect(events.find((e) => e.reference === 'FAC-0003')?.kind).toBe('RECEIVABLE_OVERDUE');
+      const found = await events.list(admin());
+      expect(found.map((event) => [event.kind, event.reference])).toEqual([
+        ['RECEIVABLE_DUE', 'FAC-HOY'],
+        ['RECEIVABLE_DUE', 'FAC-PROXIMA'],
+      ]);
+      // The document itself, so the line opens it and can be collected. It carried only the list.
+      expect(found[0].documentId).toBe(today);
     });
 
     it('carries the balance outstanding, not the invoice total', async () => {
-      const invoice = await openInvoice(5_000, inDays(3), 'FAC-0004');
-      await dataSource.getRepository(Invoice).update(invoice.id, {
-        balance: 1_250,
-        status: InvoiceStatus.PARTIALLY_PAID,
-      });
-
-      const [event] = await overview.events(organizationId, ALL);
-      expect(event.amount).toBe(1_250);
+      await invoice('FAC-4', 5_000, { balance: 1_250, status: 'Partially Paid' });
+      expect((await events.list(admin()))[0].amount).toBe(1_250);
     });
 
-    it('includes a period that is still open and about to end', async () => {
-      await dataSource.getRepository(AccountingPeriod).save({
-        organizationId,
-        name: 'Mes en curso',
-        startDate: today as unknown as Date,
-        endDate: inDays(10) as unknown as Date,
-        status: PeriodStatus.OPEN,
-      });
-
-      const events = await overview.events(organizationId, ALL);
-      expect(events.some((e) => e.kind === 'PERIOD_CLOSE' && e.reference === 'Mes en curso')).toBe(
-        true,
-      );
+    it('says who a supplier’s bill is from and in what currency', async () => {
+      await bill('B0100000001', 500, await inDays(4));
+      expect((await events.list(admin()))[0]).toMatchObject({ kind: 'PAYABLE_DUE', counterparty: 'QA-Suplidora del Este', amount: 500, currencyCode: 'USD' });
     });
 
-    it('marks a period still open after its last day as an overdue close', async () => {
-      // A period the company owes: it was keeping its books here before the period began.
+    it('includes a period that is still open and about to end, and not one that ended', async () => {
       await dataSource.query(`UPDATE organizations SET created_at = now() - interval '1 year' WHERE id = $1`, [organizationId]);
-      await dataSource.getRepository(AccountingPeriod).save({
-        organizationId,
-        name: 'Mes vencido',
-        startDate: inDays(-40) as unknown as Date,
-        endDate: inDays(-10) as unknown as Date,
-        status: PeriodStatus.OPEN,
-      });
-
-      const events = await overview.events(organizationId, ALL);
-      expect(events.find((e) => e.reference === 'Mes vencido')?.kind).toBe('PERIOD_CLOSE_OVERDUE');
+      await period('Mes en curso', await inDays(-20), await inDays(10));
+      await period('Mes vencido', await inDays(-60), await inDays(-21));
+      expect((await events.list(admin())).map((event) => event.reference)).toEqual(['Mes en curso']);
     });
 
-    // QA U24: the months before signup are not closes the company owes.
-    it('leaves out a period that ended before the company started, with nothing posted in it', async () => {
-      await dataSource.query(`UPDATE organizations SET created_at = now() WHERE id = $1`, [organizationId]);
-      await dataSource.getRepository(AccountingPeriod).save({
-        organizationId,
-        name: 'Antes del alta',
-        startDate: inDays(-40) as unknown as Date,
-        endDate: inDays(-10) as unknown as Date,
-        status: PeriodStatus.OPEN,
-      });
+    it('shows each person the obligations of what they may read, within their branches', async () => {
+      await invoice('FAC-N', 10, { branch: north });
+      await invoice('FAC-S', 10, { branch: south });
+      await bill('B0100000002', 500, await inDays(4), north);
 
-      const events = await overview.events(organizationId, ALL);
-      expect(events.some((e) => e.reference === 'Antes del alta')).toBe(false);
-    });
-
-    it('shows a seat only the obligations of the modules it may read', async () => {
-      await openInvoice(1_000, inDays(5), 'FAC-0005');
-      const supplier = await dataSource.getRepository(Supplier).save(
-        dataSource.getRepository(Supplier).create({ organizationId, name: 'Suplidora del Este' }),
-      );
-      await dataSource.getRepository(VendorBill).save(
-        dataSource.getRepository(VendorBill).create({
-          organizationId,
-          vendorId: supplier.id,
-          ncf: 'B0100000001',
-          date: new Date() as never,
-          dueDate: inDays(4) as never,
-          currencyCode: 'DOP',
-          subtotal: 500,
-          total: 500,
-          balance: 500,
-          status: VendorBillStatus.OPEN,
-        } as never),
-      );
-
-      const seller = await overview.events(organizationId, SALES_ONLY);
-      expect(seller.map((e) => e.kind)).toEqual(['RECEIVABLE_DUE']);
+      expect((await events.list(seller())).map((event) => event.reference).sort()).toEqual(['FAC-N', 'FAC-S']);
+      expect((await events.list(seller([north]))).map((event) => event.reference)).toEqual(['FAC-N']);
+      expect((await events.list(who([PERMISSIONS.ACCOUNTS_PAYABLE_VIEW], [south])))).toEqual([]);
     });
 
     it('does not invent a fiscal calendar', async () => {
-      // Filing dates are law and differ per market and per taxpayer regime. A tenant who files
-      // late because a screen showed the wrong day has been harmed by the software.
-      const events = await overview.events(organizationId, ALL);
-      expect(events).toEqual([]);
+      expect(await events.list(admin())).toEqual([]);
     });
   });
 
+  describe('figures', () => {
+    const valueOf = async (id: string, viewer: Viewer) => (await figures.list(viewer)).find((figure) => figure.id === id);
+
+    it('sends each figure to who may read the documents behind it', async () => {
+      expect((await figures.list(admin())).map((figure) => figure.id)).toEqual(['SALES_TODAY', 'RECEIVABLES', 'LOW_STOCK', 'CUSTOMERS']);
+      expect((await figures.list(seller())).map((figure) => figure.id)).toEqual(['SALES_TODAY', 'RECEIVABLES']);
+      expect((await figures.list(who([PERMISSIONS.PRODUCTS_VIEW]))).map((figure) => figure.id)).toEqual(['LOW_STOCK']);
+      // The company's indicators are not a way in to the documents: this opens another screen.
+      expect(await figures.list(who([PERMISSIONS.DASHBOARD_VIEW]))).toEqual([]);
+    });
+
+    it('adds up the sales of the person’s branches, and of nobody else’s', async () => {
+      await invoice('FAC-N', 100, { branch: north });
+      await invoice('FAC-S', 30, { branch: south });
+      expect((await valueOf('SALES_TODAY', admin()))?.value).toBe(130);
+      expect((await valueOf('SALES_TODAY', seller([north])))?.value).toBe(100);
+      expect(await valueOf('RECEIVABLES', seller([south]))).toMatchObject({ value: 30, detail: 1, currencyCode: 'DOP' });
+    });
+
+    it('leaves a sale credited in full the same day at zero, not at minus the sale', async () => {
+      // The credited invoice is void, and still the sale its note corrects. Leaving it out while the
+      // note subtracted took the sale away twice.
+      await invoice('FAC-1', 1_000, { status: 'Void', cancellation: 'CREDIT_NOTE', balance: 0 });
+      await invoice('NC-1', 1_000, { status: 'Credit Note', type: 'CREDIT_NOTE', balance: 0 });
+      expect((await valueOf('SALES_TODAY', admin()))?.value).toBe(0);
+    });
+
+    it('leaves out an invoice that was annulled', async () => {
+      await invoice('FAC-1', 1_000);
+      await invoice('FAC-2', 400, { status: 'Void', cancellation: 'REPORTED', balance: 0 });
+      expect((await valueOf('SALES_TODAY', admin()))?.value).toBe(1_000);
+    });
+  });
 });

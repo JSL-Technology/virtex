@@ -571,8 +571,6 @@
       "POSTED",
       "VOID"
     ],
-    "dashboard.financial_ratios": [],
-    "dashboard.summary": [],
     "data_transfer.datasets": [
       "customers",
       "suppliers",

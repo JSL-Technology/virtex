@@ -1,3 +1,10 @@
+import type { InboxItem, ModuleInbox } from '@virtex/shared/types';
+
+import type { Permission } from '../permissions';
+import type { Viewer } from '../viewer';
+
+export type { InboxItem, ModuleInbox };
+
 /**
  * Lo que un módulo tiene BLOQUEADO, contado por él mismo.
  *
@@ -19,51 +26,46 @@
  * que importar Reportes para implementarlo y la flecha apuntaría al revés de como se extrae un
  * módulo. Con el puerto aquí, cada módulo se registra solo y la bandeja no conoce a ninguno.
  *
- * ## Por qué cuenta y además enumera
+ * ## Por qué una cola declara su permiso y no lo comprueba
  *
- * El contador va al riel —el número que dice dónde hay trabajo sin entrar a mirar— y las primeras
- * entradas van a la bandeja. Dos consultas distintas darían dos respuestas distintas en el momento
- * en que una se cacheara y la otra no; una sola no puede desmentirse a sí misma.
+ * La bandeja la pide cualquiera que haya entrado, y contestaba lo mismo a todos: quien solo podía
+ * ver productos leía los números de las facturas vencidas y de los asientos en borrador. El permiso
+ * es ahora parte del tipo, así que una cola sin él no compila, y lo aplica un solo sitio
+ * (`ModuleInboxService`). La sucursal llega en `viewer`, por la misma razón que en las listas.
  */
 
-/** Una cosa concreta que espera a alguien. */
-export interface InboxItem {
-  /** El documento, no la fila de la bandeja: es lo que se abre al pulsar. */
-  id: string;
-  /** Clave de traducción con sus parámetros. La bandeja no decide en qué idioma se lee. */
-  titleKey: string;
-  titleParams?: Record<string, string | number>;
-  /** Ruta del manifiesto, sin la empresa: el cliente le pone su prefijo. */
-  route: string;
-  /**
-   * Desde cuándo espera. Es el orden de la bandeja: lo que lleva más tiempo bloqueado primero,
-   * porque el coste de una cosa parada crece con lo que lleva parada.
-   */
-  blockedSince: string;
-}
-
-/** Lo que un módulo responde sobre su propio trabajo pendiente. */
-export interface ModuleInbox {
-  /** El mismo id que usa el manifiesto del cliente, para que el riel sepa a quién es el número. */
-  moduleId: string;
+/** Lo que una cola contesta: cuántas cosas esperan y las primeras, en orden. */
+export interface InboxAnswer {
   count: number;
-  /** Las primeras entradas, ya ordenadas. La bandeja no paginará más allá de esto. */
   items: InboxItem[];
 }
 
-export abstract class ModuleInboxPort {
-  /** El módulo del que habla este proveedor. */
-  abstract readonly moduleId: string;
-
+/**
+ * Una cola de trabajo: una sola clase de cosa que espera, y quién puede resolverla.
+ *
+ * Cuenta y además enumera porque el contador va al riel y las entradas a la bandeja. Dos consultas
+ * distintas darían dos respuestas distintas en el momento en que una se cacheara y la otra no.
+ */
+export interface InboxQueue {
+  /** Para el registro de errores: `ventas.overdue`. */
+  readonly id: string;
   /**
-   * Qué está bloqueado en este módulo para esta empresa.
-   *
-   * `userId` llega porque algunas colas son personales —lo que espera MI aprobación— y otras son
-   * de la empresa entera. Quien implementa decide cuál de las dos es la suya y lo dice en su
-   * comentario, en vez de dejar al que lee la bandeja adivinando si el número es suyo.
+   * TODOS los que hacen falta para resolver esta cola, no solo para verla. Un borrador que no puedes
+   * terminar no es trabajo tuyo, y su enlace acabaría en un rechazo.
    */
-  abstract pending(organizationId: string, userId: string): Promise<ModuleInbox>;
+  readonly permissions: readonly [Permission, ...Permission[]];
+  pending(viewer: Viewer): Promise<InboxAnswer>;
 }
 
-/** Cuántas entradas trae cada módulo como mucho. Más que esto se ve en la lista del módulo. */
-export const INBOX_ITEM_LIMIT = 5;
+export abstract class ModuleInboxPort {
+  /** El módulo del que habla este proveedor: el mismo id que su manifiesto en el cliente. */
+  abstract readonly moduleId: string;
+  abstract readonly queues: readonly InboxQueue[];
+}
+
+/**
+ * Cuántas entradas trae cada módulo como mucho: las que más llevan esperando. `count` dice cuántas
+ * hay en total, y la bandeja lo dice cuando no caben. Eran cinco, y con treinta y siete pendientes la
+ * insignia del riel decía 37 y la bandeja titulaba «5».
+ */
+export const INBOX_ITEM_LIMIT = 25;

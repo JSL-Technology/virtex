@@ -2194,11 +2194,6 @@
     "en": "You need permission to edit this kind of record.",
     "pt": "Você precisa de permissão para editar este tipo de registro."
   },
-  "ai.data_quality.cannot_view": {
-    "es": "No tienes acceso a ningún tipo de registro que revisar.",
-    "en": "You have access to no kind of record to check.",
-    "pt": "Você não tem acesso a nenhum tipo de registro para revisar."
-  },
   "ai.data_quality.decide_failed": {
     "es": "No se pudo guardar la decisión.",
     "en": "The decision could not be saved.",

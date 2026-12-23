@@ -6,10 +6,14 @@
   [empty]="!loading() && (!types().length || !data()?.items?.length)"
   (reload)="load()"
 >
-  <button listActions type="button" class="secondary-button" [disabled]="scanning()" (click)="scan()">
-    <lucide-icon [img]="ScanIcon" size="16" aria-hidden="true"></lucide-icon>
-    <span>{{ (scanning() ? 'ai.data_quality.scanning' : 'ai.data_quality.scan') | translate }}</span>
-  </button>
+  <ng-container listActions>
+    @if (canScan()) {
+      <button type="button" class="secondary-button" [disabled]="scanning()" (click)="scan()">
+        <lucide-icon [img]="ScanIcon" size="16" aria-hidden="true"></lucide-icon>
+        <span>{{ (scanning() ? 'ai.data_quality.scanning' : 'ai.data_quality.scan') | translate }}</span>
+      </button>
+    }
+  </ng-container>
 
   <div listFilters class="dq__filters">
     <div class="dq__chips" role="group" [attr.aria-label]="'ai.data_quality.by_type' | translate">
@@ -53,10 +57,11 @@
             }
           </div>
           <div class="dq__actions">
-            @if (item.status === 'OPEN') {
+            <!-- Whoever may only read the records sees the pair and why, without the decision. -->
+            @if (item.status === 'OPEN' && canDecide(item)) {
               <button type="button" class="secondary-button" (click)="decide(item, 'NOT_DUPLICATE')">{{ 'ai.data_quality.not_duplicate' | translate }}</button>
               <button type="button" class="primary-button" (click)="decide(item, 'SAME')">{{ 'ai.data_quality.same' | translate }}</button>
-            } @else if (item.status !== 'STALE') {
+            } @else if (item.status !== 'STALE' && item.status !== 'OPEN' && canDecide(item)) {
               <button type="button" class="secondary-button" (click)="decide(item, 'OPEN')">{{ 'ai.data_quality.reopen' | translate }}</button>
             }
           </div>

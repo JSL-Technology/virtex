@@ -109,6 +109,11 @@
     "en": "Budgets",
     "pt": "Orçamentos"
   },
+  "page_titles.business_indicators": {
+    "es": "Indicadores del negocio",
+    "en": "Business indicators",
+    "pt": "Indicadores do negócio"
+  },
   "page_titles.cash_flow": {
     "es": "Flujo de efectivo",
     "en": "Cash flow",

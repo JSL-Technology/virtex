@@ -73,7 +73,7 @@ describe('InboxShellComponent', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('.ib__count')?.textContent?.trim()).toBe('3');
-    expect(el.querySelectorAll('.ib__item').length).toBe(3);
+    expect(el.querySelectorAll('.il__item').length).toBe(3);
   });
 
   it('un tramo vacío se dice, no se esconde', () => {
@@ -100,7 +100,7 @@ describe('InboxShellComponent', () => {
     host.sections.set([{ labelKey: 'A', items: [item('1', true)] }]);
     fixture.detectChanges();
 
-    const row = el.querySelector('.ib__item--overdue');
+    const row = el.querySelector('.il__item--overdue');
     expect(row).not.toBeNull();
     expect(row?.textContent).toContain('shell.inbox_overdue');
   });
@@ -109,7 +109,7 @@ describe('InboxShellComponent', () => {
     host.sections.set([{ labelKey: 'A', items: [item('req-9')] }]);
     fixture.detectChanges();
 
-    (el.querySelector('.ib__item-actions .approve') as HTMLButtonElement).click();
+    (el.querySelector('.il__item-actions .approve') as HTMLButtonElement).click();
 
     expect(host.decided).toBe('req-9');
   });
@@ -132,5 +132,23 @@ describe('InboxShellComponent', () => {
 
     expect(el.querySelector('.ib__skeleton')?.getAttribute('aria-busy')).toBe('true');
     expect(el.querySelector('.ib__state--clear')).toBeNull();
+  });
+
+  it('un tramo que no se pudo leer entero nunca dice que está al día', () => {
+    host.sections.set([{ labelKey: 'A', items: [], incomplete: true }]);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.ib__state--clear')).toBeNull();
+    expect(el.textContent).not.toContain('shell.inbox_section_clear');
+    expect(el.textContent).toContain('shell.inbox_section_incomplete');
+  });
+
+  it('cuando solo llegan los primeros, cuenta todos y lo dice', () => {
+    // La insignia decía 37 y la bandeja titulaba «5»: el tope de la consulta, no lo pendiente.
+    host.sections.set([{ labelKey: 'A', items: [item('1'), item('2')], total: 37 }]);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.ib__count')?.textContent?.trim()).toBe('37');
+    expect(el.textContent).toContain('shell.inbox_section_first');
   });
 });
