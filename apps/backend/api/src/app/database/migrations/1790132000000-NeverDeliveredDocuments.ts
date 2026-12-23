@@ -16,8 +16,9 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *    stand now says whether the authority rejected it or never received it.
  *  - `invoices.cancellation_mode` admits `WITHDRAWN`, and a withdrawn document's number leaves the
  *    unique index, as a rejected one's does: it is reissued.
- *  - `pos_sales.fiscal_rejected_at` becomes `fiscally_void_at`: a ticket voided because the
- *    authority holds no valid e-CF for it, rejected or never received.
+ *  - `pos_sales.fiscal_rejected_at` now also marks a ticket voided because its authority never
+ *    received it. It keeps its name: the version before this one reads it on every sale, and a
+ *    renamed column would leave that version, the way out of a bad release, unable to sell.
  */
 export class NeverDeliveredDocuments1790132000000 implements MigrationInterface {
   name = 'NeverDeliveredDocuments1790132000000';
@@ -45,23 +46,9 @@ export class NeverDeliveredDocuments1790132000000 implements MigrationInterface 
       CREATE UNIQUE INDEX "UQ_invoices_org_fiscal_number"
         ON "invoices" ("organization_id", "fiscal_number")
         WHERE "fiscal_number" IS NOT NULL AND "cancellation_mode" IS DISTINCT FROM 'REJECTED' AND "cancellation_mode" IS DISTINCT FROM 'WITHDRAWN'`);
-
-    await q.query(`DROP INDEX IF EXISTS "UQ_pos_sales_org_fiscal_number"`);
-    await q.query(`ALTER TABLE "pos_sales" RENAME COLUMN "fiscal_rejected_at" TO "fiscally_void_at"`);
-    await q.query(`
-      CREATE UNIQUE INDEX "UQ_pos_sales_org_fiscal_number"
-        ON "pos_sales" ("organization_id", "fiscal_number")
-        WHERE "fiscal_number" IS NOT NULL AND "fiscally_void_at" IS NULL`);
   }
 
   public async down(q: QueryRunner): Promise<void> {
-    await q.query(`DROP INDEX IF EXISTS "UQ_pos_sales_org_fiscal_number"`);
-    await q.query(`ALTER TABLE "pos_sales" RENAME COLUMN "fiscally_void_at" TO "fiscal_rejected_at"`);
-    await q.query(`
-      CREATE UNIQUE INDEX "UQ_pos_sales_org_fiscal_number"
-        ON "pos_sales" ("organization_id", "fiscal_number")
-        WHERE "fiscal_number" IS NOT NULL AND "fiscal_rejected_at" IS NULL`);
-
     // A withdrawn document was annulled because the authority never received it: the nearest
     // earlier fact is «annulled because the authority holds no valid document», which `REJECTED`
     // stood for. Its number stays out of the unique index either way.

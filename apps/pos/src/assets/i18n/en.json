@@ -702,6 +702,7 @@
   "pos.settings.terminal_invalid": "Use only letters, numbers, dot, hyphen or underscore, with no spaces or accents (e.g. TILL-1). Up to 40 characters.",
   "pos.settings.terminal_open_shift": "The open shift belongs to the current terminal and stays open there.",
   "pos.settings.title": "Till settings",
+  "pos.settings.version": "Version {{version}}",
   "pos.shift_already_closed": "That shift is already closed.",
   "pos.shift_belongs_to_another_cashier": "Another cashier opened this shift. Only a supervisor can operate on it or close it.",
   "pos.shift_blocked_title": "This till cannot record sales",

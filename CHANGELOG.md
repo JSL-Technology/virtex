@@ -16,8 +16,43 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - Verificador de las reglas de `main`: `npm run verify:governance` y el workflow `governance.yml`.
 - Prueba de carga y concurrencia de POS y asientos: `tools/verify/load-pos-ledger.ts`.
 - Borrador del IR-1 (personas físicas), ejercicios 2017 a 2026, con la aritmética de la plantilla oficial IR-1 Versión 2018. Formularios IR-1 2018 e IR-2 2018 archivados con su vigencia en `docs/fiscal/do-republica-dominicana/12-declaraciones/`.
+- Compras electrónicas:
+  - la empresa emite sus E41, E43 y E47 desde la factura de proveedor;
+  - registrar una factura desde un e-CF recibido la trae completa, con líneas, tasas y proveedor;
+  - retenciones propuestas con su norma, y las del régimen simplificado (RST), alquileres y servicios técnicos;
+  - aprobación o rechazo comercial (ACECF) de los e-CF recibidos.
+- Venta sin conexión: una caja autorizada firma y emite el e-CF en el punto de venta y lo envía al volver la conexión, dentro de las 72 horas. Se autoriza en Configuración, caja por caja.
+- Contingencia declarada en la web y en la caja: comprobantes en papel, su reemplazo electrónico y el envío ordenado de lo pendiente cuando la DGII vuelve.
+- Anulación de secuencias e-NCF sin usar (ANECF) desde Configuración.
+- Los mensajes de la DGII se leen en el idioma de la interfaz, con el texto original al lado.
+- Conservación fiscal: una empresa con comprobantes en plazo de conservación no se puede borrar, y puede descargar su archivo fiscal completo.
+- Integraciones:
+  - API pública `/api/v1/public` (clientes, productos y facturas) con contrato OpenAPI; CI impide romperlo;
+  - claves de API con permisos, caducidad, rotación y revocación;
+  - webhooks firmados, con reintentos durante 72 horas, registro y reenvío.
+- La versión que corre se ve en Configuración, en los ajustes de la caja y en la métrica `virtex_build_info`.
+- Publicar una versión exige etiqueta firmada, notas, y «CI required» en verde en `main` (`tools/ci/release-check.mjs`). Reglas para que nadie mueva ni borre una etiqueta de versión (`.github/rulesets/`).
+- CI ejecuta la versión anterior sobre el esquema nuevo (`npm run verify:previous-version`).
+
+### Cambiado
+- Un e-CF se valida entero antes de asignarle número. Uno rechazado, o que la DGII nunca recibió, dice «Sin validez fiscal» y tiene salida: corregirlo y emitirlo de nuevo.
+- Las aprobaciones corren en el motor de procesos, que ahora es el único.
+- El inventario ofrece un solo método de costo, el promedio ponderado: los demás se podían elegir y no se calculaban. El IR-2 y el IR-1 avisan a quien declara UEPS.
+- La factura de proveedor calcula el impuesto por línea, con la misma aritmética en el servidor y en los clientes.
 
 ### Corregido
+- Declaraciones y formatos de la DGII:
+  - 606, 607, 608, 609, 623 e IT-1 en la moneda de los libros, cada documento a su tasa;
+  - el IT-1 separa lo aceptado de lo pendiente y deja declarar lo que solo tiene el contribuyente;
+  - los archivos se escriben como los escribe la herramienta oficial;
+  - la dispensa de los formatos se decide antes de generar el archivo.
+- URL de recepción de e-CF con el prefijo de la API repetido.
+- Una respuesta 401 de la DGII renueva el token y repite la petición.
+- «Hoy» se calcula en el calendario de la empresa en todas las pantallas y fechas límite.
+- El estado de resultados y el balance general se prueban contra libros calculados a mano; el gasto de impuesto sobre la renta tiene su cuenta y su categoría.
+- Un cursor de paginación falsificado en la API pública daba error 500.
+- Textos: nombres internos en pantalla, denominaciones oficiales de los comprobantes y rutas que se pueden seguir.
+- Seguridad: ningún XML externo con DOCTYPE o entidades; ningún aviso crítico en las dependencias, ni uno sin justificar, con revisión diaria.
 - Un envío a la DGII ya no se repite a ciegas cuando se perdió la respuesta: primero se consulta a la DGII.
 - Una venta POS cuya respuesta se perdió ya no queda bloqueada ni se duplica al reintentarla (P-01).
 - Un asiento contable cuya respuesta se perdió tampoco queda bloqueado ni se duplica al reintentarlo (P-01).
@@ -33,4 +68,5 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - `1790131400000-FiscalSubmissionUnknownStatus`.
 - `1790131500000-FiscalSubmissionDeliveryLedger`: su `down()` se niega a revertir si ya hay registros.
 - `1790131600000-PosSaleIdempotencyKey`.
-- La imagen anterior funciona sobre este esquema: ver la tabla de compatibilidad en `docs/operacion/releases-y-reversion.md`.
+- De `1790131700000-ReturnDispensationPolicy` a `1790134200000-Webhooks`: 27 migraciones.
+- La versión anterior funciona sobre este esquema, y CI lo comprueba (`npm run verify:previous-version`): ver la tabla de compatibilidad en `docs/operacion/releases-y-reversion.md`.

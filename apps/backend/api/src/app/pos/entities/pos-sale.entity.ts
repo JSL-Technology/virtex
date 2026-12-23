@@ -71,7 +71,7 @@ export interface PosPayment {
 // next ticket (audit 2026-12-12, N-02; QA-05).
 @Index('UQ_pos_sales_org_fiscal_number', ['organizationId', 'fiscalNumber'], {
   unique: true,
-  where: '"fiscal_number" IS NOT NULL AND "fiscally_void_at" IS NULL',
+  where: '"fiscal_number" IS NOT NULL AND "fiscal_rejected_at" IS NULL',
 })
 export class PosSale {
   @PrimaryGeneratedColumn('uuid')
@@ -165,10 +165,10 @@ export class PosSale {
    * When the ticket was voided because the authority holds no valid e-CF for it: one it rejected
    * (audit 2026-12-12, N-02), or one it never received (QA-05). It never existed fiscally, its
    * number leaves the unique index and, where the authority did not spend it, is handed to the next
-   * ticket. Null for every other ticket, voided or not. Was `fiscal_rejected_at`, when a rejection
-   * was the only way a ticket could stand without a valid e-CF.
+   * ticket. Null for every other ticket, voided or not. The column is named after the first of the
+   * two causes, and stays so: the previous version of the product reads it.
    */
-  @Column({ name: 'fiscally_void_at', type: 'timestamptz', nullable: true })
+  @Column({ name: 'fiscal_rejected_at', type: 'timestamptz', nullable: true })
   fiscallyVoidAt?: Date | null;
 
   /** The revenue entry: cash/bank against revenue and output tax (QA R3-C02). */

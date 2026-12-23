@@ -22,6 +22,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, ArrowLeft, Search, X, Lock, CheckCircle2 } from 'lucide-angular';
 import { TranslateModule, LocaleStore, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 
+import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
 import {
@@ -87,6 +88,8 @@ export class SettingsModalComponent implements AfterViewInit {
   protected readonly LockIcon = Lock;
   protected readonly SavedIcon = CheckCircle2;
   protected readonly groups = SETTINGS_GROUPS;
+  /** What support asks for first. Empty outside a published version. */
+  protected readonly version = environment.version;
 
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');

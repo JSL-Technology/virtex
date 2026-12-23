@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { environment } from '../../../../environments/environment';
 import { TerminalConfigService } from '../../../core/terminal-config.service';
 import { ToastService } from '../../../core/toast.service';
 import { TillStore } from '../../../state/till.store';
@@ -25,7 +26,18 @@ describe('SettingsDialogComponent', () => {
     return { fixture, root: fixture.nativeElement as HTMLElement };
   }
 
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    jest.clearAllMocks();
+    jest.restoreAllMocks();
+  });
+
+  it('says which version the till runs, and nothing where none was published', () => {
+    const line = (root: HTMLElement) => [...root.querySelectorAll('p')].filter((p) => p.textContent?.includes('pos.settings.version'));
+    expect(line(create().root)).toHaveLength(0);
+    TestBed.resetTestingModule();
+    jest.replaceProperty(environment, 'version', '1.4.0 (784df47)');
+    expect(line(create().root)).toHaveLength(1);
+  });
 
   it('says why an identifier is refused, under the field, instead of only greying the button', () => {
     const { fixture, root } = create();

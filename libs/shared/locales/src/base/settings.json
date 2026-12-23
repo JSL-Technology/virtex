@@ -6905,6 +6905,11 @@
     "en": "There are unsaved changes in “{{section}}”.",
     "pt": "Há alterações não salvas em “{{section}}”."
   },
+  "settings.shell.version": {
+    "es": "Versión {{version}}",
+    "en": "Version {{version}}",
+    "pt": "Versão {{version}}"
+  },
   "settings.sso.acme_com": {
     "literal": "acme.com"
   },

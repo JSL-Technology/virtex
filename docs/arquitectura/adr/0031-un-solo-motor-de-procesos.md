@@ -28,7 +28,8 @@ La superficie pública para otro módulo que necesite lo mismo es `workflow-engi
 ## Consecuencias
 
 - Un proceso nuevo con responsables no escribe su propio cursor de pasos: compila un grafo y usa `startWithin` y `completeTaskWithin`.
-- La migración convierte cada solicitud existente en una ejecución con sus decisiones, y la reversión las devuelve. Una solicitud pendiente cuyo paso ya no existía pasa al siguiente paso que su monto alcanza. Si la política no tiene ningún paso, la migración se detiene y nombra la solicitud.
+- La migración convierte cada solicitud existente en una ejecución con sus decisiones. Una solicitud pendiente cuyo paso ya no existía pasa al siguiente paso que su monto alcanza. Si la política no tiene ningún paso, nadie podía decidirla antes ni puede ahora: queda sin ejecución, y la migración la nombra.
+- El cursor y el rastro anteriores conviven con la ejecución durante una versión, porque la versión anterior decide con ellos y volver a ella es la salida de una mala publicación (`docs/operacion/releases-y-reversion.md`). Esta versión los mantiene al día. Lo que escriba la anterior se reconoce porque no tiene ejecución, y `WorkflowsService.adopt` se la da antes de mostrarlo. La versión siguiente los borra (`tools/db/awaiting-removal.json`).
 - Las definiciones que la migración crea quedan archivadas: son una reconstrucción del pasado, y nada nuevo parte de ellas.
 
 ## Estado en el código
@@ -37,6 +38,6 @@ En vigor desde `ApprovalsRunOnTheWorkflowEngine1790133900000`.
 
 ## Cómo se verifica
 
-- `workflows/approval-flow.spec.ts`: contra PostgreSQL, una política que cambia a mitad del proceso, dos decisiones simultáneas, la reversión con el documento y el aislamiento de las pantallas genéricas.
+- `workflows/approval-flow.spec.ts`: contra PostgreSQL, una política que cambia a mitad del proceso, dos decisiones simultáneas, la reversión con el documento, el aislamiento de las pantallas genéricas y la convivencia con la versión anterior en los dos sentidos.
 - `workflows/approval-policy-graph.spec.ts`: el grafo compilado pasa el validador del diseñador y coincide con el de la migración.
 - `migrations/support/approval-runs-1790133900000.spec.ts`: la conversión de lo existente.

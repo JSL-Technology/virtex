@@ -21,6 +21,8 @@ ARG VAPID_PUBLIC_KEY=""
 ARG GOOGLE_MAPS_API_KEY=""
 ARG POS_URL=/pos/
 ARG ERP_URL=/
+ARG APP_VERSION=""
+ARG GIT_COMMIT=""
 RUN node tools/generate-environment.mjs \
  && node tools/generate-environment.mjs --app=pos \
  && npx nx build client-web --configuration=production --skip-nx-cache \

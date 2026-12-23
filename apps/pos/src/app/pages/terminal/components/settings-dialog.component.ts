@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { environment } from '../../../../environments/environment';
 import {
   TERMINAL_ID_PATTERN,
   TerminalConfigService,
@@ -70,6 +71,9 @@ import { OfflineSigningPanelComponent } from './offline-signing-panel.component'
       </form>
       <pos-offline-signing-panel />
       <button type="button" class="link" (click)="showShortcuts.emit()">{{ 'pos.settings.see_shortcuts' | translate }}</button>
+      @if (version) {
+        <p class="note">{{ 'pos.settings.version' | translate: { version } }}</p>
+      }
       <ng-container dialog-actions>
         <button type="button" class="btn" (click)="closed.emit()">
           {{ 'pos.cancel' | translate }}
@@ -132,6 +136,8 @@ import { OfflineSigningPanelComponent } from './offline-signing-panel.component'
 export class SettingsDialogComponent {
   protected readonly config = inject(TerminalConfigService);
   protected readonly till = inject(TillStore);
+  /** What support asks for first. Empty outside a published version. */
+  protected readonly version = environment.version;
   private readonly toast = inject(ToastService);
   readonly closed = output<void>();
   readonly showShortcuts = output<void>();

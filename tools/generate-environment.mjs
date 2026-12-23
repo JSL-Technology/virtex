@@ -24,6 +24,9 @@
  *                            same origin as the ERP, which is what lets the two share a session.
  *   ERP_URL                  (POS only) Where the ERP is served, for the till's «back office»
  *                            link. Default `/`.
+ *   APP_VERSION, GIT_COMMIT  What this build is, shown in the settings of both applications so that
+ *                            whoever asks for support can say it. The release sets them
+ *                            (.github/workflows/release.yml); without a version nothing is shown.
  *
  * `--app=pos` writes the point-of-sale application's environment instead of the ERP's
  * (apps/pos/src/environments/environment.production.ts). Same variables, same rules.
@@ -80,6 +83,9 @@ const vapidKey = (process.env.VAPID_PUBLIC_KEY ?? '').trim();
 const mapsKey = (process.env.GOOGLE_MAPS_API_KEY ?? '').trim();
 const posUrl = (process.env.POS_URL ?? '').trim() || '/pos/';
 const erpUrl = (process.env.ERP_URL ?? '').trim() || '/';
+const release = (process.env.APP_VERSION ?? '').trim();
+const commit = (process.env.GIT_COMMIT ?? '').trim().slice(0, 7);
+const version = release && commit ? `${release} (${commit})` : release;
 
 /** Escape for embedding inside a single-quoted TypeScript string literal. */
 const lit = (value) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
@@ -99,6 +105,7 @@ const contents =
   apiUrl: ${lit(apiUrl)},
   erpUrl: ${lit(erpUrl)},
   recaptchaSiteKey: ${lit(siteKey)},
+  version: ${lit(version)},
 };
 `
     : `${HEADER}export const environment = {
@@ -110,6 +117,7 @@ const contents =
     siteKey: ${lit(siteKey)},
   },
   googleMapsApiKey: ${lit(mapsKey)},
+  version: ${lit(version)},
 };
 `;
 

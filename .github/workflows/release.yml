@@ -4,6 +4,13 @@ name: Release images
 # tagged with the version and the commit, carries SLSA provenance and an SBOM, and is signed
 # keylessly with cosign so a deployment can verify what it runs came from this workflow.
 #
+#   check     the version may be published at all (tools/ci/release-check.mjs): a signed SemVer tag
+#             on a commit of main where «CI required» was green, the version package.json and the
+#             changelog state. Nothing is built before.
+#   publish   builds, pushes and signs, in the protected `production-release` environment
+#   announce  the GitHub release: the changelog of the version and each image by digest, which is
+#             how a deployment names what it runs and how a way back finds it
+#
 # Web build arguments come from repository variables (vars.WEB_API_URL, vars.RECAPTCHA_V3_SITE_KEY):
 # they end up in the browser bundle, so they are public by nature and must never be secrets.
 
@@ -13,14 +20,48 @@ on:
 
 permissions:
   contents: read
-  packages: write
-  id-token: write
-  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: This version may be published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ci/release-check.mjs "$GITHUB_REF_NAME" --tagged --notes notes.md
+      - id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes.md
+          if-no-files-found: error
+
   publish:
+    needs: check
     runs-on: ubuntu-26.04
     environment: production-release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: true
       matrix:
@@ -35,10 +76,13 @@ jobs:
             file: apps/core/client-web/Dockerfile
             target: ''
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: sigstore/cosign-installer@v3
-      - uses: docker/login-action@v3
+      # Pinned by commit: a tag can be moved to other code, and this job signs what it builds.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -49,14 +93,14 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: echo "name=ghcr.io/${OWNER,,}/virtex-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           images: ${{ steps.image.outputs.name }}
           tags: |
             type=semver,pattern={{version}}
             type=sha,format=long
       - id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: ${{ matrix.file }}
@@ -67,6 +111,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
+            APP_VERSION=${{ needs.check.outputs.version }}
+            GIT_COMMIT=${{ github.sha }}
             API_URL=${{ vars.WEB_API_URL }}
             RECAPTCHA_V3_SITE_KEY=${{ vars.RECAPTCHA_V3_SITE_KEY }}
           cache-from: type=gha,scope=${{ matrix.name }}
@@ -75,4 +121,32 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           IMAGE: ${{ steps.image.outputs.name }}
-        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+        run: |
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+          echo "- \`${IMAGE}@${DIGEST}\`" > image.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.name }}
+          path: image.md
+          if-no-files-found: error
+
+  announce:
+    needs: [check, publish]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write # the GitHub release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: parts
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          { cat parts/notes/notes.md; printf '\n## Imágenes\n\n'; cat parts/image-*/image.md; } > release.md
+          flags=(--verify-tag --title "Virtex $VERSION" --notes-file release.md)
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}"

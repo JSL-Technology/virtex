@@ -13,5 +13,8 @@ export const environment = {
 
   // Clave para la Maps Embed API de Google (el mapa de "Sesiones activas").
   // Habilita "Maps Embed API" en Google Cloud y pega aquí la clave. Vacío = no se muestra el mapa.
-  googleMapsApiKey: 'AIzaSyCnQTeYxlPXfOnczBg683_2XGZaGexJ6yQ'
+  googleMapsApiKey: 'AIzaSyCnQTeYxlPXfOnczBg683_2XGZaGexJ6yQ',
+
+  // Empty: only a published version has one (tools/generate-environment.mjs).
+  version: '',
 };

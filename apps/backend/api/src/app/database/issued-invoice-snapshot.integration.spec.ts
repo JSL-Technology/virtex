@@ -183,7 +183,7 @@ describeWithDb('an issued invoice is an immutable snapshot', () => {
       const id = await ring();
       await ds.query(
         `UPDATE pos_sales SET status = 'CANCELLED', voided_at = now(), void_reason = 'Error de caja',
-           fiscally_void_at = now(), offline_synced_at = now() WHERE id = $1`,
+           fiscal_rejected_at = now(), offline_synced_at = now() WHERE id = $1`,
         [id],
       );
     });

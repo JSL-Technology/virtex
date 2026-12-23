@@ -16,6 +16,74 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# For every job, so every verification step below runs against the same configuration.
+# These used to be repeated per step, which is how `verify:markets`, `verify:provisioning`
+# and `verify:auth-contract` could each be added and each quietly need a different subset.
+env:
+  NODE_ENV: test
+  DB_HOST: localhost
+  DB_PORT: '5432'
+  DB_USERNAME: postgres
+  DB_PASSWORD: postgres
+  DB_NAME: virtex_ci
+  DB_SSL: 'false'
+
+  # `virtex_app` (the role `verify:rls` connects as to prove the policies) is created with
+  # LOGIN and no password. `pg_hba.conf` requires one for every TCP connection here, including
+  # this one, so without this the role is simply unreachable — `psql` itself refuses to even
+  # try ("no password supplied"), well before the isolation check gets to run. The migration
+  # sets the role's password from this same variable; it is a CI-only credential for an
+  # otherwise-inert role, not a secret that guards anything in production.
+  APP_DB_PASSWORD: ci-app-db-password
+  # Same reasoning for the AI engine's role (`virtex_ai_engine`): the migration gives it this
+  # password so the engine's integration tests can connect as it, the way the engine does.
+  AI_ENGINE_DB_PASSWORD: ci-ai-engine-db-password
+
+  # Redis is no longer optional: the cache, the throttler and the mail queue all resolve
+  # their connection from these, and the application refuses to boot outside development
+  # without a reachable server. A single-process in-memory fallback would make the
+  # rate-limit and session-revocation checks pass for the wrong reason.
+  REDIS_HOST: localhost
+  REDIS_PORT: '6379'
+
+  # Nothing listens on 1025 in the runner and nothing needs to: nodemailer connects on the
+  # first send, and no verification step sends mail. `example.com` rather than `example.test`
+  # because Joi validates the address against the IANA TLD list, and `.test` — reserved by
+  # RFC 6761 but never delegated — is not on it.
+  MAIL_HOST: localhost
+  MAIL_PORT: '1025'
+  MAIL_FROM_ADDRESS: ci@example.com
+  MAIL_FROM_NAME: Virtex CI
+
+  JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+  JWT_REFRESH_SECRET: ci-refresh-ci-refresh-ci-refresh-ci-refresh
+  JWT_2FA_TEMP_SECRET: ci-2fa-ci-2fa-ci-2fa-ci-2fa-ci-2fa-ci
+  JWT_PREVERIFY_SECRET: ci-pre-ci-pre-ci-pre-ci-pre-ci-pre-ci
+  JWT_SOCIAL_REGISTER_SECRET: ci-social-ci-social-ci-social-ci-social
+  JWT_STEP_UP_SECRET: ci-stepup-ci-stepup-ci-stepup-ci-stepup
+  CSRF_SECRET: ci-csrf-ci-csrf-ci-csrf-ci-csrf-ci-csrf
+  ENCRYPTION_SECRET: ci-enc-ci-enc-ci-enc-ci-enc-ci-enc-ci
+  AUTH_SALT: ci-salt-ci-salt-ci
+  FRONTEND_URL: https://ci.example.com
+  CORS_ORIGIN: https://ci.example.com
+  STRIPE_PRICE_STARTER: price_ci_starter
+  STRIPE_PRICE_PRO: price_ci_pro
+  STRIPE_PRICE_ENTERPRISE: price_ci_enterprise
+  STRIPE_SECRET_KEY: sk_test_ci
+  STRIPE_WEBHOOK_SECRET: whsec_ci
+  AWS_S3_BUCKET_NAME: ci-bucket
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: ci-key
+  AWS_SECRET_ACCESS_KEY: ci-secret
+
+  # The signup endpoints are exercised for real below; without this every one of them is
+  # answered 403 by the reCAPTCHA guard and nothing underneath is ever reached.
+  RECAPTCHA_DISABLED: 'true'
+
+  # The e-CF vault refuses to start without it, and the invoicing verifier exercises the
+  # certificate round-trip.
+  SIGNING_CERT_ENCRYPTION_KEY: ci-ecf-cert-key-ci-ecf-cert-key
+
 jobs:
   main:
     # A named image, not `ubuntu-latest`: that label moved from 24.04 to 26.04 between 19 October and
@@ -23,7 +91,7 @@ jobs:
     # install began failing on the new image's Python). Moving to the next image is a commit here.
     runs-on: ubuntu-26.04
 
-    services:
+    services: &services
       # The schema-drift check provisions a scratch database from the migrations and diffs it
       # against the entity definitions. Without a real Postgres it could not run at all, which is
       # how the repository ended up with no baseline migration in the first place.
@@ -52,74 +120,6 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-
-    # Hoisted to the job so every verification step below runs against the same configuration.
-    # These used to be repeated per step, which is how `verify:markets`, `verify:provisioning`
-    # and `verify:auth-contract` could each be added and each quietly need a different subset.
-    env:
-      NODE_ENV: test
-      DB_HOST: localhost
-      DB_PORT: '5432'
-      DB_USERNAME: postgres
-      DB_PASSWORD: postgres
-      DB_NAME: virtex_ci
-      DB_SSL: 'false'
-
-      # `virtex_app` (the role `verify:rls` connects as to prove the policies) is created with
-      # LOGIN and no password. `pg_hba.conf` requires one for every TCP connection here, including
-      # this one, so without this the role is simply unreachable — `psql` itself refuses to even
-      # try ("no password supplied"), well before the isolation check gets to run. The migration
-      # sets the role's password from this same variable; it is a CI-only credential for an
-      # otherwise-inert role, not a secret that guards anything in production.
-      APP_DB_PASSWORD: ci-app-db-password
-      # Same reasoning for the AI engine's role (`virtex_ai_engine`): the migration gives it this
-      # password so the engine's integration tests can connect as it, the way the engine does.
-      AI_ENGINE_DB_PASSWORD: ci-ai-engine-db-password
-
-      # Redis is no longer optional: the cache, the throttler and the mail queue all resolve
-      # their connection from these, and the application refuses to boot outside development
-      # without a reachable server. A single-process in-memory fallback would make the
-      # rate-limit and session-revocation checks pass for the wrong reason.
-      REDIS_HOST: localhost
-      REDIS_PORT: '6379'
-
-      # Nothing listens on 1025 in the runner and nothing needs to: nodemailer connects on the
-      # first send, and no verification step sends mail. `example.com` rather than `example.test`
-      # because Joi validates the address against the IANA TLD list, and `.test` — reserved by
-      # RFC 6761 but never delegated — is not on it.
-      MAIL_HOST: localhost
-      MAIL_PORT: '1025'
-      MAIL_FROM_ADDRESS: ci@example.com
-      MAIL_FROM_NAME: Virtex CI
-
-      JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
-      JWT_REFRESH_SECRET: ci-refresh-ci-refresh-ci-refresh-ci-refresh
-      JWT_2FA_TEMP_SECRET: ci-2fa-ci-2fa-ci-2fa-ci-2fa-ci-2fa-ci
-      JWT_PREVERIFY_SECRET: ci-pre-ci-pre-ci-pre-ci-pre-ci-pre-ci
-      JWT_SOCIAL_REGISTER_SECRET: ci-social-ci-social-ci-social-ci-social
-      JWT_STEP_UP_SECRET: ci-stepup-ci-stepup-ci-stepup-ci-stepup
-      CSRF_SECRET: ci-csrf-ci-csrf-ci-csrf-ci-csrf-ci-csrf
-      ENCRYPTION_SECRET: ci-enc-ci-enc-ci-enc-ci-enc-ci-enc-ci
-      AUTH_SALT: ci-salt-ci-salt-ci
-      FRONTEND_URL: https://ci.example.com
-      CORS_ORIGIN: https://ci.example.com
-      STRIPE_PRICE_STARTER: price_ci_starter
-      STRIPE_PRICE_PRO: price_ci_pro
-      STRIPE_PRICE_ENTERPRISE: price_ci_enterprise
-      STRIPE_SECRET_KEY: sk_test_ci
-      STRIPE_WEBHOOK_SECRET: whsec_ci
-      AWS_S3_BUCKET_NAME: ci-bucket
-      AWS_REGION: us-east-1
-      AWS_ACCESS_KEY_ID: ci-key
-      AWS_SECRET_ACCESS_KEY: ci-secret
-
-      # The signup endpoints are exercised for real below; without this every one of them is
-      # answered 403 by the reCAPTCHA guard and nothing underneath is ever reached.
-      RECAPTCHA_DISABLED: 'true'
-
-      # The e-CF vault refuses to start without it, and the invoicing verifier exercises the
-      # certificate round-trip.
-      SIGNING_CERT_ENCRYPTION_KEY: ci-ecf-cert-key-ci-ecf-cert-key
 
     steps:
       # Pinned by commit: a tag can be moved to other code, a SHA cannot. Dependabot keeps these
@@ -792,19 +792,28 @@ jobs:
     # before a release tag, not at it. Nothing is pushed from here; the release workflow publishes.
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: API image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/backend/api/Dockerfile
           target: runtime
           push: false
+          load: true
+          tags: virtex-api:ci
+          build-args: |
+            APP_VERSION=0.0.0-ci
+            GIT_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
+      - name: API image knows its version
+        run: docker run --rm --entrypoint node virtex-api:ci -p 'process.env.APP_VERSION + " " + process.env.GIT_COMMIT' | grep -x "0.0.0-ci $GITHUB_SHA"
       - name: Migration image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/backend/api/Dockerfile
@@ -812,7 +821,7 @@ jobs:
           push: false
           cache-from: type=gha,scope=api
       - name: Web image (client-web + POS)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/core/client-web/Dockerfile
@@ -824,6 +833,8 @@ jobs:
           build-args: |
             API_URL=https://api.example.invalid/api/v1
             RECAPTCHA_V3_SITE_KEY=ci-build-placeholder
+            APP_VERSION=0.0.0-ci
+            GIT_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
       # The nginx configuration is only proven by nginx: start the image and ask it for each app.
@@ -836,9 +847,31 @@ jobs:
           curl -fsS http://127.0.0.1:8080/pos/ | grep -q '<base href="/pos/"'
           curl -fsS http://127.0.0.1:8080/pos/terminal | grep -q '<base href="/pos/"'
           curl -fsSI http://127.0.0.1:8080/ | grep -qi '^x-content-type-options: nosniff'
+          for app in html html/pos; do docker exec web sh -c "grep -lF '0.0.0-ci (${GITHUB_SHA::7})' /usr/share/nginx/$app/*.js"; done
       - name: Web container log
         if: failure()
         run: docker logs web || true
+
+  # Whether there is a way back from this version (audit 2026-12-18, R-04). A bad release is undone by
+  # starting the previous image over the schema the new one left, so the previous version's own probes
+  # run here over the schema of this commit. Until 23 December 2026 the operations manual promised it
+  # and nothing checked it: a migration had dropped a column without which the previous version could
+  # not issue an invoice. On its own machine: it installs a second set of dependencies.
+  previous-version:
+    runs-on: ubuntu-26.04
+    services: *services
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: tree:0
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run verify:previous-version
 
   # The one check a protected `main` requires (audit 2026-12-12, N-04). Three merges were made with
   # CI still running or red (PR #197, PR #199 and the internal audit of 7 Nov): requiring each job by
@@ -848,7 +881,7 @@ jobs:
   ci-required:
     name: CI required
     if: ${{ always() }}
-    needs: [main, images]
+    needs: [main, images, previous-version]
     runs-on: ubuntu-26.04
     steps:
       - name: Every job succeeded

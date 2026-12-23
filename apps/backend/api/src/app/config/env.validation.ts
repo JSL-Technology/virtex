@@ -388,6 +388,10 @@ export const envValidation = Joi.object({
   FISCAL_RECOVERY_PER_PASS: Joi.number().integer().min(1).max(2000).default(200),
   // Bearer token the metrics scraper presents at GET /metrics. Unset: the route answers 404.
   METRICS_TOKEN: Joi.string().min(24).optional(),
+  // What this process is, published as `virtex_build_info`. The release bakes both into the image
+  // (.github/workflows/release.yml, apps/backend/api/Dockerfile): a deployment does not set them.
+  APP_VERSION: Joi.string().max(64).allow('').default(''),
+  GIT_COMMIT: Joi.string().max(64).allow('').default(''),
   // How long a decrypted signing certificate stays in memory (certificate-vault.service.ts). 0 turns
   // the cache off; at most a day, so a key rotation is never waited on for longer.
   SIGNING_CERT_CACHE_TTL_SECONDS: Joi.number().integer().min(0).max(86400).default(900),

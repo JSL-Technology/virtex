@@ -57,6 +57,10 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=build /repo/dist/apps/backend/api/ ./
+# Last, so that a new version does not rebuild the layers above it.
+ARG APP_VERSION=""
+ARG GIT_COMMIT=""
+ENV APP_VERSION=${APP_VERSION} GIT_COMMIT=${GIT_COMMIT}
 USER node
 EXPOSE 3000
 # Liveness only: readiness (database, Redis) is the orchestrator's probe of /health/ready.

@@ -1439,6 +1439,11 @@
     "en": "Till settings",
     "pt": "Configurações do caixa"
   },
+  "pos.settings.version": {
+    "es": "Versión {{version}}",
+    "en": "Version {{version}}",
+    "pt": "Versão {{version}}"
+  },
   "pos.signing.title": {
     "es": "Comprobantes electrónicos sin conexión",
     "en": "Electronic documents while offline",
