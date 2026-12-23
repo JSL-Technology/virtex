@@ -504,6 +504,8 @@ el real.
 
 #### V-31. Acciones con consecuencias que no preguntan
 
+**Estado: CORREGIDO** en `de87cf46` ([registro](10-registro-de-correcciones.md#v-31-acciones-con-consecuencias-que-no-preguntan)). Quedan 32 acciones, todas de Contabilidad.
+
 **Qué pasa.** De 98 acciones que borran, anulan, cierran, deciden, envían o emiten, 31 se ejecutan al pulsar. El
 propio producto pregunta en 54, y en otras 13 hay un segundo paso o vuelve a pedir la contraseña.
 
@@ -925,6 +927,8 @@ existe.
 
 #### V-34. Avisos con un botón que no lleva a ninguna parte
 
+**Estado: CORREGIDO** en `2341f716` ([registro](10-registro-de-correcciones.md#v-34-avisos-con-un-botón-que-no-lleva-a-ninguna-parte)). El servidor nombra 66 destinos y los 66 abren.
+
 **Qué pasa.** Inicio avisa «1 producto(s) agotados» y ofrece «Revisar». Al pulsarlo no ocurre nada:
 
 ![«Revisar» no hace nada: el servidor manda una dirección que el cliente no conoce](capturas/v34a-revisar-agotados-no-hace-nada.png)
@@ -1131,17 +1135,17 @@ no puede terminarlo, o que el resultado no es el que promete.
 
 | Flujo | Resultado | Qué lo corta o qué hay que mejorar | Cómo se comprobó |
 |---|---|---|---|
-| **1. Vender a crédito**: cotización, factura, emisión y cobro | **Completo** | Emitir desde el formulario no pregunta (V-31), el diálogo de emitir queda tapado (V-32) y el cobro enseñaba otra cifra (V-35, corregido) | En vivo, entero |
+| **1. Vender a crédito**: cotización, factura, emisión y cobro | **Completo** | Emitir desde el formulario no preguntaba (V-31, corregido), el diálogo de emitir quedaba tapado (V-32, corregido) y el cobro enseñaba otra cifra (V-35, corregido) | En vivo, entero |
 | **2. Vender en la caja**: abrir turno, vender, cobrar y cuadrar | **Completo** | De los roles de fábrica, solo Administrador puede abrirla (V-19). El cierre enseña el efectivo esperado antes de contar | En vivo, entero, con el propietario |
 | **3. Comprar**: requisición, aprobación, orden, recepción, factura y pago | **Completo** | «Aprobar» se ofrece a quien pidió la compra (V-06). La fila de la factura ignoraba lo escrito (V-35, corregido). «Solicitud enviada» no envía nada (V-29) | En vivo, entero, con dos personas |
 | **4. Mover mercancía** entre almacenes | **Se rompe** para almacén | Las dos listas de almacenes le llegan vacías (V-20) | En vivo, con el rol de almacén |
-| **5. Conciliar el banco** | Con cortes | «Aplicar reglas» sin reglas posibles (V-27). Cerrar, reabrir y deshacer se ejecutan al pulsar (V-31) | En vivo y en el código |
+| **5. Conciliar el banco** | Con cortes | «Aplicar reglas» sin reglas posibles (V-27). Cerrar, reabrir y deshacer se ejecutaban al pulsar (V-31, corregido) | En vivo y en el código |
 | **6. Cerrar el mes** | **Se rompe** | Una de las dos puertas cierra con facturas sin aprobar (V-28) | En vivo: se cerró enero con una pendiente |
 | **7. Pagar la nómina**: empleado, cálculo, aprobación y pago | **Se rompe** para quien la paga | No puede elegir la cuenta (V-20). Con dos administradores sí se completa, y con contraseña en cada paso | En vivo, entero, con dos personas |
-| **8. Aprobar un documento** | Con cortes | Hay dos bandejas (V-03), y el enlace de un asiento abre «Página no encontrada» (V-34) | En vivo y en el código |
+| **8. Aprobar un documento** | Con cortes | Hay dos bandejas (V-03), y el enlace de un asiento abría «Página no encontrada» (V-34, corregido) | En vivo y en el código |
 | **9. Cambiar el diseño de la factura** | **Se rompe** | No existe, y la pantalla que se llama «Plantillas» hace creer que sí (V-01) | En vivo |
 | **10. Dar acceso a una persona** | Con cortes | Hay que componer el rol entre 169 permisos (V-19). Y quitar a alguien falla en cuanto tiene una sola notificación ([H-07](03-hallazgos-transversales-backend.md#3-h-07-eliminar-usuario-mezcla-dos-responsabilidades-de-dueños-distintos-alta-pc)) | En vivo, sin enviar la invitación por correo |
-| **11. Resolver un aviso de Inicio** | Con cortes | «Revisar» los agotados no hace nada (V-34) | En vivo |
+| **11. Resolver un aviso de Inicio** | Con cortes; **corregido** | «Revisar» los agotados no hacía nada (V-34) | En vivo |
 | **12. Seguir una indicación** del tipo «ve a Ajustes › …» | **Se rompe** | 26 de 57 nombran una sección que no existe (V-33) | En el código, y una de ellas en vivo |
 
 ![La caja, con su propio cierre: ventas, forma de pago, fondo, efectivo contado y diferencia cero](capturas/v19d-la-caja-cuadra-el-turno.png)
@@ -1406,10 +1410,10 @@ Sin un control, cada defecto de esta lista vuelve. Cada uno empieza con la cifra
 | Cada acción visible comprueba el mismo permiso que su ruta | V-06 | **0 fuera de Contabilidad: en marcha** (166 en 57 pantallas). `npm run verify:screen-permissions` |
 | El permiso con el que se abre una pantalla basta para leerla | V-20 | 54 pantallas |
 | Cada rol de fábrica abre todo su menú sin un rechazo | V-19, V-21 | 8 casos |
-| Las acciones con consecuencias declaran su nivel de aviso | V-31 | 31 |
+| Las acciones con consecuencias declaran su nivel de aviso | V-31 | **0 fuera de Contabilidad: en marcha** (31). `npm run verify:consequences` |
 | Toda ruta de lista tiene tope y devuelve el total | V-30 | 14 rutas, como mínimo |
 | Las indicaciones usan el identificador de la sección | V-33 | 26 de 57 |
-| Toda dirección que envía el servidor existe en el cliente | V-34 | 3 de 101 |
+| Toda dirección que envía el servidor existe en el cliente | V-34 | **0: en marcha** (3 de 101). `npm run verify:destinations` |
 | Toda llamada del cliente existe en el servidor | V-18 | 1 de 769 |
 | Toda ruta del servidor tiene pantalla, o un motivo para no tenerla | V-29 | 190 de 939 |
 | `strictTemplates` | V-22, V-23 | **0: en marcha** (37) |
