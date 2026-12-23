@@ -146,3 +146,174 @@ sirve para el rechazo por permiso, que tenía el mismo defecto: la dirección qu
 
 **Diferencia con lo propuesto en 09.** La auditoría pedía que el aviso *ofreciera* cerrar la más antigua. El producto ya
 la cerraba sola; preguntar cada vez estorbaría en el trabajo de todos los días. Se avisa después y se puede deshacer.
+
+## Bloque 2. La pantalla solo ofrece lo que la persona puede hacer
+
+Código en `4baf6498`, `fdc4cf9d`, `fb53d49b`, `9bffee86` y `595a9d3f`. Las comprobaciones en vivo se repiten con
+[`bloque-2.js`](herramientas/visual/correcciones/bloque-2.js), que entra con una persona por cada rol de fábrica y otra
+que solo puede mirar.
+
+| Hallazgo | Antes | Después | Control que impide que vuelva |
+|---|---|---|---|
+| V-06 | 166 acciones ofrecidas sin permiso, en 57 pantallas, y 20 protegidas con otro | 0 fuera de Contabilidad, donde quedan 20 | `npm run verify:screen-permissions`, en CI |
+| V-21 | El Contador recibía más de doce rechazos al entrar | 0, con los cuatro roles de fábrica y la persona que solo mira | `overview.spec.ts`, `overview.page.spec.ts` y el recorrido en vivo |
+| V-11 | «Análisis» se enseñaba con una sola entrada que no servía | El área no aparece si nada de ella sirve | `active-module.service.spec.ts`, `route-access.spec.ts` |
+| V-12 | «Nueva factura» dos veces; 24 peticiones | Una vez; de 14 a 17 peticiones, 5 de la propia pantalla | `overview.page.spec.ts` |
+| V-17 | El tablero, en el navegador | En la cuenta de la persona, por empresa | `user-preferences.spec.ts`, `board.service.spec.ts` |
+
+**La prueba de aceptación**, en vivo: una persona que solo puede mirar recorre las 104 pantallas con dirección propia y
+las 29 secciones de Ajustes. El servidor no rechaza nada. Lo único que se le ofrece cambiar es «Editar» en Diarios, que
+es de Contabilidad.
+
+### V-06. La pantalla ofrece lo que el servidor va a negar
+
+**Cita.** La lista entera está en el [anexo](evidencias/acciones-ofrecidas-sin-permiso.md): 166 acciones en 57 pantallas.
+
+**Alternativa descartada.** Añadir un `*appHasPermission` a cada botón. Repite el permiso en 166 sitios, y el siguiente
+botón volvería a nacer sin él.
+
+**Solución.**
+
+1. Cada pantalla declara una sola vez con qué permiso se cambia (`editPermission`) y qué más necesita para leerse
+   (`alsoNeeds`, `anyOf`). El armazón común la pone en modo consulta a quien solo puede mirar: sin «Guardar» y con los
+   campos bloqueados.
+2. Las acciones de cada documento se declaran en un solo sitio, con su permiso y sus estados. Lo que impide el permiso
+   no se enseña. Lo que impide el estado se enseña bloqueado, con el motivo.
+3. Los enlaces preguntan a la ruta que abren (`appRecordLink`, `appCanOpen`). Un botón que cambia la pantalla lleva
+   `appEditOnly`; un grupo de campos, `appEditLock`; lo que depende de un permiso, `appReveal`.
+4. El menú «Crear nuevo», los atajos de teclado y su ventana de ayuda salen de la misma pregunta
+   (`core/keyboard/shortcuts.service.ts`).
+
+| | |
+|---|---|
+| ![Tickets de punto de venta, solo lectura](capturas/correcciones/c-v06-solo-lectura-tickets-de-caja.png) | ![Comprobantes fiscales, solo lectura](capturas/correcciones/c-v06-solo-lectura-ajustes-fiscal.png) |
+| *Quien no vende en la caja no ve «Nueva venta», ni el botón «+» si no puede crear nada* | *Ajustes dice qué permiso haría falta, y bloquea los campos* |
+
+**Contraste.** *P1:* el permiso se escribe una vez, en la ruta, y todo lo demás lo pregunta. *P3:* el servidor sigue
+siendo quien decide; esconder no es proteger. De paso se cerraron dos huecos en el servidor: quien pide una compra ya no
+puede aprobarla, y los adjuntos de una factura capturada exigen permiso de cambiarla. *P6:* con la cabecera bloqueada no
+queda un formulario que se llena para nada. *P8:* el control cruza cada botón, enlace, menú y campo que guarda al
+cambiar con el permiso que exige la API. También falla si un atributo de permiso no hace nada porque su pieza no está
+importada, o si el cliente llama a una ruta que no existe. Con cuatro defectos puestos a propósito, encontró los cuatro.
+
+**Lo que el recorrido en vivo encontró y el control no.** Dos botones, «Nuevo libro» en DataSheets y «Nueva venta» en
+Tickets de punto de venta. El primero caía en la ruta de un libro existente, que se abre para mirar. El segundo lleva a
+la caja, que es otra aplicación. El control reconoce ahora las dos clases. Y dos secciones de Ajustes pedían datos que
+la persona no podía leer. En una de ellas, Comprobantes fiscales, el fallo se veía como un dato falso: enseñaba «Ambos»
+como modo de emisión, fuera el que fuera.
+
+**Lo que no cubre.** El control mira las acciones, no las lecturas: que una pantalla lea con el permiso de otro módulo es
+V-20, en el bloque 5.
+
+**Un error propio.** `4baf6498` dejó en rojo el lint del cliente en CI. Se corrigió en `fdc4cf9d`, y desde entonces el
+lint completo se ejecuta antes de cada envío.
+
+### V-21 y V-12. Inicio pide lo que la persona no puede ver, repite y acumula
+
+**Cita.** `dashboard/dashboard.controller.ts:54-139`: todo el tablero exigía `dashboard:view`, y la pantalla lo pedía a
+todos. «Nueva factura» salía dos veces.
+
+**Alternativa descartada.** Que la pantalla comprobara el permiso antes de cada petición. Deja en el cliente una regla
+que es del servidor y mantiene las 24 peticiones.
+
+**Solución.** Inicio se compone en el servidor. Tres rutas (`/overview/activity`, `/events` y `/figures`) devuelven solo
+lo que esa persona puede ver, en sus sucursales y con la fecha de la empresa. Los pendientes salen de los mismos dos
+buzones que usa «Aprobaciones». Primero va «Te espera»; después, cuatro cifras como mucho, que llevan a Indicadores del
+negocio.
+
+| | |
+|---|---|
+| ![Inicio del Contador](capturas/correcciones/c-v21-inicio-contador.png) | ![Inicio de quien administra](capturas/correcciones/c-v12-inicio.png) |
+| *El Contador ve lo suyo: una acción, tres cifras y ningún rechazo* | *Quien administra ve cada acción una sola vez* |
+
+**Contraste.** *P1:* el tablero ejecutivo completo se mudó a Análisis; Inicio quedó con un solo trabajo. *P3:* quien está
+limitado a unas sucursales ya no ve cifras ni actividad de las demás. *P4:* si falla un buzón, se dice cuál; antes
+parecía vacío. *P5:* nueve peticiones que recalculaban lo mismo pasaron a una. *P2:* los importes se corrigieron en su
+origen, como detalla la tabla de más abajo.
+
+**Diferencia con lo propuesto en 09.** La auditoría pedía llegar a la mediana de 10 peticiones. Quedan entre 14 y 17 al
+entrar, de las que cinco son de Inicio. Las demás son del marco: sesión, avisos, pestañas y periodo contable.
+
+### V-11. Un área entera que no sirve a quien la ve
+
+**Cita.** `core/modules/manifests/analisis.manifest.ts:35`: «Calidad de datos» se enseñaba a cualquiera.
+
+**Solución.** La entrada pide poder cambiar clientes, proveedores o productos, que es lo que hace falta para decidir
+sobre un duplicado. Un área sin ninguna entrada útil no se enseña. El menú, la ruta y las pestañas usan la misma regla
+(`core/modules/route-access.ts`), que estaba escrita tres veces.
+
+| | |
+|---|---|
+| ![Inicio de Miembro](capturas/correcciones/c-v21-inicio-miembro.png) | ![Calidad de datos, con el rol Vendedor](capturas/correcciones/c-v11-calidad-vendedor.png) |
+| *Miembro ya no ve «Análisis»* | *Vendedor sí, porque puede corregir clientes. No se le pregunta por proveedores, que no puede ver* |
+
+**Contraste.** *P3:* también el servidor cambió: «Buscar duplicados ahora» exigía solo ver. *P6:* Miembro ve ahora tres
+áreas, y las tres le sirven.
+
+**Lo que no cubre.** Calidad de datos sigue en Análisis. Su sitio es Ajustes › Conexiones y datos (V-10, bloque 8).
+
+### V-17. El tablero de cada persona vive en el navegador
+
+**Cita.** `core/services/dashboard.ts:220`: la disposición se guardaba en el equipo, sin distinguir persona ni empresa.
+
+**Alternativa descartada.** Una columna más en la persona. Una persona trabaja en varias empresas, y cada una tiene su
+tablero.
+
+**Solución.** Una tabla de preferencias por persona y empresa (`users/preferences/`), con aislamiento por fila en la base
+de datos y una lista cerrada de claves con tamaño máximo. El tablero se guarda ahí y se restaura al entrar desde otro
+equipo.
+
+| | |
+|---|---|
+| ![Indicadores del negocio](capturas/correcciones/c-v17-indicadores.png) | ![Organizando el tablero](capturas/correcciones/c-v17-organizando.png) |
+| *Cada cifra dice de qué fechas es y qué significa* | *Se ordena arrastrando o con el teclado, y no quedan huecos* |
+
+**Contraste.** *P2:* dos ventanas abiertas no se pisan sin avisar. *P4:* si la preferencia no se puede leer, se enseña el
+tablero de fábrica y se dice; no se guarda nada encima. *P6:* cada tarjeta se mueve también con el teclado, y el orden
+de lectura es el que se ve (WCAG 1.3.2). *P3:* al borrar a la persona o la empresa, sus preferencias se van con ella.
+
+### Defectos hallados de camino, corregidos
+
+No estaban en la auditoría. Se encontraron al tocar estas pantallas y se corrigieron con su prueba.
+
+| Dónde | Qué pasaba |
+|---|---|
+| Cifras de ventas | Una factura acreditada por completo se restaba dos veces. La tendencia sumaba facturas anuladas |
+| Antigüedad de cobros | La gráfica pintaba porcentajes inventados |
+| Indicadores | «Presupuesto y real» sumaba en valor absoluto. El flujo de caja libre cubría el año natural y no el ejercicio. Un denominador en cero salía como 0.00. Los «vs. mes anterior» no comparaban nada |
+| Productos más vendidos | Los importes salían rotulados como unidades |
+| Gastos | Los ocho mayores se dibujaban como si fueran el total |
+| Flujo de efectivo | La tarjeta leía campos que nadie envía |
+| Fechas | Varias cifras usaban la zona horaria del servidor y no la de la empresa |
+| Exportar una gráfica | Podía enviar cifras de la empresa al servidor público de Highcharts. Ahora se hace en el navegador |
+| `/me/inbox` | Daba a cualquiera el número de borradores y vencidos, sin mirar permiso ni sucursal |
+| Actividad reciente | Repetía líneas; los pagos a proveedor y las cotizaciones salían sin frase ni destino |
+| Vencimientos | «Cobrar» no podía aparecer nunca. Las facturas de proveedor vencidas no estaban en ningún buzón, y las que esperan aprobación estaban en dos |
+| Buzón | El título decía 5 y la insignia decía el número real. Al cambiar de empresa se veían los pendientes de la anterior |
+| Aprobaciones | Exigía `workflows:decide`, así que quien aprueba por otra vía no entraba |
+| Avisos | Uno enseñaba el importe sin formato. Llevaban la dirección de una pantalla; ahora llevan su tipo (parte de V-34) |
+| Existencias bajas | El contador se paraba en 500 |
+| Barra de estado | Pedía el periodo contable a quien no puede verlo: el último rechazo que quedaba en Inicio |
+| Foto de un producto | La foto nueva de un producto que ya existía se veía y se perdía al guardar |
+| Nombres de cuenta | En las gráficas salían siempre en español |
+| Protecciones sin efecto | `appCanOpen` escrito sin valor no escondía nada, en cinco pantallas |
+| Un enlace dentro de una fila | Abría dos cosas a la vez |
+
+### Para la sesión de Contabilidad
+
+Se encontraron aquí y **no se tocaron**, porque ese módulo se corrige en otra sesión:
+
+- Las 20 entradas de `tools/verify/screen-permissions.baseline.json`.
+- `/accounting/journals` ofrece «Editar» a quien solo mira. Su ruta de cambio se abre con `journal_entries:view`
+  (`core/modules/manifests/contabilidad.manifest.ts:302`), y la API exige `accounting:manage_ledgers`
+  (`journal-entries/journals.controller.ts:42`). La de alta pide `journal_entries:create`, que tampoco basta.
+- `DELETE /chart-of-accounts/:id` se llama desde el cliente y no existe en la API.
+- `consolidation/consolidation.service.ts:1069` excluye las facturas anuladas y además resta sus notas de crédito.
+- Las cinco pantallas del bloque 1 que todavía confunden un fallo con un vacío.
+
+### Anotado para otros bloques
+
+- **Bloque 4:** `/unauthorized` no tiene región principal y enseña la dirección interna; «1 factura(s)» en unos 200
+  textos; en Ajustes › Inteligencia artificial, «Solo lectura» sale dos veces y con dos nombres para el mismo permiso.
+- **Bloque 5:** quien tiene `dashboard:view` y está limitado a una sucursal ve en Indicadores las cifras de toda la
+  empresa.

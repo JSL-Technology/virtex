@@ -130,7 +130,8 @@ a esas acciones. La fija una prueba (`repository.spec.ts:153-267`).
 
 **Las demás pantallas.** El barrido, acción por acción, está en la auditoría visual: 166 acciones se ofrecen sin
 comprobar el permiso, en 57 pantallas ([V-06](09-auditoria-visual.md#v-06-la-pantalla-ofrece-lo-que-el-servidor-va-a-negar) y su
-[anexo](evidencias/acciones-ofrecidas-sin-permiso.md)).
+[anexo](evidencias/acciones-ofrecidas-sin-permiso.md)). **Ya están corregidas**, salvo 20 de Contabilidad, y un control
+de CI impide que vuelvan ([registro](10-registro-de-correcciones.md#v-06-la-pantalla-ofrece-lo-que-el-servidor-va-a-negar)).
 
 ### Lo que encontró la auditoría visual en el código del cliente
 

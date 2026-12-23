@@ -113,7 +113,7 @@ productos, está en [09, sección 4](09-auditoria-visual.md#4-la-pregunta-de-las
 | ID | Corrección | Criterio de aceptación |
 |---|---|---|
 | **H-01** | **Hecho** (`9dec9683`) | Prueba «leaves the global Handlebars helpers… untouched (H-01)» |
-| **H-02** | **Hecho** (`ef455d34`) en el repositorio de archivos. El barrido de las demás pantallas también está hecho: quedan 166 acciones en 57 pantallas, que corrige [V-06](09-auditoria-visual.md#v-06-la-pantalla-ofrece-lo-que-el-servidor-va-a-negar) | Bloque «what a seat may change (H-02)» |
+| **H-02** | **Hecho** (`ef455d34`) en el repositorio de archivos. El barrido de las demás pantallas encontró 166 acciones en 57 pantallas ([V-06](09-auditoria-visual.md#v-06-la-pantalla-ofrece-lo-que-el-servidor-va-a-negar)), ya corregidas salvo 20 de Contabilidad ([registro](10-registro-de-correcciones.md#v-06-la-pantalla-ofrece-lo-que-el-servidor-va-a-negar)) | Bloque «what a seat may change (H-02)» |
 | **H-03** [PC] | Guardar el PDF al emitir (`generated_documents`). Reimprimir entrega el guardado. Si el documento se emitió antes del cambio y no tiene PDF guardado, reconstruirlo con los datos **congelados** en la factura, no con los vivos. | Prueba: emitir, cambiar la dirección, reimprimir y obtener la misma huella SHA-256 |
 | **H-04** | Endurecimiento de §2.5 | Pruebas: una plantilla con `<script>`, con `file:///etc/passwd` y con una URL externa no ejecuta ni carga nada |
 | **H-05** | Registro único `files` (§2.2), migrando los ocho sitios | Un análisis por empresa encuentra todos sus archivos desde una sola tabla |

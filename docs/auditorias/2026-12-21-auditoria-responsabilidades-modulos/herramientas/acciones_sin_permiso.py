@@ -41,6 +41,9 @@ def main():
     sal = ['# Acciones que se ofrecen sin tener el permiso', '',
            'Generado por `herramientas/acciones_sin_permiso.py` a partir de la medición de `herramientas/acciones_vs_permisos.mjs` (no se escribe a mano). El análisis está en '
            '[V-06](../09-auditoria-visual.md#v-06-la-pantalla-ofrece-lo-que-el-servidor-va-a-negar).', '',
+           '**Es la medición de la auditoría, y se conserva como el «antes».** Todas están corregidas menos las de Contabilidad '
+           '([registro](../10-registro-de-correcciones.md#v-06-la-pantalla-ofrece-lo-que-el-servidor-va-a-negar)). '
+           'El estado de hoy lo da `npm run verify:screen-permissions -- --report`.', '',
            'El servidor rechaza todas estas acciones cuando falta el permiso: **no es un agujero de seguridad**. Es una pantalla que promete lo que no va a cumplir.', '',
            '| Medida | Valor |', '|---|---|',
            f"| Rutas de la API leídas | {r['rutas_de_api']} |",

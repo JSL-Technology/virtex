@@ -131,6 +131,17 @@ personas sintéticas de prueba. Sus resultados están en [`evidencias/visual/`](
 | `recorrido-compras.js` | Requisición, aprobación, orden, recepción, factura y pago, con dos personas |
 | `recorrido-nomina.js` | Empleado, cálculo, aprobación y pago, con dos personas |
 
+**Comprueban las correcciones** ([10](../10-registro-de-correcciones.md))
+
+| Guion | Qué hace |
+|---|---|
+| `correcciones/bloque-1.js` | V-22, V-32, V-24, V-37 y V-36 |
+| `correcciones/personas-por-rol.mjs` | Crea una persona `QA-` por cada rol de fábrica y otra que solo puede mirar. Se puede repetir |
+| `correcciones/bloque-2.js [v21 v12 v11 v17 v06]` | Entra con cada una de esas personas. `v06` recorre todas las pantallas y secciones de Ajustes con la que solo mira, y cuenta los rechazos del servidor y las acciones que se le ofrecen |
+
+Lo que en la auditoría medían `inventario_ui.py` y `acciones_vs_permisos.mjs` es ahora un control del repositorio:
+`npm run verify:screen-permissions` (`tools/verify/support/client-screens.mjs` y `screen-actions.mjs`).
+
 **Capturas.** `shots-visual.js`, `shots-visual-2.js`, `-3` y `-4` toman la mayoría; `shots-h09.js`, `shots-fichas.js`,
 `shot-ncf.js`, `shot-nomina.js` y `shot-verificacion.js`, el resto. `seed-visual-33.ts` y `seed-documentos-33.mjs`
 preparan las personas y los documentos. `comun.js`, `sesion.js` y `marcas.js` son la base común, y `lado_a_lado.js` junta

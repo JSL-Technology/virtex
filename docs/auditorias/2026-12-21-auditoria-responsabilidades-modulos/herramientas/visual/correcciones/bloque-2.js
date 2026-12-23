@@ -204,6 +204,8 @@ async function visit(s, route) {
         found.boton_de_crear = await s.page.locator('.quick-create-menu').count();
         for (const [name, route] of [['tickets-de-caja', '/sales/history'], ['datasheets', '/datasheets'], ['ajustes-fiscal', '#settings/fiscal'], ['ajustes-ia', '#settings/ai']]) {
           await visit(s, route);
+          // The notice of the twelfth tab stands over the title of whatever comes next: wait for it to leave.
+          await s.page.locator('.toast-item').first().waitFor({ state: 'hidden', timeout: 12000 }).catch(() => {});
           await shot(s.page, `c-v06-solo-lectura-${name}`);
           await s.page.keyboard.press('Escape');
         }

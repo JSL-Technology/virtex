@@ -98,6 +98,12 @@ está en [`evidencias/salidas/`](evidencias/salidas/).
 7. **Referencias al código.** `ver_citas.py` enseña cada referencia junto a la frase que la usa, y se leyeron una por una
    en [08](08-modulo-contabilidad.md) y [09](09-auditoria-visual.md). Así apareció una que apuntaba al archivo equivocado.
 
+### 2.8 Las correcciones
+
+Cada corrección tiene su entrada en [10](10-registro-de-correcciones.md): la cita, la solución, su contraste con las
+reglas del encargo y lo que no cubre. Se da por hecha cuando una prueba fallaba antes y pasa después, y cuando se
+comprobó en el producto en marcha con la persona adecuada, no con quien administra la empresa.
+
 Los límites de cada parte están en [09, sección 11](09-auditoria-visual.md#11-límites).
 
 ## 3. Comprobaciones ejecutadas
