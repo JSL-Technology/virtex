@@ -23,40 +23,48 @@
  *    produced, and produces nothing new.
  *  - **One sale per key** (P-01): a burst of requests carrying the same `Idempotency-Key` rings
  *    one sale, however many arrive together.
+ *  - **Every document that moves goods, at once** (R-15): sales, invoices, credit notes and returns of
+ *    the same two products, in either order. All go through, and PostgreSQL reports no deadlock.
+ *  - **What a sale costs** (R-15): processor time and statements to the database, each with a limit.
  *
  * Rate limiting is raised for the run (`THROTTLE_LIMIT`), since every request comes from one
  * address. The limiter is not what is measured.
  *
  * Usage:
  *   LOAD_REQUESTS=300 LOAD_CONCURRENCY=20 LOAD_TERMINALS=4 OUT_DIR=… npm run verify:load
+ *   LOAD_MAX_CPU_MS and LOAD_MAX_QUERIES are the limits per sale.
+ *
+ * For what several instances sell together, over HTTP: `npm run measure:pos-capacity`.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
-process.env.THROTTLE_LIMIT ??= '1000000';
-// The E32 is signed. The probe signs with a self-signed certificate it makes on the spot, which the
-// API accepts only in a development or test process that opts in; no real certificate is involved.
-process.env.SIGNING_ALLOW_TEST_CERTIFICATES = 'true';
-// Nothing leaves this machine: every DGII endpoint points at a closed local port, so each
-// transmission fails at once as "authority not contacted" and the sale stays in contingency.
-for (const key of ['BASE_URL', 'CONSUMO_BASE_URL', 'SEED_URL', 'VALIDATE_SEED_URL', 'RECEPTION_URL', 'STATUS_URL', 'TRACKIDS_URL', 'APPROVAL_URL', 'DIRECTORY_URL']) {
-  process.env[`EINVOICE_DO_${key}`] = 'http://127.0.0.1:9';
-}
-
-import { DataSource } from 'typeorm';
-import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
-import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
-import { makeTestCertificate } from './support/test-certificate';
-import { OrganizationsService } from '../../apps/backend/api/src/app/organizations/organizations.service';
-import { FiscalRegimeSettingsService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-regime-settings.service';
-import { bootApplication, qaCompanySession, type QaCompanySession } from './support/qa-company-session';
+import { Client } from 'pg';
+// First, and for its effect: it says where the authority is before anything reads it.
+import { sellingCompany } from './support/selling-company';
+import { bootApplication, type QaCompanySession } from './support/qa-company-session';
 
 const REQUESTS = Number(process.env.LOAD_REQUESTS ?? 300);
 const CONCURRENCY = Number(process.env.LOAD_CONCURRENCY ?? 20);
 const BURST = Number(process.env.LOAD_SAME_KEY_BURST ?? 25);
 const TERMINALS = Number(process.env.LOAD_TERMINALS ?? 4);
 const OUT_DIR = process.env.OUT_DIR;
+/**
+ * What a sale may cost, whatever the machine is doing: the figures per second depend on it, these do not.
+ * Between two audits a till fell from 7.5 sales per second to 4.7, and nothing said so (R-15). The
+ * processor's has room for a slower machine; the queries' has little, since they are the same everywhere.
+ */
+const MAX_CPU_MS_PER_SALE = Number(process.env.LOAD_MAX_CPU_MS ?? 250);
+const MAX_QUERIES_PER_SALE = Number(process.env.LOAD_MAX_QUERIES ?? 160);
+
+/** Every statement this process sends to the database. */
+let queries = 0;
+const send = Client.prototype.query as (...args: unknown[]) => unknown;
+Client.prototype.query = function (this: Client, ...args: unknown[]) {
+  queries++;
+  return send.apply(this, args);
+} as never;
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -123,40 +131,17 @@ function summary(name: string, run: { samples: Sample[]; wallMs: number }, concu
 
 async function main() {
   const app = await bootApplication();
-  const company = await qaCompanySession(app, 'Carga');
-  check('a company is provisioned and its owner signs in', company.signedIn, company.organizationId);
+  const stock = REQUESTS * 3 + BURST + 10;
+  const { company, productId, saleAt } = await sellingCompany(app, 'Carga', stock);
+  check('a company is provisioned, its owner signs in and it has what it needs to sell', company.signedIn, company.organizationId);
   const results: Record<string, unknown> = {
     environment: { node: process.version, requests: REQUESTS, concurrency: CONCURRENCY, transport: 'fastify.inject (in process)' },
   };
 
-  // ── Setup: one taxed product with enough stock, one open shift ───────────────────────────
-  const stock = REQUESTS * 3 + BURST + 10;
-  const product = await company.call('POST', '/api/v1/inventory', { name: 'Producto de carga', sku: `LOAD-${Date.now()}`, price: 100, cost: 40, stock, taxTreatment: 'TAXED' });
-  const productId = product.json<{ id: string }>().id;
-  check('a product is created with stock', product.statusCode === 201 && Boolean(productId), `${product.statusCode} ${product.body.slice(0, 200)}`);
-  // The consumer's electronic receipt (DO: E32), from a range authorised for the run: without one
-  // the till hands plain tickets and the "no fiscal number twice" check would prove nothing.
-  // The TipoIngresos every receipt declares is the company's own answer: «01», operating income.
-  await app.get(OrganizationsService, { strict: false }).update(company.organizationId, { fiscalProfile: { tipoIngreso: '01' } } as never);
-  await app
-    .get(FiscalRegimeSettingsService, { strict: false })
-    .registerRange(company.organizationId, { documentType: 'E32', startsAt: 1, endsAt: stock + 100, validUntil: `${new Date().getFullYear() + 1}-12-31` });
-  const [{ tax_id: taxId }] = await company.query<{ tax_id: string }>(`SELECT tax_id FROM organizations WHERE id = $1`, [company.organizationId]);
-  const certificate = makeTestCertificate('SONDA CARGA', 30, taxId);
-  await runAsTenantJob(app.get(DataSource), company.organizationId, () =>
-    app.get(SigningCertificateService, { strict: false }).upload(company.organizationId, { pfx: certificate.pfx, password: certificate.password, alias: 'Carga' }),
-  );
   const shift = await company.call('POST', '/api/v1/pos/shifts', { terminalId: 'load', openingBalance: 0 });
   check('a shift is opened', shift.statusCode === 201, `${shift.statusCode} ${shift.body.slice(0, 200)}`);
 
-  const catalog = await company.call('GET', '/api/v1/pos/catalog');
-  const items = catalog.json<{ items?: Array<{ id: string; taxRate?: number }> } | Array<{ id: string; taxRate?: number }>>();
-  const listed = (Array.isArray(items) ? items : (items.items ?? [])).find((p) => p.id === productId);
-  const rate = Number(listed?.taxRate ?? 0.18);
-  const tax = Math.round(100 * rate * 100) / 100;
-  const total = 100 + tax;
-  const sale = { terminalId: 'load', items: [{ productId, productName: 'Producto de carga', price: 100, quantity: 1 }], subtotal: 100, tax, total, payments: [{ method: 'cash', amount: total }] };
-
+  const sale = saleAt('load');
   const first = await company.call('POST', '/api/v1/pos/sales', sale, { 'idempotency-key': `load-warmup-${Date.now()}` });
   check('a single sale goes through before the load', first.statusCode === 201, `${first.statusCode} ${first.body.slice(0, 300)}`);
   if (first.statusCode !== 201) throw new Error('setup failed');
@@ -164,8 +149,13 @@ async function main() {
 
   // ── A. POS sales under load ──────────────────────────────────────────────────────────────
   const stamp = Date.now();
+  const [cpuBefore, queriesBefore] = [process.cpuUsage(), queries];
   const sales = await pool(REQUESTS, CONCURRENCY, (i) => timed(() => company.call('POST', '/api/v1/pos/sales', sale, { 'idempotency-key': `load-${stamp}-${i}` })));
-  results.posSales = { ...summary('POST /pos/sales', sales), stampedTickets: stamped(sales.samples) };
+  const cpu = process.cpuUsage(cpuBefore);
+  const perSale = { cpuMs: +((cpu.user + cpu.system) / 1000 / REQUESTS).toFixed(1), queries: +((queries - queriesBefore) / REQUESTS).toFixed(1) };
+  results.posSales = { ...summary('POST /pos/sales', sales), stampedTickets: stamped(sales.samples), perSale };
+  check(`a sale costs at most ${MAX_CPU_MS_PER_SALE} ms of processor`, perSale.cpuMs <= MAX_CPU_MS_PER_SALE, `${perSale.cpuMs} ms`);
+  check(`and at most ${MAX_QUERIES_PER_SALE} queries`, perSale.queries <= MAX_QUERIES_PER_SALE, String(perSale.queries));
   console.log(`  tickets with the security code: ${stamped(sales.samples)}/${sales.samples.length}`);
   const ok = sales.samples.filter((s) => s.status === 201);
   check('every sale under load is accepted', ok.length === REQUESTS, `${ok.length}/${REQUESTS}; first failure: ${sales.samples.find((s) => s.status !== 201)?.body.slice(0, 300) ?? '—'}`);
@@ -264,6 +254,57 @@ async function main() {
     const [{ afterMulti }] = await company.query<{ afterMulti: string }>(`SELECT COALESCE(SUM(quantity_on_hand), 0) AS "afterMulti" FROM stock_levels WHERE product_id = $1`, [productId]);
     check('stock fell by exactly the units sold across tills', Number(beforeMulti) - Number(afterMulti) === multiOk, `before=${beforeMulti} after=${afterMulti} sold=${multiOk}`);
   }
+
+  // ── B2. Everything that moves the same goods, at once, in either order ───────────────────
+  // Each document holds what it has already taken while it waits for the rest: goods, fiscal numbers,
+  // journals. Taken in different orders by different documents, two of them wait for each other for ever,
+  // and PostgreSQL ends one of the two: a sale lost at the till.
+  const deadlocks = async () => Number((await company.query<{ deadlocks: string }>(`SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()`))[0].deadlocks);
+  const deadlocksBefore = await deadlocks();
+  const otherProduct = await company.call('POST', '/api/v1/inventory', { name: 'Otro producto', sku: `LOAD-B-${Date.now()}`, price: 100, cost: 40, stock: REQUESTS + 100, taxTreatment: 'TAXED' });
+  const buyer = await company.call('POST', '/api/v1/customers', { companyName: 'Cliente de carga', country: 'DO' });
+  const either = <T>(i: number, items: T[]): T[] => (Math.floor(i / KINDS) % 2 === 0 ? items : [...items].reverse());
+  const KINDS = 4;
+  const pair = [sale.items[0], { ...sale.items[0], productId: otherProduct.json<{ id: string }>().id, productName: 'Otro producto' }];
+  const today0 = (await company.query<{ today: string }>(`SELECT to_char((now() AT TIME ZONE 'America/Santo_Domingo')::date, 'YYYY-MM-DD') AS today`))[0].today;
+  const ring = (i: number, key: string) =>
+    company.call(
+      'POST',
+      '/api/v1/pos/sales',
+      { ...sale, terminalId: terminals[i % TERMINALS], items: either(i, pair), subtotal: 200, tax: sale.tax * 2, total: sale.total * 2, payments: [{ method: 'cash', amount: sale.total * 2 }] },
+      { 'idempotency-key': key },
+    );
+  const invoice = (i: number, key: string) =>
+    company.call(
+      'POST',
+      '/api/v1/invoices',
+      { customerId: buyer.json<{ id: string }>().id, issueDate: today0, dueDate: today0, fiscalDocumentType: 'E32', lineItems: either(i, pair).map((item) => ({ productId: item.productId, description: item.productName, quantity: 1, unitPrice: 100 })) },
+      { 'idempotency-key': key },
+    );
+  // Something to give back, made one by one.
+  const given: Array<{ sale: string; invoice: string }> = [];
+  for (let n = 0; n < 20; n++) {
+    const [rung, issued] = [await ring(n * KINDS, `load-given-s-${tstamp}-${n}`), await invoice(n * KINDS, `load-given-i-${tstamp}-${n}`)];
+    if (rung.statusCode !== 201 || issued.statusCode !== 201) throw new Error(`Nothing to give back: ${buyer.statusCode} ${rung.statusCode} ${issued.statusCode} ${issued.body.slice(0, 600)} ${buyer.body.slice(0, 300)}`);
+    given.push({ sale: rung.json<{ id: string }>().id, invoice: issued.json<{ id: string }>().id });
+  }
+  const mixed = await pool(given.length * KINDS, CONCURRENCY, (i) => {
+    const [kind, back, key] = [i % KINDS, given[Math.floor(i / KINDS)], `load-mixed-${tstamp}-${i}`];
+    if (kind === 0) return timed(() => ring(i, key));
+    if (kind === 1) return timed(() => invoice(i, key));
+    if (kind === 2) return timed(() => company.call('POST', `/api/v1/invoices/${back.invoice}/credit-note`, { reason: 'Devolución de la carga' }, { 'idempotency-key': key }));
+    return timed(() => company.call('POST', `/api/v1/pos/sales/${back.sale}/returns`, { terminalId: terminals[i % TERMINALS], lines: either(i, [0, 1]).map((lineIndex) => ({ lineIndex, quantity: 1 })), refundMethod: 'cash', reason: 'Devolución de la carga' }, { 'idempotency-key': key }));
+  });
+  results.mixedDocuments = summary('sales, invoices, credit notes and returns of the same two products', mixed);
+  check(
+    'documents that move the same goods in any order never lose one another',
+    mixed.samples.every((s) => s.status === 201),
+    `${JSON.stringify((results.mixedDocuments as { statuses: unknown }).statuses)} ${mixed.samples.find((s) => s.status !== 201)?.body.slice(0, 300) ?? ''}`,
+  );
+  // PostgreSQL adds a backend's count to the total a moment after it goes idle.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const deadlocked = (await deadlocks()) - deadlocksBefore;
+  check('and PostgreSQL ends none of them for waiting on each other', deadlocked === 0, `${deadlocked} deadlocks`);
 
   // ── C. Journal entries under load ────────────────────────────────────────────────────────
   const [cash] = await company.query<{ id: string }>(`SELECT id FROM accounts WHERE organization_id = $1 AND system_role = 'CASH'`, [company.organizationId]);

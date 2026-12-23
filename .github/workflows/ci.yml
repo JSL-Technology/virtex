@@ -617,6 +617,19 @@ jobs:
           DB_USERNAME: virtex_app
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
 
+      # Many tills at once (R-15), as the role the API uses in production: no number twice, no sale
+      # lost to another document that moves the same goods, and what a sale costs in processor and in
+      # queries under a limit. Nobody ran it, and between two audits a sale came to cost twice as much
+      # and two products on a ticket could lose it. Fewer sales than by hand: it proves, it does not
+      # measure how many a server takes (`npm run measure:pos-capacity`).
+      - name: npm run verify:load (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:load
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+          LOAD_REQUESTS: '60'
+
       # Proves a new company can keep, reorganise and close its books: the chart is valid from the
       # start of the open fiscal year (not from the signup date), merging an account moves its
       # balance by reclassification and never rewrites a posted line, the annual close works with a
