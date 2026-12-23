@@ -180,6 +180,16 @@ describe('InvoiceDetailPage', () => {
     }
   });
 
+  // R-16: an order of the online shop is looked up by the number the shop knows it by.
+  it('states what the system that created it calls it, and nothing where no system did', () => {
+    const meta = () => (fixture.nativeElement as HTMLElement).querySelector('.invoice-meta')?.textContent ?? '';
+    expect(meta()).not.toContain('invoices.detail.external_reference');
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [], externalReference: 'pedido-1042' } as never);
+    fixture.detectChanges();
+    expect(meta()).toContain('invoices.detail.external_reference');
+    expect(meta()).toContain('pedido-1042');
+  });
+
   /**
    * QA-20: the authority rejected E310000000004 and its header still read «Por cobrar», above the
    * card that asked for it to be reissued or annulled. A document the authority holds nothing valid

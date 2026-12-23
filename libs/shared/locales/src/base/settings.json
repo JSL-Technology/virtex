@@ -2362,6 +2362,761 @@
     "en": "You are not allowed to see the state of this integration.",
     "pt": "Você não tem permissão para ver o estado desta integração."
   },
+  "settings.integrations.name": {
+    "es": "Nombre",
+    "en": "Name",
+    "pt": "Nome"
+  },
+  "settings.integrations.name_required": {
+    "es": "Escribe un nombre de al menos 3 letras.",
+    "en": "Enter a name of at least 3 letters.",
+    "pt": "Escreva um nome de pelo menos 3 letras."
+  },
+  "settings.integrations.status": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Situação"
+  },
+  "settings.integrations.created": {
+    "es": "Creada el {{date}} por {{name}}",
+    "en": "Created on {{date}} by {{name}}",
+    "pt": "Criada em {{date}} por {{name}}"
+  },
+  "settings.integrations.not_yours": {
+    "es": "Tú no tienes este permiso, así que no puedes darlo.",
+    "en": "You do not hold this permission, so you cannot grant it.",
+    "pt": "Você não tem esta permissão, então não pode concedê-la."
+  },
+  "settings.integrations.working": {
+    "es": "Guardando…",
+    "en": "Saving…",
+    "pt": "Salvando…"
+  },
+  "settings.integrations.kept": {
+    "es": "Ya la guardé",
+    "en": "I have kept it",
+    "pt": "Já guardei"
+  },
+  "settings.integrations.copied": {
+    "es": "Copiado.",
+    "en": "Copied.",
+    "pt": "Copiado."
+  },
+  "settings.integrations.copy_failed": {
+    "es": "No se pudo copiar. Quedó seleccionado para que lo copies tú.",
+    "en": "It could not be copied. It is selected so you can copy it yourself.",
+    "pt": "Não foi possível copiar. Ficou selecionado para você copiar."
+  },
+  "settings.integrations.overlap.label": {
+    "es": "Lo que se reemplaza sigue funcionando",
+    "en": "What is replaced keeps working for",
+    "pt": "O que é substituído continua funcionando"
+  },
+  "settings.integrations.overlap.none": {
+    "es": "Nada: deja de funcionar ahora mismo",
+    "en": "No time: it stops working right now",
+    "pt": "Nada: para de funcionar agora mesmo"
+  },
+  "settings.integrations.overlap.day": {
+    "es": "24 horas",
+    "en": "24 hours",
+    "pt": "24 horas"
+  },
+  "settings.integrations.overlap.three_days": {
+    "es": "3 días",
+    "en": "3 days",
+    "pt": "3 dias"
+  },
+  "settings.integrations.overlap.week": {
+    "es": "7 días",
+    "en": "7 days",
+    "pt": "7 dias"
+  },
+  "settings.integrations.scope.customers_view": {
+    "es": "Consultar clientes",
+    "en": "Read customers",
+    "pt": "Consultar clientes"
+  },
+  "settings.integrations.scope.customers_create": {
+    "es": "Crear clientes",
+    "en": "Create customers",
+    "pt": "Criar clientes"
+  },
+  "settings.integrations.scope.customers_edit": {
+    "es": "Modificar clientes",
+    "en": "Change customers",
+    "pt": "Alterar clientes"
+  },
+  "settings.integrations.scope.products_view": {
+    "es": "Consultar productos, precios y existencias",
+    "en": "Read products, prices and stock",
+    "pt": "Consultar produtos, preços e estoque"
+  },
+  "settings.integrations.scope.invoices_view": {
+    "es": "Consultar facturas",
+    "en": "Read invoices",
+    "pt": "Consultar faturas"
+  },
+  "settings.integrations.scope.invoices_create": {
+    "es": "Crear y emitir facturas",
+    "en": "Create and issue invoices",
+    "pt": "Criar e emitir faturas"
+  },
+  "settings.integrations.event.customer_created": {
+    "es": "Cliente creado",
+    "en": "Customer created",
+    "pt": "Cliente criado"
+  },
+  "settings.integrations.event.customer_updated": {
+    "es": "Cliente modificado",
+    "en": "Customer changed",
+    "pt": "Cliente alterado"
+  },
+  "settings.integrations.event.customer_deleted": {
+    "es": "Cliente eliminado",
+    "en": "Customer deleted",
+    "pt": "Cliente excluído"
+  },
+  "settings.integrations.event.customer_payment_received": {
+    "es": "Cobro recibido",
+    "en": "Payment received",
+    "pt": "Recebimento registrado"
+  },
+  "settings.integrations.event.customer_payment_voided": {
+    "es": "Cobro anulado",
+    "en": "Payment voided",
+    "pt": "Recebimento anulado"
+  },
+  "settings.integrations.event.invoice_issued": {
+    "es": "Factura o nota emitida",
+    "en": "Invoice or note issued",
+    "pt": "Fatura ou nota emitida"
+  },
+  "settings.integrations.event.invoice_voided": {
+    "es": "Factura o nota anulada",
+    "en": "Invoice or note voided",
+    "pt": "Fatura ou nota anulada"
+  },
+  "settings.integrations.event.invoice_fiscal_status_changed": {
+    "es": "Cambio del estado fiscal",
+    "en": "Fiscal status changed",
+    "pt": "Mudança da situação fiscal"
+  },
+  "settings.integrations.event.webhook_test": {
+    "es": "Mensaje de prueba",
+    "en": "Test message",
+    "pt": "Mensagem de teste"
+  },
+  "settings.integrations.event.other": {
+    "es": "Otro evento",
+    "en": "Another event",
+    "pt": "Outro evento"
+  },
+  "settings.integrations.failure.private_address": {
+    "es": "La dirección es de una red privada",
+    "en": "The address is in a private network",
+    "pt": "O endereço é de uma rede privada"
+  },
+  "settings.integrations.failure.host_unresolvable": {
+    "es": "No se encontró el servidor",
+    "en": "The server was not found",
+    "pt": "O servidor não foi encontrado"
+  },
+  "settings.integrations.failure.timeout": {
+    "es": "El servidor no respondió en 10 segundos",
+    "en": "The server did not answer within 10 seconds",
+    "pt": "O servidor não respondeu em 10 segundos"
+  },
+  "settings.integrations.failure.tls_failed": {
+    "es": "El certificado del servidor no es válido",
+    "en": "The server’s certificate is not valid",
+    "pt": "O certificado do servidor não é válido"
+  },
+  "settings.integrations.failure.connection_failed": {
+    "es": "No se pudo conectar con el servidor",
+    "en": "Could not connect to the server",
+    "pt": "Não foi possível conectar ao servidor"
+  },
+  "settings.integrations.api_keys.title": {
+    "es": "Claves de API",
+    "en": "API keys",
+    "pt": "Chaves de API"
+  },
+  "settings.integrations.api_keys.description": {
+    "es": "Para que otro programa, como tu tienda en línea o tu CRM, pueda consultar y registrar datos de esta empresa. Cada clave solo puede lo que elijas.",
+    "en": "For another program, such as your online store or your CRM, to read and record this company’s data. Each key can only do what you choose.",
+    "pt": "Para que outro programa, como sua loja virtual ou seu CRM, consulte e registre dados desta empresa. Cada chave só pode o que você escolher."
+  },
+  "settings.integrations.api_keys.address": {
+    "es": "Dirección de la API:",
+    "en": "API address:",
+    "pt": "Endereço da API:"
+  },
+  "settings.integrations.api_keys.contract": {
+    "es": "Contrato para quien integra (OpenAPI)",
+    "en": "Contract for integrators (OpenAPI)",
+    "pt": "Contrato para quem integra (OpenAPI)"
+  },
+  "settings.integrations.api_keys.new": {
+    "es": "Nueva clave",
+    "en": "New key",
+    "pt": "Nova chave"
+  },
+  "settings.integrations.api_keys.none": {
+    "es": "No hay claves en uso. Crea una por cada programa que vayas a conectar.",
+    "en": "No keys in use. Create one for each program you connect.",
+    "pt": "Não há chaves em uso. Crie uma para cada programa que você for conectar."
+  },
+  "settings.integrations.api_keys.may": {
+    "es": "Qué puede hacer",
+    "en": "What it can do",
+    "pt": "O que pode fazer"
+  },
+  "settings.integrations.api_keys.may_required": {
+    "es": "Elige al menos un permiso.",
+    "en": "Choose at least one permission.",
+    "pt": "Escolha pelo menos uma permissão."
+  },
+  "settings.integrations.api_keys.name_help": {
+    "es": "El programa que la va a usar, por ejemplo «Tienda en línea».",
+    "en": "The program that will use it, for example “Online store”.",
+    "pt": "O programa que vai usá-la, por exemplo «Loja virtual»."
+  },
+  "settings.integrations.api_keys.lifetime": {
+    "es": "Vigencia",
+    "en": "Valid for",
+    "pt": "Validade"
+  },
+  "settings.integrations.api_keys.lifetime_help": {
+    "es": "Dejará de funcionar el {{date}} y avisaremos dos semanas antes.",
+    "en": "It will stop working on {{date}}, and we will tell you two weeks before.",
+    "pt": "Vai parar de funcionar em {{date}} e avisaremos duas semanas antes."
+  },
+  "settings.integrations.api_keys.days": {
+    "es": "{{days}} días",
+    "en": "{{days}} days",
+    "pt": "{{days}} dias"
+  },
+  "settings.integrations.api_keys.acts_as_you": {
+    "es": "La clave actúa en tu nombre: si pierdes un permiso o sales de la empresa, ella también.",
+    "en": "The key acts on your behalf: if you lose a permission or leave the company, so does the key.",
+    "pt": "A chave age em seu nome: se você perder uma permissão ou sair da empresa, ela também."
+  },
+  "settings.integrations.api_keys.issue": {
+    "es": "Crear clave",
+    "en": "Create key",
+    "pt": "Criar chave"
+  },
+  "settings.integrations.api_keys.issue_failed": {
+    "es": "No se pudo crear la clave. Inténtalo de nuevo.",
+    "en": "The key could not be created. Try again.",
+    "pt": "Não foi possível criar a chave. Tente novamente."
+  },
+  "settings.integrations.api_keys.issued_title": {
+    "es": "Tu clave nueva",
+    "en": "Your new key",
+    "pt": "Sua chave nova"
+  },
+  "settings.integrations.api_keys.token": {
+    "es": "Clave de API",
+    "en": "API key",
+    "pt": "Chave de API"
+  },
+  "settings.integrations.api_keys.once": {
+    "es": "Cópiala y guárdala en el programa que la va a usar. No volveremos a mostrarla.",
+    "en": "Copy it and store it in the program that will use it. We will not show it again.",
+    "pt": "Copie-a e guarde-a no programa que vai usá-la. Não vamos mostrá-la de novo."
+  },
+  "settings.integrations.api_keys.how_to_send": {
+    "es": "El programa la envía en cada petición, en el encabezado Authorization: Bearer.",
+    "en": "The program sends it with every request, in the Authorization: Bearer header.",
+    "pt": "O programa a envia em cada requisição, no cabeçalho Authorization: Bearer."
+  },
+  "settings.integrations.api_keys.rotate": {
+    "es": "Renovar",
+    "en": "Renew",
+    "pt": "Renovar"
+  },
+  "settings.integrations.api_keys.rotate_named": {
+    "es": "Renovar la clave {{name}}",
+    "en": "Renew the key {{name}}",
+    "pt": "Renovar a chave {{name}}"
+  },
+  "settings.integrations.api_keys.rotate_title": {
+    "es": "Renovar la clave",
+    "en": "Renew the key",
+    "pt": "Renovar a chave"
+  },
+  "settings.integrations.api_keys.rotate_help": {
+    "es": "Se creará otra clave con los mismos permisos que «{{name}}». Deja un tiempo en que funcionen las dos, para cambiarla en el programa sin cortes.",
+    "en": "Another key will be created with the same permissions as “{{name}}”. Leave some time in which both work, to change it in the program without a cut.",
+    "pt": "Será criada outra chave com as mesmas permissões de «{{name}}». Deixe um tempo em que as duas funcionem, para trocá-la no programa sem interrupção."
+  },
+  "settings.integrations.api_keys.revoke": {
+    "es": "Revocar",
+    "en": "Revoke",
+    "pt": "Revogar"
+  },
+  "settings.integrations.api_keys.revoke_named": {
+    "es": "Revocar la clave {{name}}",
+    "en": "Revoke the key {{name}}",
+    "pt": "Revogar a chave {{name}}"
+  },
+  "settings.integrations.api_keys.revoke_title": {
+    "es": "¿Revocar esta clave?",
+    "en": "Revoke this key?",
+    "pt": "Revogar esta chave?"
+  },
+  "settings.integrations.api_keys.revoke_message": {
+    "es": "El programa que usa «{{name}}» dejará de entrar ahora mismo, y no se puede deshacer.",
+    "en": "The program that uses “{{name}}” will be shut out right now, and this cannot be undone.",
+    "pt": "O programa que usa «{{name}}» deixará de entrar agora mesmo, e isso não pode ser desfeito."
+  },
+  "settings.integrations.api_keys.revoked": {
+    "es": "La clave «{{name}}» ya no funciona.",
+    "en": "The key “{{name}}” no longer works.",
+    "pt": "A chave «{{name}}» não funciona mais."
+  },
+  "settings.integrations.api_keys.revoke_failed": {
+    "es": "No se pudo revocar la clave. Inténtalo de nuevo.",
+    "en": "The key could not be revoked. Try again.",
+    "pt": "Não foi possível revogar a chave. Tente novamente."
+  },
+  "settings.integrations.api_keys.last_used": {
+    "es": "Último uso",
+    "en": "Last used",
+    "pt": "Último uso"
+  },
+  "settings.integrations.api_keys.never_used": {
+    "es": "Sin usar",
+    "en": "Never used",
+    "pt": "Sem uso"
+  },
+  "settings.integrations.api_keys.until": {
+    "es": "Hasta el {{date}}",
+    "en": "Until {{date}}",
+    "pt": "Até {{date}}"
+  },
+  "settings.integrations.api_keys.expires_soon": {
+    "es": "Caduca pronto",
+    "en": "Expires soon",
+    "pt": "Expira em breve"
+  },
+  "settings.integrations.api_keys.replaced": {
+    "es": "Reemplazada",
+    "en": "Replaced",
+    "pt": "Substituída"
+  },
+  "settings.integrations.api_keys.ends_in": {
+    "es": "Termina en {{hint}}",
+    "en": "Ends in {{hint}}",
+    "pt": "Termina em {{hint}}"
+  },
+  "settings.integrations.api_keys.lost_scope": {
+    "es": "{{name}} ya no tiene este permiso",
+    "en": "{{name}} no longer holds this permission",
+    "pt": "{{name}} não tem mais esta permissão"
+  },
+  "settings.integrations.api_keys.owner_gone": {
+    "es": "{{name}} ya no trabaja en la empresa: la clave no abre nada. Renuévala para que actúe en tu nombre.",
+    "en": "{{name}} no longer works in the company: the key opens nothing. Renew it so that it acts on your behalf.",
+    "pt": "{{name}} não trabalha mais na empresa: a chave não abre nada. Renove-a para que aja em seu nome."
+  },
+  "settings.integrations.api_keys.state.active": {
+    "es": "Activa",
+    "en": "Active",
+    "pt": "Ativa"
+  },
+  "settings.integrations.api_keys.state.expired": {
+    "es": "Caducada",
+    "en": "Expired",
+    "pt": "Expirada"
+  },
+  "settings.integrations.api_keys.state.revoked": {
+    "es": "Revocada",
+    "en": "Revoked",
+    "pt": "Revogada"
+  },
+  "settings.integrations.api_keys.state.owner_without_access": {
+    "es": "Sin acceso",
+    "en": "No access",
+    "pt": "Sem acesso"
+  },
+  "settings.integrations.api_keys.show_old": {
+    "es": "Ver las que ya no funcionan ({{count}})",
+    "en": "Show those that no longer work ({{count}})",
+    "pt": "Ver as que não funcionam mais ({{count}})"
+  },
+  "settings.integrations.api_keys.hide_old": {
+    "es": "Ocultar las que ya no funcionan",
+    "en": "Hide those that no longer work",
+    "pt": "Ocultar as que não funcionam mais"
+  },
+  "settings.integrations.webhooks.title": {
+    "es": "Webhooks",
+    "en": "Webhooks",
+    "pt": "Webhooks"
+  },
+  "settings.integrations.webhooks.description": {
+    "es": "Avisamos a tu programa en el momento en que algo pasa, sin que tenga que preguntar. Cada mensaje va firmado y, si tu servidor falla, se reintenta durante unas 72 horas.",
+    "en": "We tell your program the moment something happens, without it having to ask. Every message is signed and, if your server fails, it is retried for about 72 hours.",
+    "pt": "Avisamos o seu programa no momento em que algo acontece, sem que ele precise perguntar. Cada mensagem vai assinada e, se o seu servidor falhar, é reenviada por cerca de 72 horas."
+  },
+  "settings.integrations.webhooks.new": {
+    "es": "Nuevo webhook",
+    "en": "New webhook",
+    "pt": "Novo webhook"
+  },
+  "settings.integrations.webhooks.none": {
+    "es": "No hay webhooks. Crea uno con la dirección en la que tu programa espera los avisos.",
+    "en": "There are no webhooks. Create one with the address where your program expects the notices.",
+    "pt": "Não há webhooks. Crie um com o endereço em que seu programa espera os avisos."
+  },
+  "settings.integrations.webhooks.url": {
+    "es": "Dirección",
+    "en": "Address",
+    "pt": "Endereço"
+  },
+  "settings.integrations.webhooks.url_help": {
+    "es": "De tu servidor, con https y accesible desde internet.",
+    "en": "On your server, with https and reachable from the internet.",
+    "pt": "Do seu servidor, com https e acessível pela internet."
+  },
+  "settings.integrations.webhooks.url_required": {
+    "es": "Escribe una dirección que empiece por https://.",
+    "en": "Enter an address that starts with https://.",
+    "pt": "Escreva um endereço que comece com https://."
+  },
+  "settings.integrations.webhooks.tell_of": {
+    "es": "Avisar cuando",
+    "en": "Notify when",
+    "pt": "Avisar quando"
+  },
+  "settings.integrations.webhooks.events_required": {
+    "es": "Elige al menos un evento.",
+    "en": "Choose at least one event.",
+    "pt": "Escolha pelo menos um evento."
+  },
+  "settings.integrations.webhooks.edit_title": {
+    "es": "Editar webhook",
+    "en": "Edit webhook",
+    "pt": "Editar webhook"
+  },
+  "settings.integrations.webhooks.edit_named": {
+    "es": "Editar el webhook {{name}}",
+    "en": "Edit the webhook {{name}}",
+    "pt": "Editar o webhook {{name}}"
+  },
+  "settings.integrations.webhooks.saved": {
+    "es": "El webhook «{{name}}» quedó guardado.",
+    "en": "The webhook “{{name}}” was saved.",
+    "pt": "O webhook «{{name}}» foi salvo."
+  },
+  "settings.integrations.webhooks.save_failed": {
+    "es": "No se pudo guardar el webhook. Inténtalo de nuevo.",
+    "en": "The webhook could not be saved. Try again.",
+    "pt": "Não foi possível salvar o webhook. Tente novamente."
+  },
+  "settings.integrations.webhooks.issued_title": {
+    "es": "Clave para verificar la firma",
+    "en": "Key to verify the signature",
+    "pt": "Chave para verificar a assinatura"
+  },
+  "settings.integrations.webhooks.secret": {
+    "es": "Clave de firma",
+    "en": "Signing key",
+    "pt": "Chave de assinatura"
+  },
+  "settings.integrations.webhooks.once": {
+    "es": "Cópiala y guárdala en tu servidor. No volveremos a mostrarla.",
+    "en": "Copy it and store it on your server. We will not show it again.",
+    "pt": "Copie-a e guarde-a no seu servidor. Não vamos mostrá-la de novo."
+  },
+  "settings.integrations.webhooks.how_to_verify": {
+    "es": "Con ella tu servidor comprueba que cada mensaje es nuestro: la firma sigue la norma Standard Webhooks y llega en el encabezado webhook-signature.",
+    "en": "With it your server checks that each message is ours: the signature follows the Standard Webhooks specification and comes in the webhook-signature header.",
+    "pt": "Com ela o seu servidor confere que cada mensagem é nossa: a assinatura segue a norma Standard Webhooks e chega no cabeçalho webhook-signature."
+  },
+  "settings.integrations.webhooks.rotate": {
+    "es": "Cambiar clave de firma",
+    "en": "Change signing key",
+    "pt": "Trocar chave de assinatura"
+  },
+  "settings.integrations.webhooks.rotate_named": {
+    "es": "Cambiar la clave de firma de {{name}}",
+    "en": "Change the signing key of {{name}}",
+    "pt": "Trocar a chave de assinatura de {{name}}"
+  },
+  "settings.integrations.webhooks.rotate_title": {
+    "es": "Cambiar la clave de firma",
+    "en": "Change the signing key",
+    "pt": "Trocar a chave de assinatura"
+  },
+  "settings.integrations.webhooks.rotate_help": {
+    "es": "Se creará otra clave de firma para «{{name}}». Mientras valgan las dos, cada mensaje llevará ambas firmas y tu servidor no rechazará ninguno.",
+    "en": "Another signing key will be created for “{{name}}”. While both are good, each message carries both signatures and your server will not refuse any.",
+    "pt": "Será criada outra chave de assinatura para «{{name}}». Enquanto as duas valerem, cada mensagem levará ambas as assinaturas e o seu servidor não recusará nenhuma."
+  },
+  "settings.integrations.webhooks.two_secrets": {
+    "es": "Dos claves de firma hasta el {{date}}",
+    "en": "Two signing keys until {{date}}",
+    "pt": "Duas chaves de assinatura até {{date}}"
+  },
+  "settings.integrations.webhooks.state.active": {
+    "es": "Activo",
+    "en": "Active",
+    "pt": "Ativo"
+  },
+  "settings.integrations.webhooks.state.paused": {
+    "es": "En pausa",
+    "en": "Paused",
+    "pt": "Em pausa"
+  },
+  "settings.integrations.webhooks.state.disabled": {
+    "es": "Detenido",
+    "en": "Stopped",
+    "pt": "Parado"
+  },
+  "settings.integrations.webhooks.failing": {
+    "es": "Fallando",
+    "en": "Failing",
+    "pt": "Falhando"
+  },
+  "settings.integrations.webhooks.failing_note": {
+    "es": "Tu servidor no acepta los mensajes desde el {{date}}; seguimos intentándolo. En el registro está lo que responde.",
+    "en": "Your server has not taken a message since {{date}}; we are still trying. The log says what it answers.",
+    "pt": "O seu servidor não aceita as mensagens desde {{date}}; continuamos tentando. No registro está o que ele responde."
+  },
+  "settings.integrations.webhooks.stopped_unreachable": {
+    "es": "Se detuvo el {{date}} porque tu servidor no aceptó ningún mensaje en unas 72 horas. Lo que pasa mientras tanto se guarda 30 días: reanúdalo cuando el servidor funcione.",
+    "en": "It was stopped on {{date}} because your server accepted no messages for about 72 hours. What happens meanwhile is kept for 30 days: resume it when the server works.",
+    "pt": "Foi parado em {{date}} porque o seu servidor não aceitou nenhuma mensagem em cerca de 72 horas. O que acontecer enquanto isso fica guardado por 30 dias: retome-o quando o servidor funcionar."
+  },
+  "settings.integrations.webhooks.stopped_gone": {
+    "es": "Se detuvo el {{date}} porque tu servidor respondió que esa dirección ya no existe (HTTP 410). Corrige la dirección y reanúdalo.",
+    "en": "It was stopped on {{date}} because your server answered that this address no longer exists (HTTP 410). Correct the address and resume it.",
+    "pt": "Foi parado em {{date}} porque o seu servidor respondeu que esse endereço não existe mais (HTTP 410). Corrija o endereço e retome-o."
+  },
+  "settings.integrations.webhooks.paused_note": {
+    "es": "No se envía nada. Lo que pasa mientras tanto se guarda 30 días y saldrá al reanudarlo.",
+    "en": "Nothing is sent. What happens meanwhile is kept for 30 days and will go out when you resume it.",
+    "pt": "Nada é enviado. O que acontecer enquanto isso fica guardado por 30 dias e sairá ao retomá-lo."
+  },
+  "settings.integrations.webhooks.last_success": {
+    "es": "Último mensaje entregado: {{date}}",
+    "en": "Last message delivered: {{date}}",
+    "pt": "Última mensagem entregue: {{date}}"
+  },
+  "settings.integrations.webhooks.nothing_yet": {
+    "es": "Todavía no se ha entregado ningún mensaje",
+    "en": "No message delivered yet",
+    "pt": "Nenhuma mensagem entregue ainda"
+  },
+  "settings.integrations.webhooks.pending": {
+    "es": "{{count}} por entregar",
+    "en": "{{count}} to deliver",
+    "pt": "{{count}} por entregar"
+  },
+  "settings.integrations.webhooks.failed": {
+    "es": "{{count}} sin entregar",
+    "en": "{{count}} not delivered",
+    "pt": "{{count}} não entregues"
+  },
+  "settings.integrations.webhooks.test": {
+    "es": "Enviar prueba",
+    "en": "Send test",
+    "pt": "Enviar teste"
+  },
+  "settings.integrations.webhooks.test_named": {
+    "es": "Enviar una prueba a {{name}}",
+    "en": "Send a test to {{name}}",
+    "pt": "Enviar um teste a {{name}}"
+  },
+  "settings.integrations.webhooks.test_failed": {
+    "es": "No se pudo enviar la prueba. Inténtalo de nuevo.",
+    "en": "The test could not be sent. Try again.",
+    "pt": "Não foi possível enviar o teste. Tente novamente."
+  },
+  "settings.integrations.webhooks.pause": {
+    "es": "Pausar",
+    "en": "Pause",
+    "pt": "Pausar"
+  },
+  "settings.integrations.webhooks.pause_named": {
+    "es": "Pausar {{name}}",
+    "en": "Pause {{name}}",
+    "pt": "Pausar {{name}}"
+  },
+  "settings.integrations.webhooks.paused": {
+    "es": "El webhook «{{name}}» está en pausa.",
+    "en": "The webhook “{{name}}” is paused.",
+    "pt": "O webhook «{{name}}» está em pausa."
+  },
+  "settings.integrations.webhooks.pause_failed": {
+    "es": "No se pudo pausar. Inténtalo de nuevo.",
+    "en": "It could not be paused. Try again.",
+    "pt": "Não foi possível pausar. Tente novamente."
+  },
+  "settings.integrations.webhooks.resume": {
+    "es": "Reanudar",
+    "en": "Resume",
+    "pt": "Retomar"
+  },
+  "settings.integrations.webhooks.resume_named": {
+    "es": "Reanudar {{name}}",
+    "en": "Resume {{name}}",
+    "pt": "Retomar {{name}}"
+  },
+  "settings.integrations.webhooks.resumed": {
+    "es": "El webhook «{{name}}» vuelve a enviar.",
+    "en": "The webhook “{{name}}” is sending again.",
+    "pt": "O webhook «{{name}}» voltou a enviar."
+  },
+  "settings.integrations.webhooks.resume_failed": {
+    "es": "No se pudo reanudar. Inténtalo de nuevo.",
+    "en": "It could not be resumed. Try again.",
+    "pt": "Não foi possível retomar. Tente novamente."
+  },
+  "settings.integrations.webhooks.remove_named": {
+    "es": "Eliminar {{name}}",
+    "en": "Delete {{name}}",
+    "pt": "Excluir {{name}}"
+  },
+  "settings.integrations.webhooks.remove_title": {
+    "es": "¿Eliminar este webhook?",
+    "en": "Delete this webhook?",
+    "pt": "Excluir este webhook?"
+  },
+  "settings.integrations.webhooks.remove_message": {
+    "es": "«{{name}}» dejará de recibir avisos, y se borran su registro y lo que estaba por entregar.",
+    "en": "“{{name}}” will stop receiving notices, and its log and what was still to deliver are deleted.",
+    "pt": "«{{name}}» deixará de receber avisos, e são apagados o seu registro e o que estava por entregar."
+  },
+  "settings.integrations.webhooks.removed": {
+    "es": "El webhook «{{name}}» se eliminó.",
+    "en": "The webhook “{{name}}” was deleted.",
+    "pt": "O webhook «{{name}}» foi excluído."
+  },
+  "settings.integrations.webhooks.remove_failed": {
+    "es": "No se pudo eliminar. Inténtalo de nuevo.",
+    "en": "It could not be deleted. Try again.",
+    "pt": "Não foi possível excluir. Tente novamente."
+  },
+  "settings.integrations.webhooks.log": {
+    "es": "Registro",
+    "en": "Log",
+    "pt": "Registro"
+  },
+  "settings.integrations.webhooks.log_named": {
+    "es": "Ver el registro de {{name}}",
+    "en": "See the log of {{name}}",
+    "pt": "Ver o registro de {{name}}"
+  },
+  "settings.integrations.webhooks.log_title": {
+    "es": "Registro de entregas",
+    "en": "Delivery log",
+    "pt": "Registro de entregas"
+  },
+  "settings.integrations.webhooks.log_note": {
+    "es": "Se guardan 30 días. Al reenviar, el mensaje lleva el mismo identificador, para que tu servidor no lo procese dos veces.",
+    "en": "Kept for 30 days. When sent again, a message carries the same identifier, so that your server does not process it twice.",
+    "pt": "Ficam guardadas por 30 dias. Ao reenviar, a mensagem leva o mesmo identificador, para que o seu servidor não a processe duas vezes."
+  },
+  "settings.integrations.webhooks.log_none": {
+    "es": "Todavía no hay mensajes.",
+    "en": "No messages yet.",
+    "pt": "Ainda não há mensagens."
+  },
+  "settings.integrations.webhooks.log_none_so": {
+    "es": "No hay mensajes en ese estado.",
+    "en": "No messages in that state.",
+    "pt": "Não há mensagens nessa situação."
+  },
+  "settings.integrations.webhooks.all": {
+    "es": "Todos",
+    "en": "All",
+    "pt": "Todas"
+  },
+  "settings.integrations.webhooks.event": {
+    "es": "Mensaje",
+    "en": "Message",
+    "pt": "Mensagem"
+  },
+  "settings.integrations.webhooks.answer": {
+    "es": "Última respuesta",
+    "en": "Last answer",
+    "pt": "Última resposta"
+  },
+  "settings.integrations.webhooks.delivery.pending": {
+    "es": "Por entregar",
+    "en": "To deliver",
+    "pt": "Por entregar"
+  },
+  "settings.integrations.webhooks.delivery.delivered": {
+    "es": "Entregado",
+    "en": "Delivered",
+    "pt": "Entregue"
+  },
+  "settings.integrations.webhooks.delivery.failed": {
+    "es": "Sin entregar",
+    "en": "Not delivered",
+    "pt": "Não entregue"
+  },
+  "settings.integrations.webhooks.next_attempt": {
+    "es": "Se reintenta el {{date}}",
+    "en": "Next attempt {{date}}",
+    "pt": "Nova tentativa em {{date}}"
+  },
+  "settings.integrations.webhooks.show_detail": {
+    "es": "Ver detalle",
+    "en": "See detail",
+    "pt": "Ver detalhe"
+  },
+  "settings.integrations.webhooks.hide_detail": {
+    "es": "Ocultar detalle",
+    "en": "Hide detail",
+    "pt": "Ocultar detalhe"
+  },
+  "settings.integrations.webhooks.message": {
+    "es": "Lo que se envió",
+    "en": "What was sent",
+    "pt": "O que foi enviado"
+  },
+  "settings.integrations.webhooks.message_hidden": {
+    "es": "No tienes permiso para ver los datos de este mensaje.",
+    "en": "You do not have permission to see the data of this message.",
+    "pt": "Você não tem permissão para ver os dados desta mensagem."
+  },
+  "settings.integrations.webhooks.resend": {
+    "es": "Reenviar",
+    "en": "Send again",
+    "pt": "Reenviar"
+  },
+  "settings.integrations.webhooks.resend_all_failed": {
+    "es": "Reenviar los no entregados",
+    "en": "Send again those not delivered",
+    "pt": "Reenviar as não entregues"
+  },
+  "settings.integrations.webhooks.resent": {
+    "es": "Reenviado: en unos segundos verás la respuesta.",
+    "en": "Sent again: you will see the answer in a few seconds.",
+    "pt": "Reenviado: em alguns segundos você verá a resposta."
+  },
+  "settings.integrations.webhooks.resent_when_resumed": {
+    "es": "Se enviará cuando reanudes el webhook.",
+    "en": "It will be sent when you resume the webhook.",
+    "pt": "Será enviado quando você retomar o webhook."
+  },
+  "settings.integrations.webhooks.resend_failed": {
+    "es": "No se pudo reenviar. Inténtalo de nuevo.",
+    "en": "It could not be sent again. Try again.",
+    "pt": "Não foi possível reenviar. Tente novamente."
+  },
+  "settings.integrations.webhooks.older": {
+    "es": "Ver anteriores",
+    "en": "See older ones",
+    "pt": "Ver anteriores"
+  },
   "settings.language.choose": {
     "es": "Elegir idioma",
     "en": "Choose a language",
@@ -4681,9 +5436,9 @@
     "pt": "As ligações da empresa a outros sistemas e seu estado."
   },
   "settings.sections_meta.integrations.keywords": {
-    "es": "integraciones api correo entrante agentes mcp importar exportar",
-    "en": "integrations api inbound email agents mcp import export",
-    "pt": "integrações api email de entrada agentes mcp importar exportar"
+    "es": "integraciones api claves clave webhook webhooks avisos desarrolladores correo entrante agentes mcp importar exportar",
+    "en": "integrations api keys key webhook webhooks notices developers inbound mail agents mcp import export",
+    "pt": "integrações api chaves chave webhook webhooks avisos desenvolvedores e-mail recebido agentes mcp importar exportar"
   },
   "settings.sections_meta.integrations.label": {
     "es": "Integraciones",

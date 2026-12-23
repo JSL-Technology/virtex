@@ -142,7 +142,8 @@ son borradores: traen las cifras casilla por casilla para completarlos en la Ofi
 | Nómina: AFP, SFS, SRL, INFOTEP e ISR | Hecho | `payroll/services/payroll-calculation.service.ts` | `payroll/services/payroll-calculation.service.spec.ts`, `markets/do/payroll/engine.spec.ts`, `payroll/services/dominican-statutory-data.spec.ts` | — |
 | Aislamiento entre empresas en la base de datos | Hecho | `shared/tenancy/tenant-table-classification.ts` | `tools/verify/rls-isolation.ts`, `tools/verify/rls-runtime.ts` | — |
 | Cobro con tarjeta en caja por Azul o CardNet | Falta | — | — | Stripe solo cobra la suscripción al producto |
-| API pública, claves de API y webhooks firmados para integradores | Parcial | `integrations/public-api/public-api-document.ts`, `integrations/api-keys/api-keys.service.ts`, `integrations/webhooks/webhook-dispatcher.service.ts` | `tools/verify/public-api.ts`, `integrations/webhooks/webhooks.integration.spec.ts` | Sin pantalla: claves y webhooks se administran por la API. Clientes, productos y facturas |
+| Conexión directa con bancos | Falta | — | — | Los extractos se importan por archivo; la conexión depende del contrato de cada empresa con su banco |
+| API pública, claves de API y webhooks firmados para integradores | Hecho | `integrations/public-api/public-api-document.ts`, `integrations/api-keys/api-keys.service.ts`, `integrations/webhooks/webhook-dispatcher.service.ts`, `apps/core/client-web/src/app/features/settings/system/integrations/integrations.page.ts` | `tools/verify/public-api.ts`, `integrations/webhooks/webhooks.integration.spec.ts`, `integrations/integration-guide.spec.ts`, `apps/core/client-web/src/app/features/settings/system/integrations/webhooks-card.component.spec.ts` | Clientes, productos y facturas; sin OAuth para terceros, SDK ni entorno de pruebas para integradores |
 
 <!-- capacidades:fin -->
 

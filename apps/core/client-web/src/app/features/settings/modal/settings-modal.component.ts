@@ -280,7 +280,7 @@ export class SettingsModalComponent implements AfterViewInit {
     return true;
   }
 
-  private allowed(permission: string | undefined): boolean {
-    return !permission || this.auth.hasPermissions([permission]);
+  private allowed(permission: string | readonly string[] | undefined): boolean {
+    return !permission || [permission].flat().some((one) => this.auth.hasPermissions([one]));
   }
 }

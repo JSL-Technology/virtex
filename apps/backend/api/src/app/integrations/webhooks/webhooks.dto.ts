@@ -1,8 +1,7 @@
 import { Transform } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { CREDENTIAL_OVERLAP_HOURS, INTEGRATION_EVENT_TYPES, IntegrationEventType } from '@virtex/shared/types';
 import { CursorQueryDto } from '../../common/public-api/cursor-page';
-import { INTEGRATION_EVENT_TYPES, IntegrationEventType } from '../../contracts/integration-events/integration-events.contract';
-import { API_KEY_OVERLAP_HOURS } from '../api-keys/api-keys.dto';
 import { WebhookDeliveryStatus } from './webhook-delivery.entity';
 
 const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -32,7 +31,7 @@ export class SaveWebhookEndpointDto {
 export class RotateWebhookSecretDto {
   /** The same choices as a key's: how long messages go on carrying the old signature too. */
   @IsInt()
-  @IsIn(API_KEY_OVERLAP_HOURS, { message: 'validation.constraints.is_in' })
+  @IsIn(CREDENTIAL_OVERLAP_HOURS, { message: 'validation.constraints.is_in' })
   overlapHours: number;
 }
 

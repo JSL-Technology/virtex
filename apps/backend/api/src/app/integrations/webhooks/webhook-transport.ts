@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { OutboundAnswer, requestPublicAddress } from '../../common/net/public-request';
 
-const TIMEOUT_MS = 10_000;
+export const WEBHOOK_TIMEOUT_MS = 10_000;
 /** What is kept of an answer: enough to see what the server complained of. */
 export const MAX_KEPT_RESPONSE_BYTES = 1024;
 
@@ -9,6 +9,6 @@ export const MAX_KEPT_RESPONSE_BYTES = 1024;
 @Injectable()
 export class WebhookTransport {
   post(url: string, headers: Record<string, string>, body: string): Promise<OutboundAnswer> {
-    return requestPublicAddress(new URL(url), { method: 'POST', headers, body, timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_KEPT_RESPONSE_BYTES });
+    return requestPublicAddress(new URL(url), { method: 'POST', headers, body, timeoutMs: WEBHOOK_TIMEOUT_MS, maxResponseBytes: MAX_KEPT_RESPONSE_BYTES });
   }
 }

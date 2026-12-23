@@ -2084,6 +2084,22 @@
       "revoke",
       "retire"
     ],
+    "settings.integrations.api_keys.state": [
+      "ACTIVE",
+      "EXPIRED",
+      "REVOKED",
+      "OWNER_WITHOUT_ACCESS"
+    ],
+    "settings.integrations.webhooks.state": [
+      "ACTIVE",
+      "PAUSED",
+      "DISABLED"
+    ],
+    "settings.integrations.webhooks.delivery": [
+      "PENDING",
+      "DELIVERED",
+      "FAILED"
+    ],
     "settings.fiscal.offline_tills.act": [
       "authorize",
       "refuse",

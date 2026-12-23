@@ -594,6 +594,11 @@
     "es": "N.º de comprobante fiscal",
     "pt": "N.º do documento fiscal"
   },
+  "invoices.detail.external_reference": {
+    "es": "Referencia externa",
+    "en": "External reference",
+    "pt": "Referência externa"
+  },
   "invoices.detail.grand_total_label": {
     "literal": "TOTAL:"
   },

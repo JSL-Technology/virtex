@@ -1,10 +1,11 @@
 import { IncomingMessage, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, LookupFunction } from 'node:net';
+import type { OutboundFailure } from '@virtex/shared/types';
 import { guardedLookup, isBlockedAddress } from './outbound-address';
 
 /** Why no answer came back. */
-export type OutboundFailure = 'private_address' | 'host_unresolvable' | 'timeout' | 'tls_failed' | 'connection_failed';
+export type { OutboundFailure };
 
 export class OutboundRequestError extends Error {
   constructor(

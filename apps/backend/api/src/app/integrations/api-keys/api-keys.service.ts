@@ -38,6 +38,8 @@ export interface ApiKeyView {
   lastUsedAt: Date | null;
   lastUsedIp: string | null;
   revokedAt: Date | null;
+  /** The key this one was issued in place of. */
+  rotatedFromId: string | null;
 }
 
 /** A key just issued. `token` is in this answer and nowhere else. */
@@ -210,6 +212,7 @@ export class ApiKeysService extends ApiKeyAuthenticator {
       lastUsedAt: key.lastUsedAt ?? null,
       lastUsedIp: key.lastUsedIp ?? null,
       revokedAt: key.revokedAt ?? null,
+      rotatedFromId: key.rotatedFromId ?? null,
     }));
   }
 }

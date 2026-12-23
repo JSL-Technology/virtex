@@ -79,6 +79,12 @@
             <span>{{ 'invoices.detail.fiscal_number' | translate }}</span>
             <strong>{{ inv.fiscalNumber || ('invoices.detail.not_assigned' | translate) }}</strong>
           </div>
+          @if (inv.externalReference; as reference) {
+            <div class="meta-item">
+              <span>{{ 'invoices.detail.external_reference' | translate }}</span>
+              <strong>{{ reference }}</strong>
+            </div>
+          }
           @if (inv.consideration === 'GRATUITOUS') {
             <!-- A delivery free of charge (F-07): its figures are a value and a tax, not a debt. -->
             <div class="meta-item">

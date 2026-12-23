@@ -1,11 +1,6 @@
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsString, MaxLength, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { PUBLIC_API_SCOPES, PublicApiScope } from '../../shared/permissions/public-api-scopes';
-
-/** How long a key may live. There is no «never»: a forgotten key has to stop by itself. */
-export const API_KEY_LIFETIMES_DAYS = [30, 90, 180, 365] as const;
-/** How long the replaced key keeps working, so an integration can change over without a cut. */
-export const API_KEY_OVERLAP_HOURS = [0, 24, 72, 168] as const;
+import { API_KEY_LIFETIMES_DAYS, CREDENTIAL_OVERLAP_HOURS, PUBLIC_API_SCOPES, PublicApiScope } from '@virtex/shared/types';
 
 export class CreateApiKeyDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
@@ -28,6 +23,6 @@ export class CreateApiKeyDto {
 
 export class RotateApiKeyDto {
   @IsInt()
-  @IsIn(API_KEY_OVERLAP_HOURS, { message: 'validation.constraints.is_in' })
+  @IsIn(CREDENTIAL_OVERLAP_HOURS, { message: 'validation.constraints.is_in' })
   overlapHours: number;
 }

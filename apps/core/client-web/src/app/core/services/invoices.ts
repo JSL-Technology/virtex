@@ -79,6 +79,8 @@ export interface InvoiceLineItem {
 export interface Invoice {
   id: string;
   invoiceNumber: string;
+  /** What the system that created it calls it — its order number — where one did (audit R-16). */
+  externalReference?: string | null;
   /** What the document declares to its authority beyond its figures (the Dominican «Tipo de ingreso»). */
   fiscalAttributes?: Record<string, string>;
   fiscalNumber?: string | null;

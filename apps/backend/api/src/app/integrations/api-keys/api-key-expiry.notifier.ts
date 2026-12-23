@@ -1,12 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
+import { API_KEY_EXPIRY_NOTICE_DAYS } from '@virtex/shared/types';
 import { DataSource } from 'typeorm';
 import { API_KEY_EXPIRING, ApiKeyExpiringEvent } from '../../contracts/business-events/integration-health.events';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
-
-const NOTICE_DAYS = 14;
 
 /**
  * Warns, once per key, that it is about to stop working: an integration that dies on a date nobody
@@ -44,7 +43,7 @@ export class ApiKeyExpiryNotifier {
           AND "expires_at" > now() AND "expires_at" <= now() + make_interval(days => $2)
           AND COALESCE("last_used_at", "created_at") > now() - interval '90 days'
         RETURNING "id" AS "apiKeyId", "name", "hint", "expires_at" AS "expiresAt"`,
-      [organizationId, NOTICE_DAYS],
+      [organizationId, API_KEY_EXPIRY_NOTICE_DAYS],
     );
     for (const row of rows) {
       const event: ApiKeyExpiringEvent = { ...row, organizationId, expiresAt: new Date(row.expiresAt).toISOString() };
