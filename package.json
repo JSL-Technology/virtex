@@ -45,6 +45,7 @@
     "verify:ecf": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/ecf-conformance.ts",
     "ops:rotate-signing-keys": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/ops/rotate-signing-keys.ts",
     "verify:env-gating": "node tools/verify/env-gating.mjs",
+    "verify:infrastructure-environment": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/infrastructure-environment.ts",
     "verify:env-schema": "node tools/verify/env-schema.mjs",
     "verify:fiscal-identity": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/fiscal-identity-roundtrip.ts",
     "verify:form-a11y": "node tools/verify/form-a11y.mjs",

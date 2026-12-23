@@ -38,6 +38,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - CI ejecuta la versión anterior sobre el esquema nuevo (`npm run verify:previous-version`).
 - Recuperación ante desastres: procedimiento (`docs/operacion/recuperacion-ante-desastres.md`) y simulacro semanal que pierde una base en plena venta, la recupera y mide cuánto se perdió y cuánto tardó (`tools/db/recovery-drill.sh`).
 - `npm run db:role-passwords` cambia las contraseñas con las que el producto entra en la base, sin escribir SQL.
+- Infraestructura en AWS como código (`deploy/terraform/`), en dos regiones: base con réplica, copias inmutables durante 10 años, secretos fuera del estado, cortafuegos, alarmas y paso a la otra región. Probada con AWS simulado; **sin aplicar en ninguna cuenta**.
 - Al restaurar la base, los números fiscales emitidos en los minutos perdidos se apartan y no se repiten (`npm run db:after-recovery`). La empresa los ve en Configuración y decide si los anula.
 
 ### Cambiado
@@ -47,6 +48,7 @@ No se ha publicado ninguna versión: el repositorio no tiene etiquetas `v*`.
 - La factura de proveedor calcula el impuesto por línea, con la misma aritmética en el servidor y en los clientes.
 
 ### Corregido
+- Quince variables de configuración, como el tamaño del pool de conexiones o la duración de la sesión, se leían sin validar. Un valor imposible detiene ahora el arranque y dice cuál es.
 - Declaraciones y formatos de la DGII:
   - 606, 607, 608, 609, 623 e IT-1 en la moneda de los libros, cada documento a su tasa;
   - el IT-1 separa lo aceptado de lo pendiente y deja declarar lo que solo tiene el contribuyente;

@@ -86,8 +86,12 @@ Cada petición de una empresa ocupa una conexión mientras se atiende, así que 
 
 La suma de `DB_POOL_SIZE` de todas las réplicas debe quedar por debajo de `max_connections` del servidor, con margen para las migraciones y el mantenimiento. Un `database_busy` sostenido pide más réplicas o un grupo mayor; uno aislado es una ráfaga.
 
-## Fuera del código (responsabilidad de infraestructura)
+## La infraestructura
 
-- PostgreSQL gestionado con PITR, réplicas, y copias en almacenamiento WORM o con *object lock* durante 10 años (ver `conservacion-fiscal.md`).
+`deploy/terraform/` la describe en AWS, en dos regiones: PostgreSQL con recuperación puntual, réplica y copias inmutables durante 10 años (`conservacion-fiscal.md`), claves en KMS, secretos, TLS, cortafuegos y límites de tasa en el borde, réplicas y alarmas. Su `README.md` dice cómo aplicarla, desplegar una versión, cambiar un secreto y pasar a la otra región. **No se ha aplicado todavía en ninguna cuenta.**
+
+En otro proveedor hace falta lo mismo:
+
+- PostgreSQL gestionado con PITR, réplicas, y copias en almacenamiento WORM o con *object lock* durante 10 años.
 - Claves de cifrado de certificados (`SIGNING_*`) en un KMS o gestor de secretos.
 - TLS, WAF y límites de tasa en el borde, delante de `/fe/*` (receptor DGII).

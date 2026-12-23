@@ -22,7 +22,7 @@ Los objetivos son los de [ADR-0016](../arquitectura/adr/0016-confiabilidad-y-obs
 | Secretos y claves (`SIGNING_*`, `ENCRYPTION_SECRET`, `JWT_*`) | Gestor de secretos, replicado en la región de recuperación. **Sin `SIGNING_*` los certificados restaurados no se descifran** |
 | Imágenes de la versión que corría | GHCR, por el digest que da su release (`releases-y-reversion.md`) |
 
-La infraestructura que lo hace así está en `deploy/terraform/`.
+La infraestructura que lo hace así está en `deploy/terraform/`. Los pasos de este manual, con las órdenes de AWS, están en `deploy/terraform/README.md` (§6 y §7).
 
 ## 3. Qué recuperación corresponde
 

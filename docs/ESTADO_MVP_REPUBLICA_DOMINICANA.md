@@ -155,7 +155,7 @@ son borradores: traen las cifras casilla por casilla para completarlos en la Ofi
 | Pasar 606, 607, 608, 609 y 623 por el prevalidador oficial | Un formato mal escrito se rechaza en la Oficina Virtual | Requiere datos de un piloto |
 | Proteger `main` en GitHub | Hoy se puede fusionar sin CI en verde | `docs/operacion/gobierno-de-main.md` |
 | Prueba de penetración externa | El sistema guarda certificados de firma y datos fiscales | — |
-| Infraestructura de producción y simulacro de recuperación | El RPO y el RTO son objetivos, no mediciones | `docs/operacion/conservacion-fiscal.md` |
+| Cuentas de AWS: aplicar la infraestructura y medir en ellas una recuperación | Está escrita y probada con AWS simulado, no aplicada. El RPO y el RTO solo se han medido en CI, con una base pequeña | `deploy/terraform/README.md`, `docs/operacion/recuperacion-ante-desastres.md` |
 | Visibilidad del repositorio y licencia | El código y las auditorías internas son públicos | — |
 | Nivel de servicio y mesa de ayuda | Las empresas medianas y grandes lo exigen por contrato | — |
 

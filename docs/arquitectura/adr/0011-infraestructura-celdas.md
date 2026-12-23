@@ -27,10 +27,11 @@ dedicada sin un producto distinto. La región inicial sirve a República Dominic
 
 ## Estado en el código
 
-CI en GitHub Actions; `docker-compose.test.yml` y la imagen del motor de IA. Sin IaC, CD, regiones ni
-celdas.
+`deploy/terraform/` describe la primera celda en dos regiones: red, base con réplica, archivos, copias
+inmutables, secretos, ejecución y borde. Sin aplicar en ninguna cuenta. Sin CD y sin una segunda celda.
 
 ## Cómo se verifica
 
-`terraform validate` y análisis de políticas en CI cuando exista la IaC; ejercicios de restauración
+`tools/ci/infrastructure.sh` en CI: `terraform validate`, pruebas con AWS simulado y análisis de
+políticas. Ejercicios de restauración
 medidos ([06 §8](../06-infraestructura-y-operacion.md)).

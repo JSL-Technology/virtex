@@ -895,6 +895,21 @@ jobs:
       - run: npm ci
       - run: npm run verify:previous-version
 
+  # What is written for AWS (deploy/terraform) and the alert rules, without an account: nothing here
+  # creates anything. On its own machine: it shares nothing with the rest but the API's schema.
+  infrastructure:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci --ignore-scripts
+      - run: bash tools/ci/infrastructure.sh
+
   # The one check a protected `main` requires (audit 2026-12-12, N-04). Three merges were made with
   # CI still running or red (PR #197, PR #199 and the internal audit of 7 Nov): requiring each job by
   # name breaks the day a job is renamed, so the rule names this one, and this one is green only
@@ -903,7 +918,7 @@ jobs:
   ci-required:
     name: CI required
     if: ${{ always() }}
-    needs: [main, images, previous-version]
+    needs: [main, images, previous-version, infrastructure]
     runs-on: ubuntu-26.04
     steps:
       - name: Every job succeeded

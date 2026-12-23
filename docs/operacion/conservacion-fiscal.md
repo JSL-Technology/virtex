@@ -135,7 +135,9 @@ El procedimiento de recuperación, y el simulacro que lo mide, están en `recupe
 
 ### 3.2 Lo que queda fuera del código
 
-- Contratar y configurar el almacenamiento WORM y el PITR del proveedor.
+- Contratar y configurar el almacenamiento WORM y el PITR del proveedor. Para AWS está escrito en
+  `deploy/terraform/`: PITR de 35 días y copias diarias y mensuales (10 años) en una bóveda de otra
+  región. Falta aplicarlo, y activar el bloqueo definitivo de la bóveda (`lock_after_days`).
 - Custodiar las claves: la clave GPG de los respaldos, `SIGNING_CERT_ENCRYPTION_KEY` y
   `JWT_SECRET`, en un KMS o gestor de secretos, con copia fuera de línea. Sin la clave de la
   bóveda, los certificados restaurados no se pueden descifrar.
