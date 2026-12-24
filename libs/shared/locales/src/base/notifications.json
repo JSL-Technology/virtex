@@ -583,5 +583,45 @@
     "es": "{{company}} · Fecha límite: {{date}} · {{list}}. Si ya se presentó, márcalo en Declaraciones fiscales y no volverás a recibir este aviso.",
     "en": "{{company}} · Deadline: {{date}} · {{list}}. If it has been filed already, mark it in Tax returns and this reminder stops.",
     "pt": "{{company}} · Prazo: {{date}} · {{list}}. Se já foi apresentada, marque em Declarações fiscais e este aviso não se repete."
+  },
+  "notifications.official_rates.ready.title": {
+    "es": "Tasa oficial lista para activar ({{country}})",
+    "en": "Official rate ready to activate ({{country}})",
+    "pt": "Taxa oficial pronta para ativar ({{country}})"
+  },
+  "notifications.official_rates.ready.body": {
+    "es": "«{{publication}}», de {{publisher}}, se leyó tres veces seguidas sin diferencias con lo guardado. Revísala y actívala para que las empresas dejen de registrar la tasa a mano.",
+    "en": "«{{publication}}», from {{publisher}}, was read three times in a row with no difference from what is on file. Review it and activate it so that companies stop recording the rate by hand.",
+    "pt": "«{{publication}}», de {{publisher}}, foi lida três vezes seguidas sem diferenças em relação ao que está registrado. Revise-a e ative-a para que as empresas deixem de registrar a taxa à mão."
+  },
+  "notifications.official_rates.failing.title": {
+    "es": "No se puede leer la tasa oficial ({{country}})",
+    "en": "The official rate cannot be read ({{country}})",
+    "pt": "Não é possível ler a taxa oficial ({{country}})"
+  },
+  "notifications.official_rates.failing.body": {
+    "es": "Tres lecturas seguidas de «{{publication}}», de {{publisher}}, fallaron. Mira el motivo y, si la tasa del día hace falta ya, escríbela desde la consola.",
+    "en": "Three readings in a row of «{{publication}}», from {{publisher}}, failed. Look at the reason and, if the day's rate is needed now, enter it from the console.",
+    "pt": "Três leituras seguidas de «{{publication}}», de {{publisher}}, falharam. Veja o motivo e, se a taxa do dia já for necessária, registre-a pelo console."
+  },
+  "notifications.official_rates.stale.title": {
+    "es": "La tasa oficial lleva días sin actualizarse ({{country}})",
+    "en": "The official rate has not been updated for days ({{country}})",
+    "pt": "A taxa oficial está há dias sem atualização ({{country}})"
+  },
+  "notifications.official_rates.stale.body": {
+    "es": "La última cifra de «{{publication}}», de {{publisher}}, tiene más de cinco días. Las empresas convierten con ella hasta que llegue otra.",
+    "en": "The latest figure of «{{publication}}», from {{publisher}}, is more than five days old. Companies convert with it until another one arrives.",
+    "pt": "O último valor de «{{publication}}», de {{publisher}}, tem mais de cinco dias. As empresas convertem com ele até que chegue outro."
+  },
+  "notifications.official_rates.discrepancies.title": {
+    "es": "Hay diferencias en la tasa oficial ({{country}})",
+    "en": "There are differences in the official rate ({{country}})",
+    "pt": "Há diferenças na taxa oficial ({{country}})"
+  },
+  "notifications.official_rates.discrepancies.body": {
+    "es": "Al leer «{{publication}}», de {{publisher}}, aparecieron {{count}} diferencias por revisar. Decide si se corrige alguna cifra.",
+    "en": "Reading «{{publication}}», from {{publisher}}, left {{count}} differences to review. Decide whether any figure has to be corrected.",
+    "pt": "Ao ler «{{publication}}», de {{publisher}}, apareceram {{count}} diferenças para revisar. Decida se algum valor precisa ser corrigido."
   }
 }

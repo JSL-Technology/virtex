@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { allMarkets, OFFICIAL_RATE_FEEDS, OfficialRateFormatError, officialRateFeed } from '.';
+import { allMarkets, lastBankingDay, nextBankingDay, OFFICIAL_RATE_FEEDS, OfficialRateFormatError, officialRateFeed } from '.';
 import { positiveRate, uniqueQuotes } from './kit/official-rates';
 
 /**
@@ -19,7 +19,7 @@ const feed = (code: string) => {
 const refuses = (code: string, body: string, reason: RegExp) => {
   let caught: unknown;
   try {
-    feed(code).parse(body);
+    feed(code).parse(body, MARCH);
   } catch (error) {
     caught = error;
   }
@@ -62,8 +62,10 @@ describe('official-rate feeds', () => {
       }
     });
 
-    it('starts in shadow: every format was established from the publisher\'s documentation', () => {
-      for (const { feed: definition } of OFFICIAL_RATE_FEEDS.values()) expect(definition.formatEstablishedFrom).toBe('documentation');
+    it('says where its format was established: a live answer, or the documentation where a token is needed to ask', () => {
+      const fromDocumentation = [...OFFICIAL_RATE_FEEDS.values()].filter(({ feed: definition }) => definition.formatEstablishedFrom === 'documentation');
+      expect(fromDocumentation.map(({ feed: definition }) => definition.code).sort()).toEqual(['CL-BCCH-OBSERVADO', 'MX-BANXICO-FIX-DOF']);
+      for (const { feed: definition } of fromDocumentation) expect(definition.credentialEnv).not.toBeNull();
     });
   });
 
@@ -92,6 +94,78 @@ describe('official-rate feeds', () => {
     });
   });
 
+  describe('Dominican Republic — reference rate (Banco Central, workbooks)', () => {
+    // Rows of the publication of 22 December 2026, as the sheet carries them.
+    const HEADER = ['Año', 'Mes', 'Día', 'DOLAR AUSTRALIANO', 'REAL BRASILENO', 'DOLAR CANADIENSE', 'FRANCO SUIZO', 'YUAN CHINO', 'DERECHO ESPECIAL DE GIRO', 'CORONA DANESA', 'EURO', 'LIBRA ESTERLINA', 'YEN JAPONES', 'CORONA NORUEGA', 'LIBRA ESCOCESA', 'CORONA SUECA', 'DOLAR ESTADOUNIDENSE', '*BOLIVAR FUERTE VENEZOLANO'];
+    const sheet = (...rows: unknown[][]) =>
+      JSON.stringify([['Tasas de Cambio Convertibles de otras monedas'], [], HEADER, ...rows, [], ['* A partir del 29 de septiembre de 2020 se realizó el cambio de bolívar fuerte a bolívar venezolano en la serie de las monedas convertibles.']]);
+    const OLD = [2004, 'Ene', 2, null, null, 25.838959806629834, 26.928106077348065, null, null, 5.647997237569061, 42.01226540055249, 59.58989482044199, 0.31232941988950275, 5.007504696132597, 59.418620511049724, 4.641012430939226, 34.95];
+    const DEC_21 = [2026, 'Dic', 21, 39.2346, 10.6892, 42.0098, 69.9298, 9.0346, 80.534, 8.6798, 64.888, 77.4965, 0.3748, 6.0908, 77.4965, 5.7696, 60.6033, 0.0643];
+    const DEC_22 = [2026, 'Dic', 22, 39.2787, 10.6756, 42.0921, 70.048, 9.0314, 80.4936, 8.6637, 64.7678, 77.5063, 0.3749, 6.105, 77.5063, 5.7543, 60.5873, 0.0642];
+    const DECEMBER = { from: '2026-12-22', to: '2026-12-31' };
+    const bcrd = () => feed('DO-BCRD-REFERENCIA');
+
+    it('reads each currency by the name of its column, only on the days asked for', () => {
+      const quotes = bcrd().parse(sheet(OLD, DEC_21, DEC_22), DECEMBER);
+      expect(quotes).toHaveLength(12);
+      expect(quotes.every(({ publishedOn }) => publishedOn === '2026-12-22')).toBe(true);
+      expect(Object.fromEntries(quotes.map(({ currency, rate }) => [currency, rate]))).toMatchObject({ USD: 60.5873, EUR: 64.7678, GBP: 77.5063, JPY: 0.3749 });
+      // Neither a currency that is not one, nor a unit that changed under the same name.
+      expect(quotes.map(({ currency }) => currency)).not.toEqual(expect.arrayContaining(['VES']));
+      expect(bcrd().parse(sheet(OLD), { from: '2004-01-01', to: '2004-01-31' }).map(({ currency }) => currency)).not.toContain('AUD');
+    });
+
+    it('reads the dollar of the reference workbook by its buying rate', () => {
+      const body = JSON.stringify([['Tasas de Cambio del dólar de Referencia del Mercado Spot'], [], ['Año', 'Mes', 'Día', 'Compra', 'Venta'], [2026, 'Dic', 21, 60.6033, 61.0023]]);
+      expect(bcrd().prevailing?.parse(body, { from: '2026-12-01', to: '2026-12-31' })).toEqual([{ currency: 'USD', publishedOn: '2026-12-21', rate: 60.6033 }]);
+    });
+
+    it('applies from the next day the banks open, as the DGII takes it', () => {
+      expect(bcrd().effectiveFrom).toBe('next-banking-day');
+      // The 24th is a Thursday, the 25th a holiday and then the weekend.
+      expect(nextBankingDay('DO', '2026-12-22')).toBe('2026-12-23');
+      expect(nextBankingDay('DO', '2026-12-24')).toBe('2026-12-28');
+      // Holy Thursday: the banks are closed though it is no public holiday.
+      expect(nextBankingDay('DO', '2026-04-01')).toBe('2026-04-06');
+      expect(lastBankingDay('DO', '2026-12-27')).toBe('2026-12-24');
+    });
+
+    it('refuses a column that went missing, a month it does not know and a figure that is not one', () => {
+      const without = JSON.stringify([HEADER.filter((name) => name !== 'EURO'), DEC_22]);
+      expect(() => bcrd().parse(without, DECEMBER)).toThrow(/name once: EURO/);
+      expect(() => bcrd().parse(sheet([2026, 'Dec', 22, ...DEC_22.slice(3)]), DECEMBER)).toThrow(/not a month/);
+      expect(() => bcrd().parse(sheet([2026, 'Dic', 22, 'n.d.', ...DEC_22.slice(4)]), DECEMBER)).toThrow(/not a figure/);
+      expect(() => bcrd().parse(JSON.stringify([['Otra hoja']]), DECEMBER)).toThrow(/no header/);
+    });
+  });
+
+  describe('Chile — dólar observado (Banco Central de Chile, BDE)', () => {
+    const answer = (...observations: object[]) => JSON.stringify({ Codigo: 0, Descripcion: 'Success', Series: { descripEsp: 'x', seriesId: 'F073.TCO.PRE.Z.D', Obs: observations }, SeriesInfos: [] });
+
+    it('asks for the series over the range, with the token', () => {
+      const query = new URL(feed('CL-BCCH-OBSERVADO').request(MARCH, 'qa-token').url).searchParams;
+      expect(Object.fromEntries(query)).toEqual({ token: 'qa-token', function: 'GetSeries', timeseries: 'F073.TCO.PRE.Z.D', firstdate: '2026-03-01', lastdate: '2026-03-31' });
+    });
+
+    it('reads DD-MM-YYYY days and skips the ones nobody traded', () => {
+      const body = answer(
+        { indexDateString: '13-03-2026', value: '897.68', statusCode: 'OK' },
+        { indexDateString: '14-03-2026', value: 'NaN', statusCode: 'ND' },
+        { indexDateString: '16-03-2026', value: '901.05', statusCode: 'OK' },
+      );
+      expect(feed('CL-BCCH-OBSERVADO').parse(body, MARCH)).toEqual([
+        { currency: 'USD', publishedOn: '2026-03-13', rate: 897.68 },
+        { currency: 'USD', publishedOn: '2026-03-16', rate: 901.05 },
+      ]);
+    });
+
+    it('refuses what the bank refused, another series and a day it cannot read', () => {
+      refuses('CL-BCCH-OBSERVADO', JSON.stringify({ Codigo: -5, Descripcion: 'Invalid token', Series: null }), /-5: Invalid token/);
+      refuses('CL-BCCH-OBSERVADO', JSON.stringify({ Codigo: 0, Series: { seriesId: 'OTRA', Obs: [] } }), /the series is "OTRA"/);
+      refuses('CL-BCCH-OBSERVADO', answer({ indexDateString: '2026-03-13', value: '897.68', statusCode: 'OK' }), /is dated/);
+    });
+  });
+
   describe('Colombia — TRM (datos.gov.co, Superintendencia Financiera)', () => {
     const body = JSON.stringify([
       { valor: '4093.24', unidad: 'COP', vigenciadesde: '2026-03-14T00:00:00.000', vigenciahasta: '2026-03-16T00:00:00.000' },
@@ -107,7 +181,7 @@ describe('official-rate feeds', () => {
     });
 
     it('dates each TRM by the first day it is in force — a Friday\'s covers the weekend', () => {
-      expect(feed('CO-TRM').parse(body)).toEqual([
+      expect(feed('CO-TRM').parse(body, MARCH)).toEqual([
         { currency: 'USD', publishedOn: '2026-03-14', rate: 4093.24 },
         { currency: 'USD', publishedOn: '2026-03-17', rate: 4101.1 },
       ]);
@@ -144,7 +218,7 @@ describe('official-rate feeds', () => {
           ],
         },
       });
-      expect(feed('MX-BANXICO-FIX-DOF').parse(body)).toEqual([
+      expect(feed('MX-BANXICO-FIX-DOF').parse(body, MARCH)).toEqual([
         { currency: 'USD', publishedOn: '2026-03-13', rate: 17.9876 },
         { currency: 'USD', publishedOn: '2026-03-17', rate: 18.0123 },
       ]);
@@ -155,7 +229,7 @@ describe('official-rate feeds', () => {
     });
 
     it('answers nothing for a range with no publication, and refuses a response without the series', () => {
-      expect(feed('MX-BANXICO-FIX-DOF').parse(JSON.stringify({ bmx: { series: [{ idSerie: 'SF60653', titulo: 'x' }] } }))).toEqual([]);
+      expect(feed('MX-BANXICO-FIX-DOF').parse(JSON.stringify({ bmx: { series: [{ idSerie: 'SF60653', titulo: 'x' }] } }), MARCH)).toEqual([]);
       refuses('MX-BANXICO-FIX-DOF', JSON.stringify({ bmx: { series: [{ idSerie: 'SF43718', datos: [] }] } }), /no series SF60653/);
       refuses('MX-BANXICO-FIX-DOF', JSON.stringify({ error: { mensaje: 'Token inválido' } }), /bmx is not an object/);
       refuses('MX-BANXICO-FIX-DOF', JSON.stringify({ bmx: { series: [{ idSerie: 'SF60653', datos: [{ fecha: '2026-03-13', dato: '17.9' }] }] } }), /DD\/MM\/YYYY/);
@@ -178,7 +252,7 @@ describe('official-rate feeds', () => {
           { fecha: '2026-03-16', detalle: [{ codigoMoneda: 'USD', descripcion: 'DOLAR E.E.U.U.', tipoPase: 1.0, tipoCotizacion: 1074.25 }] },
         ],
       });
-      expect(feed('AR-BCRA-A3500').parse(body)).toEqual([
+      expect(feed('AR-BCRA-A3500').parse(body, MARCH)).toEqual([
         { currency: 'USD', publishedOn: '2026-03-13', rate: 1072.5 },
         { currency: 'USD', publishedOn: '2026-03-16', rate: 1074.25 },
       ]);
@@ -217,7 +291,7 @@ describe('official-rate feeds', () => {
           { name: '16.Set.26', values: ['3.660'] },
         ],
       });
-      expect(feed('PE-SBS-VENTA').parse(body)).toEqual([
+      expect(feed('PE-SBS-VENTA').parse(body, MARCH)).toEqual([
         { currency: 'USD', publishedOn: '2026-03-13', rate: 3.652 },
         { currency: 'USD', publishedOn: '2026-09-16', rate: 3.66 },
       ]);
@@ -244,7 +318,7 @@ describe('official-rate feeds', () => {
           { cotacaoVenda: 5.7301, dataHoraCotacao: '2026-03-16 13:03:11.457' },
         ],
       });
-      expect(feed('BR-BCB-PTAX-VENDA').parse(body)).toEqual([
+      expect(feed('BR-BCB-PTAX-VENDA').parse(body, MARCH)).toEqual([
         { currency: 'USD', publishedOn: '2026-03-13', rate: 5.7123 },
         { currency: 'USD', publishedOn: '2026-03-16', rate: 5.7301 },
       ]);

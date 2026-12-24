@@ -19,10 +19,11 @@ export interface FeedRunQuote {
 /**
  * Something a run found that an operator should look at: a figure that differs from the official
  * rate already on file, one held by another source, a publisher's revision of a day already
- * written, or a move larger than the feed's bound.
+ * written, a move larger than the feed's bound, or a figure two publications of the same authority
+ * state differently (`published` is the one that prevails).
  */
 export interface FeedRunDiscrepancy {
-  kind: 'differs' | 'held_by_other_source' | 'revised' | 'jump';
+  kind: 'differs' | 'held_by_other_source' | 'revised' | 'jump' | 'disagrees';
   currency: string;
   effectiveOn: string;
   published: number;
@@ -72,7 +73,7 @@ export class ExchangeRateFeedRun {
   @Column({ type: 'varchar', length: 16 })
   status: ExchangeRateFeedRunStatus;
 
-  /** Why a run was skipped or failed, as a message key. */
+  /** Why a run was skipped or failed, or what a successful one went without, as a message key. */
   @Column({ type: 'varchar', length: 80, nullable: true })
   reason: string | null;
 

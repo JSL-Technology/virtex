@@ -256,20 +256,30 @@ Each market declares who publishes the exchange rate its books and taxes take as
 (`markets/<cc>/accounting.ts`, `officialExchangeRates`) and, where the product reads it, a **feed**
 (`markets/<cc>/accounting/official-rates.ts`): Colombia's TRM (`CO-TRM`, datos.gov.co), Mexico's FIX
 as published in the DOF (`MX-BANXICO-FIX-DOF`, Banco de México SIE), Argentina's Communication «A»
-3500 (`AR-BCRA-A3500`, BCRA), Peru's SBS selling rate (`PE-SBS-VENTA`, BCRP statistics) and Brazil's
-PTAX (`BR-BCB-PTAX-VENDA`, BCB Olinda). The other markets name their publisher and their companies
+3500 (`AR-BCRA-A3500`, BCRA), Peru's SBS selling rate (`PE-SBS-VENTA`, BCRP statistics), Brazil's
+PTAX (`BR-BCB-PTAX-VENDA`, BCB Olinda), the Dominican reference rate (`DO-BCRD-REFERENCIA`, the
+workbooks of the Banco Central's exchange-market statistics) and Chile's «dólar observado»
+(`CL-BCCH-OBSERVADO`, Banco Central de Chile BDE). The other markets name their publisher and their companies
 enter or import the official rate, as before; every company sees which case it is in on
 Masters › Exchange rates.
 
 - **Reading a publisher is an external effect** (`reference_data`). `EXTERNAL_EFFECTS` unset is
   `all` in a real deployment; a development or CI process reads nothing and records each reading as
   skipped. The feeds' readings never leave a process that does not allow `reference_data`.
-- **Mexico needs a token**: `BANXICO_SIE_TOKEN`, free from Banco de México
-  (<https://www.banxico.org.mx/SieAPIRest/service/v1/token>). Without it its readings are skipped,
-  naming the variable.
-- **A feed starts in shadow.** Every feed's format was established from its publisher's
-  documentation, not from a live response, so in shadow it reads, compares with the official rates
-  on file, and writes nothing. Once its readings are right (`GET /exchange-rate-feeds/:code/runs`:
+- **Mexico and Chile need a token**: `BANXICO_SIE_TOKEN`, free from Banco de México
+  (<https://www.banxico.org.mx/SieAPIRest/service/v1/token>), and `BCCH_BDE_TOKEN`, free on
+  registering with the Banco Central de Chile's statistics database
+  (<https://si3.bcentral.cl/estadisticas/Principal1/web_services/index.htm>). Without them their
+  readings are skipped, naming the variable. Their formats were established from the publishers'
+  documentation; the others', from live answers.
+- **The Dominican Republic reads two workbooks**, the one with every currency and the dollar's
+  reference one, which prevails: a day both state differently is taken from the second and reported
+  (`disagrees`), and while the second cannot be read the first stands and the reading says so. The
+  figure is the buying rate and applies from the next day the banks open, which is how the DGII
+  publishes it.
+- **A feed starts in shadow**: it reads, compares with the official rates on file, and writes
+  nothing. After three readings in a row without a difference whoever keeps the reference data is
+  told it is ready. Once its readings are right (`GET /exchange-rate-feeds/:code/runs`:
   the figures it read, and any day that differs from what is on file), a platform operator activates
   it: `PUT /exchange-rate-feeds/:code/status` `{ "status": "ACTIVE" }` — which takes the
   `platform:reference_data:manage` right of the seeded *Platform Operations* role and is recorded in
@@ -282,9 +292,16 @@ Masters › Exchange rates.
   and written only when an operator reads again with `acceptJumps`. A response the feed does not
   recognise fails the reading with the reason and writes nothing.
 - **On schedule** every 30 minutes, one replica at a time, each feed is read once its day's figure is
-  out in the publisher's time zone, again after a failure with a growing backoff. Two log events
+  out in the publisher's time zone, again after a failure with a growing backoff, and again every hour
+  while the publisher is late with the day's figure. Two log events
   deserve an alert: `official_rate_feed_failing` (three failed readings in a row) and
-  `official_rate_feed_stale` (an active feed whose newest figure is more than five days old).
+  `official_rate_feed_stale` (an active feed whose newest figure is more than five days old). Whoever
+  keeps the reference data is notified of both, and of differences a reading had not found before.
+- **What a person can do about a figure**: contrast it with a table another authority publishes, up to
+  2,000 days at once (`POST /exchange-rate-feeds/:code/comparison`) — the DGII's, which refuses
+  automated reading —; write a day in the place of the feed with its reason
+  (`PUT /exchange-rate-feeds/:code/corrections`, `platform:reference_data:approve`), which the feed
+  then leaves alone and keeps comparing; and give it back (`DELETE …/corrections/:currency/:date`).
 
 Which publication is official for which purpose — books, invoices, taxes — and from which day is a
 question for a local accountant in each market; the feed definitions cite the basis they follow.

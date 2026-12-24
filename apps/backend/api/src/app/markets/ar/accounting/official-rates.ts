@@ -22,7 +22,7 @@ export const officialRateFeed: OfficialRateFeed = {
   datesAhead: 0,
   maxDailyChange: null,
   credentialEnv: null,
-  formatEstablishedFrom: 'documentation',
+  formatEstablishedFrom: 'live-response',
   request: ({ from, to }) => ({
     url: `https://api.bcra.gob.ar/estadisticascambiarias/v1.0/Cotizaciones/USD?fechadesde=${from}&fechahasta=${to}`,
     headers: { Accept: 'application/json' },

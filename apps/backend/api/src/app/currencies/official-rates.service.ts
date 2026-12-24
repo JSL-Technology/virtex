@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DateTime } from 'luxon';
@@ -8,8 +9,22 @@ import { addDaysIso, daysBetween } from '../common/dates';
 import { roundAmount } from '../common/money';
 import { ExternalEffect, externalEffectAllowed } from '../config/external-effects';
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
+import { PLATFORM_NOTICE, type PlatformNotice } from '../contracts/notices/notices.events';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
-import { allMarkets, OfficialRateFormatError, OfficialRateQuote, RegisteredOfficialRateFeed } from '../markets';
+import {
+  allMarkets,
+  lastBankingDay,
+  nextBankingDay,
+  OfficialRateFeed,
+  OfficialRateFormatError,
+  OfficialRateQuote,
+  OfficialRateRange,
+  OfficialRateReading,
+  RegisteredOfficialRateFeed,
+} from '../markets';
+import { PLATFORM_PERMISSIONS } from '../security/platform-permissions';
+import { WorkbookError } from '../shared/official-sources/workbook';
+import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { ExchangeRateFeedState, ExchangeRateFeedStatus } from './entities/exchange-rate-feed.entity';
 import {
@@ -34,6 +49,13 @@ const CATCH_UP_DAYS = 5;
 const STALE_AFTER_DAYS = 5;
 /** Failed readings in a row after which the feed is reported as failing. */
 const FAILING_AFTER = 3;
+/** Readings in a row that agree with what is on file, after which a feed in shadow is ready to be activated. */
+const READY_AFTER = 3;
+/** How long after a reading without the day's figure the publisher is asked again. */
+const NOT_OUT_YET_MINUTES = 60;
+
+/** The source of a figure an operator wrote in the place of a feed's: no feed writes over it. */
+export const PLATFORM_SOURCE = 'PLATFORM';
 
 export type FeedTrigger = 'SCHEDULE' | 'OPERATOR';
 
@@ -45,6 +67,61 @@ export interface RunFeedOptions {
   acceptJumps?: boolean;
   /** The present, for a test; the clock otherwise. */
   now?: Date;
+}
+
+/** Rates on file against a table somebody else states. */
+export interface OfficialRateComparison {
+  readonly compared: number;
+  readonly equal: number;
+  readonly differences: ReadonlyArray<{ currency: string; effectiveOn: string; stated: number; onFile: number; since: string; source: string }>;
+  /** Days stated and not on file. */
+  readonly absent: ReadonlyArray<{ currency: string; effectiveOn: string; stated: number }>;
+}
+
+type FeedMatter = 'ready' | 'failing' | 'stale' | 'discrepancies';
+
+const MATTER_KEYS: Record<FeedMatter, { titleKey: string; bodyKey: string }> = {
+  ready: { titleKey: 'notifications.official_rates.ready.title', bodyKey: 'notifications.official_rates.ready.body' },
+  failing: { titleKey: 'notifications.official_rates.failing.title', bodyKey: 'notifications.official_rates.failing.body' },
+  stale: { titleKey: 'notifications.official_rates.stale.title', bodyKey: 'notifications.official_rates.stale.body' },
+  discrepancies: { titleKey: 'notifications.official_rates.discrepancies.title', bodyKey: 'notifications.official_rates.discrepancies.body' },
+};
+
+/** The day a figure is the official rate for. */
+function effectiveDay({ effectiveFrom, country }: OfficialRateFeed, publishedOn: string): string {
+  if (effectiveFrom === 'next-banking-day') return nextBankingDay(country, publishedOn);
+  return effectiveFrom === 'day-after-publication' ? addDaysIso(publishedOn, 1) : publishedOn;
+}
+
+/** The figures of two publications as one, with the ones they state differently. */
+function prevail(own: readonly OfficialRateQuote[], prevailing: readonly OfficialRateQuote[], feed: OfficialRateFeed): { quotes: OfficialRateQuote[]; disagreements: FeedRunDiscrepancy[] } {
+  const keyOf = (quote: OfficialRateQuote) => `${quote.currency}|${quote.publishedOn}`;
+  const merged = new Map(own.map((quote) => [keyOf(quote), quote]));
+  const disagreements: FeedRunDiscrepancy[] = [];
+  for (const quote of prevailing) {
+    const other = merged.get(keyOf(quote));
+    if (other && roundAmount(other.rate, 6) !== roundAmount(quote.rate, 6)) {
+      disagreements.push({ kind: 'disagrees', currency: quote.currency, effectiveOn: effectiveDay(feed, quote.publishedOn), published: quote.rate, onFile: other.rate, onFileSource: feed.publication });
+    }
+    merged.set(keyOf(quote), quote);
+  }
+  return { quotes: [...merged.values()], disagreements };
+}
+
+/** What the newest reading, with the ones before it, leaves for a person to do. `recent` has it first. */
+export function matterOf(run: ExchangeRateFeedRun, recent: readonly ExchangeRateFeedRun[]): FeedMatter | null {
+  const before = recent.filter(({ id }) => id !== run.id);
+  if (run.status === ExchangeRateFeedRunStatus.FAILED) {
+    const inARow = recent.findIndex(({ status }) => status !== ExchangeRateFeedRunStatus.FAILED);
+    return (inARow < 0 ? recent.length : inARow) === FAILING_AFTER ? 'failing' : null;
+  }
+  if (run.status !== ExchangeRateFeedRunStatus.SUCCEEDED) return null;
+  // Every reading looks a few days back: what the one before already reported is not news.
+  const known = new Set((before[0]?.discrepancies ?? []).map((found) => JSON.stringify(found)));
+  if (run.discrepancies.some((found) => !known.has(JSON.stringify(found)))) return 'discrepancies';
+  const clean = (reading: ExchangeRateFeedRun) => reading.mode === 'SHADOW' && reading.status === ExchangeRateFeedRunStatus.SUCCEEDED && reading.quotes.length > 0 && reading.discrepancies.length === 0;
+  const cleanInARow = recent.findIndex((reading) => !clean(reading));
+  return clean(run) && (cleanInARow < 0 ? recent.length : cleanInARow) === READY_AFTER ? 'ready' : null;
 }
 
 /** A market's official rate as a company sees it: who publishes it, and whether it arrives on its own. */
@@ -62,10 +139,12 @@ export interface OfficialRateFeedView {
   country: string;
   publisher: string;
   publication: string;
+  /** The other publication of the same authority that prevails over it, where there is one. */
+  prevailing: string | null;
   legalBasis: string;
   quoteCurrency: string;
   currencies: readonly string[];
-  effectiveFrom: 'publication-day' | 'day-after-publication';
+  effectiveFrom: OfficialRateFeed['effectiveFrom'];
   publishedAfter: { timeZone: string; time: string };
   maxDailyChange: number | null;
   formatEstablishedFrom: 'documentation' | 'live-response';
@@ -123,6 +202,8 @@ export class OfficialRatesService {
     private readonly transport: OfficialRatesTransport,
     private readonly config: ConfigService,
     private readonly auditTrail: ChangeAuditPort,
+    private readonly events: EventEmitter2,
+    private readonly schedulerLock: SchedulerLockService,
   ) {}
 
   /** Every feed, with its state and its last reading. */
@@ -240,43 +321,128 @@ export class OfficialRatesService {
       return this.finish({ ...base, status: ExchangeRateFeedRunStatus.SKIPPED, reason: 'currencies.official_rates.reason.credential_missing', detail: { variable: feed.credentialEnv } });
     }
 
-    let body: string;
-    try {
-      const request = feed.request(range, credential);
-      const response = await this.transport.get(request.url, request.headers);
-      if (response.status < 200 || response.status >= 300) {
-        return this.finish({ ...base, status: ExchangeRateFeedRunStatus.FAILED, reason: 'currencies.official_rates.reason.publisher_refused', detail: { status: response.status } });
-      }
-      body = response.body;
-    } catch (error) {
-      // The code of a network failure (ECONNREFUSED, ETIMEDOUT), never the request: it may carry a credential.
-      const failure = (error as { code?: string }).code ?? (error as Error).name ?? 'Error';
-      return this.finish({ ...base, status: ExchangeRateFeedRunStatus.FAILED, reason: 'currencies.official_rates.reason.publisher_unreachable', detail: { error: failure } });
-    }
+    const own = await this.read(feed, range, credential);
+    if ('reason' in own) return this.finish({ ...base, status: ExchangeRateFeedRunStatus.FAILED, ...own });
+    // Without the publication that prevails the feed's own still stands: the day is read again
+    // tomorrow, and a figure the other states differently is then a revision of it.
+    const prevailing = feed.prevailing ? await this.read(feed.prevailing, range, credential) : { quotes: [] };
+    const without =
+      'reason' in prevailing
+        ? { reason: 'currencies.official_rates.reason.without_prevailing', detail: { publication: feed.prevailing?.publication, causeKey: prevailing.reason, ...prevailing.detail } }
+        : { reason: null, detail: null };
 
-    let quotes: OfficialRateQuote[];
-    try {
-      quotes = feed.parse(body);
-    } catch (error) {
-      if (!(error instanceof OfficialRateFormatError)) throw error;
-      return this.finish({ ...base, status: ExchangeRateFeedRunStatus.FAILED, reason: 'currencies.official_rates.reason.publication_unrecognised', detail: { reason: error.reason } });
-    }
-
+    const { quotes, disagreements } = prevail(own.quotes, 'reason' in prevailing ? [] : prevailing.quotes, feed);
     const readings: FeedRunQuote[] = quotes
       .filter((quote) => feed.currencies.includes(quote.currency) && quote.publishedOn >= range.from && quote.publishedOn <= range.to)
-      .map((quote) => ({
-        currency: quote.currency,
-        publishedOn: quote.publishedOn,
-        effectiveOn: feed.effectiveFrom === 'day-after-publication' ? addDaysIso(quote.publishedOn, 1) : quote.publishedOn,
-        rate: roundAmount(quote.rate, 6),
-      }));
+      .map((quote) => ({ currency: quote.currency, publishedOn: quote.publishedOn, effectiveOn: effectiveDay(feed, quote.publishedOn), rate: roundAmount(quote.rate, 6) }));
 
     return this.dataSource.transaction(async (manager) => {
       // One reading of a feed at a time: the scheduled one and an operator's cannot interleave.
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`official-rates:${code}`]);
       const outcome = await this.reconcile(manager, registered, readings, mode, options.acceptJumps ?? false);
-      return this.finish({ ...base, status: ExchangeRateFeedRunStatus.SUCCEEDED, reason: null, detail: null, quotes: readings, ...outcome }, manager);
+      return this.finish({ ...base, status: ExchangeRateFeedRunStatus.SUCCEEDED, ...without, quotes: readings, ...outcome, discrepancies: [...disagreements, ...outcome.discrepancies] }, manager);
     });
+  }
+
+  /** One document, asked for and read; or why there is none. */
+  private async read(source: OfficialRateReading, range: OfficialRateRange, credential: string | null): Promise<{ quotes: OfficialRateQuote[] } | { reason: string; detail: Record<string, unknown> }> {
+    let body: string;
+    try {
+      const request = source.request(range, credential);
+      const response = await this.transport.get(request.url, request.headers, source.sheet);
+      if (response.status < 200 || response.status >= 300) {
+        return { reason: 'currencies.official_rates.reason.publisher_refused', detail: { status: response.status } };
+      }
+      body = response.body;
+    } catch (error) {
+      if (error instanceof WorkbookError) return { reason: 'currencies.official_rates.reason.publication_unrecognised', detail: { reason: error.message } };
+      // The code of a network failure (ECONNREFUSED, ETIMEDOUT), never the request: it may carry a credential.
+      const failure = (error as { code?: string }).code ?? (error as Error).name ?? 'Error';
+      return { reason: 'currencies.official_rates.reason.publisher_unreachable', detail: { error: failure } };
+    }
+    try {
+      return { quotes: source.parse(body, range) };
+    } catch (error) {
+      if (!(error instanceof OfficialRateFormatError)) throw error;
+      return { reason: 'currencies.official_rates.reason.publication_unrecognised', detail: { reason: error.reason } };
+    }
+  }
+
+  // ── What a person does about a figure ─────────────────────────────────────────────────────────
+
+  /**
+   * Write one day's official rate in the place of the feed's: the authority applied another figure
+   * than its publication, or published one the feed could not read. The feed leaves it alone from
+   * then on, and reports it if they differ.
+   */
+  async correct(code: string, figure: { currency: string; effectiveOn: string; rate: number }, reason: string, actorUserId: string): Promise<void> {
+    const { feed, quoteCurrency } = this.requireFeedCurrency(code, figure.currency);
+    const latest = nextBankingDay(feed.country, addDaysIso(this.todayFor(this.requireFeed(code), new Date()), feed.datesAhead));
+    if (figure.effectiveOn > latest) throw new UnprocessableEntityError('currencies.official_rates.correction_in_future', { latest });
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`official-rates:${code}`]);
+      const rates = manager.getRepository(ExchangeRate);
+      const key = { fromCurrency: figure.currency, toCurrency: quoteCurrency, rateType: ExchangeRateType.OFFICIAL };
+      const before = await rates.findOne({ where: { ...key, date: figure.effectiveOn as unknown as Date } });
+      const rate = roundAmount(figure.rate, 6);
+      const saved = await rates.save({ ...(before ?? {}), ...key, date: figure.effectiveOn as unknown as Date, rate, source: PLATFORM_SOURCE, recordedByUserId: actorUserId });
+      await this.auditTrail.recordChangesWithin(manager, [
+        {
+          userId: actorUserId,
+          organizationId: null,
+          entity: 'exchange_rate',
+          entityId: saved.id,
+          action: before ? 'UPDATE' : 'CREATE',
+          before: before && { rate: Number(before.rate), source: before.source },
+          after: { currency: figure.currency, quoteCurrency, date: figure.effectiveOn, rate, source: PLATFORM_SOURCE, reason },
+        },
+      ]);
+    });
+  }
+
+  /** Give a corrected day back to the feed: its next reading writes the published figure again. */
+  async release(code: string, figure: { currency: string; effectiveOn: string }, actorUserId: string): Promise<void> {
+    const { quoteCurrency } = this.requireFeedCurrency(code, figure.currency);
+    await this.dataSource.transaction(async (manager) => {
+      const rates = manager.getRepository(ExchangeRate);
+      const held = await rates.findOne({
+        where: { fromCurrency: figure.currency, toCurrency: quoteCurrency, rateType: ExchangeRateType.OFFICIAL, date: figure.effectiveOn as unknown as Date, source: PLATFORM_SOURCE },
+      });
+      if (!held) throw new NotFoundError('currencies.official_rates.not_corrected', { currency: figure.currency, date: figure.effectiveOn });
+      await rates.delete({ id: held.id });
+      await this.auditTrail.recordChangesWithin(manager, [
+        { userId: actorUserId, organizationId: null, entity: 'exchange_rate', entityId: held.id, action: 'DELETE', before: null, after: { currency: figure.currency, quoteCurrency, date: figure.effectiveOn, rate: Number(held.rate) } },
+      ]);
+    });
+  }
+
+  /**
+   * The rates on file against a table an authority publishes somewhere this product cannot read:
+   * the DGII's, of every day of the year. Each day is compared with the rate a document of that day
+   * converts with, which on a weekend is the last one before it.
+   */
+  async compare(code: string, stated: ReadonlyArray<{ currency: string; effectiveOn: string; rate: number }>): Promise<OfficialRateComparison> {
+    const quoteCurrencies = new Set(stated.map(({ currency }) => this.requireFeedCurrency(code, currency).quoteCurrency));
+    const inForce: Array<{ currency: string; day: string; rate: string | null; since: string | null; source: string | null }> = await this.dataSource.query(
+      `SELECT s.currency, to_char(s.day, 'YYYY-MM-DD') AS day, r.rate, to_char(r.date, 'YYYY-MM-DD') AS since, r.source
+         FROM unnest($1::text[], $2::date[]) AS s(currency, day)
+         LEFT JOIN LATERAL (
+           SELECT rate, date, source FROM exchange_rate
+            WHERE "fromCurrency" = s.currency AND "toCurrency" = $3 AND rate_type = 'OFFICIAL' AND date <= s.day AND date > s.day - ${STALE_AFTER_DAYS * 2}
+            ORDER BY date DESC LIMIT 1
+         ) r ON true`,
+      [stated.map(({ currency }) => currency), stated.map(({ effectiveOn }) => effectiveOn), [...quoteCurrencies][0] ?? ''],
+    );
+    const onFile = new Map(inForce.map((row) => [`${row.currency}|${row.day}`, row]));
+    const differences: OfficialRateComparison['differences'][number][] = [];
+    const absent: OfficialRateComparison['absent'][number][] = [];
+    for (const { currency, effectiveOn, rate } of stated) {
+      const row = onFile.get(`${currency}|${effectiveOn}`);
+      if (!row?.rate) absent.push({ currency, effectiveOn, stated: rate });
+      // To the decimals an authority prints: four.
+      else if (roundAmount(Number(row.rate), 4) !== roundAmount(rate, 4)) differences.push({ currency, effectiveOn, stated: rate, onFile: Number(row.rate), since: row.since as string, source: row.source as string });
+    }
+    return { compared: stated.length, equal: stated.length - differences.length - absent.length, differences, absent };
   }
 
   /**
@@ -286,12 +452,17 @@ export class OfficialRatesService {
   @Cron('*/30 * * * *')
   @ExclusiveJob('official-rate-feeds')
   async sweep(): Promise<void> {
-    const now = new Date();
+    await this.readDue(new Date());
+  }
+
+  /** The feeds due at that moment, one after another. */
+  async readDue(now: Date): Promise<void> {
     for (const code of [...this.registry.keys()].sort()) {
       try {
         const state = await this.states.findOneBy({ code });
-        if (state?.status === ExchangeRateFeedStatus.DISABLED || !this.isDue(this.requireFeed(code), state, now)) continue;
-        await this.run(code, { trigger: 'SCHEDULE', now });
+        if (state?.status === ExchangeRateFeedStatus.DISABLED || !(await this.isDue(this.requireFeed(code), state, now))) continue;
+        const run = await this.run(code, { trigger: 'SCHEDULE', now });
+        if (run) await this.tellOperators(this.requireFeed(code), run);
       } catch (error) {
         // A cron handler that throws takes the process down with it; one feed's failure must not
         // stop the others either.
@@ -405,8 +576,11 @@ export class OfficialRatesService {
 
   // ── When, and which days ──────────────────────────────────────────────────────────────────────
 
-  /** Due once the day's figure is out where the publisher is, or again after a failure's backoff. */
-  private isDue(registered: RegisteredOfficialRateFeed, state: ExchangeRateFeedState | null, now: Date): boolean {
+  /**
+   * Due once the day's figure is out where the publisher is, again after a failure's backoff, and
+   * again when the last reading found the day's figure was not out after all.
+   */
+  private async isDue(registered: RegisteredOfficialRateFeed, state: ExchangeRateFeedState | null, now: Date): Promise<boolean> {
     if (!state?.lastRunAt) return true;
     const { timeZone, time } = registered.feed.publishedAfter;
     const [hour, minute] = time.split(':').map(Number);
@@ -414,9 +588,21 @@ export class OfficialRatesService {
     const todays = local.set({ hour, minute, second: 0, millisecond: 0 });
     const latestPublication = local >= todays ? todays : todays.minus({ days: 1 });
     if (state.lastRunAt < latestPublication.toJSDate()) return true;
-    if (state.consecutiveFailures === 0) return false;
+    const sinceLastRun = now.getTime() - state.lastRunAt.getTime();
+    if (state.consecutiveFailures === 0) {
+      if (sinceLastRun < NOT_OUT_YET_MINUTES * 60_000) return false;
+      const awaited = lastBankingDay(registered.feed.country, latestPublication.toISODate() as string);
+      const newest = await this.newestPublishedOn(registered.feed.code);
+      return newest !== null && newest < awaited;
+    }
     const backoffMinutes = Math.min(30 * 2 ** (state.consecutiveFailures - 1), 6 * 60);
-    return now.getTime() - state.lastRunAt.getTime() >= backoffMinutes * 60_000;
+    return sinceLastRun >= backoffMinutes * 60_000;
+  }
+
+  /** The newest day the last successful reading brought a figure of; null where it brought none at all. */
+  private async newestPublishedOn(code: string): Promise<string | null> {
+    const last = await this.runs.findOne({ where: { feedCode: code, status: ExchangeRateFeedRunStatus.SUCCEEDED }, order: { startedAt: 'DESC' } });
+    return last?.quotes.map((quote) => quote.publishedOn).sort().at(-1) ?? null;
   }
 
   /** Today where the publisher is. */
@@ -491,6 +677,7 @@ export class OfficialRatesService {
       country: feed.country,
       publisher: registered.publisher,
       publication: feed.publication,
+      prevailing: feed.prevailing?.publication ?? null,
       legalBasis: registered.legalBasis,
       quoteCurrency: registered.quoteCurrency,
       currencies: feed.currencies,
@@ -511,6 +698,29 @@ export class OfficialRatesService {
     };
   }
 
+  private requireFeedCurrency(code: string, currency: string): RegisteredOfficialRateFeed {
+    const registered = this.requireFeed(code);
+    if (!registered.feed.currencies.includes(currency)) throw new UnprocessableEntityError('currencies.official_rates.currency_not_in_feed', { feed: code, currency });
+    return registered;
+  }
+
+  /** What a scheduled reading leaves for a person: a feed ready to be activated, one that fails, figures that do not agree. */
+  private async tellOperators({ feed, publisher }: RegisteredOfficialRateFeed, run: ExchangeRateFeedRun): Promise<void> {
+    const recent = await this.runs.find({ where: { feedCode: feed.code }, order: { startedAt: 'DESC' }, take: READY_AFTER + 1 });
+    const matter = matterOf(run, recent);
+    if (matter) this.tell(matter, feed, { publisher, count: run.discrepancies.length });
+  }
+
+  private tell(matter: FeedMatter, feed: OfficialRateFeed, params: Record<string, unknown>): void {
+    this.events.emit(PLATFORM_NOTICE, {
+      ...MATTER_KEYS[matter],
+      permission: PLATFORM_PERMISSIONS.REFERENCE_DATA_MANAGE,
+      params: { country: feed.country, publication: feed.publication, ...params },
+      link: `/platform/exchange-rates/${feed.code}`,
+      byEmail: matter !== 'ready',
+    } satisfies PlatformNotice);
+  }
+
   /** An ACTIVE feed whose newest figure is older than it should be has stopped working: say so. */
   private async reportStale(now: Date): Promise<void> {
     const active = await this.states.findBy({ status: ExchangeRateFeedStatus.ACTIVE });
@@ -521,6 +731,7 @@ export class OfficialRatesService {
       const today = this.todayFor(registered, now);
       if (!latest || daysBetween(latest, today) > STALE_AFTER_DAYS) {
         this.logger.error({ event: 'official_rate_feed_stale', feed: state.code, latestEffectiveOn: latest, today });
+        await this.schedulerLock.runOnce('official-rate-feed-stale', `${state.code}:${today}`, async () => this.tell('stale', registered.feed, { publisher: registered.publisher }));
       }
     }
   }

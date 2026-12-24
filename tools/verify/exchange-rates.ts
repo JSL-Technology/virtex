@@ -163,8 +163,8 @@ async function main() {
   const listed = await operator.call('GET', '/api/v1/exchange-rate-feeds');
   const trm = listed.json<Array<{ code: string; formatEstablishedFrom: string; publisher: string; quoteCurrency: string }>>().find((feed) => feed.code === 'CO-TRM');
   check(
-    'a platform operator sees the market feeds, Colombia\'s TRM among them, read from its documentation',
-    listed.statusCode === 200 && trm?.publisher === 'Superintendencia Financiera de Colombia' && trm.quoteCurrency === 'COP' && trm.formatEstablishedFrom === 'documentation',
+    'a platform operator sees the market feeds, Colombia\'s TRM among them, its format checked against a live answer',
+    listed.statusCode === 200 && trm?.publisher === 'Superintendencia Financiera de Colombia' && trm.quoteCurrency === 'COP' && trm.formatEstablishedFrom === 'live-response',
     `${listed.statusCode} ${JSON.stringify(trm)}`,
   );
   await operator.call('PUT', '/api/v1/exchange-rate-feeds/CO-TRM/status', { status: 'SHADOW' });
@@ -223,13 +223,45 @@ async function main() {
     `${monday.statusCode} ${monday.body.slice(0, 200)}`,
   );
 
+  // A person contrasts the figures with somebody else's table, writes one day in the feed's place, and gives it back.
+  const stated = [
+    { currency: 'USD', effectiveOn: '2026-03-16', rate: 4061.25 },
+    { currency: 'USD', effectiveOn: '2026-03-17', rate: 4070.5 },
+  ];
+  const compared = await operator.call('POST', '/api/v1/exchange-rate-feeds/CO-TRM/comparison', { rates: stated });
+  const comparison = compared.json<{ compared: number; equal: number; differences: Array<{ effectiveOn: string; onFile: number }> }>();
+  check(
+    'the rates on file are contrasted with a table another authority publishes, a weekend by the rate before it',
+    compared.statusCode === 200 && comparison.equal === 1 && comparison.differences.length === 1 && comparison.differences[0].effectiveOn === '2026-03-17' && comparison.differences[0].onFile === 4070,
+    `${compared.statusCode} ${compared.body.slice(0, 200)}`,
+  );
+  const correction = { ...stated[1], reason: 'La superintendencia certificó otra cifra' };
+  const uncorrectable = await company.call('PUT', '/api/v1/exchange-rate-feeds/CO-TRM/corrections', correction);
+  const putInItsPlace = await operator.call('PUT', '/api/v1/exchange-rate-feeds/CO-TRM/corrections', correction);
+  const resolvedOn17 = async () =>
+    (await company.call('GET', '/api/v1/exchange-rates?from=USD&to=COP&date=2026-03-17')).json<{ rate: number; source: string }>();
+  const withCorrection = await resolvedOn17();
+  check(
+    'an operator writes a day in the place of the feed, every company converts with it, and a tenant administrator cannot',
+    uncorrectable.statusCode === 403 && putInItsPlace.statusCode === 204 && Number(withCorrection.rate) === 4070.5 && withCorrection.source === 'PLATFORM',
+    `${uncorrectable.statusCode} ${putInItsPlace.statusCode} ${JSON.stringify(withCorrection)}`,
+  );
+  const released = await operator.call('DELETE', '/api/v1/exchange-rate-feeds/CO-TRM/corrections/USD/2026-03-17');
+  await operator.call('POST', '/api/v1/exchange-rate-feeds/CO-TRM/runs', { from: '2026-03-01', to: '2026-03-20' });
+  const givenBack = await resolvedOn17();
+  check(
+    'and given back, the next reading writes the published figure again',
+    released.statusCode === 204 && Number(givenBack.rate) === 4070 && givenBack.source === 'CO-TRM',
+    `${released.statusCode} ${released.body.slice(0, 200)} ${JSON.stringify(givenBack)}`,
+  );
+
   const sources = await company.call('GET', '/api/v1/exchange-rates/official-sources');
   const colombia = sources.json<Array<{ country: string; feed: { status: string; latestEffectiveOn: string | null } | null }>>().find((source) => source.country === 'CO');
-  const dominican = sources.json<Array<{ country: string; publisher: string; feed: unknown }>>().find((source) => source.country === 'DO');
+  const dominican = sources.json<Array<{ country: string; publisher: string; feed: { code: string; status: string } | null }>>().find((source) => source.country === 'DO');
   check(
     'a company reads where its market\'s official rate comes from, and whether it arrives on its own',
     sources.statusCode === 200 && colombia?.feed?.status === 'ACTIVE' && Boolean(colombia.feed.latestEffectiveOn) &&
-      dominican?.publisher === 'Banco Central de la República Dominicana' && dominican.feed === null,
+      dominican?.publisher === 'Banco Central de la República Dominicana' && dominican.feed?.code === 'DO-BCRD-REFERENCIA',
     `${sources.statusCode} CO=${JSON.stringify(colombia)} DO=${JSON.stringify(dominican)}`,
   );
 

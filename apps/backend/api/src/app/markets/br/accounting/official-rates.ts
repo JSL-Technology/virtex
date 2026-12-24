@@ -20,7 +20,7 @@ export const officialRateFeed: OfficialRateFeed = {
   datesAhead: 0,
   maxDailyChange: 0.1,
   credentialEnv: null,
-  formatEstablishedFrom: 'documentation',
+  formatEstablishedFrom: 'live-response',
   request: ({ from, to }) => {
     const resource =
       `CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)` +

@@ -483,5 +483,25 @@
     "es": "La tasa indicada ({{requested}}) se aparta demasiado de la registrada ({{resolved}}, {{source}}, {{quotedOn}}). La tolerancia configurada es {{tolerance}}.",
     "en": "The stated rate ({{requested}}) deviates too far from the one on file ({{resolved}}, {{source}}, {{quotedOn}}). The configured tolerance is {{tolerance}}.",
     "pt": "A taxa informada ({{requested}}) afasta-se demais da registrada ({{resolved}}, {{source}}, {{quotedOn}}). A tolerância configurada é {{tolerance}}."
+  },
+  "currencies.official_rates.correction_in_future": {
+    "es": "La tasa se corrige como máximo hasta el {{latest}}: más adelante aún no hay cifra publicada.",
+    "en": "The rate can be corrected up to {{latest}}: later than that there is no published figure yet.",
+    "pt": "A taxa pode ser corrigida até {{latest}}: depois disso ainda não há valor publicado."
+  },
+  "currencies.official_rates.currency_not_in_feed": {
+    "es": "La fuente «{{feed}}» no publica el {{currency}}.",
+    "en": "The feed «{{feed}}» does not publish {{currency}}.",
+    "pt": "A fonte «{{feed}}» não publica {{currency}}."
+  },
+  "currencies.official_rates.not_corrected": {
+    "es": "La tasa del {{currency}} del {{date}} no está corregida a mano: ya la escribe la fuente.",
+    "en": "The {{currency}} rate of {{date}} was not corrected by hand: the feed already writes it.",
+    "pt": "A taxa de {{currency}} de {{date}} não foi corrigida à mão: a fonte já a grava."
+  },
+  "currencies.official_rates.reason.without_prevailing": {
+    "es": "Se leyó sin «{{publication}}», que es la que manda: {{cause}}",
+    "en": "It was read without «{{publication}}», which is the one that prevails: {{cause}}",
+    "pt": "Foi lida sem «{{publication}}», que é a que prevalece: {{cause}}"
   }
 }

@@ -182,6 +182,9 @@ export const envValidation = Joi.object({
   // Without it the feed records each reading as skipped, naming this variable, and Mexican companies
   // enter the DOF rate themselves, as they did before.
   BANXICO_SIE_TOKEN: Joi.string().allow('').optional(),
+  // The same for the Banco Central de Chile's statistics database (BDE, `SieteRestWS`), which Chile's
+  // «dólar observado» is read from (markets/cl/accounting/official-rates.ts). Free, on registration.
+  BCCH_BDE_TOKEN: Joi.string().allow('').optional(),
 
   /**
    * The AI platform. Every key is optional: without `ANTHROPIC_API_KEY` the features that need a

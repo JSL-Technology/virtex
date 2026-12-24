@@ -138,26 +138,57 @@ export class OfficialRateFormatError extends Error {
   }
 }
 
+/** The days asked for, by the publication's own date, both included. */
+export interface OfficialRateRange {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** One document of a publisher: where it is asked for, and how its answer is read. */
+export interface OfficialRateReading {
+  /** The publication, in the publisher's own words. */
+  readonly publication: string;
+  /**
+   * The document is a workbook and this is the sheet with the figures: `parse` receives its rows as
+   * a JSON list of lists of cells, blank ones as null. Absent, it receives the body as it came.
+   */
+  readonly sheet?: string;
+  request(range: OfficialRateRange, credential: string | null): {
+    readonly url: string;
+    readonly headers: Readonly<Record<string, string>>;
+  };
+  /**
+   * The figures of those days in a response. Throws `OfficialRateFormatError` on anything it does
+   * not recognise; what a document carries of other days is not read, so it is not judged either.
+   */
+  parse(body: string, range: OfficialRateRange): OfficialRateQuote[];
+}
+
 /**
- * How the product reads one publication: where to ask, and how to read the answer.
+ * How the product reads one market's official rate.
  *
  * Both are pure — the HTTP call, the external-effects switch, the credential and the storage are the
  * platform's (`currencies/official-rates.service.ts`) — so a feed is tested against recorded
  * documents and never needs the network.
  */
-export interface OfficialRateFeed {
+export interface OfficialRateFeed extends OfficialRateReading {
   /** Stable code the rates are stored under (`exchange_rate.source`): `<country>-<publication>`. */
   readonly code: string;
   readonly country: string;
-  /** The publication, in the publisher's own words. */
-  readonly publication: string;
   /** The foreign currencies it quotes, each against the market's currency. */
   readonly currencies: readonly string[];
   /**
-   * The day a published figure is the official rate FOR: the day it is dated, or the day after —
-   * Mexico's contributions use the rate the DOF published the day before (CFF art. 20).
+   * The day a published figure is the official rate FOR: the day it is dated; the day after —
+   * Mexico's contributions use the rate the DOF published the day before (CFF art. 20) —; or the
+   * next day the market's banks open, as the DGII applies the Banco Central's.
    */
-  readonly effectiveFrom: 'publication-day' | 'day-after-publication';
+  readonly effectiveFrom: 'publication-day' | 'day-after-publication' | 'next-banking-day';
+  /**
+   * Another publication of the same authority that states some of the same figures, and that is the
+   * one its rule names. A figure both state is taken from this one, and reported when they differ;
+   * one it has not stated yet comes from the feed's own until it does.
+   */
+  readonly prevailing?: OfficialRateReading;
   /** When the day's figure is out, in the publisher's time zone; the job looks for it after this. */
   readonly publishedAfter: { readonly timeZone: string; readonly time: string };
   /**
@@ -179,13 +210,6 @@ export interface OfficialRateFeed {
    * an operator has seen it read the live publication correctly.
    */
   readonly formatEstablishedFrom: 'documentation' | 'live-response';
-  /** The request for the days `from`..`to` (inclusive). */
-  request(range: { readonly from: string; readonly to: string }, credential: string | null): {
-    readonly url: string;
-    readonly headers: Readonly<Record<string, string>>;
-  };
-  /** The figures in a response body. Throws `OfficialRateFormatError` on anything it does not recognise. */
-  parse(body: string): OfficialRateQuote[];
 }
 
 /**

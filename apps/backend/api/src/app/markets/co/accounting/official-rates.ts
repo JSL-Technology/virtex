@@ -23,7 +23,7 @@ export const officialRateFeed: OfficialRateFeed = {
   datesAhead: 4,
   maxDailyChange: 0.1,
   credentialEnv: null,
-  formatEstablishedFrom: 'documentation',
+  formatEstablishedFrom: 'live-response',
   request: ({ from, to }) => {
     const where = `vigenciadesde between '${from}T00:00:00' and '${to}T23:59:59'`;
     const query = new URLSearchParams({ $where: where, $order: 'vigenciadesde', $limit: '1000' });

@@ -70,6 +70,24 @@ export function dayFromDmy(feed: string, value: unknown, where: string): string 
   return calendarDay(feed, Number(match[3]), Number(match[2]), Number(match[1]), where);
 }
 
+/**
+ * The rows of a sheet under the header that starts with `lead`, each with its cells by the header's
+ * own words. Notes under the figures are not rows; a header without one of the `needed` columns is
+ * a publication that changed.
+ */
+export function rowsUnder(feed: string, body: string, lead: readonly string[], needed: readonly string[]): ReadonlyArray<ReadonlyMap<string, unknown>> {
+  const rows = arrayAt(feed, jsonBody(feed, body), 'the sheet').map((row, index) => arrayAt(feed, row, `row ${index + 1}`));
+  const headerAt = rows.findIndex((row) => lead.every((name, column) => row[column] === name));
+  if (headerAt < 0) throw new OfficialRateFormatError(feed, `no header starting with ${lead.join(', ')}`);
+  const header = rows[headerAt].map((cell) => (typeof cell === 'string' ? cell.trim() : null));
+  const missing = needed.filter((name) => header.filter((cell) => cell === name).length !== 1);
+  if (missing.length > 0) throw new OfficialRateFormatError(feed, `the header does not name once: ${missing.join(', ')}`);
+  return rows
+    .slice(headerAt + 1)
+    .filter((row) => typeof row[0] === 'number')
+    .map((row) => new Map(header.flatMap((name, column) => (name ? [[name, row[column] ?? null] as const] : []))));
+}
+
 /** `DD/MM/YYYY`… for the publishers that ask in that form. */
 export function dmy(isoDate: string): string {
   const [year, month, day] = isoDate.split('-');

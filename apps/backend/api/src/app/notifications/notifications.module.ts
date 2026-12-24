@@ -9,6 +9,7 @@ import { WebsocketsModule } from '../websockets/websockets.module';
 import { PushSubscription } from '../push-notifications/entities/push-subscription.entity';
 import { ApprovalNotificationsListener } from './listeners/approval-notifications.listener';
 import { AiNotificationsListener } from './listeners/ai-notifications.listener';
+import { NoticesListener } from './listeners/notices.listener';
 import { OperationsNotificationsListener } from './listeners/operations-notifications.listener';
 import { FilingDeadlineNotificationsListener } from './listeners/filing-deadline-notifications.listener';
 import { IntegrationNotificationsListener } from './listeners/integration-notifications.listener';
@@ -35,6 +36,7 @@ import { OverdueInvoicesNotifier } from './overdue-invoices.notifier';
     BudgetNotificationsListener,
     CustomerAnswerNotificationsListener,
     FilingDeadlineNotificationsListener,
+    NoticesListener,
     PublishedDataNotificationsListener,
     TaxpayerRegistryNotificationsListener,
     OverdueInvoicesNotifier,

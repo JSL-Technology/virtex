@@ -1,5 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
 import type { MarketAccounting } from '../contracts';
+import { officialRateFeed } from './accounting/official-rates';
 
 /**
  * Dominican Republic: what the market adds to the neutral starting plan. Every name is a starting point a local
@@ -25,8 +26,8 @@ export const accounting: MarketAccounting = {
   officialExchangeRates: {
     publisher: 'Banco Central de la República Dominicana',
     quoteCurrency: 'DOP',
-    legalBasis: 'Tasa de cambio de referencia del Banco Central, la que la DGII publica para fines fiscales.',
-    feed: null,
+    legalBasis: 'Tasa de cambio de referencia de compra del Banco Central, la que la DGII publica para fines fiscales: rige desde el día laborable siguiente.',
+    feed: officialRateFeed,
   },
   // Ley 11-92 (Código Tributario), art. 287: three categories, each depreciated on what is left of
   // it at the close of the year. A starting point — verificar con contador local.

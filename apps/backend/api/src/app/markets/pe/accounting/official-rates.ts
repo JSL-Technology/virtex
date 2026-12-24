@@ -27,7 +27,7 @@ export const officialRateFeed: OfficialRateFeed = {
   datesAhead: 0,
   maxDailyChange: 0.1,
   credentialEnv: null,
-  formatEstablishedFrom: 'documentation',
+  formatEstablishedFrom: 'live-response',
   request: ({ from, to }) => ({
     url: `https://estadisticas.bcrp.gob.pe/estadisticas/series/api/${SERIES}/json/${from}/${to}`,
     headers: { Accept: 'application/json' },
