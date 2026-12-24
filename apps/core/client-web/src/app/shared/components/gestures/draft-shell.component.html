@@ -50,10 +50,12 @@
         <vx-badge class="dr__looking" tone="info">{{ 'shell.read_only' | translate }}</vx-badge>
       }
 
-      <ng-content select="[draftActions]"></ng-content>
+      @if (!unread()) {
+        <ng-content select="[draftActions]"></ng-content>
 
-      @if (relationshipMapType() && relationshipMapId()) {
-        <vx-relationship-map-link [type]="relationshipMapType()!" [documentId]="relationshipMapId()" />
+        @if (relationshipMapType() && relationshipMapId()) {
+          <vx-relationship-map-link [type]="relationshipMapType()!" [documentId]="relationshipMapId()" />
+        }
       }
 
       <button type="button" class="dr__cancel" (click)="cancelled.emit()">
@@ -67,6 +69,18 @@
     </div>
   </header>
 
+  @if (unread(); as why) {
+    <div class="dr__body">
+      <div class="dr__unread" role="alert">
+        <lucide-icon [img]="AlertIcon" size="28" aria-hidden="true"></lucide-icon>
+        <h2 class="dr__unread-title">{{ why.title | translate }}</h2>
+        <p>{{ why.help | translate }}</p>
+        @if (why.retry) {
+          <button type="button" class="dr__cancel" (click)="reads.reload()">{{ 'window_reads.reload' | translate }}</button>
+        }
+      </div>
+    </div>
+  } @else {
   <div class="dr__body">
     @if (error()) {
       <div class="dr__banner dr__banner--error" role="alert">
@@ -98,4 +112,5 @@
 
     <ng-content></ng-content>
   </div>
+  }
 </form>

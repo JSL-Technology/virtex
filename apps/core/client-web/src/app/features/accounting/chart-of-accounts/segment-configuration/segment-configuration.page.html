@@ -51,19 +51,19 @@
                                 <span class="order-badge">{{ i + 1 }}</span>
                             </div>
                             <div class="col-name">
-                                <input type="text" formControlName="name" [placeholder]="'accounting.segment_configuration.ledger_sub_account' | translate">
+                                <input type="text" formControlName="name" [attr.aria-label]="'accounting.segment_configuration.level_name' | translate" [placeholder]="'accounting.segment_configuration.ledger_sub_account' | translate">
                                 @if (segment.get('name')?.touched && segment.get('name')?.invalid) {
                                     <span class="error-text">{{ 'accounting.segment_configuration.required' | translate }}</span>
                                 }
                             </div>
                             <div class="col-length">
-                                <input type="number" formControlName="length" min="1" max="10">
+                                <input type="number" formControlName="length" [attr.aria-label]="'accounting.segment_configuration.length_characters' | translate" min="1" max="10">
                                 @if (segment.get('length')?.touched && segment.get('length')?.invalid) {
                                     <span class="error-text">1-10</span>
                                 }
                             </div>
                             <div class="col-required">
-                                <input type="checkbox" formControlName="isRequired">
+                                <input type="checkbox" formControlName="isRequired" [attr.aria-label]="'accounting.segment_configuration.required' | translate">
                             </div>
                             <div class="col-actions">
                                 <button type="button" class="icon-button delete" (click)="removeSegment(i)" [title]="'accounting.segment_configuration.remove_level' | translate">

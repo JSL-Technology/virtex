@@ -117,7 +117,7 @@ let nextId = 1;
                 @if (!isUnary(item.op)) {
                   @switch (inputType(item)) {
                     @case ('boolean') {
-                      <select class="ce-leaf__value" (change)="patch(item, { value: $any($event.target).value })" [disabled]="readonly()">
+                      <select class="ce-leaf__value" [attr.aria-label]="'workflow_engine.field.value' | translate" (change)="patch(item, { value: $any($event.target).value })" [disabled]="readonly()">
                         <option value="true" [selected]="item.value === 'true'">{{ 'workflow_engine.common.yes' | translate }}</option>
                         <option value="false" [selected]="item.value === 'false'">{{ 'workflow_engine.common.no' | translate }}</option>
                       </select>

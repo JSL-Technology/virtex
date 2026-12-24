@@ -250,7 +250,7 @@ export class PurchaseOrderFormPage implements OnInit {
           this.load(order);
           this.loadReceipts(order.id);
         },
-        error: () => this.notifications.showError('procurement.order_not_found'),
+        error: () => undefined, // The form itself says why its record is not here.
       });
     } else {
       this.addLine();

@@ -73,7 +73,7 @@
               <div class="pf-phone-row">
                 <div class="pf-icon-wrap pf-icon-wrap--grow">
                   <lucide-icon [img]="MailIcon" size="16" class="pf-icon"></lucide-icon>
-                  <input id="new-email" type="email" class="has-icon"
+                  <input id="new-email" type="email" class="has-icon" [attr.aria-label]="'validation.fields.new_email' | translate"
                          [value]="newEmail()"
                          (input)="newEmail.set($any($event.target).value)"
                          [placeholder]="'settings.my_profile.new_email_com' | translate" autocomplete="email">
@@ -141,7 +141,7 @@
     <div class="profile-card__body profile-card__body--narrow">
           <form [formGroup]="passwordForm" (ngSubmit)="changePassword()">
             <!-- Hidden username field for password managers -->
-            <input type="text" autocomplete="username"
+            <input type="text" autocomplete="username" aria-hidden="true" tabindex="-1"
                    style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"
                    [value]="currentUser()?.email">
 

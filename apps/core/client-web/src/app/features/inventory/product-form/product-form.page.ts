@@ -409,10 +409,7 @@ export class ProductFormPage implements OnInit {
         }
         this.isLoading.set(false);
       },
-      error: () => {
-        this.notificationService.showError('inventory.product_form.product_could_not_loaded');
-        this.router.navigate(['/inventory/products']);
-      }
+      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
     });
   }
 

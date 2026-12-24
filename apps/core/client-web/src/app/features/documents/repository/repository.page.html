@@ -183,7 +183,7 @@
             <tr>
               <td colspan="5">
                 <div class="new-folder">
-                  <input #newName type="text" maxlength="255" [value]="item.name"
+                  <input #newName type="text" maxlength="255" [attr.aria-label]="'documents.repository.name' | translate" [value]="item.name"
                     (keydown.enter)="rename(item, newName.value); renaming.set(null)" />
                   <button type="button" class="primary-button"
                     (click)="rename(item, newName.value); renaming.set(null)">

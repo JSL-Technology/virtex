@@ -294,7 +294,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
           this.load(adjustment);
           this.offerRecovery();
         },
-        error: (error: unknown) => this.notifications.showHttpError(error, 'inventory.adjustments.load_failed'),
+        error: () => undefined, // The form itself says why its record is not here.
       });
     } else {
       this.addLine(this.productId() ?? '');

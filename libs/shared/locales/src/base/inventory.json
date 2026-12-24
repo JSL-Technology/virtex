@@ -2074,6 +2074,11 @@
     "en": "Product inventory",
     "pt": "Estoque de produtos"
   },
+  "inventory.products.products_deactivated": {
+    "es": "Quedaron inactivos {{count}} productos.",
+    "en": "{{count}} products are now inactive.",
+    "pt": "{{count}} produtos ficaram inativos."
+  },
   "inventory.products.search_name_sku_category": {
     "es": "Buscar por nombre, SKU o categoría...",
     "en": "Search by name, SKU or category...",

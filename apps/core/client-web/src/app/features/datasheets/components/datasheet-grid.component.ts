@@ -1,228 +1,232 @@
-
-import { Component, Input, OnDestroy, OnInit, ViewChild, ViewEncapsulation, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { NotificationService } from '../../../core/services/notification';
+import { Component, ElementRef, OnDestroy, OnInit, ViewEncapsulation, afterNextRender, effect, inject, input, output, viewChild } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { HotTableComponent } from '@handsontable/angular-wrapper';
 import { registerAllModules } from 'handsontable/registry';
 import Handsontable from 'handsontable';
-import HyperFormula from 'hyperformula';
-import { DatasheetVariablesService } from '../services/datasheet-variables.service';
-import { firstValueFrom } from 'rxjs';
+import { DetailedCellError, HyperFormula } from 'hyperformula';
+import { FormatService } from '@virtex/shared/ui-i18n';
+import { DatasheetVariablesService, ERPVariable, SheetSnapshot } from '../services/datasheet-variables.service';
+import { ErpValues } from '../services/erp-values';
+import { completeCalls, missingFigure, registerErpFunctions } from '../services/erp-functions';
+import { CellContent, CellType, SheetCells, cellAddress, toCells, toRows } from './sheet-cells';
 
-// Register Handsontable modules
 registerAllModules();
 
+/** The blank sheet a new book opens on. */
+const MIN_ROWS = 100;
+const MIN_COLS = 26;
+
+/** The cell a person is on: where it is and what they wrote in it, which the formula bar shows. */
+export interface SelectedCell {
+  address: string;
+  content: string;
+}
+
+type CellMeta = Handsontable.CellProperties & { sheetType?: CellType };
+
+/**
+ * The cells: Handsontable for the grid and HyperFormula for the formulas, with the ERP's figures as
+ * functions of the engine (`erp-functions`).
+ *
+ * It is built once, with the functions and the book already known: the engine takes the functions it
+ * finds when it is created, and one registered afterwards does not exist for it.
+ */
 @Component({
   selector: 'app-datasheet-grid',
   standalone: true,
-  imports: [CommonModule, HotTableComponent],
-  template: `<hot-table [settings]="hotSettings"></hot-table>`,
-  // The grid fills its container. Handsontable 18 draws nothing without a theme and a sized host
-  // (QA R3-A06: the editor opened onto a blank area).
-  styles: [`app-datasheet-grid, app-datasheet-grid hot-table { display: block; width: 100%; height: 100%; }`],
-  encapsulation: ViewEncapsulation.None
+  imports: [HotTableComponent],
+  template: `<hot-table [settings]="settings"></hot-table>`,
+  // The grid fills its container, in pixels (`fit`). Handsontable draws nothing without a sized host
+  // (QA R3-A06: the editor opened onto a blank area), and «100 %» is a percentage of whatever wrappers
+  // its version puts in between: 18 added four without a height, and the sheet was blank again.
+  styles: [`
+    app-datasheet-grid, app-datasheet-grid hot-table { display: block; width: 100%; height: 100%; }
+    app-datasheet-grid .sheet-cell--figure { text-align: right; font-variant-numeric: tabular-nums; }
+    app-datasheet-grid .sheet-cell--loading { color: var(--content-secondary); font-style: italic; }
+    app-datasheet-grid .sheet-cell--missing { color: var(--error-text); }
+  `],
+  encapsulation: ViewEncapsulation.None,
 })
 export class DatasheetGridComponent implements OnInit, OnDestroy {
-  private readonly notificationService = inject(NotificationService);
-  @Input() id = 'hot-editor';
   /** The book is only being looked at: its cells do not open and the menu does not insert or delete. */
-  @Input() set readOnly(value: boolean) {
-    this.hotSettings = { ...this.hotSettings, readOnly: value, contextMenu: !value };
-  }
-  @ViewChild(HotTableComponent) private hotTable?: HotTableComponent;
+  readonly readOnly = input(false);
+  readonly variables = input.required<readonly ERPVariable[]>();
+  readonly cells = input<SheetCells | null>(null);
+  /** The figures the sheet keeps; without them, today's are asked. */
+  readonly snapshot = input<SheetSnapshot | null>(null);
 
-  /**
-   * The live grid. It was looked up with `window.Handsontable.getInstance(...)`, an API Handsontable
-   * does not have, by an element id the grid never received — so saving, refreshing and the
-   * ERP-formula guard all threw before doing anything.
-   */
-  get hot(): Handsontable | undefined {
-    return this.hotTable?.hotInstance ?? undefined;
-  }
+  readonly selected = output<SelectedCell>();
+  /** The person changed something that saving would keep. */
+  readonly edited = output<void>();
 
-  private hfInstance: any;
-  private erpVariables: any[] = [];
-  private resolvedValues: Record<string, any> = {};
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly variablesService = inject(DatasheetVariablesService);
+  private readonly format = inject(FormatService);
+  private readonly translate = inject(TranslateService);
+  private readonly hotTable = viewChild(HotTableComponent);
+  private readonly figures = new ErpValues((references) => this.variablesService.resolveVariables(references), () => this.recalculate());
+  private resizes?: ResizeObserver;
 
-  private variablesService = inject(DatasheetVariablesService);
-@Input() data: any[][] = [
-    ['', '', '', ''],
-    ['', '', '', ''],
-    ['', '', '', '']
-  ];
+  protected settings!: Handsontable.GridSettings;
 
-  hotSettings: any = {
-    data: this.data,
-    colHeaders: true,
-    rowHeaders: true,
-    height: '100%',
-    width: '100%',
-    themeName: 'ht-theme-main',
-    licenseKey: 'non-commercial-and-evaluation',
-    formulas: {
-      engine: HyperFormula,
-      sheetName: 'Sheet1'
-    },
-    cells: (row: number, col: number) => {
-       const cellProperties: any = {};
-       cellProperties.renderer = this.customRenderer.bind(this);
-       return cellProperties;
-    },
-    beforeBeginEditing: (row: number, col: number) => {
-       const value = this.hot?.getSourceDataAtCell(row, col);
-       if (typeof value === 'string' && value.startsWith('=')) {
-          // Check if it's an ERP variable
-          if (this.isERPVariableFormula(value)) {
-             this.notificationService.showWarning('dialog.notify.value_comes_from_erp_cannot_edited');
-             return false;
-          }
-       }
-       return true;
-    },
-    contextMenu: true,
-    manualColumnResize: true,
-    manualRowResize: true,
-    autoWrapRow: true,
-    autoWrapCol: true,
-    stretchH: 'all'
-  };
-
-  private customRenderer(instance: any, td: HTMLElement, row: number, col: number, prop: string | number, value: any, cellProperties: any) {
-    Handsontable.renderers.TextRenderer.apply(this, [instance, td, row, col, prop, value, cellProperties]);
-
-    const sourceValue = instance.getSourceDataAtCell(row, col);
-    if (typeof sourceValue === 'string' && this.isERPVariableFormula(sourceValue)) {
-      td.style.color = 'var(--accent-text)';
-      td.style.fontWeight = '500';
-    }
-
-    if (String(value).startsWith('#')) {
-      td.style.color = 'var(--error-text)';
-    }
+  private get hot(): Handsontable | undefined {
+    return this.hotTable()?.hotInstance ?? undefined;
   }
 
-  private isERPVariableFormula(formula: string): boolean {
-    if (!formula || typeof formula !== 'string' || !formula.startsWith('=')) return false;
-    const upperFormula = formula.toUpperCase();
-    return this.erpVariables.some(v =>
-      upperFormula.includes(v.nameEn.toUpperCase()) ||
-      upperFormula.includes(v.nameEs.toUpperCase())
-    );
-  }
-
-  async ngOnInit(): Promise<void> {
-    await this.registerERPFuntions();
-  }
-
-  /** Replace the grid's contents — a saved book being reopened. */
-  load(cells: unknown[][] | null | undefined): void {
-    if (!cells?.length) return;
-    this.hot?.loadData(cells as Handsontable.CellValue[][]);
-  }
-
-  /** The grid's contents, formulas included, for saving. */
-  getCells(): unknown[][] {
-    return (this.hot?.getSourceData() as unknown[][]) ?? [];
-  }
-
-  /** Format the selected cells: general text, number, currency or date. */
-  setCellType(type: 'general' | 'number' | 'currency' | 'date'): void {
-    const hot = this.hot;
-    const selected = hot?.getSelected();
-    if (!hot || !selected?.length) return;
-    for (const [r1, c1, r2, c2] of selected) {
-      for (let row = Math.min(r1, r2); row <= Math.max(r1, r2); row++) {
-        for (let col = Math.min(c1, c2); col <= Math.max(c1, c2); col++) {
-          if (type === 'general') hot.setCellMetaObject(row, col, { type: 'text', numericFormat: undefined });
-          if (type === 'number') hot.setCellMetaObject(row, col, { type: 'numeric', numericFormat: { pattern: '0,0.00' } });
-          if (type === 'currency') hot.setCellMetaObject(row, col, { type: 'numeric', numericFormat: { pattern: '$0,0.00' } });
-          if (type === 'date') hot.setCellMetaObject(row, col, { type: 'date', dateFormat: 'YYYY-MM-DD', correctFormat: true });
-        }
-      }
-    }
-    hot.render();
-  }
-
-  setCellFormula(formula: string) {
-     const hot = this.hot;
-     if (!hot) return;
-     const selected = hot.getSelected() || [[0, 0]];
-     const [row, col] = selected[0];
-     hot.setDataAtCell(row, col, formula);
-  }
-
-  private async registerERPFuntions() {
-    const variables = await firstValueFrom(this.variablesService.getVariables());
-    this.erpVariables = variables;
-
-    variables.forEach(v => {
-      const names = [v.nameEn.toUpperCase(), v.nameEs.toUpperCase()];
-
-      names.forEach(name => {
-        try {
-          (HyperFormula as any).registerFunction(name, {
-            method: (ast: any, formulaAddress: any, hyperFormula: any, ...args: any[]) => {
-              const key = `${name}${args.length ? '(' + args.map(a => '"' + a + '"').join(',') + ')' : ''}`;
-              return this.resolvedValues[key] ?? '#CARGANDO...';
-            },
-            isFunctionAsync: false,
-            parameters: (v.params || []).map(() => ({ argumentType: 'ANY' }))
-          });
-        } catch (error) {
-          // HyperFormula refuses a duplicate registration; that is expected when the grid is
-          // rebuilt, and silently swallowing every other failure hid genuinely broken formulas.
-          console.warn(`Could not register spreadsheet function ${v.nameEn}:`, error);
-        }
-      });
+  constructor() {
+    afterNextRender(() => {
+      this.resizes = new ResizeObserver(() => this.fit());
+      this.resizes.observe(this.host.nativeElement);
     });
-
-    // Register IMPORTAR functions
-    ['IMPORTAR_PRODUCTOS', 'IMPORTAR_CLIENTES', 'IMPORTAR_VENTAS'].forEach(fnName => {
-       try {
-          (HyperFormula as any).registerFunction(fnName, {
-            method: (ast: any, formulaAddress: any, hyperFormula: any, ...args: any[]) => {
-              const key = `${fnName}(${args.map(a => '"' + a + '"').join(',')})`;
-              const data = this.resolvedValues[key];
-              if (data && Array.isArray(data)) {
-                return data;
-              }
-              return '#CARGANDO_DATOS...';
-            },
-            isFunctionAsync: false,
-            parameters: [{ argumentType: 'ANY', amount: { min: 1, max: 20 } }]
-          });
-       } catch (error) {
-          console.warn(`Could not register spreadsheet function ${fnName}:`, error);
-       }
+    effect(() => {
+      const readOnly = this.readOnly();
+      this.hot?.updateSettings({ readOnly, contextMenu: !readOnly });
     });
   }
 
-  async refreshData() {
-    const hot = this.hot;
-    if (!hot) return;
-    const formulas = hot.getData().flat().filter((v: any) => typeof v === 'string' && v.startsWith('='));
-
-    const varsToResolve: any[] = [];
-    formulas.forEach((f: string) => {
-      const match = f.match(/=([A-Z_0-9]+)(?:\((.*)\))?/i);
-      if (match) {
-        const name = match[1];
-        const params = match[2] ? match[2].split(',').map(p => p.trim().replace(/['"]/g, '')) : [];
-        varsToResolve.push({ name, params });
-      }
-    });
-
-    if (varsToResolve.length > 0) {
-      this.resolvedValues = await firstValueFrom(this.variablesService.resolveVariables(varsToResolve));
-      hot.render(); // Force re-render to show new values
-    }
+  ngOnInit(): void {
+    const { rows, types } = toRows(this.cells(), MIN_ROWS, MIN_COLS);
+    const kept = this.snapshot();
+    if (kept) this.figures.restore(kept.values);
+    const names = registerErpFunctions(this.variables());
+    this.settings = {
+      data: rows,
+      cell: types.map(({ row, col, type }) => ({ row, col, sheetType: type })),
+      colHeaders: true,
+      rowHeaders: true,
+      themeName: 'ht-theme-main',
+      licenseKey: 'non-commercial-and-evaluation',
+      formulas: {
+        engine: { hyperformula: HyperFormula, context: this.figures },
+        sheetName: 'Sheet1',
+      },
+      readOnly: this.readOnly(),
+      contextMenu: !this.readOnly(),
+      renderer: (...cell: Parameters<typeof Handsontable.renderers.TextRenderer>) => this.draw(...cell),
+      manualColumnResize: true,
+      manualRowResize: true,
+      autoWrapRow: true,
+      autoWrapCol: true,
+      outsideClickDeselects: false,
+      afterSelectionEnd: (row: number, col: number) => this.tellSelected(row, col),
+      beforeChange: (changes: (Handsontable.CellChange | null)[]) => {
+        for (const change of changes) if (change) change[3] = completeCalls(change[3], names) as CellContent;
+      },
+      afterChange: (_changes: unknown, source: string) => {
+        if (source === 'loadData' || source === 'updateData') return;
+        this.edited.emit();
+        this.tellSelected();
+      },
+    } as Handsontable.GridSettings;
   }
 
   ngOnDestroy(): void {
-    // The Handsontable instance owns DOM nodes and listeners that outlive the component unless it
-    // is destroyed explicitly; the method was previously an empty body with a `// Cleanup logic`
-    // comment, so every visit to a datasheet leaked one.
+    this.resizes?.disconnect();
+    this.figures.close();
+    // The instance owns DOM nodes and listeners that outlive the component unless it is destroyed.
     const instance = this.hot;
     if (instance && !instance.isDestroyed) instance.destroy();
+  }
+
+  /** The sheet's contents, formulas included, for saving. */
+  getCells(): SheetCells {
+    const hot = this.hot;
+    if (!hot) return this.cells() ?? {};
+    return toCells(hot.getSourceDataArray() as CellContent[][], (row, col) => (hot.getCellMeta(row, col) as CellMeta).sheetType);
+  }
+
+  /** The figures the sheet shows now, for a book that keeps them. */
+  figuresNow(): Record<string, string | number> {
+    return this.figures.values();
+  }
+
+  /** Show the selected cells as text, number, money or date. */
+  setCellType(type: CellType | 'general'): void {
+    const hot = this.hot;
+    for (const [fromRow, fromCol, toRow, toCol] of hot?.getSelected() ?? []) {
+      for (let row = Math.max(0, Math.min(fromRow, toRow)); row <= Math.max(fromRow, toRow); row++) {
+        for (let col = Math.max(0, Math.min(fromCol, toCol)); col <= Math.max(fromCol, toCol); col++) {
+          hot?.setCellMeta(row, col, 'sheetType', type === 'general' ? undefined : type);
+        }
+      }
+    }
+    hot?.render();
+    this.edited.emit();
+  }
+
+  /** Write in the selected cell — the first one, if none is. */
+  setContent(content: string): void {
+    const { row, col } = this.position();
+    this.hot?.setDataAtCell(row, col, content);
+  }
+
+  /** Write a block from the selected cell, making room for it. One undo takes it back. */
+  insertRows(rows: CellContent[][]): void {
+    const hot = this.hot;
+    if (!hot || !rows.length) return;
+    const { row, col } = this.position();
+    const missingRows = row + rows.length - hot.countRows();
+    const missingCols = col + rows[0].length - hot.countCols();
+    if (missingRows > 0) hot.alter('insert_row_below', hot.countRows() - 1, missingRows);
+    if (missingCols > 0) hot.alter('insert_col_end', hot.countCols() - 1, missingCols);
+    hot.setDataAtCell(rows.flatMap((values, down) => values.map((value, right): [number, number, CellContent] => [row + down, col + right, value])));
+  }
+
+  /** Ask the ERP again for every figure on the sheet. */
+  refresh(): void {
+    this.figures.forget();
+    this.recalculate();
+  }
+
+  private position(): { row: number; col: number } {
+    const [row, col] = this.hot?.getSelectedLast() ?? [0, 0];
+    return { row: Math.max(0, row), col: Math.max(0, col) };
+  }
+
+  private tellSelected(row = this.position().row, col = this.position().col): void {
+    if (row < 0 || col < 0) return;
+    this.selected.emit({ address: cellAddress(row, col), content: String(this.hot?.getSourceDataAtCell(row, col) ?? '') });
+  }
+
+  private recalculate(): void {
+    const engine = this.hot?.getPlugin('formulas')?.engine;
+    if (!engine) return;
+    (engine as unknown as HyperFormula).rebuildAndRecalculate();
+    this.hot?.render();
+  }
+
+  /** Hidden — another tab is in front — it measures zero, and keeps the size it had. */
+  private fit(): void {
+    const { clientWidth: width, clientHeight: height } = this.host.nativeElement;
+    if (width && height) this.hot?.updateSettings({ width, height });
+  }
+
+  /** A cell as it reads: the figure in the company's formats, or why there is none. */
+  private draw(...cell: Parameters<typeof Handsontable.renderers.TextRenderer>): void {
+    const [hot, td, row, col, , value, properties] = cell;
+    Handsontable.renderers.TextRenderer.apply(hot, cell);
+    const why = typeof value === 'string' && value.startsWith('#') ? this.missingAt(hot, row, col) : null;
+    const loading = why?.key === 'datasheets.value_loading';
+    if (loading) td.textContent = this.translate.instant('datasheets.value_loading');
+    td.title = why && !loading ? this.translate.instant(why.key, why.params) : '';
+    td.classList.toggle('sheet-cell--loading', loading);
+    td.classList.toggle('sheet-cell--missing', !loading && typeof value === 'string' && /^#[A-Z/0]+[!?]?$/.test(value));
+    const shown = this.shown(value, (properties as CellMeta).sheetType);
+    if (shown !== null) td.textContent = shown;
+    td.classList.toggle('sheet-cell--figure', typeof value === 'number');
+  }
+
+  private shown(value: unknown, type: CellType | undefined): string | null {
+    if (value === null || value === undefined || value === '') return null;
+    if (type === 'date') return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? this.format.date(value) : null;
+    if (typeof value !== 'number' || !type) return null;
+    return type === 'currency' ? this.format.money(value) : this.format.number(value, '1.2-2');
+  }
+
+  private missingAt(hot: Handsontable, row: number, col: number): ReturnType<typeof missingFigure> {
+    const { engine, sheetId } = hot.getPlugin('formulas') as unknown as { engine: HyperFormula | null; sheetId: number | null };
+    if (!engine || sheetId === null) return null;
+    const result = engine.getCellValue({ sheet: sheetId, row: hot.toPhysicalRow(row), col: hot.toPhysicalColumn(col) });
+    return result instanceof DetailedCellError ? missingFigure(result.message) : null;
   }
 }

@@ -38,7 +38,7 @@ export class NotificationsService {
    */
   async requestAccess(
     requester: { id: string; organizationId: string; firstName?: string | null; lastName?: string | null; email?: string | null },
-    request: { path: string; reason?: string | null },
+    request: { path: string; screen?: string | null; reason?: string | null },
   ): Promise<{ notified: number }> {
     const rows: { id: string; language: string | null; permissions: string | null }[] = await this.dataSource.query(
       `SELECT u.id, u.preferred_language AS language, r.permissions
@@ -64,11 +64,12 @@ export class NotificationsService {
 
     const name = [requester.firstName, requester.lastName].filter(Boolean).join(' ') || requester.email || '';
     const reason = request.reason?.trim();
+    const screen = request.screen?.trim();
     for (const [userId, entry] of administrators) {
       await this.createLocalizedNotification(userId, matchLanguage(entry.language) ?? currentLanguage() ?? 'es', {
         titleKey: 'notifications.access_request.title',
         bodyKey: reason ? 'notifications.access_request.body_with_reason' : 'notifications.access_request.body',
-        params: { name, email: requester.email ?? '', path: request.path, reason: reason ?? '' },
+        params: { name, email: requester.email ?? '', path: screen ? `«${screen}»` : request.path, reason: reason ?? '' },
         // Members and roles, where the access is granted.
         destination: { type: 'settings_users' },
         organizationId: requester.organizationId,

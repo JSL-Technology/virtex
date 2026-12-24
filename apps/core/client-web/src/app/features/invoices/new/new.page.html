@@ -192,7 +192,7 @@
                              [placeholder]="'invoices.new.description' | translate" />
                     </td>
                     <td>
-                      <input type="number" step="0.000001" min="0.000001" formControlName="quantity"
+                      <input type="number" step="0.000001" min="0.000001" formControlName="quantity" [attr.aria-label]="'invoices.new.quantity' | translate"
                              class="form-control text-right" />
                       @if (stockShortfall(i) > 0) {
                         <small class="field-error">
@@ -219,18 +219,18 @@
                       }
                     </td>
                     <td>
-                      <input type="number" step="0.000001" min="0" formControlName="unitPrice"
+                      <input type="number" step="0.000001" min="0" formControlName="unitPrice" [attr.aria-label]="'invoices.new.price' | translate"
                              class="form-control text-right" (input)="onUnitPriceTyped(i)" />
                       @if (line.get('priceListName')?.value; as listName) {
                         <small class="field-hint">{{ 'invoices.new.price_from_list' | translate: { list: listName } }}</small>
                       }
                     </td>
                     <td>
-                      <input type="number" appPercent step="0.01" min="0" max="99" formControlName="discountRate"
+                      <input type="number" appPercent step="0.01" min="0" max="99" formControlName="discountRate" [attr.aria-label]="'invoices.new.disc' | translate"
                              class="form-control text-right" [readonly]="gratuitous()" />
                     </td>
                     <td>
-                      <select formControlName="taxTreatment" class="form-control">
+                      <select formControlName="taxTreatment" [attr.aria-label]="'invoices.new.treatment' | translate" class="form-control">
                         <option value="TAXED">{{ 'invoices.new.taxed' | translate }}</option>
                         <option value="ZERO_RATED">{{ 'invoices.new.zero_rated' | translate }}</option>
                         <option value="EXEMPT">{{ 'invoices.new.exempt' | translate }}</option>
@@ -254,13 +254,13 @@
                           }
                         </span>
                       } @else if (taxRates().length > 0) {
-                        <select formControlName="taxRate" class="form-control">
+                        <select formControlName="taxRate" [attr.aria-label]="taxColumnHeader() ?? ('invoices.new.tax_column_header' | translate)" class="form-control">
                           @for (rate of taxRates(); track rate) {
                             <option [value]="rate">{{ rate * 100 | vxNumber: '1.0-2' }}%</option>
                           }
                         </select>
                       } @else {
-                        <input type="number" appPercent step="0.01" min="0" max="100" formControlName="taxRate"
+                        <input type="number" appPercent step="0.01" min="0" max="100" formControlName="taxRate" [attr.aria-label]="taxColumnHeader() ?? ('invoices.new.tax_column_header' | translate)"
                                class="form-control text-right" />
                       }
                     </td>

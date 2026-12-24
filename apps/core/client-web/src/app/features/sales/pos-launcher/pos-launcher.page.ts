@@ -49,7 +49,7 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
       .launcher__lead { margin: 0; color: var(--text-secondary); }
       .launcher__features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); color: var(--text-primary); }
       .launcher__features li { display: flex; align-items: center; gap: var(--space-2); }
-      .launcher__features lucide-icon { color: var(--accent-primary); }
+      .launcher__features lucide-icon { color: var(--accent-text); }
       .launcher__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
       .launcher__actions a { text-decoration: none; }
       .launcher__note { margin: 0; color: var(--text-tertiary); font-size: var(--text-sm); }

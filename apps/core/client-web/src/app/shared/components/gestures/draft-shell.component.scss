@@ -134,6 +134,26 @@
   color: var(--error-text);
 }
 
+.dr__unread {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 32rem;
+  margin: var(--space-12) auto;
+  text-align: center;
+  color: var(--text-secondary);
+
+  p { margin: 0 0 var(--space-3); }
+}
+
+.dr__unread-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--font-semibold);
+  color: var(--text-primary);
+}
+
 .dr__banner--problems {
   flex-direction: column;
   gap: var(--space-2);

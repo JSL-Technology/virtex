@@ -3,6 +3,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Search, Inbox, X } from 'lucide-angular';
 import { refreshWhenStale } from '../../../core/data/data-version.service';
 import { injectMissingReads } from '../../../core/http/reads/window-surface';
+import { KeyboardScrollDirective } from '../../directives/keyboard-scroll.directive';
 import { VxErrorStateComponent } from '../feedback/error-state.component';
 import { VxUnknownStateComponent } from '../feedback/unknown-state.component';
 
@@ -43,7 +44,7 @@ import { VxUnknownStateComponent } from '../feedback/unknown-state.component';
 @Component({
   selector: 'vx-list-shell',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, VxErrorStateComponent, VxUnknownStateComponent],
+  imports: [TranslateModule, LucideAngularModule, VxErrorStateComponent, VxUnknownStateComponent, KeyboardScrollDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './list-shell.component.html',
   styleUrls: ['./list-shell.component.scss'],

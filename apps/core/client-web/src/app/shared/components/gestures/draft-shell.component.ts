@@ -19,6 +19,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, ArrowLeft, AlertTriangle, Check, Loader } from 'lucide-angular';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { injectMissingReads } from '../../../core/http/reads/window-surface';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VxBadgeComponent } from '../badge';
 import { RelationshipMapLinkComponent } from '../relationship-map-link';
@@ -69,6 +70,14 @@ const COMMON_FIELD_KEYS: Record<string, string> = {
   customerId: 'shell.field.customer',
   vendorId: 'shell.field.supplier',
 };
+
+/** What the window says instead of the form when the record it is about could not be read. */
+const UNREAD = {
+  absent: { title: 'shell.unread.absent_title', help: 'shell.unread.absent_help', retry: false },
+  denied: { title: 'shell.unread.denied_title', help: 'window_reads.denied_help', retry: false },
+  offline: { title: 'shell.unread.failed_title', help: 'shell.unread.failed_help', retry: true },
+  failed: { title: 'shell.unread.failed_title', help: 'shell.unread.failed_help', retry: true },
+} as const;
 
 @Component({
   selector: 'vx-draft-shell',
@@ -137,6 +146,8 @@ export class DraftShellComponent implements AfterContentChecked {
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
   constructor() {
+    this.reads.explainWhile(() => !!this.unread());
+
     effect(() => {
       const name = this.recordName();
       if (name) this.tab?.setTitle(name);
@@ -272,8 +283,19 @@ export class DraftShellComponent implements AfterContentChecked {
    * (auditoría V-06).
    */
   private readonly access = injectScreenAccess();
-  /** Nothing to save: the record does not allow it, or this person does not. */
-  protected readonly locked = computed(() => this.readOnly() || !this.access.canEdit());
+  /**
+   * The record to edit did not come back, and why.
+   *
+   * There is then no form: an edit window whose record was not read was a blank form with «Save»
+   * active, which said «new» to the person and overwrote the record with whatever they typed.
+   */
+  protected readonly reads = injectMissingReads();
+  protected readonly unread = computed(() => {
+    const kind = this.reads.subject();
+    return kind && UNREAD[kind];
+  });
+  /** Nothing to save: the record does not allow it, this person does not, or it is not here. */
+  protected readonly locked = computed(() => this.readOnly() || !this.access.canEdit() || !!this.unread());
   /** Said only when it is the person's: a posted document already shows why in its status. */
   protected readonly lookingOnly = computed(() => !this.access.canEdit());
   protected readonly heading = computed(() => (this.lookingOnly() && this.recordName()) || this.title());

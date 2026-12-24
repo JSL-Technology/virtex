@@ -10,10 +10,14 @@
   flex-direction: column;
   gap: var(--space-5);
   height: 100%;
+  //  Crece si lo que hay encima de la tabla no le deja su mínimo, y entonces se desplaza la página.
+  min-height: max-content;
   padding: var(--space-6);
   background-color: var(--surface-canvas);
 
   @include ds.bp-down('md') {
+    height: auto;
+    min-height: 100%;
     padding: var(--space-4);
     gap: var(--space-4);
   }
@@ -142,13 +146,21 @@
 }
 
 // ── Cuerpo ────────────────────────────────────────────────────────
-//  Un único hijo con `min-height: 0` para que la tabla proyectada pueda
-//  desplazarse dentro en lugar de estirar la página entera.
+//  La tabla se desplaza dentro del cuerpo en lugar de estirar la página entera, y para eso su alto
+//  no cuenta (`contain: size`). Pero el cuerpo tiene un suelo: con dos paneles encima, en un portátil
+//  se quedaba en cero y «Tipos de cambio» decía «1–2 de 2» sin enseñar ninguna tasa (auditoría V-15).
+//  En un teléfono no hay sitio para dos desplazamientos: se desplaza la página.
 .ls__body {
   flex: 1;
-  min-height: 0;
+  min-height: 18rem;
+  contain: size;
   display: flex;
   flex-direction: column;
+
+  @include ds.bp-down('md') {
+    min-height: 0;
+    contain: none;
+  }
 }
 
 // ── Esqueleto ─────────────────────────────────────────────────────
@@ -212,8 +224,11 @@
 // Inside a page that has its own heading, which names the list: no second heading, no canvas.
 .ls--embedded {
   height: auto;
+  min-height: 0;
   padding: 0;
   background-color: transparent;
+
+  .ls__body { min-height: 0; contain: none; }
 
   .ls__header { justify-content: flex-end; }
   .ls__header:has(.ls__actions:empty) { display: none; }

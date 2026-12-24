@@ -44,6 +44,11 @@ const INVOICED_STATUSES = [
 /** Documents with a balance still to collect. */
 const OPEN_STATUSES = [InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID];
 
+/** One answer of the batch: the value, or why there is none. */
+export type ResolvedVariable =
+  | { value: string | number }
+  | { error: string; params: Record<string, unknown> };
+
 /**
  * Resolving the ERP variables a spreadsheet references.
  *
@@ -142,8 +147,8 @@ export class DatasheetVariablesService {
   async resolveBatch(
     variables: { name: string; params?: unknown[] }[],
     user: AuthenticatedUser,
-  ): Promise<Record<string, { value: string | number } | { error: string }>> {
-    const results: Record<string, { value: string | number } | { error: string }> = {};
+  ): Promise<Record<string, ResolvedVariable>> {
+    const results: Record<string, ResolvedVariable> = {};
 
     await Promise.all(
       (variables ?? []).map(async (requested) => {
@@ -152,8 +157,10 @@ export class DatasheetVariablesService {
         try {
           results[key] = { value: await this.resolveVariable(requested.name, params, user) };
         } catch (error) {
-          const messageKey = (error as { messageKey?: string }).messageKey;
-          results[key] = { error: messageKey ?? (error as Error).message };
+          const { messageKey, params: details } = error as { messageKey?: string; params?: Record<string, unknown> };
+          //  The reason as a key, with what it names: the sheet says it in the reader's language. Of a
+          //  defect, only that it failed; its text is ours, not theirs.
+          results[key] = { error: messageKey ?? 'datasheets.value_unavailable', params: details ?? {} };
           if (!messageKey) {
             // An unexpected failure is a defect, not a cell value. It is logged with its stack so
             // it can be found, rather than disappearing into a spreadsheet as `#ERROR`.

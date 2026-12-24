@@ -158,7 +158,7 @@ export class RequisitionFormPage implements OnInit {
     if (this.id) {
       this.purchasing.getRequisition(this.id).subscribe({
         next: (requisition) => this.load(requisition),
-        error: () => this.notifications.showError('procurement.requisition_not_found'),
+        error: () => undefined, // The form itself says why its record is not here.
       });
     } else {
       this.addLine();

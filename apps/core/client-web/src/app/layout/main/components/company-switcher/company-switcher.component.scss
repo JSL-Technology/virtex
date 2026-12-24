@@ -163,7 +163,7 @@
 
   &.selected {
     background: var(--primary-light);
-    color: var(--accent-primary);
+    color: var(--accent-text);
 
     .org-icon {
       background: var(--accent-primary);
@@ -238,7 +238,7 @@
     color: var(--text-primary);
 
     lucide-icon {
-      color: var(--accent-primary);
+      color: var(--accent-text);
     }
   }
 }

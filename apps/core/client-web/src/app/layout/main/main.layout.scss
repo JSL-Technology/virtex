@@ -105,18 +105,18 @@
 @mixin primary-button-outline {
   @include primary-button;
   background-color: transparent;
-  color: var(--accent-primary);
+  color: var(--accent-text);
   border: 1px solid var(--accent-primary);
 
   &:hover {
     background-color: var(--primary-light);
-    color: var(--primary-hover);
+    color: var(--accent-text);
     border-color: var(--primary-hover);
   }
 
   &:active {
     background-color: var(--primary-light);
-    color: var(--primary);
+    color: var(--accent-text);
     border-color: var(--primary);
   }
 
@@ -296,7 +296,7 @@
 
     &.active {
       background-color: var(--primary-light);
-      color: var(--accent-primary);
+      color: var(--accent-text);
 
       &::before {
         content: '';
@@ -723,7 +723,7 @@ app-module-rail {
       color: var(--text-primary);
       background-color: var(--bg-hover);
       lucide-icon {
-        color: var(--accent-primary);
+        color: var(--accent-text);
       }
     }
   }

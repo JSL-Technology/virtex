@@ -71,7 +71,7 @@
 
         &--payment {
             background-color: var(--primary-light);
-            color: var(--primary);
+            color: var(--accent-text);
         }
 
         &--usage {
@@ -310,7 +310,7 @@
     }
 
     &__check {
-        color: var(--primary);
+        color: var(--accent-text);
         flex-shrink: 0;
     }
 
@@ -441,7 +441,7 @@
         font-size: var(--text-md);
         color: var(--text-secondary);
 
-        lucide-icon { color: var(--primary); flex-shrink: 0; }
+        lucide-icon { color: var(--accent-text); flex-shrink: 0; }
         strong { color: var(--text-primary); }
     }
 }

@@ -11,10 +11,15 @@
  *  custom properties usadas pero nunca definidas; ambas cosas se acumularon una
  *  línea cada vez, y ninguna herramienta las señaló.
  *
- *  Comprueba tres cosas:
+ *  Comprueba cuatro cosas:
  *    1. Ningún color literal (hex / rgb / hsl / nombre CSS) fuera del sistema.
  *    2. Toda `var(--x)` usada existe realmente.
  *    3. Ningún componente redefine un token global (secuestro de tema).
+ *    4. Ningún texto se pinta con un color de RELLENO. Un relleno lleva texto
+ *       encima y se elige para contrastar con él; un texto debe contrastar con
+ *       la superficie. En oscuro son restricciones opuestas: la entrada activa
+ *       del menú salía a 2.26:1 (auditoría V-15), y con la marca que elija cada
+ *       empresa pasa también en claro.
  *
  *  Uso:
  *    node tools/lint-tokens.mjs            comprueba
@@ -103,6 +108,40 @@ function blankStrings(text) {
   return text.replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, (m) => m[0].repeat(m.length));
 }
 
+/*  Los tokens de relleno, seguidos por sus alias: `--primary` apunta a
+    `--accent-solid`, y quien escribe `color: var(--primary)` no lo sabe. Se leen
+    del CSS compilado, así que un alias nuevo cuenta desde el primer día. */
+function fillTokens(css) {
+  const target = new Map([...css.matchAll(/(--[\w-]+)\s*:\s*var\(\s*(--[\w-]+)\s*\)\s*;/g)].map((m) => [m[1], m[2]]));
+  const names = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+  const isFill = (name, depth = 0) =>
+    /-solid(-hover|-active)?$/.test(name) && !name.endsWith('-on-solid')
+      ? true
+      : depth < 8 && target.has(name) && isFill(target.get(name), depth + 1);
+  return new Set([...names].filter((name) => isFill(name)));
+}
+
+/*  Las flechas de los diagramas toman el color de su línea a través de `color`:
+    ahí es un trazo, con su propia regla de 3:1, y debe ser el mismo de la línea. */
+const STROKES = /\.f-marker\b|\.vx-flow-edge--/;
+
+/** El selector del bloque en que cae una declaración. */
+function selectorAt(text, index) {
+  const open = text.lastIndexOf('{', index);
+  return text.slice(Math.max(text.lastIndexOf('{', open - 1), text.lastIndexOf('}', open), text.lastIndexOf(';', open)) + 1, open);
+}
+
+/** Los comentarios, en blanco: así los números de línea siguen siendo los del archivo. */
+function blankComments(text, isScss) {
+  const blank = (m) => m.replace(/[^\n]/g, ' ');
+  const out = text.replace(/\/\*[\s\S]*?\*\//g, blank);
+  return isScss ? out.replace(/(^|\s)\/\/[^\n]*/g, blank) : out;
+}
+
+/*  `color:` como propiedad, no como parte de otra (`border-color`, `--x-color`),
+    y también cuando lo pone una plantilla: `[style.color]="…"`. */
+const TEXT_COLOR = /(?:(?:^|[\s;{"'`])color\s*:|\[style\.color\]\s*=)([^;}\n]*)/g;
+
 function isAllowed(rel) {
   return [...ALLOWED_LITERALS.keys()].some((k) => rel.includes(k));
 }
@@ -112,6 +151,7 @@ function main() {
 
   const literalHits = [];
   const shadowHits = [];
+  const textColors = [];
   const usedVars = new Set();
   const definedVars = new Set();
 
@@ -133,6 +173,13 @@ function main() {
       ].map((m) => m[1]).join('\n');
     } else if (!isScss) {
       body = blankStrings(body);
+    }
+
+    const styled = blankComments(raw, isScss);
+    for (const m of styled.matchAll(TEXT_COLOR)) {
+      const tokens = [...m[1].matchAll(/var\(\s*(--[\w-]+)/g)].map((t) => t[1]);
+      if (!tokens.length || STROKES.test(selectorAt(styled, m.index))) continue;
+      textColors.push({ rel, line: styled.slice(0, m.index + 1).split('\n').length, tokens });
     }
 
     const isAuthority = COLOR_AUTHORITIES.some((a) => rel.replace(/\\/g, '/').includes(a));
@@ -181,6 +228,9 @@ function main() {
 
   const undefinedVars = [...usedVars].filter((v) => !definedVars.has(v)).sort();
 
+  const fills = fillTokens(css);
+  const fillAsText = textColors.flatMap((h) => h.tokens.filter((t) => fills.has(t)).map((token) => ({ ...h, token })));
+
   /* ── Informe ───────────────────────────────────────────────────────────── */
 
   let failed = false;
@@ -220,6 +270,17 @@ function main() {
     console.error('');
   } else {
     console.log('  Secuestro de tokens globales: ninguno.');
+  }
+
+  if (fillAsText.length) {
+    failed = true;
+    console.error(`  Textos pintados con un color de relleno: ${fillAsText.length} en ${new Set(fillAsText.map((h) => h.rel)).size} archivos`);
+    for (const h of fillAsText.slice(0, VERBOSE ? 999 : 15)) {
+      console.error(`    ${h.rel}:${h.line}: ${h.token}`);
+    }
+    console.error('    Usa el token de texto del mismo papel: --accent-text, --success-text, --error-text…\n');
+  } else {
+    console.log('  Textos con color de relleno: ninguno.');
   }
 
   if (failed) {

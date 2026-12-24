@@ -74,7 +74,7 @@ export class BankFormPage implements OnInit {
           });
           this.form.markAsPristine();
         },
-        error: (error: unknown) => this.notifications.showHttpError(error, 'masters.banks.load_failed'),
+        error: () => undefined, // The form itself says why its record is not here.
       });
     }
   }

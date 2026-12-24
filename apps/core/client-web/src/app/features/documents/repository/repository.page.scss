@@ -22,7 +22,7 @@
   .pdf { color: var(--error-text); }
   .spreadsheet { color: var(--success-text); }
   .image { color: var(--info-text); }
-  .document { color: var(--accent-solid); }
+  .document { color: var(--accent-text); }
 
   //  El disparador de subida es un <label> que envuelve un <input type="file">: el selector solo
   //  lo abre un input real, y dar estilo al propio input no es portable entre navegadores.

@@ -122,7 +122,7 @@ import { NonePipe } from '../../core/http/reads/none.pipe';
         color: var(--text-secondary);
       }
       .run__empty a {
-        color: var(--primary);
+        color: var(--accent-text);
       }
     `,
   ],

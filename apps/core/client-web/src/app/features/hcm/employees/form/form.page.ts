@@ -493,7 +493,7 @@ export class EmployeeFormPage implements OnInit {
 
         this.loadCompensation(id);
       },
-      error: () => this.notifications.showError('hcm.employee_not_found'),
+      error: () => undefined, // The form itself says why its record is not here.
     });
   }
 

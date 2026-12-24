@@ -205,10 +205,7 @@ export class SupplierForm implements OnInit {
         this.isLoading.set(false);
         this.loadBankAccounts(id);
       },
-      error: () => {
-        this.notificationService.showError('masters.supplier_form.supplier_could_not_loaded');
-        this.router.navigate(['/contacts/suppliers']);
-      },
+      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
     });
   }
 

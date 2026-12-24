@@ -704,6 +704,8 @@
   "validation.constraints.is_object": "{{property}} não está no formato esperado.",
   "validation.constraints.is_positive": "{{property}} deve ser maior que zero.",
   "validation.constraints.is_recaptcha_token": "Não conseguimos verificar que esta solicitação veio de uma pessoa. Tente novamente.",
+  "validation.constraints.is_sheet_cells": "As células da planilha não são válidas ou são mais de {{max}}.",
+  "validation.constraints.is_sheet_snapshot": "Os valores do instantâneo não são válidos.",
   "validation.constraints.is_string": "{{property}} deve ser texto.",
   "validation.constraints.is_url": "{{property}} não é um endereço web válido.",
   "validation.constraints.is_uuid": "{{property}} não é um identificador válido.",

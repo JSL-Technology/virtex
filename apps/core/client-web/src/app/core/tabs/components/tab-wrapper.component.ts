@@ -103,7 +103,11 @@ export class TabWrapperComponent implements AfterViewInit, OnDestroy {
   private readonly errorHandler = inject(ErrorHandler);
 
   /** This window, as the pieces mounted inside it know it. The id is Dockview's, known only later. */
-  readonly surface: WindowSurface = surfaceOf(() => this.tabId, () => void this.reload());
+  readonly surface: WindowSurface = surfaceOf(
+    () => this.tabId,
+    () => void this.reload(),
+    () => Object.values(this.currentTab()?.routeParams ?? {}).map(String),
+  );
 
   @ViewChild('host', { read: ViewContainerRef, static: true }) host!: ViewContainerRef;
   @ViewChild('scroll', { static: true }) scrollRef!: ElementRef<HTMLElement>;
@@ -466,12 +470,13 @@ export class TabWrapperComponent implements AfterViewInit, OnDestroy {
   }
 }
 
-function surfaceOf(id: () => string, reload: () => void): WindowSurface {
+function surfaceOf(id: () => string, reload: () => void, subject: () => readonly string[]): WindowSurface {
   return {
     get id() {
       return id();
     },
     reload,
+    subject,
   };
 }
 

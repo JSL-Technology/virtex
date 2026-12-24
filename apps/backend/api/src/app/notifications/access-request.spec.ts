@@ -49,6 +49,12 @@ describe('access requests', () => {
     expect(query.mock.calls[0][1]).toEqual(['org', 'me']);
   });
 
+  it('names the screen when the request does, and falls back to its address', async () => {
+    query.mockResolvedValue([{ id: 'admin', language: 'es', permissions: '*' }]);
+    await service.requestAccess(requester, { path: '/payroll/runs', screen: ' Nóminas ' });
+    expect(saved[0].params).toMatchObject({ path: '«Nóminas»' });
+  });
+
   it('refuses rather than losing the request when there is no administrator to receive it', async () => {
     query.mockResolvedValue([{ id: 'seller', language: 'es', permissions: 'invoices:view' }]);
     await expect(service.requestAccess(requester, { path: '/x' })).rejects.toMatchObject({

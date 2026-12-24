@@ -9,11 +9,6 @@
     "en": "Delete account",
     "pt": "Excluir conta"
   },
-  "dialog.notify.value_comes_from_erp_cannot_edited": {
-    "es": "Este valor viene del ERP y no puede editarse aquí.",
-    "en": "This value comes from the ERP and cannot be edited here.",
-    "pt": "Este valor vem do ERP e não pode ser editado aqui."
-  },
   "dialog.notify.workbook_saved": {
     "es": "Libro guardado correctamente.",
     "en": "Workbook saved.",

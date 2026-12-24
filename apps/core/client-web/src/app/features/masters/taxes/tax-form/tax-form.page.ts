@@ -84,10 +84,7 @@ export class TaxFormPage implements OnInit {
         this.taxForm.patchValue(tax);
         this.isLoading.set(false);
       },
-      error: () => {
-        this.notificationService.showError('masters.tax_form.tax_could_not_loaded');
-        this.router.navigate(['/masters/taxes']);
-      },
+      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
     });
   }
   saveTax(): void {

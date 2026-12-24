@@ -71,7 +71,7 @@
   -->
   <ng-content select="[listCreate]"></ng-content>
 
-  <div class="ls__body">
+  <div class="ls__body" [appKeyboardScroll]="titleKey() | translate">
     @switch (state()) {
       @case ('loading') {
         <!-- Esqueleto y no un texto: ocupa el sitio que ocuparán las filas, así que la lista no

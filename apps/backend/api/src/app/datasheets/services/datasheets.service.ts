@@ -75,6 +75,7 @@ export class DatasheetsService {
     const book = await this.bookRepo.findOne({
       where: { id, organizationId: user.organizationId },
       relations: ['sheets'],
+      order: { sheets: { index: 'ASC' } },
     });
     if (!book) {
       throw new NotFoundError('datasheets.datasheet_with_id_not_found', { id });
@@ -255,7 +256,8 @@ function sheetColumns(sheet: DatasheetSheetInputDto | { name: string; index: num
   const input = sheet as DatasheetSheetInputDto;
   const columns: Partial<DatasheetSheet> = { name: input.name, index: input.index };
   if (input.protected !== undefined) columns.protected = input.protected;
-  if (input.cells !== undefined) columns.cells = input.cells as Record<string, unknown> as never;
+  if (input.cells !== undefined) columns.cells = input.cells;
+  if (input.snapshot !== undefined) columns.snapshot = input.snapshot;
   if (input.conditionalFormats !== undefined) columns.conditionalFormats = input.conditionalFormats as never;
   if (input.charts !== undefined) columns.charts = input.charts as never;
   if (input.namedRanges !== undefined) columns.namedRanges = input.namedRanges as never;

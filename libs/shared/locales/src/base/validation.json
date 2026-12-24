@@ -165,6 +165,16 @@
     "en": "We could not verify that this request came from a person. Try again.",
     "pt": "Não conseguimos verificar que esta solicitação veio de uma pessoa. Tente novamente."
   },
+  "validation.constraints.is_sheet_cells": {
+    "en": "The sheet’s cells are not valid, or there are more than {{max}}.",
+    "es": "Las celdas de la hoja no son válidas o son más de {{max}}.",
+    "pt": "As células da planilha não são válidas ou são mais de {{max}}."
+  },
+  "validation.constraints.is_sheet_snapshot": {
+    "en": "The snapshot’s values are not valid.",
+    "es": "Los valores de la instantánea no son válidos.",
+    "pt": "Os valores do instantâneo não são válidos."
+  },
   "validation.constraints.is_string": {
     "es": "{{property}} debe ser texto.",
     "en": "{{property}} must be text.",

@@ -18,6 +18,7 @@ import { resolveTabIcon } from './tab-icon';
   standalone: true,
   imports: [CommonModule, LucideAngularModule, TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(click)': 'onClick($event)', '(pointerdown)': 'onPointerDown($event)' },
   template: `
     @if (tab(); as t) {
       <div
@@ -53,27 +54,14 @@ import { resolveTabIcon } from './tab-icon';
             <span class="tab-dirty-dot" aria-hidden="true"></span>
           }
           @if (t.isCloseable) {
-            <!-- Pointer target only. The focusable tab is Dockview's element, and a button inside a
-                 tab is a control nested in a control (axe «nested-interactive», QA A-04): from the
-                 keyboard the tab closes with Supr/Delete or the close-tab shortcut.
-
-                 mousedown.preventDefault() keeps the click from MOVING FOCUS onto this button:
-                 a click would otherwise focus it, and since it carries aria-hidden the browser
-                 refuses to hide a focused element and logs «Blocked aria-hidden … descendant
-                 retained focus». Preventing the default on mousedown suppresses the focus without
-                 touching the click, so the close still fires and focus stays on the tab. -->
-            <button
-              class="tab-close"
-              type="button"
-              tabindex="-1"
-              aria-hidden="true"
-              [title]="'tabs.close_tab' | translate"
-              (pointerdown)="$event.stopPropagation()"
-              (mousedown)="$event.preventDefault()"
-              (click)="close($event)"
-            >
+            <!-- A mark for the pointer, not a button: a button inside a tab is a control nested in a
+                 control, and a screen reader announces neither (WCAG 4.1.2). Taking it out of the tab
+                 order was not enough: axe still counts it, 252 times in 24 screens (auditoría V-15).
+                 The tab itself is what closes: with the pointer here, and with Supr from the keyboard,
+                 which it announces. -->
+            <span class="tab-close" aria-hidden="true" [title]="'tabs.close_tab' | translate">
               <lucide-icon [img]="XIcon" size="14"></lucide-icon>
-            </button>
+            </span>
           }
         </span>
       </div>
@@ -98,6 +86,8 @@ export class TabHeaderComponent {
       el.setAttribute('aria-selected', String(this.isActive()));
       const label = t.isDirty ? this.translate.instant('tabs.unsaved_label', { title: t.title }) : t.title;
       el.setAttribute('aria-label', label);
+      if (t.isCloseable) el.setAttribute('aria-keyshortcuts', 'Delete');
+      else el.removeAttribute('aria-keyshortcuts');
       if (!el.dataset['vxKeys']) {
         el.dataset['vxKeys'] = '1';
         el.addEventListener('keydown', (event: KeyboardEvent) => {
@@ -128,9 +118,20 @@ export class TabHeaderComponent {
 
   readonly icon = computed(() => resolveTabIcon(this.tab()?.icon));
 
-  close(event: Event): void {
+  /** A click on the × closes the tab; anywhere else it is Dockview's, which brings the tab forward. */
+  protected onClick(event: Event): void {
+    if (!this.onClose(event)) return;
     event.stopPropagation();
     void this.tabState.closeTab(this.tabId);
+  }
+
+  /** Pressing the × neither activates the tab nor starts dragging it. */
+  protected onPointerDown(event: Event): void {
+    if (this.onClose(event)) event.stopPropagation();
+  }
+
+  private onClose(event: Event): boolean {
+    return event.target instanceof Element && event.target.closest('.tab-close') !== null;
   }
 
   onAuxClick(event: MouseEvent): void {

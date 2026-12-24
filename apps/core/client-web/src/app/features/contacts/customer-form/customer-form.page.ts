@@ -255,10 +255,7 @@ export class CustomerFormPage implements OnInit {
         this.customerForm.patchValue({ ...customer, priceListId: customer.priceListId ?? '' });
         this.isLoading.set(false);
       },
-      error: () => {
-        this.notificationService.showError('contacts.customer_form.customer_could_not_loaded');
-        this.router.navigate(['/contacts/customers']);
-      },
+      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
     });
   }
 

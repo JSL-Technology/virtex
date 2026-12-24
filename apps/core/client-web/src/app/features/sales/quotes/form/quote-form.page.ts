@@ -271,7 +271,7 @@ export class QuoteFormPage implements OnInit {
     if (this.id) {
       this.quotes.get(this.id).subscribe({
         next: (quote) => this.load(quote),
-        error: (error: unknown) => this.notifications.showHttpError(error, 'sales.quotes.load_failed'),
+        error: () => undefined, // The form itself says why its record is not here.
       });
     } else if (this.fromMail) {
       this.prefillFromMail(this.fromMail);

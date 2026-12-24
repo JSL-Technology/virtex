@@ -276,7 +276,7 @@
 @mixin badge-primary {
   @include badge-base;
   background-color: var(--primary-light);
-  color: var(--primary);
+  color: var(--accent-text);
 }
 
 @mixin badge-system {
@@ -321,7 +321,7 @@
 @mixin alert-info {
   @include alert-base;
   background-color: var(--primary-light);
-  color: var(--primary);
+  color: var(--accent-text);
   border-color: rgba(var(--primary-rgb), 0.2);
 }
 

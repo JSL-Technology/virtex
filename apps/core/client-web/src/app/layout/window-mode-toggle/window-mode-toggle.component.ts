@@ -40,7 +40,7 @@ import { WindowModeService } from '../../core/windows/window-mode.service';
     `
       .wm--on {
         background-color: var(--accent-surface);
-        color: var(--accent-solid);
+        color: var(--accent-text);
       }
 
       .wm:disabled {

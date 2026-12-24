@@ -704,6 +704,8 @@
   "validation.constraints.is_object": "{{property}} is not in the expected format.",
   "validation.constraints.is_positive": "{{property}} must be greater than zero.",
   "validation.constraints.is_recaptcha_token": "We could not verify that this request came from a person. Try again.",
+  "validation.constraints.is_sheet_cells": "The sheet’s cells are not valid, or there are more than {{max}}.",
+  "validation.constraints.is_sheet_snapshot": "The snapshot’s values are not valid.",
   "validation.constraints.is_string": "{{property}} must be text.",
   "validation.constraints.is_url": "{{property}} is not a valid web address.",
   "validation.constraints.is_uuid": "{{property}} is not a valid identifier.",

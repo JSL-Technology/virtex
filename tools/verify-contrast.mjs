@@ -18,6 +18,8 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENTRY = 'apps/core/client-web/src/styles.scss';
@@ -59,6 +61,16 @@ function contrast(fg, bg) {
   const a = luminance(fg);
   const b = luminance(bg);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/** Lo que se ve cuando un color translúcido cae sobre una superficie opaca. */
+const over = ([r, g, b], alpha, base) => [r, g, b].map((c, i) => c * alpha + base[i] * (1 - alpha));
+
+/** El canal alfa de un color, 1 si no lo dice. */
+function alphaOf(value) {
+  const rgba = String(value).match(/^rgba\(([^)]+)\)$/i);
+  const parts = rgba?.[1].split(/[,/\s]+/).filter(Boolean).map(Number);
+  return parts?.length === 4 ? parts[3] : 1;
 }
 
 /* ── Extracción de tokens ─────────────────────────────────────────────────── */
@@ -103,6 +115,13 @@ function resolve_(tokens, name, seen = new Set()) {
   return parseColor(raw);
 }
 
+/** El valor escrito, sin perder la transparencia: el de un fondo teñido la tiene. */
+function rawOf(tokens, name, seen = new Set()) {
+  const raw = tokens[name];
+  const ref = raw?.match(/^var\(\s*(--[\w-]+)\s*\)$/)?.[1];
+  return ref && !seen.has(ref) ? rawOf(tokens, ref, seen.add(ref)) : raw;
+}
+
 /* ── Matriz de requisitos ─────────────────────────────────────────────────── */
 
 const SURFACES = [
@@ -137,6 +156,65 @@ const ON_SOLID = [
   ['--error-on-solid', '--error-solid'],
   ['--info-on-solid', '--info-solid'],
 ];
+
+// Texto sobre un fondo teñido de su mismo papel: la entrada activa del menú, la fila elegida, los
+// avisos. El tinte es translúcido en oscuro, así que se compone sobre cada superficie donde aparece.
+const ON_TINT = [
+  ['--accent-text', '--accent-surface'],
+  ['--accent-text', '--accent-surface-hover'],
+  ['--accent-text', '--surface-selected'],
+  ['--content-primary', '--surface-selected'],
+  ['--success-text', '--success-surface'],
+  ['--warning-text', '--warning-surface'],
+  ['--error-text', '--error-surface'],
+  ['--info-text', '--info-surface'],
+];
+const TINTED_OVER = ['--surface-canvas', '--surface-base', '--surface-raised', '--surface-overlay', '--surface-sunken'];
+
+/** Marcas de muestra: todos los matices, de casi negro a casi blanco, y los tonos sin color. */
+const BRANDS = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].flatMap((hue) =>
+  [0.08, 0.25, 0.42, 0.6, 0.8, 0.95].map((light) => fromHsl(hue, 0.85, light)),
+).concat([[0, 0, 0], [128, 128, 128], [255, 255, 255]]);
+
+function fromHsl(h, s, l) {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return [f(0), f(8), f(4)];
+}
+
+/** La misma función con la que la aplicación reparte los papeles de la marca de cada empresa. */
+function brandAccentOfTheApp() {
+  const load = (name) => {
+    const file = resolve(ROOT, `apps/core/client-web/src/app/core/utils/${name}.ts`);
+    const module = { exports: {} };
+    const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    new Function('exports', 'module', 'require', code)(module.exports, module, (id) => load(id.replace('./', '')));
+    return module.exports;
+  };
+  return load('brand-accent').brandAccent;
+}
+
+/** Cualquier marca se lee como texto en cualquier superficie, también sobre las teñidas con ella. */
+function auditBrands(label, tokens) {
+  const brandAccent = brandAccentOfTheApp();
+  const failures = [];
+  let checks = 0;
+  for (const [r, g, b] of BRANDS) {
+    const brand = brandAccent({ r, g, b }, label === 'OSCURO' ? 'dark' : 'light');
+    const rgb = (c) => [c.r, c.g, c.b].map(Math.round);
+    const demand = (what, text, background) => {
+      checks++;
+      const ratio = contrast(text, background);
+      if (ratio < 4.5) failures.push(`${label}: marca rgb(${r}, ${g}, ${b}), ${what} = ${ratio.toFixed(2)}:1 (exigido 4.5:1, AA)`);
+    };
+    demand('texto sobre su relleno', rgb(brand.onSolid), rgb(brand.solid));
+    for (const name of SURFACES) demand(`texto sobre ${name}`, rgb(brand.text), resolve_(tokens, name));
+    for (const name of TINTED_OVER)
+      for (const alpha of [brand.tint.surface, brand.tint.hover])
+        demand(`texto sobre ${name} teñida al ${alpha * 100} %`, rgb(brand.text), over([r, g, b], alpha, resolve_(tokens, name)));
+  }
+  return { failures, checks };
+}
 
 /* ── Ejecución ────────────────────────────────────────────────────────────── */
 
@@ -199,6 +277,20 @@ function auditTheme(label, tokens) {
     }
   }
 
+  for (const [textName, tintName] of ON_TINT) {
+    const text = get(textName);
+    const tint = parseColor(rawOf(tokens, tintName) ?? '');
+    if (!text || !tint) {
+      failures.push(`${label}: «${textName}» o «${tintName}» no resuelve a un color`);
+      continue;
+    }
+    for (const base of TINTED_OVER) {
+      const ratio = contrast(text, over(tint, alphaOf(rawOf(tokens, tintName)), get(base)));
+      checks++;
+      if (ratio < 4.5) failures.push(`${label}: ${textName} sobre ${tintName} en ${base} = ${ratio.toFixed(2)}:1 (exigido 4.5:1, AA)`);
+    }
+  }
+
   return { failures, checks };
 }
 
@@ -222,7 +314,10 @@ function main() {
 
   for (const [label, tokens] of [['CLARO', light], ['OSCURO', dark]]) {
     console.log(`  ${label}`);
-    const { failures, checks } = auditTheme(label, tokens);
+    const theme = auditTheme(label, tokens);
+    const brands = auditBrands(label, tokens);
+    const failures = [...theme.failures, ...brands.failures];
+    const checks = theme.checks + brands.checks;
     total += checks;
     allFailures.push(...failures);
     console.log(

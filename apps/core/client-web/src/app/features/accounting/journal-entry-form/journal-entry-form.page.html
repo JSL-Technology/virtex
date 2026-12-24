@@ -137,14 +137,14 @@
                          [attr.aria-label]="'accounting.journal_entry_form.description_column' | translate"
                          [value]="source.description | vxNarrative: source.descriptionKey : source.descriptionParams">
                 } @else {
-                  <input type="text" formControlName="description">
+                  <input type="text" formControlName="description" [attr.aria-label]="'accounting.journal_entry_form.description_column' | translate">
                 }
               </td>
               <td>
-                <input type="number" formControlName="debit" class="text-right">
+                <input type="number" formControlName="debit" [attr.aria-label]="'accounting.journal_entry_form.debit_column' | translate" class="text-right">
               </td>
               <td>
-                <input type="number" formControlName="credit" class="text-right">
+                <input type="number" formControlName="credit" [attr.aria-label]="'accounting.journal_entry_form.credit_column' | translate" class="text-right">
               </td>
               @if (!readOnly()) {
               <td>

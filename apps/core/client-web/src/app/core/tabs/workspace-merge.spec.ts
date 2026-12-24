@@ -73,6 +73,17 @@ describe('mergeWorkspaces', () => {
     expect(result[0].isDirty).toBe(true);
   });
 
+  it.each([
+    ['más reciente', { lastActivatedAt: new Date('2026-06-01') }],
+    ['con cambios sin guardar', { isDirty: true }],
+  ])('la copia %s del otro equipo trae su estado, pero la ventana sigue siendo la de aquí', (_what, theirs) => {
+    const [merged] = mergeWorkspaces(
+      [tab({ route: '/datasheets/new', entityKey: 'datasheet:new', id: 'here' })],
+      [tab({ route: '/datasheets/new', entityKey: 'datasheet:new', id: 'there', scrollPosition: 900, isLoading: true, ...theirs })],
+    );
+    expect(merged).toMatchObject({ id: 'here', scrollPosition: 900, isLoading: false });
+  });
+
   it('conserva el orden local y añade lo nuevo al final', () => {
     const result = mergeWorkspaces(
       [tab({ route: '/c' }), tab({ route: '/a' }), tab({ route: '/b' })],

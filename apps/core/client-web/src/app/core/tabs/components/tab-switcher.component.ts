@@ -142,11 +142,11 @@ import { resolveTabIcon } from './tab-icon';
       text-align: left;
       color: var(--text-secondary);
     }
-    .ts-item.is-active .ts-item__main { color: var(--accent-primary); }
+    .ts-item.is-active .ts-item__main { color: var(--accent-text); }
     .ts-item__main:hover { color: var(--text-primary); }
 
     .ts-item__icon { flex-shrink: 0; color: var(--text-tertiary); }
-    .ts-item.is-active .ts-item__icon { color: var(--accent-primary); }
+    .ts-item.is-active .ts-item__icon { color: var(--accent-text); }
 
     .ts-item__title {
       flex: 1;

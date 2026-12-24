@@ -248,14 +248,14 @@
 .btn-link {
   background: none;
   border: none;
-  color: var(--primary);
+  color: var(--accent-text);
   cursor: pointer;
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
   padding: 0;
   transition: color 0.15s;
 
-  &:hover { color: var(--primary-hover); text-decoration: underline; text-underline-offset: 2px; }
+  &:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
 }
 
 // ── Row Actions ───────────────────────────────────────────────────

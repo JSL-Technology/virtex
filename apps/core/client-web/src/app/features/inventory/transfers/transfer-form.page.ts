@@ -144,7 +144,7 @@ export class StockTransferFormPage implements OnInit {
     if (id) {
       this.stock.transfer(id).subscribe({
         next: (transfer) => this.load(transfer),
-        error: (error: unknown) => this.notifications.showHttpError(error, 'inventory.transfers.load_failed'),
+        error: () => undefined, // The form itself says why its record is not here.
       });
     } else {
       this.addLine();

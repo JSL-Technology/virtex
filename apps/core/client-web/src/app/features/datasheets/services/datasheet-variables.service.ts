@@ -1,16 +1,30 @@
-
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { Observable } from 'rxjs';
 import { API_URL } from '../../../core/tokens/api-url.token';
+import type { SheetCells } from '../components/sheet-cells';
+import type { ErpAnswer, ErpReference } from './erp-values';
+
+/** What the ERP had answered when a «snapshot» book was saved. */
+export interface SheetSnapshot {
+  takenAt: string;
+  values: Record<string, string | number>;
+}
+
+export interface DatasheetSheet {
+  /** Absent until it has been saved once. */
+  id?: string;
+  name: string;
+  index: number;
+  cells: SheetCells;
+  snapshot: SheetSnapshot | null;
+}
 
 export interface DatasheetBook {
   id?: string;
   name: string;
-  description?: string;
   mode: 'live' | 'snapshot';
-  sheets: any[];
+  sheets: DatasheetSheet[];
 }
 
 /** A book as the list shows it. */
@@ -21,48 +35,37 @@ export interface DatasheetSummary {
   owner?: { id: string; firstName: string; lastName: string } | null;
 }
 
+/** A figure a sheet can use. What it means is `datasheets.variable.<nameEn>` in the catalogue. */
 export interface ERPVariable {
   nameEn: string;
   nameEs: string;
   module: string;
-  descriptionEn: string;
-  descriptionEs: string;
   params?: string[];
 }
 
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class DatasheetVariablesService {
-  private readonly baseUrl = inject(API_URL);
-  private apiUrl = `${this.baseUrl}/datasheets`;
+  private readonly http = inject(HttpClient);
+  private readonly url = `${inject(API_URL)}/datasheets`;
 
-  private http = inject(HttpClient);
-getVariables(): Observable<ERPVariable[]> {
-    return this.http.get<ERPVariable[]>(`${this.apiUrl}/variables`).pipe(
-      catchError(() => of([]))
-    );
+  getVariables(): Observable<ERPVariable[]> {
+    return this.http.get<ERPVariable[]>(`${this.url}/variables`);
   }
 
-  resolveVariables(variables: { name: string, params: any[] }[]): Observable<Record<string, any>> {
-    return this.http.post<Record<string, any>>(`${this.apiUrl}/resolve-variables`, { variables }).pipe(
-      catchError(() => of({}))
-    );
+  resolveVariables(variables: ErpReference[]): Observable<Record<string, ErpAnswer>> {
+    return this.http.post<Record<string, ErpAnswer>>(`${this.url}/resolve-variables`, { variables });
   }
 
-  saveBook(book: DatasheetBook): Observable<DatasheetBook> {
-    if (book.id && book.id !== 'new') {
-      return this.http.patch<DatasheetBook>(`${this.apiUrl}/${book.id}`, book);
-    }
-    return this.http.post<DatasheetBook>(this.apiUrl, book);
+  saveBook({ id, ...book }: DatasheetBook): Observable<DatasheetBook> {
+    return id ? this.http.patch<DatasheetBook>(`${this.url}/${id}`, book) : this.http.post<DatasheetBook>(this.url, book);
   }
 
   /** The caller's books and the ones shared with them, most recently modified first. */
   listBooks(): Observable<DatasheetSummary[]> {
-    return this.http.get<DatasheetSummary[]>(this.apiUrl);
+    return this.http.get<DatasheetSummary[]>(this.url);
   }
 
   getBook(id: string): Observable<DatasheetBook> {
-    return this.http.get<DatasheetBook>(`${this.apiUrl}/${id}`);
+    return this.http.get<DatasheetBook>(`${this.url}/${id}`);
   }
 }

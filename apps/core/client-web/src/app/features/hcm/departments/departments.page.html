@@ -11,11 +11,11 @@
 
   @if (access.canEdit() && creating()) {
     <div listCreate class="inline-row card">
-      <input #newName type="text" maxlength="120" required
+      <input #newName type="text" maxlength="120" required [attr.aria-label]="'hcm.departments.name' | translate"
         [attr.aria-invalid]="nameError()"
         (input)="nameError.set(false)"
         [placeholder]="'hcm.departments.name' | translate" />
-      <input #newCost type="text" maxlength="60"
+      <input #newCost type="text" maxlength="60" [attr.aria-label]="'hcm.departments.cost_centre' | translate"
         [placeholder]="'hcm.departments.cost_centre' | translate" />
       <button type="button" class="primary-button" [disabled]="busy()"
         (click)="create(newName, newCost)">
@@ -48,9 +48,9 @@
             <tr>
               <td colspan="3">
                 <div class="inline-row">
-                  <input #editName type="text" maxlength="120" required [value]="department.name"
+                  <input #editName type="text" maxlength="120" required [attr.aria-label]="'hcm.departments.name' | translate" [value]="department.name"
                     [attr.aria-invalid]="nameError()" (input)="nameError.set(false)" />
-                  <input #editCost type="text" maxlength="60" [value]="department.costCenter || ''" />
+                  <input #editCost type="text" maxlength="60" [attr.aria-label]="'hcm.departments.cost_centre' | translate" [value]="department.costCenter || ''" />
                   <button type="button" class="primary-button" [disabled]="busy()"
                     (click)="update(department, editName.value, editCost.value)">
                     {{ 'common.save' | translate }}

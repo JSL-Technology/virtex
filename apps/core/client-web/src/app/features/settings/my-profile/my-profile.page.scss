@@ -33,7 +33,7 @@
     justify-content: flex-start;
     gap: var(--space-2);
 
-    lucide-icon { color: var(--primary); flex-shrink: 0; }
+    lucide-icon { color: var(--accent-text); flex-shrink: 0; }
     h2 { font-size: var(--text-base); font-weight: var(--font-bold); color: var(--text-primary); margin: 0; }
   }
 
@@ -115,7 +115,7 @@
 
   &:hover {
     border-color: var(--primary);
-    color: var(--primary);
+    color: var(--accent-text);
     transform: scale(1.05);
   }
 }
@@ -177,7 +177,7 @@
   padding: 0.1875rem 0.75rem;
   border-radius: var(--radius-full);
   background-color: var(--primary-light);
-  color: var(--primary);
+  color: var(--accent-text);
   font-size: var(--text-xs);
   font-weight: var(--font-bold);
   text-transform: uppercase;
@@ -263,7 +263,7 @@
   padding: 0 0.875rem;
   border-radius: var(--radius-md);
   background-color: var(--primary-light);
-  color: var(--primary);
+  color: var(--accent-text);
   border: 1px solid rgba(var(--primary-rgb), 0.2);
   font-size: var(--text-sm);
   font-weight: var(--font-semibold);

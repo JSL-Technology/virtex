@@ -149,10 +149,7 @@ export class PriceListFormPage implements OnInit {
 
         this.isLoading.set(false);
       },
-      error: (error: unknown) => {
-        this.notificationService.showHttpError(error, 'masters.price_lists_form.price_list_could_not_loaded');
-        this.router.navigate(['/masters/price-lists']);
-      },
+      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
     });
   }
 

@@ -199,7 +199,7 @@ export class ProductsPage implements OnInit {
   /** Archivar = desactivar: el producto deja de ofrecerse sin perder su historia. */
   protected archiveProduct(product: Product): void {
     this.inventoryService.updateProduct(product.id, { status: 'Inactive' }).subscribe({
-      next: () => { this.notificationService.showSuccess('inventory.products.product_deactivated'); this.loadProducts(); },
+      next: () => { this.notificationService.showSuccess('inventory.products.product_deactivated', { name: product.name }); this.loadProducts(); },
       error: (err) => this.notificationService.showHttpError(err, 'inventory.products.error_updating_product'),
     });
   }
@@ -244,9 +244,14 @@ export class ProductsPage implements OnInit {
 
   protected archiveMany(items: Product[]): void {
     forkJoin(items.map((p) => this.inventoryService.updateProduct(p.id, { status: 'Inactive' }))).subscribe({
-      next: () => { this.notificationService.showSuccess('inventory.products.product_deactivated'); this.selection.clear(); this.loadProducts(); },
+      next: () => { this.deactivated(items); this.selection.clear(); this.loadProducts(); },
       error: (err) => this.notificationService.showHttpError(err, 'inventory.products.error_updating_product'),
     });
+  }
+
+  private deactivated(items: Product[]): void {
+    if (items.length === 1) this.notificationService.showSuccess('inventory.products.product_deactivated', { name: items[0].name });
+    else this.notificationService.showSuccess('inventory.products.products_deactivated', { count: items.length });
   }
 
   /** One in use does not stop the others: each answers on its own, and what stays says why. */

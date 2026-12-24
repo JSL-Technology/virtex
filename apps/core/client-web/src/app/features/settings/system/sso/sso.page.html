@@ -20,7 +20,7 @@
 
     <!-- Add domain inline form -->
     <form [formGroup]="domainForm" (ngSubmit)="addDomain()" class="inline-form">
-      <input type="text" formControlName="domain" [placeholder]="'settings.sso.acme_com' | translate" class="input" />
+      <input type="text" formControlName="domain" [attr.aria-label]="'settings.sso.domain' | translate" [placeholder]="'settings.sso.acme_com' | translate" class="input" />
       <button type="submit" class="btn btn-primary" [disabled]="domainForm.invalid">
         {{ 'settings.sso.add_domain' | translate }}
       </button>

@@ -29,11 +29,11 @@
 
         <div class="search-bar">
           <lucide-icon [name]="SearchIcon" class="search-icon" size="18"></lucide-icon>
-          <input type="text" placeholder="{{ 'users.search_users' | translate }}" #searchInput (input)="onSearch($event)" [value]="searchTerm()" />
+          <input type="search" [attr.aria-label]="'users.search_users' | translate" [placeholder]="'users.search_users' | translate" #searchInput (input)="onSearch($event)" [value]="searchTerm()" />
         </div>
 
-        <button class="btn" id="btnRefresh" (click)="loadUsers()">
-          <lucide-icon [name]="RefreshCwIcon" size="16"></lucide-icon>
+        <button type="button" class="btn" id="btnRefresh" [attr.aria-label]="'common.refresh' | translate" [title]="'common.refresh' | translate" (click)="loadUsers()">
+          <lucide-icon [name]="RefreshCwIcon" size="16" aria-hidden="true"></lucide-icon>
         </button>
       </div>
 

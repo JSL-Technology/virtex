@@ -156,6 +156,7 @@
         <input
           type="text"
           formControlName="pluginName"
+          [attr.aria-label]="'extensions.placeholders.extension_name' | translate"
           [placeholder]="'extensions.placeholders.extension_name' | translate"
         />
         <button type="submit" class="primary-button" [disabled]="executeForm.invalid || busy()">
