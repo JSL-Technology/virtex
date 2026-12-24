@@ -374,6 +374,7 @@ export class InventoryAdjustmentsService {
     // made on all of them at once and nothing has moved yet if the posting is refused.
     // A line about one lot reads that lot's balance in the warehouse (V4).
     const balances = new Map<string, { product: Product; balance: number }>();
+    await this.ledger.hold(manager, organizationId, lines.map((line) => line.productId));
     for (const line of lines) {
       balances.set(
         line.id,

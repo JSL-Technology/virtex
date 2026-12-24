@@ -49,6 +49,12 @@ export class EmissionModeCardComponent {
    */
   readonly mode = linkedSignal<FiscalEmissionMode | null>(() => this.context()?.emissionMode ?? null);
   readonly saving = signal(false);
+  /**
+   * Whether the company takes the dispensations its authority grants from a filing (R-19): the 607
+   * and 608 of a company that issues only e-CF, in the Dominican Republic. Off, every filing is owed.
+   * From the same context as the mode, and for the same reason: whoever may only look sees it too.
+   */
+  readonly applyDispensations = linkedSignal<boolean>(() => this.context()?.appliesReturnDispensations !== false);
 
   readonly choices: EmissionModeChoice[] = [
     { value: 'BOTH', titleKey: 'settings.fiscal.mode.both_title', descriptionKey: 'settings.fiscal.mode.both_description' },
@@ -70,6 +76,25 @@ export class EmissionModeCardComponent {
   readonly issuableNow = computed(() => (this.context()?.fiscalDocumentTypes ?? []).filter((t) => t.issuable));
   /** The market issues fiscal documents at all; elsewhere there is nothing to summarise. */
   readonly hasTypes = computed(() => (this.context()?.fiscalDocumentTypes ?? []).length > 0);
+
+  /** Take or decline the authority's filing dispensations. Saved at once, like the mode. */
+  setDispensations(apply: boolean): void {
+    if (apply === this.applyDispensations() || this.saving()) return;
+    this.applyDispensations.set(apply);
+    this.saving.set(true);
+    this.organizationSettings.update('fiscal', { fields: { returnDispensations: apply ? 'APPLY' : 'IGNORE' } }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.changed.emit();
+        this.notifications.showSuccess('settings.fiscal.dispensations.saved');
+      },
+      error: (err) => {
+        this.applyDispensations.set(!apply);
+        this.saving.set(false);
+        this.notifications.showHttpError(err, 'settings.fiscal.dispensations.save_failed');
+      },
+    });
+  }
 
   /** Change how the company issues. Saved at once: it is one choice, not a form. */
   select(mode: FiscalEmissionMode): void {

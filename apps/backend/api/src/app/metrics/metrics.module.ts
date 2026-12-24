@@ -39,6 +39,12 @@ import { MetricsController } from './metrics.controller';
       help: 'The payment provider this process charges through (1 for the active one)',
       labelNames: ['provider'],
     }),
+    makeGaugeProvider({
+      name: 'virtex_build_info',
+      // During a rollout, or after a way back, this is what tells which version each replica runs.
+      help: 'The version and commit this process was built from (always 1)',
+      labelNames: ['version', 'commit'],
+    }),
   ],
   exports: [MetricsService],
 })

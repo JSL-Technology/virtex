@@ -1,7 +1,7 @@
 # Implantación conjunta de VIRTEX API Platform y VIRTEX Business Network
 
 **Fecha:** 2026-12-21 · **Estado:** `planned` · plan, sin cambios en el código ·
-**Decisiones:** [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) (padrón),
+**Decisiones:** [ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md) (padrón),
 [ADR-0032](../arquitectura/adr/0032-virtex-business-network.md) (red) y
 [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md) (API), las tres propuestas
 
@@ -77,8 +77,8 @@ Los números entre paréntesis son secciones de la propuesta corregida de cada c
 
 | Paso | Qué | Capacidad | Depende de | Se cierra cuando |
 |---|---|---|---|---|
-| 1 | Decidir y diseñar: fase 1 de la API y fase 0 de la red | Las dos | Nada: empieza ya, en documentos | El responsable del producto decide sobre ADR-0031, ADR-0032 y ADR-0033. Hay un modelo de amenazas por superficie, una evaluación de impacto en la privacidad que cubre la API, la red y el padrón, y la solicitud de opinión legal enviada. La opinión se exige antes de producción, no antes de desarrollar con datos `QA-` |
-| 2 | Registro oficial de contribuyentes: fase 1 de la red ([ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md)) | La red y el mercado RD | Paso 1 | VIRTEX contrasta un RNC o una cédula con la versión vigente del padrón, cita su fecha y no rechaza a ningún contribuyente que el padrón tenga |
+| 1 | Decidir y diseñar: fase 1 de la API y fase 0 de la red | Las dos | Nada: empieza ya, en documentos | El responsable del producto decide sobre ADR-0047, ADR-0032 y ADR-0033. Hay un modelo de amenazas por superficie, una evaluación de impacto en la privacidad que cubre la API, la red y el padrón, y la solicitud de opinión legal enviada. La opinión se exige antes de producción, no antes de desarrollar con datos `QA-` |
+| 2 | Registro oficial de contribuyentes: fase 1 de la red ([ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md)) | La red y el mercado RD | Paso 1 | VIRTEX contrasta un RNC o una cédula con la versión vigente del padrón, cita su fecha y no rechaza a ningún contribuyente que el padrón tenga |
 | 3 | Bases comunes: fase 2 de la API y las «bases en paralelo» de la red | Las dos | Paso 1 y los entregables 1.2, 1.6, 1.7 y 1.9 | Cada base cumple su criterio en la tabla anterior |
 | 4 | Pedido de venta | Las dos | Paso 1 | Se cumple el criterio de la tabla anterior |
 | 5 | Núcleo de la API: fase 3, que es el entregable 1.5, con una primera versión de webhooks, portal, sandbox y SDK de TypeScript | API | Paso 3, y el paso 4 para los pedidos | Se cumple el criterio de 1.5 y las pruebas de la sección 13 de la API |
@@ -121,7 +121,7 @@ por sus fases mientras la API se completa. Cada paso se cierra con pruebas reale
    - No se expone por la API pública hasta la evaluación de privacidad y la opinión legal.
    - Nunca se muestra como directorio de la red.
    - Una persona nunca aparece en una lista: solo se encuentra por su número exacto
-     ([ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) y
+     ([ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md) y
      [ADR-0032](../arquitectura/adr/0032-virtex-business-network.md)).
 7. **Lo fiscal.**
    - El comprobante solo sale de un documento de VIRTEX ya validado.
@@ -146,7 +146,7 @@ Según [ADR-0026](../arquitectura/adr/0026-delegacion-de-decisiones-tecnicas.md)
     y los precios de la red (sección 22 de su propuesta);
   - emitir por cuenta de terceros;
   - cualquier uso del padrón fuera de verificar y sugerir.
-- **La dirección técnica** decide el diseño, dentro de lo que fijan ADR-0031, ADR-0032 y ADR-0033.
+- **La dirección técnica** decide el diseño, dentro de lo que fijan ADR-0047, ADR-0032 y ADR-0033.
 - **Un contador o un abogado local** verifica:
   - la Ley 172-13 y la cesión de datos a terceros;
   - los datos personales del padrón;

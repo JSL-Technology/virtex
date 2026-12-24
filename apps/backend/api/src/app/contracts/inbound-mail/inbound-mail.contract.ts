@@ -32,12 +32,13 @@ export interface InboundMailAttachment {
 /**
  * A kept attachment a handler did not read, and why: listed in the outcome's `review.unread`, so
  * the inbox can say it, instead of the document vanishing from what was made of the message.
- * `count` is an attachment beyond the most the handler reads from one message.
+ * `count` is an attachment beyond the most the handler reads from one message; `not_in_plan` and
+ * `reader_unavailable`, one only a model could read, where the plan has none or it did not answer.
  */
 export interface UnreadAttachment {
   attachmentId: string;
   fileName: string;
-  reason: UploadRefusal | 'count';
+  reason: UploadRefusal | 'count' | 'not_in_plan' | 'reader_unavailable';
 }
 
 export interface InboundMailMessage {

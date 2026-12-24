@@ -62,10 +62,10 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     const settings = await this.settingsOf(context.manager, context.organizationId, 'CL');
 
     if (!settings?.activityCode) {
-      throw new RegimeNotConfigured(this.regime, 'el código de actividad económica (Acteco)');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.acteco');
     }
     if (!settings.originComuna || !settings.originCity) {
-      throw new RegimeNotConfigured(this.regime, 'la comuna y la ciudad de origen');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.origin_commune');
     }
 
     const folio = this.assignedNumber(context, this.regime);
@@ -79,7 +79,7 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     });
 
     if (range.secretKind !== FiscalRangeSecretKind.AUTHORISED_FOLIOS || !range.encryptedSecret) {
-      throw new RegimeNotConfigured(this.regime, 'el archivo CAF que autoriza este folio');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.caf_for_folio');
     }
 
     const cafXml = await this.ranges.secretOfRange(range);
@@ -131,7 +131,7 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
   seal(document: SealedFiscalDocument, certificate: LoadedCertificate): SealedFiscalDocument {
     const documentId = /<Documento\s+ID="([^"]+)"/.exec(document.payload)?.[1];
     if (!documentId) {
-      throw new RegimeNotConfigured(this.regime, 'el identificador del documento en el DTE');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.dte_document_id');
     }
 
     return {
@@ -159,7 +159,7 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
    */
   private sealTimbre(payload: string, cafPrivateKeyPem: string): string {
     const ddMatch = /<DD>[\s\S]*?<\/DD>/.exec(payload);
-    if (!ddMatch) throw new RegimeNotConfigured(this.regime, 'el bloque DD del timbre');
+    if (!ddMatch) throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.stamp_dd_block');
 
     const signature = this.signatures.sealSha1(ddMatch[0], cafPrivateKeyPem);
     return payload.replace(
@@ -193,7 +193,7 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
   }
 
   loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate> {
-    return this.certificateFor(context, this.regime, 'su certificado digital del SII');
+    return this.certificateFor(context, this.regime, 'einvoicing.missing.cl.certificate');
   }
 }
 
@@ -206,7 +206,7 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
  */
 function privateKeyOf(cafXml: string, regime: string): string {
   const key = /<RSASK>([\s\S]*?)<\/RSASK>/.exec(cafXml)?.[1]?.trim();
-  if (!key) throw new RegimeNotConfigured(regime, 'la clave privada (RSASK) del archivo CAF');
+  if (!key) throw new RegimeNotConfigured(regime, 'einvoicing.missing.cl.caf_private_key');
   return key;
 }
 

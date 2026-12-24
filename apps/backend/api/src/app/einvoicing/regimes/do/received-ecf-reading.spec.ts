@@ -57,6 +57,8 @@ describe('Received e-CF → purchase reading (DO)', () => {
       documentKind: 'invoice',
       supplierName: 'Suplidor & Hijos SRL',
       supplierTaxId: '130862346',
+      supplierContact: { address: 'Calle 1', email: null, phone: null },
+      buyerTaxId: '131246753',
       supplierFiscalNumber: 'E310000000123',
       modifiedSupplierFiscalNumber: null,
       issueDate: '2026-09-05',
@@ -70,6 +72,8 @@ describe('Received e-CF → purchase reading (DO)', () => {
           quantity: 2,
           unitPrice: 500,
           amount: 1000,
+          nature: 'GOODS',
+          taxRate: 0.18,
         },
         {
           description: 'Servicio de entrega',
@@ -77,8 +81,11 @@ describe('Received e-CF → purchase reading (DO)', () => {
           quantity: 1,
           unitPrice: 250,
           amount: 250,
+          nature: 'SERVICES',
+          taxRate: 0,
         },
       ],
+      documentAdjustment: null,
       subtotal: 1250,
       taxAmount: 180,
       serviceCharge: null,
@@ -228,7 +235,29 @@ describe('Received e-CF → purchase reading (DO)', () => {
         quantity: 2,
         unitPrice: 500,
         amount: 1000,
+        nature: 'GOODS',
+        taxRate: 0.18,
       },
     ]);
+  });
+
+  it('spreads a discount over the whole document on the lines of its rate, down to the base stated', () => {
+    const reading = readReceivedDocument(
+      'DO',
+      builder.build(
+        context({
+          items: [
+            { nombre: 'A', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 200, itbisTasa: 0.18 },
+            { nombre: 'B', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 100, itbisTasa: 0.18 },
+            { nombre: 'C', indicadorBienoServicio: '2', cantidad: 1, precioUnitario: 250, itbisTasa: 0, exento: true },
+          ],
+          descuentosGlobales: [{ indicadorFacturacion: 1, monto: 100, descripcion: 'Pronto pago' }],
+          formasPago: [{ forma: '1', monto: 486 }],
+        }),
+      ),
+    );
+    // 300 − 100 = 200 taxed, and the exempt line untouched.
+    expect(reading?.lines.map((line) => line.amount)).toEqual([133.33, 66.67, 250]);
+    expect(reading).toMatchObject({ subtotal: 450, taxAmount: 36, total: 486, documentAdjustment: -100 });
   });
 });

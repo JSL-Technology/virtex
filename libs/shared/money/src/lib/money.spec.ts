@@ -1,0 +1,27 @@
+import { roundAmount, roundTyped, sumAmounts, toCents } from './money';
+
+describe('money arithmetic shared by the server and its clients', () => {
+  it('rounds a tax that ends in half a cent the way the authority does, at every price', () => {
+    // The exact figure, worked out in integers: cents × 18 / 100, half up.
+    const wrong: number[] = [];
+    for (let cents = 1; cents <= 100_000; cents++) {
+      const exact = Math.floor((cents * 18 + 50) / 100);
+      if (toCents((cents / 100) * 0.18) !== exact) wrong.push(cents);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('adds a column without binary drift, and rounds a refund to the size of its sale', () => {
+    expect(sumAmounts([0.1, 0.2])).toBe(0.3);
+    expect(roundAmount(-1.005)).toBe(-roundAmount(1.005));
+  });
+
+  it('reads a figure still being typed without breaking the form', () => {
+    expect(roundTyped('')).toBe(0);
+    expect(roundTyped(undefined)).toBe(0);
+    expect(roundTyped('12,5')).toBe(0);
+    expect(roundTyped('1.005')).toBe(1.01);
+    expect(roundTyped(0.1234567, 6)).toBe(0.123457);
+    expect(roundTyped(1e20)).toBe(1e20);
+  });
+});

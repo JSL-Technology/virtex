@@ -120,14 +120,6 @@
     {
       "ruta": "DELETE compliance/filings/:kind/:year/:month/submission",
       "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
-    },
-    {
-      "ruta": "POST workflows/approve/:requestId",
-      "motivo": "Bandeja de aprobaciones antigua, sin pantalla: el PR 213 borra su servicio (core/api/workflows.service.ts)."
-    },
-    {
-      "ruta": "POST workflows/reject/:requestId",
-      "motivo": "Bandeja de aprobaciones antigua, sin pantalla: el PR 213 borra su servicio (core/api/workflows.service.ts)."
     }
   ]
 }

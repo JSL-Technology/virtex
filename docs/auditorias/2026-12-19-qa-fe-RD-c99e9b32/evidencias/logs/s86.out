@@ -1,0 +1,39 @@
+Autoridad fiscal Pre-certificación (TesteCF)
+
+El ambiente al que se envían los comprobantes, el estado del intercambio con la autoridad y los documentos que requieren tu revisión.
+
+Ambiente
+Pre-certificación (TesteCF)
+Certificación (pruebas)
+Producción
+Un documento enviado al ambiente de pruebas no tiene efecto fiscal alguno. Cambia a producción sólo cuando hayas superado la homologación.
+Servicios de receptor electrónico Activo
+
+Direcciones a las que sus proveedores envían sus comprobantes electrónicos y sus clientes la aprobación comercial. Regístrelas ante la administración tributaria.
+
+Dirección base (hasta /fe)
+http://localhost:3000/api/v1/api/v1/einvoicing/do/receptor/130456781
+Copiar
+Recepción
+http://localhost:3000/api/v1/api/v1/einvoicing/do/receptor/130456781/fe/recepcion/api/ecf
+Copiar
+Aprobación comercial
+http://localhost:3000/api/v1/api/v1/einvoicing/do/receptor/130456781/fe/aprobacioncomercial/api/ecf
+Copiar
+Autenticación (opcional)
+http://localhost:3000/api/v1/api/v1/einvoicing/do/receptor/130456781/fe/autenticacion
+Copiar
+Exigir autenticación a quienes envían documentos
+Actívela solo si declaró el servicio de autenticación ante la administración tributaria: sin token, los documentos enviados serán rechazados.
+Qué cubre este producto en DO
+
+Las declaraciones fiscales de tu país se generan en Contabilidad › Reportes › Declaraciones fiscales, donde cada mes muestra si se generó y si se presentó. Aquí se configura lo que necesitan: el certificado y los rangos de numeración.
+console=34 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)

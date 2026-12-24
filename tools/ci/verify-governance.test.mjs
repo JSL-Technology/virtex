@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 import * as jsYaml from 'js-yaml';
 
 const yaml = { load: jsYaml.load ?? jsYaml.default?.load };
-import { rulesetProblems, workflowProblems } from './verify-governance.mjs';
+import { fixedTagsProblems, rulesetProblems, tagCreationProblems, workflowProblems } from './verify-governance.mjs';
 
-const ruleset = () => JSON.parse(readFileSync(new URL('../../.github/rulesets/main.json', import.meta.url), 'utf8'));
+const ruleset = (file = 'main.json') => JSON.parse(readFileSync(new URL(`../../.github/rulesets/${file}`, import.meta.url), 'utf8'));
 const ci = () => ({ file: 'ci.yml', doc: yaml.load(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')) });
 const rule = (r, type) => r.rules.find((x) => x.type === type);
 
@@ -36,6 +36,44 @@ for (const [name, weaken] of Object.entries(weakenings)) {
     assert.notDeepEqual(rulesetProblems(r), []);
   });
 }
+
+const tagWeakenings = {
+  'evaluate mode': (r) => (r.enforcement = 'evaluate'),
+  'a rule for branches': (r) => (r.target = 'branch'),
+  'the desktop versions left out': (r) => (r.conditions.ref_name.include = ['refs/tags/v*']),
+  'some versions excluded': (r) => r.conditions.ref_name.exclude.push('refs/tags/v0*'),
+};
+const fixedWeakenings = {
+  ...tagWeakenings,
+  'someone who may move one': (r) => r.bypass_actors.push({ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }),
+  'deletion allowed': (r) => (r.rules = r.rules.filter((x) => x.type !== 'deletion')),
+  'moving allowed': (r) => (r.rules = r.rules.filter((x) => x.type !== 'update')),
+  'force-push allowed': (r) => (r.rules = r.rules.filter((x) => x.type !== 'non_fast_forward')),
+};
+const creationWeakenings = {
+  ...tagWeakenings,
+  'anyone may create one': (r) => (r.rules = []),
+  'whoever can write may create one': (r) => r.bypass_actors.push({ actor_id: 4, actor_type: 'RepositoryRole', bypass_mode: 'always' }),
+  'an app may create one': (r) => r.bypass_actors.push({ actor_id: 5, actor_type: 'Integration', bypass_mode: 'always' }),
+};
+for (const [file, problems, cases] of [
+  ['version-tags.json', fixedTagsProblems, fixedWeakenings],
+  ['version-tag-creation.json', tagCreationProblems, creationWeakenings],
+]) {
+  test(`${file} passes`, () => assert.deepEqual(problems(ruleset(file)), []));
+  for (const [name, weaken] of Object.entries(cases)) {
+    test(`${file} catches: ${name}`, () => {
+      const r = ruleset(file);
+      weaken(r);
+      assert.notDeepEqual(problems(r), []);
+    });
+  }
+}
+
+test('catches an action that is not pinned to a commit', () => {
+  const loose = { file: 'loose.yml', doc: { on: { push: null }, jobs: { a: { 'runs-on': 'x', steps: [{ uses: 'actions/checkout@v7' }, { uses: './local' }] } } } };
+  assert.match(workflowProblems([ci(), loose]).join(), /loose\.yml: actions\/checkout@v7 not pinned/);
+});
 
 test('catches a second workflow that produces «CI required»', () => {
   const impostor = { file: 'shortcut.yml', doc: { on: { pull_request: null }, jobs: { fake: { name: 'CI required', 'runs-on': 'x', steps: [{ run: 'true' }] } } } };

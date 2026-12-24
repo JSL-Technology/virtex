@@ -7,6 +7,7 @@ import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
+import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
 export type TaxTreatment = 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
 
@@ -83,6 +84,8 @@ export interface InvoiceLineItem {
 export interface Invoice {
   id: string;
   invoiceNumber: string;
+  /** What the system that created it calls it — its order number — where one did (audit R-16). */
+  externalReference?: string | null;
   /** What the document declares to its authority beyond its figures (the Dominican «Tipo de ingreso»). */
   fiscalAttributes?: Record<string, string>;
   fiscalNumber?: string | null;
@@ -139,6 +142,12 @@ export interface Invoice {
   /** The withholding rates stated against the regime, with the reason above; null otherwise. */
   withholdingOverrideTaxRate?: number | null;
   withholdingOverrideIncomeTaxRate?: number | null;
+  /**
+   * Why the authority holds no valid document for it — it rejected it, or never received it — or
+   * null where it may hold one. The register's rows carry it (QA-20); a single document reads its
+   * `rejection` instead.
+   */
+  fiscalCause?: UnreceivedCause | null;
 }
 
 /** The server derives every amount; the request carries intent, never totals. */
@@ -268,13 +277,20 @@ export interface CancellationOptions {
   blockedBy: string | null;
 }
 
-/** One attempt the authority rejected, as the server keeps it (audit 2026-12-12, N-02). */
+/**
+ * One attempt that did not stand, as the server keeps it: rejected by the authority (audit
+ * 2026-12-12, N-02), or refused before it was ever sent (QA-05).
+ */
 export interface FiscalRejectionRecord {
   id: string;
+  cause?: UnreceivedCause;
+  refusal?: FiscalRefusal | null;
   fiscalNumber: string | null;
   documentType: string | null;
   trackingId: string | null;
   messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
   sequenceConsumed: boolean | null;
   rejectedAt: string;
   resolution: 'REISSUED' | 'ANNULLED' | null;
@@ -283,13 +299,37 @@ export interface FiscalRejectionRecord {
   resolutionReason: string | null;
 }
 
-/** Where a document stands after its authority rejected it, and what may be done with it. */
+/**
+ * Why the authority holds no valid document under the number: it rejected it, or never received
+ * it — its rules refused it before it was sent, or it was held back for a person (QA-05).
+ */
+export type UnreceivedCause = 'REJECTED' | 'NEVER_DELIVERED';
+
+/** One reason the authority's rules refuse a document, as the server names it: a key and its data. */
+export interface FiscalRefusalIssue {
+  /** The element as the authority's format names it (`ITBIS1`, `RNCComprador`): not prose. */
+  field: string;
+  messageKey: string;
+  params?: Record<string, unknown>;
+}
+
+/** Why the regime refused to build the document, the last time it did. */
+export interface FiscalRefusal {
+  issues: FiscalRefusalIssue[];
+  at: string;
+}
+
+/** Where a document the authority rejected or never received stands, and what may be done with it. */
 export interface InvoiceRejectionState {
-  rejected: boolean;
+  /** Null where the authority may hold a valid document: there is nothing to reissue or annul. */
+  cause: UnreceivedCause | null;
   numberReusable: boolean;
   annulBlockedBy: string | null;
   reissueBlockedBy: string | null;
   messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
+  refusal: FiscalRefusal | null;
   history: FiscalRejectionRecord[];
 }
 
@@ -306,6 +346,11 @@ export interface InvoiceQuery {
   page?: number;
   limit?: number;
   status?: InvoiceStatus;
+  /**
+   * `none`: only the live documents the authority holds nothing valid for. `valid`: every other
+   * one — what a filter on a stored status asks for, so its rows read what was asked for (QA-20).
+   */
+  fiscalValidity?: 'none' | 'valid';
   customerId?: string;
   from?: string;
   to?: string;
@@ -379,6 +424,8 @@ export interface InvoicingContext {
   automaticKind?: EmissionKind | null;
   /** The market has traditional and electronic types, so the emission mode applies to it. */
   emissionModeApplies?: boolean;
+  /** The company takes the dispensations its authority grants from a filing (R-19). */
+  appliesReturnDispensations?: boolean;
   /** The market's electronic documents are signed with a certificate the company uploads. */
   certificateRequired?: boolean;
   /** The market's tax authority as it calls itself (`DGII`, `SAT`, `DIAN`), or null. */
@@ -537,8 +584,11 @@ export class InvoicesService {
       .pipe(tap(() => this.idempotency.settle(operation)));
   }
 
-  /** Annul a rejected document: entries reversed, goods returned, its number given back if unspent. */
-  annulRejected(invoiceId: string, consent: Consent<'annul_rejected_invoice'>): Observable<Invoice> {
+  /**
+   * Annul a rejected document, or withdraw one the authority never received: entries reversed, goods
+   * returned, its number given back if unspent.
+   */
+  annulRejected(invoiceId: string, consent: Consent<'annul_rejected_invoice' | 'withdraw_unsent_invoice'>): Observable<Invoice> {
     const request = { reason: consent.reason };
     const operation = `invoice:annul-rejected:${invoiceId}:${JSON.stringify(request)}`;
     return this.http

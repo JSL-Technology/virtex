@@ -1,0 +1,12 @@
+{
+ "ms": 11702,
+ "console": [
+  "[warning] [i18n] Missing translation: \"common.skip_to_content\" (es)",
+  "[error] Failed to load resource: the server responded with a status of 400 (Bad Request)"
+ ],
+ "pageerror": [],
+ "failed": [],
+ "http": [
+  "400 POST /api/v1/accounts-payable {\"statusCode\":400,\"code\":\"accounts_payable.supplier_document_refused\",\"messageKey\":\"accounts_payable.supplier_document_refused\",\"params\":{\"document\":\"INV-2026-1202\",\"authority\":\"DGII\",\"reason\":\"format\"},\"timestamp\":\"2026-12-19T07:02:01.540Z\",\"path\":\"/api/v1/accounts-payable\"}"
+ ]
+}

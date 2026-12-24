@@ -160,6 +160,21 @@ describeWithDb('organization settings sections', () => {
     ).rejects.toThrow(/CHK_organization_settings_reminder_days/);
   });
 
+  it('the filing dispensations: taken until the company declines them, and only those two answers (R-19)', async () => {
+    // The 607 and 608 of an all-e-CF company are dispensed by the DGII's help desk, not by a norm:
+    // the company decides whether it takes that, and the column refuses a third answer.
+    expect((await service.get('fiscal', organizationId)).fields['returnDispensations']).toBe('APPLY');
+    const saved = await service.update('fiscal', organizationId, { fields: { returnDispensations: 'IGNORE' } });
+    expect(saved.fields['returnDispensations']).toBe('IGNORE');
+    await expect(
+      service.update('fiscal', organizationId, { fields: { returnDispensations: 'SOMETIMES' } }),
+    ).rejects.toMatchObject({ messageKey: expect.stringMatching(/^organizations\.settings\./) });
+    await expect(
+      dataSource.query(`UPDATE organization_settings SET return_dispensations = 'SOMETIMES' WHERE organization_id = $1`, [organizationId]),
+    ).rejects.toThrow(/CK_organization_settings_return_dispensations/);
+    await service.update('fiscal', organizationId, { fields: { returnDispensations: 'APPLY' } });
+  });
+
   it('lets the base currency change only before there are books', async () => {
     const changed = await service.update('currencies', organizationId, { baseCurrency: 'usd' });
     expect(changed.baseCurrency).toEqual({ code: 'USD', locked: false });

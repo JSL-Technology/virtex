@@ -14,12 +14,14 @@
  *  - two of them decide whether an extension's code is scanned before it is admitted and whether
  *    it is signed with a key that survives a restart, with no production guard of any kind.
  *
- * So: a literal `process.env['NAME']` or `process.env.NAME` anywhere in the application must name a
- * key the schema declares. A dynamic read — `process.env[plan.monthlyPriceIdVar]` — cannot be
+ * So: a literal `process.env['NAME']`, `process.env.NAME` or `config.get('NAME')` anywhere in the
+ * application must name a key the schema declares. (The last one was not looked at until December
+ * 2026: fifteen variables, the size of the connection pool among them, were read through the
+ * configuration service with their default in the code, and any value was taken for good.) A dynamic read — `process.env[plan.monthlyPriceIdVar]` — cannot be
  * checked by name and is left alone; the variables it reaches are declared as a family.
  *
  * `env.validation.ts` itself, the config factories (`*.config.ts`), the TypeORM CLI data source,
- * the bootstrap, the test helpers and the evaluation harnesses run before or outside the container
+ * the test helpers and the evaluation harnesses run before or outside the container
  * and are exempt.
  *
  *     npm run verify:env-schema
@@ -39,7 +41,6 @@ const EXEMPT = [
   /\.config\.ts$/,
   /\/database\/data-source\.ts$/,
   /\/database\/migrations\//,
-  /\/main\.ts$/,
   /\.spec\.ts$/,
   /\.eval\.ts$/,
   /\.testing\.ts$/,
@@ -69,7 +70,8 @@ function walk(dir, out = []) {
 }
 
 const declared = declaredKeys(readFileSync(SCHEMA, 'utf8'));
-const READ = /process\.env(?:\[\s*'([A-Z][A-Z0-9_]*)'\s*\]|\.([A-Z][A-Z0-9_]*)\b)/g;
+const READ =
+  /process\.env(?:\[\s*'([A-Z][A-Z0-9_]*)'\s*\]|\.([A-Z][A-Z0-9_]*)\b)|\bconfig(?:Service)?\.get(?:OrThrow)?(?:<[^>()]*>)?\(\s*'([A-Z][A-Z0-9_]*)'/g;
 
 const offences = [];
 for (const file of walk(APP)) {
@@ -80,7 +82,7 @@ for (const file of walk(APP)) {
     // A comment may quote a variable to explain it.
     if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
     for (const match of line.matchAll(READ)) {
-      const name = match[1] ?? match[2];
+      const name = match[1] ?? match[2] ?? match[3];
       if (declared.has(name) || DECLARED_BY_SHAPE.some((rx) => rx.test(name))) continue;
       offences.push(`${rel.slice(1)}:${index + 1}  ${name}`);
     }

@@ -4,11 +4,6 @@
     "en": "The approval policy was not found.",
     "pt": "A política de aprovação não foi encontrada."
   },
-  "workflows.approval_policy_policy_id_linked_request": {
-    "es": "No se encontró la política de aprobación con ID \"{{policyId}}\" asociada a esta solicitud.",
-    "en": "The approval policy \"{{policyId}}\" linked to this request was not found.",
-    "pt": "A política de aprovação \"{{policyId}}\" vinculada a esta solicitação não foi encontrada."
-  },
   "workflows.approval_request_not_found": {
     "es": "Solicitud de aprobación no encontrada.",
     "en": "The approval request was not found.",
@@ -20,9 +15,9 @@
     "pt": "Não há manipulador registrado para documentos do tipo {{documentType}}; a aprovação não teria efeito."
   },
   "workflows.policy_cannot_deleted_has_pending_pending": {
-    "es": "No puedes eliminar la política: tiene {{pending}} solicitudes pendientes que quedarían sin poder aprobarse.",
-    "en": "The policy cannot be deleted: it has {{pending}} pending requests that would become undecidable.",
-    "pt": "A política não pode ser excluída: há {{pending}} solicitações pendentes que ficariam sem decisão possível."
+    "es": "No puedes eliminar la política: tiene {{pending}} solicitudes pendientes. Decídelas primero.",
+    "en": "The policy cannot be deleted: it has {{pending}} pending requests. Decide them first.",
+    "pt": "A política não pode ser excluída: há {{pending}} solicitações pendentes. Decida-as primeiro."
   },
   "workflows.policy_exists_for_document_type": {
     "es": "Ya existe una política de aprobación para este tipo de documento. Edítala en lugar de crear otra.",
@@ -39,15 +34,15 @@
     "en": "The request has already been processed.",
     "pt": "A solicitação já foi processada."
   },
+  "workflows.request_without_open_step": {
+    "es": "La solicitud {{requestId}} está pendiente, pero no espera ninguna decisión. Avisa a soporte.",
+    "en": "Request {{requestId}} is pending but waits on no decision. Contact support.",
+    "pt": "A solicitação {{requestId}} está pendente, mas não espera nenhuma decisão. Avise o suporte."
+  },
   "workflows.step_role_not_found": {
     "es": "Uno de los pasos indica un rol que no existe en esta empresa.",
     "en": "One of the steps names a role that does not exist in this company.",
     "pt": "Uma das etapas indica uma função que não existe nesta empresa."
-  },
-  "workflows.step_step_no_longer_exists_approval": {
-    "es": "El paso {{step}} ya no existe en la política de aprobación.",
-    "en": "Step {{step}} no longer exists in the approval policy.",
-    "pt": "O passo {{step}} não existe mais na política de aprovação."
   },
   "workflows.two_steps_policy_share_same_order": {
     "es": "Dos pasos de la política tienen el mismo orden; cada paso debe tener un orden distinto.",

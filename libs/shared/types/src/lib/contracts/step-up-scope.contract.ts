@@ -133,6 +133,12 @@ export enum StepUpScope {
    * one leaves a sale with two comprobantes; single-use.
    */
   RECONCILE_FISCAL_DOCUMENT = 'reconcile_fiscal_document',
+  /**
+   * Issuing or rotating an API key, or a webhook's secret. The value shown opens the company to a
+   * program for months, long after the session that asked for it ended. Single-use: one proof, one
+   * credential.
+   */
+  MANAGE_INTEGRATIONS = 'manage_integrations',
 }
 
 /**
@@ -161,6 +167,7 @@ export const SINGLE_USE_SCOPES: ReadonlySet<StepUpScope> = new Set([
   StepUpScope.MANAGE_SSO,
   StepUpScope.PUBLISH_EXTENSION,
   StepUpScope.APPROVE_PAYROLL,
+  StepUpScope.MANAGE_INTEGRATIONS,
   StepUpScope.REBUILD_ANALYTICAL_VIEW,
   StepUpScope.MOVE_FUNDS,
   StepUpScope.MANAGE_BANK_ACCOUNTS,

@@ -38,6 +38,15 @@ describe('invoice actions', () => {
     expect(offerOf(invoice('Credit Note', { type: 'CREDIT_NOTE' })).free.sort()).toEqual([...READ].sort());
   });
 
+  // QA-03, QA-05, QA-20: a document its authority rejected or never received.
+  it.each(['REJECTED', 'NEVER_DELIVERED'] as const)('%s: it takes no note, it is voided from its own window, and collecting it is not what it asks for first', (fiscalCause) => {
+    const actions = invoice('Pending', { fiscalCause });
+    for (const id of ['credit-note', 'debit-note']) expect([id, reasonOf(actions, id)]).toEqual([id, { key: 'invoices.detail.correct_it_first' }]);
+    expect(offerOf(actions).free).toEqual(expect.arrayContaining(['void', 'collect']));
+    expect(actions.find((action) => action.id === 'collect')?.primary).toBe(false);
+    expect(invoice('Pending').find((action) => action.id === 'collect')?.primary).toBe(true);
+  });
+
   it('whoever only reads invoices reads, prints and sends them, and nothing else', () => {
     expect(offerOf(invoice('Pending'), ['invoices:view']).free.sort()).toEqual([...READ].sort());
   });

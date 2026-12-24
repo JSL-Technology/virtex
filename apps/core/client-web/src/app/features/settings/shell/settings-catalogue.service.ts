@@ -50,7 +50,8 @@ export class SettingsCatalogue {
     return !section.exceptCountries?.includes(country);
   }
 
-  private allowed(permission: string | undefined): boolean {
-    return !permission || this.auth.hasPermissions([permission]);
+  /** Of several permissions, any one. */
+  private allowed(permission: string | readonly string[] | undefined): boolean {
+    return !permission || [permission].flat().some((one) => this.auth.hasPermissions([one]));
   }
 }

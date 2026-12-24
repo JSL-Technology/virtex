@@ -43,7 +43,6 @@ export const PENDING: Readonly<Record<string, readonly string[]>> = {
   '/accounting/audit-adjustments/new': ['audit_adjustments.no_closed_years'],
   '/accounting/consolidation': ['consolidation.page.no_runs'],
   '/accounting/reconciliation/import': ['treasury.no_bank_accounts_have_registered'],
-  '/accounting/fixed-assets/categories/:id/revaluation': ['fixed_assets.class_revaluation.empty'],
 };
 
 /** Accounting screens that stop drawing when their read fails, by what they then ask for. */

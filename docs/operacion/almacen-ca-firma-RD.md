@@ -69,7 +69,7 @@ npm run trust:build-ca-bundle -- \
 ## 4. Desplegar
 
 - Monta el PEM como archivo de solo lectura. En Kubernetes, un `ConfigMap` o `Secret` montado en `/etc/virtex/trust/`. En Docker, un volumen. No es un secreto: son certificados públicos. Aun así, que solo el operador pueda escribirlo.
-- `SIGNING_TRUSTED_CA_BUNDLE_DO=/etc/virtex/trust/do-ca-bundle.pem`.
+- `SIGNING_TRUSTED_CA_BUNDLE_DO=/etc/virtex/trust/do-ca-bundle.pem`. Donde no se puede montar un archivo, como en Fargate, la variable admite el propio PEM.
 - `SIGNING_TRUST_STORES_REQUIRED` admite tres valores:
   - sin definir, que en producción equivale a `DO`;
   - una lista de países (`DO,MX`);
@@ -84,7 +84,7 @@ npm run trust:build-ca-bundle -- \
   - al menos una vez al mes;
   - siempre antes del `NextUpdate` de la lista;
   - cuando INDOTEL anuncie un alta, una baja o una revocación.
-- **Revisar el cambio:** compara el `manifest.json` nuevo con el anterior y revisa cualquier alta o baja.
+- **Revisar el cambio:** compara el `do-ca-bundle.manifest.json` nuevo con el anterior y revisa cualquier alta o baja.
 - **Alertas** (`deploy/monitoring/fiscal-alerts.yml`):
   - `SigningTrustStoreExpiring` avisa cuando faltan menos de 60 días para que venza la primera CA del almacén (métrica `signing_trust_store_nearest_expiry_seconds`).
   - `CounterpartyDeliveryFailed` avisa de e-CF aceptados sin acuse del comprador (N-01). Suele ser la primera señal de que un acuse llega firmado por una CA que el almacén no tiene.

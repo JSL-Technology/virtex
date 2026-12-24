@@ -1,0 +1,13 @@
+await p.goto('http://localhost:4200/e/virtex-dev/invoices', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+await shot(p, '28a-facturas');
+console.log((await p.locator('#main-content').innerText()).slice(0, 600));
+await p.getByText('Nueva factura de venta', { exact: true }).first().click().catch(e=>console.log('no nueva', e.message.split('\n')[0]));
+await p.waitForTimeout(2500);
+await shot(p, '28b-nueva-factura');
+console.log('URL', p.url());
+const ctrls = await p.locator('#main-content').locator('input:visible,select:visible,textarea:visible').evaluateAll(els => els.map(e => ({tag:e.tagName, id:e.id, fc:e.getAttribute('formcontrolname'), type:e.type, val:e.value, lab:(e.labels&&e.labels[0]?e.labels[0].innerText:'').trim().slice(0,60), ph:e.placeholder, aria:e.getAttribute('aria-label'), opts: e.tagName==='SELECT' ? [...e.options].map(o=>o.value+'='+o.text).slice(0,25) : undefined})));
+console.log(JSON.stringify(ctrls, null, 0).slice(0, 7000));
+const btns = (await p.locator('#main-content').getByRole('button').allInnerTexts()).map(b=>b.trim()).filter(Boolean);
+console.log('BTNS', JSON.stringify(btns));
+console.log((await p.locator('#main-content').innerText()).slice(0, 3000));

@@ -1,3 +1,4 @@
+import { parseReturnAmount } from '../../kit/returns';
 import type {
   MarketReturnFiling,
   MarketReturnResult,
@@ -5,6 +6,7 @@ import type {
   ReturnPeriod,
 } from '../../contracts';
 import { dgiiPeriod, digitsOnly, LINE_BREAK, money, round2 } from './formats';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * Anticipos del Impuesto sobre la Renta: a DRAFT of what a company pays on account of its income tax
@@ -38,17 +40,18 @@ export const incomeTaxAdvances: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: false,
+  dispensation: (facts) => simplifiedRegimeDispensation('ANTICIPO-ISR', facts),
   options: [
     {
       name: 'ingresosBrutosAnterior',
       labelKey: 'returns.do.option.ingresos_brutos_anterior',
-      kind: 'TEXT',
+      kind: 'AMOUNT',
       required: true,
     },
     {
       name: 'impuestoLiquidadoAnterior',
       labelKey: 'returns.do.option.impuesto_liquidado_anterior',
-      kind: 'TEXT',
+      kind: 'AMOUNT',
       required: true,
     },
     {
@@ -79,7 +82,7 @@ export const incomeTaxAdvances: MarketReturnFiling = {
       return {
         refusal: {
           messageKey: 'compliance.do.advance_amount_invalid',
-          params: { option: 'ingresosBrutosAnterior' },
+          params: { option: { messageKey: 'returns.do.option.ingresos_brutos_anterior' } },
         },
       };
     const tax = amountOption(options['impuestoLiquidadoAnterior']);
@@ -87,7 +90,7 @@ export const incomeTaxAdvances: MarketReturnFiling = {
       return {
         refusal: {
           messageKey: 'compliance.do.advance_amount_invalid',
-          params: { option: 'impuestoLiquidadoAnterior' },
+          params: { option: { messageKey: 'returns.do.option.impuesto_liquidado_anterior' } },
         },
       };
     const closing = Number(options['cierreFiscal'] ?? '12');
@@ -279,11 +282,9 @@ export function fiscalYearOf(
   return { endYear, month };
 }
 
-/** An amount typed by a person: digits, thousands commas allowed, a dot for the decimals; not negative. */
+/** An `AMOUNT` option (`parseReturnAmount`, which the engine already checked); unstated is null. */
 function amountOption(raw: string | undefined): number | null {
-  const text = (raw ?? '').replace(/,/g, '').trim();
-  if (!/^\d{1,15}(\.\d{1,2})?$/.test(text)) return null;
-  return Number(text);
+  return parseReturnAmount(raw);
 }
 
 function pct(rate: number): string {

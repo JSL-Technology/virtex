@@ -64,6 +64,16 @@ export class ReceivedFiscalDocument {
   @Column({ name: 'issuer_tax_id', type: 'varchar', length: 11 })
   issuerTaxId: string;
 
+  /** The issuer's name as the document states it, for a supplier the company has not recorded yet. */
+  @Column({
+    name: 'issuer_name',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    comment: 'The name of whoever issued the document, as the document states it.',
+  })
+  issuerName?: string | null;
+
   @Column({ name: 'buyer_tax_id', type: 'varchar', length: 11, nullable: true })
   buyerTaxId?: string | null;
 

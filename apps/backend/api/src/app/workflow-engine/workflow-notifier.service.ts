@@ -84,9 +84,13 @@ export class WorkflowNotifier {
   }
 
   private async recipientsOf(task: WorkflowTask): Promise<DirectoryUser[]> {
-    if (task.assigneeUserId) return this.directory.users(task.organizationId, undefined, [task.assigneeUserId]);
-    if (task.assigneeRoleId) return this.directory.usersInRole(task.organizationId, task.assigneeRoleId);
-    return [];
+    const assigned = task.assigneeUserId
+      ? await this.directory.users(task.organizationId, undefined, [task.assigneeUserId])
+      : task.assigneeRoleId
+        ? await this.directory.usersInRole(task.organizationId, task.assigneeRoleId)
+        : [];
+    // Nobody is asked to decide what the step does not let them decide.
+    return assigned.filter((user) => user.id !== task.excludedUserId);
   }
 
   private async send(

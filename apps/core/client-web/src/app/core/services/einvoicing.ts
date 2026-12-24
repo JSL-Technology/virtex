@@ -4,6 +4,9 @@ import { Observable } from 'rxjs';
 import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 import { authorizing } from './step-up-actions';
+import type { FiscalRefusal } from './invoices';
+import type { ReceivedAnswerVerdict } from './accounts-payable';
+import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
 /**
  * Where a document stands with its authority. One vocabulary for every market: the Dominican e-CF
@@ -15,6 +18,7 @@ import { authorizing } from './step-up-actions';
  * are the taxpayer's to read. `UNKNOWN` is a document that may be at the authority and whose fate
  * nobody knows yet (a timeout, a lost answer): it is never resent blind — it is asked about, and
  * where the authority offers nothing to ask, a person reconciles it (audit 2026-12-13, H-02).
+ * `WITHDRAWN` is a document the authority never received, annulled without being sent (QA-05).
  */
 export type FiscalSubmissionStatus =
   | 'PENDING'
@@ -25,7 +29,20 @@ export type FiscalSubmissionStatus =
   | 'ACCEPTED_WITH_OBSERVATIONS'
   | 'REJECTED'
   | 'UNKNOWN'
-  | 'ERROR';
+  | 'ERROR'
+  | 'WITHDRAWN';
+
+/**
+ * A notice of this application's about a document (QA-25): a catalogue key and its data, with how
+ * often the same cause was raised in a row. Never the authority's words, which are `messages`.
+ */
+export interface FiscalNoticeView {
+  messageKey: string;
+  params?: Record<string, unknown>;
+  since: string;
+  at: string;
+  occurrences: number;
+}
 
 /**
  * One document's transmission to its authority, in any market with a regime.
@@ -48,10 +65,19 @@ export interface FiscalSubmissionView {
   trackingId: string | null;
   verificationUrl: string | null;
   authorization: string | null;
+  /** What the authority said on its latest answer, verbatim: its words, and only its (QA-25). */
   messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
+  /** What this application has to say of where the document stands, one cause at a time (QA-25). */
+  notice?: FiscalNoticeView | null;
   attempts: number;
   nextAttemptAt: string | null;
   lastError: string | null;
+  /** When the outbox stopped and handed the document to a person; null while it is still retried. */
+  reviewRequiredAt?: string | null;
+  /** Why the regime refused to build the document, the last time it did (QA-05). */
+  refusal?: FiscalRefusal | null;
   sentAt: string | null;
   respondedAt: string | null;
 }
@@ -107,6 +133,16 @@ export interface CounterpartyDeliveryView {
   messages: string[];
   deliveredAt: string | null;
   hasAcknowledgement: boolean;
+}
+
+/** What the customer answered about a document the company issued to it (QA-16). */
+export interface CustomerAnswerView {
+  verdict: ReceivedAnswerVerdict;
+  reason: string | null;
+  customerTaxId: string | null;
+  /** Whether the customer itself signed it, rather than a person whose authority is not verified. */
+  verified: boolean;
+  receivedAt: string;
 }
 
 /**
@@ -192,5 +228,10 @@ export class EinvoicingService {
 
   downloadAcknowledgement(invoiceId: string): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/invoices/${invoiceId}/delivery/acknowledgement`, { responseType: 'blob' });
+  }
+
+  /** What the buyer answered about the document; `null` while it answered nothing. */
+  getCustomerAnswer(invoiceId: string): Observable<CustomerAnswerView | null> {
+    return this.http.get<CustomerAnswerView | null>(`${this.baseUrl}/invoices/${invoiceId}/customer-answer`);
   }
 }

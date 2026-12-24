@@ -59,6 +59,17 @@ const COLLIDING_PAIRS: Array<[string, string, string, string]> = [
   ['VE', 'J-30599168-5', 'V-30599168-5', 'a company and a natural person'],
 ];
 
+/** One identifier of each market whose written form carries more than digits. */
+const ROUNDTRIPS: ReadonlyArray<readonly [country: string, value: string]> = [
+  ['MX', 'DEM010203AB5'],
+  ['CL', '76.086.428-5'],
+  ['VE', 'J-30599168-5'],
+  ['GT', '1234567-9'],
+  ['NI', 'J0310000012345'],
+  ['PA', '15512345-2-2018'],
+  ['DO', '131-12345-7'],
+];
+
 async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: ['error', 'warn'],
@@ -74,20 +85,12 @@ async function main() {
   // sharing one database must not depend on the order they happen to run in: whichever ran second
   // failed on a duplicate key and reported it as the product colliding distinct taxpayers, which
   // is the precise opposite of what it proves.
-  const released = await purgeProbeAccounts(ds);
+  const released = await purgeProbeAccounts(ds, [...ROUNDTRIPS.map(([, value]) => value), ...COLLIDING_PAIRS.flatMap(([, a, b]) => [a, b])]);
   if (released > 0) console.log(`\n  · released ${released} fiscal identity(ies) held by a previous run`);
 
   try {
     console.log('\nCanonical form is preserved end to end');
-    for (const [country, value] of [
-      ['MX', 'DEM010203AB5'],
-      ['CL', '76.086.428-5'],
-      ['VE', 'J-30599168-5'],
-      ['GT', '1234567-9'],
-      ['NI', 'J0310000012345'],
-      ['PA', '15512345-2-2018'],
-      ['DO', '131-12345-7'],
-    ] as const) {
+    for (const [country, value] of ROUNDTRIPS) {
       const region = await regions.findOne({ where: { countryCode: country } });
       if (!region) {
         bad(`${country}: no fiscal region seeded`);

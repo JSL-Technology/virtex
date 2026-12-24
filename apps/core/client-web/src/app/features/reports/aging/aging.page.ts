@@ -13,6 +13,7 @@ import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { toCents } from '@virtex/shared/money';
 
 export type AgingSide = 'payables' | 'receivables';
 
@@ -132,7 +133,7 @@ export class AgingPage {
    */
   readonly tiesOut = computed(() => {
     const report = this.report();
-    return report ? Math.round(report.controlAccountDifference * 100) === 0 : true;
+    return report ? toCents(report.controlAccountDifference) === 0 : true;
   });
 }
 

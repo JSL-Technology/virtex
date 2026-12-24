@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { InterpolatableTranslation, TranslateStore } from '@ngx-translate/core';
+import { InterpolatableTranslation, TranslateService, TranslateStore } from '@ngx-translate/core';
 import { normalizeKey } from '@virtex/shared/types';
 
 /**
@@ -54,6 +54,14 @@ export class VirtexTranslateStore extends TranslateStore {
    */
   hasKey(language: string, key: string): boolean {
     return this.getTranslationValue(language, key) !== undefined;
+  }
+
+  /**
+   * Whether the reader can be shown a key in words: in the language on screen, or in the one that
+   * stands in for what it lacks. What an application asks before it takes a key the server named.
+   */
+  canWord(translate: Pick<TranslateService, 'getCurrentLang' | 'getFallbackLang'>, key: string): boolean {
+    return [translate.getCurrentLang(), translate.getFallbackLang()].some((language) => !!language && this.hasKey(language, key));
   }
 
   override getTranslationValue(language: string, key: string): InterpolatableTranslation {

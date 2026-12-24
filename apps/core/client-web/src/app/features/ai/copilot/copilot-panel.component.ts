@@ -15,7 +15,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Sparkles, X, Plus, History, Trash2, SendHorizontal, Check, ArrowLeft, Square, ThumbsUp, ThumbsDown, Flag, TriangleAlert } from 'lucide-angular';
 import { Subscription } from 'rxjs';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import {
   CopilotApiService,
@@ -214,7 +214,7 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
       next: (data) =>
         saveFile({
           blob: new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-          fileName: `copilot-${new Date().toISOString().slice(0, 10)}.json`,
+          fileName: `copilot-${tenantToday()}.json`,
         }),
       error: (error) => this.appendError(this.messageOf(error)),
     });

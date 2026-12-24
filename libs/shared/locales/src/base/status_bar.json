@@ -10,12 +10,12 @@
     "pt": "Ligado"
   },
   "status_bar.period_closed": {
-    "es": "Periodo {{period}} cerrado",
+    "es": "Período {{period}} cerrado",
     "en": "Period {{period}} closed",
     "pt": "Período {{period}} fechado"
   },
   "status_bar.period_open": {
-    "es": "Periodo {{period}} abierto",
+    "es": "Período {{period}} abierto",
     "en": "Period {{period}} open",
     "pt": "Período {{period}} aberto"
   },

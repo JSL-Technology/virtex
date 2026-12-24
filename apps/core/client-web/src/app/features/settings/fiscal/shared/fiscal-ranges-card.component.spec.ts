@@ -82,6 +82,19 @@ describe('FiscalRangesCardComponent', () => {
 
   afterEach(() => httpMock.verify());
 
+  // Every market's label starts with the code already, and the card wrote it once more: «E31 · E31 · Factura…».
+  it('writes the code of a document type once, in the list and in the form', () => {
+    create([range(), range({ id: 'range-2', documentType: 'X9' })], {
+      documentTypes: [...types, type({ code: 'X9', labelKey: null, name: 'Nota oficial' })],
+    });
+    component.toggleForm();
+    fixture.detectChanges();
+    const said = (selector: string) => [...fixture.nativeElement.querySelectorAll(selector)].map((e: Element) => e.textContent?.trim());
+
+    expect(said('tbody tr td:first-child')).toEqual(['fiscal.do.e31', 'X9 · Nota oficial']);
+    expect(said('option:not([disabled])')).toEqual(expect.arrayContaining(['fiscal.do.e31', 'X9 · Nota oficial']));
+  });
+
   it('derives the secret kind from the market, so nobody has to know it is called AUTHORISED_FOLIOS', () => {
     create([], { secretKind: 'AUTHORISED_FOLIOS' });
 

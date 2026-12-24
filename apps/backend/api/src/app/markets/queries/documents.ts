@@ -2,6 +2,7 @@ import type {
   AdjustmentReason,
   CancellationRoute,
   CounterpartyVerdictValue,
+  DrawnSequence,
   FiscalDocumentTypeSpec,
   TillReceiptPolicy,
   MarketGratuitousTransfer,
@@ -26,6 +27,44 @@ export const FISCAL_DOCUMENT_TYPES: readonly FiscalDocumentTypeSpec[] = Object.f
 export function fiscalDocumentTypesFor(countryCode: string): FiscalDocumentTypeSpec[] {
   const country = normalizeMarketCode(countryCode);
   return FISCAL_DOCUMENT_TYPES.filter((spec) => spec.countryCode === country).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/**
+ * A number drawn from a range, written as its market writes it (`E31` + ten digits, `F001-00000123`)
+ * — or bare, where the market gives it no form of its own.
+ */
+export function fiscalNumberText(countryCode: string | null | undefined, drawn: DrawnSequence): string {
+  const format = knownMarket(countryCode)?.documents.numbering.format;
+  return format ? format(drawn, { establishment: null, emissionPoint: null }) : String(drawn.sequence);
+}
+
+/**
+ * The type a number belongs to, by the mask it is written in (`E310000000101` → `E31`). For a number
+ * someone else gave, whose document names its type as the authority's file does (`31`). Null where no
+ * type of the market is written that way.
+ */
+export function typeOfFiscalNumber(countryCode: string | null | undefined, fiscalNumber: string | null | undefined): string | null {
+  return fiscalDocumentTypesFor(countryCode ?? '').find(({ code }) => sequenceOfFiscalNumber(countryCode, code, fiscalNumber) !== null)?.code ?? null;
+}
+
+/**
+ * The consecutive of a number written by its type's mask (`E410000000012` → `12`): the inverse of
+ * {@link fiscalNumberText}, for a number held only as it was printed. Null where the market gives the
+ * type no mask, or the number is not written by it.
+ */
+export function sequenceOfFiscalNumber(
+  countryCode: string | null | undefined,
+  documentType: string | null | undefined,
+  fiscalNumber: string | null | undefined,
+): number | null {
+  const mask = fiscalDocumentTypesFor(countryCode ?? '').find((spec) => spec.code === (documentType ?? '').toUpperCase())?.sequenceFormat;
+  if (!mask || !fiscalNumber) return null;
+  const prefix = mask.replace(/#+$/, '');
+  const digits = fiscalNumber.trim().toUpperCase().slice(prefix.length);
+  if (!fiscalNumber.trim().toUpperCase().startsWith(prefix) || digits.length !== mask.length - prefix.length || !/^\d+$/.test(digits)) {
+    return null;
+  }
+  return Number(digits);
 }
 
 /** A document whose cancellation is asked about: whether it carries the authority's number, and its type. */
@@ -75,16 +114,23 @@ export function cancellationRouteFor(countryCode: string | null | undefined, doc
     : policy.traditional;
 }
 
+/** The electronic type that takes the place of a paper one where both exist (`B11` → `E41`); null where none does. */
+export function electronicEquivalentOf(countryCode: string | null | undefined, documentType: string | null | undefined): string | null {
+  return knownMarket(countryCode)?.documents.contingency?.electronicEquivalent[(documentType ?? '').trim().toUpperCase()] ?? null;
+}
+
 /**
  * Whether cancelling the market's fiscal documents is something the product can do there, for
- * coverage. The most demanding of the market's routes counts.
+ * coverage. The most demanding of the market's routes counts. `detail` is read by a person choosing
+ * the product: how it is done, in the market's own words, or nothing — never the name of a route.
  */
-export function cancellationCoverageFor(countryCode: string | null | undefined): { implemented: boolean; detail: string } {
+export function cancellationCoverageFor(countryCode: string | null | undefined): { implemented: boolean; detail?: string } {
   const policy = marketFor(countryCode).documents.cancellation;
-  if (!policy) return { implemented: true, detail: 'VOID' };
-  const routes = [policy.traditional, policy.electronic];
-  if (routes.some((route) => route.kind === 'AUTHORITY_EVENT')) return { implemented: false, detail: fiscalAuthorityOf(countryCode) };
-  return { implemented: true, detail: routes.map((route) => route.kind).join(' / ') };
+  if (!policy) return { implemented: true };
+  if ([policy.traditional, policy.electronic].some((route) => route.kind === 'AUTHORITY_EVENT')) {
+    return { implemented: false, detail: fiscalAuthorityOf(countryCode) };
+  }
+  return { implemented: true, detail: policy.howItIsDone };
 }
 
 /**

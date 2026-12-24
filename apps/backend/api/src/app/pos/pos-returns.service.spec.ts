@@ -178,7 +178,7 @@ describe('PosReturnsService.returnSale', () => {
   const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
   const actor = { id: 'sup-1', organizationId: 'org-1' } as never;
 
-  const make = (options: { sale?: Partial<PosSale>; shift?: object | null; previous?: PosSaleReturn[]; electronic?: boolean; declarationRequired?: boolean } = {}) => {
+  const make = (options: { sale?: Partial<PosSale>; shift?: object | null; previous?: PosSaleReturn[]; electronic?: boolean; declarationRequired?: boolean; covered?: boolean } = {}) => {
     const sale = {
       id: 'sale-1',
       organizationId: 'org-1',
@@ -226,7 +226,7 @@ describe('PosReturnsService.returnSale', () => {
       createEntityManager: jest.fn(() => manager),
       getRepository: jest.fn(() => ({ findOne: jest.fn(async () => sale), find: jest.fn(async () => []) })),
     };
-    const inventory = { increaseStock: jest.fn(async () => ({ unitCost: 120, lots: [] })) };
+    const inventory = { hold: jest.fn(async () => undefined), increaseStock: jest.fn(async () => ({ unitCost: 120, lots: [] })) };
     const posting = { postReturn: jest.fn(async (...args: unknown[]) => Object.assign(args[1] as PosSaleReturn, { journalEntryId: 'je-1' })) };
     const assignCreditNoteNumber = jest.fn(async () => ({ fiscalNumber: 'E340000000003', documentType: 'E34', expiresAt: null, sequence: 3, series: '' }));
     const numbering = { forCountry: jest.fn(() => ({ assignCreditNoteNumber })) };
@@ -235,6 +235,7 @@ describe('PosReturnsService.returnSale', () => {
       sealsAhead: jest.fn(() => true),
       canTransmit: jest.fn(async () => true),
       registerPendingPosReturn: jest.fn(async () => undefined),
+      assertPosReturnIssuable: jest.fn(async () => undefined),
       processPosReturn: jest.fn(async (_id: string, _org: string, onSealed?: () => void) => {
         onSealed?.();
         return null;
@@ -244,7 +245,7 @@ describe('PosReturnsService.returnSale', () => {
     };
     const signing = { assertReadyToSign: jest.fn(async () => undefined) };
     const contingencies = {
-      paperIssuing: jest.fn(async () => ({ declarationRequired: options.declarationRequired !== false, covered: false })),
+      paperIssuing: jest.fn(async () => ({ declarationRequired: options.declarationRequired !== false, covered: options.covered === true })),
       assertPaperAllowed: jest.fn(async () => undefined),
     };
     const service = new PosReturnsService(
@@ -280,6 +281,9 @@ describe('PosReturnsService.returnSale', () => {
       fiscalStamp: { securityCode: 'Ab3dE9' },
     });
     expect(inventory.increaseStock).toHaveBeenCalledWith('p1', 1, expect.anything(), 'org-1', expect.objectContaining({ sourceType: 'pos_sale_return' }));
+    // Its goods before its number: the order every document takes them in (R-15).
+    expect(inventory.hold).toHaveBeenCalledWith(expect.anything(), 'org-1', ['p1']);
+    expect(inventory.hold.mock.invocationCallOrder[0]).toBeLessThan(assignCreditNoteNumber.mock.invocationCallOrder[0]);
     expect(posting.postReturn).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
@@ -289,6 +293,7 @@ describe('PosReturnsService.returnSale', () => {
       'sup-1',
     );
     expect(submissions.registerPendingPosReturn).toHaveBeenCalledWith(expect.objectContaining({ fiscalNumber: 'E340000000003' }), 'DO', expect.anything());
+    expect(submissions.assertPosReturnIssuable).toHaveBeenCalledWith(expect.objectContaining({ fiscalNumber: 'E340000000003' }), expect.anything());
     expect(submissions.processPosReturn).toHaveBeenCalledWith(expect.any(String), 'org-1', expect.any(Function), { sealOnly: true });
     expect(shift).toMatchObject({ refundsTotal: 295, refundsCount: 1, cashRefundsTotal: 295 });
   });
@@ -327,6 +332,18 @@ describe('PosReturnsService.returnSale', () => {
     const result = await service.returnSale('org-1', 'sale-1', dto(), actor);
     expect(assignCreditNoteNumber).toHaveBeenCalledWith(expect.objectContaining({ emissionKind: null }));
     expect(result).toMatchObject({ fiscalNumber: 'B0400000007', fiscalStamp: null });
+    expect(submissions.registerPendingPosReturn).not.toHaveBeenCalled();
+  });
+
+  it('under a contingency it declared, credits even an e-CF with a pre-printed note (R-03)', async () => {
+    const { service, assignCreditNoteNumber, submissions } = make({ covered: true, electronic: false });
+    assignCreditNoteNumber.mockResolvedValueOnce({ fiscalNumber: 'B0400000008', documentType: 'B04', expiresAt: null, sequence: 8, series: '' });
+    const result = await service.returnSale('org-1', 'sale-1', dto(), actor);
+    expect(assignCreditNoteNumber).toHaveBeenCalledWith(
+      expect.objectContaining({ preferTraditional: true, originalInvoice: expect.objectContaining({ fiscalNumber: 'E320000000015' }) }),
+    );
+    expect(assignCreditNoteNumber).not.toHaveBeenCalledWith(expect.objectContaining({ emissionKind: 'ELECTRONIC' }));
+    expect(result).toMatchObject({ fiscalNumber: 'B0400000008' });
     expect(submissions.registerPendingPosReturn).not.toHaveBeenCalled();
   });
 

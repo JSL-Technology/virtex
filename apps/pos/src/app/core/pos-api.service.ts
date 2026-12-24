@@ -1,3 +1,4 @@
+import type { OfflineSigningKit } from '@virtex/shared/offline-signing';
 import type { OfflineHolding } from '../domain/offline-sale';
 import { Injectable, inject } from '@angular/core';
 import { CashCountLine, Consent, ScaleLabelLayout } from '@virtex/shared/types';
@@ -134,6 +135,23 @@ export interface PosSaleItemPayload {
   discountAmount?: number;
   /** For a serial product, the serial of each unit (V4); the server refuses one without them. */
   lots?: Array<{ code: string; quantity: number }>;
+  /** The rate it was taxed at and whether it is a service: stated only of a sale rung offline. */
+  taxRate?: number;
+  isService?: boolean;
+}
+
+/** What the till did by itself for a sale it rang without the server. */
+export interface OfflineRinging {
+  /** The reserved comprobante it printed. */
+  fiscalNumber: string;
+  /** ISO 8601. */
+  issuedAt: string;
+  /** The sale's id, which the ticket is numbered from (absent from a sale an older till queued). */
+  saleId?: string;
+  /** The electronic document it signed, and the authorisation it did so under (R-05). */
+  document?: { leaseId: string; payload: string };
+  /** The key of the online request it gave up for lost, if it had made one. */
+  attemptKey?: string;
 }
 
 export interface ProcessSalePayload {
@@ -146,8 +164,34 @@ export interface ProcessSalePayload {
   /** The buyer's tax ID, for the document that credits them the tax. Requires `customerName`. */
   customerTaxId?: string;
   payments: PosPayment[];
-  /** A sale rung offline: the reserved comprobante it printed and when (ISO 8601) it was rung. */
-  offline?: { fiscalNumber: string; issuedAt: string };
+  /** Present only on a sale rung offline. */
+  offline?: OfflineRinging;
+}
+
+/** Where this terminal stands as a till that signs without the server (R-05). */
+export interface TerminalSigningState {
+  /** The company lets its authorised tills do it, in a market that allows it. */
+  available: boolean;
+  leaseHours: number;
+  /** The device whose key the till named; null when the server knows none by it. */
+  device: {
+    id: string;
+    status: 'PENDING' | 'AUTHORIZED' | 'REVOKED';
+    /** To compare with the one the administrator sees before authorising. */
+    verificationCode: string;
+    requestedAt: string;
+    authorizedAt: string | null;
+    revokedAt: string | null;
+    revokeReason: string | null;
+  } | null;
+}
+
+/** A purchase recorded twice: rung offline after its online request had been carried out. */
+export interface DuplicatedSale {
+  /** The sale the customer has the comprobante of. */
+  offline: { id: string; fiscalNumber: string | null };
+  /** The one nobody received, to be returned. */
+  online: { id: string; fiscalNumber: string | null; total: number; createdAt: string };
 }
 
 /** A line as the server priced and stored it. */
@@ -195,6 +239,12 @@ export interface PosSale {
   fiscalStamp?: FiscalStamp | null;
   /** Where its electronic document stands with the authority, in the journal; null without one. */
   fiscalStatus?: string | null;
+  /**
+   * Why its electronic document never reached the authority's books, when it did not (QA-05):
+   * `REJECTED` (the authority answered no) or `NEVER_DELIVERED` (the regime's rules refused it
+   * before it was sent). Either way the ticket can be reissued corrected or voided; null otherwise.
+   */
+  fiscalCause?: 'REJECTED' | 'NEVER_DELIVERED' | null;
   /** Rung while the till could not reach the server, and not yet received by it (the till's own mark). */
   offline?: boolean;
   createdAt: string;
@@ -260,6 +310,17 @@ export interface ReturnSalePayload {
   reason: string;
 }
 
+/** A contingency declared to the tax authority, as the company registers it. */
+export interface ContingencyDeclaration {
+  /** The whole company, or only the branches named. */
+  scope: 'TOTAL' | 'PARTIAL';
+  branchIds?: string[];
+  reason: string;
+  authorityReference?: string;
+  /** ISO 8601: when it was declared. */
+  startedAt: string;
+}
+
 /** The X report of an open shift, the Z report of a closed one. */
 export interface ShiftReport {
   shift: PosShift;
@@ -294,7 +355,8 @@ export interface ShiftReport {
 
 /**
  * Everything the terminal needs from the API. Only `pos:*` routes (plus the caller's own branches),
- * so a cashier's role needs nothing from the back office to sell.
+ * so a cashier's role needs nothing from the back office to sell. Registering a contingency is the
+ * one exception, offered only to whoever already may do it there.
  */
 @Injectable({ providedIn: 'root' })
 export class PosApiService {
@@ -372,20 +434,52 @@ export class PosApiService {
     });
   }
 
-  /** The comprobantes the server holds for this terminal's offline sales. */
-  offlineNumbers(terminalId: string): Observable<OfflineHolding> {
-    return this.http.get<OfflineHolding>(`${this.api}/offline-numbers`, {
-      params: new HttpParams().set('terminalId', terminalId),
+  /** The comprobantes the server holds for this terminal's offline sales; its device's too, named. */
+  offlineNumbers(terminalId: string, deviceId: string | null): Observable<OfflineHolding> {
+    let params = new HttpParams().set('terminalId', terminalId);
+    if (deviceId) params = params.set('deviceId', deviceId);
+    return this.http.get<OfflineHolding>(`${this.api}/offline-numbers`, { params });
+  }
+
+  /** Register a contingency already declared to the authority (`settings:edit_company`). */
+  declareContingency(declaration: ContingencyDeclaration): Observable<unknown> {
+    return this.http.post(`${environment.apiUrl}/einvoicing/contingencies`, declaration);
+  }
+
+  /** Top them up to what the company's policy says, drawn now from its ranges. */
+  reserveOfflineNumbers(terminalId: string, deviceId: string | null, idempotencyKey: string): Observable<OfflineHolding> {
+    return this.http.post<OfflineHolding>(
+      `${this.api}/offline-numbers`,
+      { terminalId, ...(deviceId ? { deviceId } : {}) },
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+  }
+
+  /** Give back numbers this till has erased without printing any of them. */
+  releaseOfflineNumbers(terminalId: string, fiscalNumbers: string[]): Observable<{ released: number }> {
+    return this.http.post<{ released: number }>(`${this.api}/offline-numbers/release`, { terminalId, fiscalNumbers });
+  }
+
+  /** The terminal's purchases recorded twice whose online sale still stands. */
+  offlineDuplicates(terminalId: string): Observable<DuplicatedSale[]> {
+    return this.http.get<DuplicatedSale[]>(`${this.api}/offline-duplicates`, { params: { terminalId } });
+  }
+
+  /** Whether this terminal may sign without the server, and where its device's request stands. */
+  signingState(terminalId: string, fingerprint: string | null): Observable<TerminalSigningState> {
+    return this.http.get<TerminalSigningState>(`${this.api}/offline-signing/terminal`, {
+      params: { terminalId, ...(fingerprint ? { fingerprint } : {}) },
     });
   }
 
-  /** Top them up to `count`, drawn now from the company's pre-printed till range. */
-  reserveOfflineNumbers(terminalId: string, count: number, idempotencyKey: string): Observable<OfflineHolding> {
-    return this.http.post<OfflineHolding>(
-      `${this.api}/offline-numbers`,
-      { terminalId, count },
-      { headers: { 'Idempotency-Key': idempotencyKey } },
-    );
+  /** Supervisor only (`pos:manage_shifts`): ask the company to authorise this device. */
+  requestSigningDevice(terminalId: string, publicKey: string): Observable<TerminalSigningState> {
+    return this.http.post<TerminalSigningState>(`${this.api}/offline-signing/devices`, { terminalId, publicKey });
+  }
+
+  /** The company's signing key, sealed for this device, and what it needs to issue by itself. */
+  signingKit(terminalId: string, deviceId: string): Observable<OfflineSigningKit> {
+    return this.http.post<OfflineSigningKit>(`${this.api}/offline-signing/kit`, { terminalId, deviceId });
   }
 
   /** One sale as its ticket prints it, with its electronic document's verification as it stands now. */

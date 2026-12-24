@@ -1,7 +1,7 @@
 name: Governance
 
 # Whether the rules of main are APPLIED on GitHub, not only written (audit 2026-12-13, H-01).
-# .github/rulesets/main.json is the rule; tools/ci/apply-branch-ruleset.sh applies it and needs an
+# .github/rulesets/main.json is the rule; tools/ci/apply-rulesets.sh applies it and needs an
 # administrator. This workflow only reads: every day, and on every push to main, it checks the
 # applied ruleset against the file and opens an issue while they differ. It never changes a rule.
 
@@ -39,7 +39,7 @@ jobs:
           title="Gobernanza: las reglas de main no están aplicadas"
           if ! gh api "repos/$REPO/issues?state=open&labels=governance&per_page=100" --jq '.[].title' | grep -qxF "$title"; then
             gh api -X POST "repos/$REPO/issues" -f title="$title" \
-              -f body="$(printf 'El verificador de gobernanza encontró diferencias:\n\n```\n%s\n```\n\nAcción (administrador): `tools/ci/apply-branch-ruleset.sh` y luego `tools/ci/apply-branch-ruleset.sh --check`. Procedimiento: docs/operacion/gobierno-de-main.md' "$(cat report.txt)")" \
+              -f body="$(printf 'El verificador de gobernanza encontró diferencias:\n\n```\n%s\n```\n\nAcción (administrador): `tools/ci/apply-rulesets.sh` y luego `tools/ci/apply-rulesets.sh --check`. Procedimiento: docs/operacion/gobierno-de-main.md' "$(cat report.txt)")" \
               -f "labels[]=governance" >/dev/null || echo "::warning::Could not open the issue."
           fi
           exit 1

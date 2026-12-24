@@ -46,17 +46,11 @@ export class PacProvider {
   async stamp(sealedXml: string, organizationId: string): Promise<FiscalTransmissionResult> {
     const target = await this.targets.resolve(organizationId, 'MX');
     if (!target) {
-      return {
-        status: 'NOT_CONFIGURED',
-        messages: ['El PAC de la empresa no está configurado (Ajustes › Facturación electrónica); el CFDI queda sellado, sin timbrar.'],
-      };
+      return { status: 'NOT_CONFIGURED', messages: [], notice: { messageKey: 'einvoicing.mx.pac_not_configured' } };
     }
     if (!externalEffectAllowed(ExternalEffect.FiscalAuthority)) {
       // Not transmitted, and said so: never an invented verdict (config/external-effects.ts).
-      return {
-        status: 'NOT_CONFIGURED',
-        messages: ['La comunicación con el PAC está desactivada en este entorno (EXTERNAL_EFFECTS); el documento queda construido y firmado, sin transmitir.'],
-      };
+      return { status: 'NOT_CONFIGURED', messages: [], notice: { messageKey: 'einvoicing.transport.authority_not_contacted' } };
     }
     const url = target.endpoint;
     const credential = target.authorization;
@@ -100,7 +94,8 @@ export class PacProvider {
       if (axiosError.response && axiosError.response.status < 500) {
         return {
           status: 'REJECTED',
-          messages: body ? this.messagesOf(body) : [axiosError.message],
+          messages: body ? this.messagesOf(body) : [],
+          notice: body ? null : { messageKey: 'einvoicing.transport.refused_without_reasons', params: { detail: axiosError.message } },
           raw: body ?? axiosError.message,
         };
       }
@@ -108,7 +103,8 @@ export class PacProvider {
       this.logger.warn(`El PAC no respondió al timbrar: ${axiosError.message}`);
       return {
         status: 'PENDING',
-        messages: [axiosError.message],
+        messages: [],
+        notice: { messageKey: 'einvoicing.transport.no_answer', params: { detail: axiosError.message } },
         raw: body ?? axiosError.message,
       };
     }

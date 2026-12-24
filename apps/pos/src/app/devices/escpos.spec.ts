@@ -1,4 +1,5 @@
-import { ESC_POS, decodeEscPos, encodeCp858, escPosDocument, escPosDrawerPulse, qrCommands, rowLines, wrap } from './escpos';
+import * as QRCode from 'qrcode';
+import { ESC_POS, decodeEscPos, encodeCp858, escPosDocument, escPosDrawerPulse, qrCommands, qrModuleSize, rowLines, wrap } from './escpos';
 import type { PrintDocument } from './print-document';
 
 // Accented samples are written as escapes: they are data for the code page, not interface text.
@@ -28,10 +29,20 @@ describe('ESC/POS', () => {
 
   it('asks the printer to draw the QR itself, with the data stored whole', () => {
     const url = 'https://ecf.dgii.gov.do/consulta?e=E310000000001';
-    const commands = qrCommands(url, 5);
+    const commands = qrCommands(url);
     expect(commands.slice(0, 9)).toEqual([0x1d, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0x00]);
-    expect(commands[16]).toBe(5);
+    expect(commands[16]).toBe(qrModuleSize(url));
     expect(decodeEscPos(Uint8Array.from(commands)).qr).toEqual([url]);
+  });
+
+  // Informe Técnico e-CF §18.2.3. At a fixed four dots, the E32's address came out at 20.5 mm.
+  it('draws at least 22 mm of code whatever its length, and never wider than 58 mm paper', () => {
+    for (let length = 10; length <= 400; length += 10) {
+      const data = 'x'.repeat(length);
+      const size = qrModuleSize(data);
+      const modules = QRCode.create(data, { errorCorrectionLevel: 'M' }).modules.size;
+      expect([length, (modules * size) / 8 >= 22, (modules * size) / 8 <= 48]).toEqual([length, true, true]);
+    }
   });
 
   const receipt: PrintDocument = {

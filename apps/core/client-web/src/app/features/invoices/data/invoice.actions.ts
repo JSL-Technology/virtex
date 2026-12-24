@@ -26,9 +26,13 @@ const ISSUED: readonly InvoiceStatus[] = ['Pending', 'Partially Paid', 'Paid'];
  *
  * An issued fiscal document is neither edited nor deleted: it is corrected with a note, or voided the
  * way its market allows (QA R3-M04).
+ *
+ * One its authority rejected or never received has no fiscal validity (QA-03, QA-05, QA-20): it takes
+ * no note, and «Anular» annuls or withdraws it. Collecting it is still possible, but it is not what
+ * the document asks for first: correcting it is.
  */
 export function invoiceActions(
-  invoice: Pick<Invoice, 'type' | 'status' | 'balance' | 'total' | 'creditedTotal' | 'consideration'>,
+  invoice: Pick<Invoice, 'type' | 'status' | 'balance' | 'total' | 'creditedTotal' | 'consideration' | 'fiscalCause'>,
   options: { debitNotes: boolean },
   run: (action: InvoiceAction) => void,
 ): MenuItem[] {
@@ -38,10 +42,13 @@ export function invoiceActions(
   const isInvoice = invoice.type === 'INVOICE';
   /** Before it is issued there is nothing to send, print or correct. */
   const issued = (): MenuBlock | null => (draft ? { key: 'invoices.detail.issue_first' } : null);
-  const correctable = (): MenuBlock | null =>
+  /** Still something left to reverse. */
+  const reversible = (): MenuBlock | null =>
     issued() ??
     only(...ISSUED) ??
     (Number(invoice.creditedTotal ?? 0) < Number(invoice.total ?? 0) ? null : { key: 'invoices.detail.fully_credited' });
+  /** A note cites a document its authority holds. */
+  const citable = (): MenuBlock | null => (invoice.fiscalCause ? { key: 'invoices.detail.correct_it_first' } : null);
   const owes = (): MenuBlock | null =>
     issued() ??
     only('Pending', 'Partially Paid') ??
@@ -49,13 +56,13 @@ export function invoiceActions(
   return [
     { id: 'issue', label: 'invoices.detail.issue_document', icon: Send, permission: 'invoices:create', primary: true, visible: () => draft, run: () => run('issue') },
     { id: 'edit-draft', label: 'invoices.detail.edit_draft', icon: FilePen, permission: 'invoices:edit', visible: () => draft, run: () => run('edit-draft') },
-    { id: 'collect', label: 'invoices.invoice_toolbar.collect', icon: HandCoins, permission: 'accounts_receivable:collect', primary: true, visible: () => isInvoice, blocked: owes, run: () => run('collect') },
+    { id: 'collect', label: 'invoices.invoice_toolbar.collect', icon: HandCoins, permission: 'accounts_receivable:collect', primary: !invoice.fiscalCause, visible: () => isInvoice, blocked: owes, run: () => run('collect') },
     { id: 'print', label: 'invoices.invoice_toolbar.print', icon: Printer, permission: 'invoices:view', blocked: issued, run: () => run('print') },
     { id: 'email', label: 'invoices.invoice_toolbar.send', icon: Mail, permission: 'invoices:view', blocked: () => issued() ?? only(...ISSUED, 'Credit Note'), run: () => run('email') },
     { id: 'pdf', label: 'invoices.invoice_toolbar.pdf', icon: FileDown, permission: 'invoices:view', blocked: issued, run: () => run('pdf') },
     { id: 'copy-from', label: 'invoices.invoice_toolbar.copy_from', icon: FileUp, occasional: true, permission: 'invoices:edit', visible: () => draft, run: () => run('copy-from') },
     { id: 'duplicate', label: 'actions.duplicate', icon: Copy, occasional: true, permission: 'invoices:create', visible: () => isInvoice, run: () => run('duplicate') },
-    { id: 'credit-note', label: 'invoices.detail.credit_note', icon: FileMinus, occasional: true, permission: 'invoices:void', visible: () => isInvoice, blocked: correctable, run: () => run('credit-note') },
+    { id: 'credit-note', label: 'invoices.detail.credit_note', icon: FileMinus, occasional: true, permission: 'invoices:void', visible: () => isInvoice, blocked: () => reversible() ?? citable(), run: () => run('credit-note') },
     {
       id: 'debit-note',
       label: 'invoices.detail.debit_note',
@@ -64,10 +71,10 @@ export function invoiceActions(
       permission: 'invoices:create',
       // Nobody owes a delivery free of charge, so nothing can be added to what they owe (F-07).
       visible: () => options.debitNotes && isInvoice && invoice.consideration !== 'GRATUITOUS',
-      blocked: () => issued() ?? only(...ISSUED),
+      blocked: () => issued() ?? only(...ISSUED) ?? citable(),
       run: () => run('debit-note'),
     },
-    { id: 'void', label: 'invoices.detail.void_invoice', icon: Ban, danger: true, occasional: true, permission: 'invoices:void', visible: () => isInvoice && !draft, blocked: correctable, run: () => run('void') },
+    { id: 'void', label: 'invoices.detail.void_invoice', icon: Ban, danger: true, occasional: true, permission: 'invoices:void', visible: () => isInvoice && !draft, blocked: reversible, run: () => run('void') },
     { id: 'delete-draft', label: 'invoices.detail.delete_draft', icon: Trash2, danger: true, occasional: true, permission: 'invoices:edit', visible: () => draft, run: () => run('delete-draft') },
   ];
 }

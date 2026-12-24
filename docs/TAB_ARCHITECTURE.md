@@ -117,7 +117,7 @@ interface TabModel {
 }
 ```
 
-**Convención de iconos:** strings de `lucide-angular` (`Receipt`, `FileText`, `Users`…), coherente con `sidebar-menu.ts` y `tab-registry.service.ts`. No usar Material Icons.
+**Convención de iconos:** strings de `lucide-angular` (`Receipt`, `FileText`, `Users`…), coherente con `core/modules/module-icons.ts` y `tab-registry.service.ts`. No usar Material Icons.
 
 **Convención de `entityKey`** (clave de deduplicación):
 
@@ -162,7 +162,7 @@ interface TabDefinition {
 }
 ```
 
-Ejemplo (declarado en `features/invoices/invoices.tabs.ts`):
+Ejemplo del diseño original. Hoy estas definiciones salen de los manifiestos de módulo (`core/modules/manifests/ventas.manifest.ts`):
 
 ```typescript
 export const INVOICE_TABS: TabDefinition[] = [
@@ -372,7 +372,8 @@ Layout objetivo (ya reflejado en `main.layout` + `sidebar`):
 
 ## 12. Brechas actuales y plan de migración
 
-Diferencias entre el código actual y este diseño, priorizadas:
+Diferencias entre el código y este diseño **cuando se escribió, el 14-06-2026**. Es el plan de
+migración de entonces, no el estado de hoy:
 
 ### P0 — Correctitud (rompen funcionalidad hoy)
 1. **Rutas del sidebar sin definición de pestaña.** El registro solo cubre ~10 rutas; el sidebar enlaza decenas (`/masters/*`, `/etl/*`, `/accounting/*`, `/documents`, `/reports`, etc.). Resultado: clics que no abren nada. → Cobertura total de definiciones (§5).

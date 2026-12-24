@@ -29,7 +29,7 @@ ella. Todo lo regulatorio queda **a verificar con contador o abogado local**.
 
 El padrón de contribuyentes de la DGII, que la red usa como fuente oficial y nunca como directorio, es una
 capacidad general del mercado RD. Está documentado aparte, en [el padrón RNC de la DGII](../padron-rnc/README.md),
-con su decisión en [ADR-0031](../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md).
+con su decisión en [ADR-0047](../../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md).
 
 ## Cómo se garantiza que la versión corregida no omite nada
 
@@ -69,7 +69,7 @@ Según [ADR-0026](../../arquitectura/adr/0026-delegacion-de-decisiones-tecnicas.
 
 ## Lo que falta antes de construir
 
-- Aceptar ADR-0031, ADR-0032 y ADR-0033.
+- Aceptar ADR-0047, ADR-0032 y ADR-0033.
 - La fase 0 de la propuesta corregida: el análisis de amenazas, la evaluación de privacidad y la solicitud
   de opinión legal.
 - El registro oficial de contribuyentes (fase 1 nueva), y en paralelo la bandeja común de eventos, el

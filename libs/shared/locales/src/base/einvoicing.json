@@ -11,13 +11,18 @@
   },
   "einvoicing.ar.organization_has_no_valid_cuit_afip": {
     "es": "La organización no tiene CUIT válido; AFIP no autoriza un comprobante sin él.",
-    "en": "The organization has no valid CUIT; AFIP will not authorise a document without one.",
+    "en": "The organization has no valid CUIT; AFIP will not authorize a document without one.",
     "pt": "A organização não tem CUIT válido; a AFIP não autoriza um comprovante sem ele."
   },
   "einvoicing.ar.point_sale_afip_assigned_establishment_missing": {
     "es": "Falta el punto de venta que AFIP asignó al establecimiento.",
     "en": "The point of sale AFIP assigned to this establishment is missing.",
     "pt": "Falta o ponto de venda que a AFIP atribuiu ao estabelecimento."
+  },
+  "einvoicing.archive_empty_period": {
+    "es": "No hay comprobantes electrónicos de {{period}} que descargar.",
+    "en": "There are no electronic documents for {{period}} to download.",
+    "pt": "Não há documentos eletrônicos de {{period}} para baixar."
   },
   "einvoicing.authorization_type_type_range_expired_date": {
     "es": "La autorización del rango para el tipo {{type}} venció el {{date}}. Registra el nuevo rango autorizado antes de emitir.",
@@ -85,9 +90,9 @@
     "pt": "A Virtex ainda não assina documentos eletrônicos no país da sua empresa ({{country}}), portanto não há certificado a carregar. Você pode emitir seus documentos sem assinatura."
   },
   "einvoicing.certificate.none_active": {
-    "es": "No hay un certificado digital activo para firmar los comprobantes electrónicos que exige la autoridad fiscal ({{authority}}). Cárgalo en Ajustes › Comprobantes fiscales.",
+    "es": "No hay un certificado digital activo para firmar los comprobantes electrónicos que exige la autoridad fiscal ({{authority}}). Cárgalo en Configuración › Comprobantes fiscales.",
     "en": "There is no active digital certificate to sign the electronic documents the tax authority ({{authority}}) requires. Upload one under Settings › Fiscal documents.",
-    "pt": "Não há certificado digital ativo para assinar os documentos eletrônicos que a autoridade fiscal ({{authority}}) exige. Carregue-o em Configurações › Documentos fiscais."
+    "pt": "Não há certificado digital ativo para assinar os documentos eletrônicos que a autoridade fiscal ({{authority}}) exige. Carregue-o em Configurações › Comprovantes fiscais."
   },
   "einvoicing.certificate.not_yet_valid": {
     "es": "El certificado digital todavía no está vigente: empieza a valer el {{date}}.",
@@ -95,9 +100,9 @@
     "pt": "O certificado digital ainda não é válido: começa a valer em {{date}}."
   },
   "einvoicing.certificate.organization_has_no_tax_id": {
-    "es": "Tu empresa no tiene {{label}} registrado. Complétalo en Ajustes › Empresa antes de cargar el certificado o emitir comprobantes electrónicos.",
-    "en": "Your company has no {{label}} on record. Fill it in under Settings › Company before uploading the certificate or issuing electronic documents.",
-    "pt": "Sua empresa não tem {{label}} registrado. Preencha-o em Configurações › Empresa antes de carregar o certificado ou emitir documentos eletrônicos."
+    "es": "Tu empresa no tiene {{label}} registrado. Complétalo en Configuración › Perfil de la empresa antes de cargar el certificado o emitir comprobantes electrónicos.",
+    "en": "Your company has no {{label}} on record. Fill it in under Settings › Company profile before uploading the certificate or issuing electronic documents.",
+    "pt": "Sua empresa não tem {{label}} registrado. Preencha-o em Configurações › Perfil da empresa antes de carregar o certificado ou emitir documentos eletrônicos."
   },
   "einvoicing.certificate.password_required": {
     "es": "La contraseña del certificado es obligatoria.",
@@ -116,7 +121,7 @@
   },
   "einvoicing.certificate.self_signed": {
     "es": "El certificado es autofirmado: no lo emitió una entidad certificadora reconocida por la autoridad fiscal ({{authority}}), así que los comprobantes firmados con él serían rechazados.",
-    "en": "The certificate is self-signed: it was not issued by a certification authority the tax authority ({{authority}}) recognises, so documents signed with it would be rejected.",
+    "en": "The certificate is self-signed: it was not issued by a certification authority the tax authority ({{authority}}) recognizes, so documents signed with it would be rejected.",
     "pt": "O certificado é autoassinado: não foi emitido por uma autoridade certificadora reconhecida pela autoridade fiscal ({{authority}}), portanto os documentos assinados com ele seriam rejeitados."
   },
   "einvoicing.certificate.stored_in_a_retired_format": {
@@ -131,7 +136,7 @@
   },
   "einvoicing.certificate.untrusted_issuer": {
     "es": "El certificado lo emitió «{{issuer}}», que no es una entidad de certificación aceptada por {{authority}}. Usa el certificado que te entregó un proveedor autorizado.",
-    "en": "The certificate was issued by “{{issuer}}”, which is not a certification authority {{authority}} accepts. Use the certificate an authorised provider gave you.",
+    "en": "The certificate was issued by “{{issuer}}”, which is not a certification authority {{authority}} accepts. Use the certificate an authorized provider gave you.",
     "pt": "O certificado foi emitido por «{{issuer}}», que não é uma autoridade certificadora aceita por {{authority}}. Use o certificado entregue por um provedor autorizado."
   },
   "einvoicing.certificate_could_not_opened_invalid_file": {
@@ -161,7 +166,7 @@
   },
   "einvoicing.cl.folio_folio_outside_authorised_range_from": {
     "es": "El folio {{folio}} está fuera del rango autorizado ({{from}}–{{to}}). El SII verifica el timbre contra la clave emitida con ese rango.",
-    "en": "Folio {{folio}} is outside the authorised range ({{from}}–{{to}}). The SII verifies the stamp against the key issued with that range.",
+    "en": "Folio {{folio}} is outside the authorized range ({{from}}–{{to}}). The SII verifies the stamp against the key issued with that range.",
     "pt": "O folio {{folio}} está fora da faixa autorizada ({{from}}–{{to}}). O SII verifica o carimbo contra a chave emitida com essa faixa."
   },
   "einvoicing.cl.organization_has_no_rut_sii_does": {
@@ -181,7 +186,7 @@
   },
   "einvoicing.co.dian_invoicing_resolution_with_prefix_authorised": {
     "es": "Falta la resolución de facturación de la DIAN con su prefijo y rango autorizado.",
-    "en": "The DIAN invoicing resolution, with its prefix and authorised range, is missing.",
+    "en": "The DIAN invoicing resolution, with its prefix and authorized range, is missing.",
     "pt": "Falta a resolução de faturamento da DIAN com seu prefixo e faixa autorizada."
   },
   "einvoicing.co.invoicing_resolution_technical_key_missing_cufe": {
@@ -280,19 +285,19 @@
     "pt": "O aviso de recebimento não está assinado com um certificado do comprador."
   },
   "einvoicing.delivery.already_delivered": {
-    "es": "El comprador ya acusó recibo de este documento; no se vuelve a enviar.",
-    "en": "The buyer has already acknowledged this document; it is not sent again.",
-    "pt": "O comprador já acusou o recebimento deste documento; ele não é enviado novamente."
+    "es": "El destinatario ya tiene este documento; no se vuelve a enviar.",
+    "en": "The recipient already holds this document; it is not sent again.",
+    "pt": "O destinatário já tem este documento; ele não é reenviado."
   },
   "einvoicing.delivery.in_flight": {
-    "es": "Este documento se está enviando al comprador en este momento; espera el resultado antes de reintentar.",
-    "en": "This document is being sent to the buyer right now; wait for the result before retrying.",
-    "pt": "Este documento está sendo enviado ao comprador neste momento; aguarde o resultado antes de tentar novamente."
+    "es": "Este documento se está enviando en este momento; espera el resultado antes de reintentar.",
+    "en": "This document is being sent right now; wait for the result before trying again.",
+    "pt": "Este documento está sendo enviado neste momento; aguarde o resultado antes de tentar novamente."
   },
   "einvoicing.delivery.authentication_failed": {
-    "es": "No se pudo autenticar ante el servicio del comprador; se reintentará.",
-    "en": "Could not authenticate with the buyer's service; it will be retried.",
-    "pt": "Não foi possível autenticar no serviço do comprador; será tentado novamente."
+    "es": "No se pudo autenticar ante el servicio del destinatario; se reintentará.",
+    "en": "The recipient's service did not accept the authentication; it will be retried.",
+    "pt": "Não foi possível autenticar no serviço do destinatário; será tentado novamente."
   },
   "einvoicing.delivery.buyer_is_issuer": {
     "es": "El comprador es la propia empresa: no hay entrega.",
@@ -310,9 +315,9 @@
     "pt": "A autoridade não publica o diretório de receptores neste ambiente: a entrega não é feita aqui."
   },
   "einvoicing.delivery.endpoint_refused": {
-    "es": "La dirección registrada por el comprador no es un servicio HTTPS público admitido.",
-    "en": "The address the buyer registered is not an accepted public HTTPS service.",
-    "pt": "O endereço registrado pelo comprador não é um serviço HTTPS público aceito."
+    "es": "La dirección registrada por el destinatario no es un servicio HTTPS público admitido.",
+    "en": "The address registered by the recipient is not an allowed public HTTPS service.",
+    "pt": "O endereço registrado pelo destinatário não é um serviço HTTPS público permitido."
   },
   "einvoicing.delivery.no_acknowledgement": {
     "es": "El receptor aceptó el envío sin devolver un acuse de recibo firmado.",
@@ -323,6 +328,11 @@
     "es": "No se tiene un acuse de recibo del comprador para este documento.",
     "en": "No acknowledgement from the buyer is held for this document.",
     "pt": "Não há um aviso de recebimento do comprador para este documento."
+  },
+  "einvoicing.delivery.no_approval_service": {
+    "es": "El directorio de la autoridad no publica dónde recibe el proveedor las respuestas a sus documentos: comunícasela por otro medio.",
+    "en": "The authority's directory does not publish where the supplier receives answers to its documents: tell it by other means.",
+    "pt": "O diretório da autoridade não publica onde o fornecedor recebe as respostas aos seus documentos: comunique-a por outro meio."
   },
   "einvoicing.delivery.no_buyer_tax_id": {
     "es": "El documento no identifica al comprador: no hay receptor electrónico al que entregarlo.",
@@ -345,14 +355,14 @@
     "pt": "Não há um documento assinado para entregar."
   },
   "einvoicing.delivery.refused": {
-    "es": "El servicio del comprador rechazó el envío.",
-    "en": "The buyer's service refused the document.",
-    "pt": "O serviço do comprador recusou o envio."
+    "es": "El servicio del destinatario rechazó el envío.",
+    "en": "The recipient's service refused the delivery.",
+    "pt": "O serviço do destinatário recusou o envio."
   },
   "einvoicing.delivery.unreachable": {
-    "es": "El servicio de recepción del comprador no respondió; se reintentará.",
-    "en": "The buyer's reception service did not answer; it will be retried.",
-    "pt": "O serviço de recepção do comprador não respondeu; será tentado novamente."
+    "es": "El servicio de recepción del destinatario no respondió; se reintentará.",
+    "en": "The recipient's reception service did not answer; it will be retried.",
+    "pt": "O serviço de recepção do destinatário não respondeu; será tentado novamente."
   },
   "einvoicing.delivery.unreadable_answer": {
     "es": "El servicio del comprador respondió con un acuse que no corresponde a este documento.",
@@ -374,10 +384,200 @@
     "en": "Line {{line}}: rate {{rate}} of tax {{code}} is not Table I's ({{expected}}).",
     "pt": "Linha {{line}}: a taxa {{rate}} do imposto {{code}} não é a da Tabela I ({{expected}})."
   },
+  "einvoicing.do.adopted_existing_summary": {
+    "es": "La DGII ya tenía el resumen de este e-NCF ({{state}}): se adoptó su veredicto en lugar de enviarlo otra vez.",
+    "en": "The DGII already held this e-NCF's summary ({{state}}): its verdict was adopted instead of sending it again.",
+    "pt": "A DGII já tinha o resumo deste e-NCF ({{state}}): adotou-se o seu veredicto em vez de o enviar outra vez."
+  },
+  "einvoicing.do.adopted_existing_submission": {
+    "es": "La DGII ya había recibido este e-NCF (Track ID {{trackingId}}): se adoptó ese envío en lugar de enviarlo otra vez.",
+    "en": "The DGII had already received this e-NCF (Track ID {{trackingId}}): that submission was adopted instead of sending it again.",
+    "pt": "A DGII já tinha recebido este e-NCF (Track ID {{trackingId}}): adotou-se esse envio em vez de o enviar outra vez."
+  },
   "einvoicing.do.authority_refused_credentials": {
     "es": "La DGII rechazó las credenciales de firma de la empresa: {{detail}}. Revisa que el certificado esté vigente y delegado para el RNC en la Oficina Virtual; los comprobantes se enviarán cuando se corrija.",
     "en": "The DGII refused the company's signing credentials: {{detail}}. Check that the certificate is valid and delegated for the RNC in the Oficina Virtual; the documents will be sent once it is fixed.",
     "pt": "A DGII recusou as credenciais de assinatura da empresa: {{detail}}. Verifique se o certificado está válido e delegado para o RNC na Oficina Virtual; os comprovantes serão enviados quando for corrigido."
+  },
+  "einvoicing.do.authority_message.signature_invalid": {
+    "es": "Certificado y/o firma inválida.",
+    "en": "Invalid certificate and/or signature.",
+    "pt": "Certificado e/ou assinatura inválidos."
+  },
+  "einvoicing.do.authority_message.xml_structure_invalid": {
+    "es": "Estructura del comprobante (XML) no es válida.",
+    "en": "The structure of the document (XML) is not valid.",
+    "pt": "A estrutura do comprovante (XML) não é válida."
+  },
+  "einvoicing.do.authority_message.signer_not_delegate": {
+    "es": "Firmante del comprobante fiscal electrónico no corresponde a un delegado autorizado para hacer transacciones para el RNC Emisor.",
+    "en": "The signer of the electronic tax document is not a delegate authorized to carry out transactions for the issuer's RNC.",
+    "pt": "O signatário do comprovante fiscal eletrônico não é um delegado autorizado a realizar transações para o RNC do emissor."
+  },
+  "einvoicing.do.authority_message.sequence_not_authorized": {
+    "es": "El e-NCF no está autorizado para el RNC Emisor del comprobante fiscal electrónico.",
+    "en": "The e-NCF is not authorized for the issuer's RNC on the electronic tax document.",
+    "pt": "O e-NCF não está autorizado para o RNC do emissor do comprovante fiscal eletrônico."
+  },
+  "einvoicing.do.authority_message.sequence_expired": {
+    "es": "El e-NCF autorizado se encuentra vencido a la fecha de envío del comprobante fiscal electrónico.",
+    "en": "The authorized e-NCF had expired on the date the electronic tax document was sent.",
+    "pt": "O e-NCF autorizado estava vencido na data de envio do comprovante fiscal eletrônico."
+  },
+  "einvoicing.do.authority_message.issuer_not_electronic": {
+    "es": "El RNC Emisor del comprobante no corresponde a un emisor electrónico.",
+    "en": "The issuer's RNC on the document does not belong to an electronic issuer.",
+    "pt": "O RNC do emissor do comprovante não corresponde a um emissor eletrônico."
+  },
+  "einvoicing.do.authority_message.issuer_does_not_exist": {
+    "es": "El RNC Emisor no existe.",
+    "en": "The issuer's RNC does not exist.",
+    "pt": "O RNC do emissor não existe."
+  },
+  "einvoicing.do.authority_message.issuer_inactive": {
+    "es": "El RNC Emisor no se encuentra activo.",
+    "en": "The issuer's RNC is not active.",
+    "pt": "O RNC do emissor não está ativo."
+  },
+  "einvoicing.do.authority_message.field_required": {
+    "es": "El campo {{field}} es requerido.",
+    "en": "The field {{field}} is required.",
+    "pt": "O campo {{field}} é obrigatório."
+  },
+  "einvoicing.do.authority_message.field_length_invalid": {
+    "es": "La longitud del {{field}} es inválida.",
+    "en": "The length of {{field}} is invalid.",
+    "pt": "O comprimento de {{field}} é inválido."
+  },
+  "einvoicing.do.authority_message.encf_invalid": {
+    "es": "El ENCF es inválido.",
+    "en": "The e-NCF is invalid.",
+    "pt": "O e-NCF é inválido."
+  },
+  "einvoicing.do.authority_message.token_not_delegated_for_tracking": {
+    "es": "El RNC del token no está autorizado a consultar el trackid de este e-NCF, favor verificar que se encuentre delegado por el emisor y volver a intentarlo.",
+    "en": "The RNC of the session is not authorized to look up the trackId of this e-NCF: check that the issuer has delegated it, then try again.",
+    "pt": "O RNC da sessão não está autorizado a consultar o trackId deste e-NCF: verifique se o emissor o delegou e tente novamente."
+  },
+  "einvoicing.do.authority_message.tracking_not_found": {
+    "es": "TrackId no encontrado.",
+    "en": "TrackId not found.",
+    "pt": "TrackId não encontrado."
+  },
+  "einvoicing.do.authority_message.file_invalid": {
+    "es": "Archivo no válido.",
+    "en": "Invalid file.",
+    "pt": "Arquivo inválido."
+  },
+  "einvoicing.do.authority_message.file_type_invalid": {
+    "es": "Tipo de archivo no válido, favor proveer un XML.",
+    "en": "Invalid file type: an XML file must be provided.",
+    "pt": "Tipo de arquivo inválido: deve ser fornecido um XML."
+  },
+  "einvoicing.do.authority_message.xml_schema_invalid": {
+    "es": "La estructura del archivo XML no es válido, favor proveer un XML con una estructura válida, verificar el XSD correspondiente.",
+    "en": "The structure of the XML file is not valid: an XML with a valid structure must be provided, checked against the corresponding XSD.",
+    "pt": "A estrutura do arquivo XML não é válida: deve ser fornecido um XML com estrutura válida, conferido com o XSD correspondente."
+  },
+  "einvoicing.do.authority_message.xml_schema_invalid_detail": {
+    "es": "La estructura del archivo XML no es válido, favor proveer un XML con una estructura válida, verificar el XSD correspondiente. {{detail}}",
+    "en": "The structure of the XML file is not valid: an XML with a valid structure must be provided, checked against the corresponding XSD. The DGII's schema validation reads: {{detail}}",
+    "pt": "A estrutura do arquivo XML não é válida: deve ser fornecido um XML com estrutura válida, conferido com o XSD correspondente. A validação de esquema da DGII diz: {{detail}}"
+  },
+  "einvoicing.do.authority_message.xml_signature_invalid": {
+    "es": "La firma del XML no es válida.",
+    "en": "The XML signature is not valid.",
+    "pt": "A assinatura do XML não é válida."
+  },
+  "einvoicing.do.authority_message.certificate_not_delegated_for": {
+    "es": "El RNC del certificado no está delegado para realizar transacciones para el RNC: {{rnc}}.",
+    "en": "The certificate's RNC is not delegated to carry out transactions for RNC {{rnc}}.",
+    "pt": "O RNC do certificado não está delegado para realizar transações para o RNC {{rnc}}."
+  },
+  "einvoicing.do.authority_message.certificate_not_delegated": {
+    "es": "El RNC del certificado no está delegado para realizar transacciones para el RNC.",
+    "en": "The certificate's RNC is not delegated to carry out transactions for the issuer's RNC.",
+    "pt": "O RNC do certificado não está delegado para realizar transações para o RNC do emissor."
+  },
+  "einvoicing.do.authority_message.certificate_rnc_not_delegated": {
+    "es": "El RNC {{rnc}} del certificado no está delegado para realizar transacciones.",
+    "en": "The certificate's RNC {{rnc}} is not delegated to carry out transactions.",
+    "pt": "O RNC {{rnc}} do certificado não está delegado para realizar transações."
+  },
+  "einvoicing.do.authority_message.approval_invoice_not_found": {
+    "es": "Factura no encontrada para esta Aprobación comercial.",
+    "en": "No invoice was found for this commercial approval.",
+    "pt": "Não foi encontrada uma fatura para esta aprovação comercial."
+  },
+  "einvoicing.do.authority_message.approval_not_required_for_type": {
+    "es": "Aprobación Comercial no es requerida para este tipo de e-CF.",
+    "en": "A commercial approval is not required for this type of e-CF.",
+    "pt": "A aprovação comercial não é exigida para este tipo de e-CF."
+  },
+  "einvoicing.do.authority_message.approval_not_required_for_referenced": {
+    "es": "Aprobación Comercial no es requerida para el e-CF Referenciado.",
+    "en": "A commercial approval is not required for the referenced e-CF.",
+    "pt": "A aprovação comercial não é exigida para o e-CF referenciado."
+  },
+  "einvoicing.do.authority_message.approval_no_valid_document": {
+    "es": "No se encuentra un e-CF válido para esta aprobación comercial.",
+    "en": "No valid e-CF was found for this commercial approval.",
+    "pt": "Não foi encontrado um e-CF válido para esta aprovação comercial."
+  },
+  "einvoicing.do.authority_message.approval_not_processed": {
+    "es": "No fue posible procesar la Aprobación comercial. Favor intentar nuevamente.",
+    "en": "The commercial approval could not be processed. Try again.",
+    "pt": "Não foi possível processar a aprovação comercial. Tente novamente."
+  },
+  "einvoicing.do.authority_message.document_signature_invalid": {
+    "es": "La firma del documento no es válida.",
+    "en": "The document's signature is not valid.",
+    "pt": "A assinatura do documento não é válida."
+  },
+  "einvoicing.do.authority_message.document_type_invalid": {
+    "es": "El tipo de comprobante no es válido.",
+    "en": "The document type is not valid.",
+    "pt": "O tipo de comprovante não é válido."
+  },
+  "einvoicing.do.authority_message.annulment_range_inverted": {
+    "es": "El valor del campo SecuenciaeNCFDesde es mayor al del campo SecuenciaeNCFHasta.",
+    "en": "The value of the SecuenciaeNCFDesde field is greater than that of the SecuenciaeNCFHasta field.",
+    "pt": "O valor do campo SecuenciaeNCFDesde é maior que o do campo SecuenciaeNCFHasta."
+  },
+  "einvoicing.do.authority_message.annulment_sequences_used": {
+    "es": "Las secuencias que está intentando anular han sido utilizadas.",
+    "en": "The sequences being voided have already been used.",
+    "pt": "As sequências que se tenta anular já foram utilizadas."
+  },
+  "einvoicing.do.authority_message.annulment_partial": {
+    "es": "Las secuencias fueron anuladas correctamente. Con excepción de las secuencias del detalle.",
+    "en": "The sequences were voided, except for those listed in the detail.",
+    "pt": "As sequências foram anuladas, exceto as listadas no detalhe."
+  },
+  "einvoicing.do.authority_message.annulment_line_order_invalid": {
+    "es": "El campo NoLinea no es válido, no cumple orden secuencial.",
+    "en": "The NoLinea field is not valid: it is not in sequential order.",
+    "pt": "O campo NoLinea não é válido: não segue a ordem sequencial."
+  },
+  "einvoicing.do.authority_message.annulment_failed": {
+    "es": "No fue posible anular las siguientes secuencias.",
+    "en": "The following sequences could not be voided.",
+    "pt": "Não foi possível anular as seguintes sequências."
+  },
+  "einvoicing.do.authority_message.annulment_failed_detail": {
+    "es": "No fue posible anular las siguientes secuencias: {{detail}}",
+    "en": "The following sequences could not be voided: {{detail}}",
+    "pt": "Não foi possível anular as seguintes sequências: {{detail}}"
+  },
+  "einvoicing.do.authority_message.number_not_for_rnc": {
+    "es": "Número de Comprobante Fiscal ingresado no es correcto o no corresponde a este RNC.",
+    "en": "The tax document number entered is not correct or does not belong to this RNC.",
+    "pt": "O número de comprovante fiscal informado não está correto ou não corresponde a este RNC."
+  },
+  "einvoicing.do.authority_message.document_not_found": {
+    "es": "e-CF no encontrado.",
+    "en": "e-CF not found.",
+    "pt": "e-CF não encontrado."
   },
   "einvoicing.do.buyer_legal_name_required_for_type": {
     "es": "un comprobante tipo {{type}} requiere la razón social del comprador",
@@ -414,6 +614,11 @@
     "en": "the commercial approval refers to a document of another issuer",
     "pt": "a aprovação comercial refere-se a um documento de outro emissor"
   },
+  "einvoicing.do.commercial_approval_does_not_match": {
+    "es": "la aprobación comercial no coincide con el comprador, la fecha o el total del comprobante {{eNcf}}",
+    "en": "the commercial approval does not match the buyer, the date or the total of document {{eNcf}}",
+    "pt": "a aprovação comercial não coincide com o comprador, a data ou o total do documento {{eNcf}}"
+  },
   "einvoicing.do.commercial_approval_unknown_document": {
     "es": "esta empresa no emitió el comprobante {{eNcf}}",
     "en": "this company did not issue document {{eNcf}}",
@@ -423,6 +628,11 @@
     "es": "Un rechazo comercial debe indicar el motivo: la DGII lo exige y el emisor lo necesita para corregir.",
     "en": "A commercial rejection must state its reason: the DGII requires it, and the issuer needs it to correct the document.",
     "pt": "Uma rejeição comercial deve informar o motivo: a DGII o exige e o emissor precisa dele para corrigir."
+  },
+  "einvoicing.do.authority_asks_to_send_again": {
+    "es": "La DGII no pudo procesar el envío y pide intentarlo de nuevo.",
+    "en": "The DGII could not process the submission and asks for it to be sent again.",
+    "pt": "A DGII não pôde processar o envio e pede que seja tentado novamente."
   },
   "einvoicing.do.consumo_above_threshold_requires_buyer": {
     "es": "una factura de consumo por {{amount}} supera el umbral de {{threshold}} y requiere identificar al comprador",
@@ -458,11 +668,6 @@
     "es": "el comprobante debe tener al menos una línea",
     "en": "the document must have at least one line",
     "pt": "o documento deve ter ao menos uma linha"
-  },
-  "einvoicing.do.document_ncf_from_issuer_rnc_has": {
-    "es": "El comprobante {{ncf}} de {{issuerRnc}} ya fue respondido comercialmente.",
-    "en": "Document {{ncf}} from {{issuerRnc}} has already been answered commercially.",
-    "pt": "O documento {{ncf}} de {{issuerRnc}} já recebeu resposta comercial."
   },
   "einvoicing.do.document_total_must_greater_than_zero": {
     "es": "el total del comprobante debe ser mayor que cero",
@@ -525,9 +730,19 @@
     "pt": "a linha {{line}} tem ISC, que a DGII exige declarar com o seu código da Tabela I (006–039), ainda não registrado pelo produto; emita-o por outro meio autorizado"
   },
   "einvoicing.do.export_document_requires_foreign_buyer_identified": {
-    "es": "un comprobante de exportación requiere identificar al comprador extranjero",
-    "en": "an export document requires the foreign buyer to be identified",
-    "pt": "um documento de exportação exige a identificação do comprador estrangeiro"
+    "es": "un comprobante de exportación requiere identificar al comprador: registra en su ficha de cliente su pasaporte o el identificador fiscal de su país, porque el 607 no acepta la venta sin él",
+    "en": "an export document requires the buyer to be identified: record their passport or their country's tax ID on their customer record, because the 607 does not accept the sale without it",
+    "pt": "um comprovante de exportação exige identificar o comprador: registre na ficha do cliente o passaporte ou a identificação fiscal do seu país, porque o 607 não aceita a venda sem ela"
+  },
+  "einvoicing.do.foreign_buyer_id_too_long": {
+    "es": "el identificador del comprador extranjero tiene {{length}} caracteres y la DGII admite hasta {{max}}: revisa el número en la ficha del cliente",
+    "en": "the foreign buyer's identifier has {{length}} characters and the DGII accepts up to {{max}}: check the number on the customer record",
+    "pt": "o identificador do comprador estrangeiro tem {{length}} caracteres e a DGII aceita até {{max}}: confira o número na ficha do cliente"
+  },
+  "einvoicing.do.foreign_buyer_not_on_type": {
+    "es": "el comprador se identifica con un documento extranjero y un e-CF tipo {{type}} solo admite un RNC o una cédula dominicanos: emítele un 32 o, si es una exportación, un 46",
+    "en": "the buyer is identified by a foreign document and a type {{type}} e-CF only accepts a Dominican RNC or cédula: issue them a 32 or, for an export, a 46",
+    "pt": "o comprador se identifica com um documento estrangeiro e um e-CF tipo {{type}} só aceita um RNC ou uma cédula dominicanos: emita um 32 ou, se for uma exportação, um 46"
   },
   "einvoicing.do.issuer_legal_name_required": {
     "es": "la razón social del emisor es obligatoria",
@@ -535,19 +750,14 @@
     "pt": "a razão social do emissor é obrigatória"
   },
   "einvoicing.do.issuer_registered_address_required_fill_under": {
-    "es": "la dirección fiscal del emisor es obligatoria; complétala en Ajustes → Empresa",
-    "en": "the issuer's registered address is required; fill it in under Settings → Company",
-    "pt": "o endereço fiscal do emissor é obrigatório; preencha-o em Configurações → Empresa"
+    "es": "la dirección fiscal del emisor es obligatoria; complétala en Configuración › Perfil de la empresa",
+    "en": "the issuer's registered address is required; fill it in under Settings › Company profile",
+    "pt": "o endereço fiscal do emissor é obrigatório; preencha-o em Configurações › Perfil da empresa"
   },
   "einvoicing.do.issuer_rnc_must_have_11_digits": {
     "es": "el RNC del emisor no es válido (9 u 11 dígitos con su dígito verificador); revísalo en los datos de la empresa",
     "en": "the issuer's RNC is not valid (9 or 11 digits with its check digit); check it in the company details",
     "pt": "o RNC do emissor não é válido (9 ou 11 dígitos com o dígito verificador); verifique-o nos dados da empresa"
-  },
-  "einvoicing.do.issuer_rnc_required_document": {
-    "es": "El RNC del emisor del comprobante es obligatorio.",
-    "en": "The issuer's RNC is required on the document.",
-    "pt": "O RNC do emissor do documento é obrigatório."
   },
   "einvoicing.do.item_must_declare_good_or_service": {
     "es": "línea {{line}}: debe declararse como bien (1) o servicio (2)",
@@ -585,19 +795,19 @@
     "pt": "o código de modificação deve estar entre 1 e 5"
   },
   "einvoicing.do.municipality_code_not_in_dgii_catalogue": {
-    "es": "«{{value}}» no es un código de municipio del catálogo de la DGII (seis dígitos, p. ej. 320100); revisa la ciudad en Ajustes › Empresa",
-    "en": "\"{{value}}\" is not a municipality code in the DGII catalogue (six digits, e.g. 320100); check the city under Settings › Company",
-    "pt": "\"{{value}}\" não é um código de município do catálogo da DGII (seis dígitos, p. ex. 320100); verifique a cidade em Configurações › Empresa"
+    "es": "«{{value}}» no es un código de municipio del catálogo de la DGII (seis dígitos, p. ej. 320100); revisa la ciudad en Configuración › Perfil de la empresa",
+    "en": "\"{{value}}\" is not a municipality code in the DGII catalogue (six digits, e.g. 320100); check the city under Settings › Company profile",
+    "pt": "\"{{value}}\" não é um código de município do catálogo da DGII (seis dígitos, p. ex. 320100); verifique a cidade em Configurações › Perfil da empresa"
   },
   "einvoicing.do.must_dd_mm_yyyy_hh_mm": {
     "es": "debe tener el formato DD-MM-AAAA HH:MM:SS",
     "en": "it must be in DD-MM-YYYY HH:MM:SS format",
     "pt": "deve estar no formato DD-MM-AAAA HH:MM:SS"
   },
-  "einvoicing.do.no_active_type_sequence_organization": {
-    "es": "No hay una secuencia activa de {{type}} para esta organización.",
-    "en": "There is no active {{type}} sequence for this organization.",
-    "pt": "Não há sequência ativa de {{type}} para esta organização."
+  "einvoicing.do.signing_time_required": {
+    "es": "es obligatoria: se fija al firmar el comprobante, nunca se supone",
+    "en": "is required: it is set when the document is signed, never assumed",
+    "pt": "é obrigatória: é definida ao assinar o comprovante, nunca presumida"
   },
   "einvoicing.do.organization_not_found": {
     "es": "Organización no encontrada.",
@@ -630,14 +840,34 @@
     "pt": "O comprovante declararia um total de {{declaredTotal}} com ITBIS de {{declaredTax}}, e a venda registra {{recordedTotal}} com ITBIS de {{recordedTax}}. Não se emite um comprovante que não coincide com o cobrado; contate o suporte."
   },
   "einvoicing.do.province_code_not_in_dgii_catalogue": {
-    "es": "«{{value}}» no es un código de provincia del catálogo de la DGII (seis dígitos, p. ej. 320000); revisa la provincia en Ajustes › Empresa",
-    "en": "\"{{value}}\" is not a province code in the DGII catalogue (six digits, e.g. 320000); check the province under Settings › Company",
-    "pt": "\"{{value}}\" não é um código de província do catálogo da DGII (seis dígitos, p. ex. 320000); verifique a província em Configurações › Empresa"
+    "es": "«{{value}}» no es un código de provincia del catálogo de la DGII (seis dígitos, p. ej. 320000); revisa la provincia en Configuración › Perfil de la empresa",
+    "en": "\"{{value}}\" is not a province code in the DGII catalogue (six digits, e.g. 320000); check the province under Settings › Company profile",
+    "pt": "\"{{value}}\" não é um código de província do catálogo da DGII (seis dígitos, p. ex. 320000); verifique a província em Configurações › Perfil da empresa"
   },
   "einvoicing.do.range_authorization_has_no_expiry_date": {
-    "es": "la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales",
+    "es": "la autorización del rango no tiene fecha de vencimiento registrada; añádela en Configuración › Comprobantes fiscales",
     "en": "the range's authorization has no expiry date on record; add it under Settings › Fiscal documents",
     "pt": "a autorização da faixa não tem data de vencimento registrada; adicione-a em Configurações › Comprovantes fiscais"
+  },
+  "einvoicing.do.range_void_in_flight": {
+    "es": "La anulación de {{from}} a {{to}} ya se está enviando a la DGII; espera su respuesta antes de pedirla otra vez.",
+    "en": "The annulment of {{from}} to {{to}} is already being sent to the DGII; wait for its answer before asking again.",
+    "pt": "A anulação de {{from}} a {{to}} já está sendo enviada à DGII; aguarde a resposta antes de pedi-la de novo."
+  },
+  "einvoicing.do.range_void_not_offered_in_environment": {
+    "es": "La DGII no ofrece la anulación de e-NCF en el ambiente {{environment}}, solo en pre-certificación (TesteCF) y producción. En certificación los números no tienen validez fiscal y no hay nada que declarar.",
+    "en": "The DGII does not offer the annulment of e-NCF in the {{environment}} environment, only in pre-certification (TesteCF) and production. In certification the numbers carry no fiscal validity, and there is nothing to declare.",
+    "pt": "A DGII não oferece a anulação de e-NCF no ambiente {{environment}}, apenas em pré-certificação (TesteCF) e produção. Na certificação os números não têm validade fiscal e não há nada a declarar."
+  },
+  "einvoicing.do.ecf_validity_not_offered_in_environment": {
+    "es": "La DGII no ofrece la consulta de estado de e-CF en el ambiente {{environment}}, solo en pre-certificación (TesteCF) y producción.",
+    "en": "The DGII does not offer the e-CF status query in the {{environment}} environment, only in pre-certification (TesteCF) and production.",
+    "pt": "A DGII não oferece a consulta de situação de e-CF no ambiente {{environment}}, apenas em pré-certificação (TesteCF) e produção."
+  },
+  "einvoicing.do.received_document_declares_doctype": {
+    "es": "el documento recibido declara un DOCTYPE o una entidad, que ningún documento de la DGII lleva; no se procesa",
+    "en": "the received document declares a DOCTYPE or an entity, which no DGII document carries; it is not processed",
+    "pt": "o documento recebido declara um DOCTYPE ou uma entidade, que nenhum documento da DGII contém; não é processado"
   },
   "einvoicing.do.received_document_fails_schema": {
     "es": "el documento recibido no cumple el esquema oficial {{schema}} de la DGII",
@@ -651,7 +881,7 @@
   },
   "einvoicing.do.received_document_signer_not_counterparty": {
     "es": "El documento no está firmado con un certificado del comprador emitido por una entidad autorizada por la DGII.",
-    "en": "The document is not signed with a certificate of the buyer issued by a DGII-authorised provider.",
+    "en": "The document is not signed with a certificate of the buyer issued by a DGII-authorized provider.",
     "pt": "O documento não está assinado com um certificado do comprador emitido por uma entidade autorizada pela DGII."
   },
   "einvoicing.do.received_document_unreadable": {
@@ -705,7 +935,7 @@
     "pt": "o token não é válido para este receptor ou já expirou"
   },
   "einvoicing.do.receptor_token_required": {
-    "es": "este receptor exige autenticación: obtenga un token en /fe/autenticacion y envíelo como «Authorization: Bearer»",
+    "es": "este receptor exige autenticación: obtén un token en /fe/autenticacion y envíalo como «Authorization: Bearer»",
     "en": "this receptor requires authentication: obtain a token from /fe/autenticacion and send it as «Authorization: Bearer»",
     "pt": "este receptor exige autenticação: obtenha um token em /fe/autenticacion e envie-o como «Authorization: Bearer»"
   },
@@ -733,6 +963,11 @@
     "es": "El documento firmado no contiene un SignatureValue.",
     "en": "The signed document contains no SignatureValue.",
     "pt": "O documento assinado não contém um SignatureValue."
+  },
+  "einvoicing.do.value_has_unwritable_character": {
+    "es": "{{element}} tiene un carácter invisible que un XML no admite: escríbelo de nuevo a mano",
+    "en": "{{element}} has an invisible character XML does not allow: type it again by hand",
+    "pt": "{{element}} tem um caractere invisível que um XML não admite: digite-o novamente à mão"
   },
   "einvoicing.do.specific_excise_not_in_bulk": {
     "es": "Línea {{line}}: un ítem a granel no lleva ISC específico ({{code}}).",
@@ -776,13 +1011,23 @@
   },
   "einvoicing.document_document_has_no_fiscal_number": {
     "es": "El documento {{document}} no tiene número fiscal asignado. La numeración interna no sirve: la autoridad sólo reconoce el número del rango que autorizó.",
-    "en": "Document {{document}} has no fiscal number assigned. The internal numbering will not do: the authority recognises only the number from the range it authorised.",
+    "en": "Document {{document}} has no fiscal number assigned. The internal numbering will not do: the authority recognizes only the number from the range it authorized.",
     "pt": "O documento {{document}} não tem número fiscal atribuído. A numeração interna não serve: a autoridade reconhece apenas o número da faixa que autorizou."
   },
   "einvoicing.document_has_no_fiscal_document_type": {
     "es": "El documento {{document}} no tiene registrado el tipo de comprobante con el que se numeró, así que no puede construirse.",
     "en": "Document {{document}} has no record of the document type it was numbered as, so it cannot be built.",
     "pt": "O documento {{document}} não tem registrado o tipo de documento com que foi numerado, então não pode ser construído."
+  },
+  "einvoicing.document_refused_before_numbering": {
+    "es": "No se emitió el comprobante {{type}} porque no cumple las reglas de {{authority}}: {{issues}}. No se gastó ningún número; corrige lo indicado y vuelve a emitirlo.",
+    "en": "The {{type}} document was not issued because it breaks {{authority}}'s rules: {{issues}}. No number was spent; correct what is listed and issue it again.",
+    "pt": "O comprovante {{type}} não foi emitido porque não cumpre as regras de {{authority}}: {{issues}}. Nenhum número foi gasto; corrija o indicado e emita-o novamente."
+  },
+  "einvoicing.document_refused_by_regime_rules": {
+    "es": "El comprobante no cumple las reglas de la autoridad fiscal y no se envió. No se reintenta solo: corrígelo y reenvíalo, o retíralo sin enviarlo.",
+    "en": "The document breaks the tax authority's rules and was not sent. It is not retried on its own: correct and resend it, or withdraw it unsent.",
+    "pt": "O comprovante não cumpre as regras da autoridade fiscal e não foi enviado. Não é reenviado sozinho: corrija-o e reenvie-o, ou retire-o sem enviá-lo."
   },
   "einvoicing.document_type_not_built_by_regime": {
     "es": "Este régimen todavía no construye el tipo de comprobante {{type}}; el documento no puede transmitirse.",
@@ -799,6 +1044,11 @@
     "en": "The SRI establishment and point of issue are missing.",
     "pt": "Faltam o estabelecimento e o ponto de emissão do SRI."
   },
+  "einvoicing.ec.received_awaiting_authorization": {
+    "es": "El SRI lo recibió. La autorización, que es la que le da efecto fiscal, se consulta por separado.",
+    "en": "The SRI received it. The authorization, which is what gives it fiscal effect, is queried separately.",
+    "pt": "O SRI recebeu-o. A autorização, que é a que lhe dá efeito fiscal, é consultada à parte."
+  },
   "einvoicing.electronic_document_could_not_signed_detail": {
     "es": "No se pudo firmar el documento electrónico: {{detail}}",
     "en": "The electronic document could not be signed: {{detail}}",
@@ -814,15 +1064,60 @@
     "en": "The establishment must be three digits.",
     "pt": "O estabelecimento deve ter três dígitos."
   },
+  "einvoicing.events.authority_unreachable": {
+    "es": "No se pudo contactar a la autoridad fiscal: la declaración no llegó.",
+    "en": "The tax authority could not be reached: the declaration did not arrive.",
+    "pt": "Não foi possível contatar a autoridade fiscal: a declaração não chegou."
+  },
+  "einvoicing.events.no_signed_declaration": {
+    "es": "Esta declaración todavía no se ha firmado: no hay un XML que descargar.",
+    "en": "This declaration has not been signed yet: there is no XML to download.",
+    "pt": "Esta declaração ainda não foi assinada: não há um XML para baixar."
+  },
+  "einvoicing.events.step_failed": {
+    "es": "Falló un paso de esta aplicación al preparar o enviar la declaración ({{detail}}). Si se repite, avisa a soporte con este detalle.",
+    "en": "A step of this application failed while preparing or sending the declaration ({{detail}}). If it keeps happening, tell support with this detail.",
+    "pt": "Falhou uma etapa desta aplicação ao preparar ou enviar a declaração ({{detail}}). Se se repetir, avise o suporte com este detalhe."
+  },
   "einvoicing.invoice_not_found": {
     "es": "No se encontró la factura del documento electrónico.",
     "en": "The electronic document's invoice was not found.",
-    "pt": "A fatura do documento eletrónico não foi encontrada."
+    "pt": "A fatura do documento eletrônico não foi encontrada."
   },
   "einvoicing.issued_numbers_unavailable": {
     "es": "No se pueden comprobar los números ya emitidos, así que el rango no se registra. Inténtalo de nuevo o contacta a soporte.",
     "en": "The numbers already issued cannot be checked, so the range is not registered. Try again or contact support.",
     "pt": "Não é possível verificar os números já emitidos, então a faixa não é registrada. Tente novamente ou contate o suporte."
+  },
+  "einvoicing.self_issued_purchase_issuer_unavailable": {
+    "es": "No se puede emitir el comprobante de la compra porque la facturación electrónica no está disponible. Inténtalo de nuevo o contacta a soporte.",
+    "en": "The purchase's document cannot be issued because electronic invoicing is not available. Try again or contact support.",
+    "pt": "Não é possível emitir o comprovante da compra porque o faturamento eletrônico não está disponível. Tente novamente ou contate o suporte."
+  },
+  "einvoicing.self_issued_purchase_source_unavailable": {
+    "es": "No se puede leer la compra ({{source}}) para emitir su comprobante. Inténtalo de nuevo o contacta a soporte.",
+    "en": "The purchase ({{source}}) cannot be read to issue its document. Try again or contact support.",
+    "pt": "Não é possível ler a compra ({{source}}) para emitir seu comprovante. Tente novamente ou contate o suporte."
+  },
+  "einvoicing.self_issued_document_dated_ahead": {
+    "es": "El comprobante {{type}} se firma hoy ({{today}}) y la compra tiene fecha {{date}}. Cambia la fecha de la compra o contabilízala ese día.",
+    "en": "Document {{type}} is signed today ({{today}}) and the purchase is dated {{date}}. Change the purchase's date or post it on that day.",
+    "pt": "O comprovante {{type}} é assinado hoje ({{today}}) e a compra tem data {{date}}. Mude a data da compra ou contabilize-a nesse dia."
+  },
+  "einvoicing.self_issued_document_in_transit": {
+    "es": "Todavía no se sabe si {{authority}} aceptó el comprobante {{number}} de esta compra. Espera su respuesta y vuelve a intentarlo.",
+    "en": "It is not known yet whether {{authority}} accepted document {{number}} of this purchase. Wait for its answer and try again.",
+    "pt": "Ainda não se sabe se {{authority}} aceitou o comprovante {{number}} desta compra. Aguarde a resposta e tente novamente."
+  },
+  "einvoicing.self_issued_document_not_offered": {
+    "es": "{{authority}} no define un comprobante {{type}} que la empresa emita por sus compras. Elige uno de la lista.",
+    "en": "{{authority}} defines no {{type}} document that a company issues for its purchases. Choose one from the list.",
+    "pt": "{{authority}} não define um comprovante {{type}} que a empresa emita por suas compras. Escolha um da lista."
+  },
+  "einvoicing.self_issued_document_received": {
+    "es": "{{authority}} ya aceptó el comprobante {{number}} de esta compra, así que la compra no se puede anular: un comprobante aceptado solo se corrige con una nota de crédito.",
+    "en": "{{authority}} already accepted document {{number}} of this purchase, so the purchase cannot be voided: an accepted document is only corrected with a credit note.",
+    "pt": "{{authority}} já aceitou o comprovante {{number}} desta compra, então a compra não pode ser anulada: um comprovante aceito só se corrige com uma nota de crédito."
   },
   "einvoicing.issuing_organization_not_found": {
     "es": "No se encontró la organización emisora del documento.",
@@ -831,13 +1126,18 @@
   },
   "einvoicing.market_does_not_number_from_ranges": {
     "es": "En este mercado el número fiscal no se toma de un rango autorizado: lo asigna {{authority}} o el documento no lleva uno. No hay rangos que registrar.",
-    "en": "In this market the fiscal number is not drawn from an authorised range: {{authority}} assigns it, or the document carries none. There are no ranges to register.",
+    "en": "In this market the fiscal number is not drawn from an authorized range: {{authority}} assigns it, or the document carries none. There are no ranges to register.",
     "pt": "Neste mercado o número fiscal não é tirado de uma faixa autorizada: {{authority}} o atribui, ou o documento não leva um. Não há faixas a registrar."
   },
   "einvoicing.market_receives_no_document_events": {
     "es": "La autoridad de {{country}} no recibe declaraciones sobre documentos de terceros, así que no hay nada que enviarle.",
     "en": "The authority of {{country}} receives no declarations about other parties' documents, so there is nothing to send it.",
     "pt": "A autoridade de {{country}} não recebe declarações sobre documentos de terceiros, portanto não há o que enviar."
+  },
+  "einvoicing.market_takes_no_number_voids": {
+    "es": "En este mercado la autoridad no recibe declaraciones de números sin usar: no hay nada que enviarle.",
+    "en": "In this market the authority takes no declarations of unused numbers: there is nothing to send it.",
+    "pt": "Neste mercado a autoridade não recebe declarações de números não usados: não há o que enviar."
   },
   "einvoicing.modified_document_has_no_authority_key": {
     "es": "El documento que esta nota modifica no tiene identificador de su autoridad, y este régimen lo referencia por él: transmite primero el documento original y vuelve a emitir la nota.",
@@ -865,9 +1165,9 @@
     "pt": "O cliente «{{customer}}» não tem RFC, exigido pelo CFDI."
   },
   "einvoicing.mx.issuer_tax_regime_missing_set_under": {
-    "es": "Falta el régimen fiscal del emisor. Confígúralo en Ajustes → Fiscal.",
-    "en": "The issuer's tax regime is missing. Set it under Settings → Fiscal.",
-    "pt": "Falta o regime fiscal do emissor. Configure em Configurações → Fiscal."
+    "es": "Falta el régimen fiscal del emisor. Indícalo en Configuración › Perfil de la empresa.",
+    "en": "The issuer's tax regime is missing. Set it under Settings › Company profile.",
+    "pt": "Falta o regime fiscal do emissor. Informe-o em Configurações › Perfil da empresa."
   },
   "einvoicing.mx.line_line_has_no_key_from": {
     "es": "La línea «{{line}}» no tiene «{{key}}» del catálogo del SAT. Asígnalo en el producto: inventarlo produciría un comprobante que timbra y describe mal lo vendido.",
@@ -884,6 +1184,16 @@
     "en": "The postal code of the place of issue is missing.",
     "pt": "Falta o código postal do local de emissão."
   },
+  "einvoicing.mx.pac_not_configured": {
+    "es": "El PAC de la empresa no está configurado: el CFDI queda sellado, sin timbrar. Configúralo en Configuración › Facturación electrónica; al guardarlo se reintenta solo.",
+    "en": "The company's PAC is not configured: the CFDI is sealed, not stamped. Configure it in Settings › Electronic invoicing; it is retried as soon as it is saved.",
+    "pt": "O PAC da empresa não está configurado: o CFDI fica selado, sem carimbo. Configure-o em Configurações › Faturamento eletrônico; é reenviado assim que for salvo."
+  },
+  "einvoicing.mx.stamping_is_synchronous": {
+    "es": "El timbrado es síncrono y no hay estado que consultar: si la respuesta anterior se perdió, consulta el UUID con tu PAC.",
+    "en": "Stamping is synchronous and there is no status to query: if the earlier answer was lost, look the UUID up with your PAC.",
+    "pt": "O carimbo é síncrono e não há estado a consultar: se a resposta anterior se perdeu, consulta o UUID com o seu PAC."
+  },
   "einvoicing.no_active_authorized_range_document_type": {
     "es": "No hay un rango autorizado activo para el tipo de documento {{type}} en {{country}}. Registra el rango que te autorizó la autoridad antes de emitir.",
     "en": "There is no active authorized range for document type {{type}} in {{country}}. Register the range the authority granted you before issuing.",
@@ -898,6 +1208,21 @@
     "es": "No hay un e-CF firmado para esta factura.",
     "en": "There is no signed e-CF for this invoice.",
     "pt": "Não há um e-CF assinado para esta fatura."
+  },
+  "einvoicing.note_awaits_modified_document": {
+    "es": "La nota espera a que la autoridad fiscal acepte el comprobante que modifica ({{document}}): se envía en cuanto lo acepte. Si ese comprobante quedó con error o sin transmitir, resuélvelo primero.",
+    "en": "The note waits for the tax authority to accept the document it modifies ({{document}}): it is sent as soon as that one is accepted. If that document was left in error or untransmitted, resolve it first.",
+    "pt": "A nota aguarda que a autoridade fiscal aceite o comprovante que ela modifica ({{document}}): é enviada assim que ele for aceito. Se esse comprovante ficou com erro ou sem transmissão, resolva-o primeiro."
+  },
+  "einvoicing.submission_waits_for_earlier": {
+    "es": "Sellado y en espera de su turno: se envía después de los documentos emitidos antes que siguen pendientes por la indisponibilidad de la autoridad fiscal (pendientes: {{count}}). Se transmiten en el orden en que se emitieron, sin que tengas que hacer nada.",
+    "en": "Sealed and waiting its turn: it is sent after the documents issued before it that are still pending because the tax authority was unavailable (pending: {{count}}). They are transmitted in the order they were issued, with nothing for you to do.",
+    "pt": "Selado e aguardando sua vez: é enviado depois dos documentos emitidos antes que continuam pendentes pela indisponibilidade da autoridade fiscal (pendentes: {{count}}). São transmitidos na ordem em que foram emitidos, sem que você precise fazer nada."
+  },
+  "einvoicing.note_modifies_rejected_document": {
+    "es": "La nota no se envía: el comprobante que modifica ({{document}}) fue rechazado por la autoridad fiscal y no es válido. Corrige y reemite ese comprobante, o anúlalo; la nota debe modificar un comprobante válido.",
+    "en": "The note is not sent: the document it modifies ({{document}}) was rejected by the tax authority and is not valid. Correct and reissue that document, or annul it; the note must modify a valid document.",
+    "pt": "A nota não é enviada: o comprovante que ela modifica ({{document}}) foi rejeitado pela autoridade fiscal e não é válido. Corrija e reemita esse comprovante, ou anule-o; a nota deve modificar um comprovante válido."
   },
   "einvoicing.note_must_name_the_document_it_modifies": {
     "es": "La nota {{document}} no nombra el documento que modifica: la autoridad no puede recibirla así.",
@@ -936,7 +1261,7 @@
   },
   "einvoicing.range_authorization_already_expired": {
     "es": "La autorización venció el {{date}}: un rango vencido no puede registrarse para emitir.",
-    "en": "The authorisation expired on {{date}}: an expired range cannot be registered to issue from.",
+    "en": "The authorization expired on {{date}}: an expired range cannot be registered to issue from.",
     "pt": "A autorização venceu em {{date}}: uma faixa vencida não pode ser registrada para emitir."
   },
   "einvoicing.range_exhausted_cannot_reactivate": {
@@ -946,12 +1271,12 @@
   },
   "einvoicing.range_expired_cannot_reactivate": {
     "es": "La autorización del rango del tipo {{type}} venció el {{date}}: reactivarlo retiraría el vigente y dejaría el tipo sin números que emitir.",
-    "en": "The authorisation of the type {{type}} range expired on {{date}}: reactivating it would retire the one in force and leave the type with nothing to issue from.",
+    "en": "The authorization of the type {{type}} range expired on {{date}}: reactivating it would retire the one in force and leave the type with nothing to issue from.",
     "pt": "A autorização da faixa do tipo {{type}} venceu em {{date}}: reativá-la retiraria a vigente e deixaria o tipo sem números para emitir."
   },
   "einvoicing.range_expiry_date_required": {
     "es": "Los rangos del tipo {{type}} vencen: indica la fecha de vencimiento de la autorización. Un documento numerado después de esa fecha es rechazado.",
-    "en": "Ranges of type {{type}} expire: state the authorisation's expiry date. A document numbered after that date is rejected.",
+    "en": "Ranges of type {{type}} expire: state the authorization's expiry date. A document numbered after that date is rejected.",
     "pt": "As faixas do tipo {{type}} vencem: informe a data de vencimento da autorização. Um documento numerado depois dessa data é rejeitado."
   },
   "einvoicing.range_from_not_valid_final_number": {
@@ -981,13 +1306,18 @@
   },
   "einvoicing.range_stretch_beyond_end": {
     "es": "El rango autorizado termina en {{endsAt}}; no puedes anular más allá de su límite.",
-    "en": "The authorised range ends at {{endsAt}}; you cannot void beyond its limit.",
+    "en": "The authorized range ends at {{endsAt}}; you cannot void beyond its limit.",
     "pt": "A faixa autorizada termina em {{endsAt}}; você não pode anular além desse limite."
   },
   "einvoicing.range_stretch_must_start_at_next": {
     "es": "La anulación debe comenzar en el siguiente número sin emitir ({{next}}); anular un tramo intermedio dejaría números sin declarar.",
     "en": "The void must start at the next unissued number ({{next}}); voiding a middle stretch would leave numbers undeclared.",
     "pt": "A anulação deve começar no próximo número não emitido ({{next}}); anular um trecho intermediário deixaria números sem declarar."
+  },
+  "einvoicing.range_stretch_outside_ranges": {
+    "es": "Ningún rango autorizado del tipo {{type}} contiene el número {{number}}: no hay nada que anular ahí.",
+    "en": "No authorized range of type {{type}} contains number {{number}}: there is nothing to void there.",
+    "pt": "Nenhuma faixa autorizada do tipo {{type}} contém o número {{number}}: não há nada a anular ali."
   },
   "einvoicing.range_type_not_in_market_catalogue": {
     "es": "El tipo de comprobante {{type}} no es uno de los que publica {{authority}}.",
@@ -1010,9 +1340,9 @@
     "pt": "Este documento não foi enviado à autoridade fiscal."
   },
   "einvoicing.rejection.not_rejected": {
-    "es": "Solo un documento rechazado por la autoridad puede reemitirse o anularse por rechazo; este está en estado {{status}}.",
-    "en": "Only a document the authority rejected can be reissued or annulled for its rejection; this one is {{status}}.",
-    "pt": "Somente um documento rejeitado pela autoridade pode ser reemitido ou anulado pela rejeição; este está em {{status}}."
+    "es": "Solo se reemite o se anula así un documento que la autoridad rechazó o que nunca recibió; este está en estado {{status}}.",
+    "en": "Only a document the authority rejected, or never received, can be reissued or annulled this way; this one is {{status}}.",
+    "pt": "Somente um documento que a autoridade rejeitou, ou nunca recebeu, pode ser reemitido ou anulado assim; este está em {{status}}."
   },
   "einvoicing.replacement_already_issued": {
     "es": "{{number}} ya tiene su e-CF de reemplazo ({{replacement}}).",
@@ -1034,10 +1364,25 @@
     "en": "{{number}} is not a non-electronic document that an e-CF replaces.",
     "pt": "{{number}} não é um comprovante não eletrônico que se substitua por um e-CF."
   },
+  "einvoicing.replacement_document_annulled": {
+    "es": "{{number}} está anulado: no hay nada que reemplazar. Se declara con los comprobantes anulados.",
+    "en": "{{number}} is voided: there is nothing to replace. It is declared with the voided documents.",
+    "pt": "{{number}} está anulado: não há nada a substituir. É declarado com os documentos anulados."
+  },
+  "einvoicing.replacement_failed": {
+    "es": "No se pudo emitir el reemplazo por un error interno. No se gastó ningún número: inténtalo de nuevo.",
+    "en": "The replacement could not be issued because of an internal error. No number was spent: try again.",
+    "pt": "Não foi possível emitir a substituição por um erro interno. Nenhum número foi gasto: tente novamente."
+  },
+  "einvoicing.replacement_not_found": {
+    "es": "No se encontró el comprobante electrónico de reemplazo.",
+    "en": "The replacing electronic document was not found.",
+    "pt": "O documento eletrônico de substituição não foi encontrado."
+  },
   "einvoicing.replacement_names_one_document": {
-    "es": "Indica un solo documento a reemplazar: una factura o una venta de caja.",
-    "en": "Name one document to replace: an invoice or a till sale.",
-    "pt": "Indique um único documento a substituir: uma fatura ou uma venda de caixa."
+    "es": "Indica un solo documento a reemplazar: una factura, una venta de caja, una devolución de caja o una compra.",
+    "en": "Name a single document to replace: an invoice, a till sale, a till return or a purchase.",
+    "pt": "Indique um único documento a substituir: uma fatura, uma venda de caixa, uma devolução de caixa ou uma compra."
   },
   "einvoicing.replacement_outside_contingency": {
     "es": "{{number}} no se emitió durante una contingencia declarada: no se reemplaza con un e-CF.",
@@ -1051,7 +1396,7 @@
   },
   "einvoicing.series_series_does_not_match_document": {
     "es": "La serie «{{series}}» no es una que {{authority}} admita para el tipo de comprobante {{type}}. Revísala contra el acto que autorizó el rango: la autoridad rechaza todo documento numerado con una serie que no corresponde a su tipo.",
-    "en": "Series «{{series}}» is not one {{authority}} accepts for document type {{type}}. Check it against the act that authorised the range: the authority rejects every document numbered under a series that does not match its type.",
+    "en": "Series «{{series}}» is not one {{authority}} accepts for document type {{type}}. Check it against the act that authorized the range: the authority rejects every document numbered under a series that does not match its type.",
     "pt": "A série «{{series}}» não é uma que {{authority}} aceite para o tipo de documento {{type}}. Confira-a com o ato que autorizou a faixa: a autoridade rejeita todo documento numerado com uma série que não corresponde ao seu tipo."
   },
   "einvoicing.signing_cert_encryption_key_not_configured": {
@@ -1074,25 +1419,30 @@
     "en": "The authority has already given its verdict ({{status}}); it cannot be resent.",
     "pt": "A autoridade já deu o seu veredicto ({{status}}); não pode ser reenviado."
   },
+  "einvoicing.sealed_document_not_restorable": {
+    "es": "La facturación electrónica de {{country}} no puede enviar un comprobante firmado en la caja.",
+    "en": "Electronic invoicing for {{country}} cannot send a document signed at the till.",
+    "pt": "O faturamento eletrônico de {{country}} não pode enviar um comprovante assinado no caixa."
+  },
   "einvoicing.submission_not_found": {
     "es": "No se encontró el envío del documento electrónico.",
     "en": "The electronic document's submission was not found.",
-    "pt": "O envio do documento eletrónico não foi encontrado."
+    "pt": "O envio do documento eletrônico não foi encontrado."
   },
   "einvoicing.transmission.basic_credential_format": {
     "es": "Escribe la credencial como usuario:contraseña.",
     "en": "Write the credential as user:password.",
-    "pt": "Escreva a credencial como utilizador:palavra-passe."
+    "pt": "Escreva a credencial como usuário:senha."
   },
   "einvoicing.transmission.credential_scheme_required": {
     "es": "Indica si la credencial es un token o usuario y contraseña.",
     "en": "Say whether the credential is a token or a user and password.",
-    "pt": "Indique se a credencial é um token ou utilizador e palavra-passe."
+    "pt": "Indique se a credencial é um token ou usuário e senha."
   },
   "einvoicing.transmission.endpoint_not_allowed": {
     "es": "La dirección no está permitida ({{reason}}): debe ser HTTPS, en el puerto 443 u 8443, sin usuario en la URL y en una dirección pública.",
     "en": "That address is not allowed ({{reason}}): it must be HTTPS, on port 443 or 8443, with no user in the URL, on a public address.",
-    "pt": "O endereço não é permitido ({{reason}}): deve ser HTTPS, na porta 443 ou 8443, sem utilizador no URL e num endereço público."
+    "pt": "O endereço não é permitido ({{reason}}): deve ser HTTPS, na porta 443 ou 8443, sem usuário no URL e num endereço público."
   },
   "einvoicing.transport.authority_not_contacted": {
     "es": "No se intentó contactar a la autoridad fiscal: la comunicación con autoridades está desactivada en este entorno. El documento queda pendiente de transmisión.",
@@ -1104,10 +1454,30 @@
     "en": "The tax authority refused the authentication session. It is renewed and the document is retried automatically.",
     "pt": "A autoridade fiscal recusou a sessão de autenticação. Ela é renovada e o documento é reenviado automaticamente."
   },
+  "einvoicing.transport.authority_session_refused": {
+    "es": "La autoridad fiscal rechazó dos veces la sesión de autenticación, también la que acababa de emitir. No es una caída: revisa que el ambiente de autenticación y el de envío sean el mismo (pruebas, certificación o producción). El documento no se envió y se reintenta cada hora.",
+    "en": "The tax authority refused the authentication session twice, including the one it had just issued. This is not an outage: check that authentication and submission use the same environment (test, certification or production). The document was not sent and is retried every hour.",
+    "pt": "A autoridade fiscal recusou a sessão de autenticação duas vezes, inclusive a que acabara de emitir. Não é uma indisponibilidade: verifique se a autenticação e o envio usam o mesmo ambiente (testes, certificação ou produção). O documento não foi enviado e é reenviado a cada hora."
+  },
   "einvoicing.transport.authority_unreachable": {
     "es": "No se pudo contactar a la autoridad fiscal. El documento queda pendiente y se reintenta automáticamente.",
     "en": "The tax authority could not be reached. The document is left pending and is retried automatically.",
-    "pt": "Não foi possível contactar a autoridade fiscal. O documento fica pendente e é reenviado automaticamente."
+    "pt": "Não foi possível contatar a autoridade fiscal. O documento fica pendente e é reenviado automaticamente."
+  },
+  "einvoicing.transport.transmission_not_configured": {
+    "es": "La transmisión a {{regime}} no está configurada para la empresa: el documento queda construido y firmado, sin enviar. Configúrala en Configuración › Facturación electrónica; al guardarla se reintenta solo.",
+    "en": "Transmission to {{regime}} is not configured for the company: the document is built and signed, not sent. Configure it in Settings › Electronic invoicing; it is retried as soon as it is saved.",
+    "pt": "A transmissão para {{regime}} não está configurada para a empresa: o documento fica construído e assinado, sem envio. Configure-a em Configurações › Faturamento eletrônico; é reenviado assim que for salva."
+  },
+  "einvoicing.transport.no_answer": {
+    "es": "La autoridad no respondió ({{detail}}). El documento no se da por rechazado: se le consulta de nuevo antes de cualquier reenvío.",
+    "en": "The authority did not answer ({{detail}}). The document is not taken as rejected: the authority is asked again before any resend.",
+    "pt": "A autoridade não respondeu ({{detail}}). O documento não é dado como rejeitado: pergunta-se de novo à autoridade antes de qualquer reenvio."
+  },
+  "einvoicing.transport.refused_without_reasons": {
+    "es": "La autoridad rechazó el documento sin dar motivos ({{detail}}). Revísalo en su portal antes de corregirlo.",
+    "en": "The authority refused the document without giving reasons ({{detail}}). Check it at its portal before correcting it.",
+    "pt": "A autoridade rejeitou o documento sem indicar motivos ({{detail}}). Verifica-o no portal dela antes de o corrigir."
   },
   "einvoicing.unknown_message_type_kind_use_commercial": {
     "es": "Tipo de mensaje desconocido: {{kind}}. Usa COMMERCIAL_APPROVAL o SEQUENCE_VOID.",
@@ -1134,6 +1504,11 @@
     "en": "The exchange with the authority is suspended in the {{environment}} environment: it refused the company's credentials. Fix the delegation or the certificate and resume it from Fiscal settings; the document will be sent then.",
     "pt": "O intercâmbio com a autoridade está suspenso no ambiente {{environment}}: ela recusou as credenciais da empresa. Corrija a delegação ou o certificado e retome-o nas Configurações fiscais; o documento será enviado então."
   },
+  "einvoicing.authority_said_verbatim": {
+    "es": "«{{text}}»",
+    "en": "“{{text}}” (not translated)",
+    "pt": "“{{text}}” (sem tradução)"
+  },
   "einvoicing.submission_environment_changed": {
     "es": "Este documento se envió al ambiente {{sentTo}} y la empresa está ahora en {{current}}: no se reenvía a otro ambiente. Revísalo; si debía tener efecto fiscal, emite un documento nuevo en el ambiente actual.",
     "en": "This document was sent to the {{sentTo}} environment and the company is now in {{current}}: it is not sent to another environment. Review it; if it was meant to have fiscal effect, issue a new document in the current environment.",
@@ -1153,6 +1528,11 @@
     "es": "El comprobante {{document}} no registra el tipo de ingreso que declara (TipoIngresos), y no se firma un e-CF con un tipo que nadie declaró.",
     "en": "Document {{document}} does not record the income type it declares (TipoIngresos), and an e-CF is not signed with a type nobody declared.",
     "pt": "O comprovante {{document}} não registra o tipo de receita que declara (TipoIngresos), e não se assina um e-CF com um tipo que ninguém declarou."
+  },
+  "einvoicing.do.income_type_required": {
+    "es": "es obligatorio en un comprobante tipo {{type}}: dice qué ingreso declara quien lo emite",
+    "en": "is required on a type {{type}} document: it states which income the issuer declares",
+    "pt": "é obrigatório em um comprovante tipo {{type}}: diz qual receita declara quem o emite"
   },
   "einvoicing.do.gratuitous_not_fiscal_credit": {
     "es": "una entrega gratuita (tipo de pago 3) no es válida para crédito fiscal: emítela en un comprobante de consumo",
@@ -1189,15 +1569,30 @@
     "en": "The send to the DGII did not end with an answer (timeout, dropped connection or server error) and may have reached it. It is not resent blind: the DGII will first be asked what it holds.",
     "pt": "O envio à DGII não terminou com uma resposta (tempo esgotado, conexão interrompida ou erro do servidor) e pode tê-la alcançado. Ele não é reenviado às cegas: primeiro será consultado o que a DGII tem."
   },
+  "einvoicing.do.offline_document_certificate_differs": {
+    "es": "El comprobante {{document}} no está firmado con el certificado que se entregó a la caja. No se registró ni se envió: revísalo con quien administra los comprobantes fiscales.",
+    "en": "Document {{document}} is not signed with the certificate that was given to the till. It was neither recorded nor sent: review it with whoever manages your fiscal documents.",
+    "pt": "O comprovante {{document}} não está assinado com o certificado entregue ao caixa. Não foi registrado nem enviado: revise com quem administra os comprovantes fiscais."
+  },
+  "einvoicing.do.offline_document_differs": {
+    "es": "El comprobante {{document}} que firmó la caja no dice lo mismo que la venta. No se registró ni se envió: revísalo con quien administra los comprobantes fiscales.",
+    "en": "Document {{document}}, signed at the till, does not say the same as the sale. It was neither recorded nor sent: review it with whoever manages your fiscal documents.",
+    "pt": "O comprovante {{document}} assinado no caixa não diz o mesmo que a venda. Não foi registrado nem enviado: revise com quem administra os comprovantes fiscais."
+  },
+  "einvoicing.do.offline_document_signature_invalid": {
+    "es": "La firma del comprobante {{document}} no es válida. No se registró ni se envió: revísalo con quien administra los comprobantes fiscales.",
+    "en": "The signature of document {{document}} is not valid. It was neither recorded nor sent: review it with whoever manages your fiscal documents.",
+    "pt": "A assinatura do comprovante {{document}} não é válida. Não foi registrado nem enviado: revise com quem administra os comprovantes fiscais."
+  },
   "einvoicing.do.tracking_id_not_found": {
     "es": "La DGII no reconoce el Track ID de este documento. No se toma como rechazo: revísalo y registra el Track ID correcto, o autoriza el reenvío.",
     "en": "The DGII does not recognize this document's Track ID. It is not taken as a rejection: review it and record the correct Track ID, or authorize resending it.",
     "pt": "A DGII não reconhece o Track ID deste documento. Não é tomado como rejeição: revise-o e registre o Track ID correto, ou autorize o reenvio."
   },
   "einvoicing.submission_outcome_unknown_overdue": {
-    "es": "El resultado de este documento ante la autoridad sigue sin conocerse después de {{hours}} horas. Requiere revisión.",
-    "en": "This document's outcome with the authority is still unknown after {{hours}} hours. It requires review.",
-    "pt": "O resultado deste documento perante a autoridade continua desconhecido após {{hours}} horas. Requer revisão."
+    "es": "El resultado de este documento ante la autoridad sigue sin conocerse después de {{hours}} horas y ya no se consulta solo: requiere revisión. Causa: {{cause}}",
+    "en": "This document's outcome with the authority is still unknown after {{hours}} hours and is no longer queried on its own: it requires review. Cause: {{cause}}",
+    "pt": "O resultado deste documento perante a autoridade continua desconhecido após {{hours}} horas e já não é consultado automaticamente: requer revisão. Causa: {{cause}}"
   },
   "einvoicing.sealed_payload_tampered": {
     "es": "El documento sellado guardado no coincide con su huella digital: no se transmite. Requiere revisión inmediata.",
@@ -1228,5 +1623,190 @@
     "es": "Identificador {{trackingId}} de la autoridad registrado a mano: {{reason}}. Se confirmará con la autoridad antes de darlo por bueno.",
     "en": "Authority handle {{trackingId}} recorded by hand: {{reason}}. It will be confirmed with the authority before it is relied on.",
     "pt": "Identificador {{trackingId}} da autoridade registrado manualmente: {{reason}}. Será confirmado com a autoridade antes de ser considerado válido."
+  },
+  "einvoicing.regime_not_configured": {
+    "es": "Falta para {{regime}}: {{missing}}. El documento queda sin enviar y se reintenta solo cada hora; lo que es de la empresa se completa en Configuración › Facturación electrónica.",
+    "en": "Missing for {{regime}}: {{missing}}. The document is left unsent and is retried every hour; what is the company's to supply goes in Settings › Electronic invoicing.",
+    "pt": "Falta para {{regime}}: {{missing}}. O documento fica sem envio e é reenviado a cada hora; o que cabe à empresa completa-se em Configurações › Faturamento eletrônico."
+  },
+  "einvoicing.received.addressed_to_another": {
+    "es": "El comprobante {{document}} está emitido a otro comprador: tu empresa no puede responderlo.",
+    "en": "Document {{document}} was issued to another buyer: your company cannot answer it.",
+    "pt": "O documento {{document}} foi emitido a outro comprador: sua empresa não pode respondê-lo."
+  },
+  "einvoicing.received.answer_already_delivered": {
+    "es": "La respuesta al comprobante {{document}} ya llegó a sus destinatarios; no hay nada que reenviar.",
+    "en": "The answer to document {{document}} has reached its recipients; there is nothing to send again.",
+    "pt": "A resposta ao documento {{document}} já chegou aos destinatários; não há nada a reenviar."
+  },
+  "einvoicing.received.answer_already_given": {
+    "es": "Ya respondiste al comprobante {{document}} y esa respuesta salió de tu empresa: no se puede cambiar por otra.",
+    "en": "You already answered document {{document}} and that answer left your company: it cannot be replaced by another.",
+    "pt": "Você já respondeu ao documento {{document}} e essa resposta saiu da sua empresa: não pode ser trocada por outra."
+  },
+  "einvoicing.received.answer_in_flight": {
+    "es": "La respuesta al comprobante {{document}} se está enviando en este momento; espera el resultado.",
+    "en": "The answer to document {{document}} is being sent right now; wait for the result.",
+    "pt": "A resposta ao documento {{document}} está sendo enviada neste momento; aguarde o resultado."
+  },
+  "einvoicing.received.no_answer_given": {
+    "es": "Todavía no has respondido a este comprobante.",
+    "en": "You have not answered this document yet.",
+    "pt": "Você ainda não respondeu a este documento."
+  },
+  "einvoicing.received.no_answering_service": {
+    "es": "La facturación electrónica no está activa en esta instalación: no hay quien firme y envíe la respuesta.",
+    "en": "Electronic invoicing is not active in this installation: there is nothing to sign and send the answer with.",
+    "pt": "O faturamento eletrônico não está ativo nesta instalação: não há quem assine e envie a resposta."
+  },
+  "einvoicing.received.not_accepted_by_authority": {
+    "es": "La autoridad tributaria no tiene el comprobante {{document}} como válido, y solo se responde a uno que ella aceptó. No lo registres como compra: reclama uno válido al proveedor.",
+    "en": "The tax authority does not hold document {{document}} as valid, and only one it accepted is answered. Do not enter it as a purchase: ask the supplier for a valid one.",
+    "pt": "A autoridade tributária não tem o documento {{document}} como válido, e só se responde a um que ela aceitou. Não o registre como compra: peça um válido ao fornecedor."
+  },
+  "einvoicing.received.recorded_as_purchase": {
+    "es": "El comprobante {{document}} ya está registrado como compra. Anula esa factura antes de rechazarlo.",
+    "en": "Document {{document}} is already recorded as a purchase. Void that bill before rejecting it.",
+    "pt": "O documento {{document}} já está registrado como compra. Anule essa fatura antes de rejeitá-lo."
+  },
+  "einvoicing.received.type_takes_no_answer": {
+    "es": "La autoridad no recibe una respuesta comercial para un comprobante {{type}}.",
+    "en": "The authority takes no commercial answer to a {{type}} document.",
+    "pt": "A autoridade não recebe uma resposta comercial para um documento {{type}}."
+  },
+  "einvoicing.missing.cl.acteco": {
+    "es": "el código de actividad económica (Acteco)",
+    "en": "the economic activity code (Acteco)",
+    "pt": "o código de atividade econômica (Acteco)"
+  },
+  "einvoicing.missing.cl.origin_commune": {
+    "es": "la comuna y la ciudad de origen",
+    "en": "the commune and city of origin",
+    "pt": "a comuna e a cidade de origem"
+  },
+  "einvoicing.missing.cl.caf_for_folio": {
+    "es": "el archivo CAF que autoriza este folio",
+    "en": "the CAF file that authorizes this folio",
+    "pt": "o arquivo CAF que autoriza este folio"
+  },
+  "einvoicing.missing.cl.dte_document_id": {
+    "es": "el identificador del documento en el DTE",
+    "en": "the document identifier in the DTE",
+    "pt": "o identificador do documento no DTE"
+  },
+  "einvoicing.missing.cl.stamp_dd_block": {
+    "es": "el bloque DD del timbre",
+    "en": "the DD block of the stamp",
+    "pt": "o bloco DD do timbre"
+  },
+  "einvoicing.missing.cl.caf_private_key": {
+    "es": "la clave privada (RSASK) del archivo CAF",
+    "en": "the private key (RSASK) of the CAF file",
+    "pt": "a chave privada (RSASK) do arquivo CAF"
+  },
+  "einvoicing.missing.cl.certificate": {
+    "es": "tu certificado digital del SII",
+    "en": "your SII digital certificate",
+    "pt": "o seu certificado digital do SII"
+  },
+  "einvoicing.missing.pe.document_type": {
+    "es": "el tipo de comprobante del documento",
+    "en": "the receipt type of the document",
+    "pt": "o tipo de comprovante do documento"
+  },
+  "einvoicing.missing.pe.certificate_and_sol": {
+    "es": "tu certificado digital y tus claves SOL",
+    "en": "your digital certificate and your SOL credentials",
+    "pt": "o seu certificado digital e as tuas chaves SOL"
+  },
+  "einvoicing.missing.mx.csd": {
+    "es": "el Certificado de Sello Digital (CSD)",
+    "en": "the Digital Seal Certificate (CSD)",
+    "pt": "o Certificado de Selo Digital (CSD)"
+  },
+  "einvoicing.missing.ec.establishment_and_point": {
+    "es": "el establecimiento y el punto de emisión del SRI",
+    "en": "the SRI establishment and issuing point",
+    "pt": "o estabelecimento e o ponto de emissão do SRI"
+  },
+  "einvoicing.missing.numeric_code": {
+    "es": "el código numérico de ocho dígitos",
+    "en": "the eight-digit numeric code",
+    "pt": "o código numérico de oito dígitos"
+  },
+  "einvoicing.missing.ec.certificate": {
+    "es": "tu certificado de firma electrónica",
+    "en": "your electronic signature certificate",
+    "pt": "o seu certificado de assinatura eletrônica"
+  },
+  "einvoicing.missing.co.technical_key": {
+    "es": "la ClaveTécnica de la resolución de facturación",
+    "en": "the ClaveTécnica of the invoicing resolution",
+    "pt": "a ClaveTécnica da resolução de faturamento"
+  },
+  "einvoicing.missing.co.certificate": {
+    "es": "tu certificado de firma digital",
+    "en": "your digital signature certificate",
+    "pt": "o seu certificado de assinatura digital"
+  },
+  "einvoicing.missing.do.certificate": {
+    "es": "tu certificado digital de la DGII",
+    "en": "your DGII digital certificate",
+    "pt": "o seu certificado digital da DGII"
+  },
+  "einvoicing.missing.ar.point_of_sale": {
+    "es": "el punto de venta habilitado por AFIP",
+    "en": "the point of sale enabled by AFIP",
+    "pt": "o ponto de venda habilitado pela AFIP"
+  },
+  "einvoicing.missing.ar.transmission": {
+    "es": "la transmisión de AFIP en Configuración › Facturación electrónica",
+    "en": "the AFIP transmission in Settings › Electronic invoicing",
+    "pt": "a transmissão da AFIP em Configurações › Faturamento eletrônico"
+  },
+  "einvoicing.missing.ar.last_authorized_number": {
+    "es": "el último número autorizado por AFIP",
+    "en": "the last number authorized by AFIP",
+    "pt": "o último número autorizado pela AFIP"
+  },
+  "einvoicing.missing.ar.certificate": {
+    "es": "tu certificado de AFIP",
+    "en": "your AFIP certificate",
+    "pt": "o seu certificado da AFIP"
+  },
+  "einvoicing.missing.br.ibge_codes": {
+    "es": "los códigos IBGE del estado y del municipio del emisor",
+    "en": "the IBGE codes of the issuer's state and municipality",
+    "pt": "os códigos IBGE do estado e do município do emitente"
+  },
+  "einvoicing.missing.br.infnfe_id": {
+    "es": "el atributo Id de infNFe",
+    "en": "the Id attribute of infNFe",
+    "pt": "o atributo Id de infNFe"
+  },
+  "einvoicing.missing.br.certificate": {
+    "es": "tu certificado A1 o A3",
+    "en": "your A1 or A3 certificate",
+    "pt": "o seu certificado A1 ou A3"
+  },
+  "einvoicing.missing.document_fiscal_number": {
+    "es": "el número fiscal del documento",
+    "en": "the document's fiscal number",
+    "pt": "o número fiscal do documento"
+  },
+  "einvoicing.no_regime_for_country": {
+    "es": "Esta aplicación no transmite documentos a la autoridad fiscal del país {{country}}: el documento queda sin enviar. Revisa el país de la empresa.",
+    "en": "This application does not transmit documents to the tax authority of country {{country}}: the document is left unsent. Check the company's country.",
+    "pt": "Esta aplicação não transmite documentos à autoridade fiscal do país {{country}}: o documento fica sem envio. Verifica o país da empresa."
+  },
+  "einvoicing.submission_exchange_interrupted": {
+    "es": "El envío a la autoridad se interrumpió antes de recibir su respuesta ({{detail}}), y pudo haberle llegado. No se reenvía a ciegas: primero se le consulta qué tiene.",
+    "en": "The exchange with the authority broke off before its answer arrived ({{detail}}), and the document may have reached it. It is not resent blind: the authority is asked first what it holds.",
+    "pt": "O envio à autoridade foi interrompido antes de chegar a resposta ({{detail}}), e o documento pode tê-la alcançado. Não é reenviado às cegas: primeiro pergunta-se à autoridade o que tem."
+  },
+  "einvoicing.submission_step_failed": {
+    "es": "Falló un paso de esta aplicación al preparar o enviar el documento ({{detail}}). Se reintenta solo; si se repite, avisa a soporte con este detalle.",
+    "en": "A step of this application failed while preparing or sending the document ({{detail}}). It is retried on its own; if it keeps happening, tell support with this detail.",
+    "pt": "Um passo desta aplicação falhou ao preparar ou enviar o documento ({{detail}}). É reenviado automaticamente; se se repetir, avisa o suporte com este detalhe."
   }
 }

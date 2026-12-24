@@ -30,6 +30,7 @@
 import 'reflect-metadata';
 import { Client } from 'pg';
 import { DataSource, MigrationInterface } from 'typeorm';
+import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 
 import { AppDataSource } from '../../apps/backend/api/src/app/database/data-source';
 
@@ -177,7 +178,7 @@ async function main() {
   await a.query(`CREATE DATABASE "${PROBE_DB}"`);
   await a.end();
 
-  const ds = new DataSource({ ...(AppDataSource.options as never), database: PROBE_DB, logging: false });
+  const ds = new DataSource({ ...(AppDataSource.options as PostgresConnectionOptions), database: PROBE_DB, logging: false });
   await ds.initialize();
 
   let applied = 0;

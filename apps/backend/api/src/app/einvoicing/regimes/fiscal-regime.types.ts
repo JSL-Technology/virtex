@@ -1,9 +1,12 @@
 import { FiscalDelivery } from '../entities/fiscal-submission-attempt.entity';
+import type { FiscalNotice } from '../entities/fiscal-submission.entity';
 import { EntityManager } from 'typeorm';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { citedAuthorityMessages } from '../../markets';
 import { Invoice, PaymentMethod } from '../../invoices/entities/invoice.entity';
 import { LoadedCertificate } from '../services/certificate-vault.service';
-import type { FiscalDocumentEventsPort } from './fiscal-document-events.port';
+import type { NumberRangeVoidsPort, ReceivedAnswersPort } from './fiscal-document-events.port';
+import type { OfflineIssuingPort } from './offline-issuing.port';
 
 /**
  * One country's electronic invoicing regime, from the document to the authority's verdict.
@@ -126,8 +129,25 @@ export interface FiscalTransmissionResult {
   trackingId?: string | null;
   /** The stamp the authority returned, where it returns one to keep. */
   authorization?: string | null;
-  /** Every message the authority sent, verbatim. Never summarised: they are the audit evidence. */
+  /**
+   * What the AUTHORITY said in this exchange, verbatim, and nothing else (QA-25). Never summarised:
+   * they are the audit evidence. Empty where it said nothing or was not reached — what the regime
+   * itself has to say goes in `notice`, which a screen labels as this application's, not the
+   * authority's.
+   */
   messages: string[];
+  /**
+   * The authority's own code beside each of its messages, by the message's text, where its answer
+   * carried one (the DGII's `mensajes[].codigo`). Kept as it came: the authorities that send codes
+   * do not all publish what they mean, so a screen shows the code beside the words, never instead.
+   */
+  messageCodes?: Record<string, string>;
+  /**
+   * The regime's own word on the outcome, where it has one: the authority could not be reached, a
+   * lookup failed, the document was found already filed and adopted, communication is switched off
+   * in this environment. A catalogue key and its data; never prose, and never the authority's words.
+   */
+  notice?: FiscalNotice | null;
   /**
    * Whether the authority counts the document's number as spent, where it says (the DGII's
    * `secuenciaUtilizada`). False on a rejection: the number may carry the corrected document.
@@ -209,10 +229,10 @@ export interface FiscalRegimeContext {
   /**
    * The document a note modifies, when it is not an invoice of this product: a till sale, which a
    * return's credit note cites (DO: the E32 an E34 credits). Named with its fiscal number, the date
-   * it was issued on, and the market's code for why. A note of an invoice reads its original from
-   * `invoice.originalInvoiceId` instead.
+   * it was issued on, its total in the company's currency, and the market's code for why. A note of
+   * an invoice reads its original from `invoice.originalInvoiceId` instead.
    */
-  modifies?: { fiscalNumber: string; issuedOn: string; referenceCode: string; reason?: string };
+  modifies?: { fiscalNumber: string; issuedOn: string; total: number; referenceCode: string; reason?: string };
 }
 
 /**
@@ -250,6 +270,15 @@ export interface FiscalRegimeAdapter {
   build(context: FiscalRegimeContext): Promise<SealedFiscalDocument>;
 
   /**
+   * Whether the document, as it is about to be issued, is one this regime will build: its rules and
+   * its schema, checked inside the transaction that numbers it, with nothing signed or sent
+   * (QA-05). Throws `FiscalDocumentRefusedError` for a document it refuses, so the issue is undone
+   * before its number is spent. A regime that implements it promises that its `build` depends on
+   * nothing the document does not already hold at issuance.
+   */
+  assertIssuable?(context: FiscalRegimeContext): Promise<void>;
+
+  /**
    * The taxpayer's active certificate for this regime, decrypted for the length of one signature.
    *
    * Part of the interface rather than each adapter's private business because `seal` takes the
@@ -261,11 +290,18 @@ export interface FiscalRegimeAdapter {
   loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate>;
 
   /**
-   * What this regime does with a declaration ABOUT documents — a counterparty's verdict, a void of
-   * authorised numbers — where it has one. Absent in a regime whose authority receives none, and
-   * the door then says so instead of naming a country's service.
+   * Declaring authorised numbers that will never be used, and answering a document a counterparty
+   * issued, where the regime has them. Absent in a regime whose authority receives neither, and the
+   * door then says so instead of naming a country's service.
    */
-  readonly documentEvents?: FiscalDocumentEventsPort;
+  readonly rangeVoids?: NumberRangeVoidsPort;
+  readonly receivedAnswers?: ReceivedAnswersPort;
+
+  /**
+   * Issuing documents at a till that cannot reach the server, where the authority allows it and the
+   * seal needs nobody else (R-05). Absent, a till without the server hands pre-printed documents.
+   */
+  readonly offlineIssuing?: OfflineIssuingPort;
 
   /**
    * Whether a document a SUPPLIER issued to the company is valid before the authority. Optional: a
@@ -369,6 +405,52 @@ export interface FiscalRegimeAdapter {
   credentialsFixed?(organizationId: string): Promise<void>;
 }
 
+/** One reason a regime's rules or schema refuse a document, by the regime's own field name. */
+export interface FiscalDocumentIssue {
+  /** The element as the authority's format names it (`RNCComprador`): an identifier, not prose. */
+  field: string;
+  messageKey: string;
+  /** Interpolation values. Data — an amount, a code, a line number — never prose. */
+  params?: Record<string, unknown>;
+}
+
+/**
+ * The document, as it stands, is refused by its regime's own rules or schema, before anything is
+ * signed or sent (QA-05). A fault in the document's data: no retry changes it, only a correction
+ * or an annulment does. The outbox therefore stops at it instead of retrying, and issuance refuses
+ * it before its number is drawn for good.
+ */
+export class FiscalDocumentRefusedError extends Error {
+  constructor(
+    readonly issues: readonly FiscalDocumentIssue[],
+    message = `document refused before transmission: ${issues.map((issue) => `${issue.field} (${issue.messageKey})`).join('; ')}`,
+  ) {
+    super(message);
+    this.name = 'FiscalDocumentRefusedError';
+  }
+}
+
+/**
+ * The authority publishes no such service in the environment the company works in (R-21): the DGII
+ * withdrew «Consulta de estado e-CF» and «Anulación de rangos» from its certification environment
+ * (*Descripción Técnica Servicios DGII*, bitácora of 28-12-2020). An answer about the environment,
+ * not a failure: nothing was sent, no retry changes it, and asking an address the authority does
+ * not publish only ever answered 404. `messageKey` is the regime's own, worded for the reader.
+ */
+export class AuthorityServiceNotOfferedError extends Error {
+  constructor(
+    readonly messageKey: string,
+    readonly environment: string,
+  ) {
+    super(`${messageKey}: not offered in the ${environment} environment`);
+    this.name = 'AuthorityServiceNotOfferedError';
+  }
+
+  get params(): Record<string, unknown> {
+    return { environment: this.environment };
+  }
+}
+
 /** Thrown by a regime when the tenant has not configured what it needs. Never a 500. */
 /**
  * The authority refused the company's CREDENTIALS, not a document: a certificate not delegated for
@@ -382,16 +464,32 @@ export abstract class FiscalCredentialsRefusedError extends BadRequestError {
     messageKey: string,
     /** What the authority said, verbatim, as the outbox records it. */
     readonly authorityMessages: readonly string[],
+    /** The market whose authority said it, so its words are cited in the reader's language. */
+    readonly countryCode: string,
   ) {
-    super(messageKey, { detail: authorityMessages.join(' · ') });
+    // Cited, not joined into one string: each message is worded in the reader's language where the
+    // market's catalogue knows it, and quoted as the authority wrote it where it does not.
+    super(messageKey, { detail: citedAuthorityMessages(countryCode, authorityMessages) });
   }
 }
 
+/**
+ * The regime lacks something of the company's to build or send the document. `missing` is the
+ * catalogue key naming what (`einvoicing.missing.*`), so the notice the outbox keeps is worded in the
+ * reader's language (QA-25); the error's own message is for the logs.
+ */
 export class RegimeNotConfigured extends Error {
+  readonly messageKey = 'einvoicing.regime_not_configured';
   constructor(
     readonly regime: string,
     readonly missing: string,
+    readonly missingParams: Record<string, unknown> = {},
   ) {
-    super(`${regime}: falta configurar ${missing}`);
+    super(`${regime}: not configured (${missing})`);
+  }
+
+  /** The notice the outbox keeps: what is missing, as a cited message the reader's language words. */
+  get notice(): FiscalNotice {
+    return { messageKey: this.messageKey, params: { regime: this.regime, missing: { messageKey: this.missing, params: this.missingParams } } };
   }
 }

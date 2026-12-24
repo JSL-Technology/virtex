@@ -1,0 +1,47 @@
+URL http://localhost:4200/e/virtex-dev/accounts-payable/payments/new?billId=38275b08-ce2d-49fc-8781-d19dba094309
+[{"id":"paymentDate","fc":null,"type":"text","val":"19/12/2026","lab":"Fecha de pago","aria":null},{"id":"bankAccountId","fc":null,"type":"text","val":"Caja general (DOP)","lab":"Cuenta bancaria *","aria":null},{"id":"","fc":"reference","type":"text","val":"","lab":"Referencia","aria":null},{"id":"","fc":"amount","type":"text","val":"42500","lab":"","aria":null},{"id":"","fc":"taxWithheld","type":"text","val":"0","lab":"","aria":null},{"id":"","fc":"incomeTaxWithheld","type":"text","val":"0","lab":"","aria":null},{"id":"","fc":"discount","type":"text","val":"0","lab":"","aria":null}]
+Inicio
+Clientes
+Factura de venta #FAC-00000001
+Factura de venta #FAC-00000004
+Tipos de cambio
+Tickets de punto de venta
+Facturas de proveedor
+Nuevo pago a proveedor
+Factura de proveedor B0100000123
+Factura de proveedor B0100000045
+Factura de proveedor Sin NCF
+Factura de proveedor Sin NCF
+7
+Pagar facturas de proveedor
+
+Facturas de proveedor
+
+Sin cambios
+Cancelar
+Registrar pago
+Fecha de pago
+Cuenta bancaria *
+
+Referencia
+Facturas a pagar
+B0100000123 · Suministros Delta SRL · RD$3,540.00
+B0100000045 · Pedro Martínez · RD$42,500.00
+19/12/2026 · Cloud Services Inc. · US$170.00
+E310000000777 · Suministros Delta SRL · RD$23,600.00
+Factura	Saldo	Efectivo	ITBIS retenido	ISR retenido	Descuento	Salda	
+B0100000045
+Pedro Martínez
+	RD$42,500.00					42,500.00	×
+Efectivo
+42,500.00
+Retenciones
+0.00
+Descuento
+0.00
+Salda
+42,500.00
+
+Este pago supera lo disponible en la cuenta (RD$3,966.00): la dejará en negativo.
+console=1 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)

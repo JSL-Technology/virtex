@@ -32,6 +32,8 @@ export interface Customer {
    * read it had to cast.
    */
   taxpayerType?: string | null;
+  /** The tax regime of its own they are under, by a code of the market's; null under the ordinary one. */
+  taxRegime?: string | null;
   /** The terms as they are printed on the document: "Neto 30", "Contado". */
   paymentTerms?: string | null;
   /**

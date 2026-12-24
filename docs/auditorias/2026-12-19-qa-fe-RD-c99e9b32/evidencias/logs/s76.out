@@ -1,0 +1,8 @@
+== 609 609 · Pagos al exterior · diciembre de 2026 | Generada | Última generación | 19/12/2026, 03:03 a. m. | Registros | 1 | Huella del archivo (SHA-256) | 6a92254dc12c003b91cb7ee429b46c1c0b4fada308498e385d1d2d34a143908d | Descargar | Comprobar | Declarar presentada
+TOASTS ["Información\n\nGenerado: 1 registros."]
+SAVED dl/returns/609-202612.txt DGII_609_202612.txt
+RESPS [
+ "201 POST /compliance/filings/609/2026/12/check {\"kind\":\"609\",\"year\":2026,\"month\":12,\"status\":\"GENERATED\",\"recordCount\":1,\"lastHash\":\"6a92254dc12c003b91cb7ee429b46c1c0b4fada308498e385d1d2d34a143908d\",\"lastGeneratedAt\":\"2026-12-19T07:03:01.834Z\",\"submittedRecordCount\":null,\"submittedAt\":null,\"submissionReference\":null,\"changedSinceSubmission\":false,\"dispensation\":null}",
+ "200 GET /compliance/returns/609?year=2026&month=12 [text/plain; charset=utf-8]"
+]
+console=0 pageerror=0 failed=0 http>=400=0

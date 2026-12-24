@@ -10,7 +10,7 @@ el entorno que describe [entorno.txt](../mediciones/entorno.txt).
   - Los scripts viven en otra carpeta y reciben las rutas como argumentos.
   - Python se ejecuta siempre con `-I` (modo aislado) y nunca desde la carpeta de datos.
 - **Las salidas intermedias traen datos personales y nunca se versionan.** Son la lista de identificadores
-  (`ids.txt`), la de rechazos (`fallas.txt` y el JSON del validador, con su lista `failing`) y el TSV del
+  («ids.txt»), la de rechazos («fallas.txt» y el JSON del validador, con su lista `failing`) y el TSV del
   laboratorio. Se borran al terminar, igual que la base `rnc_lab`.
 
 ## Qué hace cada script

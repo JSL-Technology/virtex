@@ -68,6 +68,47 @@ export interface MarketEInvoicing {
   printedQrVersion?: number;
   /** What the product does with the regime. */
   coverage: CoverageLine;
+  /**
+   * The messages the authority is known to send, so a reader in another language reads them in
+   * theirs. Absent where the product has no regime for the market, or the authority answers in the
+   * only language its companies read.
+   */
+  authorityMessages?: MarketAuthorityMessages;
+}
+
+/**
+ * A message an authority is known to send in its answers, recognised by its words, and the
+ * catalogue key that says it in the reader's language.
+ *
+ * Authorities answer in their own language: the DGII in Spanish, to a company that may work in
+ * English or Portuguese. What the authority said is kept as it said it — it is the evidence of the
+ * verdict — and a message the catalogue recognises is also shown in the reader's words. One it does
+ * not recognise is shown as the authority wrote it, and said to be so: a guessed translation of a
+ * fiscal verdict is worse than the original.
+ */
+export interface AuthorityMessagePattern {
+  /** Stable, for tests and for whoever adds a translation: `signature_invalid`. */
+  id: string;
+  /**
+   * The authority's wording, matched against its message as `comparableAuthorityText` leaves it
+   * (accents removed, spaces collapsed) with letter case ignored. Written with `publishedWording`
+   * from the published sentence wherever the authority publishes one. Named groups become the
+   * key's parameters (an RNC, an e-NCF).
+   */
+  pattern: RegExp;
+  messageKey: string;
+  /**
+   * Where the wording comes from: the authority's document and page, or — where it publishes none —
+   * where it was observed. A pattern with no source is not admitted (`market-catalogue.spec.ts`).
+   */
+  source: string;
+}
+
+/** What a market's authority says in its answers, and in which language (see {@link AuthorityMessagePattern}). */
+export interface MarketAuthorityMessages {
+  /** BCP 47 tag of the language the authority answers in: `es`. */
+  language: string;
+  catalogue: readonly AuthorityMessagePattern[];
 }
 
 /** An authority environment, as `fiscal_regime_settings.environment` stores it. */

@@ -1,7 +1,7 @@
 # Evidencias del padrón RNC de la DGII
 
 **Fecha:** 2026-12-20. Respaldan [el padrón RNC de la DGII](../README.md),
-[ADR-0031](../../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) y las cifras del padrón que
+[ADR-0047](../../../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md) y las cifras del padrón que
 cita [VIRTEX Business Network](../../business-network/README.md).
 
 **Regla de esta carpeta: solo agregados.**
@@ -22,10 +22,10 @@ su tamaño y sus huellas.
 
 | Archivo | Qué es | Qué respalda |
 |---|---|---|
-| [mediciones/perfil-agregado.txt](mediciones/perfil-agregado.txt) | Perfil del archivo completo: filas, longitudes, estados, regímenes, tipos, actividades, fechas, caracteres dañados, empresas conocidas y cruce con el validador de VIRTEX | Secciones 1 y 2 del padrón y los conteos de ADR-0031 y de Business Network (por ejemplo, las 296,340 personas) |
+| [mediciones/perfil-agregado.txt](mediciones/perfil-agregado.txt) | Perfil del archivo completo: filas, longitudes, estados, regímenes, tipos, actividades, fechas, caracteres dañados, empresas conocidas y cruce con el validador de VIRTEX | Secciones 1 y 2 del padrón y los conteos de ADR-0047 y de Business Network (por ejemplo, las 296,340 personas) |
 | [mediciones/validador-virtex.json](mediciones/validador-virtex.json) | Resultado de pasar `isValidDominicanTaxId` por los 803,417 identificadores: 45 rechazos (5 RNC de empresas y 40 cédulas, estas solo en agregado) y 1 identificador de otra longitud | Sección 2 del padrón (el hallazgo) |
 | [mediciones/excepciones-python-stdnum.txt](mediciones/excepciones-python-stdnum.txt) | Las listas de excepciones de python-stdnum comparadas con el padrón y con los rechazos de VIRTEX | Sección 2: la confirmación externa |
-| [mediciones/laboratorio-postgresql.txt](mediciones/laboratorio-postgresql.txt) | Salida del laboratorio en PostgreSQL 16: tiempos de carga y de índice, tamaños y planes de consulta | Sección 8 del padrón y el tamaño por celda de ADR-0031 |
+| [mediciones/laboratorio-postgresql.txt](mediciones/laboratorio-postgresql.txt) | Salida del laboratorio en PostgreSQL 16: tiempos de carga y de índice, tamaños y planes de consulta | Sección 8 del padrón y el tamaño por celda de ADR-0047 |
 | [mediciones/entorno.txt](mediciones/entorno.txt) | Versiones de Python, Node.js, PostgreSQL y del código de VIRTEX que se usaron | Que todo lo anterior se puede repetir |
 | [scripts/](scripts/README.md) | Los scripts que produjeron las mediciones, con su orden y sus comandos | — |
 | [terceros/](terceros/README.md) | Copias de archivos públicos de librerías de terceros, con su URL, su licencia y su huella | Sección 4 del padrón (las APIs de terceros) y la nota sobre `DGII_RNC.zip` |

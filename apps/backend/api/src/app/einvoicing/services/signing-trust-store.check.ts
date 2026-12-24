@@ -1,8 +1,8 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { readFileSync } from 'fs';
 import { Gauge, register } from 'prom-client';
 import { allMarkets } from '../../markets';
+import { isPem, pemOf } from '../../shared/utils/pem-source';
 import { parsePemBundle } from './certificate-trust';
 import { isDevLikeEnvironment } from '../../config/environment';
 
@@ -41,7 +41,7 @@ export function requiredStores(raw: string | undefined, production: boolean): st
  */
 export function inspectTrustStores(
   read: (key: string) => string | undefined,
-  { now = new Date(), required = [] as readonly string[], readFile = (path: string) => readFileSync(path, 'utf8') } = {},
+  { now = new Date(), required = [] as readonly string[], readFile = undefined as ((path: string) => string) | undefined } = {},
 ): TrustStoreReport[] {
   const countries = new Set<string>([
     ...allMarkets()
@@ -51,14 +51,16 @@ export function inspectTrustStores(
   ]);
   const reports: TrustStoreReport[] = [];
   for (const country of [...countries].sort()) {
-    const path = read(`SIGNING_TRUSTED_CA_BUNDLE_${country}`)?.trim() || null;
-    if (!path) {
+    const source = read(`SIGNING_TRUSTED_CA_BUNDLE_${country}`)?.trim();
+    // For the log: where it came from, never the certificates themselves.
+    const path = source && isPem(source) ? `SIGNING_TRUSTED_CA_BUNDLE_${country}` : (source ?? null);
+    if (!source) {
       reports.push({ country, path: null, certificates: 0, inForce: 0, nearestExpiry: null, problem: 'not_configured' });
       continue;
     }
     let certificates;
     try {
-      certificates = parsePemBundle(readFile(path));
+      certificates = parsePemBundle(pemOf(source, readFile));
     } catch (error) {
       reports.push({ country, path, certificates: 0, inForce: 0, nearestExpiry: null, problem: 'unreadable', detail: (error as Error).message });
       continue;
@@ -84,10 +86,20 @@ export function blockingProblems(reports: readonly TrustStoreReport[], required:
   );
 }
 
-const nearestExpirySeconds = (() => {
-  const name = 'signing_trust_store_nearest_expiry_seconds';
-  return (register.getSingleMetric(name) as Gauge<string>) ?? new Gauge({ name, help: 'Seconds until the first certificate authority of a market\'s signing trust store expires', labelNames: ['country'] });
-})();
+/** When the first authority of each market's store expires, as the last check found it. */
+const nearestExpiry = new Map<string, number>();
+
+if (!register.getSingleMetric('signing_trust_store_nearest_expiry_seconds')) {
+  new Gauge({
+    name: 'signing_trust_store_nearest_expiry_seconds',
+    help: "Seconds until the first certificate authority of a market's signing trust store expires",
+    labelNames: ['country'],
+    // Counted at each scrape: set once at boot, a process up for weeks said it had weeks more.
+    collect() {
+      for (const [country, at] of nearestExpiry) this.set({ country }, Math.round((at - Date.now()) / 1000));
+    },
+  });
+}
 
 /**
  * The signing trust stores, checked when the application starts (audit 2026-12-12, N-05).
@@ -122,7 +134,7 @@ export class SigningTrustStoreCheck implements OnApplicationBootstrap {
         continue;
       }
       const days = report.nearestExpiry ? Math.floor((report.nearestExpiry.getTime() - now) / 86_400_000) : null;
-      if (report.nearestExpiry) nearestExpirySeconds.set({ country: report.country }, Math.round((report.nearestExpiry.getTime() - now) / 1000));
+      if (report.nearestExpiry) nearestExpiry.set(report.country, report.nearestExpiry.getTime());
       const message = `${report.country}: signing trust store with ${report.inForce}/${report.certificates} certificate authorities in force; first expiry in ${days} days.`;
       if (days !== null && days < EXPIRY_WARNING_DAYS) this.logger.warn(message);
       else this.logger.log(message);

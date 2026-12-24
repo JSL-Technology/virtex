@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Governance of `main` (audit 2026-12-13, H-01).
+ * Governance of `main` and of the version tags (audits 2026-12-13 H-01, 2026-12-18 R-04).
  *
  * Static checks (every pull request, no credentials):
  *   - `.github/rulesets/main.json` asks for everything the rule promises: no deletion and no
@@ -8,17 +8,21 @@
  *     every conversation resolved; «CI required» green on the exact commit (strict), reported by
  *     GitHub Actions itself (integration 15368, so no other app or commit status can stand in for
  *     it); CodeQL; and nobody allowed to bypass any of it.
+ *   - `.github/rulesets/version-tags.json` and `version-tag-creation.json`: a `v*` or `desktop-v*` tag
+ *     is what publishes, so only a maintainer creates one and nobody, not even them, moves or deletes
+ *     it. A tag that could be moved would put a published version's name on other code.
  *   - «CI required» is produced by exactly one job, in ci.yml. A second workflow defining a job of
  *     that name could otherwise turn the check green on its own; the job always runs, needs every
  *     other job of ci.yml, and fails on anything that is not a success (skipped and cancelled too).
  *   - No workflow runs untrusted pull-request code with the repository's secrets
  *     (`pull_request_target` checking out the head).
+ *   - Every third-party action is pinned to a commit: a tag can be moved to other code.
  *
  * Live check (`--live`, needs a token that can read the repository's rules):
- *   - the ruleset is applied on GitHub, active, and requires what the file requires;
+ *   - each ruleset is applied on GitHub, active, and requires what its file requires;
  *   - the effective rules GitHub reports for the default branch include them.
  *   It never changes anything: applying the ruleset is an administrator's act
- *   (tools/ci/apply-branch-ruleset.sh).
+ *   (tools/ci/apply-rulesets.sh).
  *
  *   node tools/ci/verify-governance.mjs                 # static
  *   node tools/ci/verify-governance.mjs --live [owner/repo]
@@ -32,7 +36,7 @@ import * as jsYaml from 'js-yaml';
 const yaml = { load: jsYaml.load ?? jsYaml.default?.load };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const RULESET_FILE = join(root, '.github', 'rulesets', 'main.json');
+const RULESETS = join(root, '.github', 'rulesets');
 const WORKFLOWS = join(root, '.github', 'workflows');
 const REQUIRED_CHECK = 'CI required';
 const GITHUB_ACTIONS_APP = 15368;
@@ -77,6 +81,48 @@ export function rulesetProblems(ruleset) {
   return problems;
 }
 
+/** What publishes: the images, and the desktop application. */
+export const VERSION_TAGS = ['refs/tags/v*', 'refs/tags/desktop-v*'];
+/** GitHub's own role ids: who may publish a version. */
+const MAINTAINERS = { 2: 'maintain', 5: 'admin' };
+
+function tagProblems(ruleset) {
+  const problems = [];
+  if (ruleset.enforcement !== 'active') problems.push(`enforcement is «${ruleset.enforcement}», not «active»`);
+  if (ruleset.target !== 'tag') problems.push('target is not a tag');
+  const { include = [], exclude = [] } = ruleset.conditions?.ref_name ?? {};
+  const missing = VERSION_TAGS.filter((ref) => !include.includes(ref) && !include.includes('~ALL'));
+  if (missing.length) problems.push(`does not apply to ${missing.join(', ')}`);
+  if (exclude.length) problems.push(`leaves out ${exclude.join(', ')}`);
+  return problems;
+}
+
+/** A published version stays what it was. */
+export function fixedTagsProblems(ruleset) {
+  const problems = tagProblems(ruleset);
+  const types = (ruleset.rules ?? []).map((rule) => rule.type);
+  if ((ruleset.bypass_actors ?? []).length > 0) problems.push('has bypass actors: nobody may move or delete a version');
+  for (const [type, what] of [['deletion', 'deleting'], ['update', 'moving'], ['non_fast_forward', 'force-pushing']]) {
+    if (!types.includes(type)) problems.push(`does not forbid ${what} a version tag`);
+  }
+  return problems;
+}
+
+/** Only a maintainer publishes one. */
+export function tagCreationProblems(ruleset) {
+  const problems = tagProblems(ruleset);
+  if (!(ruleset.rules ?? []).some((rule) => rule.type === 'creation')) problems.push('does not restrict who creates a version tag');
+  const outsiders = (ruleset.bypass_actors ?? []).filter((actor) => actor.actor_type !== 'RepositoryRole' || !MAINTAINERS[actor.actor_id]);
+  if (outsiders.length) problems.push(`lets ${outsiders.map((a) => `${a.actor_type} ${a.actor_id}`).join(', ')} create one, who is not a maintainer`);
+  return problems;
+}
+
+const RULES = [
+  { file: 'main.json', problems: rulesetProblems, promises: 'requires CI, review, resolved conversations, no force-push, no deletion, no bypass' },
+  { file: 'version-tags.json', problems: fixedTagsProblems, promises: 'nobody moves or deletes a version tag' },
+  { file: 'version-tag-creation.json', problems: tagCreationProblems, promises: 'only a maintainer creates a version tag' },
+];
+
 // ── The workflows ────────────────────────────────────────────────────────────────────────────
 
 function workflows() {
@@ -107,6 +153,11 @@ export function workflowProblems(all) {
       }
     }
   }
+  for (const { file, doc } of all) {
+    const steps = Object.values(doc.jobs ?? {}).flatMap((job) => [job?.uses, ...(job?.steps ?? []).map((step) => step.uses)]);
+    const loose = [...new Set(steps.filter((uses) => uses && !uses.startsWith('./') && !/@[0-9a-f]{40}$/.test(uses)))];
+    if (loose.length) problems.push(`${file}: ${loose.join(', ')} not pinned to a commit`);
+  }
   if (producers.length !== 1) {
     problems.push(`«${REQUIRED_CHECK}» is produced by ${producers.length} job(s) (${producers.map((p) => `${p.file}:${p.key}`).join(', ') || 'none'}); it must be exactly one, in ci.yml`);
     return problems;
@@ -134,20 +185,20 @@ function gh(path) {
   return JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
 }
 
-function live(repo, expected) {
+function live(repo, rules) {
   let applied;
   try {
-    applied = gh(`repos/${repo}/rulesets?includes_parents=true`);
+    applied = gh(`repos/${repo}/rulesets?includes_parents=true&per_page=100`);
   } catch (error) {
     check(false, 'live: could not read the repository rulesets', String(error.stderr ?? error.message).trim());
     return;
   }
-  const summary = applied.find((r) => r.name === expected.name);
-  check(Boolean(summary), `live: ruleset «${expected.name}» is applied on ${repo}`, summary ? `id ${summary.id}` : `${applied.length} ruleset(s), none with that name`);
-  if (summary) {
-    const full = gh(`repos/${repo}/rulesets/${summary.id}`);
-    const problems = rulesetProblems(full);
-    check(problems.length === 0, 'live: the applied ruleset requires everything', problems.join('; '));
+  for (const { name, problems, promises } of rules) {
+    const summary = applied.find((r) => r.name === name);
+    check(Boolean(summary), `live: ruleset «${name}» is applied on ${repo}`, summary ? `id ${summary.id}` : `${applied.length} ruleset(s), none with that name`);
+    if (!summary) continue;
+    const found = problems(gh(`repos/${repo}/rulesets/${summary.id}`));
+    check(found.length === 0, `live: ${promises}`, found.join('; '));
   }
   const effective = gh(`repos/${repo}/rules/branches/main`);
   const types = new Set(effective.map((r) => r.type));
@@ -159,15 +210,20 @@ function live(repo, expected) {
 
 function main() {
   const args = process.argv.slice(2);
-  const ruleset = JSON.parse(readFileSync(RULESET_FILE, 'utf8'));
-  const rp = rulesetProblems(ruleset);
-  check(rp.length === 0, '.github/rulesets/main.json requires CI, review, resolved conversations, no force-push, no deletion, no bypass', rp.join('; '));
+  const rules = RULES.map((rule) => ({ ...rule, ruleset: JSON.parse(readFileSync(join(RULESETS, rule.file), 'utf8')) }));
+  for (const { file, problems, promises, ruleset } of rules) {
+    const found = problems(ruleset);
+    check(found.length === 0, `.github/rulesets/${file}: ${promises}`, found.join('; '));
+  }
+  // apply-rulesets.sh applies every file of the folder: one nobody checks would be applied unseen.
+  const unchecked = readdirSync(RULESETS).filter((file) => !RULES.some((rule) => rule.file === file));
+  check(unchecked.length === 0, 'every ruleset file has its check', unchecked.join(', '));
   const wp = workflowProblems(workflows());
-  check(wp.length === 0, `«${REQUIRED_CHECK}» is one job of ci.yml, always runs, gates every job; no unsafe pull_request_target`, wp.join('; '));
+  check(wp.length === 0, `«${REQUIRED_CHECK}» is one job of ci.yml, always runs, gates every job; no unsafe pull_request_target; actions pinned`, wp.join('; '));
   if (args[0] === '--live') {
     const repo = args[1] ?? process.env.GITHUB_REPOSITORY;
     if (!repo) throw new Error('--live needs owner/repo or GITHUB_REPOSITORY');
-    live(repo, ruleset);
+    live(repo, rules.map(({ ruleset, ...rule }) => ({ ...rule, name: ruleset.name })));
   }
   for (const line of passes) console.log(`✓ ${line}`);
   for (const line of failures) console.error(`✗ ${line}`);

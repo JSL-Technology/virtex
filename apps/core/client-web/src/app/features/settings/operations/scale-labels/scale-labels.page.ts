@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { roundAmount } from '@virtex/shared/money';
 import {
   DEFAULT_SCALE_LABEL_LAYOUT,
   MASS_UNIT_KILOGRAMS,
@@ -70,7 +71,7 @@ export function sampleLabel(row: ScaleLabelFormatRow): { code: string; value: nu
   const largest = (10 ** digits - 1) / 10 ** row.decimals;
   let value = row.value === 'WEIGHT' ? 1.235 : 245.5;
   while (value > largest) value /= 10;
-  value = Math.round(value * 10 ** row.decimals) / 10 ** row.decimals;
+  value = roundAmount(value, row.decimals);
   const code = composeScaleLabel(layout, '123', value, row.prefix);
   return code ? { code, value } : null;
 }

@@ -16,6 +16,7 @@ import {
   ReceivedFiscalDocumentStatus,
 } from '../entities/received-fiscal-document.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
+import { AuthorityServiceNotOfferedError } from '../regimes/fiscal-regime.types';
 
 export type { ReceivedVerification };
 
@@ -71,6 +72,9 @@ export class ReceivedDocumentVerificationService implements ReceivedDocumentVeri
         // A process that may not call out (development, tests) cannot ask; production always can,
         // and an unreachable authority surfaces as the 503 it is — try again later.
         if (error instanceof ExternalEffectDisabledError) return { checked: false, reason: 'external_effects_disabled' };
+        // The environment the company works in has no such query (R-21: the DGII's certification):
+        // nobody can be asked, and a document there carries no fiscal validity to verify.
+        if (error instanceof AuthorityServiceNotOfferedError) return { checked: false, reason: 'not_offered_in_environment' };
         throw error;
       }
 

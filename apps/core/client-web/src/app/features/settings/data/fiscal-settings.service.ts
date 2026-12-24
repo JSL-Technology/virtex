@@ -1,9 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, catchError, map } from 'rxjs';
 import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
+import { DownloadedFile, fileFromResponse } from '../../../core/files/browser-files';
+import { readBlobError } from '../../../core/http/read-blob-error';
+import type { FiscalNoticeView } from '../../../core/services/einvoicing';
+import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 
 /** Where the tenant is registered to collect tax, and at what rate. */
 export interface TaxJurisdiction {
@@ -85,6 +89,19 @@ export interface FiscalDocumentTypeView {
   requiresBuyerTaxId: boolean;
 }
 
+/**
+ * A document type as a person reads it: `E31 · Factura de Crédito Fiscal Electrónica`.
+ *
+ * Every market's catalogue label starts with the code already; the authority's own name, which
+ * stands in where there is none, does not. Screens that wrote the code before the label showed it
+ * twice, so none of them composes it: they translate what this returns.
+ */
+export function fiscalDocumentTypeLabel(types: readonly FiscalDocumentTypeView[], code: string): string {
+  const type = types.find((candidate) => candidate.code === code);
+  if (!type) return code;
+  return type.labelKey ?? `${type.code} · ${type.name}`;
+}
+
 export interface MarketCoverage {
   countryCode: string;
   capabilities: CapabilityCoverage[];
@@ -115,7 +132,10 @@ export interface AuthoritySuspension {
   since: string;
   environment: FiscalEnvironment;
   certificateId: string | null;
+  /** What the authority said, joined into one text, as the log keeps it. */
   reason: string | null;
+  /** What the authority said, one message at a time, worded in the reader's language where known. */
+  authorityMessages?: AuthorityMessageView[];
 }
 
 /** A document no longer retried or queried automatically, which a person has to look at. */
@@ -124,12 +144,19 @@ export interface SubmissionForReview {
   invoiceId: string | null;
   posSaleId: string | null;
   posSaleReturnId: string | null;
+  /** The purchase a document the company issued itself backs (E41, E43, E47). */
+  vendorBillId?: string | null;
   fiscalNumber: string | null;
   documentType: string | null;
   status: string;
   environment: FiscalEnvironment | null;
   lastError: string | null;
+  /** The authority's words on its latest answer, verbatim (QA-25). */
   messages: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
+  /** This application's notice on where the document stands, if any (QA-25). */
+  notice?: FiscalNoticeView | null;
   statusPolls: number;
   reviewRequiredAt: string;
   sentAt: string | null;
@@ -148,6 +175,12 @@ export interface SubmissionAttempt {
   httpStatus: number | null;
   trackingId: string | null;
   authorizedBy: string | null;
+  /** What the authority said in this exchange, verbatim (QA-25). */
+  messages?: string[];
+  /** The same words as the API worded them: each in the reader's language where the market's catalogue knows it. */
+  authorityMessages?: AuthorityMessageView[];
+  /** This application's own word on the exchange (QA-25). */
+  notice?: { messageKey: string; params?: Record<string, unknown> } | null;
 }
 
 /** One change of state of a document, written by the database itself. */
@@ -230,6 +263,96 @@ export interface FiscalRange {
   expired: boolean;
 }
 
+/** A document the authority has not received yet. */
+export interface WaitingDocument {
+  submissionId: string;
+  fiscalNumber: string | null;
+  documentType: string | null;
+  invoiceId: string | null;
+  posSaleId: string | null;
+  posSaleReturnId: string | null;
+  vendorBillId: string | null;
+  issuedAt: string;
+  /** Since when an outage keeps it from the authority; null where that is not why it waits. */
+  owedSince: string | null;
+  nextAttemptAt: string | null;
+}
+
+/** Whether the authority answers, what waits for it and how long is left to send it (QA-18). */
+export interface AuthorityStatus {
+  authority: string;
+  exchange: {
+    /** When the outage in course was found; null while the authority answers. */
+    unreachableSince: string | null;
+    unreachableAt: string | null;
+    recoveredAt: string | null;
+    /** What the authority says of its own services; null where it does not say. */
+    announcedAvailable: boolean | null;
+  };
+  documents: {
+    waiting: number;
+    owedFromOutage: number;
+    oldestOwedSince: string | null;
+    /** Hours the market gives to send them once the authority answers again. */
+    termHours: number | null;
+    /** Null during the outage — the term has not started — and where nothing is owed. */
+    deadline: string | null;
+    overdue: boolean;
+    awaitingVerdict: number;
+    needsReview: number;
+    oldest: WaitingDocument[];
+  };
+  declarations: { waiting: number; oldestWaitingSince: string | null };
+}
+
+/** Consecutive authorised numbers no document carries, which may be declared void (QA-15). */
+export interface VoidableStretch {
+  rangeId: string;
+  documentType: string;
+  series: string;
+  from: number;
+  to: number;
+  count: number;
+  /** The ends as the authority writes them. */
+  firstNumber: string;
+  lastNumber: string;
+  /**
+   * Past the last number issued; given back by a document that was withdrawn or annulled; or set
+   * aside when the database was restored, because a document lost with it may carry them.
+   */
+  origin: 'UNISSUED' | 'RELEASED' | 'RECOVERED';
+  /** Its range is in force: the next documents of its type take these numbers. */
+  inForce: boolean;
+  validUntil: string | null;
+}
+
+export interface VoidableNumbers {
+  /** Why nothing can be declared where the company works now; null where it can. */
+  limitation: { messageKey: string; params: Record<string, unknown> } | null;
+  stretches: VoidableStretch[];
+}
+
+/** A stretch declared void, and where that declaration stands with the authority. */
+export interface NumberVoid {
+  id: string;
+  documentType: string;
+  sequenceFrom: string;
+  sequenceTo: string;
+  firstNumber: string;
+  lastNumber: string;
+  count: number;
+  status: 'PENDING' | 'CONTINGENCY' | 'SENT' | 'ACCEPTED' | 'ACCEPTED_WITH_OBSERVATIONS' | 'REJECTED' | 'ERROR';
+  trackingId: string | null;
+  authorityMessages: AuthorityMessageView[];
+  /** This application's notice on the declaration, apart from the authority's words (QA-25). */
+  notice: FiscalNoticeView | null;
+  createdAt: string;
+  /** The signed declaration can be downloaded. */
+  hasDeclaration: boolean;
+  /** Closed here and not taken by the authority yet. */
+  resendable: boolean;
+}
+
 export interface RegisterFiscalRangeInput {
   documentType: string;
   series?: string;
@@ -249,6 +372,20 @@ export interface RegisterFiscalRangeInput {
  * regimes their authority designated them for. Until they existed the rate came off the request
  * with nothing checking it; until these screens existed they were reachable only by API.
  */
+/** How many electronic documents a period has, of each kind. */
+export interface ArchiveCounts {
+  issued: number;
+  received: number;
+  declared: number;
+}
+
+/** What the company has to keep: for how long, by which rule, and the months with something, newest first. */
+export interface FiscalArchiveOverview {
+  retentionYears: number;
+  legalBasis: string | null;
+  months: Array<ArchiveCounts & { month: string }>;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FiscalSettingsService {
   private readonly http = inject(HttpClient);
@@ -333,6 +470,11 @@ export class FiscalSettingsService {
     return this.http.get<{ suspension: AuthoritySuspension | null }>(`${this.einvoicing}/authority/suspension`);
   }
 
+  /** The state of the exchange: an outage, what waits and until when it may be sent. */
+  authorityStatus(): Observable<AuthorityStatus> {
+    return this.http.get<AuthorityStatus>(`${this.einvoicing}/authority/status`);
+  }
+
   /** Re-authenticated on the server: it restarts transmissions with legal effect. */
   resumeAuthority(consent: Consent<'resume_fiscal_sending'>): Observable<{ requeued: number }> {
     return this.http.post<{ requeued: number }>(`${this.einvoicing}/authority/resume`, {});
@@ -380,5 +522,42 @@ export class FiscalSettingsService {
    */
   setRangeActive(id: string, isActive: boolean): Observable<FiscalRange> {
     return this.http.patch<FiscalRange>(`${this.einvoicing}/ranges/${id}`, { isActive });
+  }
+
+  // ── Numbers that will never be used (QA-15) ───────────────────────────────
+
+  /** The numbers that may be declared void; null in a market whose authority takes no such declaration. */
+  voidableNumbers(): Observable<VoidableNumbers | null> {
+    return this.http.get<VoidableNumbers | null>(`${environment.apiUrl}/einvoicing/sequences/voidable`);
+  }
+
+  numberVoids(): Observable<NumberVoid[]> {
+    return this.http.get<NumberVoid[]>(`${environment.apiUrl}/einvoicing/messages`, { params: { kind: 'NUMBER_RANGE_VOID' } });
+  }
+
+  /** Closes the numbers for good and declares them; for a stretch already closed, declares it again. */
+  voidNumbers(input: { type: string; from: number; to: number }, _asked: Consent<'close_unused_numbers' | 'declare_numbers_again'>): Observable<NumberVoid> {
+    return this.http.post<NumberVoid>(`${environment.apiUrl}/einvoicing/sequences/void`, input);
+  }
+
+  /** The signed declaration, as it was sent. */
+  downloadDeclaration(id: string): Observable<Blob> {
+    return this.http.get(`${environment.apiUrl}/einvoicing/messages/${id}/xml`, { responseType: 'blob' });
+  }
+
+  // ── The company's own copy of its electronic documents (R-06) ─────────────
+
+  fiscalArchive(): Observable<FiscalArchiveOverview> {
+    return this.http.get<FiscalArchiveOverview>(`${environment.apiUrl}/einvoicing/archive`);
+  }
+
+  /** A month (`2026-12`) or a year (`2026`) of them, in a ZIP named by the server. */
+  downloadFiscalArchive(period: string): Observable<DownloadedFile> {
+    return this.http
+      .get(`${environment.apiUrl}/einvoicing/archive/download`, { params: { period }, responseType: 'blob', observe: 'response' })
+      .pipe(
+        map((response) => fileFromResponse(response, `${period}.zip`)),
+        catchError(readBlobError),
+      );
   }
 }

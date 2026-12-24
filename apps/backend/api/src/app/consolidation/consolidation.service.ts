@@ -3,7 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { AccountType, AccountCategory } from '../chart-of-accounts/entities/account.entity';
-import { FinancialReportingService, ReportAccountLine } from '../financial-reporting/financial-reporting.service';
+import {
+  FinancialReportingService,
+  ReportAccountLine,
+  expenseAccounts,
+  revenueAccounts,
+} from '../financial-reporting/financial-reporting.service';
 import { roundAmount, sumAmounts, toCents } from '../common/money';
 import { addDaysIso, addMonthsIso, endOfMonthIso, IsoDate, startOfMonthIso, toIsoDate } from '../common/dates';
 import { splitSubsidiaryEquity, SubsidiaryEquityResult } from './group-eliminations';
@@ -480,10 +485,7 @@ export class ConsolidationService {
       const presentedRevenue = incomeStatement
         ? this.accumulate(
             revenueLines,
-            [
-              ...incomeStatement.revenue.sections.flatMap((s) => s.accounts),
-              ...incomeStatement.nonOperating.accounts.filter((a) => a.type === AccountType.REVENUE),
-            ],
+            revenueAccounts(incomeStatement),
             rates.average,
             member,
             mapping,
@@ -493,11 +495,7 @@ export class ConsolidationService {
       const presentedExpenses = incomeStatement
         ? this.accumulate(
             expenseLines,
-            [
-              ...incomeStatement.costOfSales.accounts,
-              ...incomeStatement.operatingExpenses.accounts,
-              ...incomeStatement.nonOperating.accounts.filter((a) => a.type === AccountType.EXPENSE),
-            ],
+            expenseAccounts(incomeStatement),
             rates.average,
             member,
             mapping,

@@ -12,9 +12,18 @@ import { roundAmount } from '../common/money';
 import { isLotTracked, StockLotAllocation, StockLotInput, StockLotMoved, StockReversalOf } from './stock-lot-allocation';
 
 export type { StockLotInput, StockLotMoved, StockReversalOf } from './stock-lot-allocation';
+import { firstComeFirstServed } from '../shared/database/first-come-first-served';
+import { updateInPlace } from '../shared/database/update-in-place';
 
 /** Quantities are stored to six decimals; anything smaller is rounding, not stock. */
 const QUANTITY_EPSILON = 1e-9;
+
+/**
+ * Up to how many goods a document waits its turn for, one by one. A ticket's; not those of a count of
+ * the whole warehouse, whose thousands of turns PostgreSQL would have to remember all at once — there
+ * the rows alone decide, as they do for everyone.
+ */
+const QUEUED_GOODS = 64;
 
 const roundQuantity = (value: number): number => roundAmount(value, 6);
 
@@ -66,6 +75,14 @@ export interface StockMove {
    * document moved, net of earlier reversals.
    */
   reverseOf?: StockReversalOf;
+  /**
+   * The goods left before this was recorded: a sale a till rang without connection. The shelf had
+   * them, whatever the books said, so the movement is written and the balance may end below zero —
+   * which is what says the books were wrong and a count is due — instead of the sale being refused.
+   * Neither goods set aside for another document nor a lot the books hold back, let expire or never
+   * saw arrive refuses it either: the balance that ends below zero is that lot's too.
+   */
+  alreadyLeft?: boolean;
 }
 
 /** What one movement did: the product after it, the warehouse balance, and the lots it moved. */
@@ -142,9 +159,10 @@ export interface StockPlace {
  * of them now calls `move()`, which in one locked step:
  *
  *   1. locks the product, then the product's row for that warehouse (always in that order, so two
- *      movements of the same product cannot deadlock);
+ *      movements of the same product cannot deadlock; a document that moves several says so first,
+ *      with `hold()`);
  *   2. refuses to take out more than the warehouse holds — per warehouse, not per company: twelve
- *      units in Santiago do not let Santo Domingo sell one;
+ *      units in Santiago do not let Santo Domingo sell one — unless they already left (`alreadyLeft`);
  *   3. refuses, for a new demand (a sale, a transfer, a return to the supplier, a production
  *      issue), to take goods set aside for another document — and consumes the document's own
  *      reservation as its goods leave (INV-07);
@@ -171,7 +189,7 @@ export class StockLedgerService {
     const level = await this.lockLevel(manager, organizationId, product.id, move.warehouseId);
     const before = Number(level.quantityOnHand);
     const after = roundQuantity(before + quantity);
-    if (quantity < 0 && after < -QUANTITY_EPSILON) {
+    if (quantity < 0 && after < -QUANTITY_EPSILON && !move.alreadyLeft) {
       const warehouse = await manager.findOne(Warehouse, { where: { id: move.warehouseId, organizationId } });
       throw new BadRequestError('inventory.not_enough_stock_in_warehouse', {
         name: product.name,
@@ -189,7 +207,7 @@ export class StockLedgerService {
         : null;
       const ownOpen = own ? Number(own.quantityOpen) : 0;
       const reservedForOthers = roundQuantity(Number(level.quantityReserved) - ownOpen);
-      const honours = (move.reservations ?? (DEMANDING_TYPES.has(move.type) ? 'honour' : 'override')) === 'honour';
+      const honours = (move.reservations ?? (DEMANDING_TYPES.has(move.type) && !move.alreadyLeft ? 'honour' : 'override')) === 'honour';
       if (honours && reservedForOthers > QUANTITY_EPSILON && after < reservedForOthers - QUANTITY_EPSILON) {
         const warehouse = await manager.findOne(Warehouse, { where: { id: move.warehouseId, organizationId } });
         throw new BadRequestError('inventory.stock_reserved_for_other_documents', {
@@ -230,14 +248,14 @@ export class StockLedgerService {
           sellableOnly: quantity < 0 && SELLABLE_ONLY_TYPES.has(move.type) && !move.reverseOf,
           lots: move.lots,
           reverseOf: move.reverseOf,
+          alreadyLeft: move.alreadyLeft === true,
         });
       }
-    } else if (move.lots?.length) {
+    } else if (move.lots?.length && !move.alreadyLeft) {
       throw new BadRequestError('inventory.product_not_lot_tracked', { name: product.name });
     }
 
-    level.quantityOnHand = after;
-    await manager.save(StockLevel, level);
+    await updateInPlace(manager, StockLevel, level, { quantityOnHand: after, quantityReserved: level.quantityReserved });
 
     product.stock = roundQuantity(Number(product.stock) + quantity);
     await manager.save(Product, product);
@@ -245,9 +263,11 @@ export class StockLedgerService {
     // One kardex line per lot (or one line, for a product without lots). A value the document
     // booked is split across them by quantity, the rounding left on the last, so they add up.
     const cost = move.unitCost ?? Number(product.cost);
-    const parts: Array<{ lotId: string | null; quantity: number }> = lots.length
-      ? lots.map((lot) => ({ lotId: lot.lotId, quantity: lot.quantity }))
-      : [{ lotId: null, quantity }];
+    const parts: Array<{ lotId: string | null; quantity: number }> = lots.map((lot) => ({ lotId: lot.lotId, quantity: lot.quantity }));
+    // The whole of it for a product without lots; what no lot could answer for, of goods that had
+    // already left (`alreadyLeft`).
+    const unlotted = roundQuantity(quantity - parts.reduce((sum, part) => sum + part.quantity, 0));
+    if (parts.length === 0 || Math.abs(unlotted) > QUANTITY_EPSILON) parts.push({ lotId: null, quantity: unlotted });
     let valueLeft = move.value ?? null;
     for (const [index, part] of parts.entries()) {
       let value: number | null = null;
@@ -451,6 +471,30 @@ export class StockLedgerService {
       where: { organizationId, sourceType: demand.sourceType, sourceId: demand.sourceId },
       order: { createdAt: 'ASC', id: 'ASC' },
     });
+  }
+
+  /**
+   * Holds the goods a document moves until its transaction ends, before it moves the first one.
+   *
+   * Two documents that take the same things in different orders wait for each other for ever, and
+   * PostgreSQL ends one of the two: with two products on the ticket, two tills lost sales (R-15). So
+   * everything a document takes, it takes in one order, the same for all of them:
+   *
+   *   1. its goods, all at once and by identifier — here;
+   *   2. its fiscal numbers;
+   *   3. its places in the journals.
+   *
+   * A document that moves one product, and nothing before it, need not call this: `move()` holds it.
+   */
+  async hold(manager: EntityManager, organizationId: string, productIds: Iterable<string | null | undefined>): Promise<void> {
+    const ids = [...new Set([...productIds].filter((id): id is string => Boolean(id)))];
+    if (ids.length === 0) return;
+    if (ids.length <= QUEUED_GOODS) await firstComeFirstServed(manager, ids.map((id) => `goods:${id}`));
+    // Sorted by the database, which is who takes the locks. A service has no stock to hold.
+    await manager.query(
+      `SELECT "id" FROM "products" WHERE "organization_id" = $1 AND "id" = ANY($2::uuid[]) AND "kind" <> $3 ORDER BY "id" FOR NO KEY UPDATE`,
+      [organizationId, ids, ProductKind.SERVICE],
+    );
   }
 
   /**
@@ -684,12 +728,16 @@ export class StockLedgerService {
       .getOne();
   }
 
+  /**
+   * `NO KEY`: a document's line refers to its product, and by that alone holds the product's key. Two
+   * invoices of one product, saved and then issued, would each wait for the other to let go of it.
+   */
   private async lockProduct(manager: EntityManager, organizationId: string, productId: string): Promise<Product> {
     const product = await manager
       .createQueryBuilder(Product, 'product')
       .where('product.id = :productId', { productId })
       .andWhere('product.organizationId = :organizationId', { organizationId })
-      .setLock('pessimistic_write')
+      .setLock('for_no_key_update')
       .getOne();
     if (!product) {
       throw new NotFoundError('inventory.product_product_id_not_found_organization', { productId });

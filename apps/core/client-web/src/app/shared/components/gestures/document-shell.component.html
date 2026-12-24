@@ -16,7 +16,7 @@
         <h1 class="ds__title">
           <span class="ds__name">{{ title() }}</span>
           @if (statusKey()) {
-            <vx-badge class="ds__status" [tone]="statusTone()">
+            <vx-badge class="ds__status" [tone]="statusTone()" [title]="statusReason()">
               {{ statusKey() | translate }}
             </vx-badge>
           }

@@ -14,6 +14,7 @@ import { AuthInputComponent } from '../../../components/auth-input/auth-input.co
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { CountryNamesService } from '../../../../../core/i18n/countries';
 import { CountryFlagComponent } from '../../../../../shared/components/country-flag/country-flag.component';
+import { VxOptionCodePipe } from '../../../../../shared/components/fiscal-fields';
 
 /**
  * The fiscal identity step: country, tax id, and the fiscal address.
@@ -33,7 +34,7 @@ import { CountryFlagComponent } from '../../../../../shared/components/country-f
 @Component({
   selector: 'app-step-configuration',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, TranslateModule, AuthInputComponent, CountryFlagComponent, ...VX_FORM_A11Y],
+  imports: [CommonModule, ReactiveFormsModule, TranslateModule, AuthInputComponent, CountryFlagComponent, VxOptionCodePipe, ...VX_FORM_A11Y],
   templateUrl: './step-configuration.html',
   styleUrls: ['./step-configuration.scss'],
 })

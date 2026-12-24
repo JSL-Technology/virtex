@@ -58,6 +58,9 @@
           }
         }
       </nav>
+      @if (version) {
+        <p class="sm-version">{{ 'settings.shell.version' | translate: { version } }}</p>
+      }
     </aside>
 
     <main class="sm-content" #content>
@@ -107,7 +110,7 @@
             @if (!canEdit()) {
               <div class="sm-readonly" role="note">
                 <lucide-icon [img]="LockIcon" size="16" aria-hidden="true"></lucide-icon>
-                <p>{{ 'settings.shell.read_only' | translate: { permission: ('settings.permission_names.' + (section.editPermission ?? section.viewPermission ?? '').replace(':', '_') | translate) } }}</p>
+                <p>{{ 'settings.shell.read_only' | translate: { permission: (neededToEdit(section) | translate) } }}</p>
               </div>
             }
             <app-window-reads-notice />

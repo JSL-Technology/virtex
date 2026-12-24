@@ -8,7 +8,8 @@ import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import { ensureFiscalYearWithPeriods } from './provisioning/fiscal-calendar';
 import { ConflictError, UnprocessableEntityError } from '../i18n/localized.exception';
 import { toIsoDate } from '../chart-of-accounts/account-balances.service';
-import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
+import { companySettingsOf } from '../organizations/contracts/company.contract';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * Whether a date may be posted to, and by which subledger.
@@ -59,7 +60,7 @@ export async function resolvePostingPeriod(
      * first time a posting needs it, idempotently and in the same calendar-month shape provisioning
      * uses. The posting paths pass it; the read-only reports that merely ask "is this date open?"
      * do not. Never materialises a year that is closed or locked (a sealed book), and never one so
-     * far from the present that the date can only be a typo — see {@link materialisePeriodForDate}.
+     * far from the present that the date can only be a typo — see {@link openYearOf}.
      */
     createIfMissing?: boolean;
   } = {},
@@ -67,20 +68,27 @@ export async function resolvePostingPeriod(
   const isoDate = toIsoDate(date);
 
   // Before anything else, and before a fiscal year can be opened for it: a date past the company's
-  // horizon is refused, whatever periods exist (FIN-JE-02).
-  const horizon = await postingHorizon(manager, organizationId);
-  if (isoDate > horizon.limit) {
-    throw new UnprocessableEntityError('accounting.posting_date_beyond_horizon', {
-      date: isoDate,
-      limit: horizon.limit,
-      days: horizon.days,
-    });
+  // horizon is refused, whatever periods exist (FIN-JE-02). The days its settings allow are enough
+  // for nearly every posting; only a later date needs the periods looked at.
+  if (isoDate > (await daysAllowed(manager, organizationId)).ahead) {
+    const horizon = await postingHorizon(manager, organizationId);
+    if (isoDate > horizon.limit) {
+      throw new UnprocessableEntityError('accounting.posting_date_beyond_horizon', {
+        date: isoDate,
+        limit: horizon.limit,
+        days: horizon.days,
+      });
+    }
   }
 
-  let period = await findPeriodCovering(manager, organizationId, isoDate);
+  // Read with a shared lock for the rest of the posting transaction: a close (which takes the row
+  // exclusively) either finishes first — and this sees CLOSED — or waits for this posting to commit.
+  // Postings do not block each other. (Audit 2026-10-31, GL-04.)
+  let period = await findPeriodCovering(manager, organizationId, isoDate, { held: true });
 
   if (!period && options.createIfMissing) {
-    period = await materialisePeriodForDate(manager, organizationId, isoDate);
+    await openYearOf(manager, organizationId, isoDate);
+    period = await findPeriodCovering(manager, organizationId, isoDate, { held: true });
   }
 
   if (!period) {
@@ -89,12 +97,6 @@ export async function resolvePostingPeriod(
       { p1: isoDate },
     );
   }
-
-  // Shared lock for the rest of the posting transaction, then the status read AFTER it: a close
-  // (which takes the row exclusively) either finishes first — and this sees CLOSED — or waits for
-  // this posting to commit. Postings do not block each other. (Audit 2026-10-31, GL-04.)
-  await manager.query(`SELECT "id" FROM "accounting_periods" WHERE "id" = $1 FOR SHARE`, [period.id]);
-  period = (await manager.findOneBy(AccountingPeriod, { id: period.id })) ?? period;
 
   if (period.status === PeriodStatus.CLOSED && !options.allowClosedPeriod) {
     throw new ConflictError(
@@ -167,25 +169,23 @@ export async function postingHorizon(
   manager: EntityManager,
   organizationId: string,
 ): Promise<{ today: string; limit: string; days: number }> {
-  const [company]: Array<{ country: string | null; timezone: string | null; days: number | null; closing: string | null }> = await manager.query(
-    `SELECT o.country, o.timezone, s.max_future_posting_days AS days,
-            NULLIF(current_setting('${CLOSING_THROUGH_SETTING}', true), '') AS closing
-       FROM organizations o
-       LEFT JOIN organization_settings s ON s.organization_id = o.id
-      WHERE o.id = $1`,
-    [organizationId],
-  );
-  const today = fiscalDate(organizationTimeZone(company));
-  const days = company?.days ?? DEFAULT_MAX_FUTURE_POSTING_DAYS;
-  const ahead = addDays(today, days);
+  const { today, days, ahead } = await daysAllowed(manager, organizationId);
+  const closing = await closingThrough(manager);
   const current = await findPeriodCovering(manager, organizationId, today);
   const periodEnd = current ? toIsoDate(current.endDate) : null;
   // The latest of: today plus the days allowed, the end of today's period, and the end of the
   // period a close on this transaction is closing.
-  const limit = [ahead, periodEnd, company?.closing && /^\d{4}-\d{2}-\d{2}$/.test(company.closing) ? company.closing : null]
+  const limit = [ahead, periodEnd, closing && /^\d{4}-\d{2}-\d{2}$/.test(closing) ? closing : null]
     .filter((date): date is string => Boolean(date))
     .reduce((latest, date) => (date > latest ? date : latest));
   return { today, limit, days };
+}
+
+/** The company's today, the days its settings let a posting run ahead of it, and the date they reach. */
+async function daysAllowed(manager: EntityManager, organizationId: string): Promise<{ today: string; days: number; ahead: string }> {
+  const today = await organizationToday(manager, organizationId);
+  const days = (await companySettingsOf(manager, organizationId))?.maxFuturePostingDays ?? DEFAULT_MAX_FUTURE_POSTING_DAYS;
+  return { today, days, ahead: addDays(today, days) };
 }
 
 /** The property on the period that carries `module`'s own open/closed state. */
@@ -224,8 +224,11 @@ export function findPeriodCovering(
   manager: EntityManager,
   organizationId: string,
   isoDate: string,
+  /** With a shared lock, for who posts on this transaction. */
+  { held = false }: { held?: boolean } = {},
 ): Promise<AccountingPeriod | null> {
   return manager.findOne(AccountingPeriod, {
+    ...(held && manager.queryRunner?.isTransactionActive ? { lock: { mode: 'pessimistic_read' as const } } : {}),
     where: {
       organizationId,
       startDate: LessThanOrEqual(isoDate as unknown as Date),
@@ -251,23 +254,19 @@ const AUTO_OPEN_YEARS_BACK = 15;
 const AUTO_OPEN_YEARS_AHEAD = 1;
 
 /**
- * Open, on demand, the fiscal year the date belongs to, and return the period that now covers it.
+ * Open, on demand, the fiscal year the date belongs to.
  *
- * Returns null — so the caller raises the ordinary "no period" refusal — when the date is outside
+ * It does nothing — so the caller raises the ordinary "no period" refusal — when the date is outside
  * the {@link AUTO_OPEN_YEARS_BACK}/{@link AUTO_OPEN_YEARS_AHEAD} window, or when a fiscal year that
  * already covers the date is closed or locked. A sealed book is never reopened by a stray posting;
  * the one entry that may land in a closed period, the audit adjustment, targets a period that
  * already exists and so never reaches here.
  */
-async function materialisePeriodForDate(
-  manager: EntityManager,
-  organizationId: string,
-  isoDate: string,
-): Promise<AccountingPeriod | null> {
+async function openYearOf(manager: EntityManager, organizationId: string, isoDate: string): Promise<void> {
   const year = Number(isoDate.slice(0, 4));
   const thisYear = new Date().getUTCFullYear();
   if (year < thisYear - AUTO_OPEN_YEARS_BACK || year > thisYear + AUTO_OPEN_YEARS_AHEAD) {
-    return null;
+    return;
   }
 
   const existingYear = await manager.findOne(FiscalYear, {
@@ -278,12 +277,10 @@ async function materialisePeriodForDate(
     },
   });
   if (existingYear && existingYear.status !== FiscalYearStatus.OPEN) {
-    return null;
+    return;
   }
 
   // The same calendar-month shape provisioning creates, built idempotently: a concurrent posting
   // on another date in the same year converges on the same fiscal year and twelve periods.
   await ensureFiscalYearWithPeriods(manager, organizationId, `${year}-01-01`, 12);
-
-  return findPeriodCovering(manager, organizationId, isoDate);
 }

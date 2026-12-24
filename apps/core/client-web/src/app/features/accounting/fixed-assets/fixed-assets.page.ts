@@ -19,6 +19,7 @@ import { NotificationService } from '../../../core/services/notification';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { FixedAsset, FixedAssetCategory, FixedAssetStatus, FixedAssetsService, hasBeenDepreciated } from '../data/fixed-assets.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { sumAmounts } from '@virtex/shared/money';
 
 export const FIXED_ASSET_TONE: Record<FixedAssetStatus, VxTone> = { IN_USE: 'ok', SOLD: 'neutral', DISPOSED: 'neutral' };
 
@@ -126,7 +127,7 @@ export class FixedAssetsPage implements OnInit {
   /** The register's totals on this page: what the visible assets cost and are carried at. */
   readonly totals = computed(() => {
     const cents = (pick: (asset: ReturnType<typeof figuresOf>) => number) =>
-      this.rows().reduce((sum, asset) => sum + Math.round(pick(figuresOf(asset)) * 100), 0) / 100;
+      sumAmounts(this.rows().map((asset) => pick(figuresOf(asset))));
     return {
       cost: cents((figures) => figures.cost),
       accumulated: cents((figures) => figures.accumulatedDepreciation),

@@ -1,6 +1,6 @@
-# Gobierno de `main` (auditoría 2026-12-13, H-01)
+# Gobierno de `main` y de las etiquetas de versión (auditorías 2026-12-13, H-01, y 2026-12-18, R-04)
 
-## 1. Estado verificado en GitHub (2026-12-13)
+## 1. Estado verificado en GitHub (2026-12-23)
 
 Consultado con la API de GitHub; no se infiere del repositorio.
 
@@ -10,8 +10,8 @@ Consultado con la API de GitHub; no se infiere del repositorio.
 | `GET repos/JSL-Technology/virtex/rulesets?includes_parents=true` | `[]`: ningún ruleset aplicado |
 | `GET repos/JSL-Technology/virtex/rules/branches/main` | `[]`: GitHub no aplica ninguna regla a `main` |
 
-**`main` NO está protegida hoy.** `.github/rulesets/main.json` existe como archivo, pero nunca se
-aplicó. Mientras tanto, el workflow `merge-discipline.yml` solo actúa como testigo: detecta una
+**`main` NO está protegida hoy, ni las etiquetas de versión.** Los tres archivos de `.github/rulesets/`
+existen, pero nunca se aplicaron. Mientras tanto, el workflow `merge-discipline.yml` solo actúa como testigo: detecta una
 fusión sin CI verde **después** de que ocurre, y no la impide.
 
 ## 2. Qué exige la regla (`.github/rulesets/main.json`)
@@ -33,6 +33,20 @@ fusión sin CI verde **después** de que ocurre, y no la impide.
 Corre siempre (`if: always()`) y espera a todos los jobs de `ci.yml`. Falla ante cualquier resultado
 distinto de `success`, incluidos `skipped` y `cancelled`, así que basta con exigir ese check.
 
+### Las etiquetas de versión
+
+Una etiqueta `v*` publica las imágenes y una `desktop-v*`, la aplicación de escritorio. Son dos rulesets
+porque quien puede crear una no debe poder moverla:
+
+| Archivo | Exige |
+|---|---|
+| `version-tags.json` | Nadie, ni un administrador, mueve ni borra una etiqueta (`update`, `non_fast_forward`, `deletion`, sin `bypass_actors`). Una etiqueta movida pondría el nombre de una versión publicada a otro código. |
+| `version-tag-creation.json` | Solo quien tiene el rol de mantenedor o administrador crea una (`creation`). |
+
+Qué se comprueba antes de publicar está en `docs/operacion/releases-y-reversion.md`.
+
+### Los workflows
+
 **Workflows alternativos o obsoletos.** Un PR podría añadir un workflow con un job llamado
 «CI required» que pasara siempre. El verificador (§3) exige que ese nombre lo produzca exactamente
 un job, el de `ci.yml`. Fijar el check a la app de GitHub Actions impide que lo reporte otra app,
@@ -50,9 +64,9 @@ No se creó porque los responsables los designa la organización (§5).
 
 | Qué | Dónde | Cuándo |
 |---|---|---|
-| Estática: el archivo exige todo lo anterior, «CI required» es un solo job que lo condiciona todo y no hay `pull_request_target` inseguro | `npm run verify:governance`, paso de `ci.yml` | Cada PR y cada push |
-| Tests negativos: 12 debilitamientos del ruleset y 4 de los workflows; cada uno debe detectarse | `tools/ci/verify-governance.test.mjs` | Cada PR |
-| En vivo: el ruleset está aplicado, activo y exige lo mismo que el archivo | `.github/workflows/governance.yml` (`--live`) | Diario, en cada push a `main` y bajo demanda. Abre una issue `governance` mientras haya diferencias. Nunca cambia una regla. |
+| Estática: cada archivo exige todo lo anterior, «CI required» es un solo job que lo condiciona todo, no hay `pull_request_target` inseguro y cada acción de terceros está fijada a un commit | `npm run verify:governance`, paso de `ci.yml` | Cada PR y cada push |
+| Tests negativos: cada debilitamiento de un ruleset o de un workflow debe detectarse | `tools/ci/verify-governance.test.mjs` | Cada PR |
+| En vivo: cada ruleset está aplicado, activo y exige lo mismo que su archivo | `.github/workflows/governance.yml` (`--live`) | Diario, en cada push a `main` y bajo demanda. Abre una issue `governance` mientras haya diferencias. Nunca cambia una regla. |
 
 ## 4. Acción administrativa PENDIENTE (no realizada)
 
@@ -61,15 +75,15 @@ cambio **no se aplicó**. Un administrador del repositorio debe ejecutar, con su
 `gh` (`gh auth login`):
 
 ```bash
-tools/ci/apply-branch-ruleset.sh JSL-Technology/virtex          # crea o actualiza el ruleset
-tools/ci/apply-branch-ruleset.sh --check JSL-Technology/virtex  # comprueba que quedó activo
+tools/ci/apply-rulesets.sh JSL-Technology/virtex          # crea o actualiza los tres rulesets
+tools/ci/apply-rulesets.sh --check JSL-Technology/virtex  # comprueba que quedaron activos
 node tools/ci/verify-governance.mjs --live JSL-Technology/virtex   # verificación completa
 ```
 
 La alternativa es la interfaz web: *Settings → Rules → Rulesets → New ruleset → Import a ruleset*,
-eligiendo `.github/rulesets/main.json`.
+una vez por cada archivo de `.github/rulesets/`.
 
-Hasta que `governance.yml` pase en verde, **no debe afirmarse que `main` esté protegida.**
+Hasta que `governance.yml` pase en verde, **no debe afirmarse que `main` ni las etiquetas estén protegidas.**
 
 ## 5. Pendiente de decisión de la organización
 

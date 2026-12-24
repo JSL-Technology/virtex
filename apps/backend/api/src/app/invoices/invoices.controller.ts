@@ -14,10 +14,11 @@ import {
   HttpStatus,
   Res,
   ParseUUIDPipe,
+  ParseEnumPipe,
   StreamableFile,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import { InvoicesService, InvoiceListQuery } from './invoices.service';
+import { InvoicesService, InvoiceListQuery, InvoiceFiscalValidity } from './invoices.service';
 import { InvoiceRendererService } from './services/invoice-renderer.service';
 import { CreateInvoiceDto, UpdateInvoiceDraftDto } from './dto/create-invoice.dto';
 import { CreditNoteBodyDto } from './dto/create-credit-note.dto';
@@ -28,12 +29,9 @@ import { InvoiceRejectionService } from './services/invoice-rejection.service';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import type { HttpResponse as Response } from '../common/http/http.types';
 import { generatedFileResponse } from '../common/http/file-response';
-import { PeriodLockGuard } from '../accounting/guards/period-lock.guard';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
-import { CheckPlanLimit } from '../saas/decorators/plan-limit.decorator';
-import { PlanLimitCheckGuard } from '../saas/guards/plan-limit-check.guard';
-import { SaasResource } from '../saas/enums/saas-resource.enum';
+import { InOpenPeriod, MakesInvoice } from './invoice-route.decorators';
 import { AuthenticatedUser } from '../security/principal';
 import { InvoiceStatus } from './entities/invoice.entity';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
@@ -74,9 +72,8 @@ export class InvoicesController {
   // request used to issue a second invoice with a new NCF (audit 2026-10-31, FLOW-03).
   @Post()
   @Idempotent()
-  @UseGuards(PeriodLockGuard, PlanLimitCheckGuard)
+  @MakesInvoice()
   @HasPermission(PERMISSIONS.INVOICES_CREATE)
-  @CheckPlanLimit(SaasResource.INVOICES, 1)
   create(@Body() dto: CreateInvoiceDto, @CurrentUser() user: AuthenticatedUser) {
     return this.invoicesService.create(dto, user.organizationId, user.id);
   }
@@ -125,9 +122,8 @@ export class InvoicesController {
   /** Issue a draft: assigns the fiscal number, posts the ledger entry and transmits the e-CF. */
   @Post(':id/issue')
   @Idempotent()
-  @UseGuards(PeriodLockGuard, PlanLimitCheckGuard)
+  @MakesInvoice()
   @HasPermission(PERMISSIONS.INVOICES_CREATE)
-  @CheckPlanLimit(SaasResource.INVOICES, 1)
   @HttpCode(HttpStatus.OK)
   issue(
     @Param('id', UuidParamPipe) id: string,
@@ -139,7 +135,7 @@ export class InvoicesController {
 
   /** Replace a draft's contents. An issued document is immutable; correct it with a credit note. */
   @Put(':id')
-  @UseGuards(PeriodLockGuard)
+  @InOpenPeriod()
   @HasPermission(PERMISSIONS.INVOICES_EDIT)
   updateDraft(
     @Param('id', UuidParamPipe) id: string,
@@ -166,11 +162,14 @@ export class InvoicesController {
     @CurrentUser() user: AuthenticatedUser,
     // The rest of the query is an untyped shape; a branch id reaches SQL, so it is checked here.
     @Query('branchId', new ParseUUIDPipe({ optional: true })) branchId?: string,
+    // A filter that is not understood would return more than was asked for, so it is refused.
+    @Query('fiscalValidity', new ParseEnumPipe(InvoiceFiscalValidity, { optional: true })) fiscalValidity?: InvoiceFiscalValidity,
   ) {
     return this.invoicesService.findAll(user.organizationId, {
       page: query.page ? Number(query.page) : undefined,
       limit: query.limit ? Number(query.limit) : undefined,
       status: query.status as InvoiceStatus | undefined,
+      fiscalValidity,
       customerId: query.customerId,
       branchId,
       actorUserId: user.id,
@@ -200,7 +199,7 @@ export class InvoicesController {
 
   @Post(':id/credit-note')
   @Idempotent()
-  @UseGuards(PeriodLockGuard)
+  @InOpenPeriod()
   @HasPermission(PERMISSIONS.INVOICES_VOID)
   @HttpCode(HttpStatus.CREATED)
   createCreditNote(
@@ -217,7 +216,7 @@ export class InvoicesController {
   /** A charge added to an issued invoice: B03 / E33 in the Dominican Republic (FAC-INV-05). */
   @Post(':id/debit-note')
   @Idempotent()
-  @UseGuards(PeriodLockGuard)
+  @InOpenPeriod()
   @HasPermission(PERMISSIONS.INVOICES_CREATE)
   @HttpCode(HttpStatus.CREATED)
   createDebitNote(
@@ -241,7 +240,7 @@ export class InvoicesController {
   /** Cancel an issued invoice nothing has touched, as its market allows (FAC-INV-05). */
   @Post(':id/cancel')
   @Idempotent()
-  @UseGuards(PeriodLockGuard)
+  @InOpenPeriod()
   @HasPermission(PERMISSIONS.INVOICES_VOID)
   @HttpCode(HttpStatus.OK)
   cancel(
@@ -279,7 +278,7 @@ export class InvoicesController {
   /** Annul a rejected document: entries reversed on the day, goods returned, its number given back if unspent. */
   @Post(':id/rejection/annul')
   @Idempotent()
-  @UseGuards(PeriodLockGuard)
+  @InOpenPeriod()
   @HasPermission(PERMISSIONS.INVOICES_VOID)
   @HttpCode(HttpStatus.OK)
   annulRejected(

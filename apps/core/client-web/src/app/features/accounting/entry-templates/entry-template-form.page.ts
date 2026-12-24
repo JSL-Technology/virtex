@@ -28,6 +28,7 @@ import {
   TemplateSide,
   allocateTemplate,
 } from '../data/recurring-entries.service';
+import { roundTyped } from '@virtex/shared/money';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -226,7 +227,7 @@ export class EntryTemplateFormPage implements OnInit {
       .useTemplate(template.id, {
         date: this.useDate(),
         description: this.useDescription().trim() || template.description,
-        amount: Math.round(amount * 100) / 100,
+        amount: roundTyped(amount),
         journalId: this.useJournal(),
       })
       .subscribe({

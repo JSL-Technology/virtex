@@ -44,6 +44,23 @@ describe('signing trust store check', () => {
     expect(blockingProblems(reports, ['DO'])).toEqual([]);
   });
 
+  it('takes the store as text too, for a container with no file, and names it by its variable', () => {
+    const inspect = (value: string) =>
+      inspectTrustStores((key) => (key === 'SIGNING_TRUSTED_CA_BUNDLE_DO' ? value : undefined), {
+        now: NOW,
+        required: ['DO'],
+        readFile: () => {
+          throw new Error('there is no file to read');
+        },
+      });
+    const reports = inspect(good);
+    expect(blockingProblems(reports, ['DO'])).toEqual([]);
+    // What reaches the log is where it came from, not the certificates.
+    expect(reports.find((report) => report.country === 'DO')).toMatchObject({ path: 'SIGNING_TRUSTED_CA_BUNDLE_DO', certificates: 2, inForce: 2, problem: null });
+    // Fails closed as a file does.
+    expect(blockingProblems(inspect(stale), ['DO'])).toEqual([expect.objectContaining({ country: 'DO', problem: 'all_expired' })]);
+  });
+
   it.each([
     [undefined, 'not_configured'],
     ['/trust/missing.pem', 'unreadable'],

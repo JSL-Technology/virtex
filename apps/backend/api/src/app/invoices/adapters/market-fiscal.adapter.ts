@@ -1,7 +1,7 @@
 import { EntityManager } from 'typeorm';
 import { roundToCurrency } from '../../common/money';
 import { FiscalRegimeSettings } from '../../einvoicing/entities/fiscal-regime-settings.entity';
-import { FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
+import { DrawnFiscalNumber, FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
 import { BadRequestError, InternalServerError } from '../../i18n/localized.exception';
 import {
   TaxpayerType,
@@ -20,12 +20,15 @@ import {
 } from '../../organizations/contracts/fiscal-identity.contract';
 import { DEFAULT_FISCAL_TIME_ZONE, fiscalDate } from '../../shared/fiscal-clock';
 import { Invoice } from '../entities/invoice.entity';
+import type { Customer } from '../../customers/entities/customer.entity';
 import {
+  EmissionKind,
   FiscalAdapter,
   FiscalAssignmentContext,
   FiscalDocumentTypeOption,
   FiscalNumberAssignment,
   LiveTypesContext,
+  TillReceiptRole,
 } from '../interfaces/fiscal-adapter.interface';
 
 type NumberedPurpose = Exclude<DocumentPurpose, 'PURCHASE_RECORD'>;
@@ -171,7 +174,10 @@ export class MarketFiscalAdapter implements FiscalAdapter {
 
     const organization = await organizationFiscalIdentity(context.manager, context.organizationId);
     const document = this.documentToNumber(context, purpose, original, organization);
-    const type = this.resolveType(document, requested);
+    const today = fiscalDate(organization?.timeZone ?? DEFAULT_FISCAL_TIME_ZONE);
+    const type = context.preferTraditional && !requested
+      ? await this.preprintedFirst(document, context, today)
+      : this.resolveType(document, requested);
     this.assertBuyerQualifies(type, document);
 
     if (numbering.source !== 'AUTHORITY_RANGE') {
@@ -188,7 +194,7 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       countryCode: this.market.code,
       documentType: type.code,
       series: numbering.seriesOf?.(point, document),
-      today: fiscalDate(organization?.timeZone ?? DEFAULT_FISCAL_TIME_ZONE),
+      today,
     });
     const sequence = { sequence: drawn.number, series: drawn.series, documentType: drawn.documentType };
     return {
@@ -237,11 +243,30 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     return type;
   }
 
+  /**
+   * The document's type while the company cannot issue electronically: the pre-printed one, and the
+   * electronic one only where it holds no pre-printed range in force — the order a till follows for
+   * its receipts. With neither, the pre-printed type is the one whose missing range is named.
+   */
+  private async preprintedFirst(document: DocumentToNumber, context: FiscalAssignmentContext, today: string): Promise<MarketFiscalDocumentType> {
+    const [preprinted, electronic] = (['TRADITIONAL', 'ELECTRONIC'] as const).map((emissionKind) => this.resolveType({ ...document, emissionKind }, null));
+    const live = await this.liveTypes({
+      organizationId: context.organizationId,
+      codes: [preprinted.code, electronic.code],
+      today,
+      manager: context.manager,
+    });
+    return !live.has(preprinted.code) && live.has(electronic.code) ? electronic : preprinted;
+  }
+
   /** A type that names the buyer for their tax credit needs a buyer the market's rule recognises. */
   private assertBuyerQualifies(type: MarketFiscalDocumentType, document: DocumentToNumber): void {
     if (!type.requiresBuyerTaxId) return;
     const taxId = (document.buyer.taxId ?? '').replace(/\s+/g, '');
-    if (!validateTaxId(this.market.code, taxId)) {
+    // A document of another state never qualifies the buyer for this market's tax credit, even when
+    // its number has the shape of a domestic one (QA-04).
+    const foreign = !!document.buyer.documentCountry && document.buyer.documentCountry.toUpperCase() !== this.market.code;
+    if (foreign || !validateTaxId(this.market.code, taxId)) {
       throw new BadRequestError('invoices.document_type_requires_buyer_tax_id', { type: type.code });
     }
   }
@@ -260,8 +285,10 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       emissionKind: context.emissionKind ?? null,
       buyer: {
         taxId: (invoice.customerTaxId ?? customer?.taxId ?? '').trim() || null,
-        documentCode: customer?.identityDocumentTypeCode ?? null,
-        countryCode: customer?.country ?? null,
+        // The kind of document the identifier is, as the document froze it with the number
+        // (QA-04); the customer's, for a document drafted before the kind was frozen.
+        ...buyerDocumentOf(invoice, customer),
+        countryCode: invoice.customerCountry ?? customer?.country ?? null,
         taxpayerKind: !customer?.taxpayerType ? null : customer.taxpayerType === TaxpayerType.INDIVIDUAL ? 'individual' : 'company',
         // A buyer's market-specific fiscal data (a VAT condition) is not recorded on the customer yet.
         fiscalAttributes: null,
@@ -303,12 +330,37 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       today: context.today,
     });
     if (!live.has(type)) return null;
-    const drawn = await this.ranges.drawNext(context.manager, {
-      organizationId: context.organizationId,
-      countryCode: this.market.code,
-      documentType: type,
-      today: context.today,
-    });
+    return this.tillAssignmentOf(
+      await this.ranges.drawNext(context.manager, {
+        organizationId: context.organizationId,
+        countryCode: this.market.code,
+        documentType: type,
+        today: context.today,
+      }),
+    );
+  }
+
+  tillReceiptType(role: TillReceiptRole, kind: EmissionKind): string | null {
+    const { tillReceiptType, electronicTillReceiptType, taxpayerTillReceiptType, electronicTaxpayerTillReceiptType } =
+      this.market.documents.numbering;
+    if (role === 'CONSUMER') return (kind === 'ELECTRONIC' ? electronicTillReceiptType : tillReceiptType) ?? null;
+    return (kind === 'ELECTRONIC' ? electronicTaxpayerTillReceiptType : taxpayerTillReceiptType) ?? null;
+  }
+
+  async reserveTillReceiptNumbers(context: {
+    organizationId: string;
+    documentType: string;
+    count: number;
+    today: string;
+    manager: EntityManager;
+  }): Promise<FiscalNumberAssignment[]> {
+    const { organizationId, documentType, today } = context;
+    const drawn = await this.ranges.drawUpTo(context.manager, { organizationId, countryCode: this.market.code, documentType, today }, context.count);
+    return drawn.map((number) => this.tillAssignmentOf(number));
+  }
+
+  /** A drawn number as a till receipt carries it: no till is an establishment's emission point. */
+  private tillAssignmentOf(drawn: DrawnFiscalNumber): FiscalNumberAssignment {
     const numbering = this.market.documents.numbering;
     const point: IssuingPoint = { establishment: null, emissionPoint: null };
     const sequence = { sequence: drawn.number, series: drawn.series, documentType: drawn.documentType };
@@ -320,4 +372,22 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       series: drawn.series,
     };
   }
+}
+
+/**
+ * The buyer's document kind: frozen on the document beside its number, or, on a document drafted
+ * before it was, the customer's while the customer still holds that number. Never the kind of a
+ * number the customer no longer has.
+ */
+function buyerDocumentOf(
+  invoice: Pick<Invoice, 'customerTaxId' | 'customerTaxIdType' | 'customerTaxIdCountry'>,
+  customer: Pick<Customer, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'> | null | undefined,
+): { documentCode: string | null; documentCountry: string | null } {
+  if (invoice.customerTaxIdType) {
+    return { documentCode: invoice.customerTaxIdType, documentCountry: invoice.customerTaxIdCountry ?? null };
+  }
+  const sameNumber = !invoice.customerTaxId || invoice.customerTaxId === customer?.taxId;
+  return sameNumber
+    ? { documentCode: customer?.identityDocumentTypeCode ?? null, documentCountry: customer?.identityDocumentCountry ?? null }
+    : { documentCode: null, documentCountry: null };
 }

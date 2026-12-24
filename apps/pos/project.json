@@ -35,7 +35,8 @@
         ],
         "styles": [
           "apps/pos/src/styles.scss"
-        ]
+        ],
+        "allowedCommonJsDependencies": ["qrcode"]
       },
       "configurations": {
         "production": {

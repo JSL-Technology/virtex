@@ -49,6 +49,8 @@ export class DocumentShellComponent {
   /** Clave i18n del estado — `INVOICES.STATUS.ISSUED` — y cómo pintarlo. */
   readonly statusKey = input<string | null>(null);
   readonly statusTone = input<DocumentTone>('neutral');
+  /** Por qué el estado dice lo que dice, ya localizado, cuando no es el estado guardado (QA-20). */
+  readonly statusReason = input<string | null>(null);
 
   readonly loading = input(false);
   /** Clave i18n o mensaje ya localizado; ver `ListShellComponent.error`. */

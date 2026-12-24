@@ -64,9 +64,16 @@
 
   .line-grid {
     display: grid;
-    grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) minmax(6rem, auto) auto;
+    //  Ninguna columna `auto`: cada fila es su propia rejilla, y la cabecera —sin botón que
+    //  quitar— repartía el ancho distinto y sus rótulos no caían sobre sus campos.
+    grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) 8rem 2.5rem;
     gap: var(--space-2) var(--space-3);
     align-items: center;
+
+    //  Con la tasa de impuesto de cada línea, donde el mercado las tiene (QA-11).
+    &--rated {
+      grid-template-columns: minmax(12rem, 3fr) minmax(5rem, 1fr) minmax(6rem, 1fr) minmax(6rem, 1fr) minmax(12rem, 2fr) 8rem 2.5rem;
+    }
 
     input,
     select { @include ds.input-base; width: 100%; min-width: 0; }
@@ -87,6 +94,12 @@
       grid-template-columns: 1fr 1fr;
       &--head { display: none; }
     }
+  }
+
+  .tax-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
   }
 
   .source-order {
@@ -165,18 +178,12 @@
   background: var(--info-surface);
 }
 
-//  Lo sugerido por la lectura del documento, igual que en el producto desde foto.
-.ai-badge {
-  display: inline-flex;
+.bill-document__actions {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  margin-inline-start: var(--space-1);
-  padding: 0 var(--space-1);
-  border: 1px solid var(--info-border);
-  border-radius: var(--radius-sm);
-  background: var(--info-surface);
-  color: var(--info-text);
-  font-size: var(--text-xs);
-  font-weight: var(--font-medium);
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
 }
 
 // Cuenta de gasto y naturaleza (bien o servicio) de una línea sin artículo de catálogo.

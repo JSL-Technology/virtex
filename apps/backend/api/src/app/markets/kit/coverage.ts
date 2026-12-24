@@ -19,5 +19,5 @@ export const notApplicable = (detail?: string): CoverageLine =>
  */
 export const TENANT_CONFIGURED_WITHHOLDING: CoverageLine = needsConfiguration(
   'Regímenes configurables por el contribuyente',
-  'los regímenes y tarifas que te apliquen, en Ajustes → Impuestos',
+  'los regímenes y tarifas que te apliquen, en Configuración › Retenciones',
 );

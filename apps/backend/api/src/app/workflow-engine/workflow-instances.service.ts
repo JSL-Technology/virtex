@@ -71,7 +71,8 @@ export class WorkflowInstancesService {
     const qb = this.instances
       .createQueryBuilder('i')
       .leftJoin(WorkflowDefinition, 'd', 'd.id = i.definition_id AND d.organization_id = i.organization_id')
-      .where('i.organization_id = :organizationId', { organizationId })
+      // A run another module manages is shown by its owner (an approval, in the approvals centre).
+      .where('i.organization_id = :organizationId AND d.managed_by IS NULL', { organizationId })
       // With skip/take TypeORM pages through entity ids, which needs the PROPERTY name here.
       .orderBy('i.createdAt', 'DESC')
       .skip((page - 1) * pageSize)

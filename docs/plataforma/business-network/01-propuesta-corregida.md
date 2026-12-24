@@ -532,7 +532,7 @@ Cuando una fuente oficial no esté disponible, el sistema debe reflejar la limit
 
 ### 4.6. Registro oficial de contribuyentes
 
-> ➕ **Adición A1 — registro oficial de contribuyentes.** La propuesta exige contrastar los identificadores con fuentes oficiales (4.5 y 19.2), pero la DGII no tiene API pública para eso. Hoy VIRTEX consulta `api.digital.gob.do`, que según la DGII no está en funcionamiento, y esa consulta enviaría a un tercero los RNC de los clientes y proveedores de cada tenant. El diseño completo está en [el padrón RNC de la DGII](../padron-rnc/README.md) y en [ADR-0031](../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) (propuesta). Ver [adición 1](02-cambios-y-justificacion.md).
+> ➕ **Adición A1 — registro oficial de contribuyentes.** La propuesta exige contrastar los identificadores con fuentes oficiales (4.5 y 19.2), pero la DGII no tiene API pública para eso. Hoy VIRTEX consulta `api.digital.gob.do`, que según la DGII no está en funcionamiento, y esa consulta enviaría a un tercero los RNC de los clientes y proveedores de cada tenant. El diseño completo está en [el padrón RNC de la DGII](../padron-rnc/README.md) y en [ADR-0047](../../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md) (propuesta). Ver [adición 1](02-cambios-y-justificacion.md).
 
 Cada país puede tener un registro oficial de contribuyentes que VIRTEX carga como datos de referencia. En República Dominicana es el padrón RNC que publica la DGII.
 
@@ -2608,7 +2608,7 @@ Entregables:
 - ADR.
 - Registro de riesgos.
 - Plan de migraciones.
-- ADR-0031 (registro oficial de contribuyentes) y ADR-0032 (Business Network).
+- ADR-0047 (registro oficial de contribuyentes) y ADR-0032 (Business Network).
 - Modelo de amenazas.
 - Evaluación de impacto en la privacidad.
 - Solicitud de opinión legal; la opinión se exige antes de producción, no antes de desarrollar con datos `QA-`.
@@ -3269,7 +3269,7 @@ Se deben elaborar ADR para las decisiones arquitectónicas relevantes, incluyend
 - Almacenamiento documental.
 - Retención.
 - Verificación internacional.
-- Registro oficial de contribuyentes por país (ADR-0031, en propuesta).
+- Registro oficial de contribuyentes por país (ADR-0047, en propuesta).
 - Business Network como capacidad, con esta propuesta corregida (ADR-0032, en propuesta).
 
 > ➕ **Adición A1 — ADR del registro.** El registro oficial de contribuyentes es una decisión de arquitectura propia, útil fuera de la red. Ver [adición 1](02-cambios-y-justificacion.md).

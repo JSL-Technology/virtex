@@ -38,6 +38,7 @@ import { RecordLinkDirective } from '../../../../shared/components/record-link';
 import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PurchaseOrderAction, purchaseOrderActions } from '../../data/purchase-order.actions';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * Raising, approving, sending and receiving a purchase order.
@@ -347,17 +348,17 @@ export class PurchaseOrderFormPage implements OnInit {
   }
 
   lineNet(line: { quantity: number; unitPrice: number }): number {
-    return round(Number(line.quantity || 0) * Number(line.unitPrice || 0));
+    return roundTyped(Number(line.quantity || 0) * Number(line.unitPrice || 0));
   }
 
   lineTotal(line: { quantity: number; unitPrice: number; taxRate: number }): number {
     const net = this.lineNet(line);
-    return round(net + net * Number(line.taxRate || 0));
+    return roundTyped(net + net * Number(line.taxRate || 0));
   }
 
   /** What is still to arrive on a line: the figure a buyer chases. */
   outstanding(line: { quantity: number; receivedQuantity: number }): number {
-    return round(Number(line.quantity || 0) - Number(line.receivedQuantity || 0));
+    return roundTyped(Number(line.quantity || 0) - Number(line.receivedQuantity || 0));
   }
 
   save(): void {
@@ -568,17 +569,13 @@ export class PurchaseOrderFormPage implements OnInit {
     let tax = 0;
     for (const line of this.lines.controls) {
       const net = this.lineNet(line.value);
-      subtotal = round(subtotal + net);
-      tax = round(tax + net * Number(line.value.taxRate || 0));
+      subtotal = roundTyped(subtotal + net);
+      tax = roundTyped(tax + net * Number(line.value.taxRate || 0));
     }
     this.subtotal.set(subtotal);
     this.taxTotal.set(tax);
-    this.total.set(round(subtotal + tax));
+    this.total.set(roundTyped(subtotal + tax));
   }
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 function todayIso(): string {

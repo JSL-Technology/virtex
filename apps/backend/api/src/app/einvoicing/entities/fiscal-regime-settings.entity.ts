@@ -53,6 +53,10 @@ export const FISCAL_ENVIRONMENTS: readonly FiscalEnvironment[] = [
  * resolution does.
  */
 @Entity({ name: 'fiscal_regime_settings' })
+@Check(
+  'CHK_fiscal_regime_settings_suspension_messages',
+  `"authority_suspension_messages" IS NULL OR jsonb_typeof("authority_suspension_messages") = 'array'`,
+)
 @Check('CHK_fiscal_regime_settings_environment', `"environment" IN ('TEST', 'CERTIFICATION', 'PRODUCTION')`)
 @Check(
   'CHK_fiscal_regime_settings_suspension',
@@ -195,4 +199,16 @@ export class FiscalRegimeSettings {
   /** The authority's own words, for the person who must correct it. */
   @Column({ name: 'authority_suspension_reason', type: 'text', nullable: true })
   authoritySuspensionReason?: string | null;
+
+  /**
+   * The authority's words on that refusal, one by one and verbatim, so a screen words each in the
+   * reader's language; `authority_suspension_reason` is the same, joined, for the log.
+   */
+  @Column({
+    name: 'authority_suspension_messages',
+    type: 'jsonb',
+    nullable: true,
+    comment: "The authority's words on the refusal that suspended the exchange, one by one and verbatim; null when it is not suspended.",
+  })
+  authoritySuspensionMessages?: string[] | null;
 }

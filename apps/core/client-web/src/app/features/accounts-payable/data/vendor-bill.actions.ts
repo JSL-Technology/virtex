@@ -23,7 +23,7 @@ export interface VendorBillViewer {
  * bar and by its row in the list; the permissions are the API's (`accounts-payable.controller.ts`).
  */
 export function vendorBillActions(
-  bill: Pick<VendorBill, 'status' | 'balance' | 'supplierFiscalNumber' | 'matchHeldBy'>,
+  bill: Pick<VendorBill, 'status' | 'balance' | 'supplierFiscalNumber' | 'selfIssuedDocumentType' | 'matchHeldBy'>,
   viewer: VendorBillViewer,
   run: (action: VendorBillAction) => void,
 ): MenuItem[] {
@@ -57,7 +57,8 @@ export function vendorBillActions(
       label: 'accounts_payable.detail.record_document',
       icon: FileCheck,
       permission: 'accounts_payable:edit',
-      visible: () => !bill.supplierFiscalNumber,
+      // One the company issues itself is numbered when it is posted: there is no supplier's to wait for.
+      visible: () => !bill.selfIssuedDocumentType && !bill.supplierFiscalNumber,
       blocked: () => only('PENDING_APPROVAL', 'ON_HOLD', 'OPEN', 'PARTIALLY_PAID', 'PAID'),
       run: () => run('record-supplier-document'),
     },

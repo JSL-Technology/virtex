@@ -17,8 +17,6 @@ export interface EscPosOptions {
   openDrawer?: boolean;
   /** Cut the paper at the end (a printer without a cutter ignores it). */
   cut?: boolean;
-  /** QR module size in dots (1–16); 4 draws a verification URL at about 25 mm on a 203 dpi head. */
-  qrModuleSize?: number;
 }
 
 const ESC = 0x1b;
@@ -129,13 +127,32 @@ export function rowLines(label: string, value: string, width: number): string[] 
   return [...labels, last + ' '.repeat(Math.max(1, width - last.length - value.length)) + value];
 }
 
+/** Dots per millimetre of a receipt printer's head: 203 dpi, 8 to the millimetre. */
+const DOTS_PER_MM = 8;
+/** The least a printed code may measure, without its margin (Informe Técnico e-CF §18.2.3). */
+const QR_MIN_MM = 22;
+/** Bytes each QR version holds with error correction M, from version 1 (ISO/IEC 18004, table 7). */
+const QR_BYTES_M = [14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 362, 412, 450, 504, 560, 624, 666];
+
+/**
+ * Dots per module, so the code measures at least 22 mm whatever its text: a fixed size drew a short
+ * address under the minimum. The printer picks the version, and one that packs digits apart may
+ * need one less than plain bytes do, so the size is worked out for that one.
+ */
+export function qrModuleSize(data: string): number {
+  const bytes = encodeCp858(data).length;
+  const found = QR_BYTES_M.findIndex((capacity) => bytes <= capacity);
+  const version = Math.max(1, found < 0 ? QR_BYTES_M.length : found);
+  return Math.min(16, Math.ceil((QR_MIN_MM * DOTS_PER_MM) / (17 + 4 * version)));
+}
+
 /** GS ( k, model 2, error correction M: the QR drawn by the printer itself. */
-export function qrCommands(data: string, moduleSize = 4): number[] {
+export function qrCommands(data: string): number[] {
   const bytes = encodeCp858(data);
   const length = bytes.length + 3;
   return [
     GS, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0x00, // model 2
-    GS, 0x28, 0x6b, 3, 0, 0x31, 0x43, Math.min(16, Math.max(1, moduleSize)), // module size
+    GS, 0x28, 0x6b, 3, 0, 0x31, 0x43, qrModuleSize(data), // module size
     GS, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x31, // error correction M
     GS, 0x28, 0x6b, length & 0xff, (length >> 8) & 0xff, 0x31, 0x50, 0x30, ...bytes, // store
     GS, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30, // print
@@ -191,7 +208,8 @@ function blockBytes(out: number[], block: PrintBlock, options: EscPosOptions): v
       return;
     case 'qr':
       if (!block.data) return;
-      out.push(...ESC_POS.alignCenter, ...qrCommands(block.data, options.qrModuleSize), LF, ...ESC_POS.alignLeft);
+      // A blank line on either side: the clear margin the code needs above and below.
+      out.push(...ESC_POS.alignCenter, LF, ...qrCommands(block.data), LF, ...ESC_POS.alignLeft);
       return;
     case 'gap':
       out.push(LF);

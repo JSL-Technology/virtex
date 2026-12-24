@@ -1,0 +1,143 @@
+<div class="contingency-documents">
+  <h3 class="contingency-documents__title">
+    @if (contingency().endedAt; as endedAt) {
+      {{ 'settings.fiscal.contingency.documents_between' | translate: { from: (contingency().startedAt | vxDate), to: (endedAt | vxDate) } }}
+    } @else {
+      {{ 'settings.fiscal.contingency.documents_since' | translate: { from: (contingency().startedAt | vxDate) } }}
+    }
+  </h3>
+
+  @if (!contingency().endedAt) {
+    <p class="contingency-documents__note">{{ 'settings.fiscal.contingency.replace_after_end' | translate }}</p>
+  }
+
+  <vx-tabs #strip [tabs]="tabs()" [active]="state()" (activeChange)="show($event)" [ariaLabel]="'settings.fiscal.contingency.states' | translate" />
+
+  <div role="tabpanel" class="contingency-documents__panel" [id]="strip.panelId(state())" [attr.aria-labelledby]="strip.tabId(state())">
+    @if (contingency().endedAt && (pending() > 1 || run())) {
+      <div class="contingency-documents__run" aria-live="polite">
+        @if (run(); as progress) {
+          @if (progress.running) {
+            <span>{{ 'settings.fiscal.contingency.progress' | translate: { done: (progress.done | vxNumber: '1.0-0'), total: (progress.total | vxNumber: '1.0-0') } }}</span>
+            <progress [value]="progress.done" [max]="progress.total" [attr.aria-label]="'settings.fiscal.contingency.replace_all_title' | translate"></progress>
+            <button type="button" class="secondary-button" (click)="stop()">{{ 'settings.fiscal.contingency.stop' | translate }}</button>
+          } @else {
+            <span>{{ 'settings.fiscal.contingency.run_result' | translate: { count: (progress.replaced | vxNumber: '1.0-0'), authority: authority() } }}</span>
+          }
+        }
+        @if (!run()?.running && pending() > 1) {
+          <button *appHasPermission="'invoices:create'" type="button" class="primary-button" [disabled]="working()" (click)="replaceAll()">
+            {{ 'settings.fiscal.contingency.replace_all' | translate: { count: (pending() | vxNumber: '1.0-0') } }}
+          </button>
+        }
+      </div>
+      @if (run()?.failed; as failures) {
+        @if (failures.length) {
+          <div class="contingency-documents__failures" role="alert">
+            <strong>{{ 'settings.fiscal.contingency.not_replaced' | translate: { count: failures.length } }}</strong>
+            <ul>
+              @for (failure of failures; track failure.number) {
+                <li>{{ failure.number }}: {{ failure.messageKey | translate: (failure.params | vxParams) }}</li>
+              }
+            </ul>
+          </div>
+        }
+      }
+    }
+
+    @if (failed()) {
+      <p role="alert">
+        {{ 'settings.fiscal.contingency.load_failed' | translate }}
+        <button type="button" class="link-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+      </p>
+    } @else if (page(); as shown) {
+      @if (shown.items.length === 0) {
+        <p class="empty">{{ 'settings.fiscal.contingency.no_documents' | vxNone }}</p>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'settings.fiscal.contingency.paper_document' | translate }}</th>
+                <th scope="col">{{ 'settings.fiscal.contingency.date' | translate }}</th>
+                <th scope="col">{{ 'settings.fiscal.contingency.party' | translate }}</th>
+                <th scope="col" class="num">{{ 'settings.fiscal.contingency.total' | translate }}</th>
+                <th scope="col">{{ 'settings.fiscal.contingency.replacement' | translate }}</th>
+                <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (document of shown.items; track idOf(document)) {
+                <tr>
+                  <td>
+                    @if (linkOf(document); as link) {
+                      <a class="table-link" [routerLink]="link">{{ document.fiscalNumber }}</a>
+                    } @else {
+                      {{ document.fiscalNumber }}
+                    }
+                    <span class="contingency-documents__detail">{{ typeLabel(document.documentType) | translate }}</span>
+                  </td>
+                  <td class="nowrap">{{ document.issuedOn | vxDate }}</td>
+                  <td>{{ document.party ?? '—' }}</td>
+                  <td class="num nowrap">{{ document.total | vxMoney: document.currencyCode }}</td>
+                  <td>
+                    @if (document.replacement; as replacement) {
+                      <span class="nowrap">{{ replacement.fiscalNumber ?? '—' }}</span>
+                      <vx-badge [tone]="toneOf(document)" size="sm">{{ k('invoices.detail.regime.status', replacement.status) | translate }}</vx-badge>
+                      @for (message of replacement.authorityMessages; track $index) {
+                        <vx-authority-message class="contingency-documents__detail" [message]="message" [authority]="authority()" />
+                      }
+                      @for (issue of replacement.refusal; track $index) {
+                        <span class="contingency-documents__detail">{{ issue.messageKey | translate: (issue.params | vxParams) }}</span>
+                      }
+                      @if (replacement.notice; as notice) {
+                        <span class="contingency-documents__detail">{{ notice.messageKey | translate: (notice.params ?? {} | vxParams) }}</span>
+                      }
+                      @if (document.state === 'ATTENTION' && !replacement.cause) {
+                        <span class="contingency-documents__detail">{{ 'settings.fiscal.contingency.review_above' | translate }}</span>
+                      }
+                    } @else {
+                      <span class="contingency-documents__detail">{{ typeLabel(document.electronicType) | translate }}</span>
+                    }
+                  </td>
+                  <td class="actions">
+                    @if (document.state === 'PENDING' && contingency().endedAt) {
+                      <button
+                        *appHasPermission="'invoices:create'"
+                        type="button"
+                        class="link-button"
+                        [disabled]="working()"
+                        [attr.aria-label]="'settings.fiscal.contingency.replace_label' | translate: { number: document.fiscalNumber }"
+                        (click)="replace(document)"
+                      >
+                        {{ (busy() === idOf(document) ? 'settings.fiscal.contingency.replacing' : 'settings.fiscal.contingency.replace') | translate }}
+                      </button>
+                    } @else if (reissuable(document)) {
+                      <button
+                        *appHasPermission="'invoices:create'"
+                        type="button"
+                        class="link-button"
+                        [disabled]="working()"
+                        [attr.aria-label]="'settings.fiscal.contingency.reissue_label' | translate: { number: document.fiscalNumber }"
+                        (click)="reissue(document)"
+                      >
+                        {{ 'invoices.detail.unreceived.reissue' | translate }}
+                      </button>
+                    } @else if (document.replacement?.cause) {
+                      <a class="table-link" [routerLink]="linkOf(document)" [attr.aria-label]="'settings.fiscal.contingency.correct_label' | translate: { number: document.fiscalNumber }">
+                        {{ 'settings.fiscal.contingency.correct' | translate }}
+                      </a>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (total() > pageSize) {
+          <vx-pager [page]="number()" [pageSize]="pageSize" [total]="total()" [pageSizes]="[]" (pageChange)="go($event)" />
+        }
+      }
+    }
+  </div>
+</div>

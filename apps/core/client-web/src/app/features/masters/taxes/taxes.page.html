@@ -135,7 +135,7 @@
             <td>{{ tax.name | vxName: tax.nameTranslations }}</td>
             <td>{{ taxTypeLabel(tax.type) | translate }}</td>
             <td class="text-right"><vx-amount [value]="tax.rate" />%</td>
-            <td class="text-center">{{ tax.countryCode }}</td>
+            <td class="text-center">{{ tax.countryCode | vxCountryName }}</td>
             <td class="actions-column">
               <!--
                 El botón «…» que había aquí no hacía nada: `deleteTax()` existía en el componente,

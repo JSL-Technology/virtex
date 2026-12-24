@@ -8,6 +8,8 @@ import {
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
 import { runWithLanguage } from '../i18n/request-locale';
+import { addDaysIso } from '../common/dates';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { DashboardChartsService } from './dashboard-charts.service';
 import { HeadlineFiguresService } from './headline-figures.service';
 
@@ -326,9 +328,9 @@ describeWithDb('dashboard charts', () => {
     });
 
     it('reports money that should already have arrived', async () => {
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      await invoice(7_500, isoMonthsAgo(1), InvoiceStatus.PENDING, yesterday.toISOString().slice(0, 10));
+      // Yesterday for the company: at 01:00 UTC its own day has not turned yet, and what is due on it is not late.
+      const yesterday = addDaysIso(await organizationToday(dataSource.manager, organizationId), -1);
+      await invoice(7_500, isoMonthsAgo(1), InvoiceStatus.PENDING, yesterday);
 
       const [alert] = await charts.alerts(organizationId);
       expect(alert).toMatchObject({

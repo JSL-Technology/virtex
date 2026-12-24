@@ -123,7 +123,10 @@ describe('DGII 623 — Retenciones del Estado', () => {
     });
   });
 
-  it('is named by the closing month', () => {
-    expect(stateWithholdings623.fileName({ year: 2026, month: 12, from: '2026-01-01', to: '2026-12-31', months: 12 })).toBe('DGII_623_202612.txt');
+  it('is named as the DGII\'s tool names it, by the filer\'s RNC, then by the closing month', () => {
+    const period = { year: 2026, month: 12, from: '2026-01-01', to: '2026-12-31', months: 12 };
+    const filer = { taxId: '131190316', legalName: 'QA', country: 'DO', fiscalProfile: {} };
+    expect(stateWithholdings623.fileName(period, { filer, options: {} })).toBe('DGII_623_131190316_202612.txt');
+    expect(stateWithholdings623.fileName(period)).toBe('DGII_623_202612.txt');
   });
 });

@@ -1,0 +1,16 @@
+await apOpen(/Cloud Services/, 'Cloud');
+await p.locator('#supplierFiscalNumber').fill('B1700000001');
+await p.locator('#supplierInvoiceNumber').fill('INV-2026-1202');
+await p.locator('#currencyCode').selectOption('USD');
+await p.waitForTimeout(800);
+await p.locator('#paymentMethodCode').selectOption('03');
+await apLine(0, 'Licencia de software (suscripción enero)', 1, 100, 'SERVICES');
+await apAcct(0, 'Otros Gastos');
+await p.getByRole('button', { name: 'Mostrar' }).click(); await p.waitForTimeout(500);
+await apSel('fiscal-purchaseCategory', '02');
+await apSel('fiscal-foreignServiceDetail', '24');
+await apSel('fiscal-foreignWithholdingConcept', 'DIGITAL');
+await apSel('fiscal-foreignPayeeKind', '2');
+await apSel('fiscal-foreignRelatedParty', '0');
+await apNum('incomeTaxWithheld', 15);
+await apSave('62f-ap-p3b-b17');

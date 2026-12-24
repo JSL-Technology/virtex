@@ -1,0 +1,10 @@
+await p.goto('http://localhost:4200/e/virtex-dev/overview#settings/fiscal', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+const d = p.getByRole('dialog').first();
+await d.getByRole('button', { name: 'Registrar rango' }).click();
+await p.waitForTimeout(1200);
+await shot(p, '16-registrar-rango-form');
+const all = await p.getByRole('dialog').allInnerTexts();
+console.log(JSON.stringify(all.slice(1)).slice(0, 3000));
+const ctrls = await p.locator('input:visible,select:visible,textarea:visible').evaluateAll(els => els.map(e => ({tag:e.tagName, id:e.id, type:e.type, val:e.value, lab:(e.labels&&e.labels[0]?e.labels[0].innerText:'').trim(), opts: e.tagName==='SELECT' ? [...e.options].map(o=>o.value+'='+o.text).slice(0,30) : undefined})));
+console.log(JSON.stringify(ctrls, null, 0).slice(0, 4000));

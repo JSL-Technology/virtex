@@ -6,7 +6,7 @@ import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/s
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { FiscalEmissionMode } from '../../../../core/services/invoices';
 import { NotificationService } from '../../../../core/services/notification';
-import { FiscalDocumentTypeView, FiscalRange, FiscalSettingsService } from '../../data/fiscal-settings.service';
+import { FiscalDocumentTypeView, FiscalRange, FiscalSettingsService, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
@@ -106,10 +106,8 @@ export class FiscalRangesCardComponent implements OnInit {
     this.load();
   }
 
-  /** The label of a document type: its catalogue key, or the authority's own name. */
   documentTypeLabel(code: string): string {
-    const type = this.documentTypes().find((candidate) => candidate.code === code);
-    return type?.labelKey ?? type?.name ?? code;
+    return fiscalDocumentTypeLabel(this.documentTypes(), code);
   }
 
   toggleForm(): void {
@@ -184,7 +182,8 @@ export class FiscalRangesCardComponent implements OnInit {
     return { key: 'settings.fiscal.range_status_active', tone: 'ok' };
   }
 
-  private load(): void {
+  /** Read the ranges again: also what the page asks for when something else closed numbers of one. */
+  load(): void {
     this.loading.set(true);
     this.api
       .ranges()

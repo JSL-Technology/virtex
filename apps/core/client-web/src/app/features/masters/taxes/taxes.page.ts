@@ -20,6 +20,7 @@ import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { OpensDirective } from '../../../shared/components/record-link';
+import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
 
 /**
  * The company's taxes.
@@ -38,7 +39,7 @@ import { OpensDirective } from '../../../shared/components/record-link';
 @Component({
   selector: 'app-taxes-page',
   standalone: true,
-  imports: [OpensDirective, VxEmptyStateComponent, VxNumberInputDirective, ...VX_SORT, ReactiveFormsModule, ...VX_FORM_A11Y, VxDateFieldComponent, CanOpenDirective, LucideAngularModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, HasPermissionDirective, VxAmountComponent],
+  imports: [CountryNamePipe, OpensDirective, VxEmptyStateComponent, VxNumberInputDirective, ...VX_SORT, ReactiveFormsModule, ...VX_FORM_A11Y, VxDateFieldComponent, CanOpenDirective, LucideAngularModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, HasPermissionDirective, VxAmountComponent],
   templateUrl: './taxes.page.html',
   styleUrls: ['./taxes.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

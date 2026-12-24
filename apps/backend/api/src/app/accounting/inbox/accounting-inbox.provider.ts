@@ -10,6 +10,7 @@ import {
 } from '../../shared/inbox/module-inbox.port';
 import { PERMISSIONS } from '../../shared/permissions';
 import type { Viewer } from '../../shared/viewer';
+import { toIsoDate } from '../../common/dates';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { JournalEntry, JournalEntryStatus } from '../../journal-entries/entities/journal-entry.entity';
 import { AccountingPeriod, PeriodStatus } from '../entities/accounting-period.entity';
@@ -66,7 +67,7 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
       items: drafts.map((entry) => ({
         id: entry.id,
         titleKey: 'inbox.accounting.draft_entry',
-        titleParams: { number: entry.entryNumber ?? entry.id.slice(0, 8) },
+        titleParams: { number: entry.entryNumber || [entry.description, toIsoDate(entry.date)].filter(Boolean).join(' · ') },
         destination: { type: 'journal_entry' as const, id: entry.id },
         blockedSince: new Date(entry.date).toISOString(),
       })),

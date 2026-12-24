@@ -166,6 +166,15 @@ describe('receipt', () => {
       expect(html).not.toContain('pos.ticket.fiscal_number');
     });
 
+    it('draws at least 22 mm of code, the clear margin apart (Informe Técnico e-CF §18.2.3)', () => {
+      const rules = /\.qr \{([^}]*)\}/.exec(receiptHtml(sale(stamped()), header, f))?.[1] ?? '';
+      const mm = (property: string) => Number(new RegExp(`(?:^|[ ;])${property}: ([\\d.]+)mm`).exec(rules)?.[1]);
+      const drawn = rules.includes('box-sizing: content-box') ? mm('width') : mm('width') - 2 * mm('padding');
+      expect(drawn).toBeGreaterThanOrEqual(22);
+      expect(mm('height')).toBe(mm('width'));
+      expect(mm('padding')).toBeGreaterThanOrEqual(3);
+    });
+
     it('prints the QR, the security code beneath it and the signing time as signed', () => {
       const html = receiptHtml(sale(stamped()), header, f);
       expect(html).toContain(`<img class="qr" alt="QR" src="${PNG}">`);

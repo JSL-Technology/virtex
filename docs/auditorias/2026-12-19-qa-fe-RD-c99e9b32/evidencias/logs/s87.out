@@ -1,0 +1,26 @@
+URL http://localhost:4200/e/virtex-dev/accounts-payable/received
+Inicio
+Factura de venta #FAC-00000001
+Facturas de proveedor
+PAY-2026-000001
+Factura de proveedor B0100000123
+Factura de proveedor B0100000045
+Factura de proveedor Sin NCF
+Factura de proveedor Sin NCF
+Declaraciones fiscales
+Factura de venta #FAC-00000012
+Factura de venta #FAC-00000010
+Documentos electrónicos recibidos
+7
+Documentos electrónicos recibidos
+1
+
+Lo que tus proveedores te enviaron y tu receptor aceptó. Registra cada compra desde el documento firmado, sin digitarla.
+
+Solo los pendientes de registrar
+Documento	Emitido	Proveedor	Total	Recibido	Factura
+E310000000101	19/12/2026	101010632	17,700.00	19/12/2026, 03:14 a. m.	Por registrarRegistrar factura
+BTNS []
+LINKS ["Registrar factura -> /accounts-payable/new?fromReceived=74e89e94-7908-40a4-b531-19f9921cdd3d"]
+console=1 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)

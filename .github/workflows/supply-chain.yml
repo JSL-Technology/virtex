@@ -1,0 +1,60 @@
+name: Supply chain
+
+# Whether what main locks today carries an advisory published since it was locked (audit 2026-12-18,
+# R-20). ci.yml runs the same two gates, but only when somebody proposes a change; an advisory is
+# published against code nobody touched. Every day this judges the lockfiles of main and keeps one
+# issue open while a gate fails: what is wrong, and since when. It closes the issue when both pass.
+# It changes no dependency: Dependabot proposes, or a person does (docs/operacion/avisos-de-dependencias.md).
+
+on:
+  schedule:
+    - cron: '41 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: supply-chain
+  cancel-in-progress: false
+
+jobs:
+  advisories:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+      # The desktop gate reads the installed Electron. No install script runs: nothing here is executed.
+      - run: npm ci --ignore-scripts
+      - name: Every advisory is fixed or accepted with its reason
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          failed=0
+          : > report.txt
+          for gate in verify:dependency-advisories verify:desktop-supply-chain; do
+            npm run -s "$gate" > gate.txt 2>&1 || { failed=1; grep '^✗' gate.txt >> report.txt || tail -n 5 gate.txt >> report.txt; }
+            cat gate.txt
+          done
+
+          title="Dependencias: hay avisos de seguridad sin corregir ni justificar"
+          open=$(gh api "repos/$REPO/issues?state=open&labels=supply-chain&per_page=100" --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ "$failed" -eq 0 ]; then
+            [ -z "$open" ] || gh api -X PATCH "repos/$REPO/issues/$open" -f state=closed -f state_reason=completed >/dev/null
+            exit 0
+          fi
+          # An issue holds 65,536 characters; the run keeps the whole report.
+          body=$(printf 'La revisión diaria de `main` encontró avisos:\n\n```\n%s\n```\n\nInforme completo: %s\n\nQué hacer: docs/operacion/avisos-de-dependencias.md' "$(head -c 50000 report.txt)" "$RUN_URL")
+          if [ -n "$open" ]; then
+            gh api -X PATCH "repos/$REPO/issues/$open" -f body="$body" >/dev/null || echo "::warning::Could not update the issue."
+          else
+            gh api -X POST "repos/$REPO/issues" -f title="$title" -f body="$body" -f "labels[]=supply-chain" >/dev/null || echo "::warning::Could not open the issue."
+          fi
+          exit 1

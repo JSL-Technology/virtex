@@ -1,12 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
+import { ClusterGauges } from '../../../shared/observability/cluster-gauges';
+import { processIsEnding } from '../../../shared/process/ending';
 import { ExclusiveJob } from '../../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../../shared/tenancy/tenant-job';
 import { SchedulerLockService } from '../../../shared/scheduler/scheduler-lock.service';
 import { externalEffectAllowed, ExternalEffect } from '../../../config/external-effects';
 import { DgiiCounterpartyDeliveryService } from './dgii-counterparty-delivery.service';
-import { counterpartyDeliveryBacklog } from '../../services/fiscal-metrics';
+import '../../services/fiscal-metrics';
 import { reconcilerConcurrency } from '../../services/fiscal-submission.reconciler';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -29,6 +31,7 @@ export class DgiiCounterpartyDeliveryReconciler {
     private readonly deliveries: DgiiCounterpartyDeliveryService,
     private readonly dataSource: DataSource,
     private readonly schedulerLock: SchedulerLockService,
+    private readonly gauges: ClusterGauges,
   ) {}
 
   @Cron(`*/${EVERY_MINUTES} * * * *`)
@@ -43,10 +46,11 @@ export class DgiiCounterpartyDeliveryReconciler {
         this.dataSource,
         async (organizationId) => {
           await this.tally(organizationId, open);
-          if (authorityUnreachable) return;
+          if (authorityUnreachable || processIsEnding()) return;
           const added = await this.deliveries.enqueue(organizationId);
           if (added) this.logger.log(`${added} e-CF aceptado(s) en cola de entrega al receptor (${organizationId}).`);
           for (const due of await this.deliveries.findDue(organizationId, 25)) {
+            if (processIsEnding()) return;
             const outcome = await this.deliveries.deliver(due.id, organizationId).catch((error) => {
               this.logger.warn(`Entrega ${due.id} no se pudo intentar: ${(error as Error).message}`);
               return null;
@@ -82,12 +86,13 @@ export class DgiiCounterpartyDeliveryReconciler {
     }
   }
 
-  private publish(open: Map<string, number>): void {
-    counterpartyDeliveryBacklog.reset();
-    for (const [key, n] of open) {
-      const [country, status] = key.split('|');
-      counterpartyDeliveryBacklog.set({ country, status }, n);
-    }
+  private publish(open: Map<string, number>): Promise<void> {
+    return this.gauges.publish('fiscal-counterparty-deliveries', {
+      fiscal_counterparty_deliveries_open: [...open].map(([key, value]) => {
+        const [country, status] = key.split('|');
+        return { labels: { country, status }, value };
+      }),
+    });
   }
 }
 

@@ -60,9 +60,9 @@
     "pt": "Consolidação do grupo"
   },
   "saas.limit_reached.body": {
-    "es": "Tu plan permite {{limit}} {{resource}}. Amplía el plan en Configuración → Facturación para seguir trabajando.",
-    "en": "Your plan allows {{limit}} {{resource}}. Upgrade under Settings → Billing to carry on.",
-    "pt": "Seu plano permite {{limit}} {{resource}}. Amplie o plano em Configurações → Faturamento para continuar."
+    "es": "Tu plan permite {{limit}} {{resource}}. Amplía el plan en Configuración › Plan y facturación para seguir trabajando.",
+    "en": "Your plan allows {{limit}} {{resource}}. Upgrade under Settings › Plan and billing to carry on.",
+    "pt": "Seu plano permite {{limit}} {{resource}}. Amplie o plano em Configurações › Plano e faturamento para continuar."
   },
   "saas.limit_reached.title": {
     "es": "Alcanzaste el límite de {{resource}}",
@@ -70,9 +70,9 @@
     "pt": "Você atingiu o limite de {{resource}}"
   },
   "saas.limit_warning.body": {
-    "es": "Has usado {{used}} de {{limit}} {{resource}} de tu plan. Puedes ampliarlo en Configuración → Facturación antes de alcanzarlo.",
-    "en": "You have used {{used}} of your plan's {{limit}} {{resource}}. You can upgrade under Settings → Billing before you reach it.",
-    "pt": "Você usou {{used}} de {{limit}} {{resource}} do seu plano. Você pode ampliá-lo em Configurações → Faturamento antes de atingi-lo."
+    "es": "Has usado {{used}} de {{limit}} {{resource}} de tu plan. Puedes ampliarlo en Configuración › Plan y facturación antes de alcanzarlo.",
+    "en": "You have used {{used}} of your plan's {{limit}} {{resource}}. You can upgrade under Settings › Plan and billing before you reach it.",
+    "pt": "Você usou {{used}} de {{limit}} {{resource}} do seu plano. Você pode ampliá-lo em Configurações › Plano e faturamento antes de atingi-lo."
   },
   "saas.limit_warning.title": {
     "es": "Te acercas al límite de {{resource}}",
@@ -82,7 +82,7 @@
   "saas.no_active_plan": {
     "es": "Esta empresa no tiene un plan activo. Contacta a soporte para completar la activación.",
     "en": "This company has no active plan. Contact support to complete the activation.",
-    "pt": "Esta empresa não tem um plano ativo. Contacte o suporte para concluir a ativação."
+    "pt": "Esta empresa não tem um plano ativo. Contate o suporte para concluir a ativação."
   },
   "saas.organization_context_required_for_feature_check": {
     "es": "No se pudo determinar la organización para verificar el acceso a esta función.",
@@ -95,24 +95,24 @@
     "pt": "Não foi possível determinar a organização para verificar os limites do plano."
   },
   "saas.payment_failed.amount_charge_could_not_completed_we": {
-    "es": "El cobro de {{amount}} no se pudo completar. Lo reintentaremos el {{nextAttempt}} y tu acceso continúa hasta el {{gracePeriodEnd}}. Actualiza tu método de pago en Configuración → Facturación.",
-    "en": "The {{amount}} charge could not be completed. We will retry on {{nextAttempt}}, and your access continues until {{gracePeriodEnd}}. Update your payment method under Settings → Billing.",
-    "pt": "A cobrança de {{amount}} não pôde ser concluída. Tentaremos novamente em {{nextAttempt}} e seu acesso continua até {{gracePeriodEnd}}. Atualize sua forma de pagamento em Configurações → Faturamento."
+    "es": "El cobro de {{amount}} no se pudo completar. Lo reintentaremos el {{nextAttempt}} y tu acceso continúa hasta el {{gracePeriodEnd}}. Actualiza tu método de pago en Configuración › Plan y facturación.",
+    "en": "The {{amount}} charge could not be completed. We will retry on {{nextAttempt}}, and your access continues until {{gracePeriodEnd}}. Update your payment method under Settings › Plan and billing.",
+    "pt": "A cobrança de {{amount}} não pôde ser concluída. Tentaremos novamente em {{nextAttempt}} e seu acesso continua até {{gracePeriodEnd}}. Atualize sua forma de pagamento em Configurações › Plano e faturamento."
   },
   "saas.payment_failed.amount_charge_could_not_completed_your": {
-    "es": "El cobro de {{amount}} no se pudo completar. Tu acceso continúa hasta el {{gracePeriodEnd}}. Actualiza tu método de pago en Configuración → Facturación.",
-    "en": "The {{amount}} charge could not be completed. Your access continues until {{gracePeriodEnd}}. Update your payment method under Settings → Billing.",
-    "pt": "A cobrança de {{amount}} não pôde ser concluída. Seu acesso continua até {{gracePeriodEnd}}. Atualize sua forma de pagamento em Configurações → Faturamento."
+    "es": "El cobro de {{amount}} no se pudo completar. Tu acceso continúa hasta el {{gracePeriodEnd}}. Actualiza tu método de pago en Configuración › Plan y facturación.",
+    "en": "The {{amount}} charge could not be completed. Your access continues until {{gracePeriodEnd}}. Update your payment method under Settings › Plan and billing.",
+    "pt": "A cobrança de {{amount}} não pôde ser concluída. Seu acesso continua até {{gracePeriodEnd}}. Atualize sua forma de pagamento em Configurações › Plano e faturamento."
   },
   "saas.payment_failed.body": {
-    "es": "El cobro de {{amount}} no se pudo completar. Actualiza tu método de pago en Configuración → Facturación.",
-    "en": "The {{amount}} charge could not be completed. Update your payment method under Settings → Billing.",
-    "pt": "A cobrança de {{amount}} não pôde ser concluída. Atualize sua forma de pagamento em Configurações → Faturamento."
+    "es": "El cobro de {{amount}} no se pudo completar. Actualiza tu método de pago en Configuración › Plan y facturación.",
+    "en": "The {{amount}} charge could not be completed. Update your payment method under Settings › Plan and billing.",
+    "pt": "A cobrança de {{amount}} não pôde ser concluída. Atualize sua forma de pagamento em Configurações › Plano e faturamento."
   },
   "saas.payment_failed.body_retry": {
-    "es": "El cobro de {{amount}} no se pudo completar. Lo reintentaremos el {{nextAttempt}}. Actualiza tu método de pago en Configuración → Facturación.",
-    "en": "The {{amount}} charge could not be completed. We will retry on {{nextAttempt}}. Update your payment method under Settings → Billing.",
-    "pt": "A cobrança de {{amount}} não pôde ser concluída. Tentaremos novamente em {{nextAttempt}}. Atualize sua forma de pagamento em Configurações → Faturamento."
+    "es": "El cobro de {{amount}} no se pudo completar. Lo reintentaremos el {{nextAttempt}}. Actualiza tu método de pago en Configuración › Plan y facturación.",
+    "en": "The {{amount}} charge could not be completed. We will retry on {{nextAttempt}}. Update your payment method under Settings › Plan and billing.",
+    "pt": "A cobrança de {{amount}} não pôde ser concluída. Tentaremos novamente em {{nextAttempt}}. Atualize sua forma de pagamento em Configurações › Plano e faturamento."
   },
   "saas.payment_failed.title": {
     "es": "No pudimos cobrar tu suscripción",

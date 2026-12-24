@@ -1,0 +1,5 @@
+ACCT OPTS []
+acct pick fail locator.click: Timeout 30000ms exceeded.
+VALS ["vendorId=Suministros Delta SRL","supplierFiscalNumber=B0100000123","supplierInvoiceNumber=SD-4521","date=19/12/2026","dueDate=19/12/2026","currencyCode=DOP","paymentMethodCode=02","fiscal-purchaseCategory=","fiscal-isrRetentionType=","fiscal-withholdingServiceCategory=","fiscal-foreignServiceDetail=","fiscal-foreignWithholdingConcept=","fiscal-foreignPayeeKind=","fiscal-foreignRelatedParty=","taxAmount=0","taxWithheld=0","incomeTaxWithheld=0","taxToCost=0","taxProportional=0","exciseAmount=0","otherTaxes=0","serviceCharge=0"]
+TOT Subtotal | 3,000.00 | Impuestos | 0.00 | Total del documento | 3,000.00 | Retenciones | −0.00 | Neto a pagar | 3,000.00
+console=0 pageerror=0 failed=0 http>=400=0

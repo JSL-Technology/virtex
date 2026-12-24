@@ -22,6 +22,7 @@ import { injectScreenAccess } from '../../../core/modules/screen-access';
 import { injectMissingReads } from '../../../core/http/reads/window-surface';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VxBadgeComponent } from '../badge';
+import { VxErrorStateComponent } from '../feedback/error-state.component';
 import { RelationshipMapLinkComponent } from '../relationship-map-link';
 
 /** Un fallo de validación, con el campo al que pertenece. */
@@ -82,7 +83,7 @@ const UNREAD = {
 @Component({
   selector: 'vx-draft-shell',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, RelationshipMapLinkComponent, VxBadgeComponent],
+  imports: [TranslateModule, LucideAngularModule, RelationshipMapLinkComponent, VxBadgeComponent, VxErrorStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './draft-shell.component.html',
   styleUrls: ['./draft-shell.component.scss'],
@@ -146,8 +147,6 @@ export class DraftShellComponent implements AfterContentChecked {
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
   constructor() {
-    this.reads.explainWhile(() => !!this.unread());
-
     effect(() => {
       const name = this.recordName();
       if (name) this.tab?.setTitle(name);
@@ -367,9 +366,10 @@ export class DraftShellComponent implements AfterContentChecked {
    * Un botón gris no dice qué falta: el usuario repasa el formulario buscando el campo culpable,
    * que suele estar fuera de la pantalla. Pulsar y recibir el resumen —con enlaces a los campos—
    * responde la pregunta en un clic. Solo se bloquea mientras se guarda, que es lo único que un
-   * segundo clic puede estropear de verdad.
+   * segundo clic puede estropear de verdad. Donde no hay nada que guardar no hay botón, y tampoco
+   * envía: Intro en un campo pasa por aquí igual que el clic.
    */
-  protected readonly canSubmit = computed(() => !this.saving() && !this.submitted());
+  protected readonly canSubmit = computed(() => !this.saving() && !this.submitted() && !this.locked());
 
   /**
    * Llevar el foco al campo que el resumen nombra.

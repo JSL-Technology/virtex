@@ -556,7 +556,7 @@ export function isDatePreset(value: unknown): value is DatePreset {
 }
 
 /** Parameters that carry a quantity or an amount, by the end of their name. */
-const MEASURED_PARAM = /(quantity|available|amount|total|difference|balance|value|cost|price|limit|remaining|required|expected|counted)$/i;
+const MEASURED_PARAM = /(quantity|available|amount|total|difference|balance|value|cost|price|limit|remaining|required|expected|counted|stated|computed|ceiling|withheld)$/i;
 
 /** The group and decimal marks a locale writes, read from CLDR. */
 export function localeNumberSymbols(locale: string): { group: string; decimal: string } {

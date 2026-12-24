@@ -25,6 +25,7 @@ import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/s
 import { composeKey } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
+import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 
 /**
  * The withholding regimes the tenant maintains, and what the product covers in their market.
@@ -44,7 +45,7 @@ import { HasPermissionDirective } from '../../../../shared/directives/has-permis
 @Component({
   selector: 'app-withholding-regimes-page',
   standalone: true,
-  imports: [HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [CountryNamePipe, HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './withholding-regimes.page.html',
   styleUrls: ['./withholding-regimes.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

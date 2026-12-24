@@ -7,6 +7,7 @@ import { DgiiConfigService } from './dgii-config.service';
 import { EcfSignerService } from './ecf-signer.service';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { DOMParser } from '@xmldom/xmldom';
+import { declaresDocumentType } from './xml-scan';
 
 /** The standard resources every electronic receptor exposes under its host (*Descripción Técnica Emisores Electrónicos*). */
 export const RECEPTOR_PATHS = {
@@ -84,8 +85,34 @@ export class DgiiCounterpartyClient {
     fileName: string,
     certificate: LoadedCertificate,
   ): Promise<ReceptionAnswer> {
+    return this.post(organizationId, serviceUrl(target.receptionUrl, RECEPTOR_PATHS.reception), target.authenticationUrl, signedXml, fileName, certificate);
+  }
+
+  /**
+   * Post a signed commercial approval (ACECF) to the approval service of the supplier that issued
+   * the e-CF it answers: HTTP 200 when it takes it, 400 when it does not (*Descripción Técnica
+   * Emisores Electrónicos*, «URL de aprobación comercial»). Nothing is signed in return.
+   */
+  async deliverApproval(
+    organizationId: string,
+    target: { approvalUrl: string; authenticationUrl: string | null },
+    signedXml: string,
+    fileName: string,
+    certificate: LoadedCertificate,
+  ): Promise<ReceptionAnswer> {
+    return this.post(organizationId, serviceUrl(target.approvalUrl, RECEPTOR_PATHS.commercialApproval), target.authenticationUrl, signedXml, fileName, certificate);
+  }
+
+  /** One signed file to one of a counterparty's services, authenticated where it declared authentication. */
+  private async post(
+    organizationId: string,
+    endpoint: string,
+    authBase: string | null,
+    signedXml: string,
+    fileName: string,
+    certificate: LoadedCertificate,
+  ): Promise<ReceptionAnswer> {
     assertExternalEffectAllowed(ExternalEffect.FiscalAuthority);
-    const endpoint = serviceUrl(target.receptionUrl, RECEPTOR_PATHS.reception);
     await this.assertPublic(endpoint);
 
     const send = async (token: string | null): Promise<ReceptionAnswer> => {
@@ -100,7 +127,6 @@ export class DgiiCounterpartyClient {
       return { status: response.status, body: response.body, endpoint };
     };
 
-    const authBase = target.authenticationUrl;
     let token = authBase ? await this.token(organizationId, authBase, certificate) : null;
     try {
       return await send(token);
@@ -232,6 +258,7 @@ export function tokenOf(body: string): ReceptorToken | null {
 export function rootElementOf(xml: string): string | null {
   // Read by a parser, not by stripping markup with patterns: a pattern can be fooled by nested or
   // unterminated comments, a parser cannot.
+  if (declaresDocumentType(xml ?? '')) return null;
   let failed = false;
   const doc = new DOMParser({ errorHandler: { warning: () => undefined, error: () => (failed = true), fatalError: () => (failed = true) } }).parseFromString(
     (xml ?? '').replace(/^\uFEFF/, ''),

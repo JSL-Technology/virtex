@@ -91,7 +91,7 @@
   },
   "manufacturing.work_centre_id_not_found": {
     "es": "No se encontró el centro de trabajo \"{{id}}\".",
-    "en": "Work centre \"{{id}}\" was not found.",
+    "en": "Work center \"{{id}}\" was not found.",
     "pt": "O centro de trabalho \"{{id}}\" não foi encontrado."
   }
 }

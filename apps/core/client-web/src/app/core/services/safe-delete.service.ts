@@ -3,6 +3,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { AskedId, Consent } from '@virtex/shared/types';
 import { AuthService } from './auth';
+import { VirtexTranslateStore } from '@virtex/shared/ui-i18n';
 import { DialogService } from './dialog.service';
 import { NotificationService } from './notification';
 
@@ -51,6 +52,7 @@ export class SafeDeleteService {
   private readonly dialog = inject(DialogService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
+  private readonly catalogue = inject(VirtexTranslateStore);
 
   async run<A extends AskedId>(options: SafeDeleteOptions<A>): Promise<SafeDeleteOutcome> {
     const { keys, name } = options;
@@ -112,8 +114,8 @@ export class SafeDeleteService {
     // «1 factura», not «1 facturas»: the singular lives beside each plural label as `<label>_one`.
     const parts = dependents.map((d) => {
       const one = `${d.label}_one`;
-      const word = d.count === 1 && this.translate.instant(one) !== one ? this.translate.instant(one) : this.translate.instant(d.label);
-      return `${d.count} ${word}`;
+      const singular = d.count === 1 && this.catalogue.canWord(this.translate, one);
+      return `${d.count} ${this.translate.instant(singular ? one : d.label)}`;
     });
     const lang = this.translate.getCurrentLang() || this.translate.getFallbackLang() || 'es';
     try {

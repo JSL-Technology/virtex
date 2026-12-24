@@ -1339,14 +1339,16 @@ export async function analyseScreenActions(root, inventory, options = {}) {
     }
   for (const s of inventory.ajustes) {
     const comp = compByFile.get(`${s.archivoComponente}#${s.componente}`);
-    if (comp)
+    if (!comp) continue;
+    // Several permissions open it on their own: whoever has one of them sees the same screen with that one.
+    for (const permiso of s.viewPermissions.length ? s.viewPermissions : [AUTH])
       pages.push({
         comp,
         paises: s.countries ?? undefined,
         exceptoPaises: s.exceptCountries ?? undefined,
         ruta: `#settings/${s.id}`,
         modulo: 'ajustes',
-        permiso: s.viewPermission ?? AUTH,
+        permiso,
         edicion: s.editPermission,
         personal: s.scope === 'personal',
         entradas: new Map(

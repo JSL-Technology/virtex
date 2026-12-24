@@ -1,5 +1,5 @@
 import { EntityManager } from 'typeorm';
-import { OrganizationSettings } from '../entities/organization-settings.entity';
+import { companySettingsOf } from './company.contract';
 
 /** The company's default posting accounts, as a module that posts a subledger needs them. */
 export interface OrganizationPostingAccounts {
@@ -25,7 +25,7 @@ export async function organizationPostingAccounts(
   manager: EntityManager,
   organizationId: string,
 ): Promise<OrganizationPostingAccounts | null> {
-  const settings = await manager.findOne(OrganizationSettings, { where: { organizationId } });
+  const settings = await companySettingsOf(manager, organizationId);
   if (!settings) return null;
   return {
     baseCurrency: settings.baseCurrency ?? null,
@@ -53,10 +53,7 @@ export interface OrganizationTillPolicy {
 
 /** Read inside the caller's transaction, like the accounts. */
 export async function organizationTillPolicy(manager: EntityManager, organizationId: string): Promise<OrganizationTillPolicy> {
-  const settings = await manager.findOne(OrganizationSettings, {
-    where: { organizationId },
-    select: { organizationId: true, posCashVarianceApprovalThreshold: true, posCashierDiscountLimitBps: true, posRequireCashCountByDenomination: true },
-  });
+  const settings = await companySettingsOf(manager, organizationId);
   const threshold = settings?.posCashVarianceApprovalThreshold;
   return {
     cashVarianceApprovalThreshold: threshold === null || threshold === undefined ? null : Number(threshold),

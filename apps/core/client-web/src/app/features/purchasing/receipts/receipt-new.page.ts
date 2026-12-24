@@ -15,9 +15,10 @@ import { PurchaseOrder, PurchasingService } from '../data/purchasing.service';
 import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.component';
 import type { DocumentLot } from '../../inventory/data/stock.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { roundTyped } from '@virtex/shared/money';
 
 const QUANTITY_EPSILON = 0.000001;
-const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
+const round6 = (value: number): number => roundTyped(value, 6);
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
 

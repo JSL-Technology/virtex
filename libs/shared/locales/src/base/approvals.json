@@ -1,7 +1,7 @@
 {
   "approvals.approvals_centre": {
     "es": "Centro de aprobaciones",
-    "en": "Approvals centre",
+    "en": "Approvals center",
     "pt": "Central de aprovações"
   },
   "approvals.approve": {
@@ -40,7 +40,7 @@
     "pt": "Lotes de pagamento"
   },
   "approvals.document_type.period_reopening": {
-    "es": "Reapertura de periodo",
+    "es": "Reapertura de período",
     "en": "Period reopening",
     "pt": "Reabertura de período"
   },

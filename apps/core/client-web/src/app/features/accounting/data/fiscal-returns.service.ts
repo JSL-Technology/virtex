@@ -38,7 +38,11 @@ export interface FiscalReturnFiling {
 export interface ReturnFilingOption {
   name: string;
   labelKey: string;
-  kind: 'TEXT' | 'DATE' | 'CHOICE';
+  /**
+   * `AMOUNT` and `PERCENT`: a figure only the taxpayer holds, typed with a dot for the decimals (the
+   * server checks it); a percentage goes from 0 to 100.
+   */
+  kind: 'TEXT' | 'DATE' | 'CHOICE' | 'AMOUNT' | 'PERCENT';
   values?: readonly string[];
   required: boolean;
 }

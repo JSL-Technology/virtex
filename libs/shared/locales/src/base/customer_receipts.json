@@ -150,9 +150,9 @@
     "pt": "O aplicado às faturas excede o valor recebido."
   },
   "customer_receipts.form.you_drawing_more_advance_than_receipt": {
-    "es": "Está tomando más anticipo del que aplica a facturas. Aplíquelo a facturas o redúzcalo.",
+    "es": "Estás tomando más anticipo del que aplicas a facturas. Aplícalo a facturas o redúcelo.",
     "en": "You are drawing more advance than this receipt applies to invoices. Apply it to invoices or reduce it.",
-    "pt": "Está a usar mais adiantamento do que este recibo aplica a faturas. Aplique-o a faturas ou reduza-o."
+    "pt": "Você está usando mais adiantamento do que este recibo aplica a faturas. Aplique-o a faturas ou reduza-o."
   },
   "customer_receipts.list.amount": {
     "es": "Monto",

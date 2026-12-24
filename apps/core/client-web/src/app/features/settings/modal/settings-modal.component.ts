@@ -21,6 +21,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, ArrowLeft, Search, Lock, CheckCircle2 } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 
+import { environment } from '../../../../environments/environment';
 import { settingsFragment } from '../../../core/navigation/settings-address';
 import { DialogService } from '../../../core/services/dialog.service';
 import { WindowReadsService } from '../../../core/http/reads/window-reads.service';
@@ -91,6 +92,8 @@ export class SettingsModalComponent implements AfterViewInit {
   protected readonly LockIcon = Lock;
   protected readonly SavedIcon = CheckCircle2;
   protected readonly groups = SETTINGS_GROUPS;
+  /** What support asks for first. Empty outside a published version. */
+  protected readonly version = environment.version;
 
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
 
@@ -128,6 +131,11 @@ export class SettingsModalComponent implements AfterViewInit {
     const section = this.current();
     return Boolean(section && this.catalogue.canEdit(section));
   });
+  /** The permission somebody who may only look would need, by its name. */
+  protected neededToEdit(section: SettingsSectionDef): string {
+    const [permission] = [section.editPermission ?? section.viewPermission ?? ''].flat();
+    return `settings.permission_names.${permission.replace(':', '_')}`;
+  }
   readonly groupLabel = computed(() => SETTINGS_GROUPS.find((group) => group.id === this.current()?.group)?.labelKey ?? null);
 
   readonly sectionsByGroup = computed(() =>

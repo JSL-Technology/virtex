@@ -1,0 +1,43 @@
+<vx-dialog size="md" titleKey="settings.fiscal.contingency.end_title" [busy]="busy()" (dismissed)="dismissed.emit()">
+  <div class="contingency-dialog">
+    <p class="contingency-dialog__note" role="note">
+      {{ 'settings.fiscal.contingency.end_note' | translate: { authority: regime().authority } }}
+    </p>
+    <p>
+      {{ (contingency().documents ? 'settings.fiscal.contingency.end_consequence' : 'settings.fiscal.contingency.end_consequence_none') | translate: { days: regime().replacementDays, documents: contingency().documents } }}
+    </p>
+
+    <div class="field">
+      <label for="contingency-ended">{{ 'settings.fiscal.contingency.ended_at' | translate }} *</label>
+      <vx-moment-field
+        inputId="contingency-ended"
+        ariaDescribedBy="contingency-ended-help"
+        [required]="true"
+        [min]="startDay()"
+        [max]="today()"
+        [invalid]="checked() && endProblem() !== null"
+        [value]="endedAt()"
+        (valueChange)="endedAt.set($event)"
+      />
+      @if (checked() && endProblem(); as problem) {
+        <p id="contingency-ended-help" class="error-message" role="alert">
+          {{ problem | translate: { date: (contingency().startedAt | vxDate: 'dateTime') } }}
+        </p>
+      } @else {
+        <p id="contingency-ended-help" class="hint-message">{{ 'settings.fiscal.contingency.ended_at_help' | translate }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="contingency-end-note">{{ 'settings.fiscal.contingency.end_reason' | translate }}</label>
+      <textarea id="contingency-end-note" rows="2" maxlength="2000" [value]="note()" (input)="note.set($any($event.target).value)"></textarea>
+    </div>
+  </div>
+
+  <ng-container dialogActions>
+    <button type="button" class="secondary-button" [disabled]="busy()" (click)="dismissed.emit()">{{ 'common.cancel' | translate }}</button>
+    <button type="button" class="primary-button" [disabled]="busy()" vxConsent="end_contingency" (given)="confirm($event)">
+      {{ (busy() ? 'settings.fiscal.contingency.saving' : 'settings.fiscal.contingency.end') | translate }}
+    </button>
+  </ng-container>
+</vx-dialog>

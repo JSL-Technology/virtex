@@ -116,7 +116,7 @@ patch(
     + add('A1', 'registro oficial de contribuyentes',
           'La propuesta exige contrastar los identificadores con fuentes oficiales (4.5 y 19.2), pero la DGII no tiene API pública para eso. '
           'Hoy VIRTEX consulta `api.digital.gob.do`, que según la DGII no está en funcionamiento, y esa consulta enviaría a un tercero los RNC de los clientes y proveedores de cada tenant. '
-          'El diseño completo está en [el padrón RNC de la DGII](../padron-rnc/README.md) y en [ADR-0031](../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) (propuesta).')
+          'El diseño completo está en [el padrón RNC de la DGII](../padron-rnc/README.md) y en [ADR-0047](../../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md) (propuesta).')
     + '\n\n'
     'Cada país puede tener un registro oficial de contribuyentes que VIRTEX carga como datos de referencia. En República Dominicana es el padrón RNC que publica la DGII.\n\n'
     'El registro:\n\n'
@@ -475,7 +475,7 @@ patch(
     '- Evaluar el impacto en la privacidad (18).\n'
     '- Pedir la opinión legal (18.7).\n\n'
     'Entregables:\n\n- Informe de arquitectura existente.\n- Mapa de dominios.\n- Matriz de reutilización.\n- Modelo conceptual.\n- ADR.\n- Registro de riesgos.\n- Plan de migraciones.\n'
-    '- ADR-0031 (registro oficial de contribuyentes) y ADR-0032 (Business Network).\n'
+    '- ADR-0047 (registro oficial de contribuyentes) y ADR-0032 (Business Network).\n'
     '- Modelo de amenazas.\n'
     '- Evaluación de impacto en la privacidad.\n'
     '- Solicitud de opinión legal; la opinión se exige antes de producción, no antes de desarrollar con datos `QA-`.\n',
@@ -666,7 +666,7 @@ patch(
 patch(
     '- Verificación internacional.\n\nLos ADR deben documentar contexto, alternativas, decisión, consecuencias y estado.\n',
     '- Verificación internacional.\n'
-    '- Registro oficial de contribuyentes por país (ADR-0031, en propuesta).\n'
+    '- Registro oficial de contribuyentes por país (ADR-0047, en propuesta).\n'
     '- Business Network como capacidad, con esta propuesta corregida (ADR-0032, en propuesta).\n\n'
     + add('A1', 'ADR del registro', 'El registro oficial de contribuyentes es una decisión de arquitectura propia, útil fuera de la red.')
     + '\n\nLos ADR deben documentar contexto, alternativas, decisión, consecuencias y estado.\n',

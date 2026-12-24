@@ -29,6 +29,10 @@
     // Specs import from the shared library through its path alias, and it must be in the file
     // list or `tsc --build` refuses it with TS6307 before checking anything.
     "../../../libs/shared/util-auth/src/**/*.ts",
-    "../../../libs/shared/types/src/**/*.ts"
+    "../../../libs/shared/types/src/**/*.ts",
+    "../../../libs/shared/money/src/**/*.ts",
+    "../../../libs/shared/ecf/src/**/*.ts",
+    "../../../libs/shared/offline-signing/src/**/*.ts",
+    "../../../libs/shared/fiscal-qr/src/**/*.ts"
   ]
 }

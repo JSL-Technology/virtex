@@ -1,19 +1,23 @@
+import { ecfStampUrl, tagOf } from '@virtex/shared/ecf';
 import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { DgiiServiceStatusService } from './dgii-service-status.service';
 import { EntityManager } from 'typeorm';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
-import { adjustmentCodeFor } from '../../../markets';
+import { adjustmentCodeFor, citedAuthorityMessages } from '../../../markets';
 import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
+import { BuyerIdentity, dgiiBuyerIdentification, dgiiCountryName } from './dgii-buyer';
 import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { DgiiAuthService } from './dgii-auth.service';
 import { DgiiConfigService, fiscalEnvironmentOf } from './dgii-config.service';
-import { DgiiDocumentEventsService } from './dgii-document-events.service';
-import { DgiiCredentialsRefusedError, isDuplicateSubmission } from './dgii-error-message';
-import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService } from './dgii-transport.service';
+import { DgiiRangeVoidService } from './dgii-range-void.service';
+import { DgiiReceivedAnswersService } from './dgii-received-answers.service';
+import { DgiiCredentialsRefusedError, dgiiMessageCodes, isDuplicateSubmission } from './dgii-error-message';
+import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService, ECF_VALIDITY_NOT_OFFERED } from './dgii-transport.service';
 import { DgiiTransportError, deliveryOf } from './dgii-delivery';
+import { DgiiSession, DgiiSessionRefusedError } from './dgii-session';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import { EcfSignerService } from './ecf-signer.service';
 import { EcfValidationError, EcfValidatorService } from './ecf-validator.service';
@@ -27,18 +31,17 @@ import {
 } from './ecf-xml-builder.service';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { ecfSchemaName, isEcfType } from './dgii-xsd';
-import {
-  declaredIncomeType,
-  municipalityCode,
-  paymentFormCode,
-  provinceCode,
-  unitOfMeasureCode,
-} from './dgii-catalogues';
+import { declaredIncomeType, paymentFormCode, unitOfMeasureCode } from './dgii-catalogues';
+import { ecfIssuerOf } from './dgii-issuer';
+import { DgiiOfflineIssuingService } from './dgii-offline-issuing.service';
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
+import { certificateExpiredError } from '../../services/certificate-inspector';
+import { organizationTimeZoneOf } from '../../../organizations/contracts/fiscal-today.contract';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { roundAmount, toCents } from '../../../common/money';
 import {
+  AuthorityServiceNotOfferedError,
   FiscalRegimeAdapter,
   FiscalRegimeContext,
   ReceivedDocumentQuery,
@@ -50,6 +53,7 @@ import {
 } from '../fiscal-regime.types';
 import { dgiiVerdict } from './dgii-estado';
 import { organizationBaseCurrency } from '../../../organizations/contracts/base-currency.contract';
+import { companyOf } from '../../../organizations/contracts/company.contract';
 
 /**
  * Dominican Republic — DGII e-CF.
@@ -95,14 +99,17 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     private readonly transport: DgiiTransportService,
     private readonly dgiiConfig: DgiiConfigService,
     /**
-     * What the DGII receives ABOUT documents: the buyer's verdict on a comprobante and the
-     * annulment of authorised numbers. The door reaches it through this adapter, so it names no
-     * Dominican service of its own.
+     * What the DGII receives ABOUT documents: the annulment of authorised numbers, and the
+     * company's verdict on a comprobante a supplier issued to it. The door reaches both through this
+     * adapter, so it names no Dominican service of its own.
      */
-    readonly documentEvents: DgiiDocumentEventsService,
+    readonly rangeVoids: DgiiRangeVoidService,
+    readonly receivedAnswers: DgiiReceivedAnswersService,
     private readonly schema: DgiiSchemaValidatorService,
     /** The DGII's status portal, where the deployment holds its API key (L-11). */
     @Optional() private readonly serviceStatus?: DgiiServiceStatusService,
+    /** e-CF a till signs while it has no connection (R-05). */
+    @Optional() readonly offlineIssuing?: DgiiOfflineIssuingService,
   ) {}
 
   /** It asks the DGII what it holds before resending what may be there (audit 2026-12-13, H-02). */
@@ -172,6 +179,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     };
   }
 
+  /**
+   * The e-CF the outbox will build, built now, inside the transaction that numbers it (QA-05).
+   *
+   * `build` reads only the document, its lines, its buyer, the issuer and the ITBIS rates of the
+   * document's date — all of it settled at issuance — so a document refused here would be refused
+   * at every attempt to send it. Issued anyway, its e-NCF was spent on a comprobante the DGII
+   * would never receive: QA found six, none of which could be corrected or annulled.
+   */
+  async assertIssuable(context: FiscalRegimeContext): Promise<void> {
+    await this.build(context);
+  }
+
   /** The tenant's active DGII certificate, decrypted for the length of one signature. */
   async loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate> {
     const stored = await context.manager.findOne(SigningCertificate, {
@@ -182,11 +201,11 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       },
       order: { createdAt: 'DESC' },
     });
-    if (!stored) throw new RegimeNotConfigured(this.regime, 'tu certificado digital de la DGII');
+    if (!stored) throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.do.certificate');
     if (stored.notAfter && stored.notAfter.getTime() < Date.now()) {
-      throw new BadRequestError('einvoicing.certificate.expired', {
-        expiredOn: stored.notAfter.toISOString().split('T')[0],
-      });
+      // Dated in the company's calendar, read only on this path: a valid certificate costs no query.
+      const timeZone = await organizationTimeZoneOf(context.manager, context.organizationId);
+      throw certificateExpiredError(stored.notAfter, { country: this.countryCode, timeZone });
     }
     return this.vault.load(stored);
   }
@@ -210,7 +229,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       ...document,
       payload,
       documentKey: securityCode,
-      verificationUrl: await this.timbreUrl(context.organizationId, payload, securityCode),
+      verificationUrl: ecfStampUrl(payload, securityCode, await this.dgiiConfig.endpointsFor(context.organizationId)),
       signedAt: tagOf(payload, 'FechaHoraFirma'),
     };
   }
@@ -242,25 +261,32 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    *
    * The order is fixed, and each step only ever moves towards certainty:
    *
-   *  1. A token. Failing to get one sends nothing (`NOT_DELIVERED`): the document is owed.
+   *  1. A token. Failing to get one sends nothing (`NOT_DELIVERED`): the document is owed. Every
+   *     request below goes through one `DgiiSession`: a token the DGII refuses (401) is renewed and
+   *     the request made again, and a 401 is never read as the DGII being down (QA-19).
    *  2. If an earlier transmission may have reached the DGII (`priorDelivery`), reconcile first:
    *     adopt what the DGII holds for the e-NCF, send only on its conclusive «nothing», and answer
    *     `UNKNOWN` when it cannot be asked — never send blind. Where the environment publishes no
    *     lookup (certification), an uncertain document waits for a person unless one already
    *     authorized resending it.
    *  3. Send. A failure that certainly never reached the DGII is a contingency; any other failure is
-   *     `UNKNOWN`. A «duplicate» answer is reconciled, never recorded as a rejection.
+   *     `UNKNOWN`. A «duplicate» answer is reconciled, never recorded as a rejection. A token refused
+   *     again right after its renewal is `NOT_CONFIGURED`: the DGII answers, so it is no contingency.
    */
   async transmit(
     document: SealedFiscalDocument,
     context: FiscalRegimeContext,
   ): Promise<FiscalTransmissionResult> {
+    return withMessageCodes(await this.send(document, context));
+  }
+
+  private async send(document: SealedFiscalDocument, context: FiscalRegimeContext): Promise<FiscalTransmissionResult> {
     const organization = await this.organizationOf(context);
     const eNcf = context.invoice.fiscalNumber as string;
     const certificate = await this.loadCertificate(context);
-    let token: string;
+    const session = new DgiiSession(this.auth, context.organizationId, certificate);
     try {
-      token = await this.auth.getToken(context.organizationId, certificate);
+      await session.current();
     } catch (error) {
       // Nothing about the document left this process: it is owed, not uncertain.
       return this.notSent(error, eNcf, { step: 'autenticacion' });
@@ -273,21 +299,21 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       !context.replaces &&
       EcfXmlBuilderService.isConsumoSummary(this.typeOf(context.invoice), Number(tagOf(document.payload, 'MontoTotal')))
     ) {
-      return this.transmitConsumoSummary(document, context, organization, certificate, token, rncEmisor, eNcf);
+      return this.transmitConsumoSummary(document, context, organization, certificate, session, rncEmisor, eNcf);
     }
 
-    const reconciled = await this.reconcile(context, token, rncEmisor, eNcf);
+    const reconciled = await this.reconcile(context, session, rncEmisor, eNcf);
     if (reconciled.decided) return reconciled.decided;
 
     let result: Awaited<ReturnType<DgiiTransportService['sendEcf']>>;
     try {
-      result = await this.transport.sendEcf(context.organizationId, token, document.payload, rncEmisor, eNcf);
+      result = await session.call((token) => this.transport.sendEcf(context.organizationId, token, document.payload, rncEmisor, eNcf));
     } catch (error) {
       return this.sendFailed(error, eNcf, reconciled.evidence);
     }
     const mensajes = result.mensajes ?? [];
     if (dgiiVerdict(result.estado) === 'REJECTED' && isDuplicateSubmission(mensajes)) {
-      return this.afterDuplicate(context, token, rncEmisor, eNcf, mensajes, result.raw, reconciled.evidence);
+      return this.afterDuplicate(context, session, rncEmisor, eNcf, mensajes, result.raw, reconciled.evidence);
     }
     return {
       status: dgiiVerdict(result.estado),
@@ -322,14 +348,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     context: FiscalRegimeContext,
     organization: Organization,
     certificate: LoadedCertificate,
-    token: string,
+    session: DgiiSession,
     rncEmisor: string,
     eNcf: string,
   ): Promise<FiscalTransmissionResult> {
     const securityCode = document.documentKey ?? this.signer.securityCode(document.payload);
     let evidence: Record<string, unknown> = {};
     if (this.possiblyDelivered(context)) {
-      const known = await this.askConsumoSummary(context, token, rncEmisor, eNcf, securityCode);
+      const known = await this.askConsumoSummary(context, session, rncEmisor, eNcf, securityCode);
       if (known.decided) return known.decided;
       evidence = known.evidence;
     }
@@ -353,14 +379,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
     let result: Awaited<ReturnType<DgiiTransportService['sendConsumoSummary']>>;
     try {
-      result = await this.transport.sendConsumoSummary(context.organizationId, token, signed, rncEmisor, eNcf);
+      result = await session.call((token) => this.transport.sendConsumoSummary(context.organizationId, token, signed, rncEmisor, eNcf));
     } catch (error) {
       return this.sendFailed(error, eNcf, evidence);
     }
     const mensajes = result.mensajes ?? [];
     if (dgiiVerdict(result.estado) === 'REJECTED' && isDuplicateSubmission(mensajes)) {
       // The DGII holds a summary for this e-NCF already: ask it which, by this document's code.
-      const known = await this.askConsumoSummary(context, token, rncEmisor, eNcf, securityCode);
+      const known = await this.askConsumoSummary(context, session, rncEmisor, eNcf, securityCode);
       if (known.decided && known.decided.status !== 'UNKNOWN') return known.decided;
       return this.unknown(eNcf, 'einvoicing.do.duplicate_without_original', {
         requiresReview: true,
@@ -388,16 +414,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    */
   private async askConsumoSummary(
     context: FiscalRegimeContext,
-    token: string,
+    session: DgiiSession,
     rncEmisor: string,
     eNcf: string,
     securityCode: string,
   ): Promise<{ decided?: FiscalTransmissionResult; evidence: Record<string, unknown> }> {
     let status: Awaited<ReturnType<DgiiTransportService['queryConsumoSummary']>>;
     try {
-      status = await this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode);
+      status = await session.call((token) => this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode));
     } catch (error) {
-      if (error instanceof DgiiCredentialsRefusedError) return { decided: this.notSent(error, eNcf, { step: 'consultarfce' }), evidence: {} };
+      if (error instanceof DgiiCredentialsRefusedError || error instanceof DgiiSessionRefusedError) {
+        return { decided: this.notSent(error, eNcf, { step: 'consultarfce' }), evidence: {} };
+      }
       const evidence = { lookup: { service: 'consultarfce', answered: false, error: describeFailure(error) } };
       this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya tiene el resumen; no se retransmite a ciegas.`);
       return { decided: this.unknown(eNcf, 'einvoicing.do.lookup_failed', { evidence, delivery: FiscalDelivery.NOT_DELIVERED }), evidence };
@@ -410,7 +438,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         decided: {
           status: verdict,
           trackingId: null,
-          messages: [`La DGII ya había recibido el resumen de este e-NCF (${status.estado}); se adoptó en lugar de retransmitir.`, ...(status.mensajes ?? [])],
+          messages: status.mensajes ?? [],
+          notice: { messageKey: 'einvoicing.do.adopted_existing_summary', params: { state: status.estado ?? '—' } },
           sequenceConsumed: status.secuenciaUtilizada ?? null,
           raw: status.raw,
           delivery: FiscalDelivery.NOT_DELIVERED,
@@ -431,12 +460,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
   private async consumoSummaryVerdict(
     context: FiscalRegimeContext,
-    token: string,
+    session: DgiiSession,
     rncEmisor: string,
     eNcf: string,
     securityCode: string,
   ): Promise<FiscalTransmissionResult> {
-    const status = await this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode);
+    const status = await session.call((token) => this.transport.queryConsumoSummary(context.organizationId, token, rncEmisor, eNcf, securityCode));
     return {
       status: dgiiVerdict(status.estado),
       trackingId: null,
@@ -452,40 +481,49 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    * código de seguridad is the first six characters of the document's SignatureValue.
    */
   async verifyReceived(organizationId: string, manager: EntityManager, query: ReceivedDocumentQuery): Promise<ReceivedDocumentVerdict> {
+    // Not published in certification (R-21): said so before a handshake is spent on it.
+    const service = await this.transport.offers(organizationId, 'ecfValidity');
+    if (!service.offered) throw new AuthorityServiceNotOfferedError(ECF_VALIDITY_NOT_OFFERED, service.environment);
     const certificate = await this.loadCertificate({ organizationId, manager } as FiscalRegimeContext);
-    const token = await this.auth.getToken(organizationId, certificate);
+    const session = new DgiiSession(this.auth, organizationId, certificate);
     let securityCode: string | null = null;
     try {
       securityCode = this.signer.securityCode(query.payload);
     } catch {
       securityCode = null;
     }
-    const answer = await this.transport.queryEcfValidity(organizationId, token, {
-      rncEmisor: query.issuerTaxId,
-      eNcf: query.documentNumber,
-      rncComprador: query.buyerTaxId ?? null,
-      securityCode,
-    });
+    const answer = await session.call((token) =>
+      this.transport.queryEcfValidity(organizationId, token, {
+        rncEmisor: query.issuerTaxId,
+        eNcf: query.documentNumber,
+        rncComprador: query.buyerTaxId ?? null,
+        securityCode,
+      }),
+    );
     return { status: receivedVerdict(answer.codigo, answer.estado), total: answer.montoTotal, raw: answer.raw };
   }
 
   /** Ask the DGII for the verdict of a comprobante it received. */
   async checkStatus(trackingId: string, context: FiscalRegimeContext): Promise<FiscalTransmissionResult> {
+    return withMessageCodes(await this.askStatus(trackingId, context));
+  }
+
+  private async askStatus(trackingId: string, context: FiscalRegimeContext): Promise<FiscalTransmissionResult> {
     const certificate = await this.loadCertificate(context);
-    const token = await this.auth.getToken(context.organizationId, certificate);
+    const session = new DgiiSession(this.auth, context.organizationId, certificate);
     // A summary has no trackId: the outbox hands over the código de seguridad, and the question goes
     // to `consultarfce` instead of `consultaresultado`.
     if (await this.isConsumoSummary(context)) {
       const organization = await this.organizationOf(context);
       return this.consumoSummaryVerdict(
         context,
-        token,
+        session,
         (organization.taxId ?? '').replace(/\D/g, ''),
         context.invoice.fiscalNumber as string,
         trackingId,
       );
     }
-    const status = await this.transport.queryStatus(context.organizationId, token, trackingId);
+    const status = await session.call((token) => this.transport.queryStatus(context.organizationId, token, trackingId));
     // A handle the DGII does not know is not a rejection of the document: it goes to a person, who
     // may have recorded the wrong one (audit 2026-12-13, H-02).
     if (dgiiVerdict(status.estado) === 'PENDING' && NOT_FOUND_TEXT.test([status.estado ?? '', ...(status.mensajes ?? [])].join(' '))) {
@@ -549,16 +587,18 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    */
   private async reconcile(
     context: FiscalRegimeContext,
-    token: string,
+    session: DgiiSession,
     taxId: string,
     eNcf: string,
   ): Promise<{ decided?: FiscalTransmissionResult; evidence: Record<string, unknown> }> {
     if (!this.possiblyDelivered(context)) return { evidence: { priorDelivery: context.priorDelivery ?? 'NONE' } };
     let entries: Awaited<ReturnType<DgiiTransportService['queryTrackIds']>>;
     try {
-      entries = await this.transport.queryTrackIds(context.organizationId, token, taxId.replace(/\D/g, ''), eNcf);
+      entries = await session.call((token) => this.transport.queryTrackIds(context.organizationId, token, taxId.replace(/\D/g, ''), eNcf));
     } catch (error) {
-      if (error instanceof DgiiCredentialsRefusedError) return { decided: this.notSent(error, eNcf, { step: 'consultatrackids' }), evidence: {} };
+      if (error instanceof DgiiCredentialsRefusedError || error instanceof DgiiSessionRefusedError) {
+        return { decided: this.notSent(error, eNcf, { step: 'consultatrackids' }), evidence: {} };
+      }
       this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya lo tiene; no se retransmite a ciegas.`);
       const evidence = { lookup: { service: 'consultatrackids', answered: false, error: describeFailure(error) } };
       return { decided: this.unknown(eNcf, 'einvoicing.do.lookup_failed', { evidence, delivery: FiscalDelivery.NOT_DELIVERED }), evidence };
@@ -595,7 +635,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       decided: {
         status: dgiiVerdict(existing.estado),
         trackingId: existing.trackId,
-        messages: [`La DGII ya había recibido este e-NCF (trackId ${existing.trackId}); se adoptó en lugar de retransmitir.`],
+        messages: [],
+        notice: { messageKey: 'einvoicing.do.adopted_existing_submission', params: { trackingId: existing.trackId } },
         raw: existing,
         // Nothing was sent in this attempt: the handle is the DGII's own.
         delivery: FiscalDelivery.NOT_DELIVERED,
@@ -612,7 +653,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
    */
   private async afterDuplicate(
     context: FiscalRegimeContext,
-    token: string,
+    session: DgiiSession,
     taxId: string,
     eNcf: string,
     mensajes: string[],
@@ -620,7 +661,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     before: Record<string, unknown>,
   ): Promise<FiscalTransmissionResult> {
     this.logger.warn(`e-CF ${eNcf}: la DGII respondió «duplicado»; se concilia en lugar de registrar un rechazo.`);
-    const lookup = await this.reconcile({ ...context, priorDelivery: 'POSSIBLY_DELIVERED', retransmissionAuthorized: false }, token, taxId, eNcf);
+    const lookup = await this.reconcile({ ...context, priorDelivery: 'POSSIBLY_DELIVERED', retransmissionAuthorized: false }, session, taxId, eNcf);
     if (lookup.decided && lookup.decided.status !== 'UNKNOWN') {
       return { ...lookup.decided, messages: [...mensajes, ...lookup.decided.messages], delivery: FiscalDelivery.DELIVERED };
     }
@@ -635,7 +676,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
   /** The send itself failed: a contingency if it certainly never arrived, `UNKNOWN` otherwise. */
   private sendFailed(error: unknown, eNcf: string, evidence: Record<string, unknown>): FiscalTransmissionResult {
-    if (error instanceof DgiiCredentialsRefusedError) return this.notSent(error, eNcf, { step: 'recepcion' });
+    if (error instanceof DgiiCredentialsRefusedError || error instanceof DgiiSessionRefusedError) return this.notSent(error, eNcf, { ...evidence, step: 'recepcion' });
     const delivery = deliveryOf(error);
     if (delivery === FiscalDelivery.NOT_DELIVERED) return this.notSent(error, eNcf, { ...evidence, step: 'recepcion' });
     return this.unknown(eNcf, 'einvoicing.do.send_outcome_unknown', {
@@ -661,7 +702,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     this.logger.warn({ event: 'dgii_outcome_unknown', reason: messageKey }, `e-CF ${eNcf}: resultado desconocido (${messageKey}); no se retransmite a ciegas.`);
     return {
       status: 'UNKNOWN',
-      messages: [...(options.messages ?? []), messageKey],
+      messages: [...(options.messages ?? [])],
+      notice: { messageKey },
       raw: options.raw ?? null,
       delivery: options.delivery,
       httpStatus: options.httpStatus ?? null,
@@ -681,17 +723,35 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       return {
         status: 'NOT_CONFIGURED',
         messages: [...error.authorityMessages],
+        // The DGII's words cited, so each reads in the reader's language where it is known (QA-25).
+        notice: { messageKey: error.messageKey, params: { detail: citedAuthorityMessages('DO', error.authorityMessages) } },
         raw: null,
         credentialsRefused: true,
         delivery: FiscalDelivery.NOT_DELIVERED,
         evidence,
       };
     }
+    if (error instanceof DgiiSessionRefusedError) {
+      // The DGII answered, twice, and refused a token it had just issued: not an outage to wait
+      // out as a contingency (QA-19), a configuration for a person to look at.
+      this.logger.warn({ event: 'dgii_session_refused' }, `e-CF ${eNcf}: la DGII rechazó una sesión recién emitida — ${error.detail}`);
+      return {
+        status: 'NOT_CONFIGURED',
+        messages: [],
+        notice: { messageKey: error.messageKey },
+        raw: null,
+        delivery: FiscalDelivery.NOT_DELIVERED,
+        httpStatus: 401,
+        evidence: { ...evidence, error: describeFailure(error) },
+      };
+    }
     const message = error instanceof ServiceUnavailableException ? error.message : (error as Error)?.message ?? String(error);
     this.logger.warn(`e-CF ${eNcf} en contingencia: ${message}`);
     return {
       status: 'CONTINGENCY',
-      messages: [message],
+      // Nothing reached the DGII, so it said nothing: why the document is owed is ours to say.
+      messages: [],
+      notice: { messageKey: /^einvoicing\.[a-z_.]+$/.test(message) ? message : 'einvoicing.transport.authority_unreachable' },
       raw: null,
       delivery: FiscalDelivery.NOT_DELIVERED,
       httpStatus: error instanceof DgiiTransportError ? error.httpStatus : null,
@@ -706,48 +766,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     return (invoice.fiscalNumber ?? '').substring(1, 3);
   }
 
-  private async organizationOf(context: FiscalRegimeContext): Promise<Organization> {
-    const organization = await context.manager.findOne(Organization, { where: { id: context.organizationId } });
+  private async organizationOf(context: FiscalRegimeContext): Promise<Readonly<Organization>> {
+    const organization = await companyOf(context.manager, context.organizationId);
     if (!organization) throw new BadRequestError('einvoicing.do.organization_not_found');
     if (!organization.taxId) {
       throw new BadRequestError('einvoicing.certificate.organization_has_no_tax_id', { label: 'RNC' });
     }
     return organization;
   }
-
-  /**
-   * The QR of the representación impresa, from the signed document's own fields.
-   *
-   * Built by hand rather than with URLSearchParams: that encodes a space as `+`, and the DGII's
-   * timbre lookup expects the percent-encoded form in `FechaFirma`.
-   */
-  private async timbreUrl(organizationId: string, signedXml: string, securityCode: string): Promise<string> {
-    const field = (name: string): string | null => tagOf(signedXml, name);
-    const endpoints = await this.dgiiConfig.endpointsFor(organizationId);
-    const params: Array<[string, string]> = [['RncEmisor', field('RNCEmisor') ?? '']];
-
-    // An E32 below RD$250,000 is looked up on the consumo host, by four parameters only
-    // (*Informe Técnico e-CF* §18.2.3). Every other document, an E32 at or above it included,
-    // by the seven of ConsultaTimbre.
-    if (EcfXmlBuilderService.isConsumoSummary(field('TipoeCF') ?? '', Number(field('MontoTotal')))) {
-      params.push(['ENCF', field('eNCF') ?? ''], ['MontoTotal', field('MontoTotal') ?? ''], ['CodigoSeguridad', securityCode]);
-      return `${endpoints.timbreConsumo}?${this.query(params)}`;
-    }
-
-    const buyer = field('RNCComprador');
-    if (buyer) params.push(['RncComprador', buyer]);
-    params.push(['ENCF', field('eNCF') ?? '']);
-    params.push(['FechaEmision', field('FechaEmision') ?? '']);
-    params.push(['MontoTotal', field('MontoTotal') ?? '']);
-    params.push(['FechaFirma', field('FechaHoraFirma') ?? '']);
-    params.push(['CodigoSeguridad', securityCode]);
-    return `${endpoints.timbre}?${this.query(params)}`;
-  }
-
-  private query(params: Array<[string, string]>): string {
-    return params.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
-  }
-
 
   /** The invoice as the DGII's schema describes it. */
   private async buildContext(context: FiscalRegimeContext, org: Organization): Promise<EcfBuildContext> {
@@ -789,7 +815,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       tipoECF,
       eNCF: invoice.fiscalNumber as string,
       fechaVencimientoSecuencia: invoice.fiscalNumberExpiresAt ? toDgiiDate(invoice.fiscalNumberExpiresAt) : undefined,
-      tipoIngresos: incomeTypeOf(invoice),
+      // Only where the type's schema has it: the 41, 43 and 47 a buyer issues earn it nothing.
+      tipoIngresos: EcfXmlBuilderService.declaresIncomeType(tipoECF) ? incomeTypeOf(invoice) : undefined,
       tipoPago: isGratuitous ? '3' : isCredit ? '2' : '1',
       // A till sale paid partly in cash and partly by card declares each form with its own amount.
       formasPago: isCredit || isGratuitous
@@ -803,23 +830,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       // hours behind UTC, so a sale made after 20:00 was signed with tomorrow's date — a signing
       // timestamp later than the comprobante's own `FechaEmision`, which the DGII rejects.
       fechaHoraFirma: dayFirstTimestamp(organizationTimeZone(org)),
-      emisor: {
-        rnc: (org.taxId || '').replace(/\D/g, ''),
-        razonSocial: org.legalName,
-        nombreComercial: org.commercialName || undefined,
-        direccion: org.address || undefined,
-        municipio: municipalityCode(org.state, org.city) ?? undefined,
-        provincia: provinceCode(org.state) ?? undefined,
-        telefono: org.phone || undefined,
-        correo: org.email || undefined,
-        webSite: org.website || undefined,
-        // The activity registered in the RNC, from the fiscal profile (I-05); never `industry`,
-        // which is the product's own category of the business.
-        actividadEconomica: org.fiscalProfile?.actividadEconomica?.trim() || undefined,
-        numeroFacturaInterna: invoice.invoiceNumber,
-      },
+      emisor: { ...ecfIssuerOf(org), numeroFacturaInterna: invoice.invoiceNumber },
       comprador: {
-        rnc: taxIdDigits(invoice.customerTaxId ?? invoice.customer?.taxId),
+        // `RNCComprador` for a Dominican RNC or cédula, `IdentificadorExtranjero` for anything else,
+        // by the kind of document the invoice froze with the number (QA-04).
+        ...dgiiBuyerIdentification(buyerIdentityOf(invoice)),
+        // Where the buyer is, on the one type whose schema states it (the 46); the builder leaves it
+        // out of every other.
+        pais: dgiiCountryName(invoice.customerCountry ?? invoice.customer?.country) ?? undefined,
         razonSocial: invoice.customerName || invoice.customer?.companyName || undefined,
         direccion: invoice.customerAddress || undefined,
         // Where the buyer receives the comprobante, and whom to reach about it (I-04). The builder
@@ -846,6 +864,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       };
     }
 
+    // The sale a note corrects, whichever document the note cites below.
+    const original = invoice.type !== InvoiceType.INVOICE && !context.modifies ? await this.correctedInvoice(manager, invoice) : null;
+    if (context.modifies) {
+      ctx.corrige = { numero: context.modifies.fiscalNumber, montoTotal: context.modifies.total };
+    } else if (original?.fiscalNumber) {
+      ctx.corrige = { numero: original.fiscalNumber, montoTotal: Number(original.total) * (Number(original.exchangeRate) || 1) };
+    }
+
     // A replacement cites the paper NCF it replaces, and nothing else: InformacionReferencia holds
     // one reference, and for a replacement it is that one, with CodigoModificacion 4 (Informe
     // Técnico e-CF, §19.2.3; Formato e-CF, InformacionReferencia). A note being replaced cites the
@@ -864,25 +890,30 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         codigoModificacion: context.modifies.referenceCode,
         razonModificacion: context.modifies.reason,
       };
-    } else if (invoice.type !== InvoiceType.INVOICE && invoice.originalInvoiceId) {
+    } else if (original?.fiscalNumber) {
       // Nota de crédito/débito electrónica: reference the modified comprobante.
-      ctx.modifica = await this.reference(manager, invoice, org.country);
+      ctx.modifica = this.reference(invoice, original.fiscalNumber, original.issueDate, org.country);
     }
 
     return ctx;
   }
 
-  /** The comprobante a note modifies, with this authority's code for why it was issued. */
-  private async reference(
-    manager: EntityManager,
-    invoice: Invoice,
-    country: string | null | undefined,
-  ): Promise<EcfBuildContext['modifica']> {
-    const original = await manager.findOne(Invoice, {
-      where: { id: invoice.originalInvoiceId as string, organizationId: invoice.organizationId },
-      select: ['id', 'fiscalNumber', 'issueDate'],
+  /** The invoice a note corrects; null for a note that names none. */
+  private async correctedInvoice(manager: EntityManager, note: Invoice): Promise<Invoice | null> {
+    if (!note.originalInvoiceId) return null;
+    return manager.findOne(Invoice, {
+      where: { id: note.originalInvoiceId, organizationId: note.organizationId },
+      select: ['id', 'fiscalNumber', 'issueDate', 'total', 'exchangeRate'],
     });
-    if (!original?.fiscalNumber) return undefined;
+  }
+
+  /** The comprobante a note modifies, with this authority's code for why it was issued. */
+  private reference(
+    invoice: Invoice,
+    fiscalNumber: string,
+    issueDate: Invoice['issueDate'],
+    country: string | null | undefined,
+  ): EcfBuildContext['modifica'] {
     // The reason the note was issued, recorded on the document in the product's own terms, as this
     // market's authority codes it — not a fixed '3', and not a code the core stores.
     const reason = invoice.adjustmentReason ?? 'OTHER';
@@ -895,8 +926,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       throw new BadRequestError('einvoicing.adjustment_reason_has_no_authority_code', { reason });
     }
     return {
-      eNCFModificado: original.fiscalNumber,
-      fechaEmisionModificado: toDgiiDate(original.issueDate),
+      eNCFModificado: fiscalNumber,
+      fechaEmisionModificado: toDgiiDate(issueDate),
       codigoModificacion,
     };
   }
@@ -909,18 +940,6 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
  * An excise recorded without its code (a rate or fixed amount of the tenant's own) has no valid
  * place in any e-CF, and is refused here with a reason instead of being transmitted wrong.
  */
-export /**
- * The `TipoIngresos` the document was issued with (audit 2026-12-13, F-06). A document without one
- * is refused before it is signed: putting «01» in its place was a declaration nobody made.
- */
-function incomeTypeOf(invoice: Invoice): string {
-  const declared = declaredIncomeType(invoice.fiscalAttributes);
-  if (declared) return declared;
-  throw new EcfValidationError([
-    { field: 'TipoIngresos', messageKey: 'einvoicing.do.document_has_no_income_type', params: { document: invoice.fiscalNumber ?? invoice.invoiceNumber } },
-  ]);
-}
-
 export function exciseOf(
   line: InvoiceLineItem,
   index: number,
@@ -959,6 +978,18 @@ export function exciseOf(
 }
 
 /**
+ * The `TipoIngresos` the document was issued with (audit 2026-12-13, F-06). A document without one
+ * is refused before it is signed: putting «01» in its place was a declaration nobody made.
+ */
+export function incomeTypeOf(invoice: Invoice): string {
+  const declared = declaredIncomeType(invoice.fiscalAttributes);
+  if (declared) return declared;
+  throw new EcfValidationError([
+    { field: 'TipoIngresos', messageKey: 'einvoicing.do.document_has_no_income_type', params: { document: invoice.fiscalNumber ?? invoice.invoiceNumber } },
+  ]);
+}
+
+/**
  * The comprobante declares what the sale charged, to the cent (audit 2026-12-13, I-01).
  *
  * The total and the ITBIS the XML will carry are compared, in the currency the sale was recorded
@@ -991,9 +1022,23 @@ function formasPago(invoice: Invoice): EcfFormaPago[] {
   return [{ forma: paymentFormCode(invoice.paymentMethod), monto: Number(invoice.total) || 0 }];
 }
 
-function taxIdDigits(value: string | null | undefined): string | undefined {
-  const digits = (value ?? '').replace(/\D/g, '');
-  return digits.length > 0 ? digits : undefined;
+/**
+ * The buyer's identifier and its kind, as the invoice froze them. A document drafted before the
+ * kind was frozen reads the customer's kind only while the customer still holds that number.
+ */
+function buyerIdentityOf(invoice: Invoice): BuyerIdentity {
+  const taxId = invoice.customerTaxId ?? invoice.customer?.taxId ?? null;
+  if (invoice.customerTaxIdType) {
+    return { taxId, documentType: invoice.customerTaxIdType, documentCountry: invoice.customerTaxIdCountry };
+  }
+  const customer = invoice.customer;
+  const sameNumber = !!customer && (!invoice.customerTaxId || invoice.customerTaxId === customer.taxId);
+  return {
+    taxId,
+    documentType: sameNumber ? customer?.identityDocumentTypeCode : null,
+    documentCountry: sameNumber ? customer?.identityDocumentCountry : null,
+    taxpayerType: customer?.taxpayerType ?? null,
+  };
 }
 
 /** `YYYY-MM-DD` (or an ISO datetime) as the DGII writes dates: `DD-MM-YYYY`. */
@@ -1002,11 +1047,6 @@ function toDgiiDate(isoDate: string): string {
   const [y, m, d] = datePart.split('-');
   if (!y || !m || !d) return datePart;
   return `${d}-${m}-${y}`;
-}
-
-/** The text of the first `<name>` element of a document, or null. */
-function tagOf(xml: string, name: string): string | null {
-  return new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1] ?? null;
 }
 
 /**
@@ -1074,4 +1114,14 @@ function describeFailure(error: unknown): Record<string, unknown> {
   }
   const known = error as { messageKey?: string; message?: string; code?: string };
   return { kind: known?.messageKey ?? known?.code ?? 'error', detail: String(known?.message ?? error).slice(0, 300) };
+}
+
+/**
+ * A result with the code the DGII sent beside each of the messages it carries, read from its answer
+ * (`dgiiMessageCodes`): only for the messages the result keeps, so a code never outlives its words.
+ */
+function withMessageCodes(result: FiscalTransmissionResult): FiscalTransmissionResult {
+  const codes = dgiiMessageCodes(result.raw);
+  const kept = Object.fromEntries(Object.entries(codes).filter(([text]) => result.messages.includes(text)));
+  return Object.keys(kept).length > 0 ? { ...result, messageCodes: { ...kept, ...(result.messageCodes ?? {}) } } : result;
 }

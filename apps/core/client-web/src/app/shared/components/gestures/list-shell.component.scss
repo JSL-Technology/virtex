@@ -222,6 +222,17 @@
 }
 
 // Inside a page that has its own heading, which names the list: no second heading, no canvas.
+//  Más que una lista: desplaza la página, y ningún bloque cede su alto a los demás.
+.ls--stacked {
+  height: auto;
+  min-height: 100%;
+
+  .ls__body {
+    display: block;
+    flex: none;
+  }
+}
+
 .ls--embedded {
   height: auto;
   min-height: 0;

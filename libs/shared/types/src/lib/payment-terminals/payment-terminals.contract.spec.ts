@@ -11,9 +11,7 @@ import {
   CardAuthorization,
   cardAuthorizationProblem,
   cardSchemeOf,
-  fromMinorUnits,
   isPaymentTerminalBrand,
-  toMinorUnits,
 } from './payment-terminal.contract';
 
 // Card numbers the schemes publish for testing: never a real card.
@@ -107,11 +105,8 @@ describe('card authorizations', () => {
     expect(cardSchemeOf('LOCAL', '9999')).toBe('OTHER');
   });
 
-  it('knows the brands and converts amounts without drift', () => {
+  it('knows the brands', () => {
     expect(isPaymentTerminalBrand('INGENICO')).toBe(true);
     expect(isPaymentTerminalBrand('ingenico')).toBe(false);
-    expect(toMinorUnits(814.07)).toBe(81407);
-    expect(toMinorUnits(0.1 + 0.2)).toBe(30);
-    expect(fromMinorUnits(81407)).toBe(814.07);
   });
 });

@@ -1,0 +1,10 @@
+const rs = []; p.on('response', async (r) => { if (r.request().method() !== 'GET' && /localhost:3000/.test(r.url())) { let b=''; try { b = (await r.text()).slice(0, 500); } catch {} rs.push(r.status() + ' ' + r.request().method() + ' ' + r.url().replace('http://localhost:3000','') + ' ' + b); } });
+await p.goto('http://localhost:4200/e/virtex-dev/invoices/9578b6d6-f66e-48d0-abeb-e211d0617e98', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+await p.getByRole('button', { name: 'Nota de crédito' }).click();
+await p.waitForTimeout(2500);
+console.log('URL-NC', p.url());
+const d = await p.locator('[role=dialog]').allInnerTexts().catch(() => []); console.log('DLG', JSON.stringify(d).slice(0, 800));
+const t = await p.locator('#main-content').innerText(); console.log(t.slice(0, 1200));
+await shot(p, '71b-nc-sobre-rechazado');
+console.log('RS', JSON.stringify(rs.filter(x => !/workspace/.test(x)), null, 1).slice(0, 2000));

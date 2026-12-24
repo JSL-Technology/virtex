@@ -1,4 +1,5 @@
 <vx-list-shell
+  stacked
   titleKey="fiscal_returns.title"
   subtitleKey="fiscal_returns.subtitle"
   [count]="months().length"
@@ -171,6 +172,30 @@
                       (ngModelChange)="setOption(cell.kind, option, $event)"
                     />
                   }
+                  @case ('AMOUNT') {
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      maxlength="22"
+                      placeholder="0.00"
+                      [id]="'fr-opt-' + cell.kind + '-' + option.name"
+                      [ngModel]="optionValue(cell.kind, option)"
+                      (ngModelChange)="setOption(cell.kind, option, $event)"
+                    />
+                  }
+                  @case ('PERCENT') {
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      maxlength="9"
+                      placeholder="0 – 100 %"
+                      [id]="'fr-opt-' + cell.kind + '-' + option.name"
+                      [ngModel]="optionValue(cell.kind, option)"
+                      (ngModelChange)="setOption(cell.kind, option, $event)"
+                    />
+                  }
                   @default {
                     <input
                       type="text"
@@ -241,6 +266,30 @@
                 @case ('DATE') {
                   <vx-date-field
                     [inputId]="'fr-opt-' + filing.code + '-' + option.name"
+                    [ngModel]="optionValue(filing.code, option)"
+                    (ngModelChange)="setOption(filing.code, option, $event)"
+                  />
+                }
+                @case ('AMOUNT') {
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    maxlength="22"
+                    placeholder="0.00"
+                    [id]="'fr-opt-' + filing.code + '-' + option.name"
+                    [ngModel]="optionValue(filing.code, option)"
+                    (ngModelChange)="setOption(filing.code, option, $event)"
+                  />
+                }
+                @case ('PERCENT') {
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    maxlength="9"
+                    placeholder="0 – 100 %"
+                    [id]="'fr-opt-' + filing.code + '-' + option.name"
                     [ngModel]="optionValue(filing.code, option)"
                     (ngModelChange)="setOption(filing.code, option, $event)"
                   />

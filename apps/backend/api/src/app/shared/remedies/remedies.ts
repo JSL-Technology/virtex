@@ -155,7 +155,13 @@ const PLACES: ReadonlyArray<{ readonly destination: DestinationType; readonly la
   {
     destination: 'settings_fiscal_documents',
     labelKey: 'remedy.review_fiscal_documents',
-    codes: ['invoices.document_type_not_allowed_by_emission_mode', 'invoices.issuing_point_missing', 'invoices.transmission_not_configured'],
+    codes: [
+      'accounts_payable.self_issued_document_on_paper',
+      'invoices.document_type_not_allowed_by_emission_mode',
+      'invoices.issuing_point_missing',
+      'invoices.transmission_not_configured',
+      'pos.offline_signing.not_enabled',
+    ],
   },
   {
     // An electronic document needs a certificate to be signed (`EcfSubmissionService.assertReadyToSign`).
@@ -166,6 +172,7 @@ const PLACES: ReadonlyArray<{ readonly destination: DestinationType; readonly la
       'einvoicing.certificate.expired',
       'einvoicing.certificate.none_active',
       'einvoicing.certificate.self_signed',
+      'pos.offline_signing.certificate_not_usable',
     ],
   },
   {

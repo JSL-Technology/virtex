@@ -1,6 +1,8 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnSalesRecord } from '../../contracts';
+import { declaredSales } from './declared-sales';
 import { electronicIssuerDispensation } from './electronic-issuer-dispensation';
-import { compactDate, digitsOnly, dgiiPeriod, fileName, fileOf, identificationType, LINE_BREAK, money, round2 } from './formats';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
+import { compactDate, digitsOnly, dgiiPeriod, fileName, fileOf, identificationType, LINE_BREAK, money, optionalAmount, dgiiAmount, round2 } from './formats';
 
 /**
  * 607 — Ventas de bienes y servicios.
@@ -67,12 +69,15 @@ export const sales607: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: true,
-  dispensation: (facts) => electronicIssuerDispensation('607', facts),
+  dispensation: (facts) => simplifiedRegimeDispensation('607', facts) ?? electronicIssuerDispensation('607', facts),
+  dispensationReadsSales: true,
   async build(dataset: ReturnDataset) {
     // Each line states the income type its document declared (`TipoIngresos`), frozen on it when it
     // was issued (audit 2026-12-13, F-06): never the company's profile as it stands today, which
     // would contradict documents the DGII already received.
-    const sales = (await dataset.sales()).filter((sale) => !sale.annulled);
+    // Not a note on a comprobante the DGII rejected (QA-03): that comprobante is no line of the 607,
+    // and a line whose «NCF modificado» the DGII holds as void is one its tool refuses.
+    const sales = declaredSales(await dataset.sales()).declared;
     const types = new Map(sales.map((sale) => [sale.fiscalNumber, typeOf(sale.fiscalNumber, sale.documentType)]));
     const lines = sales.filter((sale) => !isSummarised(sale, types));
 
@@ -87,7 +92,7 @@ export const sales607: MarketReturnFiling = {
     }
     return fileOf('607', dataset.filer.taxId, dataset.period, lines.map(record607));
   },
-  fileName: (period) => fileName('607', period),
+  fileName: (period, context) => fileName('607', period, context?.filer.taxId),
 };
 
 /**
@@ -109,9 +114,10 @@ export const consumerInvoices607: MarketReturnFiling = {
   extension: 'txt',
   // Filed with the 607, whose own generation the calendar tracks.
   tracked: false,
+  dispensation: (facts) => simplifiedRegimeDispensation('607-FC', facts),
   async build(dataset: ReturnDataset) {
-    const consumer = (await dataset.sales()).filter(
-      (sale) => !sale.annulled && CONSUMER_TYPES.has(typeOf(sale.fiscalNumber, sale.documentType)),
+    const consumer = declaredSales(await dataset.sales()).declared.filter((sale) =>
+      CONSUMER_TYPES.has(typeOf(sale.fiscalNumber, sale.documentType)),
     );
     const sum = (pick: (sale: ReturnSalesRecord) => number) => money(round2(consumer.reduce((total, sale) => total + pick(sale), 0)));
     const belowThreshold = consumer.filter((sale) => sale.netAmount < CONSUMER_INVOICE_THRESHOLD).length;
@@ -158,7 +164,7 @@ function missingFields(sale: ReturnSalesRecord, types: ReadonlyMap<string, strin
   const modifiedType = sale.modifiedFiscalNumber ? typeOf(sale.modifiedFiscalNumber, null) : '';
   const identificationWaived =
     NOTE_TYPES.has(type) && CONSUMER_TYPES.has(modifiedType) && sale.netAmount < CONSUMER_INVOICE_THRESHOLD;
-  const taxId = digitsOnly(sale.counterpartyTaxId);
+  const taxId = identificationOf(sale).id;
   if (!identificationWaived && (!taxId || taxId === '00000000000')) fields.push(1);
   if (NOTE_TYPES.has(type) && !sale.modifiedFiscalNumber) fields.push(4);
   if (!incomeTypeDigit(sale.fiscalAttributes['tipoIngreso'])) fields.push(5);
@@ -173,40 +179,70 @@ function record607(sale: ReturnSalesRecord): string {
   // `missingFields` refused the file for a record without one; reaching here without it is a bug.
   const incomeType = incomeTypeDigit(sale.fiscalAttributes['tipoIngreso']);
   if (!incomeType) throw new Error(`607: ${sale.fiscalNumber} reached the file without an income type`);
-  const taxId = digitsOnly(sale.counterpartyTaxId);
+  const identification = identificationOf(sale);
   const withheld = sale.taxWithheld > 0 || sale.incomeTaxWithheld > 0;
   const boxes = [
-    taxId,
-    identificationType(taxId),
+    identification.id,
+    identification.type,
     sale.fiscalNumber,
     sale.modifiedFiscalNumber ?? '',
     incomeType,
     compactDate(sale.issueDate),
     // 7 — only when something was withheld; the DGII requires it then and refuses it otherwise.
     withheld && sale.withheldOn ? compactDate(sale.withheldOn) : '',
-    money(sale.netAmount),
-    money(sale.taxAmount),
-    money(sale.taxWithheld),
-    // ITBIS percibido: a perception regime the product does not operate. Zero, not omitted: the
+    // Amounts as the DGII's tool writes them (`formats.ts`, R-10): «monto facturado» and «ITBIS
+    // facturado» always; every other column its validation lets stay empty, blank without an amount.
+    dgiiAmount(sale.netAmount),
+    dgiiAmount(sale.taxAmount),
+    optionalAmount(sale.taxWithheld),
+    // ITBIS percibido: a perception regime the product does not operate. Blank, not omitted: the
     // record is positional.
-    money(0),
-    money(sale.incomeTaxWithheld),
-    money(0),
-    money(sale.exciseAmount),
-    money(sale.otherTaxes),
-    money(sale.serviceCharge),
-    money(sale.settlement.cash),
-    money(sale.settlement.transfer),
-    money(sale.settlement.card),
-    money(sale.settlement.credit),
-    money(sale.settlement.giftCard),
-    money(sale.settlement.swap),
-    money(sale.settlement.other),
+    optionalAmount(0),
+    optionalAmount(sale.incomeTaxWithheld),
+    // ISR percibido: likewise.
+    optionalAmount(0),
+    optionalAmount(sale.exciseAmount),
+    optionalAmount(sale.otherTaxes),
+    optionalAmount(sale.serviceCharge),
+    optionalAmount(sale.settlement.cash),
+    optionalAmount(sale.settlement.transfer),
+    optionalAmount(sale.settlement.card),
+    optionalAmount(sale.settlement.credit),
+    optionalAmount(sale.settlement.giftCard),
+    optionalAmount(sale.settlement.swap),
+    optionalAmount(sale.settlement.other),
   ];
   if (boxes.length !== FORMAT_607_BOXES.length) {
     throw new Error(`607 record has ${boxes.length} boxes; the format has ${FORMAT_607_BOXES.length}`);
   }
   return boxes.join('|');
+}
+
+/**
+ * Fields 1 and 2 of a 607 line: the buyer's identifier and its kind, `1` RNC, `2` cédula, `3`
+ * pasaporte (QA-04).
+ *
+ * The DGII's tool checks an RNC or a cédula as nine or eleven digits and takes any value for a
+ * pasaporte (`ValidarIdentificacion`, `EnumTipoIdentificacion.Pasaporte = 3`): type 3 is where a
+ * buyer without a Dominican document is filed, with their identifier as it is, letters included.
+ * Every identifier used to be stripped to its digits, so a passport `X1234567` was filed as
+ * `1234567`. The kind is the one the document froze with the number; a number recorded without it
+ * is read by its shape, and one with a letter is no RNC.
+ */
+function identificationOf(sale: ReturnSalesRecord): { id: string; type: string } {
+  const raw = (sale.counterpartyTaxId ?? '').trim();
+  if (!raw) return { id: '', type: '' };
+  const kind = sale.counterpartyDocumentType?.trim().toUpperCase() || null;
+  const issuedBy = sale.counterpartyDocumentCountry?.trim().toUpperCase() || null;
+  const foreign = kind && issuedBy ? issuedBy !== 'DO' : /[A-Za-z]/.test(raw);
+  if (foreign) {
+    const id = raw.toUpperCase().replace(/[^0-9A-ZÑ]/g, '');
+    return { id, type: id ? '3' : '' };
+  }
+  const digits = digitsOnly(raw);
+  if (kind === 'RNC') return { id: digits, type: '1' };
+  if (kind === 'CEDULA') return { id: digits, type: '2' };
+  return { id: digits, type: identificationType(digits) };
 }
 
 function refuse(messageKey: string, params: Record<string, string | number>): MarketReturnResult {

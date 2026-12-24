@@ -1,7 +1,7 @@
 import type { DocumentLot } from './contracts/stock-lots.contract';
 import { Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
-import { CostingMethod, Product, ProductKind } from './entities/product.entity';
+import { Product, ProductKind } from './entities/product.entity';
 import { UnitOfMeasure } from '../units-of-measure/entities/unit-of-measure.entity';
 import { TenantUnitOfMeasure } from '../units-of-measure/entities/tenant-unit-of-measure.entity';
 import { StockLedgerService } from './stock-ledger.service';
@@ -200,11 +200,9 @@ export class ProductionStockService extends ProductionStockPort {
 
     // Re-averaged like a purchase receipt: negative stock (oversold before this run) counts as none,
     // so an oversell cannot drag the new average through zero.
-    if (finished.costingMethod === CostingMethod.WEIGHTED_AVERAGE || !finished.costingMethod) {
-      const base = Math.max(Number(finished.stock), 0);
-      finished.cost = round6((base * Number(finished.cost) + materialValue) / (base + quantity));
-      await manager.save(Product, finished);
-    }
+    const base = Math.max(Number(finished.stock), 0);
+    finished.cost = round6((base * Number(finished.cost) + materialValue) / (base + quantity));
+    await manager.save(Product, finished);
 
     const { lots: outputLots } = await this.ledger.move(manager, organizationId, {
       productId: finished.id,

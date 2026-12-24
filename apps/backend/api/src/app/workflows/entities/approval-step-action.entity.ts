@@ -8,7 +8,11 @@ export enum ApprovalDecision {
 }
 
 /**
- * One decision by one person on one step of an approval chain.
+ * One decision by one person on one step of an approval chain, as the previous version reads it.
+ *
+ * The record is the run's: its completed tasks (`WorkflowsService.historyFor`). This copy is written
+ * beside it so that the previous version, if it has to come back, finds every decision taken; the
+ * next version drops it (tools/db/awaiting-removal.json).
  *
  * ## Why the request alone was not a record
  *

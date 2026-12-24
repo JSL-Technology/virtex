@@ -14,11 +14,12 @@ import { VxSpinnerComponent } from '../../../../shared/components/feedback';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { environment } from '../../../../../environments/environment';
 import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 
 @Component({
   selector: 'app-sessions',
   standalone: true,
-  imports: [NonePipe, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxSpinnerComponent, VxBadgeComponent],
+  imports: [CountryNamePipe, NonePipe, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxSpinnerComponent, VxBadgeComponent],
   templateUrl: './sessions.component.html',
   styleUrls: ['./sessions.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

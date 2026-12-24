@@ -36,6 +36,10 @@ describe('supplier invoice actions', () => {
     expect(offerOf(bill('OPEN')).absent).toContain('record-supplier-document');
   });
 
+  it('a document the company issues itself has no supplier’s to wait for', () => {
+    expect(offerOf(bill('OPEN', { supplierFiscalNumber: null, selfIssuedDocumentType: 'E41' })).absent).toContain('record-supplier-document');
+  });
+
   it('paying, approving and voiding are not in the hands of whoever only registers invoices', () => {
     const clerk = ['accounts_payable:view', 'accounts_payable:create', 'accounts_payable:edit'];
     expect(offerOf(bill('OPEN'), clerk).free).toEqual(['debit-note']);

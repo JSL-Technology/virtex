@@ -307,6 +307,10 @@ export class PosPostingService {
    *
    * Refused, inside the close's transaction, where either account is missing: a close that cannot
    * post is the very defect this exists to end.
+   *
+   * `lateSaleId`: a sale rung without connection reached the shift after it was cashed up, and
+   * `variance` is what it changed of the difference already posted. Its own entry takes the cash
+   * again; without this one, the money counted in the drawer would be in the books twice.
    */
   async postCashVariance(
     manager: EntityManager,
@@ -314,6 +318,7 @@ export class PosPostingService {
     variance: number,
     date: string,
     actorUserId: string,
+    lateSaleId?: string,
   ): Promise<void> {
     const amount = roundAmount(Math.abs(variance));
     if (amount === 0) return;
@@ -323,9 +328,11 @@ export class PosPostingService {
     }
     const short = variance < 0;
     const reference = shift.id.substring(0, 8).toUpperCase();
+    const params = { shift: reference, terminal: shift.terminalId };
+    const corrected = { key: 'ledger.pos.cash_variance_corrected', params };
     const words = await this.ledger.describeAll(manager, shift.organizationId, {
-      header: { key: 'ledger.pos.cash_variance', params: { shift: reference, terminal: shift.terminalId } },
-      cash: { key: short ? 'ledger.pos.cash_short' : 'ledger.pos.cash_over' },
+      header: lateSaleId ? corrected : { key: 'ledger.pos.cash_variance', params },
+      cash: lateSaleId ? corrected : { key: short ? 'ledger.pos.cash_short' : 'ledger.pos.cash_over' },
     });
     const lines: LedgerPostingLine[] = short
       ? [
@@ -347,9 +354,9 @@ export class PosPostingService {
         exchangeRate: 1,
         lines,
       },
-      { actorUserId, module: 'accounts-receivable', systemReason: 'pos-cash-variance', idempotencyKey: `pos-shift:${shift.id}:variance` },
+      { actorUserId, module: 'accounts-receivable', systemReason: 'pos-cash-variance', idempotencyKey: `pos-shift:${shift.id}:variance${lateSaleId ? `:${lateSaleId}` : ''}` },
     );
-    shift.varianceJournalEntryId = entry.id;
+    shift.varianceJournalEntryId ??= entry.id;
   }
 
   /** Reverse the sale's entries on the void's date, in the void's transaction. */

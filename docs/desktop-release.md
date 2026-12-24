@@ -27,7 +27,7 @@ What each control defeats:
 | Tampered installer on the CDN | SHA-512 in the manifest **and** the manifest must match the signed statement |
 | Compromised update bucket / CDN / DNS (attacker writes manifest + file) | The statement is signed offline with a key the server never sees |
 | Replay of an old, vulnerable signed release (downgrade) | Statement must be strictly newer than the installed version; `allowDowngrade` off |
-| Freezing clients on an old release with a captured statement | Statements expire (120 days); a weekly job re-signs the current ones |
+| Freezing clients on an old release with a captured statement | Statements expire (120 days); a weekly job re-signs the current ones (without `DESKTOP_UPDATE_BUCKET` it only warns that there is nothing to re-sign) |
 | Unsigned / foreign installer on Windows | Authenticode publisher check; the shell disables updates if the build has no publisher configured |
 | Binary repurposed as a Node.js runtime (`ELECTRON_RUN_AS_NODE`, `--inspect`, `NODE_OPTIONS`) | Electron fuses, verified on the shipped binary |
 | Modified app code inside the bundle | asar integrity fuse + OnlyLoadAppFromAsar + platform code signature |
@@ -107,7 +107,8 @@ Enable bucket versioning and object lock in governance mode on the prefix. A mis
 ## Shipping a release
 
 1. Bump `apps/desktop/package.json` `version`: `1.4.0` for stable, or `1.5.0-beta.1` for the beta channel.
-2. Merge, then tag: `git tag desktop-v1.4.0 && git push origin desktop-v1.4.0`.
+2. Merge, then tag: `git tag -s desktop-v1.4.0 -m desktop-v1.4.0 && git push origin desktop-v1.4.0`.
+   Only a maintainer can, and nobody can move or delete it afterwards (`docs/operacion/gobierno-de-main.md`).
 3. Approve the `desktop-release` environment when the build asks. Two reviewers.
 4. The draft GitHub release appears with the installers, `SHA256SUMS`, the SBOM and the attestation. Publish the draft once smoke-tested.
 
@@ -121,12 +122,9 @@ The weekly refresh preserves the floor.
 
 ### Staged rollout
 
-electron-updater honours `stagingPercentage` in the channel manifest. To roll out to 10 % first:
+electron-updater honours `stagingPercentage` in the channel manifest. To roll out to 10 % first, add `stagingPercentage: 10` to `latest*.yml` in the bucket.
 
-1. Edit `latest*.yml` in the bucket to add `stagingPercentage: 10`.
-2. Re-run the refresh job (*Run workflow* on a schedule-capable ref).
-
-The statement does not cover that field, so changing it needs no re-signing.
+The statement does not cover that field, so changing it needs no re-signing: clients read it the next time they check.
 
 ### Withdrawing a release
 

@@ -32,6 +32,7 @@ import { ActionBarComponent, injectDocumentActions } from '../../../../shared/co
 import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PurchaseRequisitionAction, purchaseRequisitionActions } from '../../data/purchase-requisition.actions';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * Raising and deciding a purchase requisition.
@@ -278,7 +279,7 @@ export class RequisitionFormPage implements OnInit {
   }
 
   lineTotal(line: { quantity: number; estimatedUnitPrice: number }): number {
-    return round(Number(line.quantity || 0) * Number(line.estimatedUnitPrice || 0));
+    return roundTyped(Number(line.quantity || 0) * Number(line.estimatedUnitPrice || 0));
   }
 
   save(): void {
@@ -439,13 +440,9 @@ export class RequisitionFormPage implements OnInit {
 
   private recomputeTotal(): void {
     this.total.set(
-      round(
+      roundTyped(
         this.lines.controls.reduce((sum, line) => sum + this.lineTotal(line.value), 0),
       ),
     );
   }
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
 }

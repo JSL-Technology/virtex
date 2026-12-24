@@ -1,0 +1,64 @@
+name: Recovery drill
+
+# Loses a database on purpose and measures the way back (audit 2026-12-18, R-14): what was lost, how
+# long it took, and whether the product invoices again without repeating a fiscal number. Every week,
+# and whenever the schema or the tools of the recovery change. The record stays as an artifact.
+# The procedure it rehearses: docs/operacion/recuperacion-ante-desastres.md
+
+on:
+  schedule:
+    - cron: '23 8 * * 3'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/backend/api/src/app/database/**'
+      - 'tools/db/**'
+      - '.github/workflows/recovery-drill.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recovery-drill-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drill:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    services:
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # The version production runs, not the runner's: a backup only restores into its own.
+      - name: PostgreSQL 16
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -qy postgresql-16 postgresql-16-pgvector
+      - run: npm ci
+      - name: Drill
+        run: tools/db/recovery-drill.sh "$RUNNER_TEMP/drill"
+      - name: Record
+        if: always()
+        run: cat "$RUNNER_TEMP/drill/acta.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: recovery-drill
+          path: ${{ runner.temp }}/drill
+          retention-days: 90

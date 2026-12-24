@@ -76,15 +76,26 @@ const isNamed = (n) =>
 /**
  * Los campos de la casa que esperan su nombre de fuera: declaran `ariaLabel` o `inputId`. Los demás
  * (el selector de sucursal, los nombres por idioma) se nombran solos, y su plantilla ya se revisa.
+ *
+ * El nombre se exige donde se usan. Por eso, dentro de ellos, el control que lleva el `inputId` que
+ * les dieron no se cuenta como falta: su <label for> está en la plantilla de quien los pone.
  */
 const namedFromOutside = new Set();
+/** Los que reciben el identificador de su campo: lo son aunque no estén en un formulario. */
+const takesItsId = new Set();
 for (const root of ROOTS)
   for (const file of sources(path.join(ROOT, root))) {
     const text = fs.readFileSync(file, 'utf8');
-    if (/(readonly |@Input\([^)]*\) )(ariaLabel|inputId)\b/.test(text) && !/readonly labelKey = input/.test(text)) for (const [, selector] of text.matchAll(/selector:\s*['"`]([a-z]+-[\w-]+)['"`]/g)) namedFromOutside.add(selector);
+    if (!/(readonly |@Input\([^)]*\) )(ariaLabel|inputId)\b/.test(text) || /readonly labelKey = input/.test(text)) continue;
+    for (const [, selector] of text.matchAll(/selector:\s*['"`]([a-z]+-[\w-]+)['"`]/g)) {
+      namedFromOutside.add(selector);
+      // El que ya envuelve su control en una <label> con texto (`vx-file-input`) se nombra solo.
+      if (/readonly inputId = input\b|@Input\([^)]*\) inputId\b/.test(text) && !/<label(?![^>]*\bfor\b)[^>]*>\s*<input/.test(text)) takesItsId.add(selector);
+    }
   }
 const isHouseField = (n) =>
-  namedFromOutside.has(n.name) && [...(n.attributes ?? []), ...(n.inputs ?? [])].some((a) => ['formControlName', 'formControl', 'ngModel'].includes(a.name));
+  takesItsId.has(n.name) || namedFromOutside.has(n.name) && [...(n.attributes ?? []), ...(n.inputs ?? [])].some((a) => ['formControlName', 'formControl', 'ngModel'].includes(a.name));
+const namedByItsUser = (id) => /^(this\.)?inputId(\(\))?( \|\| .*)?$/.test(id ?? '');
 
 /** ¿Lee algo quien no ve? `null` si no se puede saber: contenido proyectado o que pone otra pieza. */
 function speaks(n) {
@@ -141,7 +152,7 @@ for (const root of ROOTS)
               } else if ((FIELDS.has(n.name) && !NOT_A_FIELD.has(attr(n, 'type'))) || isHouseField(n)) {
                 controls++;
                 const id = ['inputId', 'id'].map((name) => attr(n, name) ?? (n.inputs ?? []).find((i) => i.name === name)?.value.source).find(Boolean);
-                if (!isNamed(n) && !insideLabel && !(id && labelled.has(id))) report(n, `<${n.name}> sin etiqueta`);
+                if (!isNamed(n) && !insideLabel && !(id && labelled.has(id)) && !namedByItsUser(id)) report(n, `<${n.name}> sin etiqueta`);
               }
             }
             inLabel ||= n.name === 'label';

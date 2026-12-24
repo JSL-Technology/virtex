@@ -121,7 +121,7 @@ async function main() {
       planSlug: 'starter',
       status: PendingRegistrationStatus.PENDING,
       expiresAt: new Date(Date.now() + 3_600_000),
-    } as never),
+    } as Partial<PendingRegistration>),
   );
   const owner = await app.get(RegistrationService).completePendingRegistration(pending.id, {
     customerId: `cus_qa_${stamp}`,

@@ -1,3 +1,5 @@
+import { hasPermission } from '@virtex/shared/util-auth';
+
 import type { MenuItem } from '../app/shared/components/context-menu';
 import { DOCUMENT_CONTEXT } from '../app/shared/components/action-bar';
 
@@ -15,7 +17,7 @@ export function offerOf(actions: readonly MenuItem[], held: readonly string[] = 
   const offer: Offer = { free: [], waiting: [], absent: [] };
   for (const action of actions) {
     const asked = action.permission ? [action.permission].flat() : [];
-    const theirs = held.includes('*') || asked.every((permission) => held.includes(permission));
+    const theirs = hasPermission([...held], asked);
     const applies = !action.visible || action.visible(DOCUMENT_CONTEXT);
     const bucket = !theirs || !applies ? offer.absent : action.blocked?.(DOCUMENT_CONTEXT) ? offer.waiting : offer.free;
     bucket.push(action.id);

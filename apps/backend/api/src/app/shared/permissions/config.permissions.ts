@@ -7,6 +7,12 @@ export const CONFIG_PERMISSIONS = {
   SETTINGS_EDIT_COMPANY: 'settings:edit_company',
   SETTINGS_EDIT_BRANDING: 'settings:edit_branding',
 
+  /**
+   * Issue and revoke the company's API keys and set up its webhooks. Whoever holds it can hand a
+   * program outside the product part of their own access, so it is a permission of its own.
+   */
+  INTEGRATIONS_MANAGE: 'integrations:manage',
+
   /** Set up the company's mail addresses for supplier bills and customer orders, and who may write to them. */
   INBOUND_MAIL_MANAGE: 'inbound_mail:manage',
 

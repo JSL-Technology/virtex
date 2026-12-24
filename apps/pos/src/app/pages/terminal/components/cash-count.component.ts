@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { multiplyAmount } from '@virtex/shared/money';
 import { CashCountLine, CashDenomination, cashDenominationsOf, tallyCashCount } from '@virtex/shared/types';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 
@@ -166,7 +167,7 @@ export class CashCountComponent {
   }
 
   protected amountOf(d: CashDenomination): number {
-    return (Math.round(d.value * 100) * (this.quantityOf(d) ?? 0)) / 100;
+    return multiplyAmount(d.value, this.quantityOf(d) ?? 0);
   }
 
   protected setQuantity(d: CashDenomination, event: Event): void {

@@ -53,7 +53,7 @@ se cumple; lo que se quiera hacer distinto se propone con un ADR nuevo que reemp
   pública y Business Network: las bases que comparten, el orden y las reglas (21-12-2026).
 - `docs/plataforma/padron-rnc/` — el padrón de contribuyentes de la DGII como registro oficial del
   mercado RD, con sus mediciones y evidencias (20-12-2026). Su decisión es
-  [ADR-0031](adr/0031-padron-de-contribuyentes-dgii.md).
+  [ADR-0047](adr/0047-padron-de-contribuyentes-dgii.md).
 - `docs/auditorias/2026-11-07-auditoria-madurez-construccion-produccion/` — la auditoría cuyo cierre
   es la fase 0. Su `10-verificacion-de-cierre.md` es la medida del avance.
 - `docs/ESTANDAR_DE_INGENIERIA.md`, `docs/ARQUITECTURA_MERCADOS.md`, `docs/extensions.md`,

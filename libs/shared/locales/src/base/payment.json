@@ -46,7 +46,7 @@
   },
   "payment.payment_session_not_found": {
     "es": "El proveedor de pagos no reconoce esta sesión de pago.",
-    "en": "The payment provider does not recognise this payment session.",
+    "en": "The payment provider does not recognize this payment session.",
     "pt": "O provedor de pagamentos não reconhece esta sessão de pagamento."
   },
   "payment.plan_already_active": {

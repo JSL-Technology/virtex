@@ -86,7 +86,7 @@
   },
   "ledger.collection.exchange_difference": {
     "es": "Diferencia cambiaria realizada en el cobro",
-    "en": "Realised exchange difference on collection",
+    "en": "Realized exchange difference on collection",
     "pt": "Diferença cambial realizada na cobrança"
   },
   "ledger.collection.receipt": {
@@ -599,6 +599,11 @@
     "en": "Cash difference of shift {{shift}} ({{terminal}})",
     "pt": "Diferença de caixa do turno {{shift}} ({{terminal}})"
   },
+  "ledger.pos.cash_variance_corrected": {
+    "es": "Corrección de la diferencia de caja del turno {{shift}} ({{terminal}}): llegó una venta hecha sin conexión",
+    "en": "Correction of the cash difference of shift {{shift}} ({{terminal}}): a sale made offline came in",
+    "pt": "Correção da diferença de caixa do turno {{shift}} ({{terminal}}): chegou uma venda feita sem conexão"
+  },
   "ledger.pos.cost_of": {
     "es": "Costo de la venta de punto de venta {{ticket}}",
     "en": "Cost of point-of-sale sale {{ticket}}",
@@ -937,16 +942,16 @@
   "ledger.revaluation.line": {
     "es": "Revaluación {{currency}} al cierre — {{account}}",
     "en": "{{currency}} revaluation at close — {{account}}",
-    "pt": "Reavaliação {{currency}} no fecho — {{account}}"
+    "pt": "Reavaliação {{currency}} no fechamento — {{account}}"
   },
   "ledger.revaluation.unrealised_gain": {
     "es": "Ganancia cambiaria no realizada",
-    "en": "Unrealised exchange gain",
+    "en": "Unrealized exchange gain",
     "pt": "Ganho cambial não realizado"
   },
   "ledger.revaluation.unrealised_loss": {
     "es": "Pérdida cambiaria no realizada",
-    "en": "Unrealised exchange loss",
+    "en": "Unrealized exchange loss",
     "pt": "Perda cambial não realizada"
   },
   "ledger.reversal.entry": {
@@ -1031,7 +1036,7 @@
   },
   "ledger.vendor_payment.exchange_difference": {
     "es": "Diferencia cambiaria realizada en el pago",
-    "en": "Realised exchange difference on payment",
+    "en": "Realized exchange difference on payment",
     "pt": "Diferença cambial realizada no pagamento"
   },
   "ledger.vendor_payment.payable_settled": {

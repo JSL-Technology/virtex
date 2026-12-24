@@ -34,6 +34,7 @@ import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { EditLockDirective, EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { roundTyped } from '@virtex/shared/money';
 
 /** The form's controls and their label keys: what the problem summary names. */
 const PRODUCT_FIELD_LABELS: Record<string, string> = {
@@ -530,7 +531,7 @@ export class ProductFormPage implements OnInit {
   readonly suggestedPrice = computed(() => {
     const markup = this.suggestion()?.pricing.typicalMarkup;
     const cost = Number(this.costValue());
-    return markup && cost > 0 ? Math.round(cost * markup * 100) / 100 : null;
+    return markup && cost > 0 ? roundTyped(cost * markup) : null;
   });
   private readonly costValue = signal<number>(0);
   private readonly priceValue = signal<number>(0);

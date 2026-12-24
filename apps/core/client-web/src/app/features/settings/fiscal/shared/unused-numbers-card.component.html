@@ -1,0 +1,201 @@
+@if (voidable(); as numbers) {
+  <section class="card" aria-labelledby="unused-numbers-title">
+    <div class="card__head">
+      <h2 id="unused-numbers-title" class="card__title">{{ 'settings.fiscal.unused.title' | translate }}</h2>
+      <p class="card__subtitle">{{ 'settings.fiscal.unused.description' | translate: { authority: authority() } }}</p>
+    </div>
+    <div class="card__body">
+      @if (numbers.limitation; as limitation) {
+        <p class="unused__limitation" role="note">{{ limitation.messageKey | translate: limitation.params }}</p>
+      }
+
+      @if (numbers.stretches.length === 0) {
+        <p class="empty">{{ 'settings.fiscal.unused.none' | vxNone }}</p>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <caption class="sr-only">{{ 'settings.fiscal.unused.title' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'settings.pages.einvoicing.document_type' | translate }}</th>
+                <th scope="col">{{ 'settings.fiscal.unused.numbers' | translate }}</th>
+                <th scope="col" class="num">{{ 'settings.fiscal.unused.count' | translate }}</th>
+                <th scope="col">{{ 'settings.fiscal.unused.why' | translate }}</th>
+                <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (stretch of numbers.stretches; track stretch.rangeId + ':' + stretch.from) {
+                <tr>
+                  <td>{{ typeLabel(stretch.documentType) | translate }}</td>
+                  <td class="unused__numbers">
+                    {{ stretch.firstNumber }}
+                    @if (stretch.count > 1) {
+                      – {{ stretch.lastNumber }}
+                    }
+                  </td>
+                  <td class="num">{{ stretch.count | vxNumber: '1.0-0' }}</td>
+                  <td>{{ originKey(stretch) | translate: { authority: authority() } }}</td>
+                  <td class="actions">
+                    @if (!numbers.limitation) {
+                      <button
+                        *appHasPermission="'invoices:void'"
+                        type="button"
+                        class="link-danger"
+                        [attr.aria-label]="'settings.fiscal.unused.void_label' | translate: { number: stretch.firstNumber }"
+                        (click)="ask(stretch)"
+                      >
+                        {{ 'settings.fiscal.unused.void' | translate }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (declarations().length) {
+        <div>
+          <h3 class="unused__history">{{ 'settings.fiscal.unused.history' | translate: { authority: authority() } }}</h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'settings.fiscal.unused.numbers' | translate }}</th>
+                  <th scope="col" class="num">{{ 'settings.fiscal.unused.count' | translate }}</th>
+                  <th scope="col">{{ 'settings.fiscal.unused.closed_on' | translate }}</th>
+                  <th scope="col">{{ 'settings.fiscal.unused.answer' | translate: { authority: authority() } }}</th>
+                  <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (declaration of declarations(); track declaration.id) {
+                  <tr>
+                    <td class="unused__numbers">
+                      {{ declaration.firstNumber }}
+                      @if (declaration.count > 1) {
+                        – {{ declaration.lastNumber }}
+                      }
+                    </td>
+                    <td class="num">{{ declaration.count | vxNumber: '1.0-0' }}</td>
+                    <td class="nowrap">{{ declaration.createdAt | vxDate: 'dateTime' }}</td>
+                    <td>
+                      <vx-badge [tone]="toneOf(declaration.status)" size="sm">
+                        {{ k('settings.fiscal.unused.status', declaration.status) | translate }}
+                      </vx-badge>
+                      @for (message of declaration.authorityMessages; track $index) {
+                        <vx-authority-message class="unused__detail" [message]="message" [authority]="authority()" />
+                      }
+                      @if (declaration.notice; as notice) {
+                        <span class="unused__detail">{{ notice.messageKey | translate: notice.params }}</span>
+                      }
+                      @if (declaration.trackingId) {
+                        <span class="unused__detail">{{ 'settings.fiscal.unused.tracking' | translate: { id: declaration.trackingId } }}</span>
+                      }
+                    </td>
+                    <td class="actions">
+                      <span class="unused__actions">
+                        @if (declaration.hasDeclaration) {
+                          <button
+                            type="button"
+                            class="link-button"
+                            [attr.aria-label]="'settings.fiscal.unused.download_label' | translate: { number: declaration.firstNumber }"
+                            (click)="download(declaration)"
+                          >
+                            {{ 'settings.fiscal.unused.download' | translate }}
+                          </button>
+                        }
+                        @if (declaration.resendable && !numbers.limitation) {
+                          <button
+                            *appHasPermission="'invoices:void'"
+                            type="button"
+                            class="link-button"
+                            [disabled]="busy() !== null"
+                            [attr.aria-label]="'settings.fiscal.unused.resend_label' | translate: { number: declaration.firstNumber }"
+                            (click)="resend(declaration)"
+                          >
+                            {{ (busy() === declaration.id ? 'settings.fiscal.unused.sending' : 'settings.fiscal.unused.resend') | translate }}
+                          </button>
+                        }
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+}
+
+@if (closing(); as stretch) {
+  <vx-dialog size="md" titleKey="settings.fiscal.unused.dialog_title" [busy]="busy() !== null" (dismissed)="close()">
+    <div class="unused__confirm">
+      <p>{{ 'settings.fiscal.unused.dialog_from' | translate: { type: (typeLabel(stretch.documentType) | translate), number: stretch.firstNumber } }}</p>
+      @if (stretch.count > 1) {
+        <div class="field">
+          <label for="unused-numbers-last">{{ 'settings.fiscal.unused.last' | translate }} *</label>
+          <input
+            id="unused-numbers-last"
+            type="number"
+            inputmode="numeric"
+            step="1"
+            required
+            cdkFocusInitial
+            aria-describedby="unused-numbers-last-help"
+            [min]="stretch.from"
+            [max]="stretch.to"
+            [attr.aria-invalid]="checked() && lastInvalid()"
+            [value]="last() ?? ''"
+            (input)="write($any($event.target).value)"
+          />
+          @if (checked() && lastInvalid()) {
+            <p id="unused-numbers-last-help" class="error-message" role="alert">
+              {{ 'settings.fiscal.unused.last_invalid' | translate: { from: (stretch.from | vxNumber: '1.0-0'), to: (stretch.to | vxNumber: '1.0-0') } }}
+            </p>
+          } @else {
+            <p id="unused-numbers-last-help" class="hint-message">
+              {{ 'settings.fiscal.unused.last_help' | translate: { from: (stretch.from | vxNumber: '1.0-0'), to: (stretch.to | vxNumber: '1.0-0') } }}
+            </p>
+          }
+        </div>
+      }
+      @if (!lastInvalid()) {
+        <p class="unused__summary">
+          @if (count() === 1) {
+            {{ 'settings.fiscal.unused.summary_one' | translate: { number: stretch.firstNumber } }}
+          } @else {
+            {{ 'settings.fiscal.unused.summary' | translate: { count: (count() | vxNumber: '1.0-0'), first: stretch.firstNumber, last: written(stretch, last()) } }}
+          }
+        </p>
+      }
+      @if (leavesNone()) {
+        <p class="unused__limitation" role="alert">
+          {{ 'settings.fiscal.unused.leaves_none' | translate: { type: (typeLabel(stretch.documentType) | translate) } }}
+        </p>
+      }
+      <label class="unused__understood">
+        <input
+          type="checkbox"
+          [checked]="understood()"
+          [attr.aria-invalid]="checked() && !understood()"
+          (change)="understood.set($any($event.target).checked)"
+        />
+        <span>{{ 'settings.fiscal.unused.understood' | translate: { authority: authority() } }}</span>
+      </label>
+      @if (checked() && !understood()) {
+        <p class="error-message" role="alert">{{ 'settings.fiscal.unused.understood_required' | translate }}</p>
+      }
+    </div>
+    <ng-container dialogActions>
+      <button type="button" class="secondary-button" [disabled]="busy() !== null" (click)="close()">{{ 'common.cancel' | translate }}</button>
+      <button type="button" class="danger-button" [disabled]="busy() !== null" vxConsent="close_unused_numbers" (given)="confirm(stretch, $event)">
+        {{ (busy() === 'dialog' ? 'settings.fiscal.unused.sending' : 'settings.fiscal.unused.confirm') | translate }}
+      </button>
+    </ng-container>
+  </vx-dialog>
+}

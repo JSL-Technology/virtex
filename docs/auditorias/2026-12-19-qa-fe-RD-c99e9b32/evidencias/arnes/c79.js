@@ -1,0 +1,10 @@
+await frOpen();
+await frReq(/^Anticipo/, null);
+await frReq(/^IR-2/, null);
+await frReq(/^IR-1/, null);
+await frReq(/^623/, null);
+await frReq(/^Novedades TSS/, null);
+const sec = p.locator('section.fr-detail').filter({ has: p.locator('h2', { hasText: /^IR-2/ }) }).first();
+await sec.evaluate(e => e.scrollIntoView());
+await shot(p, '70a-ir2-panel');
+console.log('RESPS', JSON.stringify(frResps.filter(x => !/GET \/compliance\/filings/.test(x)).map(x => x.slice(0, 600)), null, 1).slice(0, 5000));

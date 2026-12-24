@@ -61,7 +61,7 @@
             <td>{{ bank.kind ? ('masters.banks.kind.' + bank.kind | translate) : '—' }}</td>
             <td>{{ bank.taxId || '—' }}</td>
             <td>{{ bank.swiftBic || '—' }}</td>
-            <td>{{ bank.countryCode || '—' }}</td>
+            <td>{{ (bank.countryCode | vxCountryName) || '—' }}</td>
             <td>{{ bank.localCode || '—' }}</td>
             <td class="text-center">{{ bank.accountCount ?? 0 }}</td>
             <td>

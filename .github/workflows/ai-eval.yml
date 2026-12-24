@@ -44,16 +44,25 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # Whoever starts it by hand is told what is missing. The weekly run only says it did not measure:
+      # a workflow that is red every Monday for want of a key is one nobody reads when it breaks.
       - name: Require the provider key
+        id: key
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            echo "::warning::Not measured: this repository has no ANTHROPIC_API_KEY secret."
+          else
             echo "::error::Set the ANTHROPIC_API_KEY repository secret to run the AI evaluation."
             exit 1
           fi
-      - run: npm ci
-      - run: npm run ai:eval
+      - if: steps.key.outputs.present
+        run: npm ci
+      - if: steps.key.outputs.present
+        run: npm run ai:eval
       - name: Keep the report
-        if: always()
+        if: ${{ always() && steps.key.outputs.present }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ai-eval-report

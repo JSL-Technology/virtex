@@ -59,6 +59,12 @@ const UNMODELLED_OBJECTS = [
   },
 ];
 
+/** Columns the entities left behind and the previous version still reads: dropped one version later. */
+const AWAITING_REMOVAL = JSON.parse(readFileSync(new URL('./db/awaiting-removal.json', import.meta.url), 'utf8'))
+  .objects.filter(({ match }) => match)
+  .map(({ match, what, why }) => ({ match: new RegExp(match), reason: `Awaiting its removal in the next version: ${what}. ${why}` }));
+const EXPECTED = [...UNMODELLED_OBJECTS, ...AWAITING_REMOVAL];
+
 const env = { ...process.env };
 const baseName = env.DB_NAME || 'virtex';
 const driftDb = `${baseName}_drift`;
@@ -94,7 +100,7 @@ try {
     // Non-zero exit is the success case: TypeORM found nothing to generate.
   }
 
-  if (!generated) {
+  if (!generated && AWAITING_REMOVAL.length === 0) {
     console.log('\n  ✓ No schema drift: migrations and entities agree.\n');
     process.exit(0);
   }
@@ -108,12 +114,20 @@ try {
   const upStatements = [...upBody.matchAll(/queryRunner\.query\(`([^`]+)`/g)].map((m) => m[1].trim());
 
   const unexplained = upStatements.filter(
-    (s) => !UNMODELLED_OBJECTS.some((allowed) => allowed.match.test(s)),
+    (s) => !EXPECTED.some((allowed) => allowed.match.test(s)),
   );
 
+  // An entry whose object is gone would hide the next one of that name.
+  const idle = AWAITING_REMOVAL.filter((entry) => !upStatements.some((s) => entry.match.test(s)));
+  if (idle.length) {
+    console.error('\n  ✗ tools/db/awaiting-removal.json lists what is no longer in the schema:\n');
+    idle.forEach((entry) => console.error(`    ${entry.reason}`));
+    process.exit(1);
+  }
+
   if (unexplained.length === 0) {
-    console.log('\n  ✓ No schema drift beyond the documented unmodellable objects.\n');
-    for (const allowed of UNMODELLED_OBJECTS) console.log(`    · ${allowed.reason}`);
+    console.log('\n  ✓ No schema drift beyond the documented objects.\n');
+    for (const allowed of EXPECTED) console.log(`    · ${allowed.reason}`);
     console.log();
     process.exit(0);
   }

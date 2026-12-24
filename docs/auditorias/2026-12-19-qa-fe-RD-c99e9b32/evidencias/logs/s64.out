@@ -1,0 +1,6 @@
+DLG ["Enviar a aprobación\n\nLa factura pasará a aprobación y, si no hay política que la retenga, se contabilizará de inmediato.\n\nCancelar\nAceptar"]
+DLG BTNS ["","Cancelar","Aceptar"]
+RS [
+ "200 PUT /api/v1/me/workspace {\"schemaVersion\":3,\"payload\":{\"tabs\":[{\"id\":\"tab_b640b8e4-60a0-4c5b-9000-5035400d1407\",\"icon\":\"Home\",\"type\":\"PINNED\",\"order\":0,\"route\":\"/overview\",\"title\":\"Inicio\",\"isDirty\":false,\"isPinned\":true,\"titleKey\":\"page_titles.home\",\"createdAt\":\"2026-12-19T06:45:41.747Z\",\"entityKey\":\"workspace:overview\",\"isPreview\":false,\"isCloseable\":true,\"queryParams\":{},\"routeParams\":{},\"lastActivatedAt\":\"2026-12-19T06:45:41.747Z\"},{\"id\":\"tab_141c10f7-3163-47ef-9afc-e3d72ea661b2\",\"icon\":\"Users\",\"type\":\"MODULE_LIST\",\"order\":1,\"route\":\"/contacts/customers\",\"title\":\"Clientes\",\"isDirty\":false,\"isPinned\":false,\"titleKe"
+]
+console=0 pageerror=0 failed=0 http>=400=0

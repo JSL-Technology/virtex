@@ -13,7 +13,8 @@ import {
   InvoiceQuery,
 } from '../../../core/services/invoices';
 import { NotificationService } from '../../../core/services/notification';
-import { invoiceStatusKey, invoiceStatusTone } from '../../../core/services/invoice-status';
+import { InvoiceStanding, invoiceStanding, WITHOUT_FISCAL_VALIDITY } from '../../../core/services/invoice-status';
+import { CountryService } from '../../../core/services/country.service';
 import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateService } from '@ngx-translate/core';
@@ -24,7 +25,7 @@ import {
   toCsv,
 } from '../../../core/export/csv-export';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
+import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
@@ -108,7 +109,10 @@ export class InvoicesListPage implements OnInit {
   today = tenantToday();
 
   searchTerm = signal('');
-  statusFilter = signal<InvoiceStatus | 'All'>('All');
+  statusFilter = signal<InvoiceStatus | typeof WITHOUT_FISCAL_VALIDITY | 'All'>('All');
+  /** The filter value of the documents the authority holds nothing valid for (QA-20). */
+  protected readonly withoutFiscalValidity = WITHOUT_FISCAL_VALIDITY;
+  private readonly countries = inject(CountryService);
   /** Empty: every branch the person may see. */
   branchFilter = signal<string | null>(null);
   page = signal(1);
@@ -183,7 +187,7 @@ export class InvoicesListPage implements OnInit {
       page: this.page(),
       limit: this.limit(),
       search: this.searchTerm() || undefined,
-      status: this.statusFilter() === 'All' ? undefined : (this.statusFilter() as InvoiceStatus),
+      ...this.statusQuery(),
       branchId: this.branchFilter() ?? undefined,
       sort: this.sort.state().key ?? undefined,
       direction: this.sort.state().key ? this.sort.state().direction : undefined,
@@ -230,32 +234,47 @@ export class InvoicesListPage implements OnInit {
   }
 
   /**
-   * The status, as a catalogue key and as a badge class.
+   * What the filter asks the server for (QA-20). A stored status the authority's verdict can
+   * outrank — Por cobrar, Pagada, Parcial — asks for the documents with fiscal validity only, so
+   * every row it returns wears the badge the filter names; the rejected E31 the QA run found under
+   * «Por cobrar» is under «Sin validez fiscal» now.
+   */
+  private statusQuery(): Pick<InvoiceQuery, 'status' | 'fiscalValidity'> {
+    const filter = this.statusFilter();
+    if (filter === 'All') return {};
+    if (filter === WITHOUT_FISCAL_VALIDITY) return { fiscalValidity: 'none' };
+    return { status: filter, fiscalValidity: filter === 'Draft' || filter === 'Void' ? undefined : 'valid' };
+  }
+
+  /**
+   * Where the document stands, as a catalogue key and a tone.
    *
    * Both come from `core/services/invoice-status`, which every screen that shows a status now
    * shares. This page used to keep its own: five cases and a default of `invoices.list.status_filter`,
    * which is the column heading "Estado" — so a draft invoice in the register wore a badge reading
-   * **Status**, in a table whose own column was already called that.
-   */
-  statusKey(status: Invoice['status']): string {
-    return invoiceStatusKey(status);
-  }
-
-  /**
-   * The tone of a stored status.
+   * **Status**, in a table whose own column was already called that. A document its authority
+   * rejected or never received reads «Sin validez fiscal», not its stored status (QA-20).
    *
-   * `invoice-status.ts` has carried this table since three screens disagreed about what to call a
-   * DRAFT invoice; what it used to hand back was a CSS class name, which meant every list that
-   * showed an invoice also had to ship the stylesheet that gave that class a colour. Now it hands
-   * back a meaning and `vx-badge` decides the colour once.
+   * The tone is a meaning, not a CSS class: `vx-badge` decides the colour once.
    */
-  statusTone(status: Invoice['status']): VxTone {
-    return invoiceStatusTone(status);
+  standingOf(invoice: Pick<Invoice, 'status' | 'fiscalCause'>): InvoiceStanding {
+    return invoiceStanding(invoice);
   }
 
-  /** Anulada o sustituida por una nota de crédito: ya no admite trabajo, y se tacha. */
+  /** Why the badge does not read the document's status, for its hover text; null when it does. */
+  standingReason(invoice: Pick<Invoice, 'status' | 'fiscalCause'>): string | null {
+    const reason = invoiceStanding(invoice).reasonKey;
+    return reason ? (this.translate.instant(reason, { authority: this.fiscalAuthority() }) as string) : null;
+  }
+
+  /** The tax authority of the company's market (`DGII`, `SAT`…), as the reasons name it. */
+  private fiscalAuthority(): string {
+    return this.countries.currentCountry()?.fiscalAuthority ?? '—';
+  }
+
+  /** Anulada: ya no admite trabajo, y se tacha. «Credit Note» es una nota de crédito vigente, no una factura anulada. */
   isVoid(status: Invoice['status']): boolean {
-    return status === 'Void' || status === 'Credit Note';
+    return status === 'Void';
   }
 
   /**
@@ -281,7 +300,7 @@ export class InvoicesListPage implements OnInit {
       .getInvoices({
         limit: 200,
         search: this.searchTerm() || undefined,
-        status: this.statusFilter() === 'All' ? undefined : (this.statusFilter() as InvoiceStatus),
+        ...this.statusQuery(),
         branchId: this.branchFilter() ?? undefined,
       })
       .subscribe({
@@ -326,7 +345,7 @@ export class InvoicesListPage implements OnInit {
               invoice.balance,
               invoice.currencyCode,
               // As the list shows it, not the stored code («Pending», «Draft») — QA R3-M05.
-              this.translate.instant(invoiceStatusKey(invoice.status)) as string,
+              this.translate.instant(invoiceStanding(invoice).key) as string,
               this.branches.label(invoice.branchId) ?? '',
             ]),
           ];

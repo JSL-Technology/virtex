@@ -1,0 +1,9 @@
+URL http://localhost:4200/e/virtex-dev/accounts-payable/new
+RESPS [
+ "400 POST http://localhost:3000/api/v1/accounts-payable {\"statusCode\":400,\"code\":\"accounts_payable.supplier_document_refused\",\"messageKey\":\"accounts_payable.supplier_document_refused\",\"params\":{\"document\":\"INV-2026-1202\",\"authority\":\"DGII\",\"reason\":\"format\"},\"timestamp\":\"2026-12-19T07:02:01.540Z\",\"path\":\"/api/v1/accounts-payable\"}"
+]
+TOASTS ["Virtex Dev\nPeriodo 2026-12 abierto\nConectado","Error\n\n«INV-2026-1202» no tiene la forma que DGII exige para el comprobante del proveedor (format). Cópialo como está impreso en el documento."]
+console=2 pageerror=0 failed=0 http>=400=1
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+   400 POST /api/v1/accounts-payable {"statusCode":400,"code":"accounts_payable.supplier_document_refused","messageKey":"accounts_payable.supplier_document_refused","params":{"document":"INV-2026-1202","authority":"DGII","reason":"format"},"timestamp":"2026-12-19T07:02:01.540Z","path":"/api/v1/accounts-payable"}

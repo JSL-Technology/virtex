@@ -129,7 +129,8 @@ export function readClientScreens(root) {
     grupo: text(section, 'group'),
     grupoTitulo: gruposAjustes[text(section, 'group')] ?? null,
     scope: text(section, 'scope'),
-    viewPermission: text(section, 'viewPermission'),
+    /** Any one of them opens the section; none: whoever has a session. */
+    viewPermissions: [text(section, 'viewPermission') ?? strings(section, 'viewPermission')].flat(),
     editPermission: text(section, 'editPermission'),
     feature: text(section, 'feature'),
     labelKey: text(section, 'labelKey'),

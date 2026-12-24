@@ -60,6 +60,7 @@ export const CONSEQUENCES = {
   void_with_credit_note: { route: 'POST invoices/:id/credit-note', level: 'ask', shows: ['number', 'why'], tone: 'danger', reason: 5 },
   reissue_rejected_invoice: { route: 'POST invoices/:id/rejection/reissue', level: 'ask', shows: [], window: true },
   annul_rejected_invoice: { route: 'POST invoices/:id/rejection/annul', level: 'ask', shows: ['number'], tone: 'danger', reason: 5, variants: ['reusable'] },
+  withdraw_unsent_invoice: { route: 'POST invoices/:id/rejection/annul', level: 'ask', shows: ['number'], tone: 'danger', reason: 5 },
   email_invoice: { route: 'POST invoices/:id/send', level: 'ask', shows: [], window: true },
   void_customer_receipt: { route: 'POST customer-payments/:id/void', level: 'ask', shows: ['number'], tone: 'danger', reason: 3 },
   send_quote: { route: 'POST sales/quotes/:id/send', level: 'ask', shows: ['number'] },
@@ -103,6 +104,8 @@ export const CONSEQUENCES = {
   delete_supplier: { route: 'DELETE suppliers/:id', level: 'ask', shows: ['name'], tone: 'danger' },
   submit_supplier_bill: { route: 'POST accounts-payable/:id/submit-for-approval', level: 'ask', shows: ['number'] },
   release_match_hold: { route: 'POST accounts-payable/:id/release-match-hold', level: 'ask', shows: [], tone: 'warning', reason: 5 },
+  reissue_self_issued_document: { route: 'POST accounts-payable/:id/fiscal-document/reissue', level: 'ask', shows: ['number'], reason: 3 },
+  answer_received_document: { route: 'POST accounts-payable/received-documents/:id/answer', level: 'ask', shows: [], window: true },
   void_supplier_bill: { route: 'POST accounts-payable/:id/void', level: 'ask', shows: ['number'], tone: 'danger', reason: 10 },
   void_debit_note: { route: 'POST vendor-debit-notes/:id/void', level: 'ask', shows: ['number'], tone: 'danger', reason: 3 },
   void_supplier_payment: { route: 'POST vendor-payments/:id/void', level: 'ask', shows: ['number'], tone: 'danger', reason: 3 },
@@ -151,6 +154,14 @@ export const CONSEQUENCES = {
   submit_fiscal_document: { route: 'POST einvoicing/invoices/:invoiceId/submit', level: 'ask', shows: ['number', 'authority'] },
   resume_fiscal_sending: { route: 'POST einvoicing/regime/authority/resume', level: 'ask', shows: [], tone: 'warning' },
   authorize_retransmission: { route: 'POST einvoicing/regime/submissions/:id/authorize-retransmission', level: 'ask', shows: ['authority'], tone: 'danger', reason: 10 },
+  replace_paper_document: { route: 'POST einvoicing/contingencies/replacements', level: 'ask', shows: ['number', 'authority'] },
+  replace_paper_documents: { route: 'POST einvoicing/contingencies/:id/replacements', level: 'ask', shows: ['count', 'authority'] },
+  reissue_paper_replacement: { route: 'POST einvoicing/contingencies/replacements/:submissionId/reissue', level: 'ask', shows: ['number', 'authority'], reason: 3 },
+  end_contingency: { route: 'POST einvoicing/contingencies/:id/end', level: 'ask', shows: [], window: true },
+  close_unused_numbers: { route: 'POST einvoicing/sequences/void', level: 'ask', shows: [], window: true },
+  declare_numbers_again: { route: 'POST einvoicing/sequences/void', level: 'ask', shows: ['first', 'last', 'authority'] },
+  stop_offline_till: { route: 'POST pos/offline-signing/devices/:id/revoke', level: 'ask', shows: [], window: true },
+  retire_till_numbers: { route: 'POST pos/offline-signing/devices/:id/retire-numbers', level: 'ask', shows: [], window: true },
   record_authority_handle: { route: 'POST einvoicing/regime/submissions/:id/authority-handle', level: 'ask', shows: ['tracking'], reason: 10 },
 
   // ── People ──────────────────────────────────────────────────────────────────────────────────
@@ -177,6 +188,9 @@ export const CONSEQUENCES = {
   delete_approval_policy: { route: 'DELETE workflows/policies/:policyId', level: 'ask', shows: ['name'], tone: 'danger' },
   delete_identity_provider: { route: 'DELETE auth/sso/admin/providers/:id', level: 'ask', shows: ['name'], tone: 'danger' },
   delete_sso_domain: { route: 'DELETE auth/sso/admin/domains/:id', level: 'ask', shows: ['domain'], tone: 'danger' },
+  revoke_api_key: { route: 'POST integrations/api-keys/:id/revoke', level: 'ask', shows: ['name'], tone: 'danger' },
+  pause_webhook: { route: 'POST integrations/webhooks/:id/pause', level: 'undo', undoneBy: 'POST integrations/webhooks/:id/resume', shows: ['name'] },
+  delete_webhook: { route: 'DELETE integrations/webhooks/:id', level: 'ask', shows: ['name'], tone: 'danger' },
   revoke_extension: { route: 'POST extensions/:name/revoke', level: 'ask', shows: ['name'], tone: 'danger' },
 
   // ── Documents, processes and assistants ─────────────────────────────────────────────────────
@@ -259,6 +273,7 @@ export const NO_WARNING_NEEDED: readonly { readonly why: string; readonly routes
       'POST invoices/preview', 'POST invoices/:id/issue/preview', 'POST sales/quotes/preview', 'POST price-lists/resolve',
       'POST payroll/employees/:employeeId/severance/preview', 'POST workflow-engine/definitions/validate', 'POST datasheets/resolve-variables',
       'POST datasheets/import/data', 'POST reconciliation/column-mapping', 'POST data-transfer/datasets/:dataset/column-mapping',
+      'POST accounts-payable/quote',
     ],
   },
   {
@@ -278,7 +293,7 @@ export const NO_WARNING_NEEDED: readonly { readonly why: string; readonly routes
     why: 'Takes back a decision, or what the system did by itself; the same place offers it again.',
     routes: [
       'POST ai/anomalies/:id/reopen', 'POST ai/data-quality/duplicates/:id/decision', 'POST inbound-mail/:purpose/messages/:id/restore',
-      'POST reconciliation/statements/:id/unmatch',
+      'POST reconciliation/statements/:id/unmatch', 'POST integrations/webhooks/:id/resume',
     ],
   },
   {
@@ -321,7 +336,17 @@ export const NO_WARNING_NEEDED: readonly { readonly why: string; readonly routes
     why: 'The document was already issued and the system retries by itself: this only brings the next attempt forward.',
     routes: [
       'POST einvoicing/regime/submissions/:id/retry', 'POST einvoicing/invoices/:invoiceId/delivery/retry', 'POST inbound-mail/:purpose/messages/:id/retry',
+      'POST accounts-payable/received-documents/:id/answer/resend', 'POST integrations/webhooks/:id/deliveries/:deliveryId/resend',
+      'POST integrations/webhooks/:id/deliveries/resend-failed',
     ],
+  },
+  {
+    why: 'Sends the company’s own address a message that says it is a test, and opens the log where it is seen to arrive.',
+    routes: ['POST integrations/webhooks/:id/test'],
+  },
+  {
+    why: 'The till does it by itself, with nobody pressing anything: what it needs to go on selling without the server.',
+    routes: ['POST pos/offline-numbers/release', 'POST pos/offline-signing/kit'],
   },
   {
     why: 'Joining or changing company: the invitation says which one and with what role, and one can always go back.',

@@ -133,6 +133,62 @@ describeWithDb('Lots and serial numbers in the stock ledger', () => {
     expect(await ledger.balance(ds.manager, productId, warehouseId)).toBe(0);
   });
 
+  describe('goods a till sold without connection: they left, whatever the books say', () => {
+    const gone = (productId: string, quantity: number, codes: string[] = []) =>
+      move(productId, { quantity: -quantity, type: 'SALE_DISPATCH', alreadyLeft: true, ...(codes.length ? { lots: codes.map((code) => ({ code, quantity: quantity / codes.length })) } : {}) });
+    const receive = (productId: string, lots: Array<{ code: string; quantity: number; expiryDate?: string }>) =>
+      move(productId, { quantity: lots.reduce((sum, lot) => sum + lot.quantity, 0), type: 'PURCHASE_RECEIPT', unitCost: 10, lots });
+
+    it('takes the lot the ticket names below zero, and writes down one the books never saw arrive', async () => {
+      const productId = await newProduct(TrackingMethod.LOT);
+      await receive(productId, [{ code: 'A', quantity: 2 }]);
+      await gone(productId, 3, ['A']);
+      await gone(productId, 1, ['nuevo']);
+      expect(await lotLevels(productId)).toEqual([{ code: 'A', quantity: -1 }, { code: 'NUEVO', quantity: -1 }]);
+      expect(await ledger.balance(ds.manager, productId, warehouseId)).toBe(-2);
+    });
+
+    it('takes a lot the ticket names though it is expired or recalled: the customer has it', async () => {
+      const productId = await newProduct(TrackingMethod.LOT, true);
+      await receive(productId, [{ code: 'VENCIDO', quantity: 1, expiryDate: '2026-01-31' }]);
+      const sell = (alreadyLeft: boolean) => move(productId, { quantity: -1, type: 'SALE_DISPATCH', lots: [{ code: 'VENCIDO', quantity: 1 }], alreadyLeft });
+      await expect(sell(false)).rejects.toMatchObject({ messageKey: 'inventory.lot_expired' });
+      await sell(true);
+      expect(await lotLevels(productId)).toEqual([{ code: 'VENCIDO', quantity: 0 }]);
+    });
+
+    it('takes, when none is named, those that may be sold, then the others, then the last one below zero', async () => {
+      const productId = await newProduct(TrackingMethod.LOT, true);
+      await receive(productId, [
+        { code: 'VENCIDO', quantity: 2, expiryDate: '2026-01-31' },
+        { code: 'BUENO', quantity: 2, expiryDate: '2099-12-31' },
+      ]);
+      const first = await gone(productId, 3);
+      expect(first.lots.map((lot) => [lot.code, lot.quantity])).toEqual([['BUENO', -2], ['VENCIDO', -1]]);
+      await gone(productId, 4);
+      expect(await lotLevels(productId)).toEqual([{ code: 'BUENO', quantity: 0 }, { code: 'VENCIDO', quantity: -3 }]);
+      // None left anywhere: it is charged to the last lot received, for a count to find.
+      await gone(productId, 1);
+      expect((await lotLevels(productId)).reduce((sum, lot) => sum + lot.quantity, 0)).toBe(-4);
+      expect(await ledger.balance(ds.manager, productId, warehouseId)).toBe(-4);
+    });
+
+    it('does not guess a serial number, nor a lot of a product that never had one: the kardex says how many', async () => {
+      const serial = await newProduct(TrackingMethod.SERIAL_NUMBER);
+      await receive(serial, [{ code: 'IMEI-1', quantity: 1 }]);
+      expect((await gone(serial, 1)).lots).toEqual([]);
+      expect(await lotLevels(serial)).toEqual([{ code: 'IMEI-1', quantity: 1 }]);
+      const virgin = await newProduct(TrackingMethod.LOT);
+      expect((await gone(virgin, 2)).lots).toEqual([]);
+      for (const [productId, quantity] of [[serial, -1], [virgin, -2]] as const) {
+        const rows: Array<{ lot: string | null; quantity: number }> = await ds.query(
+          `SELECT "lot_id" AS "lot", "quantity"::float AS "quantity" FROM "stock_movements" WHERE "product_id" = $1 AND "type" = 'SALE_DISPATCH'`, [productId],
+        );
+        expect(rows).toEqual([{ lot: null, quantity }]);
+      }
+    });
+  });
+
   it('a reversal gives back the lots its document took, and never more than it took', async () => {
     const productId = await newProduct(TrackingMethod.LOT);
     await move(productId, { quantity: 3, type: 'PURCHASE_RECEIPT', unitCost: 10, lots: [{ code: 'A', quantity: 3 }] });

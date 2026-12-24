@@ -1,4 +1,4 @@
-import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { Product } from './product.entity';
 import { StockLot } from './stock-lot.entity';
 import { Warehouse } from '../../supply-chain/entities/warehouse.entity';
@@ -9,13 +9,13 @@ import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-own
  * How much of one lot one warehouse holds (V4).
  *
  * The lots of a product in a warehouse add up to its `stock_levels.quantity_on_hand`; both are
- * written by `StockLedgerService.move` in the same locked step, never apart. A balance cannot go
- * below zero (a CHECK says so): the ledger refuses the movement first, naming the lot.
+ * written by `StockLedgerService.move` in the same locked step, never apart. The
+ * ledger refuses what would leave a lot below zero, naming it; only goods that had already left when
+ * the books heard of them (a till's sale without connection) can, and a count puts it right.
  */
 @Entity({ name: 'stock_lot_levels' })
 @Index('UQ_stock_lot_levels_lot_warehouse', ['lotId', 'warehouseId'], { unique: true })
 @Index('IDX_stock_lot_levels_product_warehouse', ['organizationId', 'productId', 'warehouseId'])
-@Check('CHK_stock_lot_levels_quantity', '"quantity_on_hand" >= 0')
 export class StockLotLevel {
   @PrimaryGeneratedColumn('uuid')
   id: string;

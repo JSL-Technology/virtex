@@ -1,0 +1,11 @@
+{
+ "ms": 10825,
+ "console": [
+  "[error] Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+ ],
+ "pageerror": [],
+ "failed": [],
+ "http": [
+  "401 PUT /api/v1/einvoicing/regime/environment {\"statusCode\":401,\"code\":\"auth.step_up_authentication_required\",\"messageKey\":\"auth.step_up_authentication_required\",\"params\":{\"scope\":\"manage_fiscal_credentials\"},\"timestamp\":\"2026-12-19T01:23:19.557Z\",\"path\":\"/api/v1/einvoicing/regime/environment\"}"
+ ]
+}

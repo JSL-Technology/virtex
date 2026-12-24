@@ -99,7 +99,11 @@ lectores de cada ecosistema y el cliente de OSV:
 | Lockfile versionado que ninguna puerta lee | Falla |
 | Sin acceso al registro de npm o a OSV | Falla; nunca pasa sin consultar |
 
-Las aceptaciones están en `tools/supply-chain/accepted-advisories.json`. Al 2026-12-23 no hay
+La puerta corre en cada pull request y, sobre `main`, todos los días (`.github/workflows/supply-chain.yml`):
+un aviso se publica sobre código que nadie ha tocado. Qué hacer cuando falla:
+[avisos de dependencias](../operacion/avisos-de-dependencias.md).
+
+Las aceptaciones están en `tools/supply-chain/accepted-advisories.json`. Al 2026-12-22 no hay
 ningún crítico. Quedan aceptados, porque ninguna versión compatible los corrige:
 
 | Paquete | Severidad | Dónde se instala | Por qué no estamos expuestos | Revisión |
@@ -107,10 +111,10 @@ ningún crítico. Quedan aceptados, porque ninguna versión compatible los corri
 | tar 7 (npm) | Alta | Desarrollo | No se extrae ningún archivo de origen ajeno | 2027-03-01 |
 | glob 10 y 13 (npm) | Moderada | Producción | Nadie pasa `ignore` ni `signal` | 2027-03-01 |
 | minimatch 9 y 10 (npm) | Moderada | Producción | Los patrones están escritos en este repositorio | 2027-03-01 |
-| cron-parser 4 (npm) | Moderada | Producción | Ninguna cola usa expresiones cron | 2027-03-01 |
+| cron-parser 4 (npm) | Moderada | Producción | Ninguna cola usa expresiones cron | 2027-06-01 |
 | semver 3.1.0 (PyPI) | Alta | Producción | bullmq solo compara la versión del servidor de Redis | 2027-03-01 |
 | lightgbm 4.7.0 (PyPI) | Alta | Producción | Cada pronóstico entrena su modelo en memoria; no se carga ninguno | 2027-03-01 |
-| pillow 13.0.0 (PyPI) | Moderada | Producción | El motor no abre imágenes | 2027-03-01 |
+| pillow 13.0.0 (PyPI) | Moderada | Producción | El motor no abre imágenes | 2027-06-01 |
 
 El escritorio tiene además su propia regla, más estricta: Electron y lo que viaja en el instalador
 no admiten ningún aviso.

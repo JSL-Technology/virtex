@@ -165,7 +165,7 @@
     "pt": "A conta bancária informada não é válida."
   },
   "reconciliation.statement_already_reconciled_reopen_before_changing": {
-    "es": "El estado de cuenta ya está conciliado; reábralo antes de modificarlo.",
+    "es": "El estado de cuenta ya está conciliado; reábrelo antes de modificarlo.",
     "en": "The statement is already reconciled; reopen it before changing anything.",
     "pt": "O extrato já está conciliado; reabra-o antes de alterá-lo."
   },

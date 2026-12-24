@@ -51,7 +51,12 @@ describe('FiscalReturnsPage', () => {
   const DGII: readonly ReturnFiling[] = [
     ...['606', '607', '608', '609'].map((code) => declared({ code, labelKey: `returns.do.${code}` })),
     // Filed only when there is something to declare: no calendar column, but a panel.
-    declared({ code: 'IT-1', labelKey: 'returns.do.it1', tracked: false }),
+    declared({
+      code: 'IT-1',
+      labelKey: 'returns.do.it1',
+      tracked: false,
+      options: [{ name: 'saldoAFavorAnterior', labelKey: 'returns.do.option.it1_prior_credit', kind: 'AMOUNT', required: false }],
+    }),
     declared({ code: '623', labelKey: 'returns.do.623', periodicity: 'ANNUAL', closingMonths: [3, 6, 9, 12], tracked: false }),
   ];
 
@@ -306,6 +311,21 @@ describe('FiscalReturnsPage', () => {
       tipoSolicitud: 'FC',
       numOrden: 'ABC1234567/25',
     });
+  });
+
+  it('asks a draft for the figures only the taxpayer holds, as amounts, and sends them (R-10)', () => {
+    // The IT-1 left box 29 at zero: the balance in the company's favour on the last return, which only
+    // the return as filed states. Typed here, the draft liquidates boxes 33 and 34 with it.
+    const { page, fixture } = create('DO');
+    page.setYear(2025);
+    page.setRequestMonth('IT-1', 4);
+    const input = fixture.nativeElement.querySelector('#fr-opt-IT-1-saldoAFavorAnterior') as HTMLInputElement;
+    expect(input.getAttribute('inputmode')).toBe('decimal');
+
+    const [prior] = page.optionsFor('IT-1');
+    page.setOption('IT-1', prior, '12,500.00');
+    page.downloadOnRequest('IT-1');
+    expect(service.download).toHaveBeenLastCalledWith('IT-1', 2025, 4, { saldoAFavorAnterior: '12,500.00' });
   });
 
   it('saves the file under the name its authority gave it', () => {

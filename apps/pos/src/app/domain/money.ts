@@ -1,9 +1,10 @@
-/** Rounded to the cent, the way the server rounds every amount it stores. */
+import { roundTyped, sumAmounts } from '@virtex/shared/money';
+
+/** Rounded to the cent by the server's own arithmetic: what the till shows is what it will charge. */
 export function round2(value: number): number {
-  const n = Number(value) || 0;
-  return Math.round((n + Math.sign(n) * Number.EPSILON) * 100) / 100;
+  return roundTyped(value);
 }
 
 export function sum(values: readonly number[]): number {
-  return round2(values.reduce((acc, value) => acc + (Number(value) || 0), 0));
+  return sumAmounts(values.map(round2));
 }

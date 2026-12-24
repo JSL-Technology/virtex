@@ -57,7 +57,7 @@
                 @if (session.isCurrent && preciseCoords()) {
                   {{ 'settings.sessions.precise_location' | translate }}
                 } @else if (session.city || session.country) {
-                  {{ session.city }}{{ session.city && session.country ? ', ' : '' }}{{ session.country }}
+                  {{ session.city }}{{ session.city && session.country ? ', ' : '' }}{{ session.country | vxCountryName }}
                 } @else {
                   {{ 'settings.sessions.location_unknown' | translate }}
                 }

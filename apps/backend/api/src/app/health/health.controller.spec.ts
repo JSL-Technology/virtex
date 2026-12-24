@@ -45,7 +45,7 @@ describe('HealthController', () => {
       status: HttpStatus.SERVICE_UNAVAILABLE,
       body: { status: 'unavailable', checks: { database: 'down', redis: 'up', malwareScanner: 'up' } },
     });
-    expect((await ready(controller({ redis: false, scanner: scanning() }))).body.checks.redis).toBe('down');
+    expect((await ready(controller({ redis: false, scanner: scanning() }))).body.checks?.redis).toBe('down');
   });
 
   it('stays ready while the scanner does not answer, and says so: only files wait for it', async () => {
@@ -59,6 +59,6 @@ describe('HealthController', () => {
   });
 
   it('reports a development process that scans nothing as off', async () => {
-    expect((await ready(controller({ scanner: notScanning() }))).body.checks.malwareScanner).toBe('off');
+    expect((await ready(controller({ scanner: notScanning() }))).body.checks?.malwareScanner).toBe('off');
   });
 });

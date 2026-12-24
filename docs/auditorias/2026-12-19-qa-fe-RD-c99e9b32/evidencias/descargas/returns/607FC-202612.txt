@@ -1,0 +1,8 @@
+Resumen General de Facturas de Consumo (F.C.) — RNC 130456781 — período 202612
+Cantidad NCFs Emitidos de F.C.|2
+Total Monto Facturado|2000.00
+Total ITBIS Facturado|32.00
+Impuesto Selectivo al Consumo|0.00
+Total Otros Impuestos/Tasas|0.00
+Total Monto Propina Legal|0.00
+De ellas, menores de RD$250,000.00|2

@@ -1,0 +1,146 @@
+<div class="tax-section" [formGroup]="form()" [attr.aria-busy]="quotes.pending()">
+  @if (quotes.failed()) {
+    <p class="tax-note tax-note--warning" role="status">{{ 'accounts_payable.form.quote_unavailable' | translate }}</p>
+  }
+
+  <!-- El impuesto: el que dan las tasas de las líneas, o el que dice el comprobante. -->
+  <section class="tax-block" [attr.aria-label]="'accounts_payable.form.tax_charged' | translate">
+    @if (taxTyped()) {
+      <div class="grid-form">
+        <div class="form-field">
+          <label for="taxAmount">{{ 'accounts_payable.form.tax_charged' | translate }}</label>
+          <input type="number" id="taxAmount" formControlName="taxAmount" step="0.01" min="0">
+        </div>
+        @if (taxStated() || taxProblems().length) {
+          <div class="form-field">
+            <label for="taxOverrideReason">{{ 'accounts_payable.form.tax_override_reason' | translate }}</label>
+            <input type="text" id="taxOverrideReason" formControlName="taxOverrideReason" maxlength="500" autocomplete="off">
+          </div>
+        }
+      </div>
+      @if (ratedLines() && taxStated()) {
+        <button type="button" class="link-button" (click)="useLinesTax()">
+          {{ 'accounts_payable.form.tax_use_lines' | translate: { amount: (quote()?.computedTaxAmount ?? 0 | vxNumber: '1.2-2') } }}
+        </button>
+      }
+    } @else {
+      <div class="tax-figure">
+        <span class="tax-figure__label">{{ 'accounts_payable.form.tax_charged' | translate }}</span>
+        <output class="tax-figure__amount">{{ quote()?.taxAmount ?? 0 | vxNumber: '1.2-2' }}</output>
+        <span class="tax-figure__source">{{ 'accounts_payable.form.tax_from_lines' | translate }}</span>
+      </div>
+      @if (!companyIssued()) {
+        <button type="button" class="link-button" (click)="adjustTax()">{{ 'accounts_payable.form.tax_adjust' | translate }}</button>
+      }
+    }
+    @for (problem of taxProblems(); track problem.messageKey) {
+      <p class="field-error" role="alert">{{ problem.messageKey | translate: (problem.params | vxParams) }}</p>
+    }
+    @if (allCost()) {
+      <div class="tax-figure">
+        <span class="tax-figure__label">{{ 'accounts_payable.form.tax_carried_cost' | translate }}</span>
+        <output class="tax-figure__amount">{{ quote()?.taxToCost ?? 0 | vxNumber: '1.2-2' }}</output>
+        <span class="tax-figure__source">{{ 'accounts_payable.form.tax_all_cost' | translate }}</span>
+      </div>
+    }
+  </section>
+
+  @if (withholdingApplies()) {
+    <!-- Lo que la ley manda retener, con su norma; retener otra cosa pide un motivo. -->
+    <section class="tax-block" [attr.aria-label]="'accounts_payable.form.withholdings' | translate">
+      @if (withholdingStated()) {
+        <div class="grid-form">
+          <div class="form-field">
+            <label for="taxWithheld">{{ 'accounts_payable.form.tax_withheld' | translate }}</label>
+            <input type="number" id="taxWithheld" formControlName="taxWithheld" step="0.01" min="0">
+          </div>
+          <div class="form-field">
+            <label for="incomeTaxWithheld">{{ 'accounts_payable.form.income_tax_withheld' | translate }}</label>
+            <input type="number" id="incomeTaxWithheld" formControlName="incomeTaxWithheld" step="0.01" min="0">
+          </div>
+          <div class="form-field">
+            <label for="withholdingOverrideReason">{{ 'accounts_payable.form.withholding_override_reason' | translate }}</label>
+            <input type="text" id="withholdingOverrideReason" formControlName="withholdingOverrideReason" maxlength="500" autocomplete="off">
+          </div>
+        </div>
+        @if (withholdingProblems().length) {
+          @for (problem of withholdingProblems(); track problem.messageKey) {
+            <p class="field-error" role="alert">{{ problem.messageKey | translate: (problem.params | vxParams) }}</p>
+          }
+        } @else if (quote(); as q) {
+          <p class="field-hint">
+            {{ 'accounts_payable.form.withholding_expected' | translate: (q.suggested | vxParams) }}
+          </p>
+        }
+        <button type="button" class="link-button" (click)="useRegimes()">{{ 'accounts_payable.form.withholding_use_regimes' | translate }}</button>
+      } @else if (!supplierId()) {
+        <p class="field-hint">{{ 'accounts_payable.form.withholding_choose_supplier' | translate }}</p>
+      } @else if (quote(); as q) {
+        @if (q.openQuestion === 'SUPPLIER_NOT_CLASSIFIED') {
+          <p class="tax-note tax-note--warning" role="status">
+            {{ 'accounts_payable.form.withholding_supplier_not_classified' | translate }}
+            <a appCanOpen [routerLink]="['/contacts/suppliers', supplierId(), 'edit']">{{ 'accounts_payable.form.withholding_complete_supplier' | translate }}</a>
+          </p>
+        } @else if (q.openQuestion === 'FOREIGN_CONCEPT_NOT_STATED') {
+          <p class="tax-note tax-note--warning" role="status">{{ 'accounts_payable.form.withholding_foreign_concept' | translate }}</p>
+        } @else if (q.regimes.length === 0) {
+          <p class="field-hint">{{ 'accounts_payable.form.withholding_none' | translate }}</p>
+        }
+        @for (withheld of withheldByKind(); track withheld.labelKey) {
+          <div class="tax-figure">
+            <span class="tax-figure__label">{{ withheld.labelKey | translate }}</span>
+            <output class="tax-figure__amount">{{ withheld.amount | vxNumber: '1.2-2' }}</output>
+            <span class="tax-figure__source">
+              @for (regime of withheld.regimes; track regime.code) {
+                <span>{{ withheld.sourceKey | translate: { rate: (regime.rate | vxPercent), basis: regime.legalBasis } }}</span>
+              }
+            </span>
+          </div>
+        }
+        <button type="button" class="link-button" (click)="adjustWithholding()">{{ 'accounts_payable.form.withholding_adjust' | translate }}</button>
+      } @else if (quotes.pending()) {
+        <p class="field-hint" role="status">{{ 'accounts_payable.form.calculating' | translate }}</p>
+      }
+    </section>
+  }
+
+  <!-- Sin nada que declarar aquí —documento propio de una empresa que no acredita el impuesto— no hay sección. -->
+  @if (!allCost() || !companyIssued()) {
+    <section class="tax-block">
+      <button type="button" class="link-button" [attr.aria-expanded]="otherShown()" aria-controls="bill-other-amounts" (click)="showOther.set(!showOther())">
+        {{ 'accounts_payable.form.other_amounts' | translate }} · {{ (otherShown() ? 'accounts_payable.form.hide' : 'accounts_payable.form.show') | translate }}
+      </button>
+      @if (otherShown()) {
+        <div class="grid-form" id="bill-other-amounts">
+          @if (!allCost()) {
+            <div class="form-field">
+              <label for="taxToCost">{{ 'accounts_payable.form.tax_carried_cost' | translate }}</label>
+              <input type="number" id="taxToCost" formControlName="taxToCost" step="0.01" min="0">
+            </div>
+            <div class="form-field">
+              <label for="taxProportional">{{ 'accounts_payable.form.proportional_tax' | translate }}</label>
+              <input type="number" id="taxProportional" formControlName="taxProportional" step="0.01" min="0">
+            </div>
+          }
+          @if (!companyIssued()) {
+            <div class="form-field">
+              <label for="exciseAmount">{{ 'accounts_payable.form.excise_tax' | translate }}</label>
+              <input type="number" id="exciseAmount" formControlName="exciseAmount" step="0.01" min="0">
+            </div>
+            <div class="form-field">
+              <label for="otherTaxes">{{ 'accounts_payable.form.other_taxes' | translate }}</label>
+              <input type="number" id="otherTaxes" formControlName="otherTaxes" step="0.01" min="0">
+            </div>
+            <div class="form-field">
+              <label for="serviceCharge">{{ 'accounts_payable.form.legal_service_charge' | translate }}</label>
+              <input type="number" id="serviceCharge" formControlName="serviceCharge" step="0.01" min="0">
+            </div>
+          }
+        </div>
+        @for (problem of costProblems(); track problem.messageKey) {
+          <p class="field-error" role="alert">{{ problem.messageKey | translate: (problem.params | vxParams) }}</p>
+        }
+      }
+    </section>
+  }
+</div>

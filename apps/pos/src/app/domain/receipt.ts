@@ -1,4 +1,5 @@
-import { terminalDisplayName } from '../core/terminal-config.service';
+import { multiplyAmount } from '@virtex/shared/money';
+import { terminalDisplayName } from '@virtex/shared/types';
 import {
   escapeHtml,
   printDocumentHtml,
@@ -14,6 +15,7 @@ import type {
   ShiftReport,
   TenderMethod,
 } from '../core/pos-api.service';
+import { round2 } from './money';
 
 /** What the documents need to put words and amounts on paper, in the tenant's language and locale. */
 export interface PrintFormat {
@@ -143,8 +145,6 @@ function fiscalStampBlocks(
   ];
 }
 
-const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
-
 /**
  * A line on paper: what it is, quantity × price and its amount before any discount; beneath, the
  * discount it carries (audit 2026-11-07, INV-04). The lines and the discounts then add up to the
@@ -157,7 +157,7 @@ function lineRows(
   const discount = Number(line.discountAmount ?? 0);
   const net = Number(line.lineSubtotal ?? line.price * line.quantity);
   return [
-    { label: line.productName, detail: `${line.quantity} × ${f.money(line.price)}`, value: f.money(cents(net + discount)) },
+    { label: line.productName, detail: `${line.quantity} × ${f.money(line.price)}`, value: f.money(round2(net + discount)) },
     ...(discount > 0 ? [{ label: f.t('pos.discount.printed_line'), value: f.money(-discount), muted: true }] : []),
   ];
 }
@@ -169,7 +169,7 @@ function lineRows(
 function subtotalRows(subtotal: number, discount: number, f: PrintFormat): PrintRow[] {
   if (!(discount > 0)) return [{ label: f.t('pos.subtotal'), value: f.money(subtotal) }];
   return [
-    { label: f.t('pos.subtotal'), value: f.money(cents(subtotal + discount)) },
+    { label: f.t('pos.subtotal'), value: f.money(round2(subtotal + discount)) },
     { label: f.t('pos.discount.total'), value: f.money(-discount) },
   ];
 }
@@ -184,7 +184,7 @@ function terminalCashier(header: ReceiptHeader, f: PrintFormat): string {
 /** A sale's ticket. A voided sale prints with the void stamped across it and its reason. */
 export function receiptDocument(sale: PosSale, header: ReceiptHeader, f: PrintFormat): PrintDocument {
   const discount = Number(
-    sale.discountTotal ?? cents((sale.items ?? []).reduce((total, line) => total + Number(line.discountAmount ?? 0), 0)),
+    sale.discountTotal ?? round2((sale.items ?? []).reduce((total, line) => total + Number(line.discountAmount ?? 0), 0)),
   );
   const tenders: PrintRow[] = (sale.payments ?? []).map((payment) => ({
     label: f.t('pos.pay.method.' + payment.method),
@@ -244,7 +244,7 @@ export function returnReceiptDocument(
 ): PrintDocument {
   const label = fiscalDocumentLabel(saleReturn, header.context?.organization?.country);
   // The share of the sale's discounts this return gives back: the customer is refunded what they paid.
-  const discount = cents((saleReturn.items ?? []).reduce((total, line) => total + Number(line.discountAmount ?? 0), 0));
+  const discount = round2((saleReturn.items ?? []).reduce((total, line) => total + Number(line.discountAmount ?? 0), 0));
   const blocks: PrintBlock[] = [
     ...headerBlocks(header, f),
     { kind: 'rule' },
@@ -350,7 +350,7 @@ export function shiftReportDocument(report: ShiftReport, header: ReceiptHeader, 
         {
           kind: 'rows',
           rows: lines.map((line) =>
-            row(`${line.quantity} × ${f.money(line.value)}`, f.money((Math.round(line.value * 100) * line.quantity) / 100)),
+            row(`${line.quantity} × ${f.money(line.value)}`, f.money(multiplyAmount(line.value, line.quantity))),
           ),
         },
       ];

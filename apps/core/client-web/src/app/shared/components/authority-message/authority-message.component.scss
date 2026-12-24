@@ -1,0 +1,41 @@
+// =============================================================================
+//  VX-AUTHORITY-MESSAGE
+// =============================================================================
+//  Lo que dijo la autoridad: la traducción delante y sus palabras debajo, más
+//  discretas, porque son la evidencia y no lo primero que hay que leer.
+// =============================================================================
+:host {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.vx-authority-message__text {
+  overflow-wrap: anywhere;
+}
+
+.vx-authority-message__code {
+  align-self: flex-start;
+  padding-inline: var(--space-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--content-secondary);
+}
+
+.vx-authority-message__original,
+.vx-authority-message__note {
+  font-size: var(--text-xs);
+  color: var(--content-secondary);
+  overflow-wrap: anywhere;
+}
+
+.vx-authority-message__label::after {
+  content: ': ';
+}
+
+.vx-authority-message__original q {
+  font-style: italic;
+}

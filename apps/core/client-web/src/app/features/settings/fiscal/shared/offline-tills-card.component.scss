@@ -1,0 +1,92 @@
+@use 'fiscal-ui';
+
+:host {
+  display: block;
+}
+
+.offline {
+  &__form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  &__switch {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    font-weight: var(--font-medium);
+    cursor: pointer;
+
+    input {
+      margin-top: 3px;
+      accent-color: var(--accent-solid);
+    }
+  }
+
+  &__help {
+    margin: 0;
+    max-width: 75ch;
+    font-size: var(--text-sm);
+    color: var(--content-secondary);
+  }
+
+  &__fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--space-4);
+    width: 100%;
+
+    // Three rows shared by the fields side by side, so a label or a help that wraps moves none.
+    .field {
+      display: grid;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      row-gap: var(--space-1);
+
+      label {
+        align-self: end;
+      }
+
+      p {
+        margin: 0;
+      }
+    }
+  }
+
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  &__subtitle {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+  }
+
+  &__detail {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--content-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  &__code {
+    font-family: var(--font-mono, ui-monospace, monospace);
+  }
+
+  &__code,
+  &__until {
+    white-space: nowrap;
+  }
+}
+
+.actions button + button {
+  margin-inline-start: var(--space-3);
+}

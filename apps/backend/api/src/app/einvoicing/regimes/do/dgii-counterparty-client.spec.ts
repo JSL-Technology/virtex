@@ -125,6 +125,8 @@ describe('receptor helpers', () => {
     expect(rootElementOf('{"seed":1}')).toBeNull();
     // A root behind a comment that holds markup is read as the document's own.
     expect(rootElementOf('<!-- <Otro/> --><SemillaModel><valor/></SemillaModel>')).toBe('SemillaModel');
+    // R-23: a counterparty's answer that declares a document type is not parsed at all.
+    expect(rootElementOf('<?xml version="1.0"?><!DOCTYPE SemillaModel [<!ENTITY x SYSTEM "file:///etc/hosts">]><SemillaModel>&x;</SemillaModel>')).toBeNull();
   });
 });
 

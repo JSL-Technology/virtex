@@ -211,7 +211,7 @@
   },
   "data_transfer.unknown_columns": {
     "es": "El archivo tiene columnas que esta importación no reconoce: {{columns}}. Usa los encabezados de la plantilla.",
-    "en": "The file has columns this import does not recognise: {{columns}}. Use the template's headers.",
+    "en": "The file has columns this import does not recognize: {{columns}}. Use the template's headers.",
     "pt": "O arquivo tem colunas que esta importação não reconhece: {{columns}}. Use os cabeçalhos do modelo."
   },
   "data_transfer.unknown_dataset": {

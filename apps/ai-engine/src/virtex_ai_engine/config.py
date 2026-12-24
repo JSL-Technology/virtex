@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from dataclasses import dataclass
 
 
@@ -18,6 +19,15 @@ def _bool(name: str, default: bool) -> bool:
     return raw.strip().lower() in ("1", "true", "yes", "on")
 
 
+def _certificate_file(value: str) -> str:
+    """The path of a PEM: libpq reads the authority from a file, and a container may only have its text."""
+    if "-----BEGIN CERTIFICATE-----" not in value:
+        return value
+    with tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False) as file:
+        file.write(value)
+    return file.name
+
+
 @dataclass(frozen=True)
 class Settings:
     db_host: str
@@ -26,6 +36,7 @@ class Settings:
     db_user: str
     db_password: str
     db_sslmode: str
+    db_sslrootcert: str | None
     redis_host: str
     redis_port: int
     redis_password: str | None
@@ -37,9 +48,10 @@ class Settings:
 
     @property
     def dsn(self) -> str:
+        authority = f"sslrootcert={self.db_sslrootcert} " if self.db_sslrootcert else ""
         return (
             f"host={self.db_host} port={self.db_port} dbname={self.db_name} "
-            f"user={self.db_user} password={self.db_password} sslmode={self.db_sslmode} "
+            f"user={self.db_user} password={self.db_password} sslmode={self.db_sslmode} {authority}"
             "application_name=virtex-ai-engine"
         )
 
@@ -51,6 +63,8 @@ class Settings:
 
 
 def load() -> Settings:
+    # The authority the API checks the same server against (DB_SSL_CA). Given one, it is checked.
+    authority = os.environ.get("DB_SSL_CA") or None
     return Settings(
         db_host=os.environ.get("AI_ENGINE_DB_HOST", os.environ.get("DB_HOST", "localhost")),
         db_port=_int("AI_ENGINE_DB_PORT", _int("DB_PORT", 5432)),
@@ -59,7 +73,8 @@ def load() -> Settings:
         # and never the schema owner.
         db_user=os.environ.get("AI_ENGINE_DB_USER", "virtex_ai_engine"),
         db_password=os.environ.get("AI_ENGINE_DB_PASSWORD", ""),
-        db_sslmode=os.environ.get("AI_ENGINE_DB_SSLMODE", "prefer"),
+        db_sslmode=os.environ.get("AI_ENGINE_DB_SSLMODE", "verify-full" if authority else "prefer"),
+        db_sslrootcert=_certificate_file(authority) if authority else None,
         redis_host=os.environ.get("REDIS_HOST", "localhost"),
         redis_port=_int("REDIS_PORT", 6379),
         redis_password=os.environ.get("REDIS_PASSWORD") or None,

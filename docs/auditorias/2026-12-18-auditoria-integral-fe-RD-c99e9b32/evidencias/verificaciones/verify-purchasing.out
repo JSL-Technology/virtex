@@ -1,0 +1,46 @@
+(node:5448) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✓ una orden en borrador no se puede facturar — accounts_payable.purchase_order_not_billable
+✓ facturar lo no recibido queda retenido — ON_HOLD [{"kind":"QUANTITY","purchaseOrderLineId":"6bdd5cdf-e8f9-4327-94ee-8dba6315215f","description":"Mercancía","billed":10,"expected":0}]
+✓ la retenida no toca el mayor — 0
+✓ recibir valora la mercancía en GRNI — -1000
+✓ tras recibir: la cuenta de inventario es lo que vale el kárdex — mayor 1000, kárdex 10 × 100 = 1000
+✓ tras vender 4: la cuenta de inventario es lo que vale el kárdex — mayor 600, kárdex 6 × 100 = 600
+✓ un precio fuera de tolerancia queda retenido — ON_HOLD [{"kind":"PRICE","purchaseOrderLineId":"6bdd5cdf-e8f9-4327-94ee-8dba6315215f","description":"Mercancía","billed":110,"expected":100}]
+✓ quien la envió no puede liberarla — accounts_payable.match_hold_release_requires_another_person
+✓ liberada con motivo, la factura se contabiliza — OPEN
+✓ la factura salda GRNI por completo — 0
+✓ la diferencia sobre lo que queda revaloriza el costo promedio — 110
+✓ la diferencia sobre lo ya vendido va al costo de ventas — 40
+✓ la factura no recibe dos veces lo ya recibido — 6
+✓ tras facturar a otro precio: la cuenta de inventario es lo que vale el kárdex — mayor 660, kárdex 6 × 110 = 660
+✓ anular devuelve el costo promedio — 100
+✓ anular devuelve la mercancía a GRNI — -1000
+✓ tras anular: la cuenta de inventario es lo que vale el kárdex — mayor 600, kárdex 6 × 100 = 600
+✓ un precio 10 % menor también se retiene — ON_HOLD
+✓ una factura más barata también salda GRNI — 0
+✓ y rebaja el costo de lo que queda — 90
+✓ tras facturar más barato: la cuenta de inventario es lo que vale el kárdex — mayor 540, kárdex 6 × 90 = 540
+✓ el flete revaloriza lo que queda en almacén — 100
+✓ la parte de lo vendido va al costo de ventas — 40
+✓ tras aplicar el flete: la cuenta de inventario es lo que vale el kárdex — mayor 600, kárdex 6 × 100 = 600
+✓ anular el flete devuelve el costo promedio — 90
+✓ tras anular el flete: la cuenta de inventario es lo que vale el kárdex — mayor 540, kárdex 6 × 90 = 540
+✓ la devolución saca del almacén solo lo devuelto — 4
+✓ y queda como documento numerado — DEV-2026-000001
+✓ tras devolver parte de la recepción: la cuenta de inventario es lo que vale el kárdex — mayor 900, kárdex 10 × 90 = 900
+✓ la orden se cierra con saldo pendiente — CLOSED
+✓ una orden cerrada ya no recibe — procurement.order_not_receivable
+✓ sin tolerancia, recibir de más se rechaza — procurement.receipt_exceeds_ordered
+✓ con 5 % de tolerancia, 10,5 de 10 se acepta — RECEIVED
+✓ la tabla impide pasar la tolerancia aunque se salte el servicio — CHK_purchase_order_lines_received_within_ordered
+✓ tras recibir dentro de la tolerancia: la cuenta de inventario es lo que vale el kárdex — mayor 1845, kárdex 20.5 × 90 = 1845
+✓ la comparación marca la más baja
+✓ adjudicar la más cara sin motivo se rechaza — procurement.award_not_cheapest_needs_reason
+✓ la adjudicación crea la orden al precio cotizado — PO-2026-000004 a 88
+✓ una solicitud se adjudica una sola vez — procurement.rfq_not_open_for_quotes
+✓ dos entregas a la vez no pasan el tope — 1 aceptada(s) · procurement.agreement_line_exhausted
+✓ la entrega va al precio pactado — 85
+✓ anular la entrega devuelve sus unidades al acuerdo — {"agreementLineId":"dde15004-9cc3-477d-8fda-3eec7447da7b","description":"Mercancía","unitPrice":85,"maxQuantity":10,"usedQuantity":0,"remainingQuantity":10}
+
+COMPRAR MANTIENE EL MAYOR Y EL KÁRDEX DE ACUERDO

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateService, TranslateStore, provideMissingTranslationHandler } from '@ngx-translate/core';
+import { VirtexMissingTranslationHandler, VirtexTranslateStore } from '@virtex/shared/ui-i18n';
 import { SafeDeleteService, SafeDeleteOptions } from './safe-delete.service';
 import { DialogService } from './dialog.service';
 import { NotificationService } from './notification';
@@ -19,6 +20,8 @@ describe('SafeDeleteService', () => {
     'common.dependents.invoices_one': 'factura',
     'common.dependents.quotes': 'cotizaciones',
     'common.dependents.quotes_one': 'cotización',
+    // One without a singular of its own: its label is all there is to say.
+    'common.dependents.payments': 'pagos',
   };
 
   beforeEach(() => {
@@ -27,16 +30,19 @@ describe('SafeDeleteService', () => {
     notifications = { showSuccess: jest.fn(), showHttpError: jest.fn() };
     TestBed.configureTestingModule({
       providers: [
+        provideMissingTranslationHandler(VirtexMissingTranslationHandler),
+        VirtexTranslateStore,
+        { provide: TranslateStore, useExisting: VirtexTranslateStore },
         SafeDeleteService,
         { provide: AuthService, useValue: { hasPermissions: (asked: string[]) => asked.every((one) => held.includes(one)) } },
         { provide: DialogService, useValue: dialog },
         { provide: NotificationService, useValue: notifications },
-        {
-          provide: TranslateService,
-          useValue: { instant: (k: string) => words[k] ?? k, getCurrentLang: () => 'es', getFallbackLang: () => 'es' },
-        },
       ],
     });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('es', words);
+    translate.setFallbackLang('es');
+    translate.use('es');
     service = TestBed.inject(SafeDeleteService);
   });
 
@@ -57,6 +63,11 @@ describe('SafeDeleteService', () => {
     expect(await service.run(opts)).toBe('deleted');
     expect(opts.remove).toHaveBeenCalledWith(expect.objectContaining({ action: 'delete_customer' }));
     expect(dialog.confirm.mock.calls[0][0]).toMatchObject({ title: 'consequences.delete_customer.title', variant: 'danger' });
+  });
+
+  it('nombra uno solo con su etiqueta cuando el catálogo no tiene su singular', async () => {
+    await service.run(options({ check: () => of({ dependents: [{ label: 'common.dependents.payments', count: 1 }] }), deactivate: { permission: 'customers:edit', run: jest.fn(() => of(undefined)) } }));
+    expect(dialog.confirm.mock.calls[0][0].messageParams.summary).toBe('1 pagos');
   });
 
   it('no ofrece borrar lo que usan documentos: nombra cuáles y ofrece desactivar', async () => {
@@ -83,7 +94,7 @@ describe('SafeDeleteService', () => {
 
     expect(await service.run(opts)).toBe('cancelled');
     expect(dialog.confirm).not.toHaveBeenCalled();
-    expect(dialog.alert.mock.calls[0][0].message).toBe('common.record_in_use');
+    expect(dialog.alert.mock.calls[0][0].message).toBe('[[common.record_in_use]]');
     expect(deactivate).not.toHaveBeenCalled();
     expect(opts.remove).not.toHaveBeenCalled();
   });

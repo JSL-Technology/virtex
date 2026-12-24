@@ -117,7 +117,7 @@
   @if (coverage(); as market) {
     <section class="card w-coverage">
       <details>
-        <summary><h2>{{ 'settings.pages.withholding.what_product_covers_country' | translate: { country: market.countryCode } }}</h2></summary>
+        <summary><h2>{{ 'settings.pages.withholding.what_product_covers_country' | translate: { country: market.countryCode | vxCountryName } }}</h2></summary>
         <ul>
           @for (capability of market.capabilities; track capability.capability + capability.level + $index) {
             <li [class]="'w-level w-level--' + capability.level">

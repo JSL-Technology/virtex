@@ -89,12 +89,20 @@ export const STEP_UP_ACTIONS = {
   view_compensation: { route: 'GET hcm/employees/:id/compensation', scope: StepUpScope.VIEW_PAYROLL_DATA, shows: ['employee'] },
   add_compensation: { route: 'POST hcm/employees/:id/compensation', scope: StepUpScope.MANAGE_COMPENSATION, shows: ['employee', 'salary', 'effective_from'] },
   // Fiscal documents
+  set_offline_tills_policy: { route: 'PUT pos/offline-signing/policy', scope: StepUpScope.MANAGE_FISCAL_CREDENTIALS, shows: [] },
+  authorize_offline_till: { route: 'POST pos/offline-signing/devices/:id/authorize', scope: StepUpScope.MANAGE_FISCAL_CREDENTIALS, shows: ['till', 'device_code'] },
   save_fiscal_credentials: { route: 'PUT einvoicing/regime/transmission', scope: StepUpScope.MANAGE_FISCAL_CREDENTIALS, shows: [] },
   change_fiscal_environment: { route: 'PUT einvoicing/regime/environment', scope: StepUpScope.MANAGE_FISCAL_CREDENTIALS, shows: ['environment'] },
   resume_fiscal_sending: { route: 'POST einvoicing/regime/authority/resume', scope: StepUpScope.MANAGE_FISCAL_CREDENTIALS, shows: [] },
   authorize_retransmission: { route: 'POST einvoicing/regime/submissions/:id/authorize-retransmission', scope: StepUpScope.RECONCILE_FISCAL_DOCUMENT, shows: ['document'] },
   record_authority_handle: { route: 'POST einvoicing/regime/submissions/:id/authority-handle', scope: StepUpScope.RECONCILE_FISCAL_DOCUMENT, shows: ['document', 'tracking'] },
   deactivate_certificate: { route: 'DELETE einvoicing/certificates/:id', scope: StepUpScope.MANAGE_FISCAL_CREDENTIALS, shows: ['certificate'] },
+  // What other programs may do
+  create_api_key: { route: 'POST integrations/api-keys', scope: StepUpScope.MANAGE_INTEGRATIONS, shows: ['api_key', 'permissions'] },
+  rotate_api_key: { route: 'POST integrations/api-keys/:id/rotate', scope: StepUpScope.MANAGE_INTEGRATIONS, shows: ['api_key'] },
+  create_webhook: { route: 'POST integrations/webhooks', scope: StepUpScope.MANAGE_INTEGRATIONS, shows: ['webhook', 'address'] },
+  edit_webhook: { route: 'PUT integrations/webhooks/:id', scope: StepUpScope.MANAGE_INTEGRATIONS, shows: ['webhook', 'address'] },
+  rotate_webhook_secret: { route: 'POST integrations/webhooks/:id/rotate-secret', scope: StepUpScope.MANAGE_INTEGRATIONS, shows: ['webhook'] },
   // The platform
   register_extension: { route: 'POST extensions', scope: StepUpScope.PUBLISH_EXTENSION, shows: ['extension'] },
   revoke_extension: { route: 'POST extensions/:name/revoke', scope: StepUpScope.PUBLISH_EXTENSION, shows: ['extension'] },

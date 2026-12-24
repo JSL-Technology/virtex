@@ -25,9 +25,9 @@
 | # | Hora (UTC) | Consulta | Enlaces | Dónde se usa |
 |---:|---|---|---:|---|
 | [1](#búsqueda-1) | 13:44:49 | DGII listado RNC contribuyentes descarga archivo zip actualizado diariamente | 9 | [padrón](padron-rnc/README.md), secciones 1 (frescura), 6.4 (la advertencia del 403) y 10 |
-| [2](#búsqueda-2) | 13:44:50 | api.digital.gob.do rnc API consulta OGTIC | 9 | [padrón](padron-rnc/README.md), secciones 4, 6.1 y 10; [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network |
+| [2](#búsqueda-2) | 13:44:50 | api.digital.gob.do rnc API consulta OGTIC | 9 | [padrón](padron-rnc/README.md), secciones 4, 6.1 y 10; [ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network |
 | [3](#búsqueda-3) | 13:44:52 | Odoo República Dominicana módulo consulta RNC DGII autocompletar contribuyentes | 17 | [análisis](business-network/03-analisis-inicial.md) de Business Network: los sistemas que ya hay en RD y sus fuentes |
-| [4](#búsqueda-4) | 13:44:54 | Ley 172-13 protección datos personales República Dominicana fuentes de acceso público bases de datos crediticias excepciones | 9 | [padrón](padron-rnc/README.md), sección 6.6; [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network |
+| [4](#búsqueda-4) | 13:44:54 | Ley 172-13 protección datos personales República Dominicana fuentes de acceso público bases de datos crediticias excepciones | 9 | [padrón](padron-rnc/README.md), sección 6.6; [ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network |
 | [5](#búsqueda-5) | 13:45:13 | SAP Business Network supplier profile verification Discovery buyers find suppliers ANID tax ID D-U-N-S | 19 | [análisis](business-network/03-analisis-inicial.md) de Business Network: la competencia; [ADR-0032](../arquitectura/adr/0032-virtex-business-network.md) |
 | [6](#búsqueda-6) | 13:45:13 | BILL network businesses find vendors pay each other verified network members | 19 | [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network; [ADR-0032](../arquitectura/adr/0032-virtex-business-network.md) |
 | [7](#búsqueda-7) | 13:45:14 | Coupa Supplier Portal free suppliers Coupa Verify tax ID validation business network | 19 | [análisis](business-network/03-analisis-inicial.md) de Business Network: la competencia, incluida la guía de UPS; [ADR-0032](../arquitectura/adr/0032-virtex-business-network.md) |
@@ -40,13 +40,13 @@
 | [14](#búsqueda-14) | 13:45:39 | DGII listado de contribuyentes autorizados facturadores electrónicos e-CF descarga listado | 18 | Contexto del [padrón](padron-rnc/README.md), sección 1 («Lo que no trae», punto 3). No se cita ninguna cifra |
 | [15](#búsqueda-15) | 13:45:40 | datos.gob.do conjunto de datos RNC contribuyentes licencia datos abiertos República Dominicana | 13 | No se cita: no encontró un conjunto de datos del RNC en datos.gob.do ni su licencia |
 | [16](#búsqueda-16) | 13:45:42 | Registro de Proveedores del Estado DGCP datos abiertos RNC proveedores descarga | 19 | [análisis](business-network/03-analisis-inicial.md) de Business Network: el Registro de Proveedores del Estado y su licencia ODbL |
-| [17](#búsqueda-17) | 13:45:42 | Código Tributario Ley 11-92 artículo 47 reserva información DGII publicidad RNC razón social estado contribuyente | 16 | [padrón](padron-rnc/README.md), sección 6.6; [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network |
+| [17](#búsqueda-17) | 13:45:42 | Código Tributario Ley 11-92 artículo 47 reserva información DGII publicidad RNC razón social estado contribuyente | 16 | [padrón](padron-rnc/README.md), sección 6.6; [ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network |
 | [18](#búsqueda-18) | 14:26:57 | DGII consulta RNC página web resultado "nombre comercial" "régimen de pagos" "administración local" facturador electrónico | 15 | [padrón](padron-rnc/README.md), sección 1 («Lo que no trae», punto 2) |
 | [19](#búsqueda-19) | 14:26:57 | DGII_RNC.TXT columnas formato archivo RNC contribuyentes nombre comercial categoría | 17 | [padrón](padron-rnc/README.md), sección 1: no encontró el formato del TXT, que sale de la documentación de dgii-rnc |
 | [20](#búsqueda-20) | 14:26:57 | API consulta RNC DGII República Dominicana MegaPlus campos nombre comercial estado régimen | 19 | [padrón](padron-rnc/README.md), sección 4 (servicios comerciales) |
 | [21](#búsqueda-21) | 14:32:24 | DGII Resolución 25-2026 reutilizable datos | 15 | No se cita: los fragmentos no muestran qué permite la resolución |
 | [22](#búsqueda-22) | 14:32:24 | DGII "Listados de Contribuyentes Obligados a Implementar Facturación Electrónica" | 19 | [padrón](padron-rnc/README.md), sección 3 (los plazos del NCF en papel) |
-| [23](#búsqueda-23) | 14:32:25 | DGII "RNC Registrados" qué son diferencia "RNC Contribuyentes" inscripción | 18 | [padrón](padron-rnc/README.md), sección 1 («Lo que no trae», punto 1); [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) |
+| [23](#búsqueda-23) | 14:32:25 | DGII "RNC Registrados" qué son diferencia "RNC Contribuyentes" inscripción | 18 | [padrón](padron-rnc/README.md), sección 1 («Lo que no trae», punto 1); [ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md) |
 
 ---
 
@@ -86,7 +86,7 @@
 
 **Consulta:** `api.digital.gob.do rnc API consulta OGTIC`
 
-**Hora:** 2026-12-20 13:44:50 UTC · **Enlaces:** 9 · **Dónde se usa:** [padrón](padron-rnc/README.md), secciones 4, 6.1 y 10; [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network
+**Hora:** 2026-12-20 13:44:50 UTC · **Enlaces:** 9 · **Dónde se usa:** [padrón](padron-rnc/README.md), secciones 4, 6.1 y 10; [ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network
 
 **Resumen automático del buscador** (copia literal):
 
@@ -154,7 +154,7 @@
 
 **Consulta:** `Ley 172-13 protección datos personales República Dominicana fuentes de acceso público bases de datos crediticias excepciones`
 
-**Hora:** 2026-12-20 13:44:54 UTC · **Enlaces:** 9 · **Dónde se usa:** [padrón](padron-rnc/README.md), sección 6.6; [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network
+**Hora:** 2026-12-20 13:44:54 UTC · **Enlaces:** 9 · **Dónde se usa:** [padrón](padron-rnc/README.md), sección 6.6; [ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network
 
 **Resumen automático del buscador** (copia literal):
 
@@ -681,7 +681,7 @@
 
 **Consulta:** `Código Tributario Ley 11-92 artículo 47 reserva información DGII publicidad RNC razón social estado contribuyente`
 
-**Hora:** 2026-12-20 13:45:42 UTC · **Enlaces:** 16 · **Dónde se usa:** [padrón](padron-rnc/README.md), sección 6.6; [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network
+**Hora:** 2026-12-20 13:45:42 UTC · **Enlaces:** 16 · **Dónde se usa:** [padrón](padron-rnc/README.md), sección 6.6; [ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md); [cambios](business-network/02-cambios-y-justificacion.md) y [análisis](business-network/03-analisis-inicial.md) de Business Network
 
 **Resumen automático del buscador** (copia literal):
 
@@ -913,7 +913,7 @@
 
 **Consulta:** `DGII "RNC Registrados" qué son diferencia "RNC Contribuyentes" inscripción`
 
-**Hora:** 2026-12-20 14:32:25 UTC · **Enlaces:** 18 · **Dónde se usa:** [padrón](padron-rnc/README.md), sección 1 («Lo que no trae», punto 1); [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md)
+**Hora:** 2026-12-20 14:32:25 UTC · **Enlaces:** 18 · **Dónde se usa:** [padrón](padron-rnc/README.md), sección 1 («Lo que no trae», punto 1); [ADR-0047](../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md)
 
 **Resumen automático del buscador** (copia literal):
 

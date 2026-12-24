@@ -1,0 +1,22 @@
+
+  Conectado como: virtex_app
+  ✓ repositorio sin filtro: la empresa A ve solo lo suyo
+  ✓ repositorio sin filtro: la empresa B ve solo lo suyo
+  ✓ pedir explícitamente las filas de otra empresa devuelve cero
+  ✓ el query builder también obedece
+  ✓ dataSource.transaction usa la conexión de la petición
+  ✓ fuera de contexto de empresa no se ve nada
+  ✓ el interceptor real sostiene el inquilino tras un `await` de otro interceptor
+  ✓ dataSource.manager dentro de una empresa ve sus filas
+  ✓ dataSource.query dentro de una empresa ve sus filas
+  ✓ un query runner propio dentro de una empresa ve sus filas
+  ✓ la conexión vuelve al pool sin empresa
+  ✓ un trabajo por empresa ve las filas de cada una
+  ✓ SSO: el descubrimiento sin inquilino encuentra el IdP de quien verificó el dominio
+  ✓ SSO: el IdP se carga en el contexto de su empresa
+  ✓ SSO: con otra empresa, el IdP no se encuentra
+  ✓ SSO: una reclamación pendiente no se ve fuera de su empresa
+  ✓ SSO: un IdP no se ve fuera de contexto de empresa
+
+✓ Aislamiento verificado a través de la aplicación, no solo de la base.
+

@@ -93,7 +93,7 @@ async function main() {
       planSlug: plan.slug,
       status: PendingRegistrationStatus.PENDING,
       expiresAt: new Date(Date.now() + 3_600_000),
-    } as never),
+    } as Partial<PendingRegistration>),
   );
 
   // Unique per demo: a provider subscription bills one subscription of ours, so a second demo

@@ -95,6 +95,9 @@ export class CustomerFormPage implements OnInit {
    */
   protected readonly withholdingApplies = this.countryPack.withholding;
 
+  /** Asked only where the market has regimes of their own for a customer to be under. */
+  protected readonly taxRegimes = this.countryPack.partyTaxRegimes;
+
   /** The customer's country as the form holds it, to offer that country's states. */
   private readonly customerCountry = signal('');
 
@@ -154,6 +157,7 @@ export class CustomerFormPage implements OnInit {
       // the server withholds nothing automatically, which is the safe default: the classification
       // is assigned by the tax authority and is not derivable from anything else on this form.
       taxpayerType: [''],
+      taxRegime: [''],
       address: [''],
       city: [''],
       stateOrProvince: [''],
@@ -272,6 +276,7 @@ export class CustomerFormPage implements OnInit {
           contactPerson: 'contacts.customer_form.contact_person',
           taxId: 'contacts.customer_form.tax_id',
           taxpayerType: 'contacts.customer_form.taxpayer_type',
+          taxRegime: 'contacts.party_tax_regime.label',
           email: 'contacts.customer_form.email',
           phone: 'contacts.customer_form.phone',
           address: 'contacts.customer_form.address_line',
@@ -289,7 +294,7 @@ export class CustomerFormPage implements OnInit {
     this.problems.set([]);
 
     this.isLoading.set(true);
-    const { taxpayerType, priceListId, ...rest } = this.customerForm.getRawValue();
+    const { taxpayerType, taxRegime, priceListId, ...rest } = this.customerForm.getRawValue();
 
     // "Sin clasificar" is the select's empty option, and the field help tells the user to leave it
     // there when they do not know the classification. It was sent as the empty string, which
@@ -301,6 +306,7 @@ export class CustomerFormPage implements OnInit {
       {
         ...rest,
         taxpayerType: taxpayerType || null,
+        taxRegime: taxRegime || null,
         // Sent only by whoever may assign it; otherwise the field is not part of the request at all.
         ...(this.canAssignPriceList ? { priceListId: priceListId || null } : {}),
         //  Vacío no es cero: cero significa «al contado» y vacío «usa el valor por defecto de la

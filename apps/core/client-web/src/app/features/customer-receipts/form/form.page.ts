@@ -21,6 +21,7 @@ import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
 import { Observable } from 'rxjs';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * Recording a collection from a customer.
@@ -281,21 +282,21 @@ export class CustomerReceiptFormPage implements OnInit {
   applyFullAdvance(): void {
     const applied = this.totals().applied;
     const received = Number(this.form.get('amountReceived')?.value || 0);
-    const needed = round(Math.max(applied - received, 0));
+    const needed = roundTyped(Math.max(applied - received, 0));
     this.form.patchValue({ advanceApplied: Math.min(needed, this.availableAdvance()) });
   }
 
   /** Spreads what was received over the open invoices, oldest due date first. */
   private allocate(): void {
     this.lines.clear();
-    let left = round(
+    let left = roundTyped(
       Number(this.form.get('amountReceived')?.value || 0) + Number(this.form.get('advanceApplied')?.value || 0),
     );
     for (const invoice of this.openInvoices()) {
       if (left <= 0) break;
-      const amount = round(Math.min(invoice.balance, left));
+      const amount = roundTyped(Math.min(invoice.balance, left));
       this.pushLine(invoice, amount);
-      left = round(left - amount);
+      left = roundTyped(left - amount);
     }
     this.recomputeTotals();
   }
@@ -322,7 +323,7 @@ export class CustomerReceiptFormPage implements OnInit {
     // nothing received entered yet, the balance is the sensible starting point.
     const received = Number(this.form.get('amountReceived')?.value || 0);
     const drawn = Number(this.form.get('advanceApplied')?.value || 0);
-    const left = round(Math.max(received + drawn - this.totals().applied, 0));
+    const left = roundTyped(Math.max(received + drawn - this.totals().applied, 0));
     const amount = received + drawn > 0 ? Math.min(invoice.balance, left) : invoice.balance;
     this.pushLine(invoice, amount);
     this.recomputeTotals();
@@ -342,7 +343,7 @@ export class CustomerReceiptFormPage implements OnInit {
    * the balance permanently short by the withheld amount.
    */
   settledBy(line: { amount: number; taxWithheld: number; incomeTaxWithheld: number; discount: number }): number {
-    return round(
+    return roundTyped(
       Number(line.amount || 0) +
         Number(line.taxWithheld || 0) +
         Number(line.incomeTaxWithheld || 0) +
@@ -351,12 +352,12 @@ export class CustomerReceiptFormPage implements OnInit {
   }
 
   private recomputeTotals(): void {
-    const applied = round(
+    const applied = roundTyped(
       this.lines.controls.reduce((sum, line) => sum + Number(line.value.amount || 0), 0),
     );
     const received = Number(this.form.get('amountReceived')?.value || 0);
     const drawn = Number(this.form.get('advanceApplied')?.value || 0);
-    this.totals.set({ applied, unapplied: round(received + drawn - applied) });
+    this.totals.set({ applied, unapplied: roundTyped(received + drawn - applied) });
   }
 
   /** Qué falta antes de guardar. Los campos no llevan `id`; el armazón los localiza por control. */
@@ -458,10 +459,6 @@ export class CustomerReceiptFormPage implements OnInit {
 
 /** The statuses a receipt may actually be applied to; the server accepts no others. */
 const COLLECTIBLE = ['Pending', 'Partially Paid'];
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 function todayIso(): string {
   // The company's today, not the browser's or UTC (QA R3-M02).

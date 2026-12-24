@@ -7,7 +7,7 @@ import { FiscalDocumentEvent, FiscalDocumentEventKind } from '../entities/fiscal
  * What this tenant has declared ABOUT documents, whichever regime it files under.
  *
  * Reading the record is the same act in every market — the table is neutral and so is this — while
- * BUILDING and transmitting a declaration is its regime's (`FiscalDocumentEventsPort`). The door
+ * BUILDING and transmitting a declaration is its regime's (`fiscal-document-events.port.ts`). The door
  * used to read them through the Dominican service, so listing a tenant's declarations meant going
  * through one country's code.
  */
@@ -25,5 +25,10 @@ export class FiscalDocumentEventsService {
       order: { createdAt: 'DESC' },
       take: 200,
     });
+  }
+
+  /** One declaration of this tenant, as it was recorded; null where there is none. */
+  find(organizationId: string, id: string): Promise<FiscalDocumentEvent | null> {
+    return this.events.findOne({ where: { organizationId, id } });
   }
 }

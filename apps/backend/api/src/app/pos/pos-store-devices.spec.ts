@@ -82,7 +82,7 @@ describe('store devices', () => {
         save: jest.fn(async (values: Record<string, unknown>) => ({ id: 'opening-1', openedAt: new Date('2026-12-20T15:00:00Z'), ...values })),
       };
       const none = {} as never;
-      const pos = new PosService(shifts, none, none, { manager } as never, none, none, none, none, none, none, none, none);
+      const pos = new PosService(shifts, none, none, { manager } as never, none, none, none, none, none, none, none, none, none);
       return { pos, manager };
     }
     const supervisor = { id: 'supervisor-1', organizationId: 'org-1', permissions: ['pos:manage_shifts'] } as never;

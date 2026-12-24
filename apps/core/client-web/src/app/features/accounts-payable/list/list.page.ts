@@ -7,12 +7,14 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
-import { AccountsPayableService, VendorBill } from '../../../core/services/accounts-payable';
+import { composeKey } from '@virtex/shared/types';
+import { AccountsPayableService, SelfIssuedStanding, VendorBill } from '../../../core/services/accounts-payable';
 import { NotificationService } from '../../../core/services/notification';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
+import { submissionTone } from '../../../shared/fiscal/submission-status';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
@@ -135,6 +137,12 @@ export class VendorBillsListPage implements OnInit {
       default:
         return 'draft';
     }
+  }
+
+  protected readonly submissionTone = submissionTone;
+
+  protected submissionKey(status: SelfIssuedStanding['status']): string {
+    return composeKey('invoices.detail.regime.status', status);
   }
 
   /** Anulada o rechazada: la factura existe y ya no cuenta. */

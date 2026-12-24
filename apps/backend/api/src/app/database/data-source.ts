@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import * as fs from 'fs';
+import { pemOf } from '../shared/utils/pem-source';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 
@@ -30,7 +30,7 @@ const sslConfig = (): PostgresConnectionOptions['ssl'] => {
   const ca = process.env['DB_SSL_CA'];
   return {
     rejectUnauthorized: bool(process.env['DB_SSL_REJECT_UNAUTHORIZED'], true),
-    ...(ca ? { ca: fs.readFileSync(ca).toString() } : {}),
+    ...(ca ? { ca: pemOf(ca) } : {}),
   };
 };
 

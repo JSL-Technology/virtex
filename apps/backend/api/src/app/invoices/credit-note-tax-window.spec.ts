@@ -1,3 +1,4 @@
+import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
 import { Invoice, InvoiceStatus, InvoiceType } from './entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from './entities/invoice-line-item.entity';
 import { InvoicesService } from './invoices.service';
@@ -57,6 +58,7 @@ describe('credit note: the tax-refund window of the market', () => {
 
   const serviceFor = ({ original, country }: ReturnType<typeof invoiceOn>, today: string) => {
     const saved: unknown[] = [];
+    const taken: string[] = [];
     const manager = {
       getRepository: (entity: { name?: string }) =>
         entity === Invoice
@@ -68,8 +70,10 @@ describe('credit note: the tax-refund window of the market', () => {
               findOne: async () => original,
             }
           : { findOne: async () => ({ id: 'org-1', country }) },
-      // The books' currency (`organizationBaseCurrency`).
-      findOne: async () => ({ organizationId: 'org-1', baseCurrency: 'DOP' }),
+      // The books' currency (`organizationBaseCurrency`); no electronic submission behind the invoice.
+      findOne: async (entity: unknown) => (entity === FiscalSubmission ? null : { organizationId: 'org-1', baseCurrency: 'DOP' }),
+      // No program of the company listens for its events (`publishIntegrationEvent`).
+      query: async () => [],
       create: (_entity: unknown, values: object) => ({ ...values }),
       save: async (value: unknown) => {
         saved.push(value);
@@ -82,12 +86,18 @@ describe('credit note: the tax-refund window of the market', () => {
       taxRatesOn: async () => ({}),
       documentSequencesService: { getNextNumber: async () => 'NC-1' },
       fiscalToday: async () => today,
-      issueWithin: async (note: Invoice) => ({ ...note, id: 'note-1', fiscalNumber: 'E340000000001' }),
-      inventoryService: { increaseStock: jest.fn(async () => ({ unitCost: 600, lots: [] })) },
+      issueWithin: async (note: Invoice) => {
+        taken.push('number');
+        return { ...note, id: 'note-1', fiscalNumber: 'E340000000001' };
+      },
+      goods: {
+        hold: async (_manager: unknown, _organizationId: string, products: string[]) => void taken.push(`goods ${products.join()}`),
+        increaseStock: jest.fn(async () => ({ unitCost: 600, lots: [] })),
+      },
       eventEmitter: { emit: jest.fn() },
       triggerFiscalTransmission: jest.fn(),
     });
-    return { service, original };
+    return { service, original, taken };
   };
 
   it('within thirty days the note credits the ITBIS, and a full credit annuls the invoice', async () => {
@@ -106,6 +116,16 @@ describe('credit note: the tax-refund window of the market', () => {
     // The ITBIS the customer was charged is still owed on the invoice: the note did not credit it.
     expect(original.balance).toBe(360);
     expect(original.creditedTotal).toBe(2000);
+  });
+
+  it('takes its goods before its number, and none when they do not come back (R-15)', async () => {
+    const returned = serviceFor(invoiceOn('2026-11-20', 'DO'), '2026-12-10');
+    await returned.service.createCreditNote({ invoiceId: 'inv-1' }, 'org-1');
+    expect(returned.taken).toEqual([`goods ${returned.original.lineItems?.[0].productId}`, 'number']);
+
+    const priced = serviceFor(invoiceOn('2026-11-20', 'DO'), '2026-12-10');
+    await priced.service.createCreditNote({ invoiceId: 'inv-1', restockGoods: false }, 'org-1');
+    expect(priced.taken).toEqual(['number']);
   });
 
   it('a market that does not close the window credits the tax however late', async () => {

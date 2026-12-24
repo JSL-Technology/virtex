@@ -11,6 +11,7 @@ import { payrollIr3 } from './payroll-ir3';
 import { incomeTaxAdvances } from './income-tax-advances';
 import { incomeTaxIr2 } from './income-tax-ir2';
 import { incomeTaxIr1 } from './income-tax-ir1';
+import { simplifiedRegimeReturn } from './simplified-regime-return';
 
 /**
  * The DGII's «formatos de envío»: 606 (purchases), 607 (sales), 608 (annulled comprobantes) and
@@ -38,6 +39,8 @@ export const DO_FILINGS: readonly MarketReturnFiling[] = [
   incomeTaxIr2,
   // The year's income-tax return of a persona física with a business: a draft of the IR-1 boxes.
   incomeTaxIr1,
+  // The one annual return of a taxpayer under the RST, in place of the ones above.
+  simplifiedRegimeReturn,
   // What the State withheld from the company as its supplier, once a fiscal year.
   stateWithholdings623,
   // What the Tesorería de la Seguridad Social is told about the month's payroll.
@@ -45,7 +48,7 @@ export const DO_FILINGS: readonly MarketReturnFiling[] = [
   suir,
 ];
 
-export { purchases606, sales607, consumerInvoices607, annulled608, foreign609, itbisIt1, withholdingsIr17, payrollIr3, incomeTaxAdvances, incomeTaxIr2, incomeTaxIr1, stateWithholdings623, novedades, suir };
+export { purchases606, sales607, consumerInvoices607, annulled608, foreign609, itbisIt1, withholdingsIr17, payrollIr3, incomeTaxAdvances, incomeTaxIr2, incomeTaxIr1, simplifiedRegimeReturn, stateWithholdings623, novedades, suir };
 export { FORMAT_607_BOXES, CONSUMER_INVOICE_THRESHOLD, incomeTypeDigit } from './sales-607';
 export { annulmentCode } from './annulled-608';
 export { advanceSchedule, corporateIncomeTaxRate, fiscalYearOf } from './income-tax-advances';

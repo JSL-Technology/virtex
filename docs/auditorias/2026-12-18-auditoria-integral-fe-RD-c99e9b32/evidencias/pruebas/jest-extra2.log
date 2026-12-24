@@ -1,0 +1,8 @@
+  └───────────────────────────────────────────────────────────────────────────┘
+
+
+Test Suites: 18 skipped, 22 passed, 22 of 40 total
+Tests:       171 skipped, 161 passed, 332 total
+Snapshots:   0 total
+Time:        72.885 s
+Ran all test suites matching apps/backend/api/src/app/customers|apps/backend/api/src/app/reports|apps/backend/api/src/app/sales|apps/backend/api/src/app/treasury|apps/backend/api/src/app/organizations|apps/backend/api/src/app/users|apps/backend/api/src/app/roles|apps/backend/api/src/app/supply-chain|apps/backend/api/src/app/hcm|apps/backend/api/src/app/documents|apps/backend/api/src/app/price-lists|apps/backend/api/src/app/suppliers|apps/backend/api/src/app/collections.

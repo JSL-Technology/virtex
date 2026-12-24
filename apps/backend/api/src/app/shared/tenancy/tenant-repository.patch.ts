@@ -25,8 +25,10 @@ import { currentTenantStore, liveTenantStore } from './tenant-context';
  *    `createQueryBuilder` alike.
  *  - `DataSource.transaction` — 96 call sites open transactions this way. Left alone, each would
  *    take a fresh connection from the pool, without the tenant setting, and see nothing.
+ *  - `DataSource.manager`, `DataSource.query` and `DataSource.createQueryBuilder` — run on the
+ *    connection already held, so that a request does not need two (see below).
  *  - `DataSource.createQueryRunner` — every OTHER way to reach the database opens a runner through
- *    it: `dataSource.manager.find(...)`, `dataSource.query(...)` and a runner a service opens to
+ *    it: a query while the request's transaction is open, and a runner a service opens to
  *    control its own transaction (the issue preview does). 146 call sites. A runner created inside
  *    a tenant context now carries that tenant from the moment it connects, and gives the
  *    connection back to the pool with the setting reset. Before, all of them read from a clean
@@ -93,27 +95,34 @@ export function patchDataAccessForTenancy(): void {
     return runner;
   } as typeof DataSource.prototype.createQueryRunner;
 
-  // ── DataSource.manager and DataSource.query, inside a background job ───────
+  // ── DataSource.manager and DataSource.query, on the connection already held ─
   //
-  // Both reach the pool for a connection of their own. A request may do that (it pays one extra
-  // connection for a moment); a job may not: `runAsTenantJob` pins a connection for the job's whole
-  // life, and a job that asks for a second one waits on a pool its siblings are holding. Twenty
-  // electronic POS sales at once started twenty seal jobs, each pinned a slot after its
-  // `set_config`, each waited on `dataSource.query` for another, and the API stopped answering
-  // every tenant, for good (audit 2026-12-14, P-03). Inside a job both resolve to the job's own
-  // manager; everywhere else nothing changes.
-  // Work a job set off without awaiting can outlive it; once its connection is back in the pool
-  // that work falls back to the default behaviour rather than failing on a released runner.
-  const liveJob = () => {
+  // Both reach the pool for a connection of their own, and whoever asks for a second one while
+  // holding the first waits on a pool its siblings are holding. Twenty electronic POS sales at once
+  // started twenty seal jobs, each pinned a slot after its `set_config`, each waited on
+  // `dataSource.query` for another, and the API stopped answering every tenant, for good (audit
+  // 2026-12-14, P-03). That was closed for jobs and left for requests, «one extra connection for a
+  // moment»; twenty-five requests of one integrator at once did the same (2026-12-22).
+  //
+  // So both resolve to the connection already held. One case is left out: a REQUEST with a
+  // transaction open keeps the second connection, because there it means something. What is read on
+  // it is what is committed, and what is written on it survives a rollback. `ConnectionTurns` keeps
+  // connections free for exactly that. A job has no such reserve and always uses its own.
+  //
+  // Work set off without awaiting can outlive its request or job; once the connection is on its way
+  // back to the pool that work falls back to the default behaviour.
+  const holding = () => {
     const store = liveTenantStore();
-    return store?.job ? store : undefined;
+    const runner = store?.manager.queryRunner;
+    if (!store || !runner) return undefined;
+    return store.job || !runner.isTransactionActive ? store : undefined;
   };
   const DATASOURCE_MANAGER = Symbol.for('virtex.dataSourceManager');
   Object.defineProperty(DataSource.prototype, 'manager', {
     configurable: true,
     enumerable: true,
     get(this: Record<symbol, unknown>): EntityManager {
-      return (liveJob()?.manager ?? this[DATASOURCE_MANAGER]) as EntityManager;
+      return (holding()?.manager ?? this[DATASOURCE_MANAGER]) as EntityManager;
     },
     set(this: Record<symbol, unknown>, manager: EntityManager) {
       this[DATASOURCE_MANAGER] = manager;
@@ -121,18 +130,18 @@ export function patchDataAccessForTenancy(): void {
   });
 
   // `dataSource.createQueryBuilder()` with no runner of its own takes one from the pool when it
-  // executes; inside a job it is built on the job's manager, whose runner it then uses.
+  // executes; here it is built on the manager in use, whose runner it then uses.
   const originalCreateQueryBuilder = DataSource.prototype.createQueryBuilder;
   DataSource.prototype.createQueryBuilder = function patchedCreateQueryBuilder(this: DataSource, ...args: unknown[]) {
-    const job = args.some(isQueryRunner) ? undefined : liveJob();
-    if (job) return (job.manager.createQueryBuilder as (...a: unknown[]) => unknown).apply(job.manager, args);
+    const held = args.some(isQueryRunner) ? undefined : holding();
+    if (held) return (held.manager.createQueryBuilder as (...a: unknown[]) => unknown).apply(held.manager, args);
     return (originalCreateQueryBuilder as (...a: unknown[]) => unknown).apply(this, args);
   } as typeof DataSource.prototype.createQueryBuilder;
 
   const originalQuery = DataSource.prototype.query;
   DataSource.prototype.query = function patchedQuery(this: DataSource, query: string, parameters?: unknown[], queryRunner?: QueryRunner) {
-    const job = queryRunner ? undefined : liveJob();
-    if (job) return job.manager.query(query, parameters);
+    const held = queryRunner ? undefined : holding();
+    if (held) return held.manager.query(query, parameters);
     return originalQuery.call(this, query, parameters as never, queryRunner);
   } as typeof DataSource.prototype.query;
 }

@@ -70,11 +70,6 @@
     "en": "Customer abroad",
     "pt": "Cliente no exterior"
   },
-  "contacts.customer_form.customer_could_not_loaded": {
-    "es": "No se pudo cargar el cliente.",
-    "en": "The customer could not be loaded.",
-    "pt": "Não foi possível carregar o cliente."
-  },
   "contacts.customer_form.customer_created": {
     "es": "Cliente creado exitosamente.",
     "en": "Customer created.",
@@ -118,7 +113,7 @@
   "contacts.customer_form.document_type_required": {
     "es": "Indica qué tipo de documento estás registrando para {{country}}.",
     "en": "State which kind of document you are recording for {{country}}.",
-    "pt": "Indica que tipo de documento estás a registar para {{country}}."
+    "pt": "Indica que tipo de documento você está registrando para {{country}}."
   },
   "contacts.customer_form.email": {
     "es": "Correo electrónico",
@@ -334,6 +329,26 @@
     "es": "Teléfono",
     "en": "Phone",
     "pt": "Telefone"
+  },
+  "contacts.party_tax_regime.customer_hint": {
+    "es": "Solo si la administración tributaria se lo asignó. Un cliente en régimen simplificado no te retiene el impuesto al consumo.",
+    "en": "Only if the tax authority assigned it. A customer under the simplified regime does not withhold consumption tax from you.",
+    "pt": "Somente se a administração tributária o atribuiu. Um cliente no regime simplificado não retém de você o imposto sobre o consumo."
+  },
+  "contacts.party_tax_regime.label": {
+    "es": "Régimen de tributación",
+    "en": "Taxation regime",
+    "pt": "Regime de tributação"
+  },
+  "contacts.party_tax_regime.ordinary": {
+    "es": "Régimen ordinario",
+    "en": "Ordinary regime",
+    "pt": "Regime ordinário"
+  },
+  "contacts.party_tax_regime.supplier_hint": {
+    "es": "Aparece en su constancia de registro. A un proveedor en régimen simplificado se le retiene todo el impuesto al consumo que factura.",
+    "en": "It is on their registration certificate. A supplier under the simplified regime has all the consumption tax it invoices withheld.",
+    "pt": "Consta no seu comprovante de registro. De um fornecedor no regime simplificado retém-se todo o imposto sobre o consumo que ele fatura."
   },
   "contacts.quick_create.hint": {
     "es": "Solo lo imprescindible para poder facturarle. El resto de la ficha se completa después desde Clientes.",

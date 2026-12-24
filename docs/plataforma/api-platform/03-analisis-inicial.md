@@ -195,7 +195,7 @@ Las 36 búsquedas están en [el registro de búsquedas](../busquedas-web-api-pla
 9. **No exponer los pedidos antes de que existan en el dominio de ventas.**
 10. **No ofrecer un SLA sin meses de medición.**
 11. **No exponer el padrón de la DGII por la API pública** hasta la evaluación de privacidad
-    ([ADR-0031](../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) y el
+    ([ADR-0047](../../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md) y el
     [plan conjunto](../implantacion-conjunta-api-y-business-network.md)).
 12. **No planificar en meses.** El calendario lo decide el responsable del producto, y las dependencias
     mandan.

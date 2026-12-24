@@ -63,7 +63,7 @@ export class AfipRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
 
     const salesPoint = Number(organization.fiscalProfile?.['puntoVenta'] ?? 0);
     if (!salesPoint) {
-      throw new RegimeNotConfigured(this.regime, 'el punto de venta habilitado por AFIP');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.ar.point_of_sale');
     }
 
     const nextNumber = await this.nextNumber(context.invoice, salesPoint);
@@ -156,7 +156,7 @@ export class AfipRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
   }
 
   loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate> {
-    return this.certificateFor(context, this.regime, 'su certificado de AFIP');
+    return this.certificateFor(context, this.regime, 'einvoicing.missing.ar.certificate');
   }
 
   /**
@@ -176,7 +176,7 @@ export class AfipRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
     );
 
     if (result.status === 'NOT_CONFIGURED') {
-      throw new RegimeNotConfigured(this.regime, 'la transmisión de AFIP en Ajustes › Facturación electrónica');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.ar.transmission');
     }
 
     const last = Number(result.trackingId ?? NaN);
@@ -184,7 +184,7 @@ export class AfipRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
       this.logger.warn(
         `AFIP no devolvió el último comprobante autorizado para el punto de venta ${salesPoint}.`,
       );
-      throw new RegimeNotConfigured(this.regime, 'el último número autorizado por AFIP');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.ar.last_authorized_number');
     }
 
     return last + 1;

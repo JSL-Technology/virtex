@@ -106,7 +106,7 @@
   },
   "consequences.approve_order.message": {
     "es": "Autorizas comprar a {{supplier}} por {{total}}. {{number}} no vuelve a borrador: si algo cambia, se cancela y se hace otra.",
-    "en": "You authorise buying from {{supplier}} for {{total}}. {{number}} does not go back to draft: if something changes, it is cancelled and a new one is made.",
+    "en": "You authorize buying from {{supplier}} for {{total}}. {{number}} does not go back to draft: if something changes, it is cancelled and a new one is made.",
     "pt": "Você autoriza a compra a {{supplier}} por {{total}}. {{number}} não volta a rascunho: se algo mudar, cancela-se e faz-se outra."
   },
   "consequences.approve_order.title": {
@@ -357,7 +357,7 @@
   "consequences.close_agreement.reason": {
     "es": "Motivo del cierre",
     "en": "Reason for closing",
-    "pt": "Motivo do fecho"
+    "pt": "Motivo do fechamento"
   },
   "consequences.close_agreement.title": {
     "es": "Cerrar el acuerdo",
@@ -377,7 +377,7 @@
   "consequences.close_order.reason": {
     "es": "Motivo del cierre",
     "en": "Reason for closing",
-    "pt": "Motivo do fecho"
+    "pt": "Motivo do fechamento"
   },
   "consequences.close_order.title": {
     "es": "Cerrar el saldo de la orden",
@@ -422,12 +422,27 @@
   "consequences.deactivate_certificate.message": {
     "es": "Sin «{{name}}» la empresa deja de emitir comprobantes electrónicos hasta tener otro cargado. Se te pedirá la contraseña.",
     "en": "Without “{{name}}” the company stops issuing electronic documents until another one is uploaded. You will be asked for your password.",
-    "pt": "Sem «{{name}}» a empresa deixa de emitir documentos eletrónicos até que se carregue outro. Sua senha será pedida."
+    "pt": "Sem «{{name}}» a empresa deixa de emitir documentos eletrônicos até que se carregue outro. Sua senha será pedida."
   },
   "consequences.deactivate_certificate.title": {
     "es": "Desactivar el certificado de firma",
     "en": "Deactivate the signing certificate",
     "pt": "Desativar o certificado de assinatura"
+  },
+  "consequences.declare_numbers_again.confirm": {
+    "es": "Enviar la declaración",
+    "en": "Send the declaration",
+    "pt": "Enviar a declaração"
+  },
+  "consequences.declare_numbers_again.message": {
+    "es": "Los números del {{first}} al {{last}} ya están cerrados. Se envía otra vez a {{authority}} la declaración de que ninguno se usará.",
+    "en": "The numbers from {{first}} to {{last}} are already closed. The declaration that none will be used is sent to {{authority}} once more.",
+    "pt": "Os números de {{first}} a {{last}} já estão fechados. A declaração de que nenhum será usado é enviada de novo a {{authority}}."
+  },
+  "consequences.declare_numbers_again.title": {
+    "es": "Declarar de nuevo estos números",
+    "en": "Declare these numbers again",
+    "pt": "Declarar de novo estes números"
   },
   "consequences.decline_invitation.confirm": {
     "es": "Rechazar invitación",
@@ -874,6 +889,21 @@
     "en": "Delete the warehouse",
     "pt": "Eliminar o armazém"
   },
+  "consequences.delete_webhook.confirm": {
+    "es": "Eliminar el webhook",
+    "en": "Delete the webhook",
+    "pt": "Excluir o webhook"
+  },
+  "consequences.delete_webhook.message": {
+    "es": "«{{name}}» dejará de recibir avisos, y se borran su registro y lo que estaba por entregar.",
+    "en": "“{{name}}” will stop receiving notices, and its log and what was still to deliver are deleted.",
+    "pt": "«{{name}}» deixará de receber avisos, e são apagados o seu registro e o que estava por entregar."
+  },
+  "consequences.delete_webhook.title": {
+    "es": "¿Eliminar este webhook?",
+    "en": "Delete this webhook?",
+    "pt": "Excluir este webhook?"
+  },
   "consequences.delete_withholding_regime.confirm": {
     "es": "Eliminar régimen",
     "en": "Delete regime",
@@ -921,7 +951,7 @@
   },
   "consequences.disconnect_ai_agent.message": {
     "es": "{{name}} deja de poder leer los datos de la empresa ahora mismo. Para volver a usarlo tendrás que autorizarlo de nuevo.",
-    "en": "{{name}} can no longer read the company’s data as of now. To use it again you will have to authorise it again.",
+    "en": "{{name}} can no longer read the company’s data as of now. To use it again you will have to authorize it again.",
     "pt": "{{name}} deixa de poder ler os dados da empresa agora mesmo. Para voltar a usá-lo será preciso autorizá-lo de novo."
   },
   "consequences.disconnect_ai_agent.title": {
@@ -988,6 +1018,16 @@
     "es": "Se deshicieron esas conciliaciones.",
     "en": "Those matches were undone.",
     "pt": "Essas conciliações foram desfeitas."
+  },
+  "consequences.pause_webhook.done": {
+    "es": "El webhook «{{name}}» está en pausa.",
+    "en": "The webhook “{{name}}” is paused.",
+    "pt": "O webhook «{{name}}» está em pausa."
+  },
+  "consequences.pause_webhook.undone": {
+    "es": "El webhook «{{name}}» vuelve a enviar.",
+    "en": "The webhook “{{name}}” is sending again.",
+    "pt": "O webhook «{{name}}» voltou a enviar."
   },
   "consequences.post_adjustment.confirm": {
     "es": "Contabilizar ajuste",
@@ -1108,6 +1148,46 @@
     "es": "Registrar el identificador de la autoridad",
     "en": "Record the authority's handle",
     "pt": "Registrar o identificador da autoridade"
+  },
+  "consequences.reissue_paper_replacement.confirm": {
+    "es": "Corregir y reenviar",
+    "en": "Correct and resend",
+    "pt": "Corrigir e reenviar"
+  },
+  "consequences.reissue_paper_replacement.message": {
+    "es": "El comprobante en papel {{number}} sigue siendo válido; solo se envía de nuevo el electrónico que lo reemplaza. Corrige antes, en la ficha del cliente o del proveedor, lo que indica {{authority}}, y escribe aquí qué corregiste.",
+    "en": "The paper document {{number}} is still valid; only the electronic one that replaces it is sent again. First correct what {{authority}} points out on the customer or supplier record, and write here what you corrected.",
+    "pt": "O comprovante em papel {{number}} continua válido; só o eletrônico que o substitui é enviado de novo. Corrija antes, no cadastro do cliente ou do fornecedor, o que {{authority}} indica, e escreva aqui o que você corrigiu."
+  },
+  "consequences.reissue_paper_replacement.reason": {
+    "es": "Qué se corrigió",
+    "en": "What was corrected",
+    "pt": "O que foi corrigido"
+  },
+  "consequences.reissue_paper_replacement.title": {
+    "es": "Corregir y reenviar el comprobante",
+    "en": "Correct and resend the document",
+    "pt": "Corrigir e reenviar o comprovante"
+  },
+  "consequences.reissue_self_issued_document.confirm": {
+    "es": "Corregir y reenviar",
+    "en": "Correct and resend",
+    "pt": "Corrigir e reenviar"
+  },
+  "consequences.reissue_self_issued_document.message": {
+    "es": "{{number}} se emite de nuevo con otro número. La factura y su asiento no cambian. Se construye con los datos actuales de tu empresa y del proveedor, así que corrige antes la ficha que esté mal. Si lo que está mal son los importes, anula la factura.",
+    "en": "{{number}} is issued again under another number. The bill and its entry do not change. It is built from the current data of your company and the supplier, so correct first whichever record is wrong. If the amounts are what is wrong, void the bill.",
+    "pt": "{{number}} é emitido de novo com outro número. A fatura e o seu lançamento não mudam. Ele é construído com os dados atuais da sua empresa e do fornecedor; corrija antes o cadastro que estiver errado. Se o que está errado são os valores, anule a fatura."
+  },
+  "consequences.reissue_self_issued_document.reason": {
+    "es": "Qué se corrigió",
+    "en": "What was corrected",
+    "pt": "O que foi corrigido"
+  },
+  "consequences.reissue_self_issued_document.title": {
+    "es": "Corregir y reenviar el comprobante",
+    "en": "Correct and resend the document",
+    "pt": "Corrigir e reenviar o comprovante"
   },
   "consequences.reject_document.confirm": {
     "es": "Rechazar",
@@ -1294,6 +1374,36 @@
     "en": "Return the requisition to draft",
     "pt": "Devolver a requisição a rascunho"
   },
+  "consequences.replace_paper_document.confirm": {
+    "es": "Reemplazar el comprobante",
+    "en": "Replace the document",
+    "pt": "Substituir o comprovante"
+  },
+  "consequences.replace_paper_document.message": {
+    "es": "Se emite un comprobante electrónico por {{number}} y se envía solo a {{authority}}. El que entregaste en papel sigue siendo válido y no cambia. No se puede deshacer.",
+    "en": "An electronic document is issued for {{number}} and sent only to {{authority}}. The one you handed over on paper is still valid and does not change. This cannot be undone.",
+    "pt": "É emitido um comprovante eletrônico para {{number}} e enviado somente a {{authority}}. O que você entregou em papel continua válido e não muda. Não é possível desfazer."
+  },
+  "consequences.replace_paper_document.title": {
+    "es": "Reemplazar el comprobante en papel",
+    "en": "Replace the paper document",
+    "pt": "Substituir o comprovante em papel"
+  },
+  "consequences.replace_paper_documents.confirm": {
+    "es": "Reemplazar todos",
+    "en": "Replace all",
+    "pt": "Substituir todos"
+  },
+  "consequences.replace_paper_documents.message": {
+    "es": "Se emitirá un comprobante electrónico por cada uno ({{count}}) y se enviará solo a {{authority}}. Los que entregaste en papel siguen siendo válidos y no cambian.",
+    "en": "One electronic document will be issued for each ({{count}}) and sent only to {{authority}}. The ones you handed over on paper are still valid and do not change.",
+    "pt": "Será emitido um comprovante eletrônico para cada um ({{count}}) e enviado somente a {{authority}}. Os que você entregou em papel continuam válidos e não mudam."
+  },
+  "consequences.replace_paper_documents.title": {
+    "es": "Reemplazar los comprobantes en papel",
+    "en": "Replace the paper documents",
+    "pt": "Substituir os comprovantes em papel"
+  },
   "consequences.resend_invitation.confirm": {
     "es": "Reenviar invitación",
     "en": "Resend invitation",
@@ -1316,7 +1426,7 @@
   },
   "consequences.reset_branding.message": {
     "es": "El color, la tipografía y los bordes vuelven a los de Virtex para toda la empresa. El logo se conserva.",
-    "en": "Colour, typeface and corners return to Virtex’s for the whole company. The logo is kept.",
+    "en": "Color, typeface and corners return to Virtex’s for the whole company. The logo is kept.",
     "pt": "Cor, tipografia e cantos voltam aos da Virtex para toda a empresa. O logotipo é mantido."
   },
   "consequences.reset_branding.title": {
@@ -1408,6 +1518,21 @@
     "es": "Revertir ajuste",
     "en": "Reverse adjustment",
     "pt": "Reverter ajuste"
+  },
+  "consequences.revoke_api_key.confirm": {
+    "es": "Revocar la clave",
+    "en": "Revoke the key",
+    "pt": "Revogar a chave"
+  },
+  "consequences.revoke_api_key.message": {
+    "es": "El programa que usa «{{name}}» dejará de entrar ahora mismo, y no se puede deshacer.",
+    "en": "The program that uses “{{name}}” will be shut out right now, and this cannot be undone.",
+    "pt": "O programa que usa «{{name}}» deixará de entrar agora mesmo, e isso não pode ser desfeito."
+  },
+  "consequences.revoke_api_key.title": {
+    "es": "¿Revocar esta clave?",
+    "en": "Revoke this key?",
+    "pt": "Revogar esta chave?"
   },
   "consequences.revoke_extension.confirm": {
     "es": "Revocar extensión",
@@ -1783,5 +1908,25 @@
     "es": "Retirar la orden de la aprobación",
     "en": "Withdraw the order from approval",
     "pt": "Retirar a ordem de compra da aprovação"
+  },
+  "consequences.withdraw_unsent_invoice.confirm": {
+    "es": "Retirar sin enviar",
+    "en": "Withdraw unsent",
+    "pt": "Retirar sem enviar"
+  },
+  "consequences.withdraw_unsent_invoice.message": {
+    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. Como la autoridad nunca lo recibió, su número lo llevará el próximo comprobante del mismo tipo y no hay que anularlo ante ella.",
+    "en": "The entries of {{number}} are reversed and the goods go back to the warehouse. As the authority never received it, the next document of the same type will carry its number, and nothing has to be annulled with the authority.",
+    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. Como a autoridade nunca o recebeu, o seu número será levado pelo próximo comprovante do mesmo tipo e não é preciso anulá-lo perante ela."
+  },
+  "consequences.withdraw_unsent_invoice.reason": {
+    "es": "Motivo",
+    "en": "Reason",
+    "pt": "Motivo"
+  },
+  "consequences.withdraw_unsent_invoice.title": {
+    "es": "Retirar el comprobante sin enviarlo",
+    "en": "Withdraw the document unsent",
+    "pt": "Retirar o comprovante sem enviá-lo"
   }
 }

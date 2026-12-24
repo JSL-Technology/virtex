@@ -2,6 +2,7 @@ import { HttpClient, HttpHeaders, provideHttpClient, withInterceptors } from '@a
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { DraftShellComponent } from '../../../shared/components/gestures/draft-shell.component';
 import { ListShellComponent } from '../../../shared/components/gestures/list-shell.component';
 import { VX_FEEDBACK } from '../../../shared/components/feedback';
 import { TabStateService } from '../../tabs/tab-state.service';
@@ -20,6 +21,7 @@ import { HttpRequest } from '@angular/common/http';
  */
 
 const API = 'https://api.example.test/api/v1';
+const RECORD = '4a890000-0000-4000-8000-000000000001';
 
 /** A page like the 231: it swallows the failure and draws an empty list. */
 @Component({
@@ -43,6 +45,16 @@ class SwallowingPage {
   reloads = 0;
 }
 
+/** A form that opens on a record its address names. */
+@Component({
+  standalone: true,
+  imports: [DraftShellComponent],
+  template: `<vx-draft-shell title="Editar cliente" (save)="saves = saves + 1"><input class="name" /></vx-draft-shell>`,
+})
+class EditPage {
+  saves = 0;
+}
+
 describe('what a window could not read (V-22)', () => {
   let http: HttpClient;
   let backend: HttpTestingController;
@@ -59,7 +71,7 @@ describe('what a window could not read (V-22)', () => {
         provideHttpClient(withInterceptors([readFailuresInterceptor, transientRetryInterceptor])),
         provideHttpClientTesting(),
         { provide: TabStateService, useValue: { activeTabId: active, tabs: signal([]) } },
-        { provide: WINDOW_SURFACE, useValue: { id: 'tab-1', reload: () => (reloads += 1) } },
+        { provide: WINDOW_SURFACE, useValue: { id: 'tab-1', subject: () => [RECORD], reload: () => (reloads += 1) } },
       ],
     });
     http = TestBed.inject(HttpClient);
@@ -231,6 +243,49 @@ describe('what a window could not read (V-22)', () => {
       backend.expectOne(`${API}/invoices`).flush({}, { status: 503, statusText: 'x' });
       tick(5_000);
       backend.expectNone(`${API}/invoices`);
+    }));
+  });
+
+  /**
+   * An empty form over a record that did not come was one press from saving nothing over it, and a
+   * notice that fades was all there was to know it by.
+   */
+  describe('the form of a record that could not be read', () => {
+    function form() {
+      const fixture = TestBed.createComponent(EditPage);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      return { host: fixture.componentInstance, el, state: el.querySelector('vx-error-state'), retry: el.querySelector<HTMLButtonElement>('vx-error-state button') };
+    }
+
+    it.each([
+      [404, 'shell.unread.absent_title', false],
+      [403, 'window_reads.denied_title', false],
+      [500, 'shell.unread.failed_title', true],
+      [0, 'shell.unread.failed_title', true],
+    ])('says why with a %s and offers neither the fields nor «Guardar»', fakeAsync((status: number, title: string, again: boolean) => {
+      read(`/customers/${RECORD}`, status);
+      const { host, el, state, retry } = form();
+      expect(state?.textContent).toContain(title);
+      expect(el.querySelector('.name')).toBeNull();
+      expect(el.querySelector('button[type="submit"]')).toBeNull();
+      el.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+      expect(host.saves).toBe(0);
+      // Asking again helps only where the answer could be another.
+      expect(!!retry).toBe(again);
+      retry?.click();
+      expect(reloads).toBe(again ? 1 : 0);
+    }));
+
+    it('stands when what is missing is beside the record or under it', fakeAsync(() => {
+      read(`/customers/${RECORD}/addresses`, 500);
+      read('/price-lists', 500);
+      const { el, state } = form();
+      expect(state).toBeNull();
+      expect(el.querySelector('.name')).not.toBeNull();
+      expect(el.querySelector('button[type="submit"]')).not.toBeNull();
     }));
   });
 });

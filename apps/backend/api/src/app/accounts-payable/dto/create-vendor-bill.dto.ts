@@ -26,8 +26,9 @@ class CreateVendorBillLineDto {
   @IsNotEmpty()
   product: string; 
 
-  @IsNumber()
-  @Min(0.01)
+  /** Up to six decimals, as they are stored: a supplier bills 1.375 gallons at 293.60. */
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
   quantity: number;
 
   /**
@@ -51,13 +52,15 @@ class CreateVendorBillLineDto {
   @Type(() => DocumentLotDto)
   lots?: DocumentLotDto[];
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   unitPrice: number;
 
+  /** Accepted for the callers that send it; the line's total is computed. */
   @IsNumber()
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  total: number;
+  @IsOptional()
+  total?: number;
 
   @IsUUID()
   @IsOptional()
@@ -156,6 +159,26 @@ export class CreateVendorBillDto {
   @IsOptional()
   supplierFiscalNumber?: string;
 
+  /**
+   * The document the company issues ITSELF to back the purchase, by its authority's code, where the
+   * supplier issues none: a Dominican E41 (an informal supplier), E43 (minor expenses) or E47 (a
+   * payment abroad). It is numbered, signed and sent when the bill is posted, so no number is stated
+   * with it (QA-01). Which ones a market has is `MarketPurchases.selfIssuedDocuments`.
+   */
+  @IsString()
+  @IsOptional()
+  @MaxLength(8, { message: 'validation.constraints.max_length|{"max":8}' })
+  selfIssuedDocumentType?: string | null;
+
+  /**
+   * The number stated is of a document of that kind the company already issued with another system.
+   * Without it such a number is refused: a person typing an E41 here usually expects the product to
+   * issue it, and QA found purchases backed by a number nobody had signed or sent.
+   */
+  @IsBoolean()
+  @IsOptional()
+  issuedElsewhere?: boolean;
+
   /** The number of the supplier's document this one modifies, on a note they issued. */
   @IsString()
   @IsOptional()
@@ -211,7 +234,7 @@ export class CreateVendorBillDto {
   @IsString()
   @IsOptional()
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
-  withholdingOverrideReason?: string;
+  withholdingOverrideReason?: string | null;
 
   /**
    * Why the bill's tax differs from what its lines' rates produce (beyond rounding) — a supplier
@@ -220,7 +243,7 @@ export class CreateVendorBillDto {
   @IsString()
   @IsOptional()
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
-  taxOverrideReason?: string;
+  taxOverrideReason?: string | null;
 
   /** Consumption tax that cannot be deducted and is carried to cost. */
   @IsNumber({ maxDecimalPlaces: 2 })

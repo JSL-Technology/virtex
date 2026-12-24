@@ -45,7 +45,7 @@
             <span class="label">{{ 'settings.subsidiaries.id_fiscal' | translate }}</span> {{ sub.subsidiary.taxId }}
           </span>
           <span class="meta-item">
-            <span class="label">{{ 'settings.subsidiaries.country' | translate }}</span> {{ sub.subsidiary.country }}
+            <span class="label">{{ 'settings.subsidiaries.country' | translate }}</span> {{ sub.subsidiary.country | vxCountryName }}
           </span>
         </div>
       </div>

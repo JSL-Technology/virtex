@@ -14,6 +14,16 @@
     "en": "Access request",
     "pt": "Solicitação de acesso"
   },
+  "notifications.api_key_expiring.body": {
+    "es": "La clave de API «{{name}}» (termina en {{hint}}) deja de funcionar el {{date}}: rótala en Configuración › Integraciones antes de esa fecha para que la integración no se detenga.",
+    "en": "API key “{{name}}” (ending in {{hint}}) stops working on {{date}}: rotate it in Settings › Integrations before then so the integration does not stop.",
+    "pt": "A chave de API «{{name}}» (final {{hint}}) deixa de funcionar em {{date}}: troque-a em Configurações › Integrações antes dessa data para que a integração não pare."
+  },
+  "notifications.api_key_expiring.title": {
+    "es": "Clave de API por caducar",
+    "en": "API key about to expire",
+    "pt": "Chave de API prestes a vencer"
+  },
   "notifications.access_request_no_administrator": {
     "es": "Tu empresa no tiene un administrador activo al que enviar la solicitud.",
     "en": "Your company has no active administrator to send the request to.",
@@ -65,14 +75,14 @@
     "pt": "Risco de ficar sem caixa"
   },
   "notifications.ai.close_plan.body": {
-    "es": "El asistente terminó el plan para cerrar el periodo.",
+    "es": "El asistente terminó el plan para cerrar el período.",
     "en": "The assistant finished the plan to close the period.",
     "pt": "O assistente terminou o plano para fechar o período."
   },
   "notifications.ai.close_plan.title": {
     "es": "Plan de cierre listo",
     "en": "Close plan ready",
-    "pt": "Plano de fecho pronto"
+    "pt": "Plano de fechamento pronto"
   },
   "notifications.ai.manager_report.body": {
     "es": "Ya puedes leer el informe de {{month}}.",
@@ -153,6 +163,21 @@
     "es": "Asiento por encima del presupuesto",
     "en": "Entry over budget",
     "pt": "Lançamento acima do orçamento"
+  },
+  "notifications.customer_refused_document.body": {
+    "es": "{{customer}} rechazó el comprobante {{document}}. Sigue vigente hasta que lo anules con una nota de crédito.",
+    "en": "{{customer}} refused document {{document}}. It stands until you annul it with a credit note.",
+    "pt": "{{customer}} rejeitou o documento {{document}}. Ele continua vigente até que você o anule com uma nota de crédito."
+  },
+  "notifications.customer_refused_document.body_with_reason": {
+    "es": "{{customer}} rechazó el comprobante {{document}}: «{{reason}}». Sigue vigente hasta que lo anules con una nota de crédito.",
+    "en": "{{customer}} refused document {{document}}: «{{reason}}». It stands until you annul it with a credit note.",
+    "pt": "{{customer}} rejeitou o documento {{document}}: «{{reason}}». Ele continua vigente até que você o anule com uma nota de crédito."
+  },
+  "notifications.customer_refused_document.title": {
+    "es": "Un cliente rechazó tu comprobante",
+    "en": "A customer refused your document",
+    "pt": "Um cliente rejeitou seu documento"
   },
   "notifications.document_type.audit_adjustment": {
     "es": "Ajuste de auditoría",
@@ -293,6 +318,26 @@
     "es": "Ver todas",
     "en": "View all",
     "pt": "Ver todas"
+  },
+  "notifications.webhook_disabled.body": {
+    "es": "El webhook «{{name}}» se detuvo: su servidor no recibe los mensajes desde el {{date}} y ya no se intenta más. Lo que ocurra mientras tanto se guarda 30 días: cuando el servidor funcione, reanúdalo en Configuración › Integraciones y saldrá todo.",
+    "en": "Webhook “{{name}}” was stopped: its server has not taken a message since {{date}} and we are no longer trying. What happens meanwhile is kept for 30 days: once the server works, resume it in Settings › Integrations and everything will go out.",
+    "pt": "O webhook «{{name}}» foi parado: o servidor dele não recebe as mensagens desde {{date}} e não vamos mais tentar. O que acontecer enquanto isso fica guardado por 30 dias: quando o servidor funcionar, retome-o em Configurações › Integrações e tudo será enviado."
+  },
+  "notifications.webhook_disabled.title": {
+    "es": "Webhook detenido",
+    "en": "Webhook stopped",
+    "pt": "Webhook parado"
+  },
+  "notifications.webhook_failing.body": {
+    "es": "El servidor del webhook «{{name}}» no recibe los mensajes desde el {{date}} y seguimos intentándolo. Si no se arregla, el webhook se detendrá: mira qué responde en Configuración › Integraciones.",
+    "en": "The server of webhook “{{name}}” has not taken a message since {{date}} and we are still trying. If it is not mended, the webhook will be stopped: see what it answers in Settings › Integrations.",
+    "pt": "O servidor do webhook «{{name}}» não recebe as mensagens desde {{date}} e continuamos tentando. Se não for corrigido, o webhook será parado: veja o que ele responde em Configurações › Integrações."
+  },
+  "notifications.webhook_failing.title": {
+    "es": "Un webhook está fallando",
+    "en": "A webhook is failing",
+    "pt": "Um webhook está falhando"
   },
   "notifications.yesterday": {
     "es": "Ayer",

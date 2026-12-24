@@ -11,20 +11,15 @@
  *     npm run architecture:vertical-matrix -- --write   rewrite the tables in the document
  *     npm run architecture:vertical-matrix -- --check   fail when the document differs
  */
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { VERTICAL_PRODUCT_CODES, type VerticalProductCode } from '@virtex/shared/types';
 import { PRODUCT_DEFINITIONS } from '../../apps/backend/api/src/app/control-plane/catalog/product-definitions';
+import { syncBlocks } from './generated-block';
 import {
   SHARED_CAPABILITIES,
   SHARED_CAPABILITY_CODES,
   type CapabilityStatus,
   type SharedCapabilityCode,
 } from '../../apps/backend/api/src/app/control-plane/catalog/shared-capabilities';
-
-const DOCUMENT = join(__dirname, '..', '..', 'docs', 'arquitectura', '15-productos-verticales.md');
-const START = '<!-- matriz-verticales:inicio -->';
-const END = '<!-- matriz-verticales:fin -->';
 
 /** How the document names each capability. */
 const LABELS: Record<SharedCapabilityCode, string> = {
@@ -108,28 +103,4 @@ export function verticalMatrix(): string {
   ].join('\n');
 }
 
-function main(): void {
-  const mode = process.argv.includes('--write') ? 'write' : 'check';
-  const document = readFileSync(DOCUMENT, 'utf8');
-  const start = document.indexOf(START);
-  const end = document.indexOf(END);
-  if (start < 0 || end < start) {
-    console.error(`✗ ${DOCUMENT} no tiene los marcadores ${START} … ${END}.`);
-    process.exit(1);
-  }
-  const expected = `${document.slice(0, start + START.length)}\n${verticalMatrix()}\n${document.slice(end)}`;
-  if (expected === document) {
-    console.log('✓ La matriz de los productos verticales coincide con lo que declaran el catálogo y las capacidades.');
-    return;
-  }
-  if (mode === 'write') {
-    writeFileSync(DOCUMENT, expected);
-    console.log('✓ Matriz de los productos verticales regenerada.');
-    return;
-  }
-  console.error('✗ La matriz de 15-productos-verticales.md no coincide con PRODUCT_DEFINITIONS y SHARED_CAPABILITIES.');
-  console.error('  Regenérala con: npm run architecture:vertical-matrix -- --write');
-  process.exit(1);
-}
-
-main();
+syncBlocks('docs/arquitectura/15-productos-verticales.md', { 'matriz-verticales': verticalMatrix() }, 'architecture:vertical-matrix');

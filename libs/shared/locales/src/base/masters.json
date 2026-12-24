@@ -559,11 +559,6 @@
     "en": "Price",
     "pt": "Preço"
   },
-  "masters.price_lists_form.price_list_could_not_loaded": {
-    "es": "No se pudo cargar la lista de precios.",
-    "en": "The price list could not be loaded.",
-    "pt": "Não foi possível carregar a tabela de preços."
-  },
   "masters.price_lists_form.price_list_created": {
     "es": "Lista de precios creada exitosamente.",
     "en": "Price list created.",
@@ -672,7 +667,7 @@
   "masters.supplier_bank.not_saved": {
     "es": "No se pudo guardar la cuenta bancaria.",
     "en": "The bank account could not be saved.",
-    "pt": "Não foi possível guardar a conta bancária."
+    "pt": "Não foi possível salvar a conta bancária."
   },
   "masters.supplier_bank.number": {
     "es": "Número de cuenta",
@@ -747,7 +742,7 @@
   "masters.supplier_form.currency_code": {
     "es": "Moneda de facturación",
     "en": "Billing currency",
-    "pt": "Moeda de faturação"
+    "pt": "Moeda de faturamento"
   },
   "masters.supplier_form.decides_what_withheld_when_you_pay": {
     "es": "Determina qué se le retiene al pagarle. Si no lo sabes, déjalo sin clasificar: no se retendrá nada automáticamente.",
@@ -777,7 +772,7 @@
   "masters.supplier_form.document_type_required": {
     "es": "Indica qué tipo de documento estás registrando para {{country}}.",
     "en": "State which kind of document you are recording for {{country}}.",
-    "pt": "Indica que tipo de documento estás a registar para {{country}}."
+    "pt": "Indica que tipo de documento você está registrando para {{country}}."
   },
   "masters.supplier_form.email": {
     "es": "Correo electrónico",
@@ -838,11 +833,6 @@
     "es": "Bloqueado",
     "en": "Blocked",
     "pt": "Bloqueado"
-  },
-  "masters.supplier_form.supplier_could_not_loaded": {
-    "es": "No se pudo cargar el proveedor.",
-    "en": "The supplier could not be loaded.",
-    "pt": "Não foi possível carregar o fornecedor."
   },
   "masters.supplier_form.supplier_created": {
     "es": "Proveedor creado exitosamente.",
@@ -943,11 +933,6 @@
     "es": "Cambia la tasa o el nombre de este impuesto. Los documentos ya emitidos conservan la tasa con la que se calcularon.",
     "en": "Change this tax's rate or name. Documents already issued keep the rate they were calculated with.",
     "pt": "Altere a alíquota ou o nome deste imposto. Os documentos já emitidos mantêm a alíquota com que foram calculados."
-  },
-  "masters.tax_form.tax_could_not_loaded": {
-    "es": "No se pudo cargar el impuesto.",
-    "en": "The tax could not be loaded.",
-    "pt": "Não foi possível carregar o imposto."
   },
   "masters.tax_form.tax_created": {
     "es": "Impuesto creado exitosamente.",

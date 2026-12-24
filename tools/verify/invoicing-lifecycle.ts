@@ -274,8 +274,8 @@ async function main(): Promise<void> {
   check('sin certificado, la emisión se bloquea', !blocked.canExecute && Boolean(certificateCondition));
   check(
     'el bloqueo lleva a cargar el certificado',
-    certificateCondition?.remedy?.route === '/overview#settings/fiscal',
-    certificateCondition?.remedy?.route ?? 'sin remedio',
+    certificateCondition?.remedy?.destination.type === 'settings_fiscal_documents',
+    JSON.stringify(certificateCondition?.remedy ?? 'sin remedio'),
   );
   const afterBlocked = await invoices.findOne(draft.id, orgId);
   check('un intento bloqueado no consume numeración', !afterBlocked.fiscalNumber);
@@ -634,13 +634,14 @@ async function main(): Promise<void> {
     orgId,
   );
   check('el tratamiento fiscal de cada cargo es el que se indica, no uno supuesto', Number(exemptCharge.tax) === 0 && Number(exemptCharge.total) === 100, `ITBIS ${exemptCharge.tax}`);
-  const electronicDebit = await invoices.createDebitNote(
+  // Not even an e-CF is modified with another: that is what the company declared it cannot issue
+  // (Decreto 587-24, art. 40.2). The E33 that replaces the B03 goes out once the contingency ends.
+  const paperDebitOfElectronic = await invoices.createDebitNote(
     issued.id,
-    { reason: 'ADDITIONAL_CHARGES', description: 'Flete facturado después', lines: [{ ...interest, description: 'Flete', unitPrice: 200 }] } as never,
+    { reason: 'ADDITIONAL_CHARGES', description: 'Seguro del envío', lines: [{ ...interest, description: 'Seguro', unitPrice: 60 }] } as never,
     orgId,
   );
-  const [electronicDebitSubmission] = await ds.query(`SELECT status FROM fiscal_submissions WHERE invoice_id = $1`, [electronicDebit.id]);
-  check('la de un E31 sale como E33 y queda por transmitir', Boolean(electronicDebit.fiscalNumber?.startsWith('E33')) && Boolean(electronicDebitSubmission), `${electronicDebit.fiscalNumber} · ${electronicDebitSubmission?.status ?? 'sin envío'}`);
+  check('la de un E31, bajo contingencia, también sale como B03', Boolean(paperDebitOfElectronic.fiscalNumber?.startsWith('B03')), paperDebitOfElectronic.fiscalNumber ?? 'sin número');
 
   const refusalOf = async (run: () => Promise<unknown>) => run().then(() => 'aceptado', (error) => (error as { messageKey?: string }).messageKey ?? String(error));
   const electronicOptions = await invoices.cancellationOptions(issued.id, orgId);
@@ -673,6 +674,13 @@ async function main(): Promise<void> {
   ).body;
   check('el 608 la declara con el código elegido', report608.split('\n').some((row) => row.startsWith(`${cancelled.fiscalNumber}|`) && row.endsWith('|04')), report608.split('\n').find((row) => row.startsWith(cancelled.fiscalNumber ?? '-')) ?? 'no está');
   await contingencies.end(orgId, paperAgain.id, null, { note: 'Sonda: servicios restablecidos' });
+  const electronicDebit = await invoices.createDebitNote(
+    issued.id,
+    { reason: 'ADDITIONAL_CHARGES', description: 'Flete facturado después', lines: [{ ...interest, description: 'Flete', unitPrice: 200 }] } as never,
+    orgId,
+  );
+  const [electronicDebitSubmission] = await ds.query(`SELECT status FROM fiscal_submissions WHERE invoice_id = $1`, [electronicDebit.id]);
+  check('terminada la contingencia, la de un E31 sale como E33 y queda por transmitir', Boolean(electronicDebit.fiscalNumber?.startsWith('E33')) && Boolean(electronicDebitSubmission), `${electronicDebit.fiscalNumber} · ${electronicDebitSubmission?.status ?? 'sin envío'}`);
 
   // ── An e-CF the DGII rejects: reissued or rejectedAnnulled, never left in the returns (N-02) ──────────
   //
@@ -712,12 +720,13 @@ async function main(): Promise<void> {
   const rejectedState = await rejectionsService.state(toReject.id, orgId);
   check(
     'el rechazo dice que el número puede reutilizarse cuando la DGII no lo consumió',
-    rejectedState.rejected && rejectedState.numberReusable && rejectedState.reissueBlockedBy === null && rejectedState.annulBlockedBy === null,
+    rejectedState.cause === 'REJECTED' && rejectedState.numberReusable && rejectedState.reissueBlockedBy === null && rejectedState.annulBlockedBy === null,
     JSON.stringify({ ...rejectedState, history: rejectedState.history.length }),
   );
   check(
+    // Refused, and pointed at its own way out: the annulment for rejection, not a credit note it cannot take (QA-05).
     'un e-CF rechazado sigue sin poder anularse por la vía comercial',
-    (await refusalOf(() => invoices.cancel(toReject.id, { reason: 'Error' } as never, orgId))) === 'invoices.cancellation_credit_note_only',
+    (await refusalOf(() => invoices.cancel(toReject.id, { reason: 'Error' } as never, orgId))) === 'invoices.cancellation_rejected_use_annulment',
   );
   // What was sealed and rejected, as the archive must keep it.
   const [{ payload: rejectedPayload }] = await ds.query(`SELECT payload FROM fiscal_submissions WHERE invoice_id = $1`, [toReject.id]);

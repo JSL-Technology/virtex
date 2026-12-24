@@ -2,7 +2,7 @@
 
 **Estado:** Propuesta · 2026-12-20
 **Decide:** responsable del producto (si se construye, cuándo y lo comercial, [ADR-0026](0026-delegacion-de-decisiones-tecnicas.md)); dirección técnica (el diseño)
-**Relacionados:** [ADR-0003](0003-monolito-modular.md), [ADR-0005](0005-modelo-de-tenencia.md), [ADR-0006](0006-identidad-central-oidc.md), [ADR-0007](0007-autorizacion.md), [ADR-0009](0009-integracion-interna-y-outbox.md), [ADR-0011](0011-infraestructura-celdas.md), [ADR-0017](0017-api-publica-y-marketplace.md), [ADR-0021](0021-keycloak-proveedor-de-identidad.md), [ADR-0029](0029-virtex-accounting.md), [ADR-0031](0031-padron-de-contribuyentes-dgii.md), [ADR-0033](0033-virtex-api-platform.md), [02](../02-tenencia-y-datos.md), [VIRTEX Business Network](../../plataforma/business-network/README.md), [plan de implantación conjunta con la API pública](../../plataforma/implantacion-conjunta-api-y-business-network.md)
+**Relacionados:** [ADR-0003](0003-monolito-modular.md), [ADR-0005](0005-modelo-de-tenencia.md), [ADR-0006](0006-identidad-central-oidc.md), [ADR-0007](0007-autorizacion.md), [ADR-0009](0009-integracion-interna-y-outbox.md), [ADR-0011](0011-infraestructura-celdas.md), [ADR-0017](0017-api-publica-y-marketplace.md), [ADR-0021](0021-keycloak-proveedor-de-identidad.md), [ADR-0029](0029-virtex-accounting.md), [ADR-0047](0047-padron-de-contribuyentes-dgii.md), [ADR-0033](0033-virtex-api-platform.md), [02](../02-tenencia-y-datos.md), [VIRTEX Business Network](../../plataforma/business-network/README.md), [plan de implantación conjunta con la API pública](../../plataforma/implantacion-conjunta-api-y-business-network.md)
 
 ## Contexto
 
@@ -48,7 +48,7 @@ coincide con las decisiones aprobadas en casi todo, salvo en estos puntos:
    proveedor local, el sobre del documento y la evaluación de permisos. La organización y el tenant se
    deducen de ella.
 4. **El registro oficial y la red van separados.**
-   - El padrón ([ADR-0031](0031-padron-de-contribuyentes-dgii.md)) sirve para verificar y sugerir. Nunca se
+   - El padrón ([ADR-0047](0047-padron-de-contribuyentes-dgii.md)) sirve para verificar y sugerir. Nunca se
      muestra como «empresas de la red».
    - Una empresa entra a la red solo cuando se une, cuando la reclaman, cuando la invitan o cuando un
      cliente de VIRTEX la vincula con su cliente o proveedor.
@@ -88,7 +88,7 @@ coincide con las decisiones aprobadas en casi todo, salvo en estos puntos:
     - pruebas y alertas propias del padrón.
 13. **Las fases conservan el orden de la propuesta.**
     - La fase 0 incluye estos ADR, el análisis de amenazas, la evaluación de privacidad y la opinión legal.
-    - La fase 1, nueva, es el registro oficial (ADR-0031).
+    - La fase 1, nueva, es el registro oficial (ADR-0047).
     - En paralelo se construyen la bandeja común de eventos, el inicio de sesión para usuarios de fuera
       ([ADR-0006](0006-identidad-central-oidc.md) y [ADR-0021](0021-keycloak-proveedor-de-identidad.md)) y
       la API pública ([ADR-0017](0017-api-publica-y-marketplace.md) y
@@ -124,7 +124,7 @@ Nada de Business Network existe. Existen las piezas que reutiliza:
 - los módulos de permisos y de auditoría;
 - la recepción de e-CF y el directorio de la DGII (`einvoicing/regimes/do/dgii-directory.service.ts`).
 
-Faltan las bases de la fase 0, las que van en paralelo y el registro oficial (ADR-0031). Tampoco existe el
+Faltan las bases de la fase 0, las que van en paralelo y el registro oficial (ADR-0047). Tampoco existe el
 pedido de venta: VIRTEX tiene órdenes de compra (`procurement`) y facturas de compra (`accounts-payable`),
 pero ninguna entidad de pedido de venta.
 

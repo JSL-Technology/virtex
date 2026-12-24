@@ -1,0 +1,97 @@
+<vx-dialog size="md" titleKey="settings.fiscal.contingency.declare_title" [busy]="busy()" (dismissed)="dismissed.emit()">
+  <div class="contingency-dialog">
+    <p class="contingency-dialog__note" role="note">
+      {{ 'settings.fiscal.contingency.declare_note' | translate: { authority: regime().authority } }}
+    </p>
+
+    @if (regime().branches.length) {
+      <fieldset class="contingency-dialog__choices">
+        <legend>{{ 'settings.fiscal.contingency.scope_legend' | translate }}</legend>
+        <label>
+          <input type="radio" name="contingency-scope" value="TOTAL" cdkFocusInitial [checked]="scope() === 'TOTAL'" (change)="scope.set('TOTAL')" />
+          <span>{{ 'settings.fiscal.contingency.scope_total' | translate }}</span>
+        </label>
+        <label>
+          <input type="radio" name="contingency-scope" value="PARTIAL" [checked]="scope() === 'PARTIAL'" (change)="scope.set('PARTIAL')" />
+          <span>{{ 'settings.fiscal.contingency.scope_partial' | translate }}</span>
+        </label>
+      </fieldset>
+    }
+
+    @if (scope() === 'PARTIAL') {
+      <fieldset class="contingency-dialog__choices" [attr.aria-describedby]="checked() && branchesMissing() ? 'contingency-branches-error' : null">
+        <legend>{{ 'settings.fiscal.contingency.branches' | translate }}</legend>
+        @for (branch of regime().branches; track branch.id) {
+          <label>
+            <input type="checkbox" [checked]="branchIds().includes(branch.id)" (change)="toggle(branch.id)" />
+            <span>{{ branch.code }} · {{ branch.name }}</span>
+          </label>
+        }
+        @if (checked() && branchesMissing()) {
+          <p id="contingency-branches-error" class="error-message" role="alert">{{ 'settings.fiscal.contingency.branches_required' | translate }}</p>
+        }
+      </fieldset>
+    }
+
+    <div class="field">
+      <label for="contingency-started">{{ 'settings.fiscal.contingency.started_at' | translate }} *</label>
+      <vx-moment-field
+        inputId="contingency-started"
+        ariaDescribedBy="contingency-started-help"
+        [required]="true"
+        [min]="earliest()"
+        [max]="today()"
+        [invalid]="checked() && startProblem() !== null"
+        [value]="startedAt()"
+        (valueChange)="startedAt.set($event)"
+      />
+      @if (checked() && startProblem(); as problem) {
+        <p id="contingency-started-help" class="error-message" role="alert">{{ problem | translate: { days: regime().termDays } }}</p>
+      } @else {
+        <p id="contingency-started-help" class="hint-message">
+          {{ 'settings.fiscal.contingency.started_at_help' | translate: { days: regime().termDays } }}
+        </p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="contingency-reason">{{ 'settings.fiscal.contingency.reason' | translate }} *</label>
+      <textarea
+        id="contingency-reason"
+        rows="3"
+        maxlength="2000"
+        required
+        aria-describedby="contingency-reason-help"
+        [attr.aria-invalid]="checked() && reasonMissing()"
+        [value]="reason()"
+        (input)="reason.set($any($event.target).value)"
+      ></textarea>
+      @if (checked() && reasonMissing()) {
+        <p id="contingency-reason-help" class="error-message" role="alert">{{ 'settings.fiscal.contingency.reason_required' | translate }}</p>
+      } @else {
+        <p id="contingency-reason-help" class="hint-message">
+          {{ 'settings.fiscal.contingency.reason_help' | translate: { authority: regime().authority } }}
+        </p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="contingency-reference">{{ 'settings.fiscal.contingency.reference' | translate }}</label>
+      <input
+        id="contingency-reference"
+        type="text"
+        maxlength="64"
+        autocomplete="off"
+        [value]="reference()"
+        (input)="reference.set($any($event.target).value)"
+      />
+    </div>
+  </div>
+
+  <ng-container dialogActions>
+    <button type="button" class="secondary-button" [disabled]="busy()" (click)="dismissed.emit()">{{ 'common.cancel' | translate }}</button>
+    <button type="button" class="primary-button" [disabled]="busy()" (click)="confirm()">
+      {{ (busy() ? 'settings.fiscal.contingency.saving' : 'settings.fiscal.contingency.declare') | translate }}
+    </button>
+  </ng-container>
+</vx-dialog>

@@ -41,6 +41,8 @@ export interface LotAllocationRequest {
   sellableOnly: boolean;
   lots?: ReadonlyArray<StockLotInput>;
   reverseOf?: StockReversalOf;
+  /** The goods had left before this was recorded: nothing here can refuse it (`StockMove.alreadyLeft`). */
+  alreadyLeft?: boolean;
 }
 
 /** A lot to move, chosen and locked, with its signed quantity. */
@@ -78,6 +80,10 @@ const normaliseCode = (code: string): string => code.trim().toUpperCase();
  * - **Reversals.** A movement that undoes a document (a credit note, a voided receipt) moves exactly
  *   the lots that document moved, less what earlier reversals of it already moved back: the
  *   customer returns lot A1 because lot A1 is what left.
+ * - **Already gone.** Goods a till sold without connection left whatever the books say: the lots on
+ *   the ticket are taken as stated, their balance below zero if need be, and one the books never saw
+ *   arrive is written down from the ticket. None named, the ones that may be sold, then the others,
+ *   then the one that would have left last — below zero, which is what a count looks for.
  */
 export class StockLotAllocation {
   /**
@@ -93,7 +99,7 @@ export class StockLotAllocation {
     for (const allocation of ordered) {
       const level = await this.lockLotLevel(manager, request.organizationId, allocation.lot, request.warehouseId);
       const after = roundQuantity(Number(level.quantityOnHand) + allocation.quantity);
-      if (after < -LOT_QUANTITY_EPSILON) {
+      if (after < -LOT_QUANTITY_EPSILON && !request.alreadyLeft) {
         throw new BadRequestError('inventory.not_enough_lot_stock', {
           name: request.product.name,
           lot: allocation.lot.code,
@@ -105,7 +111,7 @@ export class StockLotAllocation {
       if (allocation.quantity > 0 && isSerial(request.product)) {
         await this.assertSerialFree(manager, request, allocation);
       }
-      level.quantityOnHand = Math.max(0, after);
+      level.quantityOnHand = Math.abs(after) <= LOT_QUANTITY_EPSILON ? 0 : after;
       await manager.save(StockLotLevel, level);
     }
 
@@ -138,10 +144,14 @@ export class StockLotAllocation {
     const wanted = Math.abs(request.quantity);
     if (request.lots?.length) {
       const named = await this.named(manager, request, wanted);
-      const today = request.sellableOnly ? await organizationToday(manager, request.organizationId) : null;
-      for (const allocation of named) this.assertMayLeave(request, allocation.lot, today);
+      if (!request.alreadyLeft) {
+        const today = request.sellableOnly ? await organizationToday(manager, request.organizationId) : null;
+        for (const allocation of named) this.assertMayLeave(request, allocation.lot, today);
+      }
       return named.map((allocation) => ({ ...allocation, quantity: -allocation.quantity }));
     }
+
+    if (request.alreadyLeft) return this.goneAlready(manager, request, wanted);
 
     const allocations: Allocation[] = [];
     let missing = wanted;
@@ -171,6 +181,34 @@ export class StockLotAllocation {
       }
     }
     return allocations;
+  }
+
+  /**
+   * The lots of goods that left without anyone saying which, nor the books a chance to refuse: those
+   * that may be sold, then the held and expired ones, then whatever is still missing on the last of
+   * them, below zero. A company that never had a lot of the product has none to answer for it.
+   *
+   * A serial number is not guessed: which unit left is what it exists to say, and nobody said it.
+   */
+  private static async goneAlready(manager: EntityManager, request: LotAllocationRequest, wanted: number): Promise<Allocation[]> {
+    if (isSerial(request.product)) return [];
+    const today = await organizationToday(manager, request.organizationId);
+    const sellable = await this.fefo(manager, { ...request, sellableOnly: true }, today, new Set());
+    const others = await this.fefo(manager, { ...request, sellableOnly: false }, today, new Set(sellable.map(({ lot }) => lot.id)));
+    const { allocations, missing } = this.takeFrom([...sellable, ...others], wanted);
+    if (missing > LOT_QUANTITY_EPSILON) {
+      const last = allocations.at(-1);
+      if (last) last.quantity = roundQuantity(last.quantity + missing);
+      else {
+        const [lot] = await manager.find(StockLot, {
+          where: { organizationId: request.organizationId, productId: request.product.id },
+          order: { createdAt: 'DESC', code: 'DESC' },
+          take: 1,
+        });
+        if (lot) allocations.push({ lot, quantity: missing });
+      }
+    }
+    return allocations.map((allocation) => ({ ...allocation, quantity: -allocation.quantity }));
   }
 
   /**
@@ -255,7 +293,8 @@ export class StockLotAllocation {
   /**
    * A lot named by id or by code. On the way in a code seen for the first time creates the lot; a
    * code already known keeps its dates, and a document that states a different expiry is refused —
-   * two expiries cannot share one code. On the way out the lot must exist.
+   * two expiries cannot share one code. On the way out the lot must exist, unless the goods are gone
+   * already: then the ticket is the first the books hear of it, and what it says is written down.
    */
   private static async resolveLot(
     manager: EntityManager,
@@ -292,8 +331,8 @@ export class StockLotAllocation {
       }
       return existing;
     }
-    if (!inbound) throw new BadRequestError('inventory.lot_not_found', { name: product.name, lot: code });
-    if (product.tracksExpiry && !input.expiryDate) {
+    if (!inbound && !request.alreadyLeft) throw new BadRequestError('inventory.lot_not_found', { name: product.name, lot: code });
+    if (inbound && product.tracksExpiry && !input.expiryDate) {
       throw new BadRequestError('inventory.lot_expiry_required', { name: product.name, lot: code });
     }
     if (input.expiryDate && input.manufacturedOn && input.manufacturedOn > input.expiryDate) {

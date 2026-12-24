@@ -10,4 +10,6 @@ export const environment = {
   erpUrl: 'http://localhost:4200',
   /** Empty: reCAPTCHA is off in development (`RECAPTCHA_DISABLED` defaults to true there). */
   recaptchaSiteKey: '',
+  /** Empty: only a published version has one. */
+  version: '',
 };

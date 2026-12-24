@@ -265,7 +265,7 @@ y esa llamada enviaría a un tercero los RNC de los clientes.
 **En la versión corregida:** sección nueva 4.6, fase 1 nueva, amenaza nueva en 17.6, regla nueva 55, ADR
 en 29.5 y criterio nuevo 31. El diseño completo, como capacidad general del mercado RD y no solo de la
 red, está en [el padrón RNC de la DGII](../padron-rnc/README.md) y en
-[ADR-0031](../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md).
+[ADR-0047](../../arquitectura/adr/0047-padron-de-contribuyentes-dgii.md).
 
 ### Adición 2 · La evidencia concreta de RD para cada nivel de verificación de 19.2
 
@@ -413,7 +413,7 @@ y, en paralelo, se construyen las bases que la propia propuesta pide reutilizar.
 
 | Fase | Contenido | Por qué va en ese lugar |
 |---|---|---|
-| 0 | La fase 0 de la propuesta, más: los ADR del registro oficial (ADR-0031) y de la red (ADR-0032), las reglas de aislamiento corregidas, el análisis de amenazas, la evaluación de privacidad y la opinión legal | La sección 24 exige validar antes de crear tablas |
+| 0 | La fase 0 de la propuesta, más: los ADR del registro oficial (ADR-0047) y de la red (ADR-0032), las reglas de aislamiento corregidas, el análisis de amenazas, la evaluación de privacidad y la opinión legal | La sección 24 exige validar antes de crear tablas |
 | 1 (nueva) | Registro oficial de contribuyentes | Para reconocer empresas, la sección 4.3 pide primero comparar el identificador con una fuente oficial, y hoy no existe |
 | En paralelo | Bandeja común de eventos (ADR-0009), inicio de sesión para usuarios de fuera (ADR-0006 y ADR-0021), API pública y notificaciones firmadas (ADR-0017 y ADR-0033) | La propuesta exige la bandeja de eventos (13.4) y reutilizar el inicio de sesión (15.4), sin duplicar (2.10) |
 | 2 | Identidad de las empresas (fase 1 de la propuesta), con la evidencia de RD | Necesita el padrón para verificar |

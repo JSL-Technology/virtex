@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 import { LucideAngularModule, Check, X, AlertTriangle } from 'lucide-angular';
-import { Consent, LedgerEffect, SequenceEffect, StockEffect, TransitionPreview, WindowedId } from '@virtex/shared/types';
+import { Consent, LedgerEffect, Precondition, SequenceEffect, StockEffect, TransitionPreview, WindowedId } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule, FORMAT_PIPES, FormatService, wordCitedParams } from '@virtex/shared/ui-i18n';
 import { OpensDirective } from '../record-link/opens.directive';
 
 /**
@@ -40,6 +41,9 @@ export class TransitionPreviewComponent<A extends WindowedId> {
   readonly confirmed = output<Consent<A>>();
   readonly cancelled = output<void>();
 
+  private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatService);
+
   protected readonly PassIcon = Check;
   protected readonly FailIcon = X;
   protected readonly WarnIcon = AlertTriangle;
@@ -60,6 +64,17 @@ export class TransitionPreviewComponent<A extends WindowedId> {
   protected readonly sequences = computed(
     () => this.preview().effects.filter((e): e is SequenceEffect => e.kind === 'sequence'),
   );
+
+  /**
+   * A precondition's parameters as its sentence needs them: the messages it cites worded in the
+   * reader's language — the reasons the authority's rules refuse the document, for one (QA-05) —
+   * and quantities and dates as the reader writes them. Rendered raw, a list of reasons read
+   * «[object Object]».
+   */
+  protected paramsOf(check: Precondition): Record<string, unknown> {
+    const params = check.params ?? {};
+    return this.format.localizeParams(wordCitedParams(this.translate, params, (inner) => this.format.localizeParams(inner)));
+  }
 
   /**
    * An entry whose debits and credits differ is a bug in the posting, and the user is the last

@@ -112,7 +112,7 @@
   "billing.plans.starter.description": {
     "es": "Ideal para equipos pequeños que empiezan",
     "en": "Built for small teams getting started",
-    "pt": "Ideal para equipas pequenas a começar"
+    "pt": "Ideal para equipes pequenas que estão começando"
   },
   "billing.subscription_invoice": {
     "es": "Suscripción",
@@ -126,7 +126,7 @@
   },
   "billing.subscription_status.canceled": {
     "es": "Cancelada",
-    "en": "Canceled",
+    "en": "Cancelled",
     "pt": "Cancelada"
   },
   "billing.subscription_status.incomplete": {
@@ -150,7 +150,7 @@
     "pt": "Em pausa"
   },
   "billing.subscription_status.trialing": {
-    "es": "En periodo de prueba",
+    "es": "En período de prueba",
     "en": "Trialing",
     "pt": "Em período de teste"
   },

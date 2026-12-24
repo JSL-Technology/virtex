@@ -1,6 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import {
   ApprovalSource,
   ApprovalViewer,
@@ -9,15 +9,16 @@ import {
 import { approvalDocument } from '../contracts/approvals/approval-documents';
 import { ApprovalSourceRegistry } from '../contracts/approvals/approval-source.registry';
 import { PERMISSIONS } from '../shared/permissions';
-import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
+import { whyCannotAct } from '../workflow-engine/contracts/managed-process';
+import { stepOrderOf } from './approval-policy-graph';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
 import { WorkflowsService } from './workflows.service';
 
 /**
- * The generic approval engine as a source of pending decisions (QA A-11).
+ * The approval policies as a source of pending decisions (QA A-11).
  *
- * `canDecide` mirrors `WorkflowsService.loadDecidable` and its segregation-of-duties rule, so the
- * inbox offers the buttons exactly where the decision would be accepted.
+ * `canDecide` asks the engine's own rule, the one that will accept or refuse the decision, so the
+ * inbox offers the buttons exactly where they work.
  */
 @Injectable()
 export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
@@ -28,7 +29,6 @@ export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
     private readonly registry: ApprovalSourceRegistry,
     private readonly workflows: WorkflowsService,
     @InjectRepository(ApprovalRequest) private readonly requests: Repository<ApprovalRequest>,
-    @InjectRepository(ApprovalPolicyStep) private readonly steps: Repository<ApprovalPolicyStep>,
   ) {}
 
   onModuleInit(): void {
@@ -36,20 +36,18 @@ export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
   }
 
   async pendingFor(viewer: ApprovalViewer): Promise<PendingDecision[]> {
+    await this.workflows.adopt(viewer.organizationId);
     const pending = await this.requests.find({
       where: { organizationId: viewer.organizationId, status: ApprovalStatus.PENDING },
       order: { id: 'ASC' },
     });
     if (pending.length === 0) return [];
 
-    const policyIds = [...new Set(pending.map((request) => request.policyId))];
-    const steps = await this.steps.find({ where: { policyId: In(policyIds) } });
-    const roleFor = new Map(steps.map((step) => [`${step.policyId}:${step.order}`, step.roleId]));
+    const steps = await this.workflows.openSteps(pending, viewer.organizationId);
 
     return pending.map((request) => {
-      const own = !!request.requestedByUserId && request.requestedByUserId === viewer.userId;
-      const stepRole = roleFor.get(`${request.policyId}:${request.currentStep}`);
-      const inRole = !!stepRole && viewer.roleIds.includes(stepRole);
+      const task = steps.get(request.id);
+      const why = task ? whyCannotAct(task, viewer) : 'not_assigned';
       return {
         source: this.sourceId,
         id: request.id,
@@ -60,13 +58,10 @@ export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
         currencyCode: null,
         requestedAt: null,
         destination: approvalDocument(request.documentType, request.documentId),
-        step: request.currentStep,
-        canDecide: !own && inRole,
-        blockedReasonKey: own
-          ? 'approvals.blocked.own_request'
-          : inRole
-            ? null
-            : 'approvals.blocked.not_your_step',
+        step: task ? stepOrderOf(task.nodeId) : null,
+        canDecide: why === null,
+        blockedReasonKey:
+          why === null ? null : why === 'own_request' ? 'approvals.blocked.own_request' : 'approvals.blocked.not_your_step',
       };
     });
   }

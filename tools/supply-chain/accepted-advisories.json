@@ -154,15 +154,15 @@
         "GHSA-r9w7-75q6-r884"
       ],
       "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "Parsing a crafted cron expression of megabytes (a field that repeats *,*,*,…) exhausts the heap. Its one consumer, bullmq, parses an expression only for a repeatable job or a job scheduler that has a pattern, and no queue of this repository declares either: nothing under apps/, libs/ or tools/ passes repeat or calls upsertJobScheduler(). The API's schedules run on @nestjs/schedule, which does not use cron-parser, and their expressions are literals in its code; no screen or endpoint takes one from a person.",
-      "blockedBy": "cron-parser 5.10.1 is the first fixed release, and no 4.x has the fix. Every bullmq 5, up to 5.81.6 (2026-11-21), pins cron-parser 4.9.0 exactly and calls parseExpression(), which cron-parser 5 no longer exports, so an override would break bullmq at run time. bullmq 6 moves to cron-parser 5 (6.9.0 pins 5.10.7): a new major of the library under every queue, to be migrated and tested on its own.",
+      "reason": "A cron expression of megabytes that repeats a wildcard makes parseExpression() expand it until the process runs out of memory. Its one consumer calls it only for a repeatable job or a job scheduler with a cron pattern, and the API creates neither: its queues run each job once, and its periodic work is @nestjs/schedule with expressions written in the code.",
+      "blockedBy": "cron-parser 5.10.1 is the fix, and bullmq 5 pins 4.9.0 exactly, up to 5.81.6, its latest release; the 5.x line of cron-parser renamed the function bullmq 5 calls. bullmq 6 takes the fixed line, removes the paused job state and the legacy repeatable jobs, and has to move together with the AI engine, whose Python client reads the same queues.",
       "consumers": {
         "bullmq": {
           "install": "runtime",
-          "use": "Computes the next run of a repeatable job (classes/repeat.js) or of a job scheduler (classes/job-scheduler.js) from its pattern. No queue here has one: the jobs are added once, by the API's own code, and what must recur is started by @nestjs/schedule."
+          "use": "Loaded by repeat.js and job-scheduler.js, which call parseExpression(pattern) for a job added with `repeat` or a job scheduler with a pattern. Nothing in apps/backend/api/src uses either."
         }
       },
-      "reviewBy": "2027-03-01"
+      "reviewBy": "2027-06-01"
     },
     {
       "ecosystem": "PyPI",
@@ -190,12 +190,12 @@
         "GHSA-fhjh-xqqj-cjf5"
       ],
       "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "A crafted text model makes the SHAP prediction (pred_contrib) write outside its buffer. The engine never loads a model: forecasting/global_model.py trains one in memory with LGBMRegressor on the company's own sales, predicts with it in the same call and discards it. Nothing in apps/ai-engine/src reads a model from a file, a string or a pickle, and neither it nor mlforecast, through which it trains and predicts, asks for SHAP contributions.",
-      "blockedBy": "LightGBM 4.7.0 is the latest release (2026-07-18) and the advisory covers it: no fixed version exists yet.",
+      "reason": "A crafted text model with invalid node references writes out of bounds when SHAP contributions are computed from it. The engine loads no model: each forecast trains its own in memory from the company's sales, uses it and drops it (forecasting/global_model.py). It never asks for contributions (pred_contrib) either.",
+      "blockedBy": "No release fixes it: the advisory covers every version up to 4.7.0, the latest (2026-07-18).",
       "consumers": {
         "(root)": {
           "install": "runtime",
-          "use": "The global demand model, one candidate of the forecast (forecasting/global_model.py): trained and used in memory within one job. The benchmark (benchmark.py), a command for development, does the same."
+          "use": "forecasting/global_model.py trains one LGBMRegressor through mlforecast on each run. No model file or model string is read from disk, from the database or from a request."
         }
       },
       "reviewBy": "2027-03-01"
@@ -208,12 +208,12 @@
         "GHSA-rr9w-vmjp-9cg9"
       ],
       "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "ImageMath divides INT32_MIN by -1 without a guard, which crashes the process: an application must evaluate an ImageMath division or modulo over an image an attacker supplies. The engine opens no images: it reads its series from PostgreSQL and its jobs from Redis, never imports Pillow, and Pillow is in the image only because matplotlib requires it. Neither matplotlib nor the two libraries that bring it use ImageMath.",
-      "blockedBy": "Pillow 13.0.0 is the latest release (2026-10-16) and the advisory, published on 2026-12-22, covers it: no fixed version exists yet.",
+      "reason": "ImageMath divides INT32_MIN by -1 and crashes the process. It takes code that calls ImageMath on an image an outsider supplies. The engine opens no image and imports neither Pillow nor matplotlib, and matplotlib 3.11.2 does not use ImageMath.",
+      "blockedBy": "No release fixes it: the advisory covers every version up to 13.0.0, the latest (2026-10-16).",
       "consumers": {
         "matplotlib": {
           "install": "runtime",
-          "use": "Required by hierarchicalforecast and pyod for their plotting helpers. The engine draws nothing: it never imports matplotlib nor calls those helpers."
+          "use": "Installed because hierarchicalforecast and pyod declare it, for charts. It reads and writes image files with Pillow and never calls ImageMath; the engine draws no chart."
         }
       },
       "reviewBy": "2027-03-01"

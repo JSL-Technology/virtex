@@ -50,6 +50,9 @@ Thumbs.db
 .env.local
 .env.*.local
 *.log
+#  Salvo la evidencia de una auditoría: sus logs son lo que el informe cita y lo que firma su
+#  SHA256SUMS.txt, así que se guardan con su nombre original.
+!docs/auditorias/*/evidencias/**/*.log
 # Salidas de herramientas que se colaron al control de versiones.
 typecheck_*.txt
 tmp-*.cjs

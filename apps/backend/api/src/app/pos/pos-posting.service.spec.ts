@@ -178,6 +178,20 @@ describe('PosPostingService', () => {
       expect(ledger.describeAll.mock.calls[0][2]).toMatchObject({ cash: { key: 'ledger.pos.cash_over' } });
     });
 
+    it('a sale that reached the shift after its close takes back what it changed, in an entry of its own', async () => {
+      const { service, ledger, manager } = build();
+      const target = { ...shift(), varianceJournalEntryId: 'je-close' };
+      await service.postCashVariance(manager, target, -78.18, '2026-11-04', 'cashier-1', 'sale-9');
+      expect(entryOf(ledger).lines.map((l) => [l.accountId, l.debit, l.credit])).toEqual([
+        ['over-short', 78.18, 0],
+        ['cash', 0, 78.18],
+      ]);
+      expect(ledger.post.mock.calls[0][3]).toMatchObject({ idempotencyKey: 'pos-shift:a1b2c3d4-0000-4000-8000-000000000001:variance:sale-9' });
+      expect(ledger.describeAll.mock.calls[0][2]).toMatchObject({ header: { key: 'ledger.pos.cash_variance_corrected' }, cash: { key: 'ledger.pos.cash_variance_corrected' } });
+      // The shift still points at the entry of its own close.
+      expect(target.varianceJournalEntryId).toBe('je-close');
+    });
+
     it('a drawer that balances posts nothing, not even a rounding residue', async () => {
       const { service, ledger, manager } = build();
       const target = shift();

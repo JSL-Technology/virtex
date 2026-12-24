@@ -59,8 +59,20 @@
                 is the fallback rather than an empty cell with nothing to click.
               -->
               <a [routerLink]="['/accounts-payable', bill.id]" class="table-link">
-                {{ bill.supplierFiscalNumber || ('accounts_payable.list.no_fiscal_number' | translate) }}
+                @if (bill.supplierFiscalNumber) {
+                  {{ bill.supplierFiscalNumber }}
+                } @else if (bill.selfIssuedDocumentType) {
+                  {{ 'accounts_payable.list.self_issued_unnumbered' | translate: { type: bill.selfIssuedDocumentType } }}
+                } @else {
+                  {{ 'accounts_payable.list.no_fiscal_number' | translate }}
+                }
               </a>
+              <!-- El que emite la empresa, mientras su autoridad no lo dé por bueno: es lo que hay que atender. -->
+              @if (bill.selfIssuedStanding; as standing) {
+                @if (standing.status !== 'ACCEPTED') {
+                  <vx-badge [tone]="submissionTone(standing.status)">{{ submissionKey(standing.status) | translate }}</vx-badge>
+                }
+              }
             </td>
             <td>{{ bill.date | vxDate: 'date' }}</td>
             <td>{{ bill.dueDate | vxDate: 'date' }}</td>

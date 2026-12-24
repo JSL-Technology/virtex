@@ -2,34 +2,42 @@ import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { PosSale } from './entities/pos-sale.entity';
 import { PosSaleReturn } from './entities/pos-sale-return.entity';
-import { FiscalRejectionService, RejectedDocumentRef, VisibleRejection } from '../einvoicing/services/fiscal-rejection.service';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
+import { FiscalRejectionService, RejectedDocumentRef, UnreceivedCause, VisibleRejection } from '../einvoicing/services/fiscal-rejection.service';
+import { FiscalRefusal, FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { NotFoundError } from '../i18n/localized.exception';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { ReissueRejectedPosDto } from './dto/pos-rejection.dto';
+import { AuthorityMessageView, authorityMessagesOf } from '../markets';
 
-/** What the till's screens offer for a document the authority rejected. */
+/** What the till's screens offer for a document the authority rejected or never received. */
 export interface PosRejectionState {
-  rejected: boolean;
+  /** Why the authority holds no valid document for it, or null where it may hold one. */
+  cause: UnreceivedCause | null;
   numberReusable: boolean;
   messages: string[];
+  /** The same words as a screen shows them: each in the reader's language where the catalogue knows it. */
+  authorityMessages: AuthorityMessageView[];
+  /** Why its regime refused to build it, for one it never received. */
+  refusal: FiscalRefusal | null;
   history: VisibleRejection[];
 }
 
 /** A till document whose number the reissue keeps or replaces. */
-type NumberedTillDocument = Pick<PosSale, 'fiscalNumber' | 'fiscalDocumentType' | 'fiscalSequence' | 'fiscalSeries'>;
+type NumberedTillDocument = Pick<PosSale, 'fiscalNumber' | 'fiscalDocumentType' | 'fiscalSequence' | 'fiscalSeries' | 'fiscalNumberExpiresAt'>;
 
 /**
- * A till sale or return its authority rejected, sent again corrected (audit 2026-12-12, N-02).
+ * A till sale or return its authority rejected or never received, sent again corrected (audit
+ * 2026-12-12, N-02; QA-05).
  *
  * The sale happened at the counter — the goods left, the drawer holds the money — so what was wrong
  * is the document: it goes to the authority again, as a new e-CF, under the same e-NCF where the
- * DGII said it did not consume it, under a new one of the same type otherwise. A sale whose amounts
- * were wrong is voided while its shift is open (`PosService.voidSale`, which also gives an unspent
- * number back); a return is never annulled: its refund was handed over, and its credit note is
- * reissued instead.
+ * DGII did not consume it — it said so, or it never received it — under a new one of the same type
+ * otherwise. The corrected document is checked against the regime's rules before the reissue
+ * commits. A sale whose amounts were wrong is voided while its shift is open (`PosService.voidSale`,
+ * which also gives an unspent number back); a return is never annulled: its refund was handed
+ * over, and its credit note is reissued instead.
  */
 @Injectable()
 export class PosRejectionService {
@@ -45,18 +53,17 @@ export class PosRejectionService {
     const manager = this.dataSource.manager;
     const submission = await manager.findOne(FiscalSubmission, { where: { organizationId, ...ref } });
     const history = await this.rejections.history(organizationId, ref, manager);
-    if (submission?.status !== FiscalSubmissionStatus.REJECTED) return { rejected: false, numberReusable: false, messages: [], history };
-    const document = await this.documentOf(manager, organizationId, ref);
-    const expiry = await this.rejections.expiryOfNumber(manager, organizationId, {
-      countryCode: submission.countryCode,
-      documentType: document.fiscalDocumentType,
-      series: document.fiscalSeries,
-      sequence: document.fiscalSequence,
-    });
+    const cause = submission ? await this.rejections.causeOf(manager, submission) : null;
+    if (!submission || !cause) return { cause: null, numberReusable: false, messages: [], authorityMessages: [], refusal: null, history };
+    const expiry = submission.replacesFiscalNumber
+      ? (submission.sequenceExpiresOn ?? null)
+      : await this.expiryOf(manager, organizationId, submission.countryCode, await this.documentOf(manager, organizationId, ref));
     return {
-      rejected: true,
-      numberReusable: this.rejections.mayReuseNumber(submission, expiry, await organizationToday(manager, organizationId)),
+      cause,
+      numberReusable: this.rejections.mayReuseNumber(submission, cause, expiry, await organizationToday(manager, organizationId)),
       messages: submission.messages ?? [],
+      authorityMessages: authorityMessagesOf(submission.countryCode, submission.messages, submission.messageCodes),
+      refusal: submission.refusal ?? null,
       history,
     };
   }
@@ -68,7 +75,9 @@ export class PosRejectionService {
       if (dto.customerTaxId !== undefined) sale.customerTaxId = dto.customerTaxId?.replace(/[\s-]+/g, '') || null;
       if (dto.customerName !== undefined) sale.customerName = dto.customerName?.trim() || null;
       await this.renumber(manager, organizationId, { posSaleId: saleId }, sale, sale.customerTaxId, actorUserId, dto.reason);
-      return manager.save(PosSale, sale);
+      const kept = await manager.save(PosSale, sale);
+      await this.fiscalSubmissions.assertPosSaleIssuable(kept, manager);
+      return kept;
     });
     this.transmit(organizationId, `POS sale ${saved.id}`, () => this.fiscalSubmissions.processPosSale(saved.id, organizationId));
     return saved;
@@ -84,13 +93,20 @@ export class PosRejectionService {
         organizationId,
       ]);
       await this.renumber(manager, organizationId, { posSaleReturnId: returnId }, saleReturn, sale?.customer_tax_id ?? null, actorUserId, dto.reason);
-      return manager.save(PosSaleReturn, saleReturn);
+      const kept = await manager.save(PosSaleReturn, saleReturn);
+      await this.fiscalSubmissions.assertPosReturnIssuable(kept, manager);
+      return kept;
     });
     this.transmit(organizationId, `POS return ${saved.id}`, () => this.fiscalSubmissions.processPosReturn(saved.id, organizationId));
     return saved;
   }
 
-  /** Archive the rejection, keep or replace the number, and hand the submission the corrected document. */
+  /**
+   * Archive the attempt, keep or replace the number, and hand the submission the corrected document.
+   *
+   * Of a ticket issued on paper during a contingency, what was rejected is the e-CF that replaces it
+   * (Decreto 587-24, art. 41): that one is renumbered, and the ticket keeps the number printed on it.
+   */
   private async renumber(
     manager: EntityManager,
     organizationId: string,
@@ -100,18 +116,16 @@ export class PosRejectionService {
     actorUserId: string | null,
     reason: string,
   ): Promise<void> {
-    const submission = await this.rejections.lockRejected(manager, organizationId, ref);
+    const { submission, cause } = await this.rejections.lockUnreceived(manager, organizationId, ref);
     const today = await organizationToday(manager, organizationId);
-    const rejection = await this.rejections.archive(manager, submission);
-    const number = {
-      countryCode: submission.countryCode,
-      documentType: document.fiscalDocumentType,
-      series: document.fiscalSeries,
-      sequence: document.fiscalSequence,
-    };
-    const expiry = await this.rejections.expiryOfNumber(manager, organizationId, number);
+    if (submission.replacesFiscalNumber) {
+      this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, buyerTaxId);
+      return this.rejections.reissueReplacement(manager, organizationId, { submission, cause }, { today, actorUserId, reason });
+    }
+    const rejection = await this.rejections.archive(manager, submission, cause);
+    const expiry = await this.expiryOf(manager, organizationId, submission.countryCode, document);
     this.rejections.assertBuyerQualifies(submission.countryCode, document.fiscalDocumentType, buyerTaxId);
-    if (!this.rejections.mayReuseNumber(submission, expiry, today)) {
+    if (!this.rejections.mayReuseNumber(submission, cause, expiry, today)) {
       const next = await this.rejections.redraw(
         manager,
         organizationId,
@@ -124,6 +138,7 @@ export class PosRejectionService {
       document.fiscalDocumentType = next.documentType;
       document.fiscalSequence = next.sequence;
       document.fiscalSeries = next.series;
+      document.fiscalNumberExpiresAt = next.expiresAt ?? null;
     }
     await this.rejections.reissue(manager, submission, rejection, {
       fiscalNumber: document.fiscalNumber,
@@ -131,6 +146,19 @@ export class PosRejectionService {
       actorUserId,
       reason,
     });
+  }
+
+  /** Stamped when the number was drawn; a ticket from before that reads it from its range (QA-06). */
+  private async expiryOf(manager: EntityManager, organizationId: string, countryCode: string, document: NumberedTillDocument): Promise<string | null> {
+    return (
+      document.fiscalNumberExpiresAt ??
+      (await this.rejections.expiryOfNumber(manager, organizationId, {
+        countryCode,
+        documentType: document.fiscalDocumentType,
+        series: document.fiscalSeries,
+        sequence: document.fiscalSequence,
+      }))
+    );
   }
 
   private async lock<T extends PosSale | PosSaleReturn>(

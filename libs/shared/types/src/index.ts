@@ -1,6 +1,7 @@
 export * from './lib/enums/registration.enums';
 export * from './lib/contracts/auth-user.contract';
 export * from './lib/contracts/document-lifecycle.contract';
+export * from './lib/contracts/integrations.contract';
 export * from './lib/contracts/legal-documents.contract';
 export * from './lib/i18n/locale.contract';
 export * from './lib/i18n/regional-format.contract';
@@ -32,3 +33,5 @@ export * from './lib/store-devices/gs1-element-string.contract';
 export * from './lib/store-devices/scale-reading.contract';
 export * from './lib/payment-terminals/card-data.contract';
 export * from './lib/payment-terminals/payment-terminal.contract';
+export * from './lib/contracts/till.contract';
+export * from './lib/calendar/zoned-date';

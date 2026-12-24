@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ApprovalSource, ApprovalViewer, PendingDecision } from '../contracts/approvals/approval-source.contract';
 import { ApprovalSourceRegistry } from '../contracts/approvals/approval-source.registry';
 import { PERMISSIONS } from '../shared/permissions';
+import { whyCannotAct } from './workflow-engine.service';
 import { WorkflowTasksService } from './workflow-tasks.service';
 import { taskNotice } from './workflow-notifier.service';
 
@@ -30,12 +31,10 @@ export class WorkflowEngineApprovalSource implements ApprovalSource, OnModuleIni
   async pendingFor(viewer: ApprovalViewer): Promise<PendingDecision[]> {
     const open = await this.tasks.openApprovals(viewer.organizationId);
     return open
-      .filter((task) => {
-        if (task.assigneeUserId) return task.assigneeUserId === viewer.userId;
-        if (task.assigneeRoleId) return viewer.roleIds.includes(task.assigneeRoleId);
-        return true;
-      })
-      .map((task) => {
+      .map((task) => ({ task, why: whyCannotAct(task, viewer) }))
+      // Their own request stays in sight, with the reason; a step for somebody else does not.
+      .filter(({ why }) => why !== 'not_assigned')
+      .map(({ task, why }) => {
         const amount = task.facts.find((fact) => fact.type === 'number' && /amount|total|monto|importe/i.test(fact.name));
         const currency = task.facts.find((fact) => /currency/i.test(fact.name));
         return {
@@ -49,8 +48,8 @@ export class WorkflowEngineApprovalSource implements ApprovalSource, OnModuleIni
           requestedAt: task.createdAt.toISOString(),
           destination: taskNotice(task.id),
           step: null,
-          canDecide: true,
-          blockedReasonKey: null,
+          canDecide: why === null,
+          blockedReasonKey: why === null ? null : 'approvals.blocked.own_request',
         };
       });
   }
