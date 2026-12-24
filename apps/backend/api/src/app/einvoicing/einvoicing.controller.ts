@@ -12,13 +12,14 @@ import { generatedFileResponse } from '../common/http/file-response';
 import { SigningCertificateService } from './services/signing-certificate.service';
 import { FiscalSubmissionService, visibleSubmission } from './services/fiscal-submission.service';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
-import { FiscalRegimeRegistry } from './regimes/fiscal-regime.registry';
+import { CustomerAnswer, ReceivedDocumentAnswersService } from './services/received-document-answers.service';
+import { UnusedNumbersService, type VoidableNumbers } from './services/unused-numbers.service';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
-import { CounterpartyVerdictDto } from './dto/counterparty-verdict.dto';
 import { VoidSequenceRangeDto } from './dto/void-sequence-range.dto';
-import { FiscalDocumentEvent, FiscalDocumentEventKind } from './entities/fiscal-document-event.entity';
+import { FiscalDocumentEvent, FiscalDocumentEventKind, TAKEN_BY_THE_AUTHORITY } from './entities/fiscal-document-event.entity';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { InModule } from '../shared/product-scope/product-scope';
+import { authorityMessagesOf, fiscalNumberText } from '../markets';
 
 /**
  * Tenant-facing electronic-invoicing operations: manage the signing certificate, inspect where a
@@ -35,24 +36,10 @@ export class EinvoicingController {
     private readonly certificates: SigningCertificateService,
     private readonly submissions: FiscalSubmissionService,
     private readonly events: FiscalDocumentEventsService,
-    private readonly regimes: FiscalRegimeRegistry,
+    private readonly answers: ReceivedDocumentAnswersService,
+    private readonly unusedNumbers: UnusedNumbersService,
     private readonly organizations: TenantCountryResolver,
   ) {}
-
-  /**
-   * What this tenant's regime does with declarations about documents.
-   *
-   * Resolved through the registry: the door named the Dominican service, so a market whose
-   * authority receives these would have had to be added here rather than in its own package.
-   */
-  private async documentEvents(organizationId: string) {
-    const country = await this.organizations.resolve(organizationId);
-    const port = this.regimes.forCountry(country)?.documentEvents;
-    if (!port) {
-      throw new BadRequestError('einvoicing.market_receives_no_document_events', { country });
-    }
-    return port;
-  }
 
   @Post('certificates')
   @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
@@ -147,27 +134,29 @@ export class EinvoicingController {
     });
   }
 
+  /** What the customer answered about this invoice's document; `null` while it answered nothing. */
+  @Get('invoices/:invoiceId/customer-answer')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  async customerAnswer(
+    @Param('invoiceId', UuidParamPipe) invoiceId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<CustomerAnswer | null> {
+    const submission = await this.submissions.findByInvoice(invoiceId, user.organizationId);
+    return submission?.fiscalNumber ? this.answers.customerAnswerTo(user.organizationId, submission.fiscalNumber) : null;
+  }
+
   // ── What a taxpayer tells the authority ABOUT documents ────────────────────
 
-  /**
-   * Answer a document a counterparty issued to this tenant.
-   *
-   * `INVOICES_VIEW` would be wrong: accepting a supplier's document commits the tenant to the
-   * purchase and to the tax credit it carries, and rejecting it is a formal dispute. It is an act
-   * on payables, so it takes the create permission.
-   */
-  @Post('received/approval')
-  @HasPermission(PERMISSIONS.INVOICES_CREATE)
-  async answerReceived(
-    @Body() dto: CounterpartyVerdictDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    const port = await this.documentEvents(user.organizationId);
-    return this.toEventView(await port.answerReceived(user.organizationId, dto));
+  /** The authorised numbers no document carries, for the screen that declares them void; null where nobody takes that. */
+  @Get('sequences/voidable')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  voidableNumbers(@CurrentUser() user: AuthenticatedUser): Promise<VoidableNumbers | null> {
+    return this.unusedNumbers.voidable(user.organizationId);
   }
 
   /**
-   * Declare a stretch of an authorised range as annulled.
+   * Declare a stretch of an authorised range as annulled; asked again for one the authority has yet
+   * to take, it declares it again.
    *
    * Guarded by `INVOICES_VOID`: it permanently removes fiscal numbers from circulation, which is
    * closer to voiding a document than to issuing one.
@@ -178,8 +167,7 @@ export class EinvoicingController {
     @Body() dto: VoidSequenceRangeDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const port = await this.documentEvents(user.organizationId);
-    return this.toEventView(await port.voidRange(user.organizationId, dto));
+    return this.toEventView(await this.unusedNumbers.declareVoid(user.organizationId, { ...dto, declaredBy: user.id }));
   }
 
   /** Everything this tenant has declared about documents, newest first. */
@@ -196,11 +184,27 @@ export class EinvoicingController {
     return events.map((event) => this.toEventView(event));
   }
 
+  /** The signed declaration as it was sent: the company's evidence of what it declared, and when. */
+  @Get('messages/:id/xml')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  async downloadMessage(
+    @Param('id', UuidParamPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const event = await this.events.find(user.organizationId, id);
+    if (!event?.payload) throw new NotFoundError('einvoicing.events.no_signed_declaration');
+    const { firstNumber, lastNumber } = numbersOf(event);
+    return generatedFileResponse(res, {
+      body: event.payload,
+      fileName: `${firstNumber && lastNumber ? `${firstNumber}-${lastNumber}` : (event.documentNumber ?? event.id)}.xml`,
+      contentType: 'application/xml; charset=utf-8',
+    });
+  }
+
   /**
-   * The shape a client may see.
-   *
-   * The sealed declaration is deliberately absent: it carries the tenant's signature over its own
-   * identifier and is served only by the explicit download route, which is permissioned separately.
+   * The shape a client may see. The signed declaration is deliberately absent, and only said to
+   * exist: its own route serves it.
    */
   private toEventView(event: FiscalDocumentEvent) {
     return {
@@ -213,14 +217,40 @@ export class EinvoicingController {
       documentType: event.documentType ?? null,
       sequenceFrom: event.sequenceFrom ?? null,
       sequenceTo: event.sequenceTo ?? null,
+      // The ends of a stretch as the authority writes them, and how many numbers it holds.
+      ...numbersOf(event),
+      // Closed here already: the numbers are never drawn, whatever the authority answers (R-18).
+      stretchClosedAt: event.stretchClosedAt ?? null,
       verdict: event.verdict ?? null,
       rejectionReason: event.rejectionReason ?? null,
       status: event.status,
       trackingId: event.trackingId ?? null,
       messages: event.messages ?? [],
+      // The same words as a screen shows them, in the reader's language where the catalogue knows them.
+      authorityMessages: authorityMessagesOf(event.countryCode, event.messages),
+      // This application's notice, apart from the authority's words (QA-25).
+      notice: event.notice ?? null,
+      attempts: event.attempts,
       sentAt: event.sentAt ?? null,
       respondedAt: event.respondedAt ?? null,
       createdAt: event.createdAt,
+      hasDeclaration: Boolean(event.payload),
+      // Closed here and not taken by the authority: whoever closed it may send it again.
+      resendable: Boolean(event.stretchClosedAt) && !TAKEN_BY_THE_AUTHORITY.includes(event.status),
     };
   }
+}
+
+function numbersOf(event: FiscalDocumentEvent): { firstNumber: string | null; lastNumber: string | null; count: number | null } {
+  if (event.kind !== FiscalDocumentEventKind.NUMBER_RANGE_VOID || !event.documentType || !event.sequenceFrom || !event.sequenceTo) {
+    return { firstNumber: null, lastNumber: null, count: null };
+  }
+  const { countryCode, documentType } = event;
+  // No market whose authority takes this declaration numbers by series.
+  const written = (sequence: string) => fiscalNumberText(countryCode, { sequence: Number(sequence), series: '', documentType });
+  return {
+    firstNumber: written(event.sequenceFrom),
+    lastNumber: written(event.sequenceTo),
+    count: Number(event.sequenceTo) - Number(event.sequenceFrom) + 1,
+  };
 }

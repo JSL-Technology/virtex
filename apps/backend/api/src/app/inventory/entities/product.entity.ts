@@ -35,13 +35,6 @@ export enum ProductKind {
   SERVICE = 'SERVICE',
 }
 
-export enum CostingMethod {
-  FIFO = 'FIFO',
-  LIFO = 'LIFO',
-  WEIGHTED_AVERAGE = 'WEIGHTED_AVERAGE',
-  STANDARD = 'STANDARD',
-}
-
 @Entity({ name: 'products' })
 @Check('CHK_products_tracks_expiry', `"tracks_expiry" = false OR "trackingMethod" <> 'NONE'`)
 @Index(['organizationId', 'sku'], { unique: true, where: '"sku" IS NOT NULL' })
@@ -56,6 +49,7 @@ export enum CostingMethod {
 })
 @Check('CHK_products_scale_plu', `"scale_plu" IS NULL OR "scale_plu" ~ '^(0|[1-9][0-9]{0,5})$'`)
 // Filing the register by category is the first thing anybody does with one.
+@Index('IDX_products_org_created', ['organizationId', 'createdAt', 'id'])
 @Index('IDX_products_category_id', ['categoryId'])
 @Index('IDX_products_excise_tax', ['exciseTaxId'], { where: '"excise_tax_id" IS NOT NULL' })
 export class Product {
@@ -297,12 +291,4 @@ export class Product {
    */
   @Column({ name: 'tracks_expiry', type: 'boolean', default: false })
   tracksExpiry: boolean;
-
-  @Column({
-    type: 'enum',
-    enum: CostingMethod,
-    default: CostingMethod.WEIGHTED_AVERAGE,
-    comment: 'Método de costeo para el producto.',
-  })
-  costingMethod: CostingMethod;
 }

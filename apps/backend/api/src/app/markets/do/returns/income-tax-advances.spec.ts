@@ -170,7 +170,7 @@ describe('DGII — ISR de sociedades: tasa y anticipos (Ley 30-26)', () => {
       ).toEqual({
         refusal: {
           messageKey: 'compliance.do.advance_amount_invalid',
-          params: { option: 'ingresosBrutosAnterior' },
+          params: { option: { messageKey: 'returns.do.option.ingresos_brutos_anterior' } },
         },
       });
     });

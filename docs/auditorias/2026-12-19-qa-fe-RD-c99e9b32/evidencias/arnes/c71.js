@@ -1,0 +1,10 @@
+await p.goto('http://localhost:4200/e/virtex-dev/reports/fiscal-returns', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2500);
+const b = p.locator('tr', { hasText: 'diciembre de 2026' }).first().locator('button.fr-cell').first();
+const box = await b.boundingBox(); console.log('BOX', JSON.stringify(box), 'VIEWPORT', JSON.stringify(p.viewportSize()));
+const top = await b.evaluate(e => { const r = e.getBoundingClientRect(); const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return el ? el.outerHTML.slice(0, 300) : 'none'; });
+console.log('TOP', top);
+await b.evaluate(e => e.click());
+await p.waitForTimeout(1500);
+const det = await p.locator('section.fr-detail').first().innerText().catch(e => 'none ' + e.message);
+console.log('DETAIL', det.slice(0, 1500));

@@ -1,0 +1,13 @@
+await frOpen();
+await frCell(0);
+await frClick(0, 'Comprobar'); await p.waitForTimeout(3000);
+console.log('DETAIL-AFTER-CHECK', (await frDetail()).slice(0, 3000));
+console.log('TOASTS', JSON.stringify(await frToasts()).slice(0, 1500));
+await p.locator('section.fr-detail').first().evaluate(e => e.scrollIntoView());
+await shot(p, '68a-606-comprobar');
+await frDownload(0, '606-202612.txt');
+await p.waitForTimeout(1500);
+console.log('TOASTS2', JSON.stringify(await frToasts()).slice(0, 1500));
+console.log('DETAIL-AFTER-DL', (await frDetail()).slice(0, 1500));
+await shot(p, '68b-606-descargado');
+console.log('RESPS', JSON.stringify(frResps, null, 1).slice(0, 5000));

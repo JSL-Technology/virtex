@@ -32,6 +32,7 @@ describeWithDb('purchasing', () => {
    * Here it is the port the order talks to, so what the order hands over can be asserted.
    */
   const goodsReceipts = {
+    holdGoods: jest.fn(async () => undefined),
     receiveGoods: jest.fn(async (_m: unknown, _org: string, receipt: { lines: readonly unknown[] }) => ({
       journalEntryId: null,
       stocked: receipt.lines.map(() => false),
@@ -39,7 +40,7 @@ describeWithDb('purchasing', () => {
       warehouseId: null,
     })),
     returnGoods: jest.fn(async () => null),
-    absorbReceivedCostDifference: jest.fn(async () => ({ absorbed: 0, units: 0 })),
+    absorbReceivedCostDifferences: jest.fn(async (_m: unknown, _o: string, asked: readonly unknown[]) => asked.map(() => ({ absorbed: 0, units: 0 }))),
   };
 
   let organizationId: string;

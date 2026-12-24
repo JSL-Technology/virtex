@@ -1,5 +1,6 @@
 import { EntityManager } from 'typeorm';
-import { CashCountLine, cashDenominationsOf, tallyCashCount } from '@virtex/shared/types';
+import { tallyCashCount } from '@virtex/shared/money';
+import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
 import { BadRequestError } from '../i18n/localized.exception';
 import { roundAmount } from '../common/money';
 import { PosCashCountStage, PosShiftCashCount } from './entities/pos-shift-cash-count.entity';

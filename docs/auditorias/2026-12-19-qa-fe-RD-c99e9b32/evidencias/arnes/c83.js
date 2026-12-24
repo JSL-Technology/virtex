@@ -1,0 +1,20 @@
+const rs = []; p.on('response', async (r) => { if (r.request().method() !== 'GET' && /localhost:3000/.test(r.url()) && !/workspace/.test(r.url())) { let b=''; try { b = (await r.text()).slice(0, 600); } catch {} rs.push(r.status() + ' ' + r.request().method() + ' ' + r.url().replace('http://localhost:3000','') + ' ' + b); } });
+await p.goto('http://localhost:4200/e/virtex-dev/invoices/9578b6d6-f66e-48d0-abeb-e211d0617e98', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+await p.getByRole('button', { name: 'Nota de crédito' }).click();
+await p.waitForTimeout(1500);
+const sec = p.locator('section, form, div').filter({ hasText: /^Emitir nota de crédito/ }).last();
+const inputs = await p.locator('#main-content input:visible, #main-content select:visible, #main-content textarea:visible').evaluateAll(els => els.map(e => ({ tag: e.tagName, id: e.id, fc: e.getAttribute('formcontrolname'), aria: e.getAttribute('aria-label'), type: e.type, val: e.value })));
+console.log('INPUTS', JSON.stringify(inputs).slice(0, 1500));
+const t = await p.locator('#main-content').innerText(); const i = t.indexOf('Emitir nota de crédito'); console.log(t.slice(i, i + 900));
+await p.getByLabel('Acreditar ahora — Servicio de consultoría (hora)').fill('1');
+await p.locator('#main-content select:visible').last().selectOption('ANNULMENT').catch(() => {});
+await p.locator('#main-content textarea:visible').last().fill('Prueba QA: NC sobre e-CF rechazado');
+await p.getByRole('button', { name: 'Emitir nota de crédito' }).last().click();
+await p.waitForTimeout(3000);
+const d = await p.locator('[role=dialog]').allInnerTexts().catch(() => []); console.log('DLG', JSON.stringify(d).slice(0, 800));
+if (d.length) { await shot(p, '71c-nc-rechazado-confirm'); await p.locator('[role=dialog] button').last().click(); await p.waitForTimeout(3000); }
+const toasts = await p.locator('[role=alert], [role=status]').allInnerTexts().catch(() => []); console.log('TOASTS', JSON.stringify(toasts.filter(x => !/Periodo 2026-12/.test(x))).slice(0, 800));
+console.log('URL', p.url());
+await shot(p, '71d-nc-rechazado-resultado');
+console.log('RS', JSON.stringify(rs, null, 1).slice(0, 2500));

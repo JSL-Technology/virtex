@@ -3,6 +3,7 @@ import { convertMass, type ScaleReading } from '@virtex/shared/types';
 import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import { DeviceError } from '../../../devices/byte-channel';
 import { DevicesService } from '../../../devices/devices.service';
+import { round2, roundQuantity } from '../../../domain/money';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
 
@@ -102,10 +103,10 @@ export class WeighDialogComponent implements OnInit {
       return convertMass(reading.weight, reading.unit, item.unitOfMeasure) ?? 0;
     }
     const value = Number(this.typed().trim().replace(',', '.'));
-    return Number.isFinite(value) && value > 0 ? Math.round(value * 1e6) / 1e6 : 0;
+    return Number.isFinite(value) && value > 0 ? roundQuantity(value) : 0;
   });
   protected readonly quantityText = computed(() => this.format.number(this.quantity(), '1.3-3'));
-  protected readonly amount = computed(() => Math.round(this.quantity() * Number(this.till.weighPending()?.price ?? 0) * 100) / 100);
+  protected readonly amount = computed(() => round2(this.quantity() * Number(this.till.weighPending()?.price ?? 0)));
 
   ngOnInit(): void {
     if (this.devices.hasScale()) void this.read();

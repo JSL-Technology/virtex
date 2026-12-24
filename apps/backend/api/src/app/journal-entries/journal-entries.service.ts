@@ -20,6 +20,7 @@ import {
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { SaasService } from '../saas/saas.service';
+import { updateInPlace } from '../shared/database/update-in-place';
 import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
 import { WorkflowsService } from '../workflows/workflows.service';
 import {
@@ -28,11 +29,11 @@ import {
   PostingContext,
   ReversalPostingContext,
 } from './accounting-posting.port';
+import { journalsOf } from './books-of-company';
 import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
 import { ReverseJournalEntryDto, UpdateJournalEntryDto } from './dto/journal-entry-actions.dto';
 import { JournalEntryLine } from './entities/journal-entry-line.entity';
 import { JournalEntry, JournalEntryStatus } from './entities/journal-entry.entity';
-import { Journal } from './entities/journal.entity';
 import { describeEntryOrigin } from './entry-origin';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { LedgerNarrativeService } from './ledger-narrative.service';
@@ -144,8 +145,7 @@ export class JournalEntriesService {
         },
         { authored: true },
       );
-      composed.entry.modifiedFromEntryId = original.id;
-      composed.entry.modificationReason = modificationReason;
+      await updateInPlace(manager, JournalEntry, composed.entry, { modifiedFromEntryId: original.id, modificationReason });
       // By the larger of the two: turning 300,000 into 100 moves 300,000 out of the books, and asking
       // only about the 100 would let anyone empty an approved entry.
       const amount = Math.max(composed.totalDebit, totalOf(original));
@@ -215,7 +215,7 @@ export class JournalEntriesService {
     if (replayed) return replayed;
 
     const composed = await this.composer.compose(manager, createDto, organizationId, context, { authored: false });
-    return this.markPosted(manager, composed.entry, organizationId, context);
+    return this.markPosted(manager, composed.entry, organizationId, context, { periodHeld: true });
   }
 
   /**
@@ -268,10 +268,9 @@ export class JournalEntriesService {
       context.authorUserId ?? context.actorUserId ?? null,
       manager,
     );
-    if (!request) return this.putInForce(manager, entry, organizationId, context);
+    if (!request) return this.putInForce(manager, entry, organizationId, context, { periodHeld: true });
 
-    entry.status = JournalEntryStatus.PENDING_APPROVAL;
-    await manager.save(entry);
+    await updateInPlace(manager, JournalEntry, entry, { status: JournalEntryStatus.PENDING_APPROVAL });
     await this.recordAudit(manager, entry, organizationId, context, ActionType.CREATE, 'submitted-for-approval');
     // Announced once the entry has committed: its approvers are told about a request that exists.
     await this.afterCommit.runAfterCommit(manager, `approval ${request.id}`, () => this.workflowsService.announcePending(request.id));
@@ -313,12 +312,14 @@ export class JournalEntriesService {
   /** Take back an entry still waiting for approval: whoever proposed it, before anybody decides. */
   async withdraw(id: string, organizationId: string, actorUserId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      await manager.query(`SELECT 1 FROM "journal_entries" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [id, organizationId]);
-      const entry = await manager.findOneBy(JournalEntry, { id, organizationId });
-      if (!entry) throw new NotFoundError('journal_entries.entry_not_found');
-      if (entry.status !== JournalEntryStatus.PENDING_APPROVAL) throw new ConflictError('journal_entries.only_pending_can_be_withdrawn');
-      if (entry.createdByUserId !== actorUserId) throw new ForbiddenError('journal_entries.only_author_withdraws');
+      const proposed = await manager.findOneBy(JournalEntry, { id, organizationId });
+      if (!proposed) throw new NotFoundError('journal_entries.entry_not_found');
+      if (proposed.createdByUserId !== actorUserId) throw new ForbiddenError('journal_entries.only_author_withdraws');
+      // The request before the entry: whoever decides it locks them in that order. When somebody has
+      // just decided it, the entry read after the lock says so.
       await this.workflowsService.cancelPending(manager, organizationId, DocumentTypeForApproval.JOURNAL_ENTRY, id, actorUserId);
+      const entry = await manager.findOneOrFail(JournalEntry, { where: { id, organizationId }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' } });
+      if (entry.status !== JournalEntryStatus.PENDING_APPROVAL) throw new ConflictError('journal_entries.only_pending_can_be_withdrawn');
       await manager.update(JournalEntry, { id, organizationId }, { status: JournalEntryStatus.WITHDRAWN });
       await this.recordAudit(manager, { ...entry, status: JournalEntryStatus.WITHDRAWN } as JournalEntry, organizationId, { actorUserId }, ActionType.UPDATE, 'withdrawn');
     });
@@ -338,6 +339,7 @@ export class JournalEntriesService {
     entry: JournalEntry,
     organizationId: string,
     context: PostingContext,
+    period: { periodHeld?: boolean } = {},
   ): Promise<JournalEntry> {
     if (entry.modifiedFromEntryId) {
       const original = await this.correctable(manager, organizationId, entry.modifiedFromEntryId, entry.id);
@@ -351,7 +353,7 @@ export class JournalEntriesService {
         },
         { actorUserId: context.actorUserId, systemReason: 'modification-reversal' },
       );
-      const replacement = await this.markPosted(manager, entry, organizationId, context);
+      const replacement = await this.markPosted(manager, entry, organizationId, context, period);
       await manager.update(
         JournalEntry,
         { id: original.id, organizationId },
@@ -366,9 +368,9 @@ export class JournalEntriesService {
     }
     if (entry.reversesEntryId) {
       const original = await this.reversible(manager, organizationId, entry.reversesEntryId, entry.id);
-      return this.completeReversal(manager, original, entry, organizationId, context);
+      return this.completeReversal(manager, original, entry, organizationId, context, period);
     }
-    return this.markPosted(manager, entry, organizationId, context);
+    return this.markPosted(manager, entry, organizationId, context, period);
   }
 
   /**
@@ -383,6 +385,11 @@ export class JournalEntriesService {
     entry: JournalEntry,
     organizationId: string,
     context: PostingContext,
+    /**
+     * Composing the entry resolved the period on this same transaction a moment ago, and its row is
+     * still locked, so nobody can have closed it since. Never for an entry composed in another.
+     */
+    { periodHeld = false }: { periodHeld?: boolean } = {},
   ): Promise<JournalEntry> {
     // The period is checked again HERE, not only when the entry was composed.
     //
@@ -390,24 +397,30 @@ export class JournalEntriesService {
     // approves it, and those are different moments — days apart in a tenant with a real approval
     // chain. If the period closed in between, the first check is stale and the entry would land
     // in a month the taxpayer has already declared. This is the only place every posting passes
-    // through, so it is where the check has to be for it to be unskippable.
-    await resolvePostingPeriod(manager, organizationId, entry.date, context.module ?? ModuleSlug.GL, {
-      allowClosedPeriod: context.allowClosedPeriod === true,
-      openNextYear: context.allowClosedPeriod !== true,
-    });
+    // through, so it is where the check has to be: only who has just made it may say so.
+    if (!periodHeld) {
+      await resolvePostingPeriod(manager, organizationId, entry.date, context.module ?? ModuleSlug.GL, {
+        allowClosedPeriod: context.allowClosedPeriod === true,
+        openNextYear: context.allowClosedPeriod !== true,
+      });
+    }
 
-    const journal = await manager.findOneByOrFail(Journal, { id: entry.journalId });
+    const journal = (await journalsOf(manager, organizationId)).find(({ id }) => id === entry.journalId);
+    if (!journal) throw new BadRequestError('journal_entries.specified_journal_does_not_exist_organization');
 
-    entry.entryNumber = await this.numbering.allocate(
+    const entryNumber = await this.numbering.allocate(
       manager,
       organizationId,
       journal,
       entry.date instanceof Date ? entry.date : new Date(`${entry.date}T00:00:00Z`),
     );
-    entry.status = JournalEntryStatus.POSTED;
-    entry.postedByUserId = context.actorUserId ?? null;
-    entry.postedAt = new Date();
-    const posted = await manager.save(entry);
+    // Its header, and nothing of its lines: they are as they were written.
+    const posted = await updateInPlace(manager, JournalEntry, entry, {
+      entryNumber,
+      status: JournalEntryStatus.POSTED,
+      postedByUserId: context.actorUserId ?? null,
+      postedAt: new Date(),
+    });
 
     await this.recordAudit(manager, posted, organizationId, context, ActionType.CREATE, 'posted');
 
@@ -577,7 +590,7 @@ export class JournalEntriesService {
     context: ReversalPostingContext,
   ): Promise<JournalEntry> {
     const composed = await this.composeReversal(manager, original, organizationId, options, context);
-    return this.completeReversal(manager, original, composed.entry, organizationId, context);
+    return this.completeReversal(manager, original, composed.entry, organizationId, context, { periodHeld: true });
   }
 
   /** Post a composed reversal and mark the original as reversed by it. */
@@ -587,8 +600,9 @@ export class JournalEntriesService {
     reversalEntry: JournalEntry,
     organizationId: string,
     context: PostingContext,
+    period: { periodHeld?: boolean } = {},
   ): Promise<JournalEntry> {
-    const reversal = await this.markPosted(manager, reversalEntry, organizationId, context);
+    const reversal = await this.markPosted(manager, reversalEntry, organizationId, context, period);
 
     // Targeted UPDATE rather than `save` on a stale in-memory copy. Saving the entity that was
     // loaded before the reversal ran writes back every column it holds, which is how `isReversed`
@@ -693,8 +707,7 @@ export class JournalEntriesService {
       },
       { authored: false },
     );
-    composed.entry.reversesEntryId = original.id;
-    await manager.save(composed.entry);
+    await updateInPlace(manager, JournalEntry, composed.entry, { reversesEntryId: original.id });
     return composed;
   }
 

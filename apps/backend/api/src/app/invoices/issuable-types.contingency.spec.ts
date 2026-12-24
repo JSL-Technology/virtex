@@ -1,3 +1,4 @@
+import { Invoice, InvoiceType } from './entities/invoice.entity';
 import { InvoicesService } from './invoices.service';
 
 /**
@@ -70,5 +71,25 @@ describe('issuable types under the e-CF contingency rule (DO)', () => {
     const { service } = serviceWith({ paper: { declarationRequired: false, covered: true } });
     const types = await service.issuableTypes('org-1', 'DO', '2026-12-10');
     expect(byCode(types)['B01']).toMatchObject({ issuable: true, blockedBy: null });
+  });
+
+  it.each([
+    ['outside a contingency, an electronic note', { declarationRequired: true, covered: false }, { emissionKind: 'ELECTRONIC' }],
+    ['under one it declared, the pre-printed note first (R-03)', { declarationRequired: true, covered: true }, { preferTraditional: true }],
+    ['not yet issuing electronically, the series of the invoice', { declarationRequired: false, covered: true }, { emissionKind: null }],
+  ])('a note is numbered by what the company may issue: %s', async (_label, paper, emission) => {
+    const { service } = serviceWith({ paper });
+    const assignCreditNoteNumber = jest.fn(async (_context: Record<string, unknown>) => ({ fiscalNumber: 'X', documentType: 'X' }));
+    Object.assign(service, {
+      fiscalAdapterFactory: { ...(service as any).fiscalAdapterFactory, getAdapter: async () => ({ assignCreditNoteNumber }) },
+      fiscalToday: async () => '2026-12-10',
+      requireOriginal: async () => ({ fiscalNumber: 'E310000000001' }),
+    });
+    (service as any).contingencies.assertPaperAllowed = async () => undefined;
+    const manager = { getRepository: () => ({ findOne: async () => ({ id: 'org-1', country: 'DO', taxId: '131234569' }) }) };
+    await service.assignFiscalNumber({ type: InvoiceType.CREDIT_NOTE, branchId: 'branch-1' } as Invoice, null, 'org-1', manager as never);
+
+    const { emissionKind, preferTraditional } = assignCreditNoteNumber.mock.calls[0][0];
+    expect({ emissionKind, preferTraditional }).toEqual({ emissionKind: undefined, preferTraditional: undefined, ...emission });
   });
 });

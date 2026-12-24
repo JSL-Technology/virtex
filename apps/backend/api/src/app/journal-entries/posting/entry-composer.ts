@@ -13,8 +13,8 @@ import { normaliseDimensionTags } from '../../dimensions/dimension-tags';
 import { BadRequestError, ConflictError, UnprocessableEntityError } from '../../i18n/localized.exception';
 import { organizationLedgerAccounts } from '../../organizations/contracts/ledger-accounts.contract';
 import { ModuleSlug, type PostingContext } from '../accounting-posting.port';
+import { defaultLedgerOf, journalsOf } from '../books-of-company';
 import type { CreateJournalEntryDto, CreateJournalEntryLineDto } from '../dto/create-journal-entry.dto';
-import { Journal } from '../entities/journal.entity';
 import { JournalEntry, JournalEntryStatus, JournalEntryType } from '../entities/journal-entry.entity';
 import { JournalEntryLine } from '../entities/journal-entry-line.entity';
 import { JournalEntryLineValuation } from '../entities/journal-entry-line-valuation.entity';
@@ -93,10 +93,7 @@ export class EntryComposer {
       );
     }
 
-    const defaultLedger = await manager.findOneBy(Ledger, {
-      organizationId,
-      isDefault: true,
-    });
+    const defaultLedger = await defaultLedgerOf(manager, organizationId);
     if (!defaultLedger) {
       throw new BadRequestError(
         'journal_entries.no_default_ledger_has_configured_organization',
@@ -127,7 +124,7 @@ export class EntryComposer {
       postingLedger = requested;
     }
 
-    const journal = await manager.findOneBy(Journal, { id: journalId, organizationId });
+    const journal = (await journalsOf(manager, organizationId)).find(({ id }) => id === journalId);
     if (!journal) {
       throw new BadRequestError('journal_entries.specified_journal_does_not_exist_organization');
     }

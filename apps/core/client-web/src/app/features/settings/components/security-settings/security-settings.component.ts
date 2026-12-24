@@ -23,13 +23,14 @@ import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { DeviceIconComponent } from './device-icon.component';
 import { DeviceIconId, deviceIconFor, isDesktopApp } from './device-presentation';
+import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 
 type SetupStep = 'INTRO' | 'EMAIL_VERIFY' | 'QR_SETUP' | 'BACKUP_CODES';
 
 @Component({
   selector: 'app-security-settings',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, QRCodeComponent, FormsModule, ConfirmationModalComponent, OtpComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDialogComponent, VxBadgeComponent, DeviceIconComponent],
+  imports: [CountryNamePipe, CommonModule, LucideAngularModule, TranslateModule, QRCodeComponent, FormsModule, ConfirmationModalComponent, OtpComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDialogComponent, VxBadgeComponent, DeviceIconComponent],
   templateUrl: './security-settings.component.html',
   styleUrls: ['./security-settings.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

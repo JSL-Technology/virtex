@@ -1,6 +1,7 @@
 import axios, { AxiosError, AxiosHeaders } from 'axios';
 import { ServiceUnavailableError } from '../../../i18n/localized.exception';
-import { DgiiTransportService } from './dgii-transport.service';
+import { DgiiTransportService, ECF_VALIDITY_NOT_OFFERED, RANGE_VOID_NOT_OFFERED } from './dgii-transport.service';
+import { AuthorityServiceNotOfferedError } from '../fiscal-regime.types';
 import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { DGII_HTTPS_AGENT } from './dgii-http';
 import { decisiveTrackId } from './dgii.adapter';
@@ -27,8 +28,7 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
     voidRange: 'https://ecf.dgii.gov.do/testecf/anulacionrangos/api/operaciones/anularrango',
   };
   const config = { httpTimeoutMs: 1_000, transmissionEndpointsFor: async () => endpoints };
-  const auth = { invalidate: jest.fn(async () => undefined) };
-  const transport = new DgiiTransportService(config as never, auth as never);
+  const transport = new DgiiTransportService(config as never);
 
   beforeEach(() => {
     mocked.get.mockReset();
@@ -67,10 +67,12 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
     await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
   });
 
-  it('drops the token and retries on a 401', async () => {
+  it('reports a 401 as the token refused, never as the document rejected: the session renews it', async () => {
     mocked.post.mockRejectedValue(httpError(401, ''));
-    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toBeInstanceOf(ServiceUnavailableError);
-    expect(auth.invalidate).toHaveBeenCalledWith('org');
+    await expect(transport.sendEcf('org', 'tok', '<ECF/>', '131190316', 'E310000000001')).rejects.toMatchObject({
+      messageKey: 'einvoicing.transport.authority_token_rejected',
+      httpStatus: 401,
+    });
   });
 
   it('reads «TrackId no encontrado.» (HTTP 400) as nothing received, not as an outage', async () => {
@@ -83,10 +85,27 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
   it('says «nobody to ask» where the environment publishes no trackId lookup, without calling anything', async () => {
     const certification = new DgiiTransportService(
       { httpTimeoutMs: 1_000, transmissionEndpointsFor: async () => ({ ...endpoints, trackIds: null }) } as never,
-      auth as never,
     );
     await expect(certification.queryTrackIds('org', 'tok', '131190316', 'E310000000001')).resolves.toBeNull();
     expect(mocked.get).not.toHaveBeenCalled();
+  });
+
+  it('refuses, without calling anything, the status query and the range annulment where certification publishes neither (R-21)', async () => {
+    const certification = new DgiiTransportService({
+      httpTimeoutMs: 1_000,
+      transmissionEndpointsFor: async () => ({ ...endpoints, environment: 'CerteCF', ecfValidity: null, voidRange: null }),
+      endpointsFor: async () => ({ ...endpoints, environment: 'CerteCF', ecfValidity: null, voidRange: null }),
+    } as never);
+    const validity = certification.queryEcfValidity('org', 'tok', { rncEmisor: '131190316', eNcf: 'E310000000001' });
+    await expect(validity).rejects.toBeInstanceOf(AuthorityServiceNotOfferedError);
+    await expect(validity).rejects.toMatchObject({ messageKey: ECF_VALIDITY_NOT_OFFERED, params: { environment: 'CerteCF' } });
+    const annulment = certification.voidSequenceRange('org', 'tok', '<ANECF/>');
+    await expect(annulment).rejects.toMatchObject({ messageKey: RANGE_VOID_NOT_OFFERED, params: { environment: 'CerteCF' } });
+    expect(mocked.get).not.toHaveBeenCalled();
+    expect(mocked.post).not.toHaveBeenCalled();
+    await expect(certification.offers('org', 'voidRange')).resolves.toEqual({ offered: false, environment: 'CerteCF' });
+    const testing = new DgiiTransportService({ httpTimeoutMs: 1_000, endpointsFor: async () => ({ ...endpoints, environment: 'TesteCF' }) } as never);
+    await expect(testing.offers('org', 'voidRange')).resolves.toEqual({ offered: true, environment: 'TesteCF' });
   });
 
   it('names a commercial approval RNCComprador + e-NCF, as the standard asks', async () => {
@@ -97,6 +116,50 @@ describe('DgiiTransportService against the DGII services as they answer', () => 
     const body = form.getBuffer().toString();
     expect(body).toContain('filename="101672919E310000000001.xml"');
     expect(body).toContain('Content-Type: text/xml');
+  });
+
+  // «Recepción de aprobación comercial»: { mensaje: [], estado, codigo } (*Descripción Técnica
+  // Servicios DGII*, pág. 33–34). None of its words is one of a document's reception, and a refusal
+  // was recorded as sent (QA-16).
+  it.each([
+    [{ mensaje: [], estado: 'Aprobación comercial aprobada', codigo: '1' }, 'Aceptado', []],
+    [
+      { mensaje: ['Factura no encontrada para esta Aprobación Comercial'], estado: 'Aprobación comercial rechazada', codigo: '2' },
+      'Rechazado',
+      ['Factura no encontrada para esta Aprobación Comercial'],
+    ],
+    [{ mensaje: ['Certificado y/o firma inválida.'], estado: '', codigo: 2 }, 'Rechazado', ['Certificado y/o firma inválida.']],
+  ])('reads the DGII’s own answer to an approval: %j', async (data, estado, mensajes) => {
+    mocked.post.mockResolvedValue({ data });
+    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001')).resolves.toMatchObject({ estado, mensajes });
+  });
+
+  it('retries an approval the DGII could not process and asks for again', async () => {
+    mocked.post.mockResolvedValue({
+      data: { mensaje: ['No fue posible procesar la Aprobación Comercial. Favor intentar nuevamente'], estado: 'Aprobación comercial rechazada', codigo: '2' },
+    });
+    await expect(transport.sendCommercialApproval('org', 'tok', '<ACECF/>', '101672919', 'E310000000001')).rejects.toMatchObject({
+      messageKey: 'einvoicing.do.authority_asks_to_send_again',
+      delivery: 'NOT_DELIVERED',
+    });
+  });
+
+  // «Anulación de e-NCF»: { rnc, codigo, nombre, mensajes: [] }, with no state (pág. 36–37).
+  it.each([
+    [['Las secuencias fueron anuladas correctamente'], 'Aceptado'],
+    [['Las secuencias fueron anuladas correctamente con excepción de las secuencias del detalle'], 'Aceptado Condicional'],
+    [['No fue posible anular las secuencias'], 'Rechazado'],
+  ])('reads the DGII’s own answer to an annulment: %j', async (mensajes, estado) => {
+    mocked.post.mockResolvedValue({ data: { rnc: '101672919', codigo: '01', nombre: 'Anulación', mensajes } });
+    await expect(transport.voidSequenceRange('org', 'tok', '<ANECF/>')).resolves.toMatchObject({ estado, mensajes });
+  });
+
+  it.each(['sendCommercialApproval', 'voidSequenceRange'] as const)('reads a 4xx of %s as the DGII’s refusal, not as an outage to retry', async (service) => {
+    mocked.post.mockRejectedValue(httpError(400, { mensajes: ['El archivo XML no cumple con la especificación técnica'] }));
+    await expect(transport[service]('org', 'tok', '<X/>', '101672919', 'E310000000001')).resolves.toMatchObject({
+      estado: 'Rechazado',
+      mensajes: ['El archivo XML no cumple con la especificación técnica'],
+    });
   });
 
   it('keeps the DGII’s message when it refuses an approval', async () => {

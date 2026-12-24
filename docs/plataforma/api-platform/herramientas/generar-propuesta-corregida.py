@@ -43,7 +43,7 @@ else:
 
 CHANGES = '02-cambios-y-justificacion.md'
 TABLE_HEADING = '## Líneas de la versión original que cambiaron'
-ADR = '../../arquitectura/adr/0033-virtex-api-platform.md'
+ADR = '../../arquitectura/adr/0034-virtex-api-platform.md'
 JOINT_PLAN = '../implantacion-conjunta-api-y-business-network.md'
 
 
@@ -138,7 +138,7 @@ replace(
         'Decía `GET /api/v1/organizations` y el resto bajo `/api/v1`. La API pública tiene su propia dirección, '
         '`https://api.virtex.com/v1/...`, la misma que esta propuesta usa desde 6.1. La sirve un proceso aparte de la '
         'misma imagen, sin cookies, con CORS sin credenciales y con sus propias reglas de WAF y sus límites. El '
-        'subdominio `api.` se añade a la tabla de subdominios del capítulo 08 cuando se acepte ADR-0033, y lo confirma '
+        'subdominio `api.` se añade a la tabla de subdominios del capítulo 08 cuando se acepte ADR-0034, y lo confirma '
         'el responsable del producto, que es quien decide los subdominios (ADR-0014). `/api/v1` '
         'sigue siendo la API interna de las aplicaciones de VIRTEX, cuyas rutas tienen nombres pensados para sus '
         'pantallas: los productos están en `/api/v1/inventory` y los almacenes en `/api/v1/wms/warehouses`. Por eso la '
@@ -904,7 +904,7 @@ after(
     '* Plan de pruebas y criterios de aceptación.\n',
     add('A11', 'la especificación ya empezó',
         f'Esa especificación ya empezó en esta carpeta: esta propuesta corregida, el [análisis](03-analisis-inicial.md), '
-        f'[ADR-0033]({ADR}) y el [plan de implantación conjunta con Business Network]({JOINT_PLAN}). El resto de la lista '
+        f'[ADR-0034]({ADR}) y el [plan de implantación conjunta con Business Network]({JOINT_PLAN}). El resto de la lista '
         f'son los entregables de la fase 1 (17). Que la API sea además una línea de negocio propia es una decisión '
         f'comercial del responsable del producto (ADR-0026).'),
 )
@@ -1043,7 +1043,7 @@ if changes != [f'C{n}' for n in range(1, 15)] or additions != [f'A{n}' for n in 
     raise SystemExit(f'faltan cambios o adiciones en el texto: {changes} {additions}')
 header = (
     '# VIRTEX API Platform — propuesta corregida\n\n'
-    f'**Estado:** `planned` · Propuesta · 2026-12-20 · Decisión registrada en [ADR-0033]({ADR}) (propuesta).\n\n'
+    f'**Estado:** `planned` · Propuesta · 2026-12-20 · Decisión registrada en [ADR-0034]({ADR}) (propuesta).\n\n'
     'Es la propuesta original completa ([00-propuesta-original.txt](00-propuesta-original.txt)), sin omitir ni resumir '
     f'nada, con {len(changes)} cambios y {len(additions)} adiciones aplicados en su sitio. Cada cambio queda marcado:\n\n'
     '- **✎ Corrección Cn**: el texto de la propuesta se cambió. El recuadro cita lo que decía y explica por qué.\n'

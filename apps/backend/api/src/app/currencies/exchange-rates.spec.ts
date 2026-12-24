@@ -149,7 +149,7 @@ describeWithDb('exchange rates', () => {
       .getRepository(ExchangeRate)
       .createQueryBuilder()
       .delete()
-      .where('"fromCurrency" IN (:...codes) OR "toCurrency" IN (:...codes)', {
+      .where('("fromCurrency" IN (:...codes) OR "toCurrency" IN (:...codes))', {
         codes: ['PYG', 'BOB', 'UYU'],
       })
       .execute();

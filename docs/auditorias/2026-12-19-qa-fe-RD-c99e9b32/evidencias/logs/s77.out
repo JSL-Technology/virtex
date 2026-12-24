@@ -1,0 +1,5 @@
+TOASTS606 ["Información\n\nGenerado: 4 registros."]
+SAVED dl/returns/606-202612-v2.txt DGII_606_202612.txt
+HEADS []
+console=1 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)

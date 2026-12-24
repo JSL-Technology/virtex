@@ -1,0 +1,10 @@
+DLG ["Anular la factura\n\nIndica el motivo de la anulación. Queda registrado y es visible en la auditoría.\n\nCancelar\nAceptar"]
+DB ["","Cancelar","Aceptar"]
+HEAD Factura de proveedor Sin NCF | Factura de proveedor Sin NCF | Declaraciones fiscales | Factura de proveedor B1700000001 | 6 | Factura de proveedor Sin NCF | ANULADA |  | Cloud Services Inc. |  | Mapa de relaciones | Factura anuladaRegistrada sin número de documento para el 609; se sustituye por la factura con B17.Se registró el asiento de reversión en el libro mayor. | Información general | Fecha de emisión | 19/12
+RS [
+ "200 POST /api/v1/accounts-payable/5577b224-26b1-4ffb-b363-1fc9c51523ff/submit-for-approval {\"id\":\"5577b224-26b1-4ffb-b363-1fc9c51523ff\",\"organizationId\":\"3398d0d5-2252-4b9f-8a19-2adf2013b3e0\",\"branchId\":null,\"vendorId\":\"20507be6-4314-408e-a29e-24b9959dcdd7\",\"purchaseOrderId\":null,\"supplierFiscalNumber\":\"B1700000001\",\"receiptWarehouseId\":null,\"supplierInvoiceNumber\":\"INV-2026-1202\",\"date\":",
+ "200 POST /api/v1/accounts-payable/25aa09f9-4266-4a02-9a1f-63ec9151a63d/void {\"id\":\"25aa09f9-4266-4a02-9a1f-63ec9151a63d\",\"organizationId\":\"3398d0d5-2252-4b9f-8a19-2adf2013b3e0\",\"branchId\":null,\"vendorId\":\"20507be6-4314-408e-a29e-24b9959dcdd7\",\"purchaseOrderId\":null,\"supplierFiscalNumber\":null,\"receiptWarehouseId\":null,\"supplierInvoiceNumber\":\"INV-2026-1201\",\"date\":\"2026-12-"
+]
+console=2 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)

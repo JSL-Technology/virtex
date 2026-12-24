@@ -1,0 +1,16 @@
+{
+  "$comment": "What the current version no longer needs and the one before it still does. A migration that dropped it now would leave no way back from a bad release (docs/operacion/releases-y-reversion.md): a migration of the next version drops it, and its entry goes with it. `match` is how check-schema-drift.mjs recognises an object no entity maps any more; one the code still keeps written for the previous version has none.",
+  "objects": [
+    {
+      "match": "ALTER TABLE \"products\" DROP (CONSTRAINT \"CHK_products_costing_method\"|COLUMN \"costingMethod\")|DROP TYPE \"public\".\"products_costingmethod_enum\"",
+      "what": "products.\"costingMethod\", its type and its check",
+      "leftUnusedBy": "1790133800000-OneCostingMethod",
+      "why": "The previous version names it in every read of a product: without it, it cannot issue an invoice."
+    },
+    {
+      "what": "approval_requests.\"currentStep\", the table approval_step_actions and its type, the trigger tg_approval_step_actions_detach_run with its function virtex_detach_approval_run(), the index IDX_approval_requests_without_run, and approval_requests.instance_id admitting null",
+      "leftUnusedBy": "1790133900000-ApprovalsRunOnTheWorkflowEngine",
+      "why": "The previous version decides approvals on them. The migration that drops them first gives a run to the requests without one (giveRequestsTheirRun), and takes ApprovalStepAction, ApprovalRequest.currentStep and WorkflowsService.adopt away."
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+(node:4901) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✓ un inquilino recién creado solo espera un rango de comprobantes y su tipo de ingreso para facturar — invoices.gaps.fiscal_sequence; invoices.gaps.document_fiscal_attributes
+✓ un inquilino nuevo emite ambas series
+✓ declarado el tipo de ingreso, solo falta el rango — invoices.gaps.fiscal_sequence
+✓ un rango solapado es rechazado, como en cualquier mercado
+✓ con rangos pero sin certificado, el inquilino espera solo su certificado de firma — invoices.gaps.signing_certificate
+✓ un borrador no consume numeración fiscal
+✓ un borrador no se contabiliza
+✓ un borrador guarda el descuento y el cargo por servicio como se escribieron — {"discount":0.1,"service":0.1}
+✓ editar un borrador reemplaza sus líneas y conserva sus términos — {"lines":[3],"discount":300,"rate":0.1}
+✓ sin certificado, la emisión se bloquea
+✓ el bloqueo lleva a cargar el certificado — /overview#settings/fiscal
+✓ un intento bloqueado no consume numeración
+✓ un emisor electrónico no emite serie B sin contingencia declarada — invoices.type_blocked.no_contingency · listo false
+✓ con un rango B y sin certificado, el inquilino puede facturar —  · tipo TRADITIONAL
+✓ el E31 se ofrece, pero bloqueado por el certificado
+✓ sin elegir tipo, sale un B01 al contribuyente — B0100000001
+✓ un NCF tradicional no se transmite a la DGII
+✓ un NCF tradicional se contabiliza igual
+✓ un producto no puede llevar un impuesto porcentual como fijo — inventory.excise_tax_must_be_fixed
+✓ el impuesto fijo se cobra por unidad: 6 × 50 — selectivo 300, por unidad 50
+✓ y entra en la base del ITBIS: (6.000 + 300) × 18 % — 1134
+✓ el total suma el selectivo — 7434
+✓ un impuesto fijo no vigente no se cobra ni se omite: se rechaza — invoices.fixed_tax_not_in_force
+✓ un producto con ISC específico no necesita impuesto fijo propio: el monto lo publica la DGII — {"codes":{"subquantity":"0.355","alcoholDegrees":"5","iscSpecificCode":"006","iscAdValoremCode":"023","referenceQuantity":"24","referenceUnitPrice":"150"},"tax":null}
+✓ el ISC específico de oct-dic 2026 es el de la DGII: RD$768.65 por litro de alcohol absoluto — {"code":"006","printedRate":768.65,"amount":3274.45,"inConsumptionTaxBase":true}
+✓ fuera del catálogo oficial, sin impuesto fijo del producto, se rechaza — invoices.excise.do.specific_rate_missing
+✓ un impuesto fijo vencido no estorba en fechas que cubre el catálogo
+✓ en modalidad electrónica, un B02 se rechaza
+✓ con rangos y certificado, el inquilino está listo para facturar
+✓ la previsualización dice que se puede emitir
+✓ la previsualización muestra el asiento
+✓ el asiento previsualizado cuadra — debe 2360 / haber 2360
+✓ la previsualización dice qué número fiscal consumiría
+✓ previsualizar no emite el documento
+✓ previsualizar no contabiliza
+✓ previsualizar no consume numeración
+✓ el costo de la venta es el del inventario al salir, no el del borrador — costo 1500, esperado 1500
+✓ el asiento de costo contabiliza lo que salió del kárdex — contabilizado 1500
+✓ al emitir se asigna un e-NCF — E310000000001
+✓ el e-NCF lleva su fecha de vencimiento — 2027-12-31
+✓ la emisión genera un asiento contable
+✓ la emisión contabiliza el costo de la venta
+✓ el e-CF emitido tiene su registro de envío — PENDING
+✓ el envío queda en el buzón único, como régimen de su mercado — DO / DGII e-CF / E31
+✓ el número que previsualizó es el que se emitió — previsto E310000000001, emitido E310000000001
+✓ el importe que previsualizó es el que se contabilizó — previsto 2360, contabilizado 2360
+✓ la previsualización no dejó asientos huérfanos — antes 3, después 5
+✓ la factura emitida se imprime en PDF con Chromium — 84600 bytes, 1 página(s)
+✓ y el PDF es el de esa factura — FACTURA FAC-00000001
+✓ fuera de contingencia, la nota de débito de un B01 sale como E33 — E330000000001
+✓ bajo contingencia, la nota de débito de un B01 sale como B03, con su motivo canónico — B0300000001 · LATE_PAYMENT_INTEREST
+✓ y cobra lo que suma: 500 + 18 % = 590, pendiente de cobro — 590 / 590 / Pending
+✓ la nota de débito se contabiliza como una venta — debe 590
+✓ el tratamiento fiscal de cada cargo es el que se indica, no uno supuesto — ITBIS 0
+✓ la de un E31 sale como E33 y queda por transmitir — E330000000002 · PENDING
+✓ un e-CF no se anula: la ruta es la nota de crédito — CREDIT_NOTE_ONLY · invoices.cancellation_credit_note_only
+✓ y si se intenta, se rechaza diciendo por qué
+✓ una factura con nota de débito no se anula
+✓ un B01 se anula y se reporta, con los motivos de la DGII — REPORT · 10 motivos
+✓ sin motivo del catálogo, la anulación se rechaza
+✓ un motivo fuera del catálogo, también
+✓ la anulación deja la factura anulada y reportada, con su código — Void · REPORTED · 04
+✓ y devuelve la mercancía al almacén — antes 14, después 14
+✓ los asientos de anulación revierten la cuenta por cobrar y el costo — CxC neta 0 · 2 asientos
+✓ el 608 la declara con el código elegido — B0100000003|20261218|04
+✓ la factura a rechazar sale como e-CF — E310000000002
+✓ un e-CF rechazado no se declara en el 607
+✓ el rechazo dice que el número puede reutilizarse cuando la DGII no lo consumió — {"rejected":true,"numberReusable":true,"annulBlockedBy":null,"reissueBlockedBy":null,"messages":["Rechazado: RNC del comprador no válido"],"history":0}
+✓ un e-CF rechazado sigue sin poder anularse por la vía comercial
+✓ reemitido con el mismo e-NCF que la DGII no consumió, y el envío vuelve a empezar — E310000000002 · PENDING · 0
+✓ el intento rechazado queda archivado tal como se envió — 1 archivados
+✓ la corrección del comprador queda en el documento — Comprador Corregido SRL
+✓ reemitido, vuelve al 607 con su número
+✓ un documento que no está rechazado no se reemite
+✓ con la secuencia consumida, la reemisión lleva un e-NCF nuevo del mismo tipo — E310000000002 → E310000000003
+✓ el e-NCF consumido ya no está en el 607
+✓ anulado por rechazo: queda anulado con su modo propio y saldo cero — Void · REJECTED · 0
+✓ y la mercancía vuelve al almacén — antes 13, después 13
+✓ sus asientos se revierten — CxC neta 0
+✓ no se declara en el 607 ni en el 608
+✓ su e-NCF no consumido vuelve al rango — 1 en la reserva
+✓ el siguiente e-CF lleva ese número, sin hueco en la secuencia — E310000000004 → E310000000004
+✓ y es el que se declara en el 607
+✓ la nota de crédito anuló la factura; anulada la nota por rechazo, la factura vuelve a estar pendiente con su saldo — Void → Pending · saldo 2360 · acreditado 0
+✓ y las cantidades vuelven a poder acreditarse
+✓ la mercancía que la nota devolvió vuelve a salir — antes 10, después 10
+✓ un documento anulado por rechazo no se reemite
+✓ una retención que el régimen del comprador no justifica se rechaza
+✓ acepta cantidades fraccionadas
+✓ acepta una línea sin producto de catálogo
+✓ separa bienes de servicios — bienes 1520, servicios 1068.75
+✓ separa gravado de exento, con el descuento global prorrateado — exento 237.5, esperado 237.5
+✓ aplica propina legal — 258.88
+✓ descuenta la retención del importe a cobrar — total 3270.86, neto 3143.89
+✓ el total cuadra con sus componentes — esperado 3270.86, almacenado 3270.86
+✓ el mayor cuadra: débitos = créditos — débitos 48241.11, créditos 48241.11
+✓ la cuenta por cobrar queda deudora tras facturar — saldo 19232.89
+✓ la nota de crédito parcial se emite con su propio e-NCF — E340000000001
+✓ la nota de crédito guarda el motivo canónico que se le indicó — GOODS_RETURN → 3
+✓ la nota parcial reduce el saldo de la factura — antes 2360, después 1180
+✓ no se puede acreditar más de lo facturado
+✓ acreditar el total anula la operación y lo dice en términos del producto — ANNULMENT → 1
+✓ y la factura queda anulada por la nota de crédito — Void · CREDIT_NOTE
+✓ el tipo de comprobante es seleccionable — E320000000001
+✓ el mercado ofrece la entrega gratuita, en factura de consumo, con su cuenta de obsequios — {"documentTypes":["E32","B02"],"accountConfigured":true}
+✓ una entrega gratuita no va en crédito fiscal (E31)
+✓ ni lleva forma de pago
+✓ ni retención
+✓ ni se declara por debajo de su costo (art. 340.a) — invoices.gratuitous.value_below_cost
+✓ sin elegir tipo, la entrega gratuita sale como E32 — E320000000002
+✓ no deja nada por cobrar: queda saldada al emitirse — GRATUITOUS · Paid · por cobrar 0 · saldo 0
+✓ lleva el ITBIS de su valor: 1.000 × 18 % — 180
+✓ y la mercancía sale del almacén — antes 10, después 9
+✓ su asiento no toca la cuenta por cobrar, los ingresos ni el costo de ventas — {"receivable":0,"revenue":0,"cogs":0,"giveaway":580,"tax":180}
+✓ la empresa soporta el ITBIS y la mercancía como gasto de obsequios — ITBIS 180 · obsequios 580 · costo 400
+✓ no admite nota de débito: no hay precio que aumentar
+✓ la base de datos rechaza que una entrega gratuita deba algo — CHK_invoices_gratuitous_owes_nothing
+✓ su nota de crédito también es gratuita y revierte el gasto sin tocar la cuenta por cobrar — GRATUITOUS · por cobrar 0 · obsequios neto 0
+✓ no existen comprobantes con e-NCF duplicado — 0 duplicado(s)
+✓ en Colombia, los comprobantes electrónicos piden certificado
+✓ en Colombia no hay modalidad que elegir: todo es electrónico
+✓ en Colombia, cada tipo ofrecido se marca como electrónico desde el catálogo — 01:true
+✓ un certificado de una empresa dominicana se rechaza para la colombiana
+✓ el certificado colombiano se guarda para el régimen de la DIAN — DIAN
+✓ y queda ligado al NIT de la empresa — 9920135798
+✓ en EE. UU. la factura se numera en el idioma de sus libros — INV-00000001 · sin número fiscal
+✓ y se anula como documento comercial, sin catálogo de motivos — VOID · 0
+✓ un código de motivo de otro país no cabe ahí — invoices.cancellation_reason_code_not_applicable
+✓ la anulación comercial revierte la factura — Void · VOID
+✓ en EE. UU. no se ofrece la entrega gratuita
+✓ y si se pide, se rechaza en lugar de suponer sus reglas
+✓ y una nota de débito es un documento comercial con su serie — DN-00000001 · 25
+
+UN INQUILINO NUEVO EMITE, CONTABILIZA Y ACREDITA CORRECTAMENTE

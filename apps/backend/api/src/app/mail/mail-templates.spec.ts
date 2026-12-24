@@ -1,8 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import * as Handlebars from 'handlebars';
-import { MAIL_BRAND, registerMailPartials } from './mail-brand';
-import { mailTemplateHelpers } from './mail-template.helpers';
+import { MAIL_BRAND } from './mail-brand';
+import { MailRenderer } from './mail-renderer';
 import type { I18nService } from '../i18n/i18n.service';
 
 /**
@@ -24,8 +22,6 @@ import type { I18nService } from '../i18n/i18n.service';
  * the product looks like — `#0A66FF` in one, `#3498db` in another, unstyled HTML in two more.
  * Now they all opt into the `shell` partial, and the assertions below fail if one stops.
  */
-
-const TEMPLATES_DIR = join(__dirname, 'templates');
 
 /** Translation stands in for itself: the key comes back, so a missing key is visible. */
 const i18nStub = {
@@ -128,25 +124,16 @@ const CONTEXTS: Record<string, Record<string, unknown>> = {
   },
 };
 
-function render(template: string): string {
-  const source = readFileSync(join(TEMPLATES_DIR, `${template}.hbs`), 'utf8');
-  const compiled = Handlebars.compile(source, { strict: true });
-  return compiled({ ...baseContext, ...CONTEXTS[template] });
-}
-
 describe('transactional email templates', () => {
-  beforeAll(() => {
-    registerMailPartials(TEMPLATES_DIR);
-    Handlebars.registerHelper(mailTemplateHelpers(i18nStub));
-  });
+  // The renderer the processor sends with: what is asserted here is what reaches the recipient.
+  const renderer = new MailRenderer(i18nStub);
+  const render = (template: string): string => renderer.render(template, { ...baseContext, ...CONTEXTS[template] });
 
   /** Every `.hbs` at the top level is a template a send can name. None may be forgotten here. */
-  const templates = readdirSync(TEMPLATES_DIR)
-    .filter((f) => f.endsWith('.hbs'))
-    .map((f) => f.replace(/\.hbs$/, ''));
+  const templates = renderer.names();
 
   it('are all covered by this test', () => {
-    expect(templates.sort()).toEqual(Object.keys(CONTEXTS).sort());
+    expect(templates).toEqual(Object.keys(CONTEXTS).sort());
   });
 
   describe.each(templates)('%s', (template) => {
@@ -171,8 +158,39 @@ describe('transactional email templates', () => {
       expect(html).not.toMatch(/(href|src)=""/);
     });
 
+    /**
+     * The dark mode and the phone layout live in the `<style>` of the shell: a media query cannot be
+     * written on an element. A CSS inliner used to delete them from every message on its way out.
+     */
+    it('keeps the dark mode and the phone layout', () => {
+      const html = render(template);
+      expect(html).toContain('@media (prefers-color-scheme: dark)');
+      expect(html).toContain('@media screen and (max-width: 600px)');
+      expect(html).toContain(`.bg-card { background:${MAIL_BRAND.darkCard} !important; }`);
+    });
+
+    it('writes on each link what a client that strips <style> would lose', () => {
+      const links = render(template).match(/<a [^>]*>/g) ?? [];
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link).toContain('text-decoration:none');
+    });
+
     it('names the product once, from configuration', () => {
       expect(render(template)).toContain('Virtex');
     });
+  });
+
+  it('refuses a template it does not have, and never reads a name as a path', () => {
+    expect(() => renderer.render('../../package', {})).toThrow('There is no mail template named "../../package"');
+  });
+
+  it('fails on a variable it prints and the context does not carry', () => {
+    const context = { ...baseContext, name: 'Ana', registerUrl: 'https://app.example.test' };
+    expect(() => renderer.render('registration-failed', context)).toThrow(/"reference" not defined/);
+  });
+
+  it('keeps its helpers and partials to itself: the printed documents compile with another instance', () => {
+    expect(Handlebars.partials).not.toHaveProperty('shell');
+    expect(Handlebars.helpers).not.toHaveProperty('brand');
   });
 });

@@ -187,6 +187,34 @@ describe('PosPostingService', () => {
       expect(target.varianceJournalEntryId).toBeNull();
     });
 
+    it('is undone and booked again when a late sale explains part of it, on the day of the close', async () => {
+      const { service, ledger, manager } = build();
+      const target = { ...shift(), varianceJournalEntryId: 'je-close' };
+      const late = { saleId: 'b7c2f0aa-0000-4000-8000-000000000009', closedOn: '2026-11-03' };
+      await service.restateCashVariance(manager, target, 12.5, late, 'cashier-1');
+      expect(ledger.reverse.mock.calls[0].slice(1)).toEqual([
+        'org-1',
+        'je-close',
+        { date: '2026-11-03', reason: { key: 'ledger.pos.cash_variance_restated', params: { sale: 'B7C2F0AA' } } },
+        expect.objectContaining({ idempotencyKey: `pos-shift:${target.id}:variance:${late.saleId}:undone` }),
+      ]);
+      expect(entryOf(ledger).lines.map((l) => [l.accountId, l.debit, l.credit])).toEqual([
+        ['cash', 12.5, 0],
+        ['over-short', 0, 12.5],
+      ]);
+      expect(ledger.post.mock.calls[0][3]).toMatchObject({ idempotencyKey: `pos-shift:${target.id}:variance:${late.saleId}` });
+      expect(target.varianceJournalEntryId).toBe('je-GENERAL');
+    });
+
+    it('leaves the shift with no entry when the late sale explains it whole', async () => {
+      const { service, ledger, manager } = build();
+      const target = { ...shift(), varianceJournalEntryId: 'je-close' };
+      await service.restateCashVariance(manager, target, 0, { saleId: 'sale-9', closedOn: '2026-11-03' }, 'cashier-1');
+      expect(ledger.reverse).toHaveBeenCalledTimes(1);
+      expect(ledger.post).not.toHaveBeenCalled();
+      expect(target.varianceJournalEntryId).toBeNull();
+    });
+
     it('refuses to close off the books when there is nowhere to post the difference', async () => {
       for (const found of [{ ...settings, defaultCashOverShortAccountId: null }, { ...settings, defaultCashId: null }, null]) {
         const { service, ledger, manager } = build(found);

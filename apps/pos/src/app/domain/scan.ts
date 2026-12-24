@@ -7,7 +7,8 @@ import {
   type ScaleLabelLayout,
 } from '@virtex/shared/types';
 import type { CatalogueItem } from '../core/pos-api.service';
-import { findByCode, roundQuantity } from './cart';
+import { findByCode } from './cart';
+import { roundQuantity } from './money';
 
 /**
  * What a scan names, read the way the shop's devices write it (doc 15, V6):

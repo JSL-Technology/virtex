@@ -195,7 +195,7 @@
     "pt": "O lançamento não tem descrição."
   },
   "journal_entries.import.file_has_rows_rows_maximum_per": {
-    "es": "El archivo tiene {{rows}} filas y el máximo por importación es {{max}}. Divídalo en varios archivos.",
+    "es": "El archivo tiene {{rows}} filas y el máximo por importación es {{max}}. Divídelo en varios archivos.",
     "en": "The file has {{rows}} rows and the maximum per import is {{max}}. Split it into several files.",
     "pt": "O arquivo tem {{rows}} linhas e o máximo por importação é {{max}}. Divida-o em vários arquivos."
   },
@@ -216,7 +216,7 @@
   },
   "journal_entries.import.no_account_with_code_code_exists": {
     "es": "La cuenta con código «{{code}}» no existe en el catálogo de esta organización.",
-    "en": "No account with code “{{code}}” exists in this organisation's chart of accounts.",
+    "en": "No account with code “{{code}}” exists in this organization's chart of accounts.",
     "pt": "A conta com código «{{code}}» não existe no plano de contas desta organização."
   },
   "journal_entries.import.supplier_not_found": {
@@ -317,12 +317,12 @@
   "journal_entries.line_currency_amount_inconsistent": {
     "es": "La línea en {{currency}} no cuadra: {{foreign}} a la tasa {{rate}} son {{expected}}, pero la línea registra {{ledger}}.",
     "en": "The line in {{currency}} does not add up: {{foreign}} at rate {{rate}} is {{expected}}, but the line records {{ledger}}.",
-    "pt": "A linha em {{currency}} não bate: {{foreign}} à taxa {{rate}} são {{expected}}, mas a linha regista {{ledger}}."
+    "pt": "A linha em {{currency}} não bate: {{foreign}} à taxa {{rate}} são {{expected}}, mas a linha registra {{ledger}}."
   },
   "journal_entries.line_currency_amount_required": {
     "es": "Una línea en {{currency}} debe indicar su importe en esa moneda. Solo la revaluación registra ajustes sin importe en divisa.",
     "en": "A line in {{currency}} must state its amount in that currency. Only the revaluation records adjustments with no currency amount.",
-    "pt": "Uma linha em {{currency}} deve indicar o seu valor nessa moeda. Só a reavaliação regista ajustes sem valor em divisa."
+    "pt": "Uma linha em {{currency}} deve indicar o seu valor nessa moeda. Só a reavaliação registra ajustes sem valor em divisa."
   },
   "journal_entries.line_currency_base_amount_mismatch": {
     "es": "Una línea en {{currency}}, la moneda de los libros, debe llevar el mismo importe en divisa y en contabilidad.",

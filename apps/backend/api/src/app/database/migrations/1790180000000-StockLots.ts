@@ -202,9 +202,20 @@ export class StockLots1790180000000 implements MigrationInterface {
 
     // The same-tenant guard on the new foreign keys (migration SameTenantReferences).
     await q.query(`SELECT virtex_install_same_tenant_guards()`);
+    await q.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(q: QueryRunner): Promise<void> {
+    // The same-tenant guards fire on updates of the lot, so they go before the columns do.
+    for (const [table, constraint] of [
+      ['inventory_adjustment_lines', 'FK_inventory_adjustment_lines_lot'],
+      ['stock_movements', 'FK_stock_movements_lot'],
+    ]) {
+      await q.query(`
+        DO $$ BEGIN
+          EXECUTE format('DROP TRIGGER IF EXISTS %I ON "${table}"', 'tg_same_tenant_' || substr(md5('${constraint}'), 1, 24));
+        END $$`);
+    }
     await q.query(`ALTER TABLE "inventory_adjustment_lines" DROP CONSTRAINT IF EXISTS "FK_inventory_adjustment_lines_lot"`);
     for (const column of ['lot_manufactured_on', 'lot_expiry_date', 'lot_code', 'lot_id']) {
       await q.query(`ALTER TABLE "inventory_adjustment_lines" DROP COLUMN IF EXISTS "${column}"`);

@@ -1,0 +1,120 @@
+República Dominicana
+MINISTERIO DE HACIENDA
+DIRECCIÓN GENERAL DE IMPUESTOS INTERNOS
+RNC: 401-50625-4
+NORMA GENERAL NÚM. 10-2021
+CONSIDERANDO: Que la Constitución de la República Dominicana establece en su artículo 243 los
+principios de legalidad, justicia, igualdad y equidad como bases del régimen tributario, en miras del
+sostenimiento de las cargas públicas.
+CONSIDERANDO: Que el artículo 138 de la referida Constitución dispone que la Administración
+Pública está sujeta en su actuación a los principios de eficacia, jerarquía, objetividad, igualdad,
+transparencia, economía, publicidad y coordinación, con sometimiento pleno al ordenamiento jurídico del
+Estado.
+CONSIDERANDO: Que en virtud de los artículos 34 y 35 de la Ley núm. 11-92 del 16 de mayo de
+1992, que instaura el Código Tributario Dominicano, la Dirección General de Impuestos Internos (en lo
+adelante “DGII”) se encuentra facultada para dictar, actualizar y derogar las normas generales de
+administración y aplicación de los tributos, así como para interpretar administrativamente las leyes
+tributarias, lo que es cónsono con el espíritu de los citados artículos 138 y 243 de la Constitución de la
+República Dominicana, que trazan el marco de la actuación eficaz, objetiva y transparente de las
+Administraciones Públicas y la sujeción de la DGII a los principios pilares del Régimen Tributario y
+ordenamiento jurídico.
+CONSIDERANDO: Que es interés del Estado dominicano mejorar la eficiencia, productividad y
+transparencia de la Administración Pública, a través de la automatización de los procesos.
+CONSIDERANDO: Que la Ley núm. 126-02 sobre Comercio Electrónico, Documentos y Firmas
+Digitales, de fecha 04 de septiembre de 2002, establece las características y requerimientos para las
+prestadoras de servicios de confianza, las cuales se encuentran sujetas a la normativa nacional en materia
+de responsabilidad, según dispone el literal d) de su artículo 35.
+CONSIDERANDO: Que en virtud del Decreto núm. 254-06 que establece el Reglamento para la
+Regulación de la Impresión, Emisión y Entrega de Comprobantes Fiscales, de fecha 19 de junio de 2006,
+se crea la obligación de expedir los comprobantes fiscales que sustentan créditos fiscales, costos y gastos.
+Además, se establecen los mecanismos de control que utilizará la DGII en la lucha contra la evasión fiscal.
+CONSIDERANDO: Que con la entrada en vigor de la Norma General núm. 06-18 sobre Comprobantes
+Fiscales, la DGII inició un proceso de mejora con el propósito de promover la transparencia en los
+aspectos relativos a la facturación, de conformidad con el referido Decreto núm. 254-06.
+
+Página 1 de 9
+
+CONSIDERANDO: Que con la emisión de la Norma General núm. 05-19 sobre Tipos de Comprobantes
+Fiscales Especiales, de fecha 08 de abril de 2019, se crea el Comprobante Fiscal Electrónico (e-CF) y se
+da inicio al marco normativo que regula la facturación electrónica en la República Dominicana.
+CONSIDERANDO: Que con la entrada en vigor de la Norma General núm. 01-20 que establece el
+modelo de facturación y uso de los Comprobantes Fiscales Electrónicos se incorporan los mecanismos
+que permiten garantizar la integridad de los documentos mediante el uso de los certificados digitales.
+CONSIDERANDO: Que partiendo de las disposiciones establecidas en la citada Norma General
+núm. 01-2020 y atendiendo al proceso tecnológico concerniente a la emisión de comprobantes fiscales
+electrónicos, la cobertura de servicios relacionados con la emisión, el respaldo y almacenamiento de
+dichos comprobantes, así como a la seguridad en los mecanismos de autenticación, los cuales permiten
+explotar las alternativas de implementación de soluciones para favorecer la masificación del uso de e-CF,
+razones por las cuales resulta necesario sentar las bases con miras a la certificación de contribuyentes en
+calidad de proveedores de servicios de facturación electrónica y así incentivar la incorporación masiva de
+los contribuyentes a este mecanismo de facturación.
+CONSIDERANDO: Que los contribuyentes que cumplan con los requisitos establecidos por la DGII
+podrán ser autorizados como proveedores de servicios de facturación electrónica, lo que les permitirá
+captar clientes como emisores electrónicos y posteriormente realizar el proceso de certificación por cuenta
+de los clientes que le han contratado.
+CONSIDERANDO: Que es interés de la DGII desarrollar alternativas de implementación de mecanismos
+que permitan dinamizar y favorecer el uso de Comprobantes Fiscales Electrónicos (e-CF).
+CONSIDERANDO: Que, en consecuencia, se busca detallar los requisitos técnicos y funcionales con el
+objetivo de asegurar la debida implementación de las soluciones tecnológicas que cumplan con el modelo
+de e-CF.
+VISTA: La Constitución de la República Dominicana, proclamada en fecha 13 de junio de 2015.
+VISTA: La Ley núm. 11-92 que instituye el Código Tributario de la República Dominicana, promulgado
+el 16 de mayo del 1992 y sus modificaciones, así como sus Reglamentos de Aplicación.
+VISTA: La Ley núm. 126-02 sobre el Comercio Electrónico, Documentos y Firmas digitales, de fecha
+04 de septiembre de 2002.
+VISTA: La Ley núm. 200-04 General de Libre Acceso a la Información Pública, de fecha 28 de julio de
+2004.
+VISTA: La Ley núm. 227-06 que otorga personalidad jurídica y autonomía funcional, presupuestaria,
+administrativa, técnica y patrimonio propio a la DGII, de fecha 19 de junio de 2006.
+VISTA: La Ley núm. 53-07 sobre Crímenes y Delitos de Alta Tecnología, de fecha 23 de abril de 2007.
+VISTA: La Ley núm. 107-13 sobre los derechos de las personas en sus relaciones con la administración
+y de procedimiento administrativo, de fecha 06 de agosto de 2013.
+VISTA: La Ley núm. 172-13 que tiene por objeto la protección integral de los datos personales asentados
+en archivos, registros públicos, bancos de datos u otros medios técnicos de tratamiento de datos destinados
+a dar informes, sean estos públicos o privados, de fecha 13 de diciembre de 2013.
+VISTO: El Decreto núm. 335-03 que aprueba el Reglamento de Aplicación de la Ley núm. 126-02, de
+fecha 8 de abril de 2003.
+
+Página 2 de 9
+
+VISTO: El Decreto núm. 130-05 que aprueba el Reglamento de la Ley General de Libre Acceso a la
+Información Pública, de fecha 25 de febrero de 2005.
+VISTO: El Decreto núm. 254-06 que establece el Reglamento para la Regulación de la Impresión,
+Emisión y Entrega de Comprobantes Fiscales, de fecha 19 de junio de 2006.
+VISTA: La Norma General núm. 05-2014 que sustituye la Norma General núm. 03-2011 sobre uso de
+medios telemáticos de la DGII, de fecha 14 de julio 2014 (modificada por la Norma General núm. 052021).
+VISTA: La Norma General núm. 06-2018 sobre Comprobantes Fiscales, de fecha 01 de febrero de 2018
+(modificada por la Norma General núm. 06-2021).
+VISTA: La Norma General núm. 07-2018 sobre Remisión de Informaciones, de fecha 09 de marzo de
+2018 (modificada por la Norma General núm. 10-2018).
+VISTA: La Norma General núm. 10-2018 que modifica la Norma General núm. 07-2018 sobre Remisión
+de Informaciones, de fecha 05 de julio de 2018.
+VISTA: La Norma General núm. 05-2019 sobre Tipos de Comprobantes Fiscales Especiales, de fecha 08
+de abril de 2019.
+VISTA: La Norma General núm. 01-2020 que regula la emisión y el uso de los Comprobantes Fiscales
+Electrónicos (e-CF) en el proceso de Facturación Electrónica, de fecha 09 de enero de 2020.
+VISTA: La Norma General núm. 05-2021 que modifica la Norma General núm. 05-2014 sobre Uso de
+Medios Telemáticos de la DGII, de fecha 08 de junio de 2021.
+VISTA: La Norma General núm. 06-2021 que modifica la Norma General núm. 06-2018 sobre
+Comprobantes Fiscales, de fecha 14 de junio de 2021.
+VISTO: El procedimiento ordinario de consulta pública agotado por la Dirección General de Impuestos
+Internos (DGII) desde el martes tres (03) de agosto hasta el martes siete (07) de septiembre de 2021, el
+cual recibió dos (02) comentarios a nivel interno relativos a los siguientes puntos: a) Aspectos y mejoras
+tecnológicas que implementará la Administración Tributaria; b) Precisiones acerca de los requisitos para
+ser autorizados y certificados por la DGII como Proveedores de Servicios de Facturación Electrónica;
+c) Adecuaciones de forma a las disposiciones referentes a los servicios mínimos y a la autorización de la
+certificación; d) Incorporación de aspectos atinentes a la revocación del certificado, d) Actualización de
+la Norma General núm. 01-2020 para especificar que los certificados digitales de personas físicas deben
+ser para procesos tributarios, entre otros.
+En tal sentido, como resultado de la revisión, algunos de estos aportes fueron acogidos de forma total,
+otros de manera parcial y algunos descartados íntegramente por los límites de la potestad normativa de
+esta Administración frente al principio de legalidad tributaria que reviste a las normas sustantivas de la
+obligación tributaria y las imposiciones mismas, como podrá verificarse en la redacción definitiva de la
+presente Norma General, en cumplimiento de los principios que rigen la Administración Pública
+estipulados en la Constitución y en la legislación vigente.
+LA DIRECCIÓN GENERAL DE IMPUESTOS INTERNOS, en ejercicio de las atribuciones que le
+confieren los artículos 32, 34 y 35 del Código Tributario de la República Dominicana, dicta la siguiente:
+
+Página 3 de 9
+
+

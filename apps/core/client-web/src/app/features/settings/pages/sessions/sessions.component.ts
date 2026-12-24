@@ -13,11 +13,12 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VxSpinnerComponent } from '../../../../shared/components/feedback';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { environment } from '../../../../../environments/environment';
+import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 
 @Component({
   selector: 'app-sessions',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxSpinnerComponent, VxBadgeComponent],
+  imports: [CountryNamePipe, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxSpinnerComponent, VxBadgeComponent],
   templateUrl: './sessions.component.html',
   styleUrls: ['./sessions.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

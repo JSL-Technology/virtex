@@ -135,12 +135,3 @@ export interface CardBatchTotals {
   refundsTotal: number;
   terminalSerial?: string | null;
 }
-
-/** Minor units (cents) to the major unit, and back, without floating-point drift. */
-export function toMinorUnits(amount: number): number {
-  return Math.round(Number(amount) * 100);
-}
-
-export function fromMinorUnits(minor: number): number {
-  return Math.round(minor) / 100;
-}

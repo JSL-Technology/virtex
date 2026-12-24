@@ -1059,6 +1059,62 @@ describeWithDb('treasury', () => {
       expect(inDollars.get(account['bankUsd'])).toBe(990);
     });
 
+    /**
+     * The position of a dollar account at a date is what it held THAT day.
+     *
+     * The balance in the document currency was read with a condition written `a OR b` and joined to
+     * the rest with AND, without parentheses. Every line that states a currency has both foreign
+     * amounts (one of them zero), so the second half of that OR was true on its own and every other
+     * condition — the date, the status, the ledger, the account, the company — stopped applying: a
+     * position at the fifth of the month included the transfer of the twelfth, and a reconciliation
+     * proved a statement against money that had not arrived yet.
+     */
+    it('states a dollar account at a past date without what was posted after it', async () => {
+      await dataSource.getRepository(ExchangeRate).save({
+        fromCurrency: 'USD',
+        toCurrency: 'DOP',
+        rate: 58.75,
+        date: new Date('2026-03-01T00:00:00.000Z'),
+      });
+      const from = await openAccount();
+      const to = await treasury.createBankAccount(
+        {
+          name: `Dólares ${Date.now()}`,
+          accountType: BankAccountType.SAVINGS,
+          currencyCode: 'USD',
+          glAccountId: account['bankUsd'],
+          openingBalance: 1_000,
+          openingDate: '2026-03-01',
+          openingBalanceAccountId: account['equity'],
+        } as never,
+        organizationId,
+        ACTOR,
+      );
+      await treasury.createBankTransfer(
+        {
+          date: '2026-03-12',
+          amount: 58_750,
+          amountReceived: 990,
+          fromBankAccountId: from.id,
+          toBankAccountId: to.id,
+          description: 'Compra de divisas',
+        } as CreateBankTransferDto,
+        organizationId,
+        ACTOR,
+      );
+
+      const heldOn = async (date: string) =>
+        (await treasury.cashPosition(organizationId, date)).accounts.find((row) => row.bankAccountId === to.id)?.balanceInAccountCurrency;
+      expect(await heldOn('2026-03-05')).toBe(1_000);
+      expect(await heldOn('2026-03-12')).toBe(1_990);
+
+      const scope = { organizationId, ledgerId, asOf: '2026-03-31', currencyCode: 'USD' };
+      const otherAccounts = await balances.foreignCurrencyBalancesAsOf({ ...scope, accountIds: [account['bankDop']] });
+      expect(otherAccounts.size).toBe(0);
+      const otherCompany = await balances.foreignCurrencyBalancesAsOf({ ...scope, organizationId: '00000000-0000-4000-8000-000000000000' });
+      expect(otherCompany.size).toBe(0);
+    });
+
     it('lists only the calling tenant\'s transfers', async () => {
       const from = await openAccount();
       const to = await treasury.createBankAccount(

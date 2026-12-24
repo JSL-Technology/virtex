@@ -4,9 +4,11 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { provideTranslateService } from '@ngx-translate/core';
+import { VirtexTranslateStore } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import type { CatalogueItem } from '../../../core/pos-api.service';
 import { ToastService } from '../../../core/toast.service';
+import { saleItems } from '../../../domain/cart';
 import { TillStore } from '../../../state/till.store';
 import { SerialDialogComponent } from './serial-dialog.component';
 
@@ -43,6 +45,7 @@ describe('SerialDialogComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideTranslateService(),
+        { provide: VirtexTranslateStore, useValue: { canWord: () => true } },
         { provide: AuthService, useValue: auth },
         { provide: ToastService, useValue: toast },
       ],
@@ -114,7 +117,7 @@ describe('SerialDialogComponent', () => {
     scan('IMEI-0001');
     till.increment('ph', 1);
     scan('IMEI-0002');
-    const items = (till as unknown as { saleItems(): Array<{ lots?: unknown }> }).saleItems();
+    const items = saleItems(till.pricedLines());
     expect(items[0].lots).toEqual([
       { code: 'IMEI-0001', quantity: 1 },
       { code: 'IMEI-0002', quantity: 1 },

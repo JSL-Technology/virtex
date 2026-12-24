@@ -15,7 +15,15 @@ export function roundAmount(value: number): number {
   return roundExact(Number(value ?? 0));
 }
 
+/** A unit price, which carries more decimals than an amount. */
+export function roundUnitPrice(value: number): number {
+  return roundExact(value, 6);
+}
+
 /** An amount in integer cents, by the same rule: what a market compares or prints as whole cents. */
 export function toCents(value: number): number {
   return toCentsExact(Number(value ?? 0));
 }
+
+/** A total spread over its parts, which add back up to it to the cent. */
+export { allocate } from '../../common/money';

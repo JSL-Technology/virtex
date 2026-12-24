@@ -24,12 +24,14 @@ import {
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import { lineDiscount, lineTotal } from '../../../domain/cart';
+import { OfflineTillStore } from '../../../state/offline-till.store';
 import { TillStore } from '../../../state/till.store';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import type { DiscountTarget } from './discount-dialog.component';
 import { CashCountLine, cashDenominationsOf } from '@virtex/shared/types';
 import type { CashCount } from './cash-count.component';
 import { OpeningCountDialogComponent } from './opening-count-dialog.component';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * The open ticket: who it is for, what is on it, what it comes to — and, while the till has no
@@ -97,9 +99,14 @@ import { OpeningCountDialogComponent } from './opening-count-dialog.component';
           [title]="'pos.customer_tax_id_hint' | translate"
           [ngModel]="till.customerTaxId()"
           (ngModelChange)="till.customerTaxId.set($event)"
+          [attr.aria-invalid]="buyerRefusal() ? 'true' : null"
+          [attr.aria-describedby]="buyerRefusal() ? 'pos-customer-tax-id-error' : null"
           data-testid="pos-customer-tax-id"
         />
       </label>
+      @if (buyerRefusal(); as why) {
+        <p class="field-error" id="pos-customer-tax-id-error" role="alert">{{ why | translate }}</p>
+      }
     }
 
     <div
@@ -447,6 +454,12 @@ import { OpeningCountDialogComponent } from './opening-count-dialog.component';
   `,
   styles: [
     `
+      .field-error {
+        margin: 0;
+        padding: 0 14px 8px;
+        color: var(--pos-danger);
+        font-size: 0.85rem;
+      }
       :host {
         display: flex;
         flex-direction: column;
@@ -704,6 +717,12 @@ import { OpeningCountDialogComponent } from './opening-count-dialog.component';
 export class TicketPanelComponent {
   protected readonly till = inject(TillStore);
   protected readonly auth = inject(AuthService);
+  private readonly offline = inject(OfflineTillStore);
+
+  /** Cut off, whether a buyer who gives their tax ID can be handed its document: said as they give it. */
+  protected readonly buyerRefusal = computed(() =>
+    this.offline.offline() && this.till.customerTaxId().trim() ? this.offline.buyerOutlook().refusal : null,
+  );
 
   readonly chargeRequested = output<void>();
   readonly recallRequested = output<void>();
@@ -751,7 +770,7 @@ export class TicketPanelComponent {
     if (this.opening() || !this.validFloat()) return;
     this.opening.set(true);
     this.till
-      .openShift(Math.round(Number(this.openingFloat) * 100) / 100, this.openingCount())
+      .openShift(roundTyped(this.openingFloat), this.openingCount())
       .subscribe({
         next: () => {
           this.opening.set(false);

@@ -54,10 +54,13 @@ export class BillCaptureController {
   @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_CREATE)
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  @ApiOperation({ summary: "Keep a supplier's document for a bill being entered; it is claimed when the bill is saved." })
+  @ApiOperation({
+    summary: "Keep a supplier's document for a bill being entered; it is claimed when the bill is saved. An electronic one comes with the bill it states.",
+  })
   @ReceivesFile('file', 'vendorBill')
   async stage(@CurrentUser() user: AuthenticatedUser, @UploadedFile() document: SupplierDocument) {
-    return publicAttachment(await this.capture.stage(user.organizationId, user.id, document));
+    const { attachment, reading } = await this.capture.keep(user.organizationId, user.id, document);
+    return { ...publicAttachment(attachment), reading };
   }
 
   @Get(':id/attachments')

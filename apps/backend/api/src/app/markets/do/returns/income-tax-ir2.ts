@@ -1,3 +1,4 @@
+import { parseReturnAmount } from '../../kit/returns';
 import type {
   MarketReturnFiling,
   MarketReturnOption,
@@ -9,6 +10,7 @@ import type {
 import { isValidDominicanTaxId } from '../identity';
 import { digitsOnly, LINE_BREAK, money, round2 } from './formats';
 import { corporateIncomeTaxRate } from './income-tax-advances';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * IR-2, «Declaración Jurada Anual del Impuesto sobre la Renta de Sociedades», Versión 2026: a DRAFT
@@ -60,12 +62,13 @@ export const incomeTaxIr2: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: false,
+  dispensation: (facts) => simplifiedRegimeDispensation('IR-2', facts),
   options: [
     ...AMOUNT_OPTIONS.map(
       (option): MarketReturnOption => ({
         name: option.name,
         labelKey: option.labelKey,
-        kind: 'TEXT',
+        kind: 'AMOUNT',
       }),
     ),
     {
@@ -96,7 +99,7 @@ export const incomeTaxIr2: MarketReturnFiling = {
         return {
           refusal: {
             messageKey: 'compliance.do.advance_amount_invalid',
-            params: { option: option.name },
+            params: { option: { messageKey: option.labelKey } },
           },
         };
       }
@@ -124,7 +127,7 @@ export const incomeTaxIr2: MarketReturnFiling = {
     );
 
     const warnings: string[] = [];
-    const box1 = books.result;
+    const box1 = books.resultBeforeTax;
     const box6 = round2(
       stated['ajustesPositivos'] -
         stated['exencionIncentivos'] -
@@ -178,11 +181,12 @@ export const incomeTaxIr2: MarketReturnFiling = {
         `Cuentas con movimiento sin tipo contable, fuera del borrador: ${books.unclassified.join(', ')}.`,
       );
     }
-    if (books.incomeTaxExpense.length > 0) {
-      warnings.push(
-        `La casilla 1.0 es el beneficio ANTES del impuesto: si estas cuentas registran el gasto de ISR del ejercicio, súmalo en «ajustes positivos» (Anexo G): ${books.incomeTaxExpense.join(', ')}.`,
-      );
-    }
+    if (books.misfiledIncomeTax.length > 0) warnings.push(misfiledIncomeTaxWarning('1.0', books.misfiledIncomeTax));
+    const inventoryMethod = inventoryMethodWarning(
+      books.byCategory.get('COST_OF_GOODS_SOLD') ?? 0,
+      'el tipo de inventario y las casillas 34 a 39 del Anexo D',
+    );
+    if (inventoryMethod) warnings.push(inventoryMethod);
 
     const fiscalYearEnd = `${String(dataset.period.month).padStart(2, '0')}/${fiscalYear}`;
     const lines = [
@@ -264,13 +268,19 @@ const GROUPS: ReadonlyArray<{ category: ReturnAccountCategory; label: string }> 
   { category: 'COST_OF_GOODS_SOLD', label: 'B — Costo de ventas' },
   { category: 'OPERATING_EXPENSE', label: 'B — Gastos operacionales' },
   { category: 'NON_OPERATING_EXPENSE', label: 'B — Otros gastos' },
+  { category: 'INCOME_TAX_EXPENSE', label: 'B — Impuesto sobre la renta del ejercicio (no resta en la casilla 1.0)' },
 ];
 
 interface Books {
   /** Income of the year: credits less debits of the revenue accounts, before the close. */
   revenue: number;
-  /** Revenue less every expense of the year. */
+  /** Revenue less every expense of the year, its own income tax included: the net result. */
   result: number;
+  /**
+   * The same before the year's income tax: what box 1.0 asks for. The tax is not a deductible
+   * expense (CT art. 288 literal d), so a year whose tax was already posted must not start from less.
+   */
+  resultBeforeTax: number;
   assets: number;
   liabilities: number;
   equity: number;
@@ -279,8 +289,28 @@ interface Books {
   /** Each group in the sense it is read in: assets and expenses as debits, the rest as credits. */
   byCategory: Map<ReturnAccountCategory, number>;
   unclassified: string[];
-  incomeTaxExpense: string[];
+  /** Accounts that by their name hold the income tax, filed under another category. */
+  misfiledIncomeTax: string[];
   empty: boolean;
+}
+
+/** What to change when the year's income tax sits in accounts of another category. Shared with the IR-1. */
+export function misfiledIncomeTaxWarning(box: string, accounts: readonly string[]): string {
+  return `La casilla ${box} es el beneficio ANTES del impuesto. Por su nombre, estas cuentas registran el ISR del ejercicio, pero su categoría es otra y el borrador las resta como gasto: ${accounts.join(', ')}. Cámbiales la categoría a «Impuesto sobre la renta» en el catálogo de cuentas y vuelve a preparar el borrador.`;
+}
+
+/**
+ * How the stock behind the cost of sales was valued, and what the law asks for.
+ *
+ * CT art. 303: inventories «serán mantenidos conforme al método de la última entrada, primera salida
+ * (UEPS)»; any other method needs the Administration's authorisation (párrafo I). Virtex values
+ * stock at the weighted average, one of the two formulas IAS 2 §25 admits (it does not admit UEPS),
+ * so a filer who keeps stock has to hold that authorisation. The IR-2 asks for the type of inventory
+ * in its Anexo D. Shared with the IR-1: the article binds «cualquier persona».
+ */
+export function inventoryMethodWarning(costOfSales: number, box: string): string | null {
+  if (costOfSales === 0) return null;
+  return `El costo de ventas sale de existencias valoradas al costo promedio ponderado. El Código Tributario (art. 303) pide el método UEPS, salvo que la DGII autorice otro: si llevas inventario, confirma que tienes esa autorización antes de llenar ${box}.`;
 }
 
 /** The figures of the year, from the chart with its movement. Exported for the tests. */
@@ -294,7 +324,8 @@ export function booksOf(accounts: readonly ReturnAccountRecord[]): Books {
   let moved = false;
   const byCategory = new Map<ReturnAccountCategory, number>();
   const unclassified: string[] = [];
-  const incomeTaxExpense: string[] = [];
+  let incomeTax = 0;
+  const misfiledIncomeTax: string[] = [];
 
   for (const account of accounts) {
     const movement = account.resultMovement ?? round2(account.debit - account.credit);
@@ -309,8 +340,9 @@ export function booksOf(accounts: readonly ReturnAccountRecord[]): Books {
       case 'EXPENSE':
         expenses += movement;
         unclosed -= closing;
-        if (movement !== 0 && /impuesto sobre la renta|\bisr\b|income tax/i.test(account.name)) {
-          incomeTaxExpense.push(`${account.code} ${account.name}`);
+        if (account.category === 'INCOME_TAX_EXPENSE') incomeTax += movement;
+        else if (movement !== 0 && /impuesto sobre la renta|\bisr\b|income tax/i.test(account.name)) {
+          misfiledIncomeTax.push(`${account.code} ${account.name}`);
         }
         break;
       case 'ASSET':
@@ -337,23 +369,22 @@ export function booksOf(accounts: readonly ReturnAccountRecord[]): Books {
   return {
     revenue: round2(revenue),
     result: round2(revenue - expenses),
+    resultBeforeTax: round2(revenue - expenses + incomeTax),
     assets: round2(assets),
     liabilities: round2(liabilities),
     equity: round2(equity),
     unclosedResult: round2(unclosed),
     byCategory,
     unclassified,
-    incomeTaxExpense,
+    misfiledIncomeTax,
     empty: !moved,
   };
 }
 
-/** An amount typed by a person: digits, thousands commas allowed, a dot for the decimals; empty is 0. */
+/** An `AMOUNT` option (`parseReturnAmount`, which the engine already checked); unstated is 0. */
 function amountOption(raw: string | undefined): number | null {
-  const text = (raw ?? '').replace(/,/g, '').trim();
-  if (text === '') return 0;
-  if (!/^\d{1,15}(\.\d{1,2})?$/.test(text)) return null;
-  return Number(text);
+  if ((raw ?? '').trim() === '') return 0;
+  return parseReturnAmount(raw);
 }
 
 function pct(rate: number): string {

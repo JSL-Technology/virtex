@@ -1,0 +1,8 @@
+# The providers, the state and what is particular to each installation. The lock files do go in.
+.terraform*/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+backend.hcl
+bootstrap/backend.tf

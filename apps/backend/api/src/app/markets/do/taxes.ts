@@ -3,6 +3,7 @@ import type { MarketTaxes, MarketWithholding } from '../contracts';
 import { valueAddedTax } from '../kit/taxes';
 import { implemented } from '../kit/coverage';
 import { excise } from './taxes/excise';
+import { RST, RST_PARTY_REGIME, rstModalityOf } from './taxes/simplified-regime';
 
 /**
  * The regimes below are the ones that arise on an ordinary invoice or bill, and on a payment abroad
@@ -22,6 +23,28 @@ import { excise } from './taxes/excise';
  *   that is an authorised electronic issuer for an operation invoiced with an e-CF. Every 02-05
  *   regime below carries that waiver; the ones of other instruments (Decreto 293-11 for natural
  *   persons, the State's) do not, as its párrafo says.
+ *
+ * ## Income tax on what a company pays to a natural person (audit 2026-12-18, R-11)
+ *
+ * Three things the 606 (column 17) and the IR-17 report apart, told by the kind of service the
+ * purchase states, or by its classification as rent:
+ *
+ * - rent of movable or immovable goods: art. 309, párrafo, lit. a, «pago único y definitivo»;
+ *   15 % from 01-07-2026, 10 % before;
+ * - technical, non-personal services (cleaning, fumigation, masonry, painting, plumbing, electrical
+ *   or mechanical repairs): the law's rate on a presumed net income of 20 % (Reglamento 139-98, art.
+ *   70, lits. a and b), so 3 % of the payment from 01-07-2026 and 2 % before. DGII, «Retenciones ISR
+ *   ITBIS» (12-2026) and Comunidad de Ayuda (W-01, W-02). They used to be withheld the 15 %;
+ * - fees, commissions and any other service of a person: lit. b, the general rule.
+ *
+ * The State withholds its 5 % whatever the concept (CA70 and its Guía técnica, both applied here);
+ * the DGII's «Retenciones ISR ITBIS» of December 2026 says it should use the concept's percentage on
+ * services of natural persons. The two do not agree. *Verificar con contabilidad.*
+ *
+ * ## The Régimen Simplificado de Tributación
+ *
+ * See `taxes/simplified-regime.ts`: whoever buys from a taxpayer under it withholds the whole ITBIS,
+ * and a buyer under it withholds none.
  *
  * ## Withholding of ITBIS between companies (Norma General 02-05 and its amendments)
  *
@@ -45,15 +68,24 @@ const NG_02_2026 = {
   legalBasis: 'Norma General 02-2026 (DGII), artículo único',
 } as const;
 
-/** The kinds of service Norma General 02-05 and its amendments withhold on. */
-const NG_02_05_SERVICES = [
+/**
+ * The kinds of service a withholding depends on: the four of Norma General 02-05 and its amendments
+ * (ITBIS between companies), and the two whose income tax, paid by a natural person, is not the one
+ * on fees (Código Tributario, art. 309, párrafo, lit. a; Reglamento 139-98, art. 70).
+ */
+const SERVICE_CATEGORIES = [
   { code: 'PROFESSIONAL', label: 'Servicios profesionales liberales (NG 02-05, art. 2)', labelKey: 'localization.withholding_service.professional' },
   { code: 'MOVABLE_RENTAL', label: 'Alquiler de bienes muebles (NG 02-05, art. 4)', labelKey: 'localization.withholding_service.movable_rental' },
   { code: 'SECURITY', label: 'Servicios de seguridad y vigilancia (NG 07-09)', labelKey: 'localization.withholding_service.security' },
   { code: 'COMMISSIONS', label: 'Comisiones de líneas aéreas, hoteles y aseguradoras (NG 13-07)', labelKey: 'localization.withholding_service.commissions' },
+  { code: 'PROPERTY_RENTAL', label: 'Alquiler de inmuebles (art. 309, lit. a)', labelKey: 'localization.withholding_service.property_rental' },
+  { code: 'TECHNICAL', label: 'Servicios técnicos: limpieza, plomería, pintura, reparaciones (Reglamento 139-98, art. 70)', labelKey: 'localization.withholding_service.technical' },
 ] as const;
 
 const BETWEEN_COMPANIES = ['COMPANY', 'WITHHOLDING_AGENT'] as const;
+
+/** A buyer under the RST withholds income tax and no ITBIS (Revista RST 2026, cuadro de retenciones). */
+const NO_ITBIS_BY_RST = { exceptPayerTaxRegimes: [RST] } as const;
 
 /**
  * What a payment abroad is for, as the income-tax withholding on it distinguishes (Código
@@ -114,7 +146,7 @@ const FOREIGN_REGIMES: MarketWithholding['regimes'] = [
     scope: 'ANY',
     foreignConcept: 'GENERAL',
     minimumBaseAmount: 1_000_000_000,
-    label: 'ISR retenido 30 % — pagos al exterior mayores de RD$1.000 millones (2026-2028)',
+    label: 'ISR retenido 30 % — pagos al exterior mayores de RD$1,000 millones (2026-2028)',
     legalBasis: 'Ley 30-26, arts. 15 y 20 (Código Tributario, art. 297, párrafo II)',
     effectiveFrom: '2026-07-01',
     effectiveTo: '2028-12-31',
@@ -192,16 +224,110 @@ const FOREIGN_REGIMES: MarketWithholding['regimes'] = [
   },
 ];
 
+/** Income-tax regimes on rent paid to a natural person: `purchases.ts` reports them as such. */
+export const RENT_REGIMES: MarketWithholding['regimes'] = (
+  [
+    { category: 'PROPERTY_RENTAL', suffix: 'INM', what: 'alquiler de inmuebles' },
+    { category: 'MOVABLE_RENTAL', suffix: 'MUE', what: 'alquiler de bienes muebles' },
+  ] as const
+).flatMap(({ category, suffix, what }) => [
+  {
+    code: `DO-ISR-10-ALQ-${suffix}-PF`,
+    kind: 'INCOME' as const,
+    rate: 0.1,
+    payers: BETWEEN_COMPANIES,
+    payees: ['INDIVIDUAL' as const],
+    scope: 'SERVICES' as const,
+    serviceCategory: category,
+    label: `ISR retenido 10 % — ${what} de persona física`,
+    legalBasis: 'Ley 11-92 (Código Tributario), art. 309, párrafo, lit. a',
+    effectiveFrom: '1992-05-16',
+    effectiveTo: '2026-06-30',
+  },
+  {
+    code: `DO-ISR-15-ALQ-${suffix}-PF`,
+    kind: 'INCOME' as const,
+    rate: 0.15,
+    payers: BETWEEN_COMPANIES,
+    payees: ['INDIVIDUAL' as const],
+    scope: 'SERVICES' as const,
+    serviceCategory: category,
+    label: `ISR retenido 15 % — ${what} de persona física`,
+    legalBasis: 'Código Tributario, art. 309, párrafo, lit. a, modificado por la Ley 30-26, art. 17',
+    effectiveFrom: '2026-07-01',
+    effectiveTo: null,
+  },
+]);
+
+/** Income-tax regimes on a natural person's technical services, on the presumed 20 % of the payment. */
+export const TECHNICAL_REGIMES: MarketWithholding['regimes'] = [
+  {
+    code: 'DO-ISR-2-TEC-PF',
+    kind: 'INCOME',
+    // 10 % of a presumed net income of 20 %.
+    rate: 0.02,
+    payers: BETWEEN_COMPANIES,
+    payees: ['INDIVIDUAL'],
+    scope: 'SERVICES',
+    serviceCategory: 'TECHNICAL',
+    label: 'ISR retenido 2 % — servicios técnicos de persona física',
+    legalBasis: 'Código Tributario, art. 309; Reglamento 139-98, art. 70, lits. a y b (renta presunta del 20 %)',
+    effectiveFrom: '1998-04-13',
+    effectiveTo: '2026-06-30',
+  },
+  {
+    code: 'DO-ISR-3-TEC-PF',
+    kind: 'INCOME',
+    // 15 % of a presumed net income of 20 %.
+    rate: 0.03,
+    payers: BETWEEN_COMPANIES,
+    payees: ['INDIVIDUAL'],
+    scope: 'SERVICES',
+    serviceCategory: 'TECHNICAL',
+    label: 'ISR retenido 3 % — servicios técnicos de persona física',
+    legalBasis: 'Código Tributario, art. 309, modificado por la Ley 30-26, art. 17; Reglamento 139-98, art. 70, lits. a y b (renta presunta del 20 %)',
+    effectiveFrom: '2026-07-01',
+    effectiveTo: null,
+  },
+];
+
+/** ITBIS withheld from a taxpayer under the RST: the IT-1 reports it in boxes of its own (44 and 45). */
+export const RST_ITBIS_REGIME = 'DO-ITBIS-100-RST';
+
 const WITHHOLDING: MarketWithholding = {
   applies: true,
   configurationRequired: false,
-  serviceCategories: NG_02_05_SERVICES,
+  serviceCategories: SERVICE_CATEGORIES,
   foreignConcepts: FOREIGN_CONCEPTS,
+  partyTaxRegimes: [RST_PARTY_REGIME],
+  ownTaxRegime: (fiscalProfile) => (rstModalityOf(fiscalProfile) ? RST : null),
   regimes: [
     ...FOREIGN_REGIMES,
+    ...RENT_REGIMES,
+    ...TECHNICAL_REGIMES,
+    {
+      // «Las personas físicas o jurídicas no acogidas al RST que adquieran bienes o servicios de
+      // contribuyentes acogidos al RST deberán retener el cien por ciento (100%) del ITBIS facturado».
+      // Neither the waiver of Norma General 02-2026 (only for the 02-05) nor the one of Ley 32-23
+      // (only the State's 5 % of income tax) reaches it.
+      code: RST_ITBIS_REGIME,
+      kind: 'VAT',
+      rate: 1,
+      payers: ['COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT', 'INDIVIDUAL'],
+      payerRegistration: 'REGISTERED',
+      payeeTaxRegime: RST,
+      scope: 'ANY',
+      label: 'ITBIS retenido 100 % — compras a contribuyentes acogidos al RST',
+      legalBasis: 'Decreto 265-19, art. 9, párrafo II',
+      // Signed 01-08-2019, for fiscal year 2019 (art. 23).
+      effectiveFrom: '2019-08-01',
+      effectiveTo: null,
+      ...NO_ITBIS_BY_RST,
+    },
     {
       code: 'DO-ITBIS-30-PROF',
       kind: 'VAT',
+      ...NO_ITBIS_BY_RST,
       rate: 0.3,
       payers: BETWEEN_COMPANIES,
       payees: BETWEEN_COMPANIES,
@@ -216,6 +342,7 @@ const WITHHOLDING: MarketWithholding = {
     {
       code: 'DO-ITBIS-30-ALQ',
       kind: 'VAT',
+      ...NO_ITBIS_BY_RST,
       rate: 0.3,
       payers: BETWEEN_COMPANIES,
       payees: BETWEEN_COMPANIES,
@@ -230,6 +357,7 @@ const WITHHOLDING: MarketWithholding = {
     {
       code: 'DO-ITBIS-100-SEG',
       kind: 'VAT',
+      ...NO_ITBIS_BY_RST,
       rate: 1,
       payers: BETWEEN_COMPANIES,
       payees: BETWEEN_COMPANIES,
@@ -244,6 +372,7 @@ const WITHHOLDING: MarketWithholding = {
     {
       code: 'DO-ITBIS-100-COM',
       kind: 'VAT',
+      ...NO_ITBIS_BY_RST,
       rate: 1,
       payers: BETWEEN_COMPANIES,
       payees: BETWEEN_COMPANIES,
@@ -258,6 +387,7 @@ const WITHHOLDING: MarketWithholding = {
     {
       code: 'DO-ITBIS-100-PF',
       kind: 'VAT',
+      ...NO_ITBIS_BY_RST,
       rate: 1,
       // The State too: a natural person's service paid by a public institution has its ITBIS
       // withheld in full, not the State's general 30 % (DGII, «Guía técnica: retenciones realizadas
@@ -274,8 +404,26 @@ const WITHHOLDING: MarketWithholding = {
       effectiveTo: null,
     },
     {
+      // Goods as well as services, and whoever pays: «los contribuyentes, cuando adquieran bienes y
+      // servicios por parte de personas físicas que no estén registradas como contribuyentes»
+      // (DGII, «Retenciones ISR e ITBIS», 12-2026, archived in 09-normativa-complementaria/).
+      code: 'DO-ITBIS-100-COMPRAS',
+      kind: 'VAT',
+      ...NO_ITBIS_BY_RST,
+      rate: 1,
+      payers: ['COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT', 'INDIVIDUAL'],
+      payees: ['INDIVIDUAL'],
+      payeeRegistration: 'UNREGISTERED',
+      scope: 'ANY',
+      label: 'ITBIS retenido 100 % — compras a personas no registradas, con comprobante de compras',
+      legalBasis: 'Norma General 05-19 (DGII), art. 7, párrafos II y III',
+      effectiveFrom: '2019-04-08',
+      effectiveTo: null,
+    },
+    {
       code: 'DO-ITBIS-30-ESTADO',
       kind: 'VAT',
+      ...NO_ITBIS_BY_RST,
       rate: 0.3,
       payers: ['GOVERNMENT'],
       scope: 'ANY',
@@ -305,7 +453,7 @@ const WITHHOLDING: MarketWithholding = {
       payees: ['INDIVIDUAL'],
       scope: 'SERVICES',
       label: 'ISR retenido 15 % — honorarios y servicios de persona física',
-      legalBasis: 'Ley 11-92, art. 309, modificado por la Ley 30-26, art. 17 (confirmar con Gaceta Oficial)',
+      legalBasis: 'Ley 11-92 (Código Tributario), art. 309, párrafo, lit. b, modificado por la Ley 30-26, art. 17',
       effectiveFrom: '2026-07-01',
       effectiveTo: null,
     },
@@ -391,6 +539,6 @@ export const taxes: MarketTaxes = {
   excise,
   coverage: {
     taxDetermination: implemented('ITBIS 18 % / 16 % / exento'),
-    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR 15 % desde 01-07-2026, Ley 30-26); pagos del Estado: ITBIS 30 % (100 % en servicios de personas físicas), ISR 5 % a proveedores registrados (personas físicas y jurídicas) dispensado cuando la operación se ampara en un e-CF de cualquier tipo (Ley 32-23 art. 34, Decreto 587-24 art. 44, Consultas DGII 14-2024 y 23-2025), ISR 10 %/15 % a personas físicas no registradas; ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras; ISR a pagos al exterior por concepto: 27 %, 15 % regalías y servicios digitales desde 01-07-2026, 30 % sobre RD$1.000 millones (Ley 30-26), fletes, dividendos e intereses'),
+    withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR desde 01-07-2026, Ley 30-26: 15 % en honorarios y en alquileres, 3 % en servicios técnicos); ITBIS 100 % en compras a acogidos al RST (Decreto 265-19); pagos del Estado: ITBIS 30 % (100 % en servicios de personas físicas), ISR 5 % a proveedores registrados (personas físicas y jurídicas) dispensado cuando la operación se ampara en un e-CF de cualquier tipo (Ley 32-23 art. 34, Decreto 587-24 art. 44, Consultas DGII 14-2024 y 23-2025), ISR 10 %/15 % a personas físicas no registradas; ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras; ISR a pagos al exterior por concepto: 27 %, 15 % regalías y servicios digitales desde 01-07-2026, 30 % sobre RD$1,000 millones (Ley 30-26), fletes, dividendos e intereses'),
   },
 };

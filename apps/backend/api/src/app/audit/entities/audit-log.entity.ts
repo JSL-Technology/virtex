@@ -48,6 +48,13 @@ export class AuditLog {
   @Column({ name: 'user_id', type: 'uuid', nullable: true, update: false })
   userId: string | null;
 
+  /**
+   * The API key it was done with, when a program did it for that person; null at a screen or a job.
+   * Without a foreign key, like `user_id`: the trail outlives what it names.
+   */
+  @Column({ name: 'api_key_id', type: 'uuid', nullable: true, update: false })
+  apiKeyId?: string | null;
+
   @Index()
   @Column({ name: 'organization_id', type: 'uuid', nullable: true, update: false })
   organizationId?: string | null;

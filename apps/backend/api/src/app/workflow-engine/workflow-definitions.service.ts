@@ -1,6 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import {
   BadRequestError,
   ConflictError,
@@ -40,6 +41,16 @@ function starterGraph(): WorkflowGraph {
   };
 }
 
+/** A process another module owns and writes: see `WorkflowDefinition.managedBy`. */
+export interface ManagedDefinitionSpec {
+  /** The owning module's name for this kind of process: `approval_policy`. */
+  owner: string;
+  /** Stable per process within the tenant. It carries a `:`, which no slug the designer makes does. */
+  key: `${string}:${string}`;
+  name: string;
+  graph: WorkflowGraph;
+}
+
 /** A summary row for the catalogue: one per process key, with its versions. */
 export interface WorkflowDefinitionSummary {
   key: string;
@@ -67,6 +78,9 @@ export interface WorkflowDefinitionSummary {
  *
  * Publishing an older version over a newer one is refused unless the caller says, explicitly, that
  * it is a rollback; restoring an archived version goes through the same door.
+ *
+ * Processes another module manages live in the same table and never come out of these methods: only
+ * `ensureManaged` writes them, on behalf of their owner.
  */
 @Injectable()
 export class WorkflowDefinitionsService {
@@ -85,7 +99,7 @@ export class WorkflowDefinitionsService {
   async list(organizationId: string, query: ListDefinitionsQueryDto = {}): Promise<WorkflowDefinition[]> {
     const qb = this.definitions
       .createQueryBuilder('d')
-      .where('d.organization_id = :organizationId', { organizationId })
+      .where('d.organization_id = :organizationId AND d.managed_by IS NULL', { organizationId })
       .orderBy('d.updated_at', 'DESC');
     if (query.status) qb.andWhere('d.status = :status', { status: query.status });
     if (query.key) qb.andWhere('d.key = :key', { key: query.key });
@@ -142,13 +156,70 @@ export class WorkflowDefinitionsService {
   }
 
   async get(id: string, organizationId: string): Promise<WorkflowDefinition> {
-    const definition = await this.definitions.findOne({ where: { id, organizationId } });
+    const definition = await this.definitions.findOne({ where: { id, organizationId, managedBy: IsNull() } });
     if (!definition) throw new NotFoundError('workflow_engine.definition_not_found');
     return definition;
   }
 
   async getPublishedByKey(key: string, organizationId: string): Promise<WorkflowDefinition | null> {
-    return this.definitions.findOne({ where: { organizationId, key, status: WorkflowDefinitionStatus.PUBLISHED } });
+    return this.definitions.findOne({
+      where: { organizationId, key, status: WorkflowDefinitionStatus.PUBLISHED, managedBy: IsNull() },
+    });
+  }
+
+  // ── Processes another module manages ───────────────────────────────────────
+
+  /**
+   * The live version of a managed process, publishing a new one when its graph or name changed.
+   *
+   * The owner calls this when it is about to start a run, with the graph its own settings say
+   * today. Comparing here rather than publishing on every edit means there is no second copy to
+   * keep in step: however the settings changed, the next run uses them, and the runs already under
+   * way stay on the version they started on.
+   */
+  async ensureManaged(tx: EntityManager, spec: ManagedDefinitionSpec, organizationId: string): Promise<WorkflowDefinition> {
+    const repo = tx.getRepository(WorkflowDefinition);
+    const live = () =>
+      repo.findOne({ where: { organizationId, key: spec.key, managedBy: spec.owner, status: WorkflowDefinitionStatus.PUBLISHED } });
+    // jsonb gives the object back without its undefined members and in its own key order.
+    const graph: unknown = JSON.parse(JSON.stringify(spec.graph));
+    const current = (definition: WorkflowDefinition): boolean =>
+      definition.name === spec.name && isDeepStrictEqual(definition.graph, graph);
+
+    const found = await live();
+    if (found && current(found)) return found;
+
+    // Two runs of a process just edited would both publish it; the second waits and finds it done.
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`workflow-definition:${organizationId}:${spec.key}`]);
+    const previous = await live();
+    if (previous && current(previous)) return previous;
+
+    if (previous) await repo.update({ id: previous.id, organizationId }, { status: WorkflowDefinitionStatus.ARCHIVED });
+    const latest = await repo.maximum('version', { organizationId, key: spec.key });
+    return repo.save(
+      repo.create({
+        organizationId,
+        key: spec.key,
+        name: spec.name,
+        description: null,
+        version: (latest ?? 0) + 1,
+        status: WorkflowDefinitionStatus.PUBLISHED,
+        graph: spec.graph,
+        trigger: MANUAL_TRIGGER,
+        managedBy: spec.owner,
+        createdByUserId: null,
+        updatedByUserId: null,
+        publishedAt: new Date(),
+        publishedByUserId: null,
+      }),
+    );
+  }
+
+  /** The owner withdrew the process: nothing new starts from it, and its history still resolves. */
+  async retireManaged(tx: EntityManager, owner: string, key: string, organizationId: string): Promise<void> {
+    await tx
+      .getRepository(WorkflowDefinition)
+      .update({ organizationId, key, managedBy: owner, status: WorkflowDefinitionStatus.PUBLISHED }, { status: WorkflowDefinitionStatus.ARCHIVED });
   }
 
   // ── Writing ───────────────────────────────────────────────────────────────
@@ -279,7 +350,9 @@ export class WorkflowDefinitionsService {
     // `start_workflow` names another process by key: it must exist, be live, and never lead back
     // here. A ring of processes starting each other is caught at depth 5 by the engine — after
     // five useless runs; refusing it at design time is the only place it costs nothing.
-    const published = await this.definitions.find({ where: { organizationId, status: WorkflowDefinitionStatus.PUBLISHED } });
+    const published = await this.definitions.find({
+      where: { organizationId, status: WorkflowDefinitionStatus.PUBLISHED, managedBy: IsNull() },
+    });
     const startsOf = new Map<string, string[]>(published.map((d) => [d.key, subprocessKeys(d.graph)]));
     if (self.key) startsOf.set(self.key, subprocessKeys(graph));
     for (const node of graph.nodes) {
@@ -326,7 +399,7 @@ export class WorkflowDefinitionsService {
 
   /** Validation for the designer: knows which process it is, so self-references resolve. */
   async validateFor(graph: WorkflowGraph, trigger: WorkflowTrigger, organizationId: string, definitionId?: string): Promise<WorkflowIssue[]> {
-    const self = definitionId ? await this.definitions.findOne({ where: { id: definitionId, organizationId } }) : null;
+    const self = definitionId ? await this.definitions.findOne({ where: { id: definitionId, organizationId, managedBy: IsNull() } }) : null;
     return this.validate(graph, trigger, organizationId, self ? { key: self.key, id: self.id } : {});
   }
 
@@ -335,7 +408,7 @@ export class WorkflowDefinitionsService {
     return this.dataSource.transaction(async (tx) => {
       const repo = tx.getRepository(WorkflowDefinition);
       // Lock every version of the key: two publishes of one process serialise.
-      const definition = await repo.findOne({ where: { id, organizationId }, lock: { mode: 'pessimistic_write' } });
+      const definition = await repo.findOne({ where: { id, organizationId, managedBy: IsNull() }, lock: { mode: 'pessimistic_write' } });
       if (!definition) throw new NotFoundError('workflow_engine.definition_not_found');
       if (definition.status === WorkflowDefinitionStatus.PUBLISHED) {
         throw new ConflictError('workflow_engine.already_published');
@@ -389,7 +462,7 @@ export class WorkflowDefinitionsService {
   async createVersion(id: string, organizationId: string, actorUserId: string): Promise<WorkflowDefinition> {
     return this.dataSource.transaction(async (tx) => {
       const repo = tx.getRepository(WorkflowDefinition);
-      const source = await repo.findOne({ where: { id, organizationId }, lock: { mode: 'pessimistic_write' } });
+      const source = await repo.findOne({ where: { id, organizationId, managedBy: IsNull() }, lock: { mode: 'pessimistic_write' } });
       if (!source) throw new NotFoundError('workflow_engine.definition_not_found');
       const existing = await repo.findOne({ where: { organizationId, key: source.key, status: WorkflowDefinitionStatus.DRAFT } });
       if (existing) return existing;
@@ -458,7 +531,7 @@ export class WorkflowDefinitionsService {
   private async nameTaken(name: string, organizationId: string, exceptKey: string | null): Promise<boolean> {
     const qb = this.definitions
       .createQueryBuilder('d')
-      .where('d.organization_id = :organizationId', { organizationId })
+      .where('d.organization_id = :organizationId AND d.managed_by IS NULL', { organizationId })
       .andWhere('lower(d.name) = lower(:name)', { name });
     if (exceptKey) qb.andWhere('d.key <> :key', { key: exceptKey });
     return (await qb.getCount()) > 0;

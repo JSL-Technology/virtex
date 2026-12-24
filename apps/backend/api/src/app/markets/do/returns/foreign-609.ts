@@ -1,6 +1,7 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPurchaseRecord } from '../../contracts';
-import { compactDate, fileName, fileOf, money } from './formats';
+import { compactDate, dgiiAmount, fileName, fileOf } from './formats';
 import { DGII_609_COUNTRY_CODES } from './dgii-609-countries';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * 609 — Pagos al exterior (Norma General 07-2018).
@@ -17,7 +18,9 @@ import { DGII_609_COUNTRY_CODES } from './dgii-609-countries';
  *  5. Tipo de servicio adquirido — 1..8, the first digit of field 6
  *  6. Detalle del servicio adquirido — 11..84
  *  7. Parte relacionada — 1 sí, 0 no
- *  8. Número de documento — at most 30 letters, digits and spaces
+ *  8. Número de documento — «el número del documento (contrato, factura, pagaré o recibo) que
+ *     sustenta el pago» (instructivo, step 8): the supplier's own document, else the comprobante
+ *     the company issued for the payment (B17/E47); at most 30 letters and digits
  *  9. Fecha de documento — AAAAMMDD
  * 10. Monto facturado — greater than zero
  * 11. Fecha de retención ISR — AAAAMMDD, in the reported month; required when 12 is above zero
@@ -38,6 +41,7 @@ export const foreign609: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: true,
+  dispensation: (facts) => simplifiedRegimeDispensation('609', facts),
   async build(dataset: ReturnDataset): Promise<MarketReturnResult> {
     const documents = (await dataset.foreignPurchases()).filter((document) => document.kind === 'bill');
     const month = `${dataset.period.year}${String(dataset.period.month).padStart(2, '0')}`;
@@ -62,7 +66,7 @@ export const foreign609: MarketReturnFiling = {
 
     return fileOf('609', dataset.filer.taxId, dataset.period, documents.map((document) => record609(document, month)));
   },
-  fileName: (period) => fileName('609', period),
+  fileName: (period, context) => fileName('609', period, context?.filer.taxId),
 };
 
 /**
@@ -77,7 +81,7 @@ function missingOf(document: ReturnPurchaseRecord): string[] {
   if (!countryOf(document)) missing.push('4');
   if (!detailOf(document)) missing.push('6');
   if (!['0', '1'].includes(document.fiscalAttributes['foreignRelatedParty'] ?? '')) missing.push('7');
-  if (!plainId(document.fiscalNumber ?? '', 30)) missing.push('8');
+  if (!documentNumberOf(document)) missing.push('8');
   if (!(billedOf(document) > 0)) missing.push('10');
   return missing;
 }
@@ -94,12 +98,14 @@ function record609(document: ReturnPurchaseRecord, month: string): string {
     detail.charAt(0),
     detail,
     document.fiscalAttributes['foreignRelatedParty'],
-    plainId(document.fiscalNumber ?? '', 30),
+    documentNumberOf(document),
     compactDate(document.date),
-    money(billed),
+    // Amounts as the DGII's tool writes them (`formats.ts`, R-10). The three are required by its
+    // validation (renta presunta and ISR retenido may be zero, never blank).
+    dgiiAmount(billed),
     withheld > 0 ? retentionDate(document, month) : '',
-    money(withheld > 0 ? billed : 0),
-    money(withheld),
+    dgiiAmount(withheld > 0 ? billed : 0),
+    dgiiAmount(withheld),
   ].join('|');
 }
 
@@ -111,6 +117,17 @@ function record609(document: ReturnPurchaseRecord, month: string): string {
 function retentionDate(document: ReturnPurchaseRecord, month: string): string {
   const paid = document.paidOn ? compactDate(document.paidOn) : null;
   return paid && paid.startsWith(month) ? paid : compactDate(document.date);
+}
+
+/**
+ * Field 8: the document that supports the payment. The supplier's own invoice, contract or receipt
+ * is what the instructivo names, and the only one a supplier abroad issues; it was ignored, and
+ * only the comprobante was read — so a payment recorded with the supplier's invoice and no B17 was
+ * refused as incomplete (QA-22). The comprobante the company issued for the payment (B17, E47)
+ * stands in when no supplier document was recorded.
+ */
+function documentNumberOf(document: ReturnPurchaseRecord): string {
+  return plainId(document.supplierDocumentNumber ?? '', 30) || plainId(document.fiscalNumber ?? '', 30);
 }
 
 function billedOf(document: ReturnPurchaseRecord): number {

@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { SchemaChild, SchemaLayout } from '@virtex/shared/ecf';
 import { withoutComments } from './xml-scan';
+
+export { ECF_TYPES, ecfSchemaName, isEcfType, type EcfType, type SchemaChild, type SchemaLayout } from '@virtex/shared/ecf';
 
 /**
  * The DGII's published XSDs, read from the copies the repository keeps under
@@ -50,18 +53,6 @@ export type DgiiSchemaName =
   | 'ARECF v1.0.xsd'
   | 'RFCE 32 v.1.0.xsd'
   | 'Semilla v.1.0.xsd';
-
-/** The e-CF types the DGII publishes a schema for. */
-export const ECF_TYPES = ['31', '32', '33', '34', '41', '43', '44', '45', '46', '47'] as const;
-export type EcfType = (typeof ECF_TYPES)[number];
-
-export function isEcfType(value: string): value is EcfType {
-  return (ECF_TYPES as readonly string[]).includes(value);
-}
-
-export function ecfSchemaName(tipo: EcfType): DgiiSchemaName {
-  return `e-CF ${tipo} v.1.0.xsd` as DgiiSchemaName;
-}
 
 const PATCHES: Partial<Record<DgiiSchemaName, ReadonlyArray<readonly [defect: string, fix: string]>>> = {
   'e-CF 31 v.1.0.xsd': [
@@ -130,16 +121,6 @@ function schemaDirectories(moduleDirectory: string): string[] {
 }
 
 // ── Element order, read from the schema ─────────────────────────────────────────
-
-/** One child the schema allows under an element, in the order the sequence lists it. */
-export interface SchemaChild {
-  name: string;
-  required: boolean;
-  repeats: boolean;
-}
-
-/** Path (`ECF/Encabezado/IdDoc`) → the children the schema allows there, in sequence order. */
-export type SchemaLayout = ReadonlyMap<string, readonly SchemaChild[]>;
 
 const layouts = new Map<DgiiSchemaName, SchemaLayout>();
 

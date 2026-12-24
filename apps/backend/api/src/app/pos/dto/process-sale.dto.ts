@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDate,
   IsIn,
   IsNumber,
@@ -13,6 +14,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
@@ -60,6 +62,18 @@ export class PosSaleItemDto {
   @ValidateNested({ each: true })
   @Type(() => DocumentLotDto)
   lots?: DocumentLotDto[];
+
+  /** The rate the till taxed it at, as a fraction. Read only of a sale rung offline: it was charged. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  taxRate?: number;
+
+  /** Whether the till's document states it as a service. Read only of a sale whose document it signed. */
+  @IsOptional()
+  @IsBoolean()
+  isService?: boolean;
 }
 
 /** One tender: how part (or all) of the sale was paid. */
@@ -77,6 +91,18 @@ export class PosPaymentDto {
   reference?: string;
 }
 
+/** The electronic document a till signed for a sale, as the customer has it (R-05). */
+export class TillSignedDocumentDto {
+  /** The authorisation it was signed under: the kit's `leaseId`. */
+  @IsUUID('all', { message: 'validation.constraints.is_uuid' })
+  leaseId: string;
+
+  /** The signed document, untouched. Five hundred lines take under half of this. */
+  @IsString()
+  @MaxLength(512_000, { message: 'validation.constraints.max_length|{"max":512000}' })
+  payload: string;
+}
+
 /**
  * A sale the till rang while it could not reach the server, as it hands it over once it can: the
  * comprobante it printed (one the server reserved for this terminal) and when it was rung.
@@ -89,6 +115,30 @@ export class OfflineSaleDto {
   @Type(() => Date)
   @IsDate()
   issuedAt: Date;
+
+  /**
+   * The sale's id, chosen by the till: the ticket is numbered from it, and so is the document it
+   * signed. Absent only from a till of before tills chose it, whose documents are pre-printed.
+   */
+  @ValidateIf((sale: OfflineSaleDto) => sale.saleId !== undefined || sale.document !== undefined)
+  @IsUUID('4', { message: 'validation.constraints.is_uuid' })
+  saleId?: string;
+
+  /** Present when the comprobante is electronic: the till signed it, and this is it. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TillSignedDocumentDto)
+  document?: TillSignedDocumentDto;
+
+  /**
+   * The key of the online request this sale stood in for, when the till had sent one before finding
+   * itself without connection. That request may have been carried out all the same, or still be on
+   * its way: this is what keeps the purchase from being recorded twice, or tells that it was.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
+  attemptKey?: string;
 }
 
 export class ProcessSaleDto {
@@ -163,9 +213,18 @@ export class ReserveOfflineNumbersDto {
   @MaxLength(120, { message: 'validation.constraints.max_length|{"max":120}' })
   terminalId: string;
 
-  /** How many it should hold, those it holds already included. */
+  /**
+   * How many pre-printed ones it should hold, those it holds already included: what a till from
+   * before the company's policy existed sends. Absent, the policy says how many of each type.
+   */
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 0 })
   @Min(1, { message: 'validation.constraints.min|{"min":1}' })
   @Max(200, { message: 'validation.constraints.max|{"max":200}' })
-  count: number;
+  count?: number;
+
+  /** The terminal's device, when the company authorised it to sign: its electronic numbers too. */
+  @IsOptional()
+  @IsUUID('all', { message: 'validation.constraints.is_uuid' })
+  deviceId?: string;
 }

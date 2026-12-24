@@ -55,4 +55,6 @@ CMD ["python", "-m", "pytest", "-p", "no:cacheprovider", "-W", "ignore"]
 # The worker. Last, so that a build without `--target` is always this one and never the tests.
 FROM base AS runtime
 USER engine
+# The only place it writes: the rest of the filesystem can be mounted read-only.
+VOLUME ["/tmp"]
 CMD ["virtex-ai-engine"]

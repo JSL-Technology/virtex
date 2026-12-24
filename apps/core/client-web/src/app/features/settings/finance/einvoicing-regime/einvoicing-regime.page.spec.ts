@@ -115,9 +115,15 @@ describe('EinvoicingRegimePage', () => {
   });
 
   afterEach(() => {
-    // The authority card's own reads (environment, suspension, documents to review).
-    for (const request of httpMock.match((r) => /\/einvoicing\/regime\/(environment|authority\/suspension|submissions\/review)$/.test(r.url))) {
-      if (!request.cancelled) request.flush(request.request.url.endsWith('review') ? [] : request.request.url.endsWith('suspension') ? { suspension: null } : { environment: 'CERTIFICATION', offered: ['CERTIFICATION', 'PRODUCTION'] });
+    // The authority card's own reads, which its own spec covers.
+    const answers: Record<string, unknown> = {
+      'submissions/review': [],
+      'authority/suspension': { suspension: null },
+      'authority/status': null,
+      environment: { environment: 'CERTIFICATION', offered: ['CERTIFICATION', 'PRODUCTION'] },
+    };
+    for (const request of httpMock.match((r) => r.url.startsWith(`${regime}/`) && r.url.slice(regime.length + 1) in answers)) {
+      if (!request.cancelled) request.flush(answers[request.request.url.slice(regime.length + 1)] as never);
     }
     httpMock.verify();
   });

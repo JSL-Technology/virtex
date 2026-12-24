@@ -1,0 +1,10 @@
+await p.goto('http://localhost:4200/e/virtex-dev/overview', { waitUntil: 'networkidle' });
+await p.getByText('Dev User').click();
+await p.waitForTimeout(400);
+const cands = p.getByText('Configuración', { exact: true });
+console.log('count', await cands.count());
+for (let i = 0; i < await cands.count(); i++) console.log(i, await cands.nth(i).isVisible(), await cands.nth(i).evaluate(e => e.closest('button,a,[role=menuitem]')?.outerHTML.slice(0,160)));
+await cands.last().click();
+await p.waitForTimeout(2500);
+console.log(p.url());
+await shot(p, '04-configuracion');

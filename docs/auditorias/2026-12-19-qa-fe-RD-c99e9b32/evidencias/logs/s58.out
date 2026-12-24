@@ -1,0 +1,89 @@
+VALS ["vendorId=Suministros Delta SRL","supplierFiscalNumber=B0100000123","supplierInvoiceNumber=SD-4521","date=19/12/2026","dueDate=19/12/2026","currencyCode=DOP","paymentMethodCode=04","fiscal-purchaseCategory=02","fiscal-isrRetentionType=","fiscal-withholdingServiceCategory=","fiscal-foreignServiceDetail=","fiscal-foreignWithholdingConcept=","fiscal-foreignPayeeKind=","fiscal-foreignRelatedParty=","taxAmount=540","taxWithheld=0","incomeTaxWithheld=0","taxToCost=0","taxProportional=0","exciseAmount=0","otherTaxes=0","serviceCharge=0"]
+TOT Subtotal | 3,000.00 | Impuestos | 540.00 | Total del documento | 3,540.00 | Retenciones | −0.00 | Neto a pagar | 3,540.00
+URL http://localhost:4200/e/virtex-dev/accounts-payable/545c42f9-338d-4536-803c-b16a36520123
+RESPS [
+ "201 POST http://localhost:3000/api/v1/accounts-payable {\"organizationId\":\"3398d0d5-2252-4b9f-8a19-2adf2013b3e0\",\"branchId\":null,\"vendorId\":\"728a4dd1-dbb5-47d7-8d2d-09340fe1f12d\",\"supplierFiscalNumber\":\"B0100000123\",\"supplierInvoiceNumber\":\"SD-4521\",\"supplierInvoiceKey\":\"SD4521\",\"date\":\"2026-12-19\",\"dueDate\":\"2026-12-19\",\"servicesAmount\":0,\"goodsAmount\":3000,\"taxAmount\":540,\"taxWithheld\":0,\"incomeTaxWithheld\":0,\"withholdingRegimeCodes\":[],\"withholdingOverrideReason\":null,\"taxOverrideReason\":null,\"taxToCost\":0,\"taxProportional\":0,\"exciseAmount\":0,\"otherTaxes\":0,\"serviceCharge\":0,\"fiscalAttributes\":{\"purchaseCategory\":\"02\"},\"paymentMethodCode\":\"04\",\"total\":3540,\"balance\":3540,\"status\":\"DRAFT\",\"currencyCode\":\"DOP\",\"exchangeRate\":1,\"totalInBaseCurrency\":3540,\"lines\":[{\"product\":\"Resmas de papel carta\",\"expenseAccountId\":\"2949acf8-0e0f-49b9-b426-0623e0ecb27b\",\"quantity\":10,\"unitPrice\":300,\"total\":3000,\"nature\":\"GOODS\",\"productId\":null,\"purchaseOrderLineId\":null,\"taxRate\":null,\"id\":\"2cbf9433-28fc-4965-93dd-b88d70ceead2\",\"receivedCostAbsorbed\":0,\"receivedCostUnits\":0,\"grniQuantity\":0}],\"purchaseOrderId\":null,\"supplierFiscalKey\":null,\"issuerTaxKey\":null,\"receiptWarehouseId\":null,\"modifiedSupplierFiscalNumber\":null,\"paidAt\":null,\"approvalRequestId\":null,\"matchExceptions\":null,\"matchHeldBy\":null,\"matchReleasedBy\":null,\"matchReleasedAt\":null,\"matchReleaseReason\":null,\"journalEntryId\":null,\"reversalJournalEntryId\":null,\"voidReason\":null,\"voidedAt\":null,\"voidedByUserId\":null,\"id\":\"545c42f9-338d-4536-803c-b16a36520123\",\"createdAt\":\"2026-12-19T0"
+]
+TOASTS ["Virtex Dev\nPeriodo 2026-12 abierto\nConectado","Éxito\n\nFactura creada con éxito."]
+Inicio
+Clientes
+Productos
+Facturas
+Factura de venta #FAC-00000001
+Factura de venta #FAC-00000004
+Tipos de cambio
+Tickets de punto de venta
+Facturas de proveedor
+Factura de proveedor B0100000123
+5
+Factura de proveedor B0100000123
+BORRADOR
+
+Suministros Delta SRL
+
+Editar
+Enviar a aprobación
+Anular
+Mapa de relaciones
+Información general
+Fecha de emisión
+19/12/2026
+Fecha de vencimiento
+19/12/2026
+Moneda
+DOP
+Total
+3,540.00
+Saldo pendiente
+3,540.00
+Líneas de la factura
+Concepto	Cantidad	Precio unitario	Total
+Resmas de papel carta	10	300.00	3,000.00
+Datos que pide la autoridad
+Tipo de bienes y servicios comprados
+02 — Bienes y servicios para el trabajo
+Tipo de retención en ISR
+Sin indicar
+Servicio sujeto a retención de ITBIS (NG 02-05)
+Sin indicar
+Detalle del servicio adquirido (609)
+Sin indicar
+Concepto de la retención de ISR al exterior
+Sin indicar
+Tipo de beneficiario del exterior (609)
+Sin indicar
+Parte relacionada (609)
+Sin indicar
+Desglose fiscal
+Impuesto facturado
+540.00
+Impuesto retenido
+0.00
+Retención de renta
+0.00
+Impuesto llevado al costo
+0.00
+Impuesto proporcional
+0.00
+Impuesto selectivo
+0.00
+Propina legal
+0.00
+Retenciones
+0.00
+Pagos aplicados
+
+Todavía no se ha pagado nada contra esta factura.
+
+Notas de débito
+
+Esta factura no tiene notas de débito.
+console=34 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)

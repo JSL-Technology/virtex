@@ -9,6 +9,7 @@ import {
   applicableWithholdingRegimes,
   knownMarket,
   marketFor,
+  ownTaxRegime,
   type MarketWithholdingRegime,
   type WithholdingTable,
 } from '../../markets';
@@ -22,6 +23,8 @@ export interface ResolvedWithholding {
   incomeTaxWithholdingRate: number;
   /** The regime codes applied, recorded on the document so a filing can be traced to its rule. */
   regimeCodes: string[];
+  /** The regimes themselves, for a screen to say which rule withholds what; empty for an override. */
+  regimes: readonly MarketWithholdingRegime[];
   /**
    * Set when the rates are the caller's rather than the catalogue's, with the reason given.
    *
@@ -56,8 +59,24 @@ export interface WithholdingRequest {
    * when it states one.
    */
   foreignConcept?: string | null;
+  /**
+   * A purchase backed by the market's document for a supplier its authority does not know as a
+   * taxpayer (the Dominican «comprobante de compras»): the payee is an unregistered natural person
+   * by the document's own definition, with or without a tax identifier on record, and even before
+   * anybody classified them.
+   */
+  unregisteredPayee?: boolean;
   /** The document's base in the market's currency, for a regime with a threshold. */
   baseAmountInMarketCurrency?: number;
+}
+
+/** What of a supplier decides what is withheld from it. */
+export interface PurchasePayee {
+  taxpayerType?: TaxpayerType | null;
+  /** The tax regime of its own it is under (`MarketWithholding.partyTaxRegimes`), if any. */
+  taxRegime?: string | null;
+  country?: string | null;
+  taxId?: string | null;
 }
 
 /**
@@ -103,13 +122,13 @@ export class WithholdingResolverService {
   async resolve(
     manager: EntityManager,
     organizationId: string,
-    customer: Pick<Customer, 'id' | 'taxpayerType' | 'country'>,
+    customer: Pick<Customer, 'id' | 'taxpayerType' | 'taxRegime' | 'country'>,
     scope: 'SERVICES' | 'GOODS',
     request: WithholdingRequest,
   ): Promise<ResolvedWithholding> {
     const organization = await manager.getRepository(Organization).findOne({
       where: { id: organizationId },
-      select: ['id', 'country'],
+      select: ['id', 'country', 'fiscalProfile'],
     });
     const countryCode = organization?.country ?? null;
     const none = this.outsideWithholdingMarket(countryCode, request);
@@ -119,6 +138,7 @@ export class WithholdingResolverService {
       manager,
       organizationId,
       countryCode,
+      ownTaxRegime(countryCode, organization?.fiscalProfile),
       customer,
       scope,
       request.documentDate,
@@ -144,19 +164,27 @@ export class WithholdingResolverService {
   async resolveForPurchase(
     manager: EntityManager,
     organizationId: string,
-    supplier: { id: string; taxpayerType?: TaxpayerType | null; country?: string | null; taxId?: string | null },
+    supplier: PurchasePayee & { id: string },
     scope: 'SERVICES' | 'GOODS',
     request: WithholdingRequest,
   ): Promise<ResolvedWithholding> {
     const organization = await manager.getRepository(Organization).findOne({
       where: { id: organizationId },
-      select: ['id', 'country'],
+      select: ['id', 'country', 'fiscalProfile'],
     });
     const countryCode = organization?.country ?? null;
     const none = this.outsideWithholdingMarket(countryCode, request);
     if (none) return none;
 
-    const regimes = await this.purchaseRegimesFor(manager, organizationId, countryCode, supplier, scope, request);
+    const regimes = await this.purchaseRegimesFor(
+      manager,
+      organizationId,
+      countryCode,
+      ownTaxRegime(countryCode, organization?.fiscalProfile),
+      supplier,
+      scope,
+      request,
+    );
     return this.reconcile(regimes, request, organizationId, `proveedor ${supplier.id}`);
   }
 
@@ -171,20 +199,27 @@ export class WithholdingResolverService {
    * A supplier abroad is outside the domestic regime: a payment abroad is withheld under the
    * market's regimes for payments abroad, by what the bill says it pays for (the Dominican 27 %,
    * 15 % or 30 %), and under none when the bill does not say — the rate depends on it.
+   *
+   * A tax regime of its own is a fact apart from the classification: what is withheld from an
+   * unclassified supplier because of its regime (the whole ITBIS, from one under the Dominican RST)
+   * is certain, and nothing else about it is.
    */
   private async purchaseRegimesFor(
     manager: EntityManager,
     organizationId: string,
     countryCode: string | null,
-    supplier: { taxpayerType?: TaxpayerType | null; country?: string | null; taxId?: string | null },
+    payerTaxRegime: string | null,
+    supplier: PurchasePayee,
     scope: 'SERVICES' | 'GOODS',
     request: WithholdingRequest,
   ): Promise<MarketWithholdingRegime[]> {
     const abroad =
       supplier.taxpayerType === TaxpayerType.FOREIGN ||
       Boolean(supplier.country && countryCode && supplier.country.toUpperCase() !== countryCode.toUpperCase());
-    const payee = abroad ? TaxpayerType.FOREIGN : (supplier.taxpayerType ?? null);
-    if (!payee) return [];
+    const unregistered = !abroad && request.unregisteredPayee === true;
+    const payee = abroad ? TaxpayerType.FOREIGN : (supplier.taxpayerType ?? (unregistered ? TaxpayerType.INDIVIDUAL : null));
+    const payeeTaxRegime = abroad ? null : (supplier.taxRegime ?? null);
+    if (!payee && !payeeTaxRegime) return [];
     if (abroad && !request.foreignConcept) return [];
 
     const settings = await manager.getRepository(OrganizationSettings).findOne({
@@ -204,9 +239,13 @@ export class WithholdingResolverService {
         }
       : knownMarket(countryCode)?.taxes.withholding;
 
-    return applicableWithholdingRegimes(scheme, {
+    const regimes = applicableWithholdingRegimes(scheme, {
       payer,
-      payee,
+      payee: payee ?? TaxpayerType.COMPANY,
+      payerTaxRegime,
+      payeeTaxRegime,
+      // Whoever records a purchase with a fiscal document is a taxpayer.
+      payerRegistered: true,
       scope,
       on: request.documentDate,
       serviceCategory: request.serviceCategory ?? null,
@@ -215,8 +254,10 @@ export class WithholdingResolverService {
       baseAmount: request.baseAmountInMarketCurrency,
       // A supplier with a tax identifier on record is registered; one without is not (the
       // Dominican State withholds 15 % from an unregistered natural person, 5 % otherwise — CA70).
-      payeeRegistered: Boolean(supplier.taxId?.trim()),
+      // A cédula does not make one: the document for an unregistered supplier names them by it.
+      payeeRegistered: !unregistered && Boolean(supplier.taxId?.trim()),
     });
+    return payee ? regimes : regimes.filter((regime) => regime.payeeTaxRegime !== undefined);
   }
 
   /**
@@ -239,7 +280,7 @@ export class WithholdingResolverService {
       (rate) => (rate ?? 0) > 0,
     );
     if (stated) throw new BadRequestError('invoices.withholding_not_in_market', { country: countryCode ?? '' });
-    return { taxWithholdingRate: 0, incomeTaxWithholdingRate: 0, regimeCodes: [] };
+    return { taxWithholdingRate: 0, incomeTaxWithholdingRate: 0, regimeCodes: [], regimes: [] };
   }
 
   /**
@@ -296,6 +337,7 @@ export class WithholdingResolverService {
     return {
       ...effective,
       regimeCodes: [],
+      regimes: [],
       override: {
         reason: request.withholdingOverrideReason.trim(),
         supersededRegimeCodes: fromRegimes.regimeCodes,
@@ -314,7 +356,8 @@ export class WithholdingResolverService {
     manager: EntityManager,
     organizationId: string,
     countryCode: string | null,
-    customer: Pick<Customer, 'taxpayerType' | 'country'>,
+    payeeTaxRegime: string | null,
+    customer: Pick<Customer, 'taxpayerType' | 'taxRegime' | 'country'>,
     scope: 'SERVICES' | 'GOODS',
     on: string,
     electronic = false,
@@ -348,7 +391,20 @@ export class WithholdingResolverService {
       : knownMarket(countryCode)?.taxes.withholding;
 
     // The tenant is registered by definition (it issues fiscal documents under its own tax id).
-    return applicableWithholdingRegimes(scheme, { payer, payee, scope, on, electronic, payeeRegistered: true });
+    return applicableWithholdingRegimes(scheme, {
+      payer,
+      payee,
+      payerTaxRegime: customer.taxRegime ?? null,
+      payeeTaxRegime,
+      // A natural person may be buying for themselves, and nothing on the record says they are a
+      // taxpayer: what only taxpayers withhold is not assumed of them. One who does withhold is
+      // stated on the document, with its reason.
+      payerRegistered: payer !== TaxpayerType.INDIVIDUAL,
+      scope,
+      on,
+      electronic,
+      payeeRegistered: true,
+    });
   }
 
   /**
@@ -391,7 +447,8 @@ export class WithholdingResolverService {
     // The payee's registration is NOT part of it: a tenant's regime cannot state one, so its rule is
     // for every payee, and replaces the built-in rules of that slot for the registered and the
     // unregistered alike — a tenant's own State rate replaces the built-in 5 % (PR #199 review).
-    return `${regime.kind}|${[...regime.payers].sort().join(',')}|${regime.scope}|${regime.serviceCategory ?? '*'}|${regime.foreignConcept ?? '-'}|${regime.minimumBaseAmount ?? '-'}`;
+    // Its tax regime is: a tenant's rule for whoever it pays says nothing of who is under one.
+    return `${regime.kind}|${[...regime.payers].sort().join(',')}|${regime.scope}|${regime.serviceCategory ?? '*'}|${regime.foreignConcept ?? '-'}|${regime.minimumBaseAmount ?? '-'}|${regime.payeeTaxRegime ?? '-'}`;
   }
 
   private ratesOf(regimes: MarketWithholdingRegime[]): ResolvedWithholding {
@@ -402,6 +459,7 @@ export class WithholdingResolverService {
       taxWithholdingRate: of('VAT'),
       incomeTaxWithholdingRate: of('INCOME'),
       regimeCodes: regimes.map((regime) => regime.code),
+      regimes,
     };
   }
 

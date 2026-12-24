@@ -23,7 +23,7 @@ describe('withholding on a payment abroad (Dominican Republic)', () => {
 
   it('withholds 27 % on a payment with no special rate, and nothing on the ITBIS', async () => {
     const resolved = await resolve({ documentDate: '2026-08-10', foreignConcept: 'GENERAL', baseAmountInMarketCurrency: 500_000 });
-    expect(resolved).toEqual({ taxWithholdingRate: 0, incomeTaxWithholdingRate: 0.27, regimeCodes: ['DO-ISR-27-EXTERIOR'] });
+    expect(resolved).toMatchObject({ taxWithholdingRate: 0, incomeTaxWithholdingRate: 0.27, regimeCodes: ['DO-ISR-27-EXTERIOR'] });
   });
 
   it('withholds 30 % on a payment over RD$1,000 million in 2026-2028, and 27 % again after', async () => {
@@ -41,7 +41,7 @@ describe('withholding on a payment abroad (Dominican Republic)', () => {
       expect((await resolve({ documentDate: '2026-06-30', foreignConcept: concept })).incomeTaxWithholdingRate).toBe(0.27);
       const after = await resolve({ documentDate: '2026-07-01', foreignConcept: concept, baseAmountInMarketCurrency: 2_000_000_000 });
       // The 30 % is the general concept's: a 15 % concept keeps its own rate whatever the amount.
-      expect(after).toEqual({ taxWithholdingRate: 0, incomeTaxWithholdingRate: 0.15, regimeCodes: [`DO-ISR-15-EXT-${concept}`] });
+      expect(after).toMatchObject({ taxWithholdingRate: 0, incomeTaxWithholdingRate: 0.15, regimeCodes: [`DO-ISR-15-EXT-${concept}`] });
     }
   });
 
@@ -52,7 +52,7 @@ describe('withholding on a payment abroad (Dominican Republic)', () => {
   });
 
   it('withholds nothing when the bill says the payment is not subject, or does not say what it is for', async () => {
-    const none = { taxWithholdingRate: 0, incomeTaxWithholdingRate: 0, regimeCodes: [] };
+    const none = { taxWithholdingRate: 0, incomeTaxWithholdingRate: 0, regimeCodes: [], regimes: [] };
     expect(await resolve({ documentDate: '2026-08-10', foreignConcept: 'NOT_SUBJECT' })).toEqual(none);
     expect(await resolve({ documentDate: '2026-08-10' })).toEqual(none);
   });

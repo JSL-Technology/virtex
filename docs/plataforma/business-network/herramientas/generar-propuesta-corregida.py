@@ -116,7 +116,7 @@ patch(
     + add('A1', 'registro oficial de contribuyentes',
           'La propuesta exige contrastar los identificadores con fuentes oficiales (4.5 y 19.2), pero la DGII no tiene API pública para eso. '
           'Hoy VIRTEX consulta `api.digital.gob.do`, que según la DGII no está en funcionamiento, y esa consulta enviaría a un tercero los RNC de los clientes y proveedores de cada tenant. '
-          'El diseño completo está en [el padrón RNC de la DGII](../padron-rnc/README.md) y en [ADR-0031](../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) (propuesta).')
+          'El diseño completo está en [el padrón RNC de la DGII](../padron-rnc/README.md) y en [ADR-0032](../../arquitectura/adr/0032-padron-de-contribuyentes-dgii.md) (propuesta).')
     + '\n\n'
     'Cada país puede tener un registro oficial de contribuyentes que VIRTEX carga como datos de referencia. En República Dominicana es el padrón RNC que publica la DGII.\n\n'
     'El registro:\n\n'
@@ -475,7 +475,7 @@ patch(
     '- Evaluar el impacto en la privacidad (18).\n'
     '- Pedir la opinión legal (18.7).\n\n'
     'Entregables:\n\n- Informe de arquitectura existente.\n- Mapa de dominios.\n- Matriz de reutilización.\n- Modelo conceptual.\n- ADR.\n- Registro de riesgos.\n- Plan de migraciones.\n'
-    '- ADR-0031 (registro oficial de contribuyentes) y ADR-0032 (Business Network).\n'
+    '- ADR-0032 (registro oficial de contribuyentes) y ADR-0033 (Business Network).\n'
     '- Modelo de amenazas.\n'
     '- Evaluación de impacto en la privacidad.\n'
     '- Solicitud de opinión legal; la opinión se exige antes de producción, no antes de desarrollar con datos `QA-`.\n',
@@ -509,10 +509,10 @@ patch(
     'Actividades:\n\n'
     '- Terminar la bandeja común de eventos (outbox transaccional, ADR-0009, con RabbitMQ, ADR-0022).\n'
     '- Inicio de sesión para usuarios de fuera de VIRTEX en el proveedor de identidad central (ADR-0006 y ADR-0021).\n'
-    '- API pública versionada y notificaciones (webhooks) firmadas (ADR-0017 y ADR-0033).\n\n'
+    '- API pública versionada y notificaciones (webhooks) firmadas (ADR-0017 y ADR-0034).\n\n'
     'Criterio de finalización: las fases 4, 5 y 6 pueden usar estas piezas sin crear las suyas.\n\n'
     + joint('las mismas bases que la API pública',
-            'Estas bases son también las de la API pública (ADR-0033). Se construyen una sola vez, en el orden y con los criterios de '
+            'Estas bases son también las de la API pública (ADR-0034). Se construyen una sola vez, en el orden y con los criterios de '
             'aceptación del plan de implantación conjunta, que además pide el pedido de venta antes de que la fase 4 reciba órdenes.')
     + '\n\n'
     'Fase 2 — Identidad empresarial global (antes fase 1)\n',
@@ -666,8 +666,8 @@ patch(
 patch(
     '- Verificación internacional.\n\nLos ADR deben documentar contexto, alternativas, decisión, consecuencias y estado.\n',
     '- Verificación internacional.\n'
-    '- Registro oficial de contribuyentes por país (ADR-0031, en propuesta).\n'
-    '- Business Network como capacidad, con esta propuesta corregida (ADR-0032, en propuesta).\n\n'
+    '- Registro oficial de contribuyentes por país (ADR-0032, en propuesta).\n'
+    '- Business Network como capacidad, con esta propuesta corregida (ADR-0033, en propuesta).\n\n'
     + add('A1', 'ADR del registro', 'El registro oficial de contribuyentes es una decisión de arquitectura propia, útil fuera de la red.')
     + '\n\nLos ADR deben documentar contexto, alternativas, decisión, consecuencias y estado.\n',
 )
@@ -687,7 +687,7 @@ patch(
     '- Correlation IDs.\n\n14.5. Webhooks\n',
     '- Correlation IDs.\n\n'
     + joint('una sola API',
-            'Estas APIs son parte de la API pública de VIRTEX (ADR-0033): la misma dirección (`api.virtex.com/v1`), el mismo contrato y su '
+            'Estas APIs son parte de la API pública de VIRTEX (ADR-0034): la misma dirección (`api.virtex.com/v1`), el mismo contrato y su '
             'versionado, las aplicaciones e instalaciones, la empresa de cada petición, los alcances del catálogo de permisos, las cuotas, la '
             'idempotencia, los errores y las trazas. Cubren cada punto de esta lista; la red no construye otra API.')
     + '\n\n14.5. Webhooks\n',
@@ -728,7 +728,7 @@ patch(
     '- Gestionar webhooks.\n- Administrar credenciales mediante referencias seguras.\n\n'
     + joint('la Integration API',
             'Los webhooks y el acceso de las aplicaciones se administran con las piezas comunes de la API pública: el servicio de webhooks y '
-            'las aplicaciones e instalaciones (ADR-0033). Esta API administra los canales propios de la red y sus credenciales.')
+            'las aplicaciones e instalaciones (ADR-0034). Esta API administra los canales propios de la red y sus credenciales.')
     + '\n\n21.3. Contratos\n',
 )
 
@@ -805,7 +805,7 @@ body = markdown(text)
 header = (
     '# VIRTEX Business Network — propuesta corregida\n\n'
     '**Estado:** `planned` · Propuesta · 2026-12-20 · Decisión registrada en '
-    '[ADR-0032](../../arquitectura/adr/0032-virtex-business-network.md) (propuesta).\n\n'
+    '[ADR-0033](../../arquitectura/adr/0033-virtex-business-network.md) (propuesta).\n\n'
     'Es la propuesta original completa ([00-propuesta-original.txt](00-propuesta-original.txt)), sin omitir ni resumir nada, '
     'con 10 cambios y 8 adiciones aplicados en su sitio, y las notas de la implantación conjunta con la API pública. Cada cambio queda marcado:\n\n'
     '- **✎ Corrección Cn**: el texto de la propuesta se cambió. El recuadro cita lo que decía y explica por qué.\n'

@@ -1,0 +1,73 @@
+=== security
+exit=1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 495.269282
+=== money-rounding
+exit=0
+✓ Ningún importe se redondea fuera de common/money.
+=== numeric-transformers
+exit=0
+numeric transformers: 333 column(s), every one matched to its nullability
+=== ecf
+exit=0
+✓ la marca de tiempo fiscal usa la zona del contribuyente — 31-08-2026 20:30:00
+✓ una venta de la noche del último día del mes no salta de período — 2026-08-31
+
+EL e-CF 31 SE CONSTRUYE, VALIDA CONTRA EL XSD OFICIAL DE LA DGII Y SE FIRMA. ACECF y ANECF también validan firmados. (Los diez tipos: ecf-xsd-conformance.spec.ts. RFCE incluido. Sin cubrir aquí: la transmisión real.)
+=== invoicing
+exit=0
+✓ y si se pide, se rechaza en lugar de suponer sus reglas
+✓ y una nota de débito es un documento comercial con su serie — DN-00000001 · 25
+
+UN INQUILINO NUEVO EMITE, CONTABILIZA Y ACREDITA CORRECTAMENTE
+=== ledger
+exit=0
+✓ el cierre reexpresa el saldo en dólares a la tasa de cierre — 6000 = 100 USD × 60
+✓ y lleva la diferencia a la cuenta no realizada, no a la realizada — no realizada -200 · realizada 0
+
+UNA EMPRESA NUEVA LLEVA, REORGANIZA Y CIERRA SUS LIBROS
+=== journal-api
+exit=0
+    }
+    responseTime: 9
+
+EL CONTRATO DE ASIENTOS SE CUMPLE: FECHAS, RESPUESTA, CÓDIGOS E IMPORTES
+=== purchasing
+exit=0
+✓ la entrega va al precio pactado — 85
+✓ anular la entrega devuelve sus unidades al acuerdo — {"agreementLineId":"dde15004-9cc3-477d-8fda-3eec7447da7b","description":"Mercancía","unitPrice":85,"maxQuantity":10,"usedQuantity":0,"remainingQuantity":10}
+
+COMPRAR MANTIENE EL MAYOR Y EL KÁRDEX DE ACUERDO
+=== fixed-assets
+exit=0
+    }
+    responseTime: 18
+
+Activos fijos: todas las comprobaciones pasaron.
+=== rls
+exit=1
+  file: 'auth.c',
+  line: '331',
+  routine: 'auth_failed'
+}
+=== rls-runtime
+exit=1
+  Conectado como: postgres
+
+✗ Este script debe correr como virtex_app. Como dueño de las tablas las políticas no aplican y todas las comprobaciones pasarían por el motivo equivocado.
+
+=== tenancy
+exit=0
+✓ the viewer right applies only in its own tenant
+✓ users.organization_id cannot reference a non-existent tenant
+
+CROSS-TENANT MEMBERSHIP WORKS END TO END
+=== markets
+exit=0
+HN  accounts=58  taxes=2  seg=1  ISV          ✓
+NI  accounts=58  taxes=2  seg=1  IVA          ✓
+
+ALL MARKETS PROVISION CLEANLY (through the real services)
+DONE

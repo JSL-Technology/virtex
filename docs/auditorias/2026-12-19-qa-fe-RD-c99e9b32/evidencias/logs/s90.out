@@ -1,0 +1,41 @@
+TOASTS ["Listo: revisa los campos marcados como sugeridos.","",""]
+VALS ["billDocument=","vendorId=","supplierFiscalNumber=E310000000101","supplierInvoiceNumber=","date=19/12/2026","dueDate=18/01/2027","currencyCode=DOP","paymentMethodCode=04","product=","quantity=1","unitPrice=0","nature=SERVICES","fiscal-purchaseCategory=","fiscal-isrRetentionType=","fiscal-withholdingServiceCategory=","fiscal-foreignServiceDetail=","fiscal-foreignWithholdingConcept=","fiscal-foreignPayeeKind=","fiscal-foreignRelatedParty=","taxAmount=2700","taxWithheld=0","incomeTaxWithheld=0","taxToCost=0","taxProportional=0","exciseAmount=0","otherTaxes=0","serviceCharge=0"]
+Documento del proveedor
+
+Adjunta la foto o el PDF de la factura: queda guardado con ella como evidencia para la DGII.
+
+Adjuntar foto o PDF
+
+Listo: revisa los campos marcados como sugeridos.
+
+E310000000101.xml
+
+No tienes un proveedor con el RNC 101010632 (Otra Empresa SRL). Registrar proveedor
+
+Nada se ha guardado todavía. Revisa los montos y la cuenta de cada línea antes de guardar.
+
+Información general
+Proveedor *
+
+NCFIA · 100%
+N.º de factura del proveedor
+Fecha de emisiónIA · 100%
+Fecha de vencimientoIA · 100%
+Moneda
+PAB · balboa panameño
+BOB · boliviano
+VES · bolívar venezolano
+CRC · colón costarricense
+NIO · córdoba nicaragüense
+CAD · dólar canadiense
+USD · dólar estadounidense
+EUR · eur
+console=34 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)

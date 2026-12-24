@@ -14,7 +14,7 @@ import { Supplier } from '../../suppliers/entities/supplier.entity';
 import { Currency } from '../../currencies/entities/currency.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { JournalEntry } from '../../journal-entries/entities/journal-entry.entity';
-import { numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
+import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { PurchaseOrder } from '../../procurement/entities/purchase-order.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 
@@ -45,6 +45,7 @@ export interface MatchException {
 }
 
 @Index('IDX_vendor_bills_org_branch', ['organizationId', 'branchId'])
+@Index('IDX_vendor_bills_org_date', ['organizationId', 'date'])
 // One live bill per supplier document number, in every country (AP-03). Voided and rejected bills
 // leave the index, so a document entered by mistake can be entered again correctly.
 @Index('UQ_vendor_bills_supplier_invoice', ['organizationId', 'vendorId', 'supplierInvoiceKey'], {
@@ -58,6 +59,25 @@ export interface MatchException {
   unique: true,
   where: `"issuer_tax_key" IS NOT NULL AND "supplier_fiscal_key" IS NOT NULL AND "status" NOT IN ('VOID', 'REJECTED')`,
 })
+// The documents the company issues itself for a purchase (QA-01): one live bill per consecutive, a
+// consecutive only on such a bill, and none of them in the books without its number — nor with one
+// that was typed instead of drawn.
+@Index('UQ_vendor_bills_fiscal_sequence', ['organizationId', 'selfIssuedDocumentType', 'fiscalSeries', 'fiscalSequence'], {
+  unique: true,
+  where: `"fiscal_sequence" IS NOT NULL AND "status" NOT IN ('VOID', 'REJECTED')`,
+})
+@Check(
+  'CHK_vendor_bills_fiscal_sequence',
+  `"fiscal_sequence" IS NULL OR num_nonnulls("self_issued_document_type", "fiscal_series", "supplier_fiscal_number") = 3`,
+)
+@Check(
+  'CHK_vendor_bills_self_issued_posted',
+  `"self_issued_document_type" IS NULL OR "status" NOT IN ('OPEN', 'PARTIALLY_PAID', 'PAID') OR "fiscal_sequence" IS NOT NULL`,
+)
+@Check(
+  'CHK_vendor_bills_self_issued_number_drawn',
+  `"self_issued_document_type" IS NULL OR "fiscal_sequence" IS NOT NULL OR "supplier_fiscal_number" IS NULL`,
+)
 @Check('CHK_vendor_bills_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'vendor_bills' })
 export class VendorBill {
@@ -104,6 +124,34 @@ export class VendorBill {
    */
   @Column({ name: 'supplier_fiscal_number', type: 'varchar', nullable: true })
   supplierFiscalNumber?: string | null;
+
+  /**
+   * The document the company issues ITSELF to back this purchase, by its authority's code — a
+   * Dominican E41, E43 or E47 (QA-01) — or null for one the supplier issued. Its number is drawn
+   * when the bill is posted and kept in `supplierFiscalNumber`, where every reader looks for the
+   * bill's document whoever issued it.
+   */
+  @Column({ name: 'self_issued_document_type', type: 'varchar', length: 8, nullable: true })
+  selfIssuedDocumentType?: string | null;
+
+  /**
+   * `supplierFiscalNumber` is of a document the company issues itself, and somebody said it had been
+   * issued with another system. Without it such a number is not accepted: this one would not sign or
+   * send it, and the bill would be backed by a document nobody issued.
+   */
+  @Column({ name: 'issued_elsewhere', type: 'boolean', default: false })
+  issuedElsewhere: boolean;
+
+  /** The consecutive the number was drawn as, bare, and its series (`''` where the market has none). */
+  @Column({ name: 'fiscal_sequence', type: 'bigint', nullable: true, transformer: numericTransformer })
+  fiscalSequence?: number | null;
+
+  @Column({ name: 'fiscal_series', type: 'varchar', length: 16, nullable: true })
+  fiscalSeries?: string | null;
+
+  /** When the authorisation the number was drawn under expires, which its document declares. */
+  @Column({ name: 'fiscal_number_expires_on', type: 'date', nullable: true })
+  fiscalNumberExpiresOn?: string | null;
 
   /** `supplierFiscalNumber` normalized, and the issuer's tax id; written by the database trigger. */
   // Wide enough for the longest number any market issues: a 96-character CUFE, a 44-digit NF-e

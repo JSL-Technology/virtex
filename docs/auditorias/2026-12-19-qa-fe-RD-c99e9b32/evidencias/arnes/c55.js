@@ -1,0 +1,14 @@
+await p.goto('http://localhost:4200/e/virtex-dev/accounts-payable/new', { waitUntil: 'networkidle' });
+await p.waitForTimeout(1500);
+await p.locator('#vendorId').click();
+await p.locator('#vendorId').fill('Suministros');
+await p.waitForTimeout(1200);
+const opts = await p.getByRole('option').allInnerTexts(); console.log('OPTS', JSON.stringify(opts));
+await p.getByRole('option', { name: /Suministros Delta/ }).click();
+await p.waitForTimeout(800);
+await p.getByRole('button', { name: 'Mostrar' }).click();
+await p.waitForTimeout(1000);
+await shot(p, '59-ap-desglose');
+const ctrls = await p.locator('#main-content').locator('input:visible,select:visible,textarea:visible').evaluateAll(els => els.map(e => ({id:e.id, fc:e.getAttribute('formcontrolname'), type:e.type, val:e.value, lab:(e.labels&&e.labels[0]?e.labels[0].innerText:'').trim().slice(0,60), aria:e.getAttribute('aria-label'), opts: e.tagName==='SELECT' ? [...e.options].map(o=>o.value+'='+o.text.slice(0,60)) : undefined})));
+console.log(JSON.stringify(ctrls, null, 0).slice(0, 9000));
+const t = await p.locator('#main-content').innerText(); const i = t.indexOf('Desglose fiscal'); console.log(t.slice(i, i+2500));

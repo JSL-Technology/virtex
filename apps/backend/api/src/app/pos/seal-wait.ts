@@ -61,3 +61,19 @@ export async function sealThenTransmit(
   await Promise.race([sealedNow, new Promise<void>((resolve) => (timer = setTimeout(resolve, SEAL_WAIT_MS)))]);
   clearTimeout(timer);
 }
+
+/**
+ * Send a document its till already sealed (R-05), once its sale is committed: nobody waits, since
+ * the customer has it. A failure is logged, never thrown: the outbox retries it.
+ */
+export function transmitInBackground(
+  dataSource: DataSource,
+  organizationId: string,
+  process: () => Promise<unknown>,
+  logger: Logger,
+  label: string,
+): void {
+  void runAsTenantJob(dataSource, organizationId, process).catch((error) =>
+    logger.error(`Fiscal transmission for ${label} failed: ${(error as Error).message}`),
+  );
+}

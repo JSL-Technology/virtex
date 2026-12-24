@@ -63,7 +63,7 @@ export class DianRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
     });
 
     if (range.secretKind !== FiscalRangeSecretKind.TECHNICAL_KEY || !range.encryptedSecret) {
-      throw new RegimeNotConfigured(this.regime, 'la ClaveTécnica de la resolución de facturación');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.co.technical_key');
     }
 
     const { xml, cufe } = this.builder.build({
@@ -133,6 +133,6 @@ export class DianRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
 
   /** The tenant's DIAN signing certificate. */
   loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate> {
-    return this.certificateFor(context, this.regime, 'su certificado de firma digital');
+    return this.certificateFor(context, this.regime, 'einvoicing.missing.co.certificate');
   }
 }

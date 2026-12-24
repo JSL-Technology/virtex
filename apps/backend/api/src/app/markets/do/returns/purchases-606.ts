@@ -1,7 +1,8 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPeriod, ReturnPurchaseRecord } from '../../contracts';
-import { isValidDominicanTaxId } from '../identity';
+import { isPersonalDominicanTaxId, isValidDominicanTaxId } from '../identity';
 import { checkReceivedNcf } from '../purchases';
-import { compactDate, digitsOnly, fileName, fileOf, identificationType, money } from './formats';
+import { compactDate, digitsOnly, fileName, fileOf, dgiiAmount, identificationType, optionalAmount } from './formats';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * 606 — Compras de bienes y servicios.
@@ -20,7 +21,8 @@ import { compactDate, digitsOnly, fileName, fileOf, identificationType, money } 
  *   proportionality is applied afterwards, on the IT-1.
  * * A comprobante the buyer issues for itself where there is no Dominican supplier — gastos menores
  *   (B13 / E43) and pagos al exterior (B17 / E47) — carries the filer's own RNC.
- * * A comprobante de compras (B11 / E41) is issued to an informal supplier: a person, by cédula.
+ * * A comprobante de compras (B11 / E41) is issued to an informal supplier: a person, by cédula or by
+ *   the RNC of a foreign person, which starts with 5.
  * * A withholding is reported with its payment date, and an ISR withholding with its type.
  * * The payment date cannot fall after the period. A bill paid later is reported now without it,
  *   and its withholding is reported in the month it was paid, on the bill's NCF and original date
@@ -42,8 +44,17 @@ export const purchases606: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: true,
+  dispensation: (facts) => simplifiedRegimeDispensation('606', facts),
   async build(dataset: ReturnDataset) {
     const documents = await dataset.purchases();
+
+    // A purchase backed by an E41, E43 or E47 the DGII rejected has no comprobante to report: the
+    // document is reissued, or the purchase voided, before the month is filed (QA-01). Left out of
+    // the file without a word, the company would lose a deduction it can still have.
+    const rejected = documents.filter((document) => document.withoutValidDocument);
+    if (rejected.length > 0) {
+      return refuse('compliance.report_606_own_document_rejected', { count: rejected.length, bills: name(rejected, (d) => `${d.fiscalNumber ?? d.reference} (${d.supplierName ?? '—'})`) });
+    }
 
     const filerTaxId = digitsOnly(dataset.filer.taxId);
     const lines = documents.map((document) => line606(document, filerTaxId, dataset.period));
@@ -85,7 +96,7 @@ export const purchases606: MarketReturnFiling = {
 
     return fileOf('606', dataset.filer.taxId, dataset.period, lines.map(record606));
   },
-  fileName: (period) => fileName('606', period),
+  fileName: (period, context) => fileName('606', period, context?.filer.taxId),
 };
 
 /** A document as the 606 will state it, before it is written. */
@@ -101,7 +112,7 @@ interface Line606 {
 
 /** NCF types the buyer issues where no Dominican supplier is there to name: the filer is named. */
 const FILER_NAMED = new Set(['B13', 'E43', 'B17', 'E47']);
-/** NCF types issued to an informal supplier, who is a person: a cédula. */
+/** NCF types issued to an informal supplier, who is a person: a cédula, or a foreign person's RNC. */
 const INFORMAL_SUPPLIER = new Set(['B11', 'E41']);
 
 function line606(document: ReturnPurchaseRecord, filerTaxId: string, period: ReturnPeriod): Line606 {
@@ -131,7 +142,7 @@ export function paidWithin(document: ReturnPurchaseRecord, period: ReturnPeriod)
 /** The 606 field numbers a line cannot be filed without, as the DGII's tool validates them. */
 function missingFields(line: Line606): number[] {
   const fields: number[] = [];
-  if (line.ncfType && INFORMAL_SUPPLIER.has(line.ncfType) && line.taxId.length !== 11) fields.push(1);
+  if (line.ncfType && INFORMAL_SUPPLIER.has(line.ncfType) && !isPersonalDominicanTaxId(line.taxId)) fields.push(1);
   // A withholding always travels with its payment date: `line606` holds a withholding back to the
   // month the bill is paid in, so field 7 is never missing on a line that carries one.
   if (line.document.servicesAmount + line.document.goodsAmount <= 0) fields.push(10);
@@ -168,23 +179,28 @@ function record606(line: Line606): string {
     document.modifiedFiscalNumber ?? '',
     compactDate(document.date),
     line.paidOn ? compactDate(line.paidOn) : '',
-    money(document.servicesAmount),
-    money(document.goodsAmount),
-    money(document.servicesAmount + document.goodsAmount),
-    money(document.taxAmount),
-    money(line.taxWithheld),
-    money(document.taxProportional),
-    money(document.taxToCost),
+    // Amounts as the DGII's tool writes them (`formats.ts`, R-10): the columns its validation marks
+    // optional are blank without an amount; «monto facturado» and «ITBIS por adelantar», which the
+    // tool computes into the row, and «ITBIS facturado» always carry one.
+    optionalAmount(document.servicesAmount),
+    optionalAmount(document.goodsAmount),
+    dgiiAmount(document.servicesAmount + document.goodsAmount),
+    dgiiAmount(document.taxAmount),
+    optionalAmount(line.taxWithheld),
+    optionalAmount(document.taxProportional),
+    optionalAmount(document.taxToCost),
     // ITBIS por adelantar: ITBIS facturado minus ITBIS llevado al costo, as the DGII's tool computes
     // it. On a credit note, the ITBIS it gives back: the credit the buyer no longer carries.
-    money(Math.max(0, document.taxAmount - document.taxToCost)),
-    money(0),
+    dgiiAmount(Math.max(0, document.taxAmount - document.taxToCost)),
+    // ITBIS percibido: a perception regime the product does not operate.
+    optionalAmount(0),
     line.incomeTaxWithheld > 0 ? (document.fiscalAttributes['isrRetentionType'] ?? '') : '',
-    money(line.incomeTaxWithheld),
-    money(0),
-    money(document.exciseAmount),
-    money(document.otherTaxes),
-    money(document.serviceCharge),
+    optionalAmount(line.incomeTaxWithheld),
+    // ISR percibido: likewise.
+    optionalAmount(0),
+    optionalAmount(document.exciseAmount),
+    optionalAmount(document.otherTaxes),
+    optionalAmount(document.serviceCharge),
     paymentForm(line),
   ].join('|');
 }

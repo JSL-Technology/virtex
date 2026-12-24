@@ -1,9 +1,12 @@
 import { BranchesService } from '../tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, catchError, tap } from 'rxjs';
+import { Observable, catchError, map, tap } from 'rxjs';
+import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
 import { readBlobError } from '../http/read-blob-error';
+import type { CounterpartyDeliveryStatus, FiscalNoticeView, FiscalSubmissionStatus } from './einvoicing';
+import type { FiscalRefusal } from './invoices';
 import { environment } from '../../../environments/environment';
 
 /**
@@ -51,6 +54,113 @@ export interface VendorBillLine {
   /** The unit `quantity` and `unitPrice` are in: an order line's own (INV-14). */
   unitOfMeasure?: string | null;
   purchaseOrderLineId?: string | null;
+  nature?: 'GOODS' | 'SERVICES' | null;
+  /** The rate its tax was computed with, as a fraction; null on a bill entered as totals. */
+  taxRate?: number | null;
+}
+
+/**
+ * Where the document the company issued itself for a purchase stands with its authority (QA-01): a
+ * Dominican E41, E43 or E47.
+ */
+export interface SelfIssuedStanding {
+  documentType: string | null;
+  fiscalNumber: string | null;
+  status: FiscalSubmissionStatus;
+  /** The paper number it replaces, for a purchase documented during a contingency; null otherwise. */
+  replaces: string | null;
+  trackingId: string | null;
+  securityCode: string | null;
+  verificationUrl: string | null;
+  messages: string[];
+  authorityMessages: AuthorityMessageView[];
+  /** This application's own notice on where the document stands. */
+  notice: FiscalNoticeView | null;
+  /** Why the authority holds no valid document for it; null where it may hold one. */
+  cause: 'REJECTED' | 'NEVER_DELIVERED' | null;
+  /** A reissue would keep the number: the authority did not spend it. */
+  numberReusable: boolean;
+  attempts: number;
+  nextAttemptAt: string | null;
+  reviewRequiredAt: string | null;
+  sentAt: string | null;
+  respondedAt: string | null;
+}
+
+/** An attempt the authority rejected or never received, kept as it was. */
+export interface SelfIssuedRejection {
+  fiscalNumber: string | null;
+  cause: 'REJECTED' | 'NEVER_DELIVERED';
+  messages: string[];
+  authorityMessages: AuthorityMessageView[];
+  refusal: FiscalRefusal | null;
+  rejectedAt: string;
+  resolution: string | null;
+  resolvedFiscalNumber: string | null;
+}
+
+export interface SelfIssuedDocument extends SelfIssuedStanding {
+  rejections: SelfIssuedRejection[];
+}
+
+/** What of a bill its figures depend on, as far as it has been typed. */
+export interface VendorBillQuoteRequest {
+  date: string;
+  vendorId?: string;
+  currencyCode?: string;
+  lines: Array<{ quantity: number; unitPrice: number; productId?: string; nature?: 'GOODS' | 'SERVICES'; taxRate?: number }>;
+  supplierFiscalNumber?: string;
+  selfIssuedDocumentType?: string;
+  fiscalAttributes?: Record<string, string>;
+  exciseAmount?: number;
+  otherTaxes?: number;
+  serviceCharge?: number;
+  taxAmount?: number;
+  taxOverrideReason?: string;
+  taxToCost?: number;
+  taxProportional?: number;
+  taxWithheld?: number;
+  incomeTaxWithheld?: number;
+  withholdingOverrideReason?: string;
+}
+
+/** A rule of the market's that withholds on this purchase, with the norm it comes from. */
+export interface QuotedWithholdingRegime {
+  code: string;
+  /** `VAT`: a share of the tax; `INCOME`: a share of the base. */
+  kind: 'VAT' | 'INCOME';
+  rate: number;
+  legalBasis: string;
+}
+
+/** What the server would record the bill with as it stands, and why (QA-10, QA-11). */
+export interface VendorBillQuote {
+  /** The rates a line may state on the bill's date; empty where the market has no national ones. */
+  taxRates: number[];
+  /** The rate a new line starts with; null where there is none to offer. */
+  usualTaxRate: number | null;
+  subtotal: number;
+  taxAmount: number;
+  /** What the lines' rates produce; null when no line states one. */
+  computedTaxAmount: number | null;
+  /** The part of the tax that is cost, and the part under the proportionality rule. */
+  taxToCost: number;
+  taxProportional: number;
+  /** False for a company whose own tax regime credits none: it is all cost, and there is nothing to state. */
+  creditsPurchaseTax: boolean;
+  taxWithheld: number;
+  incomeTaxWithheld: number;
+  /** What the regimes withhold, whatever was stated. */
+  suggested: { taxWithheld: number; incomeTaxWithheld: number };
+  regimes: QuotedWithholdingRegime[];
+  /** What the law asks to know before anything can be withheld, when nobody has said it yet. */
+  openQuestion: 'SUPPLIER_NOT_CLASSIFIED' | 'FOREIGN_CONCEPT_NOT_STATED' | null;
+  /** What the authority asks of the purchase, with what its withholding settles filled in where nobody said it. */
+  fiscalAttributes: Record<string, string>;
+  total: number;
+  payable: number;
+  /** What could not be recorded as stated, by the figure it concerns. */
+  problems: Array<{ field: 'taxRate' | 'taxAmount' | 'taxToCost' | 'withholding' | 'baseSplit'; messageKey: string; params: Record<string, unknown> }>;
 }
 
 /** A discrepancy the three-way match found between a bill line and its order line (CMP-01). */
@@ -75,6 +185,12 @@ export interface VendorBill {
    * CFDI folio fiscal, an NF-e access key. Optional: not every market numbers them.
    */
   supplierFiscalNumber?: string | null;
+  /** The document the company issues itself for the purchase; null when the supplier issues theirs. */
+  selfIssuedDocumentType?: string | null;
+  /** The number is of a document the company had already issued with another system. */
+  issuedElsewhere?: boolean;
+  /** Where that document stands; only in the list, and only once the bill is posted. */
+  selfIssuedStanding?: SelfIssuedStanding | null;
   /** For a correcting document, the number of the one it modifies. */
   modifiedSupplierFiscalNumber?: string | null;
   date: string;
@@ -96,8 +212,14 @@ export interface VendorBill {
   goodsAmount: number;
   servicesAmount: number;
   taxAmount: number;
+  /** Why the tax is not what the lines produce. */
+  taxOverrideReason?: string | null;
   taxWithheld: number;
   incomeTaxWithheld: number;
+  /** The regimes the withholding follows; empty when it is an exception. */
+  withholdingRegimeCodes?: string[];
+  /** Why the withholding is not what the regimes say. */
+  withholdingOverrideReason?: string | null;
   taxToCost: number;
   taxProportional: number;
   exciseAmount: number;
@@ -137,6 +259,8 @@ export interface CreateVendorBillLineDto {
    * a free expense line states it. The 606 and the ISR withholding follow from it.
    */
   nature?: 'GOODS' | 'SERVICES';
+  /** The rate of the consumption tax, as a fraction: 0.18. Zero is exempt; left out, the bill's tax is stated apart. */
+  taxRate?: number;
 }
 
 export interface CreateVendorBillDto {
@@ -153,10 +277,21 @@ export interface CreateVendorBillDto {
   currencyCode?: string;
   supplierFiscalNumber?: string;
   modifiedSupplierFiscalNumber?: string;
+  /** The document the company issues itself, numbered and sent when the bill is posted (QA-01). */
+  selfIssuedDocumentType?: string | null;
+  /** The number stated is of such a document, already issued with another system. */
+  issuedElsewhere?: boolean;
 
+  /** Only when it is not what the lines' rates produce; the server computes it otherwise. */
   taxAmount?: number;
+  taxOverrideReason?: string | null;
+  /**
+   * Only when they are not what the regimes withhold, with the reason. Zero is not «nothing to
+   * say»: it is an exception the server asks to justify (QA-10).
+   */
   taxWithheld?: number;
   incomeTaxWithheld?: number;
+  withholdingOverrideReason?: string | null;
   taxToCost?: number;
   taxProportional?: number;
   exciseAmount?: number;
@@ -193,6 +328,8 @@ export type ArithmeticIssue =
 /** What the server read from a supplier's document. Nothing has been recorded. */
 export interface BillCaptureSuggestion {
   attachment: { id: string; fileName: string; mimeType: string };
+  /** Read by a model, or field by field from the supplier's electronic document; absent on what was read before it was said. */
+  source?: 'AI_READING' | 'ELECTRONIC_DOCUMENT';
   /** The market whose rules read and checked the document; `generic` when none is modelled. */
   market: {
     countryCode: string | null;
@@ -206,6 +343,8 @@ export interface BillCaptureSuggestion {
     taxId: string | null;
     taxIdValid: boolean | null;
     registry: { legalName: string | null; status: string | null } | null;
+    /** How to reach the supplier, as their electronic document states it. */
+    contact?: { address: string | null; email: string | null; phone: string | null } | null;
   };
   bill: {
     supplierFiscalNumber: string | null;
@@ -220,6 +359,8 @@ export interface BillCaptureSuggestion {
     /** Stated by a structured electronic document; null from a photo or a PDF. */
     exciseAmount?: number | null;
     otherTaxes?: number | null;
+    /** A discount (negative) or surcharge over the whole document, already spread over the lines below. */
+    documentAdjustment?: number | null;
     subtotal: number | null;
     total: number | null;
   };
@@ -228,6 +369,9 @@ export interface BillCaptureSuggestion {
     quantity: number;
     unitPrice: number;
     total: number;
+    /** The line's rate where the document states it (a structured one does); null otherwise. */
+    taxRate?: number | null;
+    nature?: 'GOODS' | 'SERVICES' | null;
     productId: string | null;
     expenseAccountId: string | null;
     matchedBy: 'history' | 'code' | 'name' | null;
@@ -243,12 +387,14 @@ export interface BillCaptureSuggestion {
     arithmetic: ArithmeticIssue[];
     duplicateBillId: string | null;
     sameFileBillId: string | null;
+    /** The company the document names as its buyer, when it is not this one. Absent in a message read before it was checked. */
+    otherBuyerTaxId?: string | null;
   };
   confidence: { supplier: number; document: number; dates: number; amounts: number; lines: number };
 }
 
-/** `lines` cannot be patched: the server refuses it and says to raise a note instead. */
-export type UpdateVendorBillDto = Partial<Omit<CreateVendorBillDto, 'lines'>>;
+/** Only a draft is corrected, and any of it: nothing of it is in the books yet. */
+export type UpdateVendorBillDto = Partial<CreateVendorBillDto>;
 
 export interface VendorBillPaymentLine {
   vendorBillId: string;
@@ -363,10 +509,34 @@ export interface VendorDebitNote {
 }
 
 /** A supplier's electronic document the company's receptor accepted, with the bill entered from it. */
+export type ReceivedAnswerVerdict = 'ACCEPTED' | 'REJECTED';
+
+/** The company's answer to a supplier's document, and where it stands with each addressee (QA-16). */
+export interface ReceivedDocumentAnswer {
+  receivedId: string;
+  verdict: ReceivedAnswerVerdict;
+  /** Why it was rejected; null on a conformity. */
+  reason: string | null;
+  answeredAt: string;
+  /** The copy the authority receives. */
+  authority: {
+    status: string;
+    messages: AuthorityMessageView[];
+    /** This application's own notice (no connection, no certificate), never the authority's words. */
+    notice: { messageKey: string; params: Record<string, unknown> } | null;
+  };
+  /** The answer itself, delivered to the supplier's service. */
+  supplier: { status: CounterpartyDeliveryStatus; error: string | null };
+  /** Whether one of the two has yet to receive it, so it can be sent again now. */
+  resendable: boolean;
+}
+
 export interface ReceivedPurchaseDocument {
   id: string;
   countryCode: string;
   issuerTaxId: string;
+  /** The issuer's name as its document states it; null where it stated none. */
+  issuerName: string | null;
   documentNumber: string;
   documentType: string | null;
   issueDate: string | null;
@@ -374,6 +544,10 @@ export interface ReceivedPurchaseDocument {
   receivedAt: string;
   supplier: { id: string; name: string } | null;
   billId: string | null;
+  /** Whether the market takes an answer to a document of its type. */
+  takesAnswer: boolean;
+  /** The answer the company gave; null when it gave none. */
+  answer: ReceivedDocumentAnswer | null;
 }
 
 export interface VendorDebitNoteRow {
@@ -459,6 +633,33 @@ export class AccountsPayableService {
       .pipe(tap(() => this.idempotency.settle(operation)));
   }
 
+  /** What the bill would be recorded with as it stands: its tax, what is withheld and why. Writes nothing. */
+  quoteBill(request: VendorBillQuoteRequest): Observable<VendorBillQuote> {
+    return this.http.post<VendorBillQuote>(`${this.apiUrl}/quote`, request);
+  }
+
+  /** The document the company issued itself for the purchase, as its authority sees it; null where it has none. */
+  selfIssuedDocument(billId: string): Observable<SelfIssuedDocument | null> {
+    return this.http
+      .get<{ document: SelfIssuedDocument | null }>(`${this.apiUrl}/${billId}/fiscal-document`)
+      .pipe(map(({ document }) => document));
+  }
+
+  /** Send it again, corrected, when the authority rejected it or never received it. One click, one document. */
+  reissueSelfIssuedDocument(billId: string, reason: string): Observable<SelfIssuedDocument | null> {
+    const operation = `vendor-bill:reissue-document:${billId}`;
+    return this.http
+      .post<{ document: SelfIssuedDocument | null }>(
+        `${this.apiUrl}/${billId}/fiscal-document/reissue`,
+        { reason },
+        { headers: { 'Idempotency-Key': this.idempotency.keyFor(operation) } },
+      )
+      .pipe(
+        tap(() => this.idempotency.settle(operation)),
+        map(({ document }) => document),
+      );
+  }
+
   updateVendorBill(id: string, dto: UpdateVendorBillDto): Observable<VendorBill> {
     return this.http.patch<VendorBill>(`${this.apiUrl}/${id}`, dto);
   }
@@ -468,9 +669,14 @@ export class AccountsPayableService {
     return this.http.post<BillCaptureSuggestion>(`${this.apiUrl}/capture`, fileForm(file));
   }
 
-  /** The suppliers' electronic documents the receptor accepted, newest first. */
-  receivedDocuments(): Observable<ReceivedPurchaseDocument[]> {
-    return this.http.get<ReceivedPurchaseDocument[]>(`${this.apiUrl}/received-documents`);
+  /**
+   * The suppliers' electronic documents the receptor accepted, newest first, a page at a time.
+   * `pending`: only those still a purchase to enter.
+   */
+  receivedDocuments(pending: boolean, cursor: string | null = null): Observable<{ items: ReceivedPurchaseDocument[]; nextCursor: string | null }> {
+    return this.http.get<{ items: ReceivedPurchaseDocument[]; nextCursor: string | null }>(`${this.apiUrl}/received-documents`, {
+      params: { ...(pending ? { pending } : {}), ...(cursor ? { cursor } : {}) },
+    });
   }
 
   /** A received electronic document read into a suggested bill; its XML is kept for the bill. */
@@ -478,9 +684,22 @@ export class AccountsPayableService {
     return this.http.post<BillCaptureSuggestion>(`${this.apiUrl}/received-documents/${id}/suggestion`, {});
   }
 
-  /** Keep a supplier's document for the bill being entered, without reading it. */
-  stageAttachment(file: File): Observable<VendorBillAttachment> {
-    return this.http.post<VendorBillAttachment>(`${this.apiUrl}/attachments`, fileForm(file));
+  /** Accept a received document, or reject it with a reason: the supplier gets it and the authority a copy (QA-16). */
+  answerReceived(id: string, verdict: ReceivedAnswerVerdict, reason?: string): Observable<ReceivedDocumentAnswer> {
+    return this.http.post<ReceivedDocumentAnswer>(`${this.apiUrl}/received-documents/${id}/answer`, reason ? { verdict, reason } : { verdict });
+  }
+
+  /** Send the answer given again to whoever has yet to receive it. */
+  resendReceivedAnswer(id: string): Observable<ReceivedDocumentAnswer> {
+    return this.http.post<ReceivedDocumentAnswer>(`${this.apiUrl}/received-documents/${id}/answer/resend`, {});
+  }
+
+  /**
+   * Keep a supplier's document for the bill being entered. `reading`: the bill an electronic one
+   * states, which takes no AI; null for a photo or a PDF.
+   */
+  stageAttachment(file: File): Observable<VendorBillAttachment & { reading: BillCaptureSuggestion | null }> {
+    return this.http.post<VendorBillAttachment & { reading: BillCaptureSuggestion | null }>(`${this.apiUrl}/attachments`, fileForm(file));
   }
 
   attachToBill(billId: string, file: File): Observable<VendorBillAttachment> {
@@ -547,8 +766,11 @@ export class AccountsPayableService {
    * Record the number on the supplier's document on a posted bill that has none (QA R3-A04) — the
    * repair a purchases return asks for, in whatever market the company is in.
    */
-  recordSupplierFiscalNumber(id: string, supplierFiscalNumber: string): Observable<VendorBill> {
-    return this.http.post<VendorBill>(`${this.apiUrl}/${id}/supplier-fiscal-number`, { supplierFiscalNumber });
+  recordSupplierFiscalNumber(id: string, supplierFiscalNumber: string, issuedElsewhere = false): Observable<VendorBill> {
+    return this.http.post<VendorBill>(`${this.apiUrl}/${id}/supplier-fiscal-number`, {
+      supplierFiscalNumber,
+      ...(issuedElsewhere ? { issuedElsewhere } : {}),
+    });
   }
 
   /**

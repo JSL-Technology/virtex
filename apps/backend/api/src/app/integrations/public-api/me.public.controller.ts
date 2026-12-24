@@ -1,0 +1,69 @@
+import { Controller, Get } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiProperty } from '@nestjs/swagger';
+import { DataSource } from 'typeorm';
+import { PublicApi } from '../../common/public-api/public-api.decorators';
+import { ApiProblems } from '../../common/public-api/problem-details';
+import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
+import { CurrentUser } from '../../security/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../../security/principal';
+import { InModule } from '../../shared/product-scope/product-scope';
+import { ApiKey } from '../api-keys/api-key.entity';
+
+export class PublicApiCompany {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'DO', description: 'ISO 3166-1 alpha-2.' })
+  country: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'DOP', description: 'The currency of its books, ISO 4217.' })
+  currency: string | null;
+}
+
+export class PublicApiKeyInUse {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ type: [String], example: ['invoices:view'], description: 'What it can do now: what it was given, less what the person who issued it no longer has.' })
+  scopes: string[];
+
+  @ApiProperty({ type: String, format: 'date-time', description: 'When it stops working. Replace it before.' })
+  expiresAt: string;
+}
+
+export class PublicApiIdentity {
+  @ApiProperty({ type: PublicApiCompany })
+  company: PublicApiCompany;
+
+  @ApiProperty({ type: PublicApiKeyInUse })
+  apiKey: PublicApiKeyInUse;
+}
+
+@PublicApi('Account')
+@InModule('configuracion')
+@Controller('public/me')
+export class MePublicController {
+  constructor(private readonly dataSource: DataSource) {}
+
+  @Get()
+  @AuthenticatedOnly('Answers a key only about itself and the company it belongs to: what an integration checks first.')
+  @ApiOperation({ summary: 'Whose key this is', description: 'The company the key belongs to and what it may do.' })
+  @ApiOkResponse({ type: PublicApiIdentity })
+  @ApiProblems()
+  async whoAmI(@CurrentUser() user: AuthenticatedUser): Promise<PublicApiIdentity> {
+    const [company]: PublicApiCompany[] = await this.dataSource.query(
+      `SELECT o."id", o."legal_name" AS "name", o."country", s."base_currency" AS "currency"
+         FROM "organizations" o LEFT JOIN "organization_settings" s ON s."organization_id" = o."id"
+        WHERE o."id" = $1`,
+      [user.organizationId],
+    );
+    const key = await this.dataSource.manager.findOneByOrFail(ApiKey, { id: user.apiKey?.id, organizationId: user.organizationId });
+    return { company, apiKey: { id: key.id, name: key.name, scopes: user.permissions, expiresAt: key.expiresAt.toISOString() } };
+  }
+}

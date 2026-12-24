@@ -101,5 +101,6 @@ export function hasPlatformPermission(
   userPermissions: readonly string[] | undefined | null,
   required: PlatformPermission,
 ): boolean {
+  // permission-matcher-allow: the platform tier is exact by design (see above).
   return Boolean(userPermissions?.includes(required));
 }

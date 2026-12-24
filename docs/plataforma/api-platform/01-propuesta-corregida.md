@@ -1,6 +1,6 @@
 # VIRTEX API Platform — propuesta corregida
 
-**Estado:** `planned` · Propuesta · 2026-12-20 · Decisión registrada en [ADR-0033](../../arquitectura/adr/0033-virtex-api-platform.md) (propuesta).
+**Estado:** `planned` · Propuesta · 2026-12-20 · Decisión registrada en [ADR-0034](../../arquitectura/adr/0034-virtex-api-platform.md) (propuesta).
 
 Es la propuesta original completa ([00-propuesta-original.txt](00-propuesta-original.txt)), sin omitir ni resumir nada, con 14 cambios y 11 adiciones aplicados en su sitio. Cada cambio queda marcado:
 
@@ -142,7 +142,7 @@ GET /v1/settings/currencies
 GET /v1/settings/taxes
 ```
 
-> ✎ **Corrección C4 — una dirección pública y los nombres de VIRTEX.** Decía `GET /api/v1/organizations` y el resto bajo `/api/v1`. La API pública tiene su propia dirección, `https://api.virtex.com/v1/...`, la misma que esta propuesta usa desde 6.1. La sirve un proceso aparte de la misma imagen, sin cookies, con CORS sin credenciales y con sus propias reglas de WAF y sus límites. El subdominio `api.` se añade a la tabla de subdominios del capítulo 08 cuando se acepte ADR-0033, y lo confirma el responsable del producto, que es quien decide los subdominios (ADR-0014). `/api/v1` sigue siendo la API interna de las aplicaciones de VIRTEX, cuyas rutas tienen nombres pensados para sus pantallas: los productos están en `/api/v1/inventory` y los almacenes en `/api/v1/wms/warehouses`. Por eso la API pública es un contrato propio, con controladores propios que llaman a los mismos servicios de negocio, como pide la sección 3. Y en VIRTEX la organización es el suscriptor y la empresa es la entidad legal (ADR-0005): `GET /v1/organization` devuelve el suscriptor dueño de la instalación y `GET /v1/companies`, las empresas que la instalación tiene concedidas. Ver [cambio 4](02-cambios-y-justificacion.md).
+> ✎ **Corrección C4 — una dirección pública y los nombres de VIRTEX.** Decía `GET /api/v1/organizations` y el resto bajo `/api/v1`. La API pública tiene su propia dirección, `https://api.virtex.com/v1/...`, la misma que esta propuesta usa desde 6.1. La sirve un proceso aparte de la misma imagen, sin cookies, con CORS sin credenciales y con sus propias reglas de WAF y sus límites. El subdominio `api.` se añade a la tabla de subdominios del capítulo 08 cuando se acepte ADR-0034, y lo confirma el responsable del producto, que es quien decide los subdominios (ADR-0014). `/api/v1` sigue siendo la API interna de las aplicaciones de VIRTEX, cuyas rutas tienen nombres pensados para sus pantallas: los productos están en `/api/v1/inventory` y los almacenes en `/api/v1/wms/warehouses`. Por eso la API pública es un contrato propio, con controladores propios que llaman a los mismos servicios de negocio, como pide la sección 3. Y en VIRTEX la organización es el suscriptor y la empresa es la entidad legal (ADR-0005): `GET /v1/organization` devuelve el suscriptor dueño de la instalación y `GET /v1/companies`, las empresas que la instalación tiene concedidas. Ver [cambio 4](02-cambios-y-justificacion.md).
 
 No permitiría modificar configuraciones críticas de la empresa mediante una integración ordinaria. Esas operaciones necesitarían permisos y políticas especiales.
 
@@ -2744,6 +2744,6 @@ No empezaría escribiendo endpoints. Empezaría elaborando un documento de arqui
 
 * Plan de pruebas y criterios de aceptación.
 
-> ➕ **Adición A11 — la especificación ya empezó.** Esa especificación ya empezó en esta carpeta: esta propuesta corregida, el [análisis](03-analisis-inicial.md), [ADR-0033](../../arquitectura/adr/0033-virtex-api-platform.md) y el [plan de implantación conjunta con Business Network](../implantacion-conjunta-api-y-business-network.md). El resto de la lista son los entregables de la fase 1 (17). Que la API sea además una línea de negocio propia es una decisión comercial del responsable del producto (ADR-0026). Ver [adición 11](02-cambios-y-justificacion.md).
+> ➕ **Adición A11 — la especificación ya empezó.** Esa especificación ya empezó en esta carpeta: esta propuesta corregida, el [análisis](03-analisis-inicial.md), [ADR-0034](../../arquitectura/adr/0034-virtex-api-platform.md) y el [plan de implantación conjunta con Business Network](../implantacion-conjunta-api-y-business-network.md). El resto de la lista son los entregables de la fase 1 (17). Que la API sea además una línea de negocio propia es una decisión comercial del responsable del producto (ADR-0026). Ver [adición 11](02-cambios-y-justificacion.md).
 
 Mi visión: VIRTEX debe evolucionar hacia una plataforma ERP abierta a integraciones, donde los clientes no solamente utilicen el software, sino que puedan construir su propio ecosistema empresarial alrededor de él. La API debe convertirse en una ventaja competitiva y una línea de negocio propia, no simplemente en una característica técnica.

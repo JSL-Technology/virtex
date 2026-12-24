@@ -67,8 +67,8 @@ export interface SequenceVoidContext {
  * ## On the element names
  *
  * They follow `ACECF v.1.0.xsd` and `ANECF v.1.0.xsd`, the official schemas kept in
- * `docs/fiscal/do-republica-dominicana/05-xsd`. `DgiiDocumentEventsService` validates every message
- * against its schema before signing it, and `dgii-event-xml.spec.ts` does the same in the test
+ * `docs/fiscal/do-republica-dominicana/05-xsd`. `DgiiRangeVoidService` and `DgiiReceivedAnswersService` validate every
+ * message against its schema before signing it, and `dgii-event-xml.spec.ts` does the same in the test
  * suite, so a drift from the layout fails here and not at the DGII. Certification (TesteCF/CerteCF)
  * remains the authority's own check and has to be run by the taxpayer.
  *

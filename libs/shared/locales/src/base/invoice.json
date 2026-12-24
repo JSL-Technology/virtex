@@ -94,7 +94,7 @@
   },
   "invoice.pdf.legal_issued_traditional": {
     "es": "Comprobante fiscal numerado de un rango autorizado por la autoridad fiscal ({{authority}}). Válido hasta la fecha indicada arriba, si la tiene.",
-    "en": "Fiscal document numbered from a range authorised by the tax authority ({{authority}}). Valid until the date shown above, if any.",
+    "en": "Fiscal document numbered from a range authorized by the tax authority ({{authority}}). Valid until the date shown above, if any.",
     "pt": "Documento fiscal numerado de uma faixa autorizada pela autoridade fiscal ({{authority}}). Válido até a data indicada acima, se houver."
   },
   "invoice.pdf.line_total": {

@@ -39,6 +39,10 @@ export interface LotAllocationRequest {
    * from lots that may be sold. A count, a write-off or a return to the supplier may take any lot.
    */
   sellableOnly: boolean;
+  /** The goods left before this was recorded (`StockMove.alreadyLeft`): it is written, never refused. */
+  alreadyLeft?: boolean;
+  /** What the warehouse holds in all before the movement: its lots add up to it, or to more. */
+  onHand: number;
   lots?: ReadonlyArray<StockLotInput>;
   reverseOf?: StockReversalOf;
 }
@@ -78,11 +82,16 @@ const normaliseCode = (code: string): string => code.trim().toUpperCase();
  * - **Reversals.** A movement that undoes a document (a credit note, a voided receipt) moves exactly
  *   the lots that document moved, less what earlier reversals of it already moved back: the
  *   customer returns lot A1 because lot A1 is what left.
+ * - **What left without the books.** A sale rung without connection took goods the lots here may not
+ *   account for. It takes what they do, and the rest belongs to no lot: the warehouse then holds
+ *   that much less than its lots add up to, which a count (or that sale's return) puts right without
+ *   naming a lot that nobody knew.
  */
 export class StockLotAllocation {
   /**
    * Choose the lots, lock their balances in this warehouse, check and write them. Returns what moved,
-   * one entry per lot, for the ledger to write one kardex line each.
+   * one entry per lot, for the ledger to write one kardex line each. They add up to the movement,
+   * save for the part no lot accounts for (see above).
    */
   static async apply(manager: EntityManager, request: LotAllocationRequest): Promise<StockLotMoved[]> {
     const allocations =
@@ -124,18 +133,33 @@ export class StockLotAllocation {
     const wanted = request.quantity;
     if (request.lots?.length) return this.named(manager, request, wanted);
 
-    if (request.reverseOf) {
-      const reversible = await this.reversible(manager, request, request.reverseOf, 'in');
-      const taken = this.takeFrom(reversible, wanted);
-      if (Math.abs(taken.missing) <= LOT_QUANTITY_EPSILON) return taken.allocations;
+    const reversible = request.reverseOf ? await this.reversible(manager, request, request.reverseOf, 'in') : [];
+    const { allocations, missing } = this.takeFrom(reversible, wanted);
+    if (missing <= LOT_QUANTITY_EPSILON) return allocations;
+    // Goods that left with no lot come back, or are counted, with none; never more than left so.
+    if ((request.reverseOf || request.type === 'ADJUSTMENT') && missing <= (await this.owedToNoLot(manager, request)) + LOT_QUANTITY_EPSILON) {
+      return allocations;
     }
     throw new BadRequestError('inventory.lot_required', { name: request.product.name });
+  }
+
+  /** How much less the warehouse holds than its lots add up to: what left it without one. */
+  private static async owedToNoLot(manager: EntityManager, request: LotAllocationRequest): Promise<number> {
+    const { total } = (await manager
+      .createQueryBuilder(StockLotLevel, 'level')
+      .select('COALESCE(SUM(level.quantityOnHand), 0)', 'total')
+      .where('level.organizationId = :organizationId', { organizationId: request.organizationId })
+      .andWhere('level.productId = :productId', { productId: request.product.id })
+      .andWhere('level.warehouseId = :warehouseId', { warehouseId: request.warehouseId })
+      .getRawOne<{ total: string }>()) ?? { total: '0' };
+    return Math.max(0, roundQuantity(Number(total) - request.onHand));
   }
 
   // ── Out ─────────────────────────────────────────────────────────────────────────────────────
 
   private static async outbound(manager: EntityManager, request: LotAllocationRequest): Promise<Allocation[]> {
     const wanted = Math.abs(request.quantity);
+    if (request.alreadyLeft) return this.alreadyGone(manager, request, wanted);
     if (request.lots?.length) {
       const named = await this.named(manager, request, wanted);
       const today = request.sellableOnly ? await organizationToday(manager, request.organizationId) : null;
@@ -171,6 +195,30 @@ export class StockLotAllocation {
       }
     }
     return allocations;
+  }
+
+  /**
+   * The lots goods that already left came from, as far as the books can say: the ones the document
+   * names, up to what they hold here; none named, the ones that expire first, those that could be
+   * sold before those that could not. A serial number is never guessed.
+   */
+  private static async alreadyGone(manager: EntityManager, request: LotAllocationRequest, wanted: number): Promise<Allocation[]> {
+    const today = await organizationToday(manager, request.organizationId);
+    const held = await this.fefo(manager, { ...request, sellableOnly: false }, today, new Set());
+    let from: Array<{ lot: StockLot; available: number }>;
+    if (request.lots?.length || isSerial(request.product)) {
+      const asked = new Map<string, number>();
+      for (const { lotId, code, quantity } of request.lots ?? []) {
+        const name = lotId ?? normaliseCode(code ?? '');
+        asked.set(name, roundQuantity((asked.get(name) ?? 0) + Number(quantity)));
+      }
+      from = held.map(({ lot, available }) => ({ lot, available: Math.min(available, asked.get(lot.id) ?? asked.get(lot.code) ?? 0) }));
+    } else {
+      const sellable = await this.fefo(manager, { ...request, sellableOnly: true }, today, new Set());
+      const first = new Set(sellable.map(({ lot }) => lot.id));
+      from = [...sellable, ...held.filter(({ lot }) => !first.has(lot.id))];
+    }
+    return this.takeFrom(from, wanted).allocations.map((allocation) => ({ ...allocation, quantity: -allocation.quantity }));
   }
 
   /**

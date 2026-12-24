@@ -566,7 +566,7 @@
   },
   "relationship_map.unknown_document_type": {
     "es": "Tipo de documento no reconocido: {{type}}.",
-    "en": "Unrecognised document type: {{type}}.",
+    "en": "Unrecognized document type: {{type}}.",
     "pt": "Tipo de documento não reconhecido: {{type}}."
   }
 }

@@ -107,6 +107,12 @@ export interface WorkflowNodeConfig {
   assigneeRoleId?: string;
   /** A specific user the task is assigned to, taking precedence over the role. */
   assigneeUserId?: string;
+  /**
+   * Whoever started the process may not decide this step, even holding its role: an approval a
+   * person can grant themselves is not a control. It says nothing about a step assigned to one
+   * person (`assigneeUserId`), which has nobody else to pass to.
+   */
+  excludeStarter?: boolean;
   /** The outcomes the actor may choose, each matching an outgoing edge's `outcome`. */
   outcomes?: string[];
   /** Human labels for outcomes (`{ approve: 'Aprobar' }`). Missing ones fall back to the catalogue. */

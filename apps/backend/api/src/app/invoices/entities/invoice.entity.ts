@@ -58,6 +58,20 @@ export enum CancellationMode {
    * it leaves the sales report and its number, where the authority did not spend it, is reissued.
    */
   REJECTED = 'REJECTED',
+  /**
+   * Annulled before its authority ever received its electronic document (QA-05): withdrawn, never
+   * sent. It never existed fiscally either: it leaves every report, and its number goes back to its
+   * range for the next document.
+   */
+  WITHDRAWN = 'WITHDRAWN',
+}
+
+/** The ways out of a document the authority holds no valid electronic document for: it never existed fiscally. */
+export const NEVER_FILED_CANCELLATIONS: readonly CancellationMode[] = [CancellationMode.REJECTED, CancellationMode.WITHDRAWN];
+
+/** Whether a document was annulled because the authority holds no valid document for it. */
+export function neverFiled(mode: CancellationMode | null | undefined): boolean {
+  return !!mode && NEVER_FILED_CANCELLATIONS.includes(mode);
 }
 
 export enum InvoiceType {
@@ -105,19 +119,31 @@ export enum PaymentMethod {
   'CHK_invoices_gratuitous_owes_nothing',
   `"consideration" <> 'GRATUITOUS' OR ("net_receivable" = 0 AND "balance" = 0 AND "service_charge" = 0 AND "tax_withheld" = 0 AND "income_tax_withheld" = 0)`,
 )
-@Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE', 'REJECTED')`)
+@Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE', 'REJECTED', 'WITHDRAWN')`)
+// The buyer's document is named by both halves of the catalogue's key, and only beside a number
+// (migration InvoiceBuyerDocument1790131800000, QA-04).
+@Check(
+  'CK_invoices_customer_tax_id_document',
+  `("customer_tax_id_type" IS NULL AND "customer_tax_id_country" IS NULL) OR ("customer_tax_id_type" IS NOT NULL AND "customer_tax_id_country" IS NOT NULL AND "customer_tax_id" IS NOT NULL)`,
+)
+@Check('CK_invoices_customer_country', `"customer_country" IS NULL OR "customer_country" ~ '^[A-Z]{2}$'`)
 @Index('IDX_invoices_org_issue_date', ['organizationId', 'issueDate'])
+// What was issued on paper during a contingency is found by its moment, not its calendar date (R-03).
+@Index('IDX_invoices_org_issued_at', ['organizationId', 'issuedAt'])
+@Index('IDX_invoices_org_created', ['organizationId', 'createdAt', 'id'])
+@Index('IDX_invoices_org_external_reference', ['organizationId', 'externalReference'], { where: '"external_reference" IS NOT NULL' })
 @Index('IDX_invoices_org_status', ['organizationId', 'status'])
 @Index('IDX_invoices_org_customer', ['organizationId', 'customerId'])
 // One fiscal number per tenant, enforced by the database rather than by hope. Re-provisioning a
 // range used to reset the counter and silently reissue numbers already on customers' invoices; the
 // overlap check in FiscalRangeService.register prevents it, and this index is what makes the
 // guarantee hold even if a future path forgets to ask. A document annulled because the authority
-// rejected it never existed fiscally: the number it carried, where the authority did not spend it,
-// goes to the next document (audit 2026-12-12, N-02).
+// rejected it, or withdrawn before it ever received it, never existed fiscally: the number it
+// carried, where the authority did not spend it, goes to the next document (audit 2026-12-12,
+// N-02; QA-05).
 @Index('UQ_invoices_org_fiscal_number', ['organizationId', 'fiscalNumber'], {
   unique: true,
-  where: `"fiscal_number" IS NOT NULL AND "cancellation_mode" IS DISTINCT FROM 'REJECTED'`,
+  where: `"fiscal_number" IS NOT NULL AND "cancellation_mode" IS DISTINCT FROM 'REJECTED' AND "cancellation_mode" IS DISTINCT FROM 'WITHDRAWN'`,
 })
 @Index('UQ_invoices_org_number', ['organizationId', 'invoiceNumber'], { unique: true })
 // The numbers already drawn from a range, for registering a new range that must not overlap them
@@ -229,6 +255,24 @@ export class Invoice {
 
   @Column({ name: 'customer_tax_id', type: 'varchar', nullable: true })
   customerTaxId?: string | null;
+
+  /**
+   * Which document `customerTaxId` is, by the identity-document catalogue's key, frozen with it
+   * (QA-04). A Dominican RNC and a passport are both "the buyer's identifier", and the e-CF sends
+   * them in different elements; reading the kind from the customer at send time would describe the
+   * old number by a newer record. Both or neither (`CK_invoices_customer_tax_id_document`); null on
+   * a document whose kind was never known, which readers judge by the number's shape.
+   */
+  @Column({ name: 'customer_tax_id_type', type: 'varchar', length: 32, nullable: true })
+  customerTaxIdType?: string | null;
+
+  /** The country that issued that document: `XX` for a passport, as the catalogue files it. */
+  @Column({ name: 'customer_tax_id_country', type: 'char', length: 2, nullable: true })
+  customerTaxIdCountry?: string | null;
+
+  /** Where the buyer is, ISO 3166-1 alpha-2, frozen at issuance (`PaisComprador` of an export). */
+  @Column({ name: 'customer_country', type: 'char', length: 2, nullable: true })
+  customerCountry?: string | null;
 
   @Column('date')
   issueDate: string;
@@ -507,6 +551,10 @@ export class Invoice {
 
   @Column({ type: 'text', nullable: true })
   notes?: string;
+
+  /** What another system calls this invoice — its order number — when one created it (audit R-16). */
+  @Column({ name: 'external_reference', type: 'varchar', length: 64, nullable: true })
+  externalReference?: string | null;
 
   /** Set on a credit/debit note: the invoice it modifies. */
   @Column({ name: 'original_invoice_id', type: 'uuid', nullable: true })

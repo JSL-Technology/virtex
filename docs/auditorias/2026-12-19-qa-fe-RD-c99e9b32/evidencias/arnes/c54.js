@@ -1,0 +1,13 @@
+await p.goto('http://localhost:4200/e/virtex-dev/accounts-payable', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+const b0 = (await p.locator('#main-content').getByRole('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean); console.log('LIST BTNS', JSON.stringify(b0));
+const links = await p.locator('#main-content a').evaluateAll(els => els.map(e => (e.innerText||'').trim() + ' -> ' + e.getAttribute('href')).filter(x => x.length > 4));
+console.log('LINKS', JSON.stringify(links.slice(0, 10)));
+await p.getByText(/^Nueva factura/).first().click().catch(e => console.log('no nueva', e.message.split('\n')[0]));
+await p.waitForTimeout(2500);
+console.log('URL', p.url());
+await shot(p, '58-ap-nueva');
+const ctrls = await p.locator('#main-content').locator('input:visible,select:visible,textarea:visible').evaluateAll(els => els.map(e => ({id:e.id, fc:e.getAttribute('formcontrolname'), type:e.type, val:e.value, lab:(e.labels&&e.labels[0]?e.labels[0].innerText:'').trim().slice(0,50), aria:e.getAttribute('aria-label'), opts: e.tagName==='SELECT' ? [...e.options].map(o=>o.value+'='+o.text.slice(0,40)).slice(0,16) : undefined})));
+console.log(JSON.stringify(ctrls).slice(0, 6000));
+const b = (await p.locator('#main-content').getByRole('button').allInnerTexts()).map(x=>x.trim()).filter(Boolean); console.log('BTNS', JSON.stringify(b));
+const t = await p.locator('#main-content').innerText(); console.log(t.slice(0, 2000));

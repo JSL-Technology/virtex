@@ -12,7 +12,7 @@
   "audit_adjustments.accrued_expense_not_recorded": {
     "es": "Ej. Gasto devengado no registrado",
     "en": "e.g. Accrued expense not recorded",
-    "pt": "Ex.: Despesa incorrida não registada"
+    "pt": "Ex.: Despesa incorrida não registrada"
   },
   "audit_adjustments.add_line": {
     "es": "Agregar línea",
@@ -77,7 +77,7 @@
   "audit_adjustments.empty_body": {
     "es": "Un ajuste de auditoría corrige un ejercicio ya cerrado y queda registrado con su evidencia.",
     "en": "An audit adjustment corrects a year that is already closed, and is kept on record with its evidence.",
-    "pt": "Um ajuste de auditoria corrige um exercício já encerrado e fica registado com a sua evidência."
+    "pt": "Um ajuste de auditoria corrige um exercício já encerrado e fica registrado com a sua evidência."
   },
   "audit_adjustments.empty_title": {
     "es": "Todavía no hay ajustes propuestos.",
@@ -177,7 +177,7 @@
   "audit_adjustments.recovered": {
     "es": "Hay una propuesta sin enviar, del {{date}}, guardada en este navegador.",
     "en": "There is an unsent proposal from {{date}}, kept in this browser.",
-    "pt": "Há uma proposta não enviada, de {{date}}, guardada neste navegador."
+    "pt": "Há uma proposta não enviada, de {{date}}, salva neste navegador."
   },
   "audit_adjustments.no_closed_years": {
     "es": "Todavía no hay ningún ejercicio cerrado. Un ajuste de auditoría corrige un ejercicio ya cerrado; mientras esté abierto, la corrección es un asiento ordinario.",

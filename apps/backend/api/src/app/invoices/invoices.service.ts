@@ -4,7 +4,7 @@ import { likeTerm } from '../common/database/search-term';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { standardSalesTaxRate } from '../inventory/contracts/sellable-product.contract';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager, In } from 'typeorm';
+import { Repository, DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   Invoice,
@@ -47,19 +47,21 @@ import {
 import { fiscalReasonsOn, type FiscalReason } from '../localization/contracts/fiscal-reasons.contract';
 import { CustomersService } from '../customers/customers.service';
 import { StockReservationRegistry } from '../contracts/stock-reservations/stock-reservation.contract';
-import { InventoryService } from '../inventory/inventory.service';
 import { ResolvedUnit, UnitConversionPort, perLineUnit, toStockQuantity } from '../inventory/contracts/unit-conversion.contract';
+import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { Product, ProductKind } from '../inventory/entities/product.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalAdapterFactory } from './adapters/fiscal-adapter.factory';
+import { noteEmissionOf } from './adapters/note-emission';
 import { DocumentSequencesService } from '../shared/document-sequences/document-sequences.service';
 import { DocumentType } from '../shared/document-sequences/entities/document-sequence.entity';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { InvoicePostingService } from './services/invoice-posting.service';
+import { publishInvoiceEvent } from './public-api/invoice-events';
 import { PriceResolver, type ResolvedPrice } from '../price-lists/price-resolver.service';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
@@ -69,6 +71,7 @@ import { convertToCurrency, roundAmount, roundToCurrency, toMinorUnits } from '.
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
+import { UnreceivedCause, unreceivedCauseOf, unreceivedCauseSql } from '../einvoicing/services/fiscal-rejection.service';
 import { InvoiceRenderContext, PrintedReference } from './services/invoice-renderer.service';
 import { EmissionKind, FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/fiscal-adapter.interface';
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
@@ -122,6 +125,7 @@ import {
   TaxDeterminationAddress,
 } from '../localization/fiscal/tax-determination/tax-determination.types';
 import { Customer } from '../customers/entities/customer.entity';
+import { buyerSnapshotFrom, buyerSnapshotOf } from './buyer-snapshot';
 import { toIsoDate } from '../common/dates';
 import {
   TransitionPreview,
@@ -142,10 +146,38 @@ import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
+/**
+ * Whether the authority holds a valid document for an invoice, as the list filters on it (QA-20).
+ *
+ * `NONE`: the authority rejected it, or never received it (`unreceivedCauseSql`), and it is still a
+ * live document — not a draft, which has no number, nor annulled, which already left every book
+ * the authority reads. `VALID`: every other one. The register shows the first as «Sin validez
+ * fiscal» rather than by its stored status, so a filter on a stored status (Por cobrar, Pagada)
+ * asks for `VALID` too and the rows it returns read what was asked for.
+ */
+export enum InvoiceFiscalValidity {
+  NONE = 'none',
+  VALID = 'valid',
+}
+
+/** The stored statuses under which an invoice the authority holds nothing valid for still stands so. */
+export const STATUSES_WITHOUT_STANDING: readonly InvoiceStatus[] = [InvoiceStatus.DRAFT, InvoiceStatus.VOID];
+
+/** An invoice as the register lists it: with where it stands with its authority. */
+export type ListedInvoice = Invoice & {
+  /**
+   * Why the authority holds no valid document for it — it rejected it, or never received it — or
+   * null where it may hold one, or where the invoice was never sent to one.
+   */
+  fiscalCause: UnreceivedCause | null;
+};
+
 export interface InvoiceListQuery {
   page?: number;
   limit?: number;
   status?: InvoiceStatus;
+  /** Only the invoices the authority holds no valid document for, or only the others (QA-20). */
+  fiscalValidity?: InvoiceFiscalValidity;
   customerId?: string;
   /** Leave drafts out: what a customer sees of their own documents (CS-01). */
   excludeDrafts?: boolean;
@@ -259,7 +291,7 @@ export interface InvoicingContext {
 }
 
 export interface PaginatedInvoices {
-  items: Invoice[];
+  items: ListedInvoice[];
   total: number;
   page: number;
   limit: number;
@@ -296,7 +328,7 @@ export class InvoicesService {
     private readonly orgSettings: OrgSettingsService,
     private readonly exchangeRates: ExchangeRates,
     private readonly customersService: CustomersService,
-    private readonly inventoryService: InventoryService,
+    private readonly goods: GoodsOfSaleService,
     private readonly dataSource: DataSource,
     private readonly eventEmitter: EventEmitter2,
     private readonly documentSequencesService: DocumentSequencesService,
@@ -352,6 +384,7 @@ export class InvoicesService {
       // Where it was issued: the branch asked for if the person may use it, else theirs, else the
       // headquarters; none for a company without branches. See `resolveDocumentBranch`.
       invoice.branchId = await resolveDocumentBranch(manager, organizationId, actorUserId, dto.branchId);
+      invoice.externalReference = dto.externalReference ?? null;
       const saved = await manager.save(invoice);
       if (options.takesReservationsOf) {
         // Before issuing: the goods it takes are the ones its quote set aside, not anybody else's.
@@ -585,6 +618,7 @@ export class InvoicesService {
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.INVOICES);
     }
 
+    if (invoice.type === InvoiceType.INVOICE) await this.holdGoods(invoice, manager);
     const { assignment, countryCode } = await this.assignFiscalNumber(invoice, requestedType, organizationId, manager);
 
     invoice.fiscalNumber = assignment.fiscalNumber;
@@ -652,8 +686,13 @@ export class InvoicesService {
     // had a second outbox of its own until its regime became an adapter like the others.
     if (owesTransmission) {
       await this.fiscalSubmissions.registerPending(saved, countryCode as string, manager);
+      // The document its regime will build, built now and checked against its rules and its schema
+      // (QA-05): one it would refuse is not issued, and its number is not spent. The preview runs
+      // this too, so it shows the refusal with its reasons before anything is confirmed.
+      await this.fiscalSubmissions.assertIssuable(saved, manager);
       this.regimeSubmissionsToSend.add(saved.id);
     }
+    await publishInvoiceEvent(manager, 'invoice.issued', saved);
 
     this.logger.log(
       `Documento ${saved.invoiceNumber}${saved.fiscalNumber ? ` / ${saved.fiscalNumber}` : ''} emitido ` +
@@ -716,13 +755,11 @@ export class InvoicesService {
       throw new BadRequestError('invoices.issuer_tax_id_required');
     }
 
-    // A note follows the series of what it modifies, but an issuer that must issue electronically
-    // (no declared contingency) modifies even a pre-printed NCF with an e-CF: the paper series is
-    // closed to it, and an E34 may cite a B01 (*Formato e-CF*, nota 79).
-    if (invoice.type !== InvoiceType.INVOICE) {
-      const paper = await this.contingencies.paperIssuing(organizationId, invoice.branchId ?? null, undefined, manager);
-      if (paper.declarationRequired && !paper.covered) emissionKind = 'ELECTRONIC';
-    }
+    // A note follows the series of what it modifies, except for an issuer of electronic documents.
+    const noteEmission =
+      invoice.type === InvoiceType.INVOICE
+        ? {}
+        : noteEmissionOf(await this.contingencies.paperIssuing(organizationId, invoice.branchId ?? null, undefined, manager));
 
     let assignment: FiscalNumberAssignment;
     if (invoice.type === InvoiceType.CREDIT_NOTE) {
@@ -731,7 +768,7 @@ export class InvoicesService {
         organizationId,
         manager,
         requestedType,
-        emissionKind,
+        ...noteEmission,
         originalInvoice: await this.requireOriginal(invoice, organizationId, manager),
       });
     } else if (invoice.type === InvoiceType.DEBIT_NOTE) {
@@ -748,7 +785,7 @@ export class InvoicesService {
         organizationId,
         manager,
         requestedType,
-        emissionKind,
+        ...noteEmission,
         originalInvoice: await this.requireOriginal(invoice, organizationId, manager),
       });
     } else {
@@ -1177,9 +1214,8 @@ export class InvoicesService {
       invoiceNumber,
       fiscalAttributes: this.statedFiscalAttributes(organization?.country ?? null, dto.fiscalAttributes),
       customerId: customer.id,
-      customerName: customer.companyName,
-      customerAddress: customer.address ?? null,
-      customerTaxId: customer.taxId ?? null,
+      // The buyer with the kind of document their identifier is (QA-04), as one snapshot.
+      ...buyerSnapshotOf(customer),
       issueDate: dto.issueDate,
       dueDate: dto.dueDate,
       lineItems,
@@ -1645,6 +1681,12 @@ export class InvoicesService {
 
   // ── Stock ──────────────────────────────────────────────────────────────────
 
+  /** The goods of a document held before its number and its entries: see `StockLedgerService.hold`. */
+  holdGoods(document: Pick<Invoice, 'organizationId' | 'lineItems'>, manager: EntityManager): Promise<void> {
+    const productIds = (document.lineItems ?? []).filter((line) => !line.isService).map((line) => line.productId);
+    return this.goods.hold(manager, document.organizationId, productIds);
+  }
+
   /**
    * The goods of an undone document back on the shelf of the branch that sold them: every stocked
    * line, whole. A cancellation's, and an annulment after the authority's rejection's
@@ -1653,7 +1695,7 @@ export class InvoicesService {
   async returnGoods(invoice: Invoice, sourceType: string, manager: EntityManager): Promise<void> {
     for (const line of invoice.lineItems ?? []) {
       if (!line.productId || line.isService) continue;
-      await this.inventoryService.increaseStock(line.productId, Number(line.quantity), manager, invoice.organizationId, {
+      await this.goods.increaseStock(line.productId, Number(line.quantity), manager, invoice.organizationId, {
         place: { branchId: invoice.branchId },
         type: 'SALE_RETURN',
         reference: invoice.fiscalNumber ?? invoice.invoiceNumber,
@@ -1685,7 +1727,7 @@ export class InvoicesService {
      */
     lots: { lots?: ReadonlyArray<DocumentLot> | null; reverseOf?: { sourceType: string; sourceId: string } } = {},
   ): Promise<{ unitCost: number }> {
-    return this.inventoryService.decreaseStock(productId, quantity, manager, document.organizationId, {
+    return this.goods.decreaseStock(productId, quantity, manager, document.organizationId, {
       place: { branchId: document.branchId },
       type: 'SALE_DISPATCH',
       reference: document.fiscalNumber ?? document.invoiceNumber,
@@ -1761,9 +1803,7 @@ export class InvoicesService {
 
       Object.assign(existing, {
         customerId: rebuilt.customerId,
-        customerName: rebuilt.customerName,
-        customerAddress: rebuilt.customerAddress,
-        customerTaxId: rebuilt.customerTaxId,
+        ...buyerSnapshotFrom(rebuilt),
         issueDate: rebuilt.issueDate,
         dueDate: rebuilt.dueDate,
         lineItems: rebuilt.lineItems,
@@ -1870,6 +1910,7 @@ export class InvoicesService {
       if (original.type !== InvoiceType.INVOICE) {
         throw new BadRequestError('invoices.only_invoice_can_credited');
       }
+      await this.assertModifiable(original, organizationId, manager);
 
       const selections = this.resolveCreditSelections(original, dto);
       const isFullCredit = this.isFullCredit(original, selections);
@@ -1997,9 +2038,7 @@ export class InvoicesService {
         // Issued where the invoice it corrects was issued.
         branchId: original.branchId,
         customerId: original.customerId,
-        customerName: original.customerName,
-        customerAddress: original.customerAddress,
-        customerTaxId: original.customerTaxId,
+        ...buyerSnapshotFrom(original),
         issueDate: today,
         dueDate: today,
         currencyCode: original.currencyCode,
@@ -2028,6 +2067,7 @@ export class InvoicesService {
       });
 
       const savedNote = await manager.save(creditNote);
+      if (restock) await this.holdGoods(savedNote, manager);
       const issuedNote = await this.issueWithin(savedNote, null, organizationId, manager);
 
       // Return the goods to stock, unless the credit is a price adjustment or the goods came back
@@ -2035,7 +2075,7 @@ export class InvoicesService {
       if (restock) {
         for (const selection of selections) {
           if (!selection.line.productId || selection.line.isService) continue;
-          await this.inventoryService.increaseStock(
+          await this.goods.increaseStock(
             selection.line.productId,
             selection.quantity,
             manager,
@@ -2086,6 +2126,7 @@ export class InvoicesService {
         original.balance = 0;
       }
       await manager.save(original);
+      if (original.status === InvoiceStatus.VOID) await publishInvoiceEvent(manager, 'invoice.voided', original);
 
       this.eventEmitter.emit('invoice.credit-note-created', {
         originalInvoice: original,
@@ -2133,6 +2174,7 @@ export class InvoicesService {
       // A debit note adds a charge the customer owes, and nobody owes a delivery free of charge.
       // A value stated too low is corrected by crediting the delivery and issuing it again.
       if (original.consideration === 'GRATUITOUS') throw new BadRequestError('invoices.gratuitous.no_debit_note');
+      await this.assertModifiable(original, organizationId, manager);
 
       const country = (await manager.getRepository(Organization).findOne({ where: { id: organizationId }, select: ['id', 'country'] }))?.country ?? null;
       const adapter = await this.fiscalAdapterFactory.getAdapter(organizationId, manager);
@@ -2184,9 +2226,7 @@ export class InvoicesService {
         type: InvoiceType.DEBIT_NOTE,
         branchId: original.branchId,
         customerId: original.customerId,
-        customerName: original.customerName,
-        customerAddress: original.customerAddress,
-        customerTaxId: original.customerTaxId,
+        ...buyerSnapshotFrom(original),
         issueDate: today,
         dueDate: today,
         currencyCode: original.currencyCode,
@@ -2315,6 +2355,7 @@ export class InvoicesService {
         throw new BadRequestError('invoices.cancellation_reason_code_not_applicable');
       }
 
+      await this.holdGoods(invoice, manager);
       const entries = await this.posting.postCancellation(invoice, today, manager);
       await this.returnGoods(invoice, 'invoice_cancellation', manager);
 
@@ -2327,6 +2368,7 @@ export class InvoicesService {
       invoice.cancellationCostJournalEntryId = entries.costEntryId;
       invoice.balance = 0;
       const saved = await manager.save(invoice);
+      await publishInvoiceEvent(manager, 'invoice.voided', saved);
       this.eventEmitter.emit('invoice.cancelled', { invoice: saved, actorUserId });
       this.logger.log(`Factura ${saved.invoiceNumber}${saved.fiscalNumber ? ` / ${saved.fiscalNumber}` : ''} anulada (${route.kind}).`);
       return saved;
@@ -2340,6 +2382,16 @@ export class InvoicesService {
   private async cancellationBlocker(invoice: Invoice, route: CancellationRoute, organizationId: string, manager: EntityManager): Promise<string | null> {
     if (invoice.type !== InvoiceType.INVOICE) return 'invoices.only_invoice_can_be_cancelled';
     if (invoice.status === InvoiceStatus.VOID) return 'invoices.invoice_has_already_voided_full';
+    // The authority rejected it or never received it (QA-05): it holds nothing a credit note could
+    // cite, and the document is annulled — withdrawn, where never received — from its own card,
+    // not by a note. Saying «only a credit note» here was false for exactly these documents. The
+    // document's own submission: one issued on paper stays valid whatever became of its replacement.
+    const submission = await manager.findOne(FiscalSubmission, {
+      where: { invoiceId: invoice.id, organizationId, replacesFiscalNumber: IsNull() },
+    });
+    const unreceived = submission ? await unreceivedCauseOf(manager, submission) : null;
+    if (unreceived === UnreceivedCause.REJECTED) return 'invoices.cancellation_rejected_use_annulment';
+    if (unreceived === UnreceivedCause.NEVER_DELIVERED) return 'invoices.cancellation_unreceived_use_withdrawal';
     if (route.kind === 'CREDIT_NOTE_ONLY') return 'invoices.cancellation_credit_note_only';
     if (route.kind === 'AUTHORITY_EVENT') return 'invoices.cancellation_authority_event_not_available';
     if (invoice.status !== InvoiceStatus.PENDING) return 'invoices.cancellation_only_untouched';
@@ -2499,6 +2551,18 @@ export class InvoicesService {
       const scope = await loadBranchScope(this.dataSource.manager, organizationId, query.actorUserId ?? null);
       applyBranchScope(qb, 'invoice', scope, query.branchId);
     }
+    if (query.fiscalValidity) {
+      // The same definition the document's own card reads (`unreceivedCauseSql`), asked per row of
+      // the page through the unique index on the submission's invoice.
+      const unreceived = `EXISTS (SELECT 1 FROM "fiscal_submissions" fs
+          WHERE fs."invoice_id" = "invoice"."id" AND fs."organization_id" = "invoice"."organization_id"
+            AND fs."replaces_fiscal_number" IS NULL AND (${unreceivedCauseSql('fs')}) IS NOT NULL)`;
+      if (query.fiscalValidity === InvoiceFiscalValidity.NONE) {
+        qb.andWhere(unreceived).andWhere('invoice.status NOT IN (:...standless)', { standless: STATUSES_WITHOUT_STANDING });
+      } else {
+        qb.andWhere(`(NOT ${unreceived} OR invoice.status IN (:...standless))`, { standless: STATUSES_WITHOUT_STANDING });
+      }
+    }
     if (query.from) qb.andWhere('invoice.issueDate >= :from', { from: query.from });
     if (query.to) qb.andWhere('invoice.issueDate <= :to', { to: query.to });
     // `likeTerm` escapes `%` and `_`: a search for "50%" is a search for those characters.
@@ -2526,7 +2590,31 @@ export class InvoicesService {
       .take(limit)
       .getManyAndCount();
 
-    return { items, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
+    const causes = await this.fiscalCausesOf(organizationId, items);
+    const listed = items.map((invoice) => Object.assign(invoice, { fiscalCause: causes.get(invoice.id) ?? null }));
+    return { items: listed, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
+  }
+
+  /**
+   * Why the authority holds no valid document for each invoice of a page that it does not (QA-20):
+   * the register showed a rejected e-CF as «Por cobrar», as if it were a sale on the books like any
+   * other. One query for the page, and none where no invoice of it carries a fiscal number.
+   *
+   * The invoice's own submission, here and in the filter: an invoice issued on paper during a
+   * contingency is valid while — and whatever — the authority decides of the e-CF that replaces it.
+   */
+  private async fiscalCausesOf(organizationId: string, invoices: Invoice[]): Promise<Map<string, UnreceivedCause>> {
+    const numbered = invoices.filter((invoice) => invoice.fiscalNumber).map((invoice) => invoice.id);
+    const causes = new Map<string, UnreceivedCause>();
+    if (!numbered.length) return causes;
+    const rows: Array<{ invoice_id: string; cause: UnreceivedCause | null }> = await this.dataSource.query(
+      `SELECT fs."invoice_id", ${unreceivedCauseSql('fs')} AS cause
+         FROM "fiscal_submissions" fs
+        WHERE fs."organization_id" = $1 AND fs."invoice_id" = ANY($2::uuid[]) AND fs."replaces_fiscal_number" IS NULL`,
+      [organizationId, numbered],
+    );
+    for (const row of rows) if (row.cause) causes.set(row.invoice_id, row.cause);
+    return causes;
   }
 
   async findOne(id: string, organizationId: string, actorUserId?: string): Promise<Invoice> {
@@ -2962,6 +3050,34 @@ export class InvoicesService {
    * dated a day into the future, and on the last evening of a month, a document reported in the
    * wrong period.
    */
+  /**
+   * Refuse a note on a document its authority rejected (QA-03), or never received (QA-05).
+   *
+   * A rejected document is not valid — the DGII's «no se considerará válido» (*Informe Técnico
+   * e-CF*, §4), and every authority's equivalent — and is in no return. A note on it modifies
+   * nothing: the authority holds no document under the number it cites, and a return that
+   * subtracted it would subtract a sale it never declared. Nor does it hold one it never received.
+   * What the document needs is to be corrected and reissued, or annulled (`InvoiceRejectionService`);
+   * either then takes notes again. Asked of the submission, the authority's standing, not of the
+   * document's own status: such a document stays issued until a person resolves it. And of the
+   * document's own submission: a note may modify one issued on paper during a contingency, whatever
+   * became of the e-CF that replaces it.
+   */
+  private async assertModifiable(original: Invoice, organizationId: string, manager: EntityManager): Promise<void> {
+    const submission = await manager.findOne(FiscalSubmission, {
+      where: { invoiceId: original.id, organizationId, replacesFiscalNumber: IsNull() },
+    });
+    const cause = submission ? await unreceivedCauseOf(manager, submission) : null;
+    if (!submission || !cause) return;
+    throw new ConflictError(
+      cause === UnreceivedCause.REJECTED ? 'invoices.note_on_rejected_document' : 'invoices.note_on_unreceived_document',
+      {
+        document: original.fiscalNumber ?? original.invoiceNumber,
+        authority: fiscalAuthorityOf(submission.countryCode),
+      },
+    );
+  }
+
   private async fiscalToday(organizationId: string, manager?: EntityManager): Promise<string> {
     const repo = manager
       ? manager.getRepository(Organization)

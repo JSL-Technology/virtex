@@ -49,7 +49,11 @@ FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 ENV NODE_ENV=production \
     PUPPETEER_SKIP_DOWNLOAD=1 \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
+    XDG_CONFIG_HOME=/tmp/.config \
+    XDG_CACHE_HOME=/tmp/.cache \
     PORT=3000
+# XDG_*: where Chromium keeps its own. Without a place to write, its crash handler does not start, and
+# whether the browser outlives that is a race: the same image printed on one machine and not on another.
 # Chromium for the printed documents (invoice-renderer.service.ts); fonts so they print in Spanish.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-dejavu-core ca-certificates tini \
@@ -57,7 +61,14 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=build /repo/dist/apps/backend/api/ ./
+# Last, so that a new version does not rebuild the layers above it.
+ARG APP_VERSION=""
+ARG GIT_COMMIT=""
+ENV APP_VERSION=${APP_VERSION} GIT_COMMIT=${GIT_COMMIT}
 USER node
+# The only place it writes (Chromium's profile, uploads in transit): the rest of the filesystem can be
+# mounted read-only. As a volume, so that a platform that mounts an empty one keeps its permissions.
+VOLUME ["/tmp"]
 EXPOSE 3000
 # Liveness only: readiness (database, Redis) is the orchestrator's probe of /health/ready.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \

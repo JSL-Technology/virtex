@@ -1,4 +1,4 @@
-import { fiscalQrDataUri } from '../../einvoicing/fiscal-qr';
+import { fiscalQrDataUri } from '@virtex/shared/fiscal-qr';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -29,6 +29,7 @@ import { displayTypeOf } from '../../storage/display-types';
 import {
   divisionName,
   findIdentityDocumentSpec,
+  type FiscalDocumentTypeSpec,
   fiscalDocumentTypesFor,
   fiscalIdentifierLabel,
   knownMarket,
@@ -270,6 +271,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
     const documentKind = this.documentKind(issuerCountry, invoice);
     const electronic = documentKind?.isElectronic === true;
     const issued = invoice.status !== InvoiceStatus.DRAFT && Boolean(invoice.issuedAt ?? invoice.fiscalNumber);
+    const typeTitle = issued && documentKind && knownMarket(issuerCountry)?.documents.printedTitle === 'TYPE_NAME' ? documentKind.name : null;
     const authority = knownMarket(issuerCountry)?.profile.fiscalAuthority ?? null;
     // The issuer's market names its own consumption tax; the column used to read whatever the
     // reader's regional patch said, so a Honduran invoice printed «Impuesto» for its ISV.
@@ -280,12 +282,14 @@ export class InvoiceRendererService implements OnModuleDestroy {
     // not from the issuer's profile — a Dominican tenant invoicing a Colombian customer must print
     // "NIT", not "Cédula" (M-07). A customer with no recorded type falls back to a neutral,
     // translated label rather than the English literal `'ID'` the template used to embed.
-    const customerDoc = invoice.customer?.identityDocumentTypeCode
-      ? findIdentityDocumentSpec(
-          invoice.customer.identityDocumentCountry ?? issuerCountry,
-          invoice.customer.identityDocumentTypeCode,
-        )
-      : null;
+    // The kind is the one the document froze with the number it prints (QA-04); the customer's only
+    // for a document drafted before it was, and only while the customer still holds that number.
+    const frozenKind = invoice.customerTaxIdType
+      ? { code: invoice.customerTaxIdType, country: invoice.customerTaxIdCountry ?? issuerCountry }
+      : invoice.customer?.identityDocumentTypeCode && (!invoice.customerTaxId || invoice.customerTaxId === invoice.customer.taxId)
+        ? { code: invoice.customer.identityDocumentTypeCode, country: invoice.customer.identityDocumentCountry ?? issuerCountry }
+        : null;
+    const customerDoc = frozenKind ? findIdentityDocumentSpec(frozenKind.country, frozenKind.code) : null;
 
     const format = (value: number): string =>
       withNumberSymbols(
@@ -327,7 +331,9 @@ export class InvoiceRendererService implements OnModuleDestroy {
         (customerDoc
           ? this.i18n.translate(customerDoc.labelKey, language)
           : this.i18n.translate('invoices.detail.tax_id_generic', language)),
-      title: this.i18n.translate(this.documentTitleKey(invoice), language),
+      // The DGII's denomination of the type where the market prescribes it (QA-21), else the generic name.
+      title: typeTitle ?? this.i18n.translate(this.documentTitleKey(invoice), language),
+      titleIsTypeName: typeTitle !== null,
       taxColumnHeader,
       currencyCode: invoice.currencyCode,
       issueDate: formatDate(invoice.issueDate, locale, house),
@@ -514,15 +520,8 @@ export class InvoiceRendererService implements OnModuleDestroy {
     }
   }
 
-  /**
-   * The document's own name, as a catalogue key.
-   *
-   * `NOTA DE CRÉDITO` printed on a document sent to a reader who does not read Spanish is not a
-   * fiscal requirement, it is an untranslated string: the Dominican norm prescribes the e-NCF and
-   * the document-type code, both of which are printed separately and unchanged.
-   */
   /** The catalogue entry of the document's type in the issuer's market, or null when it has none. */
-  private documentKind(country: string, invoice: Invoice): { isElectronic: boolean } | null {
+  private documentKind(country: string, invoice: Invoice): FiscalDocumentTypeSpec | null {
     const catalogue = fiscalDocumentTypesFor(country);
     const type = (invoice.fiscalDocumentType ?? '').toUpperCase();
     if (type) {
@@ -540,6 +539,10 @@ export class InvoiceRendererService implements OnModuleDestroy {
     );
   }
 
+  /**
+   * The document's generic name, as a catalogue key, for a market that prescribes no denomination
+   * (`MarketDocuments.printedTitle`): translated, because there it is a description, not a legal name.
+   */
   private documentTitleKey(invoice: Invoice): string {
     switch (invoice.type) {
       case InvoiceType.CREDIT_NOTE:

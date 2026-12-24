@@ -1,9 +1,9 @@
 # Implantación conjunta de VIRTEX API Platform y VIRTEX Business Network
 
 **Fecha:** 2026-12-21 · **Estado:** `planned` · plan, sin cambios en el código ·
-**Decisiones:** [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) (padrón),
-[ADR-0032](../arquitectura/adr/0032-virtex-business-network.md) (red) y
-[ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md) (API), las tres propuestas
+**Decisiones:** [ADR-0032](../arquitectura/adr/0032-padron-de-contribuyentes-dgii.md) (padrón),
+[ADR-0033](../arquitectura/adr/0033-virtex-business-network.md) (red) y
+[ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md) (API), las tres propuestas
 
 La API pública ([VIRTEX API Platform](api-platform/README.md)) y la red empresarial
 ([VIRTEX Business Network](business-network/README.md)) son dos capacidades distintas que necesitan las
@@ -65,8 +65,8 @@ ya recogen este plan. Todo lo regulatorio queda **a verificar con contador o abo
 | Auditoría con actor y traza | Quién actuó: usuario, instalación, servicio o agente de IA (7.4) | Operaciones y consentimientos de la red en el módulo de auditoría (16.10) | Módulo de auditoría | Cada operación guarda el tipo de actor, la instalación o la conexión, la petición y la traza. Para la red, el tipo de actor incluye al usuario de fuera del portal |
 | Idempotencia con barrido | Escrituras (6.5) | Envío de documentos (14.4) | `shared/idempotency/` | La clave vale por empresa, instalación y clave. Las claves vencidas se borran |
 | Cuotas y límites | Por instalación y plan (9.1) | Límites de consumo (14.4) | Borde de AWS y módulo de la API | Se devuelve 429 con `Retry-After` y las cabeceras `RateLimit`. Una integración desbocada no frena la caja |
-| Contrato como código | OpenAPI 3.1, Spectral, `oasdiff` y pruebas generadas desde el contrato (14.2) | Versionado y validación de esquemas (14.4) y contratos (21.3) | ADR-0033 | Un cambio incompatible falla la integración continua |
-| Portal de desarrolladores y sandbox | `developers.virtex.com`, una celda propia con datos `QA-`, TesteCF y SDK (8) | La documentación de sus APIs, y escenarios con dos empresas `QA-` conectadas | ADR-0033 | Un integrador prueba la API y la red de punta a punta sin tocar datos de clientes ni la DGII real |
+| Contrato como código | OpenAPI 3.1, Spectral, `oasdiff` y pruebas generadas desde el contrato (14.2) | Versionado y validación de esquemas (14.4) y contratos (21.3) | ADR-0034 | Un cambio incompatible falla la integración continua |
+| Portal de desarrolladores y sandbox | `developers.virtex.com`, una celda propia con datos `QA-`, TesteCF y SDK (8) | La documentación de sus APIs, y escenarios con dos empresas `QA-` conectadas | ADR-0034 | Un integrador prueba la API y la red de punta a punta sin tocar datos de clientes ni la DGII real |
 | Trazas con OpenTelemetry | 11.2 | Identificadores de correlación (14.4) | 1.7 | Se cumple el criterio de 1.7: una venta trazada desde el navegador hasta el asiento, el e-CF y el webhook con un mismo identificador |
 | Programa de seguridad y modelos de amenazas | 7 | 17.6 y 17.8 | 1.9 y [ADR-0012](../arquitectura/adr/0012-seguridad-zero-trust.md) | Se cumple el criterio de 1.9. Hay un modelo de amenazas por superficie, de la API y de la red |
 | Pedido de venta en el dominio de ventas | `/v1/orders` y los eventos `order.*` (cambio 13 de la API) | Una orden de compra recibida crea un pedido de venta en borrador (11.4) | Dominio de ventas | Un pedido se crea en borrador, se confirma, se despacha y se factura, con pruebas y evidencia en vivo |
@@ -77,8 +77,8 @@ Los números entre paréntesis son secciones de la propuesta corregida de cada c
 
 | Paso | Qué | Capacidad | Depende de | Se cierra cuando |
 |---|---|---|---|---|
-| 1 | Decidir y diseñar: fase 1 de la API y fase 0 de la red | Las dos | Nada: empieza ya, en documentos | El responsable del producto decide sobre ADR-0031, ADR-0032 y ADR-0033. Hay un modelo de amenazas por superficie, una evaluación de impacto en la privacidad que cubre la API, la red y el padrón, y la solicitud de opinión legal enviada. La opinión se exige antes de producción, no antes de desarrollar con datos `QA-` |
-| 2 | Registro oficial de contribuyentes: fase 1 de la red ([ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md)) | La red y el mercado RD | Paso 1 | VIRTEX contrasta un RNC o una cédula con la versión vigente del padrón, cita su fecha y no rechaza a ningún contribuyente que el padrón tenga |
+| 1 | Decidir y diseñar: fase 1 de la API y fase 0 de la red | Las dos | Nada: empieza ya, en documentos | El responsable del producto decide sobre ADR-0032, ADR-0033 y ADR-0034. Hay un modelo de amenazas por superficie, una evaluación de impacto en la privacidad que cubre la API, la red y el padrón, y la solicitud de opinión legal enviada. La opinión se exige antes de producción, no antes de desarrollar con datos `QA-` |
+| 2 | Registro oficial de contribuyentes: fase 1 de la red ([ADR-0032](../arquitectura/adr/0032-padron-de-contribuyentes-dgii.md)) | La red y el mercado RD | Paso 1 | VIRTEX contrasta un RNC o una cédula con la versión vigente del padrón, cita su fecha y no rechaza a ningún contribuyente que el padrón tenga |
 | 3 | Bases comunes: fase 2 de la API y las «bases en paralelo» de la red | Las dos | Paso 1 y los entregables 1.2, 1.6, 1.7 y 1.9 | Cada base cumple su criterio en la tabla anterior |
 | 4 | Pedido de venta | Las dos | Paso 1 | Se cumple el criterio de la tabla anterior |
 | 5 | Núcleo de la API: fase 3, que es el entregable 1.5, con una primera versión de webhooks, portal, sandbox y SDK de TypeScript | API | Paso 3, y el paso 4 para los pedidos | Se cumple el criterio de 1.5 y las pruebas de la sección 13 de la API |
@@ -121,8 +121,8 @@ por sus fases mientras la API se completa. Cada paso se cierra con pruebas reale
    - No se expone por la API pública hasta la evaluación de privacidad y la opinión legal.
    - Nunca se muestra como directorio de la red.
    - Una persona nunca aparece en una lista: solo se encuentra por su número exacto
-     ([ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) y
-     [ADR-0032](../arquitectura/adr/0032-virtex-business-network.md)).
+     ([ADR-0032](../arquitectura/adr/0032-padron-de-contribuyentes-dgii.md) y
+     [ADR-0033](../arquitectura/adr/0033-virtex-business-network.md)).
 7. **Lo fiscal.**
    - El comprobante solo sale de un documento de VIRTEX ya validado.
    - En RD la factura viaja por la e-CF de la DGII, y la red solo la relaciona con la orden y el despacho.
@@ -146,7 +146,7 @@ Según [ADR-0026](../arquitectura/adr/0026-delegacion-de-decisiones-tecnicas.md)
     y los precios de la red (sección 22 de su propuesta);
   - emitir por cuenta de terceros;
   - cualquier uso del padrón fuera de verificar y sugerir.
-- **La dirección técnica** decide el diseño, dentro de lo que fijan ADR-0031, ADR-0032 y ADR-0033.
+- **La dirección técnica** decide el diseño, dentro de lo que fijan ADR-0032, ADR-0033 y ADR-0034.
 - **Un contador o un abogado local** verifica:
   - la Ley 172-13 y la cesión de datos a terceros;
   - los datos personales del padrón;

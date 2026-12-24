@@ -14,7 +14,7 @@ export enum ReceivedAuthorityStatus {
 /** The outcome of asking; `checked: false` when no question could be asked, and why. */
 export type ReceivedVerification =
   | { checked: true; status: ReceivedAuthorityStatus; checkedAt: Date }
-  | { checked: false; reason: 'no_authority_query' | 'external_effects_disabled' };
+  | { checked: false; reason: 'no_authority_query' | 'external_effects_disabled' | 'not_offered_in_environment' };
 
 /** The authority's word on a received document, answered by electronic invoicing. */
 export interface ReceivedDocumentVerifier {

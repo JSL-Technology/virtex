@@ -223,6 +223,7 @@ export class ProductionReporting1790150000000 implements MigrationInterface {
     // Installs the guard on every eligible foreign key that lacks it: a component line and a report
     // point at an order of the same company only, and every product key at that company's product.
     await q.query(`SELECT virtex_install_same_tenant_guards()`);
+    await q.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(q: QueryRunner): Promise<void> {

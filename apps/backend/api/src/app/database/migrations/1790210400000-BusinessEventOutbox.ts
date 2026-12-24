@@ -75,6 +75,7 @@ export class BusinessEventOutbox1790210400000 implements MigrationInterface {
       `);
     }
     await q.query(`SELECT virtex_install_same_tenant_guards()`);
+    await q.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(q: QueryRunner): Promise<void> {

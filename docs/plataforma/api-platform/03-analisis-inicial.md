@@ -195,7 +195,7 @@ Las 36 búsquedas están en [el registro de búsquedas](../busquedas-web-api-pla
 9. **No exponer los pedidos antes de que existan en el dominio de ventas.**
 10. **No ofrecer un SLA sin meses de medición.**
 11. **No exponer el padrón de la DGII por la API pública** hasta la evaluación de privacidad
-    ([ADR-0031](../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) y el
+    ([ADR-0032](../../arquitectura/adr/0032-padron-de-contribuyentes-dgii.md) y el
     [plan conjunto](../implantacion-conjunta-api-y-business-network.md)).
 12. **No planificar en meses.** El calendario lo decide el responsable del producto, y las dependencias
     mandan.
@@ -228,7 +228,7 @@ empezar:
 
 | Fase | Qué entrega | Necesita antes |
 |---|---|---|
-| 1. Fundamentos y arquitectura | Lo de la propuesta (auditoría técnica, mapa de dominios, contratos, multiempresa, identidad, permisos, gateway, seguridad, datos y eventos), con ADR-0033 aceptado, el modelo de amenazas por superficie, la evaluación de impacto en la privacidad y la opinión legal | Nada: son documentos |
+| 1. Fundamentos y arquitectura | Lo de la propuesta (auditoría técnica, mapa de dominios, contratos, multiempresa, identidad, permisos, gateway, seguridad, datos y eventos), con ADR-0034 aceptado, el modelo de amenazas por superficie, la evaluación de impacto en la privacidad y la opinión legal | Nada: son documentos |
 | 2. Plataforma central | Lo de la propuesta, con el borde y el módulo en lugar del API Gateway: clientes OAuth en Keycloak; aplicaciones, instalaciones y consentimiento; alcances; auditoría con actor y traza; cuotas; observabilidad; versionado y entornos. Más la bandeja de salida y el bus de eventos, y la idempotencia con instalación y barrido | Fase 1 y, de la hoja de ruta, 1.2, 1.6, 1.7 y 1.9 |
 | 3. API empresarial | Productos, clientes, proveedores, inventario, ventas (cotizaciones y facturas), compras, reportes y operaciones masivas; los pedidos, cuando existan; y una primera versión de webhooks firmados, portal, sandbox y SDK de TypeScript | Fase 2 |
 | 4. Eventos y experiencia del desarrollador | Catálogo público de eventos, cursor de cambios y `GET /v1/events`; portal completo con documentación interactiva; los demás SDK; analítica y gestión de aplicaciones | Fase 3 |
@@ -440,7 +440,7 @@ Las fuentes oficiales que no se pudieron descargar desde la sesión están en
   [0021](../../arquitectura/adr/0021-keycloak-proveedor-de-identidad.md), [0022](../../arquitectura/adr/0022-rabbitmq-broker-inicial.md),
   [0026](../../arquitectura/adr/0026-delegacion-de-decisiones-tecnicas.md), [0027](../../arquitectura/adr/0027-prioridad-de-los-verticales.md),
   [0030](../../arquitectura/adr/0030-documento-emitido-inmutable-y-redondeo-unico.md) y
-  [0033](../../arquitectura/adr/0033-virtex-api-platform.md)
+  [0033](../../arquitectura/adr/0034-virtex-api-platform.md)
 - Capítulos: [01](../../arquitectura/01-c4-contexto-y-contenedores.md), [02](../../arquitectura/02-tenencia-y-datos.md),
   [05](../../arquitectura/05-seguridad-y-cumplimiento.md), [08](../../arquitectura/08-aplicaciones-y-experiencia.md),
   [09](../../arquitectura/09-calidad-y-confiabilidad.md), [10](../../arquitectura/10-apis-e-integraciones.md) y

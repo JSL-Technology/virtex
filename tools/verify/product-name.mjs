@@ -34,7 +34,7 @@ const BANNED = [/virt[e]{2,}x/i, /\bbillio\b/i];
 /** The marker a line uses to name a banned spelling on purpose. */
 const ALLOW = 'product-name-allow';
 
-const SKIP_DIRS = new Set(['node_modules', 'dist', '.nx', '.git', '.angular', 'coverage', 'tmp', '.cache']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', '.nx', '.git', '.angular', 'coverage', 'tmp', '.cache', '.terraform']);
 const SKIP_PATHS = [
   // Dated records of what the code said; see the note above.
   '/docs/auditorias/',

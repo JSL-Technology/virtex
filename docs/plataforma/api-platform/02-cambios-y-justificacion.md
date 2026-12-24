@@ -1,6 +1,6 @@
 # VIRTEX API Platform — qué cambia de la propuesta y por qué
 
-**Fecha:** 2026-12-20 · **Estado:** propuesta (`planned`) · **Decisión:** [ADR-0033](../../arquitectura/adr/0033-virtex-api-platform.md)
+**Fecha:** 2026-12-20 · **Estado:** propuesta (`planned`) · **Decisión:** [ADR-0034](../../arquitectura/adr/0034-virtex-api-platform.md)
 
 Responde a la pregunta «¿la propuesta original de la API pública de VIRTEX cambia o se mantiene igual? Y si
 cambia, ¿qué cambia?», con la justificación de cada punto. El tiempo y el dinero no fueron criterio.
@@ -95,7 +95,7 @@ verticales.
 - en este documento: la respuesta corta y los cambios 6, 8 y 12;
 - en [01](01-propuesta-corregida.md): la línea de 8.2 y las notas C6, C8 y C12;
 - en [03](03-analisis-inicial.md): la tabla de estándares y las fuentes;
-- en [ADR-0033](../../arquitectura/adr/0033-virtex-api-platform.md): el contexto, el punto 7 y el estado en el
+- en [ADR-0034](../../arquitectura/adr/0034-virtex-api-platform.md): el contexto, el punto 7 y el estado en el
   código;
 - en el [README](README.md) y el [plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md):
   el hallazgo 6;
@@ -268,7 +268,7 @@ Se mantiene la mayor parte: las secciones 1 a 23, salvo los puntos que cambian a
   - Un host propio permite reglas distintas para el tráfico de máquinas: sin cookies no hay falsificación
     de peticiones entre sitios que cuidar, CORS va sin credenciales, y el WAF y los límites son propios.
     La tabla de subdominios del capítulo 08 (que desarrolla ADR-0014) ya tiene `developers.` y `status.`;
-    `api.` se añade a ella cuando se acepte ADR-0033, y lo confirma el responsable del producto, que es quien
+    `api.` se añade a ella cuando se acepte ADR-0034, y lo confirma el responsable del producto, que es quien
     decide ADR-0014.
   - Las rutas internas tienen nombres pensados para las pantallas: los productos están en
     `/api/v1/inventory` y los almacenes en `/api/v1/wms/warehouses`. Publicarlas congelaría esos nombres y
@@ -376,7 +376,7 @@ Se mantiene la mayor parte: las secciones 1 a 23, salvo los puntos que cambian a
     granulares (`accounting.transactions` se dividió en facturas, pagos, transacciones bancarias y
     asientos manuales) y las existentes tienen hasta el 13 de septiembre de 2027.
   - Los nombres de ejemplo del capítulo 10 (`invoices:read`, `inventory:write`) tampoco existen en el
-    catálogo; se corrigen cuando se acepte ADR-0033.
+    catálogo; se corrigen cuando se acepte ADR-0034.
 - **En la versión corregida:** 4.2: el bloque, el párrafo siguiente y la nota.
 
 ### Cambio 8 · Cabeceras de Standard Webhooks y cuerpo CloudEvents (5.2)

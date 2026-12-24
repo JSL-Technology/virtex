@@ -1,0 +1,21 @@
+ECF Documento electrónico (DGII e-CF)
+e-NCF:
+
+E460000000003
+
+Estado ante DGII
+Error al preparar el envío
+
+Se reintenta automáticamente; el detalle está en el registro del envío.
+
+Mensajes de DGII
+IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero
+IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero
+IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero
+IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero
+IdentificadorExtranjero: un comprobante de exportación requiere identificar al comprador extranjero
+Descargar XML firmadoReenviar a DGII
+DLG ["Anular el comprobante\n\nAnte DGII, un documento fiscal emitido no se anula: se revierte con una nota de crédito.\n\nCancelar\nEmitir nota de crédito total"]
+CTRLS [{"tag":"INPUT","type":"text"}]
+console=1 pageerror=0 failed=0 http>=400=0
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)

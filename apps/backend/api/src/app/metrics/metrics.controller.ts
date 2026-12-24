@@ -4,6 +4,7 @@ import { PrometheusController } from '@willsoto/nestjs-prometheus';
 import { timingSafeEqual } from 'crypto';
 import { NotFoundError } from '../i18n/localized.exception';
 import { Public } from '../security/decorators/public.decorator';
+import { ClusterGauges } from '../shared/observability/cluster-gauges';
 import { InModule } from '../shared/product-scope/product-scope';
 
 /**
@@ -17,7 +18,10 @@ import { InModule } from '../shared/product-scope/product-scope';
 @InModule('plataforma')
 @Controller()
 export class MetricsController extends PrometheusController {
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    private readonly clusterGauges: ClusterGauges,
+  ) {
     super();
   }
 
@@ -27,6 +31,7 @@ export class MetricsController extends PrometheusController {
     const token = this.config.get<string>('METRICS_TOKEN')?.trim();
     const presented = bearerToken(authorization);
     if (!token || !sameSecret(presented, token)) throw new NotFoundError('common.not_found');
+    await this.clusterGauges.load();
     return super.index(response);
   }
 }

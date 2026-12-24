@@ -31,6 +31,18 @@
             </label>
           }
         </div>
+        <label class="dispensations">
+          <input
+            type="checkbox"
+            [checked]="applyDispensations()"
+            [disabled]="saving()"
+            (change)="setDispensations($any($event.target).checked)"
+          />
+          <span class="mode-choice__text">
+            <span class="mode-choice__title">{{ 'settings.fiscal.dispensations.apply' | translate: { authority: authority() } }}</span>
+            <span class="mode-choice__description">{{ 'settings.fiscal.dispensations.description' | translate: { authority: authority() } }}</span>
+          </span>
+        </label>
       }
 
       <!-- What the invoice form will let the company issue right now, as the server sees it. -->

@@ -15,6 +15,8 @@ import {
   type ReceivedVerification,
 } from '../contracts/fiscal-records/received-document-verification.contract';
 
+import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
+
 /**
  * From the receptor's table to a purchase, against the migrated schema: which received documents are
  * purchases to enter, which are entered already, and what a suggested bill is read from.
@@ -30,6 +32,8 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
   const verify = jest.fn(async (_org: string, _id: string): Promise<ReceivedVerification> => accepted);
   const verifier = new ReceivedDocumentVerifierRegistry();
   verifier.register({ verify });
+  // The answers are electronic invoicing's too; how one is given is proven in received-document-answers.
+  const answers = new ReceivedDocumentAnswerRegistry();
   const capture = {
     stage: jest.fn(
       async (
@@ -43,8 +47,8 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
         sha256: 'x',
       }),
     ),
-    review: jest.fn(
-      async (_org: string, _attachment: unknown, read: unknown) => ({ read }),
+    reviewReading: jest.fn(
+      async (_org: string, _attachment: unknown, reading: unknown) => ({ reading }),
     ),
   };
 
@@ -86,9 +90,9 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
     ) =>
       one(
         `INSERT INTO received_fiscal_documents (organization_id, country_code, kind, issuer_tax_id, buyer_tax_id, document_number,
-                                                document_type, issue_date, total, status, payload)
-         VALUES ($1, 'DO', $2, $3, '131246753', $4, $7, '2026-09-05', 1180, $5, $6) RETURNING id`,
-        [org, kind, issuer, number, status, payload, number.slice(1, 3)],
+                                                document_type, issue_date, total, status, payload, issuer_name)
+         VALUES ($1, 'DO', $2, $3, '131246753', $4, $7, '2026-09-05', 1180, $5, $6, $8) RETURNING id`,
+        [org, kind, issuer, number, status, payload, number.slice(1, 3), issuer === '101234563' ? 'Colmado La Fe' : 'Suplidor SRL'],
       );
     ids.entered = await received(
       'FISCAL_DOCUMENT',
@@ -145,13 +149,15 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       capture as unknown as BillCaptureService,
       new UploadInspector(notScanning()),
       verifier,
+      answers,
     );
+    service.onModuleInit();
   });
 
   afterAll(() => dropTestOrganization(ds, organizationId));
 
   it('lists the suppliers’ documents received, with their supplier and the bill entered from each', async () => {
-    const list = await service.list(organizationId);
+    const { items: list } = await service.list(organizationId);
     const byNumber = Object.fromEntries(
       list.map((row) => [row.documentNumber, row]),
     );
@@ -178,6 +184,48 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
     });
   });
 
+  // It gave the newest 500 and nothing said there were more: with a year of e-CF received, the
+  // purchases to enter that were older were not on the page nor anywhere else.
+  it('gives them a page at a time, and leaves out what is not to enter before counting the page', async () => {
+    const walk = async (query: { pending?: boolean; limit: number }) => {
+      const pages: string[][] = [];
+      for (let cursor: string | null | undefined; cursor !== null; ) {
+        const page = await service.list(organizationId, { ...query, cursor });
+        pages.push(page.items.map((row) => row.documentNumber));
+        cursor = page.nextCursor;
+      }
+      return pages;
+    };
+    // Newest first, all received in one millisecond of the test or in several: none twice, none lost.
+    const [everything] = await walk({ limit: 200 });
+    expect(everything).toHaveLength(4);
+    expect(await walk({ limit: 1 })).toEqual(everything.map((number) => [number]));
+    expect((await walk({ limit: 3 })).map((page) => page.length)).toEqual([3, 1]);
+
+    const refused = jest.spyOn(answers, 'answersOf').mockImplementation(
+      async (_org, received) => new Map(received.filter((id) => id === ids.unknownSupplier).map((id) => [id, { verdict: 'REJECTED' } as never])),
+    );
+    const toEnter = everything.filter((number) => !['E310000000123', 'E310000000001'].includes(number));
+    expect(await walk({ pending: true, limit: 200 })).toEqual([toEnter]);
+    // Full pages, though some of what was read for them was left out.
+    expect(await walk({ pending: true, limit: 1 })).toEqual(toEnter.map((number) => [number]));
+    refused.mockRestore();
+    await expect(service.list(organizationId, { cursor: 'bogus' })).rejects.toMatchObject({ messageKey: 'common.invalid_cursor' });
+  });
+
+  it('names an issuer the company has not recorded as its document does (QA-16)', async () => {
+    const row = (await service.list(organizationId)).items.find((one) => one.id === ids.unknownSupplier);
+    expect(row).toMatchObject({ supplier: null, issuerName: 'Colmado La Fe', issuerTaxId: '101234563' });
+  });
+
+  it('knows the live purchase recorded from a document, whatever way its number was written', async () => {
+    const purchase = (documentNumber: string, issuerTaxId = '130-86234-6') =>
+      answers.purchaseOf(ds.manager, organizationId, { issuerTaxId, documentNumber });
+    expect(await purchase('E310000000123')).toEqual({ id: expect.any(String) });
+    expect(await purchase('E310000000124')).toBeNull();
+    expect(await purchase('E310000000123', '101234563')).toBeNull();
+  });
+
   it('reads a received e-CF into a suggested bill, staging its XML as the evidence', async () => {
     await service.suggest(organizationId, null, ids.pending);
     expect(capture.stage).toHaveBeenCalledWith(
@@ -185,7 +233,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       null,
       expect.objectContaining({ fileName: 'E310000000124.xml', kind: 'xml' }),
     );
-    const read = capture.review.mock.calls.at(-1)?.[2] as Record<
+    const read = capture.reviewReading.mock.calls.at(-1)?.[2] as Record<
       string,
       unknown
     >;
@@ -198,12 +246,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
       subtotal: 1000,
       taxAmount: 180,
       total: 1180,
-      confidence: { supplier: 1, document: 1, dates: 1, amounts: 1, lines: 1 },
-    });
-    // The 606's own classification is the company's to choose: asked, not read.
-    expect(read['fiscalAttributes']).toMatchObject({
-      purchaseCategory: null,
-      isrRetentionType: null,
+      lines: [{ description: 'Resma de papel', nature: 'GOODS', taxRate: 0.18 }],
     });
   });
 
@@ -266,7 +309,7 @@ describeWithDb('received e-CF → supplier bill, against the real schema', () =>
         `UPDATE "received_fiscal_documents" SET "authority_status" = 'CONDITIONAL', "authority_checked_at" = now() WHERE "id" = $1`,
         [ids.pending],
       );
-      const row = (await service.list(organizationId)).find((r) => r.documentNumber === 'E310000000124');
+      const row = (await service.list(organizationId)).items.find((r) => r.documentNumber === 'E310000000124');
       expect(row).toMatchObject({ authorityStatus: 'CONDITIONAL', authorityCheckedAt: expect.any(Date) });
     });
   });

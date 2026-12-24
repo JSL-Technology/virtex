@@ -39,3 +39,6 @@
 
 //  A filter that searches (supplier, customer) needs room for what it finds.
 .doc-filter--wide vx-select { min-width: 16rem; display: block; }
+
+//  The next page of a list read by pages, under the table.
+.doc-more { align-self: center; margin-top: var(--space-4); }

@@ -197,6 +197,63 @@ describe('e-CF XML builder', () => {
     });
   });
 
+  /**
+   * R-21: `IndicadorMontoGravado` was always 0, and nothing said why that could be trusted. It can:
+   * every amount this product sends is net of ITBIS (the sale computes the tax on top), and a line
+   * whose recorded ITBIS shows the price already carried it is refused before anything is built —
+   * so 0 never declares a price that included the tax. Where nothing is gravado the field, which is
+   * conditional on a gravado line, is left out.
+   */
+  describe('TipoIngresos (QA-01)', () => {
+    it('is stated where the type has it, and refused missing there', () => {
+      expect(value(builder.build(context()), 'TipoIngresos')).toBe('01');
+      expect(() => builder.build(context({ tipoIngresos: undefined }))).toThrow(
+        expect.objectContaining({ field: 'TipoIngresos', messageKey: 'einvoicing.do.income_type_required' }),
+      );
+    });
+
+    it('is absent from the documents a buyer issues for a purchase, whose schema has no such element', () => {
+      expect(EcfXmlBuilderService.declaresIncomeType('31')).toBe(true);
+      for (const type of ['41', '43', '47']) expect(EcfXmlBuilderService.declaresIncomeType(type)).toBe(false);
+      const xml = builder.build(
+        context({
+          tipoECF: '41',
+          eNCF: 'E410000000001',
+          tipoIngresos: undefined,
+          comprador: { rnc: '00114567894', razonSocial: 'Proveedor Informal' },
+          itbisRetenido: 180,
+        }),
+      );
+      expect(xml).not.toContain('<TipoIngresos>');
+    });
+  });
+
+  describe('IndicadorMontoGravado (R-21)', () => {
+    it('declares net prices on a document with gravado lines', () => {
+      expect(value(builder.build(context()), 'IndicadorMontoGravado')).toBe('0');
+    });
+
+    it('leaves the indicator out where no line is gravado', () => {
+      const xml = builder.build(
+        context({
+          items: [{ nombre: 'Libro', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1000, itbisTasa: 0, exento: true }],
+          formasPago: [{ forma: '01', monto: 1000 }],
+        }),
+      );
+      expect(xml).not.toContain('<IndicadorMontoGravado>');
+    });
+
+    it('refuses a line whose price already carried its ITBIS, rather than declare it net', () => {
+      // 1 180 with the tax inside it: 18 % of the net 1 000 recorded, where the line's own base asks 212.40.
+      const inclusive = context({
+        items: [{ nombre: 'Mercancía', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1180, itbisTasa: 0.18, itbisMonto: 180 }],
+      });
+      expect(() => builder.build(inclusive)).toThrow(
+        expect.objectContaining({ field: 'TotalITBIS', messageKey: 'einvoicing.do.line_itbis_does_not_follow_from_line' }),
+      );
+    });
+  });
+
   describe('one total, one source', () => {
     it('reports the same total it emits, so the QR cannot disagree with the comprobante', () => {
       const ctx = context({
@@ -268,12 +325,59 @@ describe('e-CF XML builder', () => {
       expect(issues.map((i) => i.field)).toContain(field);
     });
 
+    // R-21: a comprobante with no signing time was built as signed at midnight of its emission date.
+    it('refuses a comprobante whose signing time nobody stated, instead of printing midnight', () => {
+      const unsigned = { ...context(), fechaHoraFirma: undefined } as unknown as EcfBuildContext;
+      expect(validator.validate(unsigned, 1180, DO_ITBIS_2026)).toContainEqual({
+        field: 'FechaHoraFirma',
+        messageKey: 'einvoicing.do.signing_time_required',
+      });
+      expect(() => builder.build(unsigned)).toThrow(
+        expect.objectContaining({ field: 'FechaHoraFirma', messageKey: 'einvoicing.do.signing_time_required' }),
+      );
+    });
+
     it('passes a credit note and a consumo, which carry no sequence expiry', () => {
       const note = context({
         tipoECF: '34', eNCF: 'E340000000001', fechaVencimientoSecuencia: undefined,
         modifica: { eNCFModificado: 'E310000000001', fechaEmisionModificado: '30-08-2026', codigoModificacion: '1' },
       });
       expect(validator.validate(note, 1180, DO_ITBIS_2026)).toEqual([]);
+    });
+
+    describe('the buyer of a note (Formato e-CF v1.0, campos 38 y 40; R-03)', () => {
+      /** A note without a buyer: `cites` is what it references, `corrects` the sale it is about. */
+      const note = (cites: string, corrects?: EcfBuildContext['corrige'], codigoModificacion = '1') =>
+        validator
+          .validate(
+            context({
+              tipoECF: '34',
+              eNCF: 'E340000000001',
+              fechaVencimientoSecuencia: undefined,
+              comprador: undefined,
+              modifica: { eNCFModificado: cites, fechaEmisionModificado: '30-08-2026', codigoModificacion },
+              corrige: corrects,
+            }),
+            1180,
+            DO_ITBIS_2026,
+          )
+          .map((issue) => issue.field);
+      const BUYER = ['RNCComprador', 'RazonSocialComprador'];
+
+      it('is not asked of one on a consumo that had none to name', () => {
+        expect(note('E320000000009', { numero: 'E320000000009', montoTotal: 249_999.99 })).toEqual([]);
+        expect(note('B0200000009', { numero: 'B0200000009', montoTotal: 300_000 })).toEqual([]);
+      });
+
+      it('is asked of one on a consumo of RD$250,000 or more, and on a crédito fiscal', () => {
+        expect(note('E320000000009', { numero: 'E320000000009', montoTotal: 250_000 })).toEqual(BUYER);
+        expect(note('E310000000009', { numero: 'E310000000009', montoTotal: 100 })).toEqual(BUYER);
+      });
+
+      it('goes by the sale, not by the paper note the e-CF replaces', () => {
+        expect(note('B0400000002', { numero: 'E320000000001', montoTotal: 118 }, '4')).toEqual([]);
+        expect(note('B0400000002', { numero: 'B0100000001', montoTotal: 118 }, '4')).toEqual(BUYER);
+      });
     });
 
     it('rejects the old two- and four-digit territorial codes the schema does not have', () => {

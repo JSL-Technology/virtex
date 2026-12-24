@@ -187,7 +187,7 @@
   "payroll.concepts.save_failed": {
     "es": "No se pudo guardar el concepto.",
     "en": "The concept could not be saved.",
-    "pt": "Não foi possível guardar o conceito."
+    "pt": "Não foi possível salvar o conceito."
   },
   "payroll.concepts.seed.afp": {
     "es": "AFP (fondo de pensiones)",
@@ -751,7 +751,7 @@
   "payroll.parameters.save_failed": {
     "es": "No se pudo guardar el parámetro.",
     "en": "The parameter could not be saved.",
-    "pt": "Não foi possível guardar o parâmetro."
+    "pt": "Não foi possível salvar o parâmetro."
   },
   "payroll.parameters.source": {
     "es": "Origen",
@@ -1031,7 +1031,7 @@
   "payroll.runs.inputs_saved": {
     "es": "Novedades guardadas.",
     "en": "Inputs saved.",
-    "pt": "Variáveis guardadas."
+    "pt": "Variáveis salvas."
   },
   "payroll.runs.month_invalid": {
     "en": "Choose a valid month for the payroll.",
@@ -1056,7 +1056,7 @@
   "payroll.runs.no_employees_or_concepts": {
     "es": "Hace falta al menos un empleado activo y un concepto para registrar novedades.",
     "en": "At least one active employee and one concept are needed to record inputs.",
-    "pt": "É preciso pelo menos um colaborador ativo e um conceito para registar variáveis."
+    "pt": "É preciso pelo menos um colaborador ativo e um conceito para registrar variáveis."
   },
   "payroll.runs.no_inputs": {
     "es": "Sin novedades para este período.",
@@ -1141,7 +1141,7 @@
   "payroll.runs.save_inputs": {
     "es": "Guardar novedades",
     "en": "Save inputs",
-    "pt": "Guardar variáveis"
+    "pt": "Salvar variáveis"
   },
   "payroll.runs.status": {
     "es": "Estado",
@@ -1220,7 +1220,7 @@
     "pt": "Ocorrências invulgares nesta folha"
   },
   "payroll.system_concept_cannot_deleted_deactivate_instead": {
-    "es": "Un concepto del sistema no se elimina; desactívelo.",
+    "es": "Un concepto del sistema no se elimina; desactívalo.",
     "en": "A system concept cannot be deleted; deactivate it instead.",
     "pt": "Um conceito do sistema não pode ser excluído; desative-o."
   },

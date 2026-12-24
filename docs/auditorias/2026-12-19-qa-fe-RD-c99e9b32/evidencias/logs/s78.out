@@ -1,0 +1,20 @@
+SAVED /^607 · Resumen/ dl/returns/607FC-202612.txt DGII_607_FC_202612.txt []
+SAVED /^IT-1/ dl/returns/IT-1_borrador_202612.txt IT-1_borrador_202612.txt []
+SAVED /^IR-17/ dl/returns/IR-17_borrador_202612.txt IR-17_borrador_202612.txt []
+NO DOWNLOAD /^IR-3/ []
+RESPS [
+ "200 GET /compliance/returns/607-FC?year=2026&month=12 [text/plain; charset=utf-8]",
+ "200 GET /compliance/returns/IT-1?year=2026&month=12 [text/plain; charset=utf-8]",
+ "200 GET /compliance/returns/IR-17?year=2026&month=12 [text/plain; charset=utf-8]",
+ "403 GET /compliance/returns/IR-3?year=2026&month=12 {\"statusCode\":403,\"code\":\"compliance.return_needs_permission\",\"messageKey\":\"compliance.return_needs_permission\",\"params\":{\"code\":\"IR-3\",\"permission\":\"payroll:view\"},\"timestamp\":\"2026-12-19T07:04:04.110Z\",\"path\":\"/api/v1/compliance/returns/IR-3?year=2026&month=12\"}"
+]
+console=35 pageerror=0 failed=0 http>=400=1
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)
+   403 GET /api/v1/compliance/returns/IR-3?year=2026&month=12 {"statusCode":403,"code":"compliance.return_needs_permission","messageKey":"compliance.return_needs_permission","params":{"code":"IR-3","permission":"payroll:view"},"timestamp":"2026-12-19T07:04:04.110Z","path":"/api/v1/compliance/returns/IR-3?year=2026&month=12"}

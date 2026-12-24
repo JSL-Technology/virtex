@@ -16,6 +16,74 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# For every job, so every verification step below runs against the same configuration.
+# These used to be repeated per step, which is how `verify:markets`, `verify:provisioning`
+# and `verify:auth-contract` could each be added and each quietly need a different subset.
+env:
+  NODE_ENV: test
+  DB_HOST: localhost
+  DB_PORT: '5432'
+  DB_USERNAME: postgres
+  DB_PASSWORD: postgres
+  DB_NAME: virtex_ci
+  DB_SSL: 'false'
+
+  # `virtex_app` (the role `verify:rls` connects as to prove the policies) is created with
+  # LOGIN and no password. `pg_hba.conf` requires one for every TCP connection here, including
+  # this one, so without this the role is simply unreachable — `psql` itself refuses to even
+  # try ("no password supplied"), well before the isolation check gets to run. The migration
+  # sets the role's password from this same variable; it is a CI-only credential for an
+  # otherwise-inert role, not a secret that guards anything in production.
+  APP_DB_PASSWORD: ci-app-db-password
+  # Same reasoning for the AI engine's role (`virtex_ai_engine`): the migration gives it this
+  # password so the engine's integration tests can connect as it, the way the engine does.
+  AI_ENGINE_DB_PASSWORD: ci-ai-engine-db-password
+
+  # Redis is no longer optional: the cache, the throttler and the mail queue all resolve
+  # their connection from these, and the application refuses to boot outside development
+  # without a reachable server. A single-process in-memory fallback would make the
+  # rate-limit and session-revocation checks pass for the wrong reason.
+  REDIS_HOST: localhost
+  REDIS_PORT: '6379'
+
+  # Nothing listens on 1025 in the runner and nothing needs to: nodemailer connects on the
+  # first send, and no verification step sends mail. `example.com` rather than `example.test`
+  # because Joi validates the address against the IANA TLD list, and `.test` — reserved by
+  # RFC 6761 but never delegated — is not on it.
+  MAIL_HOST: localhost
+  MAIL_PORT: '1025'
+  MAIL_FROM_ADDRESS: ci@example.com
+  MAIL_FROM_NAME: Virtex CI
+
+  JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+  JWT_REFRESH_SECRET: ci-refresh-ci-refresh-ci-refresh-ci-refresh
+  JWT_2FA_TEMP_SECRET: ci-2fa-ci-2fa-ci-2fa-ci-2fa-ci-2fa-ci
+  JWT_PREVERIFY_SECRET: ci-pre-ci-pre-ci-pre-ci-pre-ci-pre-ci
+  JWT_SOCIAL_REGISTER_SECRET: ci-social-ci-social-ci-social-ci-social
+  JWT_STEP_UP_SECRET: ci-stepup-ci-stepup-ci-stepup-ci-stepup
+  CSRF_SECRET: ci-csrf-ci-csrf-ci-csrf-ci-csrf-ci-csrf
+  ENCRYPTION_SECRET: ci-enc-ci-enc-ci-enc-ci-enc-ci-enc-ci
+  AUTH_SALT: ci-salt-ci-salt-ci
+  FRONTEND_URL: https://ci.example.com
+  CORS_ORIGIN: https://ci.example.com
+  STRIPE_PRICE_STARTER: price_ci_starter
+  STRIPE_PRICE_PRO: price_ci_pro
+  STRIPE_PRICE_ENTERPRISE: price_ci_enterprise
+  STRIPE_SECRET_KEY: sk_test_ci
+  STRIPE_WEBHOOK_SECRET: whsec_ci
+  AWS_S3_BUCKET_NAME: ci-bucket
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: ci-key
+  AWS_SECRET_ACCESS_KEY: ci-secret
+
+  # The signup endpoints are exercised for real below; without this every one of them is
+  # answered 403 by the reCAPTCHA guard and nothing underneath is ever reached.
+  RECAPTCHA_DISABLED: 'true'
+
+  # The e-CF vault refuses to start without it, and the invoicing verifier exercises the
+  # certificate round-trip.
+  SIGNING_CERT_ENCRYPTION_KEY: ci-ecf-cert-key-ci-ecf-cert-key
+
 jobs:
   main:
     # A named image, not `ubuntu-latest`: that label moved from 24.04 to 26.04 between 19 October and
@@ -23,7 +91,7 @@ jobs:
     # install began failing on the new image's Python). Moving to the next image is a commit here.
     runs-on: ubuntu-26.04
 
-    services:
+    services: &services
       # The schema-drift check provisions a scratch database from the migrations and diffs it
       # against the entity definitions. Without a real Postgres it could not run at all, which is
       # how the repository ended up with no baseline migration in the first place.
@@ -52,74 +120,6 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-
-    # Hoisted to the job so every verification step below runs against the same configuration.
-    # These used to be repeated per step, which is how `verify:markets`, `verify:provisioning`
-    # and `verify:auth-contract` could each be added and each quietly need a different subset.
-    env:
-      NODE_ENV: test
-      DB_HOST: localhost
-      DB_PORT: '5432'
-      DB_USERNAME: postgres
-      DB_PASSWORD: postgres
-      DB_NAME: virtex_ci
-      DB_SSL: 'false'
-
-      # `virtex_app` (the role `verify:rls` connects as to prove the policies) is created with
-      # LOGIN and no password. `pg_hba.conf` requires one for every TCP connection here, including
-      # this one, so without this the role is simply unreachable — `psql` itself refuses to even
-      # try ("no password supplied"), well before the isolation check gets to run. The migration
-      # sets the role's password from this same variable; it is a CI-only credential for an
-      # otherwise-inert role, not a secret that guards anything in production.
-      APP_DB_PASSWORD: ci-app-db-password
-      # Same reasoning for the AI engine's role (`virtex_ai_engine`): the migration gives it this
-      # password so the engine's integration tests can connect as it, the way the engine does.
-      AI_ENGINE_DB_PASSWORD: ci-ai-engine-db-password
-
-      # Redis is no longer optional: the cache, the throttler and the mail queue all resolve
-      # their connection from these, and the application refuses to boot outside development
-      # without a reachable server. A single-process in-memory fallback would make the
-      # rate-limit and session-revocation checks pass for the wrong reason.
-      REDIS_HOST: localhost
-      REDIS_PORT: '6379'
-
-      # Nothing listens on 1025 in the runner and nothing needs to: nodemailer connects on the
-      # first send, and no verification step sends mail. `example.com` rather than `example.test`
-      # because Joi validates the address against the IANA TLD list, and `.test` — reserved by
-      # RFC 6761 but never delegated — is not on it.
-      MAIL_HOST: localhost
-      MAIL_PORT: '1025'
-      MAIL_FROM_ADDRESS: ci@example.com
-      MAIL_FROM_NAME: Virtex CI
-
-      JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
-      JWT_REFRESH_SECRET: ci-refresh-ci-refresh-ci-refresh-ci-refresh
-      JWT_2FA_TEMP_SECRET: ci-2fa-ci-2fa-ci-2fa-ci-2fa-ci-2fa-ci
-      JWT_PREVERIFY_SECRET: ci-pre-ci-pre-ci-pre-ci-pre-ci-pre-ci
-      JWT_SOCIAL_REGISTER_SECRET: ci-social-ci-social-ci-social-ci-social
-      JWT_STEP_UP_SECRET: ci-stepup-ci-stepup-ci-stepup-ci-stepup
-      CSRF_SECRET: ci-csrf-ci-csrf-ci-csrf-ci-csrf-ci-csrf
-      ENCRYPTION_SECRET: ci-enc-ci-enc-ci-enc-ci-enc-ci-enc-ci
-      AUTH_SALT: ci-salt-ci-salt-ci
-      FRONTEND_URL: https://ci.example.com
-      CORS_ORIGIN: https://ci.example.com
-      STRIPE_PRICE_STARTER: price_ci_starter
-      STRIPE_PRICE_PRO: price_ci_pro
-      STRIPE_PRICE_ENTERPRISE: price_ci_enterprise
-      STRIPE_SECRET_KEY: sk_test_ci
-      STRIPE_WEBHOOK_SECRET: whsec_ci
-      AWS_S3_BUCKET_NAME: ci-bucket
-      AWS_REGION: us-east-1
-      AWS_ACCESS_KEY_ID: ci-key
-      AWS_SECRET_ACCESS_KEY: ci-secret
-
-      # The signup endpoints are exercised for real below; without this every one of them is
-      # answered 403 by the reCAPTCHA guard and nothing underneath is ever reached.
-      RECAPTCHA_DISABLED: 'true'
-
-      # The e-CF vault refuses to start without it, and the invoicing verifier exercises the
-      # certificate round-trip.
-      SIGNING_CERT_ENCRYPTION_KEY: ci-ecf-cert-key-ci-ecf-cert-key
 
     steps:
       # Pinned by commit: a tag can be moved to other code, a SHA cannot. Dependabot keeps these
@@ -244,6 +244,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:cron-exclusive
 
+      # What integrators build on is not changed under them: the committed contract of the public API
+      # is compared with the one on `main`, and an operation or field taken away, a new requirement or
+      # a stricter limit fails here. The API suite holds that contract to the code.
+      - name: the public API breaks no integration
+        if: ${{ !cancelled() }}
+        run: npm run verify:public-api-compat
+
       # The signing trust store is built from the authority's signed Trusted List: an unsigned,
       # altered, stale or wrongly-signed list is refused (tools/trust/build-ca-bundle.mjs, N-05).
       - name: npm run verify:trust-store
@@ -273,6 +280,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:money-rounding
 
+      # A query condition with an OR carries its own parentheses. TypeORM joins conditions with AND as
+      # they are written, so a bare OR ends every filter above it — the date, the status and the
+      # company: the dollar position of a bank account included what was posted after the date asked.
+      - name: npm run verify:where-precedence
+        if: ${{ !cancelled() }}
+        run: npm run verify:where-precedence
+
       # A partial update carries what it changes: `PartialType` copies the create DTO's property
       # initializers into every instance, so a default declared there made every PATCH that left
       # the field out reset it — renaming an account turned it into a summary account.
@@ -280,12 +294,27 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:partial-update-defaults
 
+      # A row of a form array is followed by its control, never by its position. With `track $index`
+      # the inputs stay on the control that was there before: remove the first line of an invoice and
+      # the screen went on showing it, while the line that would be issued was the other one.
+      - name: npm run verify:form-array-tracking
+        if: ${{ !cancelled() }}
+        run: npm run verify:form-array-tracking
+
       # Proves a calendar date is never declared as an instant. A `date` column has no time to
       # convert, and typing one `Date` builds it as `timestamp` — which is why every supplier bill
       # displayed the day before its own date for a tenant in UTC-4.
       - name: npm run verify:date-columns
         if: ${{ !cancelled() }}
         run: npm run verify:date-columns
+
+      # Proves «today» is read on a company's calendar. The server runs in UTC and the Dominican
+      # Republic in UTC-4, so from 20:00 the UTC date is tomorrow: a certificate that expired at
+      # 21:00 on the 18th was refused as expired «el 19» (QA-26), and the payroll parameters, the
+      # rates in force and the copilot's «today» read the same wrong day.
+      - name: npm run verify:server-calendar
+        if: ${{ !cancelled() }}
+        run: npm run verify:server-calendar
 
       # Proves the migrations and the entities describe the same schema. A missing migration is
       # invisible locally (where the schema was created by an earlier `synchronize`) and only
@@ -386,7 +415,7 @@ jobs:
         env:
           AI_ENGINE_TEST_ADMIN_DSN: host=localhost port=5432 dbname=virtex_ci user=postgres password=postgres
           AI_ENGINE_TEST_ENGINE_DSN: host=localhost port=5432 dbname=virtex_ci user=virtex_ai_engine password=ci-ai-engine-db-password
-        run: docker run --rm --network host -e AI_ENGINE_TEST_ADMIN_DSN -e AI_ENGINE_TEST_ENGINE_DSN virtex-ai-engine:test
+        run: docker run --rm --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -e AI_ENGINE_TEST_ADMIN_DSN -e AI_ENGINE_TEST_ENGINE_DSN virtex-ai-engine:test
 
       - name: tenant isolation holds through the application
         if: ${{ !cancelled() }}
@@ -457,6 +486,8 @@ jobs:
       # one quietly: a link that leads nowhere, an ADR left out of the register, or a country matrix
       # that claims more than the market packages declare — a promise without evidence, which the
       # baseline forbids. The matrix is generated from `coverageFor(<market>)`, never typed.
+      # The same holds for the status of the Dominican product, and for every file a living document
+      # cites (audit 2026-12-18, R-07).
       - name: npm run verify:architecture-docs
         if: ${{ !cancelled() }}
         run: npm run verify:architecture-docs
@@ -570,6 +601,34 @@ jobs:
       - name: npm run verify:invoicing
         if: ${{ !cancelled() }}
         run: npm run verify:invoicing
+
+      # The public API as an integrator meets it: over HTTP, with an API key and nothing else, every
+      # answer held to the published contract — refusals included. Creates customers and issues
+      # invoices, walks the lists, and sends more requests at once than the pool has connections,
+      # which once stopped the API for every company. Again as `virtex_app`: every write meets
+      # row-level security.
+      - name: npm run verify:public-api
+        if: ${{ !cancelled() }}
+        run: npm run verify:public-api
+      - name: npm run verify:public-api (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:public-api
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+
+      # Many tills at once (R-15), as the role the API uses in production: no number twice, no sale
+      # lost to another document that moves the same goods, and what a sale costs in processor and in
+      # queries under a limit. Nobody ran it, and between two audits a sale came to cost twice as much
+      # and two products on a ticket could lose it. Fewer sales than by hand: it proves, it does not
+      # measure how many a server takes (`npm run measure:pos-capacity`).
+      - name: npm run verify:load (como virtex_app)
+        if: ${{ !cancelled() }}
+        run: npm run verify:load
+        env:
+          DB_USERNAME: virtex_app
+          DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
+          LOAD_REQUESTS: '60'
 
       # Proves a new company can keep, reorganise and close its books: the chart is valid from the
       # start of the open fiscal year (not from the signup date), merging an account moves its
@@ -825,19 +884,49 @@ jobs:
     # before a release tag, not at it. Nothing is pushed from here; the release workflow publishes.
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: API image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/backend/api/Dockerfile
           target: runtime
           push: false
+          load: true
+          tags: virtex-api:ci
+          build-args: |
+            APP_VERSION=0.0.0-ci
+            GIT_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
+      - name: API image knows its version
+        run: docker run --rm --entrypoint node virtex-api:ci -p 'process.env.APP_VERSION + " " + process.env.GIT_COMMIT' | grep -x "0.0.0-ci $GITHUB_SHA"
+      # As production runs it (deploy/terraform/services/containers.tf). Chromium is what writes most.
+      - name: API image prints a PDF without writing outside /tmp
+        run: |
+          docker run --rm -i --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint node virtex-api:ci - 2> chromium.log <<'JS' || { cat chromium.log; exit 1; }
+          const puppeteer = require('/app/node_modules/puppeteer');
+          (async () => {
+            const args = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'];
+            const browser = await puppeteer.launch({ headless: true, dumpio: true, args });
+            const page = await browser.newPage();
+            await page.setContent('<h1>Factura</h1>');
+            const pdf = Buffer.from(await page.pdf({ format: 'A4' }));
+            await browser.close();
+            if (!pdf.subarray(0, 5).equals(Buffer.from('%PDF-'))) throw new Error('What it printed is not a PDF');
+            console.log(`PDF of ${pdf.length} bytes`);
+          })().catch((error) => { console.error(error); process.exit(1); });
+          JS
+          # It may print without a place of its own, by luck: what it says is what tells.
+          if grep -E 'crashpad_handler: --database is required|No writable cache' chromium.log; then
+            echo '::error::Chromium has nowhere to write its configuration or its cache.'
+            exit 1
+          fi
       - name: Migration image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/backend/api/Dockerfile
@@ -845,7 +934,7 @@ jobs:
           push: false
           cache-from: type=gha,scope=api
       - name: Web image (client-web + POS)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/core/client-web/Dockerfile
@@ -857,21 +946,66 @@ jobs:
           build-args: |
             API_URL=https://api.example.invalid/api/v1
             RECAPTCHA_V3_SITE_KEY=ci-build-placeholder
+            APP_VERSION=0.0.0-ci
+            GIT_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
       # The nginx configuration is only proven by nginx: start the image and ask it for each app.
       - name: Web image serves the ERP, the POS and its health check
         run: |
-          docker run -d --name web -p 8080:8080 virtex-web:ci
+          docker run -d --name web -p 8080:8080 --read-only --cap-drop ALL --security-opt no-new-privileges virtex-web:ci
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:8080/healthz
           curl -fsS http://127.0.0.1:8080/ | grep -q '<base href="/"'
           curl -fsS http://127.0.0.1:8080/pos/ | grep -q '<base href="/pos/"'
           curl -fsS http://127.0.0.1:8080/pos/terminal | grep -q '<base href="/pos/"'
           curl -fsSI http://127.0.0.1:8080/ | grep -qi '^x-content-type-options: nosniff'
+          # A year only for what changes its name with its content, and never for a file that is not there:
+          # during a deployment, one replica is asked for a bundle that only the other one has.
+          bundle=$(curl -fsS http://127.0.0.1:8080/ | grep -oE 'main-[A-Z0-9]{8}\.js' | head -1)
+          curl -fsSI "http://127.0.0.1:8080/$bundle" | grep -qi '^cache-control: .*immutable'
+          curl -fsSI http://127.0.0.1:8080/boot.js | grep -qi '^cache-control: no-cache'
+          curl -sI http://127.0.0.1:8080/main-AAAAAAAA.js | grep -qi '^cache-control: no-store'
+          for app in html html/pos; do docker exec web sh -c "grep -lF '0.0.0-ci (${GITHUB_SHA::7})' /usr/share/nginx/$app/*.js"; done
       - name: Web container log
         if: failure()
         run: docker logs web || true
+
+  # Whether there is a way back from this version (audit 2026-12-18, R-04). A bad release is undone by
+  # starting the previous image over the schema the new one left, so the previous version's own probes
+  # run here over the schema of this commit. Until 23 December 2026 the operations manual promised it
+  # and nothing checked it: a migration had dropped a column without which the previous version could
+  # not issue an invoice. On its own machine: it installs a second set of dependencies.
+  previous-version:
+    runs-on: ubuntu-26.04
+    services: *services
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: tree:0
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run verify:previous-version
+
+  # What is written for AWS (deploy/terraform) and the alert rules, without an account: nothing here
+  # creates anything. On its own machine: it shares nothing with the rest but the API's schema.
+  infrastructure:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci --ignore-scripts
+      - run: bash tools/ci/infrastructure.sh
 
   # The one check a protected `main` requires (audit 2026-12-12, N-04). Three merges were made with
   # CI still running or red (PR #197, PR #199 and the internal audit of 7 Nov): requiring each job by
@@ -881,7 +1015,7 @@ jobs:
   ci-required:
     name: CI required
     if: ${{ always() }}
-    needs: [main, images]
+    needs: [main, images, previous-version, infrastructure]
     runs-on: ubuntu-26.04
     steps:
       - name: Every job succeeded

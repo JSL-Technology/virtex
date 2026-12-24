@@ -76,6 +76,7 @@ export class PosCashCounts1790190000000 implements MigrationInterface {
 
     // The same-tenant guard on the new foreign key (migration SameTenantReferences).
     await q.query(`SELECT virtex_install_same_tenant_guards()`);
+    await q.query(`SELECT virtex_let_owner_maintain()`);
   }
 
   public async down(q: QueryRunner): Promise<void> {

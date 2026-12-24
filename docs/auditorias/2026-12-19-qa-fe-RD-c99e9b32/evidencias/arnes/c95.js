@@ -1,0 +1,10 @@
+await p.goto('http://localhost:4200/e/virtex-dev/invoices/bdb3965f-599e-4002-8aa6-700e373b8635', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2500);
+const t = await p.locator('#main-content').innerText();
+const i = t.search(/Comprobante fiscal|Autoridad fiscal|DGII|Estado fiscal/);
+console.log(t.slice(0, 2500));
+await shot(p, '72c-e31-contingencia-aceptado');
+await p.goto('http://localhost:4200/e/virtex-dev/invoices/1ee5c4b8-c030-4cab-9a01-579da351a39d', { waitUntil: 'networkidle' });
+await p.waitForTimeout(2500);
+console.log('=== NC2', (await p.locator('#main-content').innerText()).slice(0, 2000));
+await shot(p, '72d-nc2-aceptada-tras-401');

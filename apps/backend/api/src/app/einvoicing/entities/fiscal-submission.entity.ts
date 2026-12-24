@@ -22,7 +22,12 @@ import { FiscalContingency } from './fiscal-contingency.entity';
  *    messages verbatim. The middle one is its own verdict where the authority has one («Aceptado
  *    Condicional»): the document stands and the observations are the taxpayer's to read.
  *  - `ERROR`: the step on our side failed (build, seal), or the document is one the tenant has to
- *    correct; retried with backoff.
+ *    correct. A failure is retried with backoff; a document its regime refuses to build
+ *    (`refusal`) is not — no retry changes its data — and waits for a person at once (QA-05).
+ *  - `WITHDRAWN`: a document the authority never received — refused before it was sent, or held
+ *    back for a person before anything left — that was annulled without being sent (QA-05): the
+ *    sale is undone and its number, never received by the authority, goes back to its range for the
+ *    next document. Final: nothing claims it again.
  *  - `UNKNOWN`: a transmission may have reached the authority and nobody knows its fate — a send
  *    that timed out after the request left, a reset connection, a worker that died between the POST
  *    and writing the answer down, an answer of «duplicate» (audit 2026-12-13, H-02). It is never
@@ -45,6 +50,60 @@ export enum FiscalSubmissionStatus {
   REJECTED = 'REJECTED',
   ERROR = 'ERROR',
   UNKNOWN = 'UNKNOWN',
+  WITHDRAWN = 'WITHDRAWN',
+}
+
+/** One reason a regime's rules or schema refuse a document, by the regime's own field name. */
+export interface FiscalRefusalIssue {
+  field: string;
+  messageKey: string;
+  params?: Record<string, unknown>;
+}
+
+/**
+ * Why the regime refused to build the document, as it last did (QA-05): keys and data, worded in
+ * the reader's language by whoever shows it, never prose stored in whoever's language ran the job.
+ */
+export interface FiscalRefusal {
+  issues: FiscalRefusalIssue[];
+  /** When the regime last refused it, ISO 8601. */
+  at: string;
+}
+
+/**
+ * Something this application — not the authority — has to say about where a document stands (QA-25):
+ * the authority could not be reached, the exchange is suspended, the verdict is overdue, a note
+ * waits for the document it modifies. A catalogue key and its data, worded in the reader's language
+ * by whoever shows it; never prose stored in the language of whoever ran the job.
+ */
+export interface FiscalNotice {
+  messageKey: string;
+  params?: Record<string, unknown>;
+}
+
+/**
+ * The notice a submission carries: one per cause. The same cause raised again does not add a line:
+ * it counts (`occurrences`) and moves `at`, keeping `since` — «seven attempts since 10:02» is one
+ * fact, not seven. A different cause replaces it, and a step that ends with no cause clears it.
+ */
+export interface StoredFiscalNotice extends FiscalNotice {
+  /** When this cause was first raised, ISO 8601. */
+  since: string;
+  /** When it was last raised, ISO 8601. */
+  at: string;
+  /** How many steps in a row raised it. */
+  occurrences: number;
+}
+
+/** The notice after a step that raised `next` (or none), given the one the document carried. */
+export function noticeAfter(previous: StoredFiscalNotice | null | undefined, next: FiscalNotice | null | undefined, now = new Date()): StoredFiscalNotice | null {
+  if (!next) return null;
+  const at = now.toISOString();
+  const params = { ...(next.params ?? {}) };
+  if (previous && previous.messageKey === next.messageKey) {
+    return { messageKey: next.messageKey, params, since: previous.since, at, occurrences: (previous.occurrences ?? 1) + 1 };
+  }
+  return { messageKey: next.messageKey, params, since: at, at, occurrences: 1 };
 }
 
 /**
@@ -64,10 +123,16 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
 @Index('UQ_fiscal_submissions_invoice', ['invoiceId'], { unique: true })
 @Index('UQ_fiscal_submissions_pos_sale', ['posSaleId'], { unique: true })
 @Index('UQ_fiscal_submissions_pos_sale_return', ['posSaleReturnId'], { unique: true })
-@Check('CHK_fiscal_submissions_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id") = 1`)
+@Index('UQ_fiscal_submissions_vendor_bill', ['vendorBillId'], { unique: true })
+@Check('CHK_fiscal_submissions_one_document', `num_nonnulls("invoice_id", "pos_sale_id", "pos_sale_return_id", "vendor_bill_id") = 1`)
 @Index('IDX_fiscal_submissions_due', ['organizationId', 'status', 'nextAttemptAt'])
 @Index('IDX_fiscal_submissions_contingency', ['organizationId', 'contingencySince'], { where: '"contingency_since" IS NOT NULL' })
+// What is owed from an outage, in the order it was issued (R-09): small, as `owedFromOutageSql` reads it.
+@Index('IDX_fiscal_submissions_owed_from_outage', ['organizationId', 'countryCode', 'createdAt', 'id'], {
+  where: `"contingency_since" IS NOT NULL AND "review_required_at" IS NULL AND ("status" = 'CONTINGENCY' OR ("status" = 'ERROR' AND "last_error" IS NULL))`,
+})
 @Check('CHK_fiscal_submissions_attempts', `"attempts" >= 0`)
+@Check('CHK_fiscal_submissions_attempts_before', `"attempts_before" >= 0 AND "attempts_before" <= "attempts"`)
 @Check('CHK_fiscal_submissions_status_polls', `"status_polls" >= 0`)
 @Check(
   'CHK_fiscal_submissions_environment',
@@ -81,6 +146,9 @@ export function receivedByAuthority(status: FiscalSubmissionStatus): boolean {
 )
 @Index('IDX_fiscal_submissions_unknown', ['organizationId', 'outcomeUnknownSince'], { where: `"status" = 'UNKNOWN'` })
 @Index('IDX_fiscal_submissions_review', ['organizationId', 'reviewRequiredAt'], { where: '"review_required_at" IS NOT NULL' })
+@Check('CHK_fiscal_submissions_refusal', `"refusal" IS NULL OR jsonb_typeof("refusal" -> 'issues') = 'array'`)
+@Check('CHK_fiscal_submissions_message_codes', `jsonb_typeof("message_codes") = 'object'`)
+@Check('CHK_fiscal_submissions_notice', `"notice" IS NULL OR jsonb_typeof("notice" -> 'messageKey') = 'string'`)
 @Check(
   'CHK_fiscal_submissions_replacement',
   `("replaces_fiscal_number" IS NULL AND "replaces_issued_on" IS NULL AND "contingency_id" IS NULL) OR ("replaces_fiscal_number" IS NOT NULL AND "replaces_issued_on" IS NOT NULL AND "contingency_id" IS NOT NULL)`,
@@ -134,6 +202,19 @@ export class FiscalSubmission {
   @ManyToOne('PosSaleReturn', { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'pos_sale_return_id', foreignKeyConstraintName: 'FK_fiscal_submissions_pos_sale_return' })
   posSaleReturn?: unknown;
+
+  /**
+   * The purchase whose document the COMPANY issues and this submission transmits (QA-01): a
+   * supplier bill backed by an E41, E43 or E47 the buyer issues for it. Read through the
+   * `vendor_bill` source of `SelfIssuedPurchaseRegistry`, never copied into an invoice.
+   */
+  @Column({ name: 'vendor_bill_id', type: 'uuid', nullable: true })
+  vendorBillId?: string | null;
+
+  // By name: the entity is Accounts Payable's (verify:boundaries).
+  @ManyToOne('VendorBill', { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'vendor_bill_id', foreignKeyConstraintName: 'FK_fiscal_submissions_vendor_bill' })
+  vendorBill?: unknown;
 
   @Column({ name: 'country_code', type: 'varchar', length: 2 })
   countryCode: string;
@@ -224,9 +305,35 @@ export class FiscalSubmission {
   @Column({ name: 'retransmission_authorization_reason', type: 'text', nullable: true })
   retransmissionAuthorizationReason?: string | null;
 
-  /** Every message the authority sent, verbatim, accumulated across attempts. */
-  @Column({ type: 'jsonb', default: () => `'[]'` })
+  /**
+   * What the authority said, verbatim, on its latest answer about the document — and only what it
+   * said (QA-25). Replaced by each answer, so a verdict is not read beside the words of an exchange
+   * it superseded; kept while an attempt does not reach the authority, which says nothing new. Every
+   * exchange's own words stay on its attempt (`fiscal_submission_attempts.messages`).
+   */
+  @Column({ type: 'jsonb', default: () => `'[]'`, comment: "The authority's own words on its latest answer about the document, verbatim; each exchange's are on its attempt." })
   messages: string[];
+
+  /**
+   * The authority's own code beside each of those messages, by the message's text, where its answer
+   * carried one; replaced with them. Evidence to show beside the words, never read for a meaning.
+   */
+  @Column({ name: 'message_codes', type: 'jsonb', default: () => `'{}'`, comment: "The authority's own code beside each of its messages, by the message's text, as its answer carried it; empty where it carried none." })
+  messageCodes: Record<string, string>;
+
+  /**
+   * What this application has to say about where the document stands, one cause at a time (QA-25);
+   * null when nothing does. Never among `messages`: those are the authority's.
+   */
+  @Column({ type: 'jsonb', nullable: true, comment: 'This application\'s notice on where the document stands, one per cause (key, params, since, at, occurrences); null when there is none.' })
+  notice?: StoredFiscalNotice | null;
+
+  /**
+   * Why the regime refused to build the document, the last time it did (QA-05); null once it
+   * builds. Not among `messages`: those are the authority's words, and the authority never saw it.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  refusal?: FiscalRefusal | null;
 
   @Column({ type: 'jsonb', nullable: true })
   response?: unknown;
@@ -239,8 +346,19 @@ export class FiscalSubmission {
   @Column({ name: 'sequence_consumed', type: 'boolean', nullable: true })
   sequenceConsumed?: boolean | null;
 
+  /**
+   * How many times this submission has been claimed, over its whole life: the number each claim is
+   * fenced by and its exchanges are recorded under (`fiscal_submission_attempts.attempt`). It never
+   * goes back, not even when a corrected document replaces a rejected one: a number used twice is
+   * taken for a stolen claim, and the attempt is thrown away. The retries of the document it carries
+   * now are measured with {@link attemptsOfDocument}.
+   */
   @Column({ type: 'int', default: 0 })
   attempts: number;
+
+  /** What `attempts` stood at when the document was last replaced by a corrected one; zero if never. */
+  @Column({ name: 'attempts_before', type: 'int', default: 0 })
+  attemptsBefore: number;
 
   @Column({ name: 'next_attempt_at', type: 'timestamptz', nullable: true })
   nextAttemptAt?: Date | null;
@@ -328,4 +446,12 @@ export class FiscalSubmission {
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
+}
+
+/**
+ * The attempts made for the document a submission carries now: a corrected document that replaced a
+ * rejected one is a new document, with its own retries and nothing yet delivered.
+ */
+export function attemptsOfDocument(submission: Pick<FiscalSubmission, 'attempts' | 'attemptsBefore'>): number {
+  return Math.max(0, (submission.attempts ?? 0) - (submission.attemptsBefore ?? 0));
 }

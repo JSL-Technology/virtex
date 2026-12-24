@@ -15,6 +15,7 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { AccountsPayableService, PaymentBatch } from '../../../core/services/accounts-payable';
 import { PAYMENT_TONE } from './payments.page';
+import { sumAmounts } from '@virtex/shared/money';
 
 /**
  * One payment to suppliers, read: the account it left, every bill it settled — cash, withholding,
@@ -63,7 +64,7 @@ export class VendorPaymentDetailPage implements OnInit {
   readonly tone = computed(() => PAYMENT_TONE[this.payment()?.status ?? 'PAID']);
   readonly canVoid = computed(() => this.payment()?.status === 'PAID');
   readonly totalPaid = computed(() =>
-    Math.round((this.payment()?.payments ?? []).reduce((sum, line) => sum + Number(line.amountPaid), 0) * 100) / 100,
+    sumAmounts((this.payment()?.payments ?? []).map((line) => Number(line.amountPaid))),
   );
 
   ngOnInit(): void {

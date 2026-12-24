@@ -4,6 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { provideTranslateService } from '@ngx-translate/core';
+import { VirtexTranslateStore } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import type { CatalogueItem } from '../../../core/pos-api.service';
 import { ToastService } from '../../../core/toast.service';
@@ -44,6 +45,7 @@ describe('DiscountDialogComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideTranslateService(),
+        { provide: VirtexTranslateStore, useValue: { canWord: () => true } },
         { provide: AuthService, useValue: auth },
         { provide: ToastService, useValue: toast },
       ],

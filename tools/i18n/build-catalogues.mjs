@@ -88,6 +88,61 @@ export function loadTargets() {
   );
 }
 
+/** Every file under a directory, or the file itself. Specs raise keys to test with, not to show. */
+function sourceFiles(entry) {
+  const full = path.join(ROOT, entry);
+  if (!fs.existsSync(full)) throw new Error(`targets.json names ${entry} under "refusals", which does not exist`);
+  if (fs.statSync(full).isFile()) return [full];
+  return fs
+    .readdirSync(full, { recursive: true })
+    .filter((name) => name.endsWith('.ts') && !name.endsWith('.spec.ts'))
+    .map((name) => path.join(full, name));
+}
+
+/**
+ * A quoted dotted word. Read against the catalogue, so what is not a key is dropped; and read
+ * anywhere in the file, because a refusal is not always named where it is raised: some are a
+ * constant, an argument of a helper or a reason cited in another. Comments are left out.
+ */
+const QUOTED_KEY = /['"`]([a-z][a-z0-9_]*(?:\.[A-Za-z0-9_]+)+)['"`]/g;
+
+/**
+ * The refusals each application must be able to word, beyond its own namespaces.
+ *
+ * The API answers a failure with a key (`error-key.ts`), and an application words it only if its
+ * catalogue carries it; without the entry the reader gets the generic sentence and never learns the
+ * reason. The till was in that position: it shows no electronic-invoicing screen, so it does not get
+ * that namespace, but selling numbers, signs and sends a document, and what those refuse —
+ * «this comprobante needs a declared contingency» — is what its cashier must act on. Shipping the
+ * whole namespaces would double its catalogue, so `targets.json` names the server code behind its
+ * routes and the keys are read from it: a refusal added there reaches the till with the next build,
+ * and `--check` fails until it is run.
+ */
+export function loadRefusals(source) {
+  const raw = read(`${SOURCE}/targets.json`);
+  const out = {};
+  for (const [target, config] of Object.entries(raw)) {
+    if (target.startsWith('$') || !config.refusals) continue;
+    const named = new Set();
+    for (const file of config.refusals.flatMap(sourceFiles)) {
+      const code = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+      for (const match of code.matchAll(QUOTED_KEY)) named.add(match[1]);
+    }
+    // A plural key is defined by its CLDR forms, not by its own name.
+    out[target] = new Set(Object.keys(source).filter((key) => named.has(key) || named.has(key.replace(PLURAL_FORM, ''))));
+  }
+  return out;
+}
+
+const PLURAL_FORM = /_(?:zero|one|two|few|many|other)$/;
+
+/** Whether an application's catalogue carries a key: by its namespace, or as a refusal it must word. */
+export function shippedTo(target, targets, refusals) {
+  const owned = new Set(targets[target]);
+  const extra = refusals[target] ?? new Set();
+  return (key) => owned.has(key.split('.')[0]) || extra.has(key);
+}
+
 /**
  * The subset an application bundles rather than fetches, per target.
  *
@@ -128,16 +183,17 @@ function main() {
   const regional = loadRegional();
   const targets = loadTargets();
   const cores = loadCoreNamespaces();
+  const refusals = loadRefusals(source);
   const changed = [];
 
   // Keys are written in sorted order so a diff shows a changed translation and never a reshuffle.
   const sortedKeys = Object.keys(source).sort();
 
-  for (const [target, namespaces] of Object.entries(targets)) {
+  for (const target of Object.keys(targets)) {
     const dir = OUTPUTS[target];
     if (!dir) throw new Error(`targets.json names "${target}", which has no output directory`);
-    const owned = new Set(namespaces);
-    const keys = sortedKeys.filter((k) => owned.has(k.split('.')[0]));
+    const ships = shippedTo(target, targets, refusals);
+    const keys = sortedKeys.filter(ships);
 
     for (const language of LANGUAGES) {
       const catalogue = {};
@@ -164,15 +220,15 @@ function main() {
     const patches = {};
     for (const [locale, overrides] of Object.entries(regional)) {
       const relevant = Object.fromEntries(
-        Object.entries(overrides).filter(([key]) => owned.has(key.split('.')[0])),
+        Object.entries(overrides).filter(([key]) => ships(key)),
       );
       if (Object.keys(relevant).length) patches[locale] = relevant;
     }
     writeIfChanged(`${dir}/regional.json`, `${JSON.stringify(patches, null, 2)}\n`, check, changed);
   }
 
-  const totals = Object.entries(targets)
-    .map(([t, ns]) => `${t} ${sortedKeys.filter((k) => new Set(ns).has(k.split('.')[0])).length}`)
+  const totals = Object.keys(targets)
+    .map((t) => `${t} ${sortedKeys.filter(shippedTo(t, targets, refusals)).length}`)
     .join(' · ');
   console.log(`source: ${sortedKeys.length} keys · ${Object.keys(regional).length} regional patches`);
   console.log(`emitted: ${totals}`);

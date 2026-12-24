@@ -54,6 +54,7 @@ describe('the e-CF declares exactly what the invoice engine recorded', () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
     new DgiiSchemaValidatorService(),
   );
 

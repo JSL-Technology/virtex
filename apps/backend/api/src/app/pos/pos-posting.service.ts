@@ -314,6 +314,7 @@ export class PosPostingService {
     variance: number,
     date: string,
     actorUserId: string,
+    idempotencyKey = `pos-shift:${shift.id}:variance`,
   ): Promise<void> {
     const amount = roundAmount(Math.abs(variance));
     if (amount === 0) return;
@@ -347,9 +348,38 @@ export class PosPostingService {
         exchangeRate: 1,
         lines,
       },
-      { actorUserId, module: 'accounts-receivable', systemReason: 'pos-cash-variance', source: { type: 'POS_SHIFT', id: shift.id }, idempotencyKey: `pos-shift:${shift.id}:variance` },
+      { actorUserId, module: 'accounts-receivable', systemReason: 'pos-cash-variance', source: { type: 'POS_SHIFT', id: shift.id }, idempotencyKey },
     );
     shift.varianceJournalEntryId = entry.id;
+  }
+
+  /**
+   * The difference again, once a sale rung offline reached a shift already cashed up. Its cash was in
+   * the drawer that was counted, so the close booked it as money over; the sale books it as cash, and
+   * with both the account holds it twice. The entry the close posted is reversed on its own date and
+   * the difference that is left, if any, is posted there: the shift keeps naming the entry that says
+   * its difference, and the cash account holds what was counted on every date.
+   */
+  async restateCashVariance(
+    manager: EntityManager,
+    shift: Pick<PosShift, 'id' | 'organizationId' | 'terminalId' | 'varianceJournalEntryId'>,
+    variance: number,
+    late: { saleId: string; closedOn: string },
+    actorUserId: string,
+  ): Promise<void> {
+    const booked = shift.varianceJournalEntryId;
+    const idempotencyKey = `pos-shift:${shift.id}:variance:${late.saleId}`;
+    if (booked) {
+      await this.ledger.reverse(
+        manager,
+        shift.organizationId,
+        booked,
+        { date: late.closedOn, reason: { key: 'ledger.pos.cash_variance_restated', params: { sale: late.saleId.substring(0, 8).toUpperCase() } } },
+        { actorUserId, module: 'accounts-receivable', systemReason: 'pos-cash-variance-restated', idempotencyKey: `${idempotencyKey}:undone` },
+      );
+      shift.varianceJournalEntryId = null;
+    }
+    await this.postCashVariance(manager, shift, variance, late.closedOn, actorUserId, idempotencyKey);
   }
 
   /** Reverse the sale's entries on the void's date, in the void's transaction. */

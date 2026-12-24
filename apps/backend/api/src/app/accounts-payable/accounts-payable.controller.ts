@@ -20,6 +20,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger'
 import { AccountsPayableService } from './accounts-payable.service';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { UpdateVendorBillDto } from './dto/update-vendor-bill.dto';
+import { QuoteVendorBillDto } from './dto/quote-vendor-bill.dto';
 import { PayVendorBillsDto } from './dto/pay-vendor-bills.dto';
 import { VoidVendorBillDto } from './dto/void-vendor-bill.dto';
 import { ReleaseMatchHoldDto } from './dto/release-match-hold.dto';
@@ -30,6 +31,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { PeriodLockGuard } from '../accounting/guards/period-lock.guard';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { RecordSupplierFiscalNumberDto } from './dto/record-supplier-fiscal-number.dto';
+import { ReissueSelfIssuedDocumentDto } from './dto/reissue-self-issued-document.dto';
 import { RecordPurchaseAttributesDto } from './dto/record-purchase-attributes.dto';
 import { AgingQueryDto } from '../shared/statements/aging-query.dto';
 import { InModule } from '../shared/product-scope/product-scope';
@@ -55,6 +57,19 @@ export class AccountsPayableController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.accountsPayableService.create(createVendorBillDto, user.organizationId, user.id);
+  }
+
+  /**
+   * What a bill would be recorded with as it stands — its tax, what is withheld and why, its total —
+   * while it is still being typed. A read, so it asks for the permission to read: it writes nothing,
+   * and whoever corrects a draft needs it as much as whoever enters one.
+   */
+  @Post('quote')
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_VIEW)
+  @ApiOperation({ summary: 'Calcula el impuesto, las retenciones y el total de una factura sin registrarla.' })
+  quote(@Body() dto: QuoteVendorBillDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.accountsPayableService.quote(dto, user.organizationId);
   }
 
   @Get()
@@ -130,7 +145,34 @@ export class AccountsPayableController {
     @Body() dto: RecordSupplierFiscalNumberDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.accountsPayableService.recordSupplierFiscalNumber(id, user.organizationId, dto.supplierFiscalNumber);
+    return this.accountsPayableService.recordSupplierFiscalNumber(id, user.organizationId, dto.supplierFiscalNumber, dto.issuedElsewhere === true);
+  }
+
+  /**
+   * The document the company issued itself for the purchase — a Dominican E41, E43 or E47 — as its
+   * authority sees it: its status, what it said, and every attempt it rejected (QA-01). Empty for a
+   * bill backed by the supplier's own document.
+   */
+  @Get(':id/fiscal-document')
+  @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_VIEW)
+  @ApiOperation({ summary: 'Estado ante la autoridad del comprobante que la empresa emitió por la compra.' })
+  async selfIssuedDocument(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return { document: await this.accountsPayableService.selfIssuedDocument(id, user.organizationId) };
+  }
+
+  /** Send it again, corrected, when its authority rejected it or never received it. */
+  @Post(':id/fiscal-document/reissue')
+  @Idempotent()
+  @HttpCode(HttpStatus.OK)
+  // It issues a fiscal document, as posting the bill does: the same permission.
+  @HasPermission(PERMISSIONS.ACCOUNTS_PAYABLE_APPROVE)
+  @ApiOperation({ summary: 'Reemite, corregido, el comprobante de la compra que la autoridad rechazó o no recibió.' })
+  async reissueSelfIssuedDocument(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: ReissueSelfIssuedDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return { document: await this.accountsPayableService.reissueSelfIssuedDocument(id, user.organizationId, dto.reason, user.id) };
   }
 
   /**

@@ -5,6 +5,7 @@ import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalDelivery } from '../entities/fiscal-submission-attempt.entity';
 import { FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult } from '../regimes/fiscal-regime.types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';
+import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 /**
  * Audit 2026-12-13, H-02 — the outbox never sends a comprobante twice because it could not tell
@@ -109,6 +110,7 @@ describeWithDb('fiscal outbox reconciliation (audit 2026-12-13, H-02), against P
       { t: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
+      new SelfIssuedPurchaseRegistry(),
     );
   });
 
@@ -308,6 +310,7 @@ describeWithDb('fiscal outbox reconciliation (audit 2026-12-13, H-02), against P
       { t: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
       new AuthorityConductService(ds),
+      new SelfIssuedPurchaseRegistry(),
     );
     const submissionId = await submissionOf(id);
     script = [async (context) => (context.priorDelivery === 'POSSIBLY_DELIVERED' ? unknown('einvoicing.do.lookup_failed') : { status: 'REJECTED', messages: ['blind'] })];

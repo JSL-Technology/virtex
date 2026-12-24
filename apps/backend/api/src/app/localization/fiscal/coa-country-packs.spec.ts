@@ -81,6 +81,13 @@ describe('chart-of-accounts country packs', () => {
       expect(unrealised?.segments).not.toEqual(byRole(country, AccountRole.FOREX_GAIN_LOSS)?.segments);
     });
 
+    // The tax of the year has the liability it is owed in (2150) and the expense it is charged to.
+    it('has an account for the income tax of the year, in the category of its own', () => {
+      const accounts = flatten(buildCountryCoaTemplate(country)).filter((account) => account.category === 'INCOME_TAX_EXPENSE');
+      expect(accounts).toHaveLength(1);
+      expect(accounts[0]).toMatchObject({ type: 'EXPENSE', isPostable: true, isContraAccount: false });
+    });
+
     it('hangs every account under a heading of its own type', () => {
       const check = (nodes: AccountTemplateDto[], parent: AccountTemplateDto | null): void => {
         for (const node of nodes) {

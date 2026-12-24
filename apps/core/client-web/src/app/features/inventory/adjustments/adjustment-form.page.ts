@@ -33,6 +33,7 @@ import {
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
 import type { DocumentLot } from '../data/stock.service';
+import { roundTyped } from '@virtex/shared/money';
 
 export const STOCK_DOCUMENT_TONE: Record<StockDocumentStatus, VxTone> = {
   DRAFT: 'draft',
@@ -73,7 +74,6 @@ interface LineFigures {
   revaluationValue: number;
 }
 
-const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
 
 /**
  * An inventory adjustment: a count, a breakage, a revaluation — written, reviewed, posted, and if
@@ -215,7 +215,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
   /** The document's impact, as the entry will book it: never netted. */
   readonly impact = computed(() => {
     const figures = this.figures();
-    const sum = (pick: (figure: LineFigures) => number) => round2(figures.reduce((total, figure) => total + pick(figure), 0));
+    const sum = (pick: (figure: LineFigures) => number) => roundTyped(figures.reduce((total, figure) => total + pick(figure), 0));
     return {
       lines: figures.filter((figure) => (figure.difference ?? 0) !== 0 || figure.revaluationValue !== 0).length,
       unitsIn: figures.reduce((total, figure) => total + Math.max(figure.difference ?? 0, 0), 0),
@@ -552,13 +552,13 @@ export class InventoryAdjustmentFormPage implements OnInit {
     const num = (value: unknown): number | null => (value === null || value === undefined || value === '' ? null : Number(value));
     const counted = num(line.countedQuantity);
     let difference: number | null;
-    if (counted !== null) difference = held === null || held === undefined ? null : Math.round((counted - held) * 1e6) / 1e6;
+    if (counted !== null) difference = held === null || held === undefined ? null : roundTyped(counted - held, 6);
     else difference = num(line.quantityChange) ?? 0;
 
     let quantityValue = 0;
     if (product && difference !== null && difference !== 0) {
       const enteredAt = num(line.unitCost) ?? product.cost;
-      quantityValue = difference > 0 ? round2(difference * enteredAt) : round2(round2((product.stock + difference) * product.cost) - round2(product.stock * product.cost));
+      quantityValue = difference > 0 ? roundTyped(difference * enteredAt) : roundTyped(roundTyped((product.stock + difference) * product.cost) - roundTyped(product.stock * product.cost));
     }
     let revaluationValue = 0;
     const newCost = num(line.newUnitCost);
@@ -567,7 +567,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
       const costAfter = difference !== null && difference > 0 && product.stock + difference > 0
         ? (product.stock * product.cost + difference * (num(line.unitCost) ?? product.cost)) / (product.stock + difference)
         : product.cost;
-      revaluationValue = round2(round2(stockAfter * newCost) - round2(stockAfter * costAfter));
+      revaluationValue = roundTyped(roundTyped(stockAfter * newCost) - roundTyped(stockAfter * costAfter));
     }
     return { difference, quantityValue, revaluationValue };
   }

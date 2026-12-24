@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import type * as forge from 'node-forge';
 import { CounterpartyDeliveryStatus, FiscalCounterpartyDelivery } from '../../entities/fiscal-counterparty-delivery.entity';
+import { FiscalDocumentEvent } from '../../entities/fiscal-document-event.entity';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
@@ -12,7 +13,7 @@ import { assessSigner, certificatesOf, dominicanSigningTime } from '../../servic
 import { isDevLikeEnvironment } from '../../../config/environment';
 import { ConflictError, NotFoundError, ServiceUnavailableError } from '../../../i18n/localized.exception';
 import { ExternalEffectDisabledError } from '../../../config/external-effects';
-import { DgiiDirectoryService, DirectoryUnavailableError } from './dgii-directory.service';
+import { DgiiDirectoryService, DirectoryEntry, DirectoryUnavailableError } from './dgii-directory.service';
 import { CounterpartyServiceError, DgiiCounterpartyClient } from './dgii-counterparty-client';
 import { EcfSignerService } from './ecf-signer.service';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
@@ -50,7 +51,7 @@ const SWEEP_BATCH = 500;
 /** What a person sees of a delivery: no payload, the acknowledgement's verdict rather than its bytes. */
 export interface VisibleDelivery {
   id: string;
-  submissionId: string;
+  submissionId: string | null;
   fiscalNumber: string;
   counterpartyTaxId: string | null;
   counterpartyName: string | null;
@@ -104,6 +105,14 @@ export interface DeliveryOutcome {
  * approval it then sent would be refused by the DGII. Waiting for the verdict delivers only valid
  * documents and lets the buyer approve them at once; both orders are within step 3. The cost is
  * the time the DGII keeps a document «en proceso», which the status queries bound (F-03).
+ *
+ * ## The same outbox carries step 5: the verdict on a document received (QA-16)
+ *
+ * The company's commercial approval or rejection of a supplier's e-CF is «la respuesta que el
+ * comprador deberá enviar al emisor», of which the DGII receives a copy (*Formato Aprobación
+ * Comercial* v1.0, §1). It goes to the supplier's approval service with the same lease, the same
+ * growing retries and the same give-up point; what differs is the answer: HTTP 200 or 400, with no
+ * signed acknowledgement (*Descripción Técnica Emisores Electrónicos*).
  */
 @Injectable()
 export class DgiiCounterpartyDeliveryService {
@@ -205,6 +214,32 @@ export class DgiiCounterpartyDeliveryService {
     }
   }
 
+  /** Owe the supplier the company's verdict on its document, in the transaction that records it; once. */
+  async enqueueVerdict(manager: EntityManager, event: Pick<FiscalDocumentEvent, 'id' | 'organizationId' | 'countryCode' | 'documentNumber' | 'counterpartyTaxId'>, supplierName: string | null): Promise<void> {
+    await manager.query(
+      `INSERT INTO fiscal_counterparty_deliveries
+              (organization_id, event_id, country_code, fiscal_number, counterparty_tax_id, counterparty_name, status, next_attempt_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 'PENDING', now())
+       ON CONFLICT DO NOTHING`,
+      [event.organizationId, event.id, event.countryCode, event.documentNumber, event.counterpartyTaxId, supplierName],
+    );
+  }
+
+  /** The delivery of a verdict to the supplier it answers, or null when it was never owed. */
+  async ofVerdict(organizationId: string, eventId: string, manager: EntityManager = this.dataSource.manager): Promise<FiscalCounterpartyDelivery | null> {
+    return manager.getRepository(FiscalCounterpartyDelivery).findOne({ where: { organizationId, eventId } });
+  }
+
+  /**
+   * Send a verdict to its supplier now, unless it holds it or an attempt is in flight: what a person
+   * asks for, and what follows the verdict being given.
+   */
+  async deliverVerdict(organizationId: string, eventId: string): Promise<void> {
+    const delivery = await this.ofVerdict(organizationId, eventId);
+    if (!delivery || delivery.status === CounterpartyDeliveryStatus.DELIVERED) return;
+    if (await this.reopen(delivery.id, organizationId)) await this.deliver(delivery.id, organizationId);
+  }
+
   /** Another attempt now, whatever the delivery's state, short of one already delivered. */
   async retryNow(organizationId: string, submissionId: string): Promise<VisibleDelivery> {
     const existing = await this.repository().findOne({ where: { organizationId, submissionId } });
@@ -215,17 +250,7 @@ export class DgiiCounterpartyDeliveryService {
     const delivery = existing ?? (await this.repository().findOne({ where: { organizationId, submissionId } }));
     if (!delivery) throw new NotFoundError('einvoicing.delivery.not_found');
     if (delivery.status === CounterpartyDeliveryStatus.DELIVERED) throw new ConflictError('einvoicing.delivery.already_delivered');
-    // Conditional, like the lease itself: an attempt in flight keeps its lease, and a delivery that
-    // settled as delivered in the meantime is not reopened.
-    const reopened = await this.dataSource
-      .createQueryBuilder()
-      .update(FiscalCounterpartyDelivery)
-      .set({ status: CounterpartyDeliveryStatus.PENDING, attempts: 0, nextAttemptAt: () => 'now()', lastError: null })
-      .where(`id = :id AND organization_id = :organizationId AND status <> 'DELIVERED'`, { id: delivery.id, organizationId })
-      .andWhere('(leased_until IS NULL OR leased_until <= now())')
-      .returning(['id'])
-      .execute();
-    if ((reopened.raw as unknown[]).length === 0) {
+    if (!(await this.reopen(delivery.id, organizationId))) {
       const now = await this.repository().findOne({ where: { id: delivery.id, organizationId }, select: ['id', 'status'] });
       if (now?.status === CounterpartyDeliveryStatus.DELIVERED) throw new ConflictError('einvoicing.delivery.already_delivered');
       throw new ConflictError('einvoicing.delivery.in_flight');
@@ -248,6 +273,23 @@ export class DgiiCounterpartyDeliveryService {
 
   // ── One attempt ─────────────────────────────────────────────────────────────
 
+  /**
+   * Make a delivery due now, with its attempts counted again. Conditional, like the lease itself: an
+   * attempt in flight keeps its lease, and one that settled as delivered in the meantime is not
+   * reopened. False when either is the case.
+   */
+  private async reopen(id: string, organizationId: string): Promise<boolean> {
+    const reopened = await this.dataSource
+      .createQueryBuilder()
+      .update(FiscalCounterpartyDelivery)
+      .set({ status: CounterpartyDeliveryStatus.PENDING, attempts: 0, nextAttemptAt: () => 'now()', lastError: null })
+      .where(`id = :id AND organization_id = :organizationId AND status <> 'DELIVERED'`, { id, organizationId })
+      .andWhere('(leased_until IS NULL OR leased_until <= now())')
+      .returning(['id'])
+      .execute();
+    return (reopened.raw as unknown[]).length > 0;
+  }
+
   private async claim(id: string, organizationId: string): Promise<FiscalCounterpartyDelivery | null> {
     const result = await this.dataSource
       .createQueryBuilder()
@@ -265,9 +307,86 @@ export class DgiiCounterpartyDeliveryService {
     return row ? this.repository().findOne({ where: { id: row.id, organizationId } }) : null;
   }
 
-  private async attempt(delivery: FiscalCounterpartyDelivery): Promise<FiscalCounterpartyDelivery> {
+  private attempt(delivery: FiscalCounterpartyDelivery): Promise<FiscalCounterpartyDelivery> {
+    return delivery.eventId ? this.attemptVerdict(delivery, delivery.eventId) : this.attemptDocument(delivery, delivery.submissionId as string);
+  }
+
+  /** The company's verdict, to the approval service of the supplier whose e-CF it answers. */
+  private async attemptVerdict(delivery: FiscalCounterpartyDelivery, eventId: string): Promise<FiscalCounterpartyDelivery> {
+    const event = await this.dataSource.getRepository(FiscalDocumentEvent).findOne({
+      where: { id: eventId, organizationId: delivery.organizationId },
+      select: ['id', 'organizationId', 'payload'],
+    });
+    if (!event?.payload) return this.settle(delivery, CounterpartyDeliveryStatus.SKIPPED, { lastError: 'einvoicing.delivery.nothing_filed' });
+
+    const xml = event.payload;
+    const supplier = digitsOf(tagOf(xml, 'RNCEmisor'));
+    const buyer = digitsOf(tagOf(xml, 'RNCComprador'));
+    const eNcf = tagOf(xml, 'eNCF') ?? delivery.fiscalNumber;
+    const certificate = await this.certificate(delivery.organizationId);
+    const entry = await this.addressOf(delivery, supplier, certificate);
+    if ('settled' in entry) return entry.settled;
+    // The approval service is mandatory for an electronic issuer; one the directory lists without it
+    // has nowhere to receive the verdict, which the DGII still has.
+    if (!entry.found.approvalUrl) {
+      return this.settle(delivery, CounterpartyDeliveryStatus.SKIPPED, {
+        counterpartyTaxId: supplier,
+        counterpartyName: entry.found.name ?? delivery.counterpartyName,
+        lastError: 'einvoicing.delivery.no_approval_service',
+      });
+    }
+    const addressee = {
+      counterpartyTaxId: supplier,
+      counterpartyName: entry.found.name ?? delivery.counterpartyName,
+      endpoint: entry.found.approvalUrl,
+    };
+    try {
+      const answer = await this.client.deliverApproval(
+        delivery.organizationId,
+        { approvalUrl: entry.found.approvalUrl, authenticationUrl: entry.found.authenticationUrl },
+        xml,
+        // «Formato Aprobación Comercial: RNCComprador + e-NCF» (*Descripción Técnica Emisores
+        // Electrónicos*, «Nombre de los Archivos XML»).
+        `${buyer}${eNcf}.xml`,
+        certificate,
+      );
+      return this.settle(delivery, CounterpartyDeliveryStatus.DELIVERED, { ...addressee, endpoint: answer.endpoint, lastError: null, deliveredAt: new Date() });
+    } catch (error) {
+      Object.assign(delivery, addressee);
+      // «Insatisfactorio: HTTP 400»: the supplier's service answered, and did not take it.
+      if (error instanceof CounterpartyServiceError && error.reason === 'refused' && !error.retryable) {
+        this.logger.warn(`Aprobación comercial de ${eNcf}: el emisor ${supplier} no la recibió (${error.detail}).`);
+        return this.settle(delivery, CounterpartyDeliveryStatus.NOT_RECEIVED, { ...addressee, lastError: `einvoicing.delivery.refused (${error.detail})` });
+      }
+      throw error;
+    }
+  }
+
+  /** The counterparty's services in the DGII's directory, or the delivery settled for lack of them. */
+  private async addressOf(
+    delivery: FiscalCounterpartyDelivery,
+    counterparty: string,
+    certificate: LoadedCertificate,
+  ): Promise<{ found: DirectoryEntry } | { settled: FiscalCounterpartyDelivery }> {
+    try {
+      const found = await this.directory.lookup(delivery.organizationId, counterparty, certificate);
+      if (found) return { found };
+      return { settled: await this.settle(delivery, CounterpartyDeliveryStatus.NOT_ELECTRONIC, { counterpartyTaxId: counterparty, lastError: null }) };
+    } catch (error) {
+      if (!(error instanceof DirectoryUnavailableError)) throw error;
+      return {
+        settled: await this.settle(delivery, CounterpartyDeliveryStatus.SKIPPED, {
+          counterpartyTaxId: counterparty,
+          lastError: 'einvoicing.delivery.directory_unavailable',
+        }),
+      };
+    }
+  }
+
+  /** A filed e-CF, to its buyer's reception service, and the acknowledgement it answers with. */
+  private async attemptDocument(delivery: FiscalCounterpartyDelivery, submissionId: string): Promise<FiscalCounterpartyDelivery> {
     const submission = await this.dataSource.getRepository(FiscalSubmission).findOne({
-      where: { id: delivery.submissionId, organizationId: delivery.organizationId },
+      where: { id: submissionId, organizationId: delivery.organizationId },
       select: ['id', 'organizationId', 'payload', 'fiscalNumber', 'status'],
     });
     if (!submission?.payload) return this.settle(delivery, CounterpartyDeliveryStatus.SKIPPED, { lastError: 'einvoicing.delivery.nothing_filed' });
@@ -284,18 +403,9 @@ export class DgiiCounterpartyDeliveryService {
     }
 
     const certificate = await this.certificate(delivery.organizationId);
-    let entry;
-    try {
-      entry = await this.directory.lookup(delivery.organizationId, buyer, certificate);
-    } catch (error) {
-      if (error instanceof DirectoryUnavailableError) {
-        return this.settle(delivery, CounterpartyDeliveryStatus.SKIPPED, { counterpartyTaxId: buyer, lastError: 'einvoicing.delivery.directory_unavailable' });
-      }
-      throw error;
-    }
-    if (!entry) {
-      return this.settle(delivery, CounterpartyDeliveryStatus.NOT_ELECTRONIC, { counterpartyTaxId: buyer, lastError: null });
-    }
+    const address = await this.addressOf(delivery, buyer, certificate);
+    if ('settled' in address) return address.settled;
+    const entry = address.found;
 
     let answer;
     try {
@@ -327,7 +437,9 @@ export class DgiiCounterpartyDeliveryService {
       acknowledgementVerified: reading.verified,
       acknowledgedAt: reading.xml ? new Date() : null,
       reasonCode: reading.motive,
-      messages: [...(delivery.messages ?? []), ...reading.notes],
+      // What this answer showed, not every answer's (QA-25): a retry that reads the same thing does not
+      // say it twice, and a later answer does not carry the remarks of one it superseded.
+      messages: [...new Set(reading.notes)],
       lastError: null,
     };
     if (reading.mismatch) {

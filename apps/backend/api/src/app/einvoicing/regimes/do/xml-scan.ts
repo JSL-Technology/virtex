@@ -49,6 +49,24 @@ export function elementTexts(xml: string, local: string): string[] {
   }
 }
 
+/**
+ * The text of the first element with this local name that holds text alone, as its author wrote it:
+ * the entities XML predefines and its character references read back. Null when it is absent, empty
+ * or holds other elements.
+ */
+export function readText(xml: string, local: string): string | null {
+  const raw = elementTexts(xml, local)[0];
+  if (raw === undefined || raw.includes('<')) return null;
+  const text = raw.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(lt|gt|quot|apos|amp));/gi, (whole, decimal?: string, hex?: string, name?: string) => {
+    if (name) return ENTITIES[name.toLowerCase()];
+    const code = decimal ? Number(decimal) : parseInt(hex as string, 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+  return text.trim() || null;
+}
+
+const ENTITIES: Readonly<Record<string, string>> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
 /** The text with a leading byte-order mark and XML declaration removed, and leading space trimmed. */
 export function withoutProlog(xml: string): string {
   let text = xml.startsWith('\uFEFF') ? xml.slice(1) : xml;
@@ -79,4 +97,18 @@ function stripComments(xml: string): string {
     from = close + 3;
   }
   return out + xml.slice(from);
+}
+
+/**
+ * Whether the text declares a document type or an entity, anywhere in it (R-23).
+ *
+ * No document of the DGII's exchange declares one: its schemas define every e-CF, acuse, approval
+ * and seed. A declaration is how an XML document gets a parser to expand entities without bound
+ * («billion laughs») or to read files and addresses on the reader's side (XXE). Three parsers read
+ * the XML that reaches this application from outside — xmldom, xml-crypto through it, and libxml2
+ * for the schema — each with defaults of its own; a document that declares a type is refused before
+ * any of them sees it, rather than trusting all three. A linear scan, like the rest of this file.
+ */
+export function declaresDocumentType(xml: string): boolean {
+  return /<!\s*(?:DOCTYPE|ENTITY)\b/i.test(xml);
 }

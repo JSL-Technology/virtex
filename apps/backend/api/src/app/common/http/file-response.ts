@@ -13,7 +13,8 @@ import type { HttpResponse } from './http.types';
  *   before contents were inspected, what the sender declared — `text/html` for a page sent as
  *   `factura.pdf`. So the row's type is only believed when the type cannot act: otherwise the file
  *   is an anonymous download.
- * - a **generated** file (`generatedFileResponse`): bytes the API wrote — an invoice's PDF, its
+ * - a **generated** file (`generatedFileResponse`, or `generatedStreamResponse` for one too large to
+ *   hold whole): bytes the API wrote — an invoice's PDF, its
  *   e-invoice XML, the page it is printed from, a fiscal return, an export. Its type is the
  *   generator's own; it is always saved, never shown in place. Even a page: the client reads it and
  *   prints it from a sandboxed frame of its own, so it is never a page of the API's origin.
@@ -135,6 +136,19 @@ export function generatedFileResponse(reply: HttpResponse, file: GeneratedFile, 
     disposition: contentDisposition('attachment', file.fileName),
     length: bytes.length,
   });
+}
+
+/** A file the API writes while it is being downloaded, because it may be too large to hold whole. */
+export interface GeneratedStream {
+  stream: Readable;
+  fileName: string;
+  contentType: string;
+}
+
+/** A file written as it is downloaded: the same protections, and no length, which is not known yet. */
+export function generatedStreamResponse(reply: HttpResponse, file: GeneratedStream, options: FileResponseOptions = {}): StreamableFile {
+  protect(reply, options);
+  return new StreamableFile(file.stream, { type: file.contentType, disposition: contentDisposition('attachment', file.fileName) });
 }
 
 /**

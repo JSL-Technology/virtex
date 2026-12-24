@@ -26,7 +26,7 @@
   },
   "hcm.departments.cost_centre": {
     "es": "Centro de costo",
-    "en": "Cost centre",
+    "en": "Cost center",
     "pt": "Centro de custo"
   },
   "hcm.departments.name": {
@@ -47,7 +47,7 @@
   "hcm.departments.save_failed": {
     "es": "No se pudo guardar el departamento.",
     "en": "The department could not be saved.",
-    "pt": "Não foi possível guardar o departamento."
+    "pt": "Não foi possível salvar o departamento."
   },
   "hcm.departments.title": {
     "es": "Departamentos",
@@ -77,7 +77,7 @@
   "hcm.employees.form.add_pay": {
     "es": "Registrar un cambio salarial",
     "en": "Record a pay change",
-    "pt": "Registar uma alteração salarial"
+    "pt": "Registrar uma alteração salarial"
   },
   "hcm.employees.form.bank": {
     "es": "Cuenta para el pago",
@@ -227,7 +227,7 @@
   "hcm.employees.form.no_pay": {
     "es": "Sin salario registrado: la nómina no puede incluir a esta persona.",
     "en": "No salary on record: payroll cannot include this person.",
-    "pt": "Sem salário registado: a folha não pode incluir esta pessoa."
+    "pt": "Sem salário registrado: a folha não pode incluir esta pessoa."
   },
   "hcm.employees.form.notice": {
     "es": "Preaviso",
@@ -267,12 +267,12 @@
   "hcm.employees.form.save_failed": {
     "es": "No se pudo guardar el empleado.",
     "en": "The employee could not be saved.",
-    "pt": "Não foi possível guardar o colaborador."
+    "pt": "Não foi possível salvar o colaborador."
   },
   "hcm.employees.form.saved": {
     "es": "Empleado guardado.",
     "en": "Employee saved.",
-    "pt": "Colaborador guardado."
+    "pt": "Colaborador salvo."
   },
   "hcm.employees.form.severance": {
     "es": "Auxilio de cesantía",
@@ -386,7 +386,7 @@
   "hcm.identity_document_required": {
     "es": "{{country}} exige un documento de identidad para registrar a la persona.",
     "en": "{{country}} requires an identity document to register the person.",
-    "pt": "{{country}} exige um documento de identidade para registar a pessoa."
+    "pt": "{{country}} exige um documento de identidade para registrar a pessoa."
   },
   "hcm.identity_document_type_not_issued": {
     "es": "{{country}} no emite un documento de tipo «{{code}}».",
@@ -396,7 +396,7 @@
   "hcm.identity_document_type_required": {
     "es": "Indica qué tipo de documento estás registrando para {{country}}.",
     "en": "State which kind of document you are recording for {{country}}.",
-    "pt": "Indica que tipo de documento estás a registar para {{country}}."
+    "pt": "Indica que tipo de documento você está registrando para {{country}}."
   },
   "hcm.initial_compensation_needs_date": {
     "es": "El salario inicial necesita una fecha de ingreso o de vigencia.",

@@ -9,7 +9,8 @@ import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-own
  * How much of one lot one warehouse holds (V4).
  *
  * The lots of a product in a warehouse add up to its `stock_levels.quantity_on_hand`; both are
- * written by `StockLedgerService.move` in the same locked step, never apart. A balance cannot go
+ * written by `StockLedgerService.move` in the same locked step, never apart. They add up to more only
+ * after goods left that no lot accounts for (`StockMove.alreadyLeft`), until a count. A balance cannot go
  * below zero (a CHECK says so): the ledger refuses the movement first, naming the lot.
  */
 @Entity({ name: 'stock_lot_levels' })

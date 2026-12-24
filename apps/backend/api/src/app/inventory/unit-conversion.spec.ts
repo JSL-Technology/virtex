@@ -308,15 +308,15 @@ describeWithDb('Unit conversions against PostgreSQL (INV-14)', () => {
       ),
     );
     // The bill says 504 a box instead of 480: 24 more for each of the 5 boxes.
-    const taken = await ds.transaction((manager) =>
-      inventory.absorbReceivedCostDifference(manager, organizationId, { productId: chairId, quantity: 5, amount: 120, stockFactor: 24 }),
+    const [taken] = await ds.transaction((manager) =>
+      inventory.absorbReceivedCostDifferences(manager, organizationId, [{ productId: chairId, quantity: 5, amount: 120, stockFactor: 24 }]),
     );
     expect(taken).toEqual({ absorbed: 120, units: 5 });
     let chair = await ds.getRepository(Product).findOneByOrFail({ id: chairId });
     expect(Number(chair.cost)).toBe(21);
 
-    const back = await ds.transaction((manager) =>
-      inventory.absorbReceivedCostDifference(manager, organizationId, { productId: chairId, quantity: taken.units, amount: -120, stockFactor: 24 }),
+    const [back] = await ds.transaction((manager) =>
+      inventory.absorbReceivedCostDifferences(manager, organizationId, [{ productId: chairId, quantity: taken.units, amount: -120, stockFactor: 24 }]),
     );
     expect(back.absorbed).toBe(-120);
     chair = await ds.getRepository(Product).findOneByOrFail({ id: chairId });

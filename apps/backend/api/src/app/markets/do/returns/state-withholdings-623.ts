@@ -102,7 +102,12 @@ export const stateWithholdings623: MarketReturnFiling = {
     const lines = [header, ...withholdings.map(record623)];
     return { file: lines.map((line) => `${line}${CRLF}`).join(''), records: withholdings.length };
   },
-  fileName: (period) => `DGII_623_${period.year}${String(period.month).padStart(2, '0')}.txt`,
+  // The DGII's tool names it `"DGII_623_" & <RNC>` (`ExportToTextFile`, cell C4 is the RNC): the
+  // period follows here, so the files of two years do not take one name in the same folder.
+  fileName: (period, context) => {
+    const rnc = digitsOnly(context?.filer.taxId);
+    return `DGII_623_${rnc ? `${rnc}_` : ''}${period.year}${String(period.month).padStart(2, '0')}.txt`;
+  },
 };
 
 const CRLF = '\r\n';

@@ -1,7 +1,7 @@
 # VIRTEX Business Network
 
 **Fecha:** 2026-12-20 · **Estado:** `planned` · propuesta, sin cambios en el código ·
-**Decisión:** [ADR-0032](../../arquitectura/adr/0032-virtex-business-network.md) (propuesta)
+**Decisión:** [ADR-0033](../../arquitectura/adr/0033-virtex-business-network.md) (propuesta)
 
 VIRTEX Business Network es la red para que las empresas que usan VIRTEX se reconozcan, se conecten e
 intercambien información, y cada una conserve sus datos, sus operaciones y sus responsabilidades. Esta
@@ -29,7 +29,7 @@ ella. Todo lo regulatorio queda **a verificar con contador o abogado local**.
 
 El padrón de contribuyentes de la DGII, que la red usa como fuente oficial y nunca como directorio, es una
 capacidad general del mercado RD. Está documentado aparte, en [el padrón RNC de la DGII](../padron-rnc/README.md),
-con su decisión en [ADR-0031](../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md).
+con su decisión en [ADR-0032](../../arquitectura/adr/0032-padron-de-contribuyentes-dgii.md).
 
 ## Cómo se garantiza que la versión corregida no omite nada
 
@@ -65,11 +65,11 @@ Según [ADR-0026](../../arquitectura/adr/0026-delegacion-de-decisiones-tecnicas.
 
 - **El responsable del producto** decide si la red se construye, cuándo y todo lo comercial: precios,
   planes y lo que se anuncia (sección 22 de la propuesta).
-- **La dirección técnica** decide el diseño, dentro de lo que fija ADR-0032.
+- **La dirección técnica** decide el diseño, dentro de lo que fija ADR-0033.
 
 ## Lo que falta antes de construir
 
-- Aceptar ADR-0031, ADR-0032 y ADR-0033.
+- Aceptar ADR-0032, ADR-0033 y ADR-0034.
 - La fase 0 de la propuesta corregida: el análisis de amenazas, la evaluación de privacidad y la solicitud
   de opinión legal.
 - El registro oficial de contribuyentes (fase 1 nueva), y en paralelo la bandeja común de eventos, el

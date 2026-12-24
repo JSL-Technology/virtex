@@ -15,7 +15,7 @@ Es para quien acompaña a una empresa en la certificación ante la DGII.
 | **CerteCF** (certificación) | `CERTIFICATION` | Las pruebas del proceso de certificación | **No**: ver el apartado 2 |
 | **eCF** (producción) | `PRODUCTION` | Documentos con efecto legal | **Sí** |
 
-El ambiente se cambia en *Ajustes → Fiscal → Autoridad tributaria*. El cambio pide volver a autenticarse, y para pasar a producción hay que confirmarlo (F-01).
+El ambiente se cambia en **Configuración › Comprobantes fiscales**, en la tarjeta de la autoridad tributaria. El cambio pide volver a autenticarse, y para pasar a producción hay que confirmarlo (F-01).
 
 ## 2. CerteCF no publica el Directorio de receptores (A-04)
 

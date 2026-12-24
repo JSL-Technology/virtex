@@ -121,6 +121,14 @@ export class Supplier {
   })
   taxpayerType?: TaxpayerType | null;
 
+  /**
+   * The tax regime of its own this supplier is under, by a code of the market's
+   * (`MarketWithholding.partyTaxRegimes`); null under the ordinary one. The authority grants it, so it
+   * is recorded and never inferred, and it changes what is withheld from it (the Dominican RST).
+   */
+  @Column({ name: 'tax_regime', type: 'varchar', length: 24, nullable: true })
+  taxRegime?: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

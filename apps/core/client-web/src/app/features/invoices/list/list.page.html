@@ -33,6 +33,8 @@
       <option value="Pending">{{ 'invoices.list.pending' | translate }}</option>
       <option value="Partially Paid">{{ 'invoices.list.partial' | translate }}</option>
       <option value="Void">{{ 'invoices.list.voided' | translate }}</option>
+      <!-- Rechazados por la autoridad o que nunca recibió: no son comprobantes válidos (QA-20). -->
+      <option [value]="withoutFiscalValidity">{{ 'invoices.status.no_fiscal_validity' | translate }}</option>
     </select>
   </div>
   <vx-branch-picker
@@ -91,8 +93,9 @@
                 —«Cobrada», «Por cobrar»— tres líneas debajo de las mismas claves usadas en el
                 filtro, así que una pantalla en inglés mostraba media tabla en español.
               -->
-              <vx-badge [tone]="statusTone(invoice.status)" [struck]="isVoid(invoice.status)">
-                {{ statusKey(invoice.status) | translate }}
+              @let standing = standingOf(invoice);
+              <vx-badge [tone]="standing.tone" [struck]="isVoid(invoice.status)" [title]="standingReason(invoice)">
+                {{ standing.key | translate }}
               </vx-badge>
             </td>
             @if (branches.hasBranches()) {

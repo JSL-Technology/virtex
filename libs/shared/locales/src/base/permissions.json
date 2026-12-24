@@ -137,17 +137,17 @@
   "permissions.actions.manage_accounts": {
     "es": "Administrar cuentas",
     "en": "Manage accounts",
-    "pt": "Gerir contas"
+    "pt": "Gerenciar contas"
   },
   "permissions.actions.manage_ledgers": {
     "es": "Administrar libros contables",
     "en": "Manage ledgers",
-    "pt": "Gerir livros contábeis"
+    "pt": "Gerenciar livros contábeis"
   },
   "permissions.actions.manage_lots": {
     "es": "Gestionar lotes y retiros",
     "en": "Manage lots and recalls",
-    "pt": "Gerir lotes e recolhimentos"
+    "pt": "Gerenciar lotes e recolhimentos"
   },
   "permissions.actions.manage_price_indices": {
     "es": "Registrar índices de precios",
@@ -157,7 +157,7 @@
   "permissions.actions.manage_rules": {
     "es": "Administrar reglas",
     "en": "Manage rules",
-    "pt": "Gerir regras"
+    "pt": "Gerenciar regras"
   },
   "permissions.actions.manage_shifts": {
     "es": "Gestionar turnos de otros cajeros",
@@ -192,7 +192,7 @@
   "permissions.actions.parameters_manage": {
     "es": "Administrar parámetros",
     "en": "Manage parameters",
-    "pt": "Gerir parâmetros"
+    "pt": "Gerenciar parâmetros"
   },
   "permissions.actions.password_reset": {
     "es": "Restablecer contraseña",
@@ -222,7 +222,7 @@
   "permissions.actions.record_movements": {
     "es": "Registrar movimientos",
     "en": "Record movements",
-    "pt": "Registar movimentos"
+    "pt": "Registrar movimentos"
   },
   "permissions.actions.reopen_period": {
     "es": "Reabrir período",
@@ -247,7 +247,7 @@
   "permissions.actions.run": {
     "es": "Iniciar y gestionar ejecuciones",
     "en": "Start and manage runs",
-    "pt": "Iniciar e gerir execuções"
+    "pt": "Iniciar e gerenciar execuções"
   },
   "permissions.actions.run_inflation_adjustment": {
     "es": "Ejecutar ajuste por inflación",
@@ -267,7 +267,7 @@
   "permissions.actions.transact": {
     "es": "Registrar movimientos",
     "en": "Record movements",
-    "pt": "Registar movimentos"
+    "pt": "Registrar movimentos"
   },
   "permissions.actions.transfer": {
     "es": "Transferir",
@@ -518,6 +518,11 @@
     "es": "Correo entrante",
     "en": "Inbound e-mail",
     "pt": "E-mail recebido"
+  },
+  "permissions.groups.integrations": {
+    "es": "Integraciones",
+    "en": "Integrations",
+    "pt": "Integrações"
   },
   "permissions.groups.intercompany": {
     "es": "Intercompañía",

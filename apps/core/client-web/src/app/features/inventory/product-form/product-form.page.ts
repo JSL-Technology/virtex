@@ -29,6 +29,7 @@ import { CountryPackService } from '../../../core/api/country-pack.service';
 import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
 import { ProductTrackingService } from '../data/product-tracking.service';
 import { TRACKING_METHODS, TrackingMethod } from '../data/stock.service';
+import { roundTyped } from '@virtex/shared/money';
 
 /** The form's controls and their label keys: what the problem summary names. */
 const PRODUCT_FIELD_LABELS: Record<string, string> = {
@@ -519,7 +520,7 @@ export class ProductFormPage implements OnInit {
   readonly suggestedPrice = computed(() => {
     const markup = this.suggestion()?.pricing.typicalMarkup;
     const cost = Number(this.costValue());
-    return markup && cost > 0 ? Math.round(cost * markup * 100) / 100 : null;
+    return markup && cost > 0 ? roundTyped(cost * markup) : null;
   });
   private readonly costValue = signal<number>(0);
   private readonly priceValue = signal<number>(0);

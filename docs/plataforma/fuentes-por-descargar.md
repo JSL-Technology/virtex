@@ -64,8 +64,8 @@ resumió varios hilos juntos, sin decir de cuál sale cada dato. Por eso van los
 
 | # | Prioridad | Hilo | Qué respalda | Guardar como |
 |---|---|---|---|---|
-| D1 | Alta | [API Consulta RNC\Cedula](https://ayuda.dgii.gov.do/conversations/discusiones/api-consulta-rnccedula/68a4e3057461a7771d2f7399) | Que la DGII no tiene API de RNC y la frecuencia del listado ([padrón](padron-rnc/README.md), secciones 4 y 10; [ADR-0031](../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md)) | `foro-ayuda/AAAA-MM-DD_api-consulta-rnc-cedula.pdf` |
-| D2 | Alta | [Web Services/EndPoint (API) consultar RNC/Cédula](https://ayuda.dgii.gov.do/conversations/discusiones/web-servicesendpoint-api-consultar-rnccdula/672a548fa8084764ff87d221) | Que la API de `api.digital.gob.do` que usaba un integrador no está en funcionamiento. VIRTEX llama hoy a otra ruta de ese dominio (padrón, sección 6.1; ADR-0031) | `foro-ayuda/AAAA-MM-DD_web-services-endpoint-rnc-cedula.pdf` |
+| D1 | Alta | [API Consulta RNC\Cedula](https://ayuda.dgii.gov.do/conversations/discusiones/api-consulta-rnccedula/68a4e3057461a7771d2f7399) | Que la DGII no tiene API de RNC y la frecuencia del listado ([padrón](padron-rnc/README.md), secciones 4 y 10; [ADR-0032](../arquitectura/adr/0032-padron-de-contribuyentes-dgii.md)) | `foro-ayuda/AAAA-MM-DD_api-consulta-rnc-cedula.pdf` |
+| D2 | Alta | [Web Services/EndPoint (API) consultar RNC/Cédula](https://ayuda.dgii.gov.do/conversations/discusiones/web-servicesendpoint-api-consultar-rnccdula/672a548fa8084764ff87d221) | Que la API de `api.digital.gob.do` que usaba un integrador no está en funcionamiento. VIRTEX llama hoy a otra ruta de ese dominio (padrón, sección 6.1; ADR-0032) | `foro-ayuda/AAAA-MM-DD_web-services-endpoint-rnc-cedula.pdf` |
 | D3 | Alta | [consulta cedula api](https://ayuda.dgii.gov.do/conversations/discusiones/consulta-cedula-api/643e13a62cb1aa58b1b1b54e) | Lo mismo que D1 | `foro-ayuda/AAAA-MM-DD_consulta-cedula-api.pdf` |
 | D4 | Alta | [API para verificar RNC](https://ayuda.dgii.gov.do/conversations/discusiones/api-para-verificar-rnc/6581c265c99bc66ce07bed92) | Lo mismo que D1 | `foro-ayuda/AAAA-MM-DD_api-para-verificar-rnc.pdf` |
 | D5 | Alta | [Listado RNC Contribuyentes](https://ayuda.dgii.gov.do/conversations/discusiones/listado-rnc-contribuyentes/676564256bc4e346ab00b470) | Probable: la ruta de `DGII_RNC.zip` y cada cuánto se actualiza el listado (padrón, secciones 1 y 10) | `foro-ayuda/AAAA-MM-DD_listado-rnc-contribuyentes.pdf` |
@@ -108,7 +108,7 @@ del foro de la DGII (sin `www`).
 
 | # | Prioridad | Documento | Qué respalda | Guardar como |
 |---|---|---|---|---|
-| R1 | Alta | [Ley 172-13 de protección de datos personales](https://old.ogtic.gob.do/wp-content/uploads/2025/02/Ley172-13-sobre-proteccion-de-Datos-Personales.pdf) (copia de la OGTIC). Si no abre, hay copias de la [ONE](https://www.one.gob.do/media/u5ohmfyp/ley-172-13.pdf) y de [ADESS](https://transparencia.adess.gob.do/storage/documents/bab5c54bb195/Ley%20172-13%20sobre%20Protecci%C3%B3n%20de%20Datos%20Personales,%20de%20fecha%2013%20de%20diciembre%20de%202013..pdf) | Los artículos 27, 44 y 45 que cita la base legal (padrón, sección 6.6; ADR-0031; Business Network) | `docs/plataforma/padron-rnc/fuentes/normativa/Ley172-13_proteccion-datos-personales.pdf` |
+| R1 | Alta | [Ley 172-13 de protección de datos personales](https://old.ogtic.gob.do/wp-content/uploads/2025/02/Ley172-13-sobre-proteccion-de-Datos-Personales.pdf) (copia de la OGTIC). Si no abre, hay copias de la [ONE](https://www.one.gob.do/media/u5ohmfyp/ley-172-13.pdf) y de [ADESS](https://transparencia.adess.gob.do/storage/documents/bab5c54bb195/Ley%20172-13%20sobre%20Protecci%C3%B3n%20de%20Datos%20Personales,%20de%20fecha%2013%20de%20diciembre%20de%202013..pdf) | Los artículos 27, 44 y 45 que cita la base legal (padrón, sección 6.6; ADR-0032; Business Network) | `docs/plataforma/padron-rnc/fuentes/normativa/Ley172-13_proteccion-datos-personales.pdf` |
 | R2 | Media | [Presidencia: nuevos plazos de facturación electrónica para colmados, pymes y otros sectores](https://www.presidencia.gob.do/noticias/nuevos-plazos-de-facturacion-electronica-para-colmados-pymes-y-otros-sectores-seran) | Que los nuevos plazos se anunciarán en el primer trimestre de 2027 (padrón, sección 3) | `docs/fiscal/do-republica-dominicana/11-referencia/AAAA-MM-DD_presidencia-nuevos-plazos-e-CF.pdf` |
 
 La Ley 172-13 no va en la carpeta de la DGII porque su
@@ -145,7 +145,7 @@ documentos que describen los archivos, no los archivos de datos**, que traen dat
 
 Carpeta: `docs/plataforma/business-network/fuentes/`. Respaldan la sección 3 del
 [análisis](business-network/03-analisis-inicial.md), los [cambios](business-network/02-cambios-y-justificacion.md)
-que se apoyan en la competencia y [ADR-0032](../arquitectura/adr/0032-virtex-business-network.md).
+que se apoyan en la competencia y [ADR-0033](../arquitectura/adr/0033-virtex-business-network.md).
 
 | # | Prioridad | Fuente | Qué respalda | Guardar como |
 |---|---|---|---|---|
@@ -173,7 +173,7 @@ su número.
 
 Carpeta: `docs/plataforma/api-platform/fuentes/`, con las subcarpetas que indica cada tabla. Respaldan el
 [análisis](api-platform/03-analisis-inicial.md), los [cambios](api-platform/02-cambios-y-justificacion.md) y
-[ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md). OpenAPI, Standard Webhooks, CloudEvents, el OWASP
+[ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md). OpenAPI, Standard Webhooks, CloudEvents, el OWASP
 API Security Top 10, la autorización de MCP y oasdiff ya están en
 [api-platform/evidencias/](api-platform/evidencias/README.md) y no hace falta descargarlos.
 
@@ -183,7 +183,7 @@ Subcarpeta: `estandares/`. Los RFC se guardan en texto plano (`.txt`), que es su
 
 | # | Prioridad | Fuente | Qué respalda | Guardar como |
 |---|---|---|---|---|
-| S1 | Alta | [RFC 9700, buenas prácticas de seguridad de OAuth 2.0](https://www.rfc-editor.org/rfc/rfc9700.txt) | Sin el flujo de contraseña, tokens de vida corta y atados al cliente (adición 2; ADR-0033, punto 7) | `rfc9700.txt` |
+| S1 | Alta | [RFC 9700, buenas prácticas de seguridad de OAuth 2.0](https://www.rfc-editor.org/rfc/rfc9700.txt) | Sin el flujo de contraseña, tokens de vida corta y atados al cliente (adición 2; ADR-0034, punto 7) | `rfc9700.txt` |
 | S2 | Alta | [RFC 8707, indicadores de recurso](https://www.rfc-editor.org/rfc/rfc8707.txt) | Los tokens dirigidos a `api.virtex.com` y el parámetro `resource` que le falta al servidor OAuth del MCP (adición 2 y cambio 12) | `rfc8707.txt` |
 | S3 | Alta | [RFC 9207, identificación del emisor en la respuesta de autorización](https://www.rfc-editor.org/rfc/rfc9207.txt) | El `iss` y su anuncio en los metadatos: el hallazgo 6 (cambio 12) | `rfc9207.txt` |
 | S4 | Alta | [Borrador del IETF sobre `Idempotency-Key`, versión 09](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/09/) | Los códigos 409, 422 y 400 de la idempotencia (adición 4) | `draft-ietf-httpapi-idempotency-key-header-09.txt` |
@@ -196,7 +196,7 @@ Subcarpeta: `estandares/`. Los RFC se guardan en texto plano (`.txt`), que es su
 | S11 | Media | [RFC 8785, JSON en forma canónica](https://www.rfc-editor.org/rfc/rfc8785.txt) | La comparación del cuerpo de una petición repetida (adición 4) | `rfc8785.txt` |
 | S12 | Media | [Borrador del IETF sobre las cabeceras `RateLimit`, versión 12](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/12/) | Las cabeceras de consumo que pide el capítulo 10 (nota de 9.1 de la propuesta corregida). Si hay una versión más reciente, guárdala también y anota cuál | `draft-ietf-httpapi-ratelimit-headers-12.txt` |
 | S13 | Media | [Borrador del IETF sobre los documentos de metadatos de cliente](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/) | El registro de clientes que MCP recomienda (cambio 12). Guarda la versión más reciente y anota su número | `draft-ietf-oauth-client-id-metadata-document-NN.txt` |
-| S14 | Media | [FAPI 2.0, perfil de seguridad (versión final)](https://openid.net/specs/fapi-security-profile-2_0-final.html). Si no abre, está en la [lista de especificaciones de la OpenID Foundation](https://openid.net/developers/specs/) | El perfil para pagos, contabilidad y fiscal (adición 2; ADR-0033, punto 7) | `fapi-2_0-security-profile-final.pdf` |
+| S14 | Media | [FAPI 2.0, perfil de seguridad (versión final)](https://openid.net/specs/fapi-security-profile-2_0-final.html). Si no abre, está en la [lista de especificaciones de la OpenID Foundation](https://openid.net/developers/specs/) | El perfil para pagos, contabilidad y fiscal (adición 2; ADR-0034, punto 7) | `fapi-2_0-security-profile-final.pdf` |
 | S15 | Baja | [RFC 3339, fechas y horas](https://www.rfc-editor.org/rfc/rfc3339.txt) | Los instantes en UTC (cambio 5) | `rfc3339.txt` |
 | S16 | Baja | [RFC 6648, el prefijo `X-`](https://www.rfc-editor.org/rfc/rfc6648.txt) | El argumento secundario contra las cabeceras `X-Virtex-*` (cambio 8) | `rfc6648.txt` |
 | S17 | Baja | [RFC 7591, registro dinámico de clientes](https://www.rfc-editor.org/rfc/rfc7591.txt) | Lo que ya tiene el servidor OAuth del MCP (cambio 12) | `rfc7591.txt` |

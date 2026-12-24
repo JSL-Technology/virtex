@@ -17,6 +17,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
+import { roundTyped } from '@virtex/shared/money';
 
 /**
  * Paying supplier invoices.
@@ -223,7 +224,7 @@ export class VendorPaymentPage implements OnInit {
     incomeTaxWithheld: number;
     discount: number;
   }): number {
-    return round(
+    return roundTyped(
       Number(line.amount || 0) +
         Number(line.taxWithheld || 0) +
         Number(line.incomeTaxWithheld || 0) +
@@ -233,7 +234,7 @@ export class VendorPaymentPage implements OnInit {
 
   /** The server refuses a line settling more than the bill owes; say so before the round trip. */
   exceedsBalance(line: { balance: number } & Parameters<VendorPaymentPage['settledBy']>[0]): boolean {
-    return Math.round(this.settledBy(line) * 100) > Math.round(Number(line.balance) * 100);
+    return roundTyped(this.settledBy(line)) > roundTyped(line.balance);
   }
 
   private recomputeTotals(): void {
@@ -249,10 +250,10 @@ export class VendorPaymentPage implements OnInit {
     }
     this.selectedAccountId.set(this.form.get('bankAccountId')?.value || null);
     this.totals.set({
-      cash: round(cash),
-      withheld: round(withheld),
-      discount: round(discount),
-      settled: round(settled),
+      cash: roundTyped(cash),
+      withheld: roundTyped(withheld),
+      discount: roundTyped(discount),
+      settled: roundTyped(settled),
     });
   }
 
@@ -313,7 +314,7 @@ export class VendorPaymentPage implements OnInit {
         message: 'accounts_payable.payment.overdraft_message',
         messageParams: {
           available: this.format.money(available.amount, available.currencyCode),
-          after: this.format.money(round(available.amount - this.totals().cash), available.currencyCode),
+          after: this.format.money(roundTyped(available.amount - this.totals().cash), available.currencyCode),
         },
         confirmText: 'accounts_payable.payment.overdraft_confirm',
         variant: 'danger',
@@ -355,10 +356,6 @@ export class VendorPaymentPage implements OnInit {
         },
       });
   }
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 function todayIso(): string {

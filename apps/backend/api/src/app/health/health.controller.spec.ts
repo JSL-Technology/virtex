@@ -4,6 +4,7 @@ import { ClamdScanner } from '../common/uploads/scanning/clamd-scanner';
 import type { MalwareScanner } from '../common/uploads/scanning/malware-scanner';
 import { FakeClamd } from '../common/uploads/testing/fake-clamd';
 import { notScanning } from '../common/uploads/testing/scanners';
+import { finishWhatIsInHand, resetEndingForTests } from '../shared/process/ending';
 
 /**
  * What an orchestrator reads: readiness follows the database and Redis, and reports the malware
@@ -27,6 +28,7 @@ describe('HealthController', () => {
     const body = await health.ready({ status: (code: number) => (status = code) });
     return { status, body };
   }
+  const checksOf = async (health: HealthController) => (await ready(health)).body.checks;
   const scanning = () => new ClamdScanner({ address: clamd.address, scanTimeoutMs: 2_000 });
 
   it('lives without asking anything', () => {
@@ -45,7 +47,19 @@ describe('HealthController', () => {
       status: HttpStatus.SERVICE_UNAVAILABLE,
       body: { status: 'unavailable', checks: { database: 'down', redis: 'up', malwareScanner: 'up' } },
     });
-    expect((await ready(controller({ redis: false, scanner: scanning() }))).body.checks.redis).toBe('down');
+    expect(await checksOf(controller({ redis: false, scanner: scanning() }))).toMatchObject({ redis: 'down' });
+  });
+
+  it('is not ready once the process was asked to end, whatever its dependencies answer', async () => {
+    await finishWhatIsInHand(() => 0, 0);
+    try {
+      expect(await ready(controller({ scanner: scanning() }))).toEqual({
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+        body: { status: 'ending' },
+      });
+    } finally {
+      resetEndingForTests();
+    }
   });
 
   it('stays ready while the scanner does not answer, and says so: only files wait for it', async () => {
@@ -59,6 +73,6 @@ describe('HealthController', () => {
   });
 
   it('reports a development process that scans nothing as off', async () => {
-    expect((await ready(controller({ scanner: notScanning() }))).body.checks.malwareScanner).toBe('off');
+    expect(await checksOf(controller({ scanner: notScanning() }))).toMatchObject({ malwareScanner: 'off' });
   });
 });

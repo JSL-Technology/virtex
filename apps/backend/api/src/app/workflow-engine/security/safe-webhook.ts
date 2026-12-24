@@ -1,4 +1,5 @@
 import { isBlockedAddress } from '../../common/net/outbound-address';
+import { OutboundRequestError, requestPublicAddress } from '../../common/net/public-request';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { isDevLikeEnvironment } from '../../config/environment';
@@ -33,9 +34,10 @@ export interface WebhookResult {
  * at `http://169.254.169.254/` (cloud metadata), `localhost:5432`, or any address inside the
  * deployment's network and read the answer back through the instance context. So every target is
  * resolved and refused when any of its addresses is loopback, private, link-local, CGNAT,
- * multicast or reserved — and the request is pinned to the address that was checked, by refusing
- * redirects, so a public name cannot bounce to a private one. Plain `http` is accepted only in
- * development environments.
+ * multicast or reserved. That check says why before anything is sent; the one that protects is
+ * `requestPublicAddress`, which resolves the name again as it connects and refuses the same
+ * addresses, so a name that answers differently the second time gets nowhere, and which follows no
+ * redirect. Plain `http` is accepted only in development environments.
  */
 export async function assertSafeWebhookTarget(raw: string, method: string): Promise<URL | WebhookRejection> {
   if (!ALLOWED_METHODS.has(method)) return 'method_not_allowed';
@@ -69,48 +71,25 @@ export async function callWebhook(raw: string, method: string, body: unknown, he
   const target = await assertSafeWebhookTarget(raw, method);
   if (typeof target === 'string') return { ok: false, reason: target };
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), WEBHOOK_TIMEOUT_MS);
   try {
-    const response = await fetch(target, {
+    const answer = await requestPublicAddress(target, {
       method,
-      signal: controller.signal,
-      redirect: 'manual',
       headers: { 'content-type': 'application/json', 'user-agent': 'Virtex-Workflow/1.0', ...headers },
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
+      timeoutMs: WEBHOOK_TIMEOUT_MS,
+      maxResponseBytes: WEBHOOK_MAX_RESPONSE_BYTES,
     });
-    const text = await readCapped(response, WEBHOOK_MAX_RESPONSE_BYTES);
-    let parsed: unknown = text;
+    let parsed: unknown = answer.body;
     try {
-      parsed = text ? JSON.parse(text) : null;
+      parsed = answer.body ? JSON.parse(answer.body) : null;
     } catch {
-      parsed = text;
+      parsed = answer.body;
     }
-    return { ok: response.ok, status: response.status, body: parsed };
+    return { ok: answer.status >= 200 && answer.status < 300, status: answer.status, body: parsed };
   } catch (error) {
-    return { ok: false, reason: (error as Error)?.name === 'AbortError' ? 'timeout' : 'network_error' };
-  } finally {
-    clearTimeout(timer);
+    const failure = error instanceof OutboundRequestError ? error.failure : null;
+    return { ok: false, reason: failure === 'timeout' || failure === 'private_address' || failure === 'host_unresolvable' ? failure : 'network_error' };
   }
-}
-
-async function readCapped(response: Response, max: number): Promise<string> {
-  if (!response.body) return '';
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done || !value) break;
-    size += value.byteLength;
-    if (size > max) {
-      chunks.push(value.subarray(0, Math.max(0, value.byteLength - (size - max))));
-      await reader.cancel().catch(() => undefined);
-      break;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString('utf8');
 }
 
 export { isBlockedAddress } from '../../common/net/outbound-address';

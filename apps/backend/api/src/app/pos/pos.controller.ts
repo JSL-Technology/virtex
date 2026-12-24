@@ -13,6 +13,7 @@ import {
   ParseUUIDPipe,
   Headers,
 } from '@nestjs/common';
+import { DEFAULT_TERMINAL_ID } from '@virtex/shared/types';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
@@ -24,6 +25,8 @@ import { ReplaceScaleLabelFormatsDto } from './dto/scale-label-format.dto';
 import { DrawerOpeningDto } from './dto/drawer-opening.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
 import { ProcessSaleDto, ReserveOfflineNumbersDto } from './dto/process-sale.dto';
+import { ReleaseOfflineNumbersDto } from './dto/offline-signing.dto';
+import { PosOfflineDocumentsService } from './pos-offline-documents.service';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import { VoidSaleDto } from './dto/void-sale.dto';
 import { ReturnSaleDto } from './dto/return-sale.dto';
@@ -45,6 +48,7 @@ export class PosController {
     private readonly pos: PosService,
     private readonly returns: PosReturnsService,
     private readonly offlineNumbers: PosOfflineNumbersService,
+    private readonly offlineDocuments: PosOfflineDocumentsService,
     private readonly rejections: PosRejectionService,
   ) {}
 
@@ -83,7 +87,7 @@ export class PosController {
   @Get('shifts/active')
   @HasPermission(PERMISSIONS.POS_VIEW)
   activeShift(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.pos.activeShiftFor(user.organizationId, terminalId ?? 'main', user);
+    return this.pos.activeShiftFor(user.organizationId, terminalId ?? DEFAULT_TERMINAL_ID, user);
   }
 
   @Post('shifts')
@@ -125,12 +129,16 @@ export class PosController {
   /** The comprobantes this terminal keeps for the sales it may ring offline. */
   @Get('offline-numbers')
   @HasPermission(PERMISSIONS.POS_OPERATE)
-  offlineNumbersHeld(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.offlineNumbers.held(user.organizationId, terminalId ?? 'main');
+  offlineNumbersHeld(
+    @Query('terminalId') terminalId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('deviceId', new ParseUUIDPipe({ optional: true })) deviceId?: string,
+  ) {
+    return this.offlineNumbers.held(user.organizationId, terminalId ?? DEFAULT_TERMINAL_ID, deviceId ?? null);
   }
 
   /**
-   * Top the terminal's offline comprobantes up, drawn now from the company's pre-printed till range.
+   * Top the terminal's offline comprobantes up to the company's policy, drawn now from its ranges.
    * Idempotent: a retried top-up draws nothing more than the first one did, since it fills up to a
    * count rather than adding one.
    */
@@ -138,7 +146,24 @@ export class PosController {
   @Idempotent()
   @HasPermission(PERMISSIONS.POS_OPERATE)
   reserveOfflineNumbers(@Body() dto: ReserveOfflineNumbersDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.offlineNumbers.reserve(user.organizationId, user.id, dto.terminalId, dto.count);
+    return this.offlineNumbers.reserve(user.organizationId, user.id, dto);
+  }
+
+  /** Numbers the till has erased unused: they go back to the company's range. */
+  @Post('offline-numbers/release')
+  @HasPermission(PERMISSIONS.POS_OPERATE)
+  releaseOfflineNumbers(@Body() dto: ReleaseOfflineNumbersDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.offlineNumbers.release(user.organizationId, dto.terminalId, dto.fiscalNumbers);
+  }
+
+  /**
+   * The purchases of this terminal recorded twice: rung offline after the online request had been
+   * carried out. The customer has the offline sale's comprobante; the other sale has to be credited.
+   */
+  @Get('offline-duplicates')
+  @HasPermission(PERMISSIONS.POS_OPERATE)
+  offlineDuplicates(@Query('terminalId') terminalId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.offlineDocuments.duplicates(user.organizationId, terminalId ?? DEFAULT_TERMINAL_ID);
   }
 
   /**

@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import { Customer } from '../../customers/entities/customer.entity';
-import { createTestOrganization, describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
+import { createTestOrganization, deleteTestOrganizations, describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
 import { Invoice, InvoiceType } from '../entities/invoice.entity';
 import { CertificateVaultService } from '../../einvoicing/services/certificate-vault.service';
 import { FiscalRangeRegistration, FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
@@ -82,7 +82,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
   });
 
   afterEach(async () => {
-    await dataSource.query(`DELETE FROM "organizations" WHERE "id" = $1`, [organizationId]);
+    await deleteTestOrganizations(dataSource, organizationId);
   });
 
   const register = (input: Omit<FiscalRangeRegistration, 'organizationId' | 'today'> & { today?: string }) =>
@@ -283,6 +283,25 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       // With an e-NCF range in force the till hands out the electronic consumo (audit 2026-12-10, C-06).
       const receipt = await dataSource.transaction((manager) => tillReceipt({ organizationId, today: TODAY, manager }));
       expect(receipt).toMatchObject({ fiscalNumber: 'E320000000002', documentType: 'E32', sequence: 2 });
+    });
+
+    it('numbers a note under a declared contingency from the pre-printed range, and from the e-NCF one only without it (R-03)', async () => {
+      await register({ countryCode: 'DO', documentType: 'E34', startsAt: 1, endsAt: 100, validUntil: '2027-12-31' });
+      const note = (over: Partial<FiscalAssignmentContext> = {}) =>
+        dataSource.transaction((manager) =>
+          market('DO').assignCreditNoteNumber({
+            ...contextFor(manager, { type: InvoiceType.CREDIT_NOTE, currencyCode: 'DOP' }),
+            preferTraditional: true,
+            originalInvoice: { fiscalDocumentType: 'E31', fiscalNumber: 'E310000000009' } as Invoice,
+            ...over,
+          }),
+        );
+      // The company holds no B04 range: the electronic note is all it can issue.
+      expect(await note()).toMatchObject({ documentType: 'E34', fiscalNumber: 'E340000000001' });
+      await register({ countryCode: 'DO', documentType: 'B04', startsAt: 1, endsAt: 100, validUntil: '2027-12-31' });
+      expect(await note()).toMatchObject({ documentType: 'B04', fiscalNumber: 'B0400000001' });
+      // A type asked for is the one issued.
+      expect(await note({ requestedType: 'E34' })).toMatchObject({ documentType: 'E34', fiscalNumber: 'E340000000002' });
     });
 
     it('refuses an NCF range without the expiry the DGII states, or with a series it does not have', async () => {

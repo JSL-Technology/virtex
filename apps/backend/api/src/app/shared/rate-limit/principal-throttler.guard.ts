@@ -5,7 +5,7 @@ interface ThrottledRequest {
   /** The client address as Fastify resolves it under the configured `trustProxy` allow-list. */
   ip?: string;
   /** After ActiveTenantGuard: the principal re-resolved for the company the request acts in. */
-  user?: { id?: string; organizationId?: string | null } | null;
+  user?: { id?: string; organizationId?: string | null; apiKey?: { id: string } } | null;
 }
 
 /**
@@ -31,6 +31,8 @@ interface ThrottledRequest {
 export class PrincipalThrottlerGuard extends ThrottlerGuard {
   protected override async getTracker(req: Record<string, unknown>): Promise<string> {
     const request = req as ThrottledRequest;
+    // Its own allowance: a runaway integration must not lock out the person whose key it uses.
+    if (request.user?.apiKey) return `api-key:${request.user.apiKey.id}`;
     const userId = request.user?.id;
     if (userId) {
       const organizationId = request.user?.organizationId ?? 'none';

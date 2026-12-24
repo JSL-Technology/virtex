@@ -54,6 +54,7 @@ export class SsoDomainReverificationService {
   @Cron(CronExpression.EVERY_DAY_AT_3AM, { name: 'sso-domain-reverification' })
   @ExclusiveJob()
   async runDaily(): Promise<void> {
+    // server-calendar-allow: a once-a-day key for the cross-tenant job's lock, not a date of any company.
     const day = new Date().toISOString().slice(0, 10);
     await this.schedulerLock.runOnce('sso-domain-reverification', day, () => this.recheckAll());
   }

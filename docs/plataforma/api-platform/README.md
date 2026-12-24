@@ -1,7 +1,7 @@
 # VIRTEX API Platform
 
 **Fecha:** 2026-12-20 · **Estado:** `planned` · propuesta, sin cambios en el código ·
-**Decisión:** [ADR-0033](../../arquitectura/adr/0033-virtex-api-platform.md) (propuesta)
+**Decisión:** [ADR-0034](../../arquitectura/adr/0034-virtex-api-platform.md) (propuesta)
 
 VIRTEX API Platform es la API pública de VIRTEX y todo lo que la rodea: aplicaciones e instalaciones,
 identidad OAuth, webhooks, portal de desarrolladores, sandbox, SDK, cuotas, observabilidad, gobierno y
@@ -70,14 +70,14 @@ Según [ADR-0026](../../arquitectura/adr/0026-delegacion-de-decisiones-tecnicas.
 - **El responsable del producto** decide si la API se construye, cuándo y todo lo comercial: planes,
   cuotas, precios, SLA, aplicaciones públicas y comisiones del marketplace, y el programa de partners.
   También confirma el subdominio `api.virtex.com`, porque ADR-0014, que fija los subdominios, es suyo.
-- **La dirección técnica** decide el diseño, dentro de lo que fija ADR-0033.
+- **La dirección técnica** decide el diseño, dentro de lo que fija ADR-0034.
 
 Las decisiones pendientes, con una recomendación para cada una, están en
 [03, sección 7](03-analisis-inicial.md#7-decisiones-que-necesito-de-ti).
 
 ## Lo que falta antes de construir
 
-- Aceptar ADR-0033.
+- Aceptar ADR-0034.
 - La fase 1 de la propuesta corregida: el modelo de amenazas, la evaluación de impacto en la privacidad y
   la opinión legal.
 - Los entregables de la hoja de ruta de los que depende: 1.2 (identidad con Keycloak), 1.6 (bandeja de

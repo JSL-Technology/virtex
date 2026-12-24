@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
-import { ServiceUnavailableError } from '../../../i18n/localized.exception';
+import { DgiiTransportError } from './dgii-delivery';
+import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import axios, { AxiosError } from 'axios';
 import FormData from 'form-data';
 import { DgiiConfigService } from './dgii-config.service';
@@ -44,7 +45,7 @@ interface CachedToken {
  * locally and the failure logged, so an outage of the cache cannot stop invoicing.
  *
  * A token the DGII refuses (HTTP 401) is dropped from both levels by `invalidate`, which the
- * transport calls; the next attempt performs a fresh handshake.
+ * caller's `DgiiSession` calls before it shakes hands again (`force`) and repeats the request.
  *
  * ## Refused credentials are remembered (audit 2026-12-13, F-02)
  *
@@ -307,12 +308,12 @@ export class DgiiAuthService {
     action: string,
     err: unknown,
     { refusalIsFinal = false }: { refusalIsFinal?: boolean } = {},
-  ): ServiceUnavailableError | DgiiCredentialsRefusedError {
+  ): DgiiTransportError | DgiiCredentialsRefusedError {
     // Refused by the external-effects switch: nothing left this process. It surfaces as "not
     // transmitted, retry later" — the same state as an outage — never as a DGII verdict.
     if (err instanceof ExternalEffectDisabledError) {
       this.logger.warn(`No se intentó ${action}: la comunicación con autoridades fiscales está desactivada en este proceso (EXTERNAL_EFFECTS).`);
-      return new ServiceUnavailableError('einvoicing.transport.authority_not_contacted');
+      return new DgiiTransportError('einvoicing.transport.authority_not_contacted', FiscalDelivery.NOT_DELIVERED, null, 'external effects disabled');
     }
     const ax = err as AxiosError;
     const status = ax?.response?.status;
@@ -327,6 +328,7 @@ export class DgiiAuthService {
     // The detail is for whoever reads the log. What the reader is told is that the authority could
     // not be reached, which is the only part of this they can act on: the outbox retries it.
     this.logger.error(`Fallo al ${action} ante la DGII: ${detail}`);
-    return new ServiceUnavailableError('einvoicing.transport.authority_unreachable');
+    // Authentication carries no document: whatever happened to this request, no comprobante left.
+    return new DgiiTransportError('einvoicing.transport.authority_unreachable', FiscalDelivery.NOT_DELIVERED, status ?? null, detail);
   }
 }

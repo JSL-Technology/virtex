@@ -1,7 +1,9 @@
+import { parseReturnAmount } from '../../kit/returns';
 import type { MarketReturnFiling, MarketReturnOption, MarketReturnResult, ReturnDataset } from '../../contracts';
 import { isValidDominicanTaxId } from '../identity';
 import { digitsOnly, LINE_BREAK, money, round2 } from './formats';
-import { booksOf } from './income-tax-ir2';
+import { booksOf, inventoryMethodWarning, misfiledIncomeTaxWarning } from './income-tax-ir2';
+import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
  * IR-1, «Declaración Jurada de Impuesto sobre la Renta para las Personas Físicas», Versión 2018: a
@@ -86,8 +88,9 @@ export const incomeTaxIr1: MarketReturnFiling = {
   mediaType: 'text/plain; charset=utf-8',
   extension: 'txt',
   tracked: false,
+  dispensation: (facts) => simplifiedRegimeDispensation('IR-1', facts),
   options: AMOUNT_OPTIONS.map(
-    (option): MarketReturnOption => ({ name: option.name, labelKey: option.labelKey, kind: 'TEXT' }),
+    (option): MarketReturnOption => ({ name: option.name, labelKey: option.labelKey, kind: 'AMOUNT' }),
   ),
   async build(dataset: ReturnDataset, options: Readonly<Record<string, string>>): Promise<MarketReturnResult> {
     const id = digitsOnly(dataset.filer.taxId);
@@ -104,7 +107,7 @@ export const incomeTaxIr1: MarketReturnFiling = {
     for (const option of AMOUNT_OPTIONS) {
       const value = amountOption(options[option.name]);
       if (value === null) {
-        return { refusal: { messageKey: 'compliance.do.advance_amount_invalid', params: { option: option.name } } };
+        return { refusal: { messageKey: 'compliance.do.advance_amount_invalid', params: { option: { messageKey: option.labelKey } } } };
       }
       stated[option.name] = value;
     }
@@ -119,11 +122,13 @@ export const incomeTaxIr1: MarketReturnFiling = {
     }
 
     const warnings: string[] = [];
-    const expenses = round2(books.revenue - books.result);
+    // Costs and expenses, the year's own income tax aside: a filer whose only «expense» is the tax has
+    // reported no cost, and keeps the exención of box 6.
+    const expenses = round2(books.revenue - books.resultBeforeTax);
     const reportsCosts = expenses > 0;
 
     const boxA = books.revenue;
-    const box1 = books.result;
+    const box1 = books.resultBeforeTax;
     const box5 = round2(box1 + stated['gastosNoAdmitidos'] - stated['ingresosExentos'] - stated['dividendos']);
     const box6 = reportsCosts ? 0 : IR1_EXEMPTION_2017_2026;
     const educationCap = round2(Math.min(Math.max(box5 - box6, 0) * 0.1, IR1_EXEMPTION_2017_2026 * 0.25));
@@ -172,11 +177,12 @@ export const incomeTaxIr1: MarketReturnFiling = {
     if (books.unclassified.length > 0) {
       warnings.push(`Cuentas con movimiento sin tipo contable, fuera del borrador: ${books.unclassified.join(', ')}.`);
     }
-    if (books.incomeTaxExpense.length > 0) {
-      warnings.push(
-        `La casilla 1 es el beneficio ANTES del impuesto: si estas cuentas registran el ISR del ejercicio, súmalo en «gastos no admitidos»: ${books.incomeTaxExpense.join(', ')}.`,
-      );
-    }
+    if (books.misfiledIncomeTax.length > 0) warnings.push(misfiledIncomeTaxWarning('1', books.misfiledIncomeTax));
+    const inventoryMethod = inventoryMethodWarning(
+      books.byCategory.get('COST_OF_GOODS_SOLD') ?? 0,
+      'las casillas 15 a 20 del Anexo B',
+    );
+    if (inventoryMethod) warnings.push(inventoryMethod);
 
     const lines = [
       `BORRADOR IR-1 ${fiscalYear} — Cédula ${id} — ejercicio ${dataset.period.from} al ${dataset.period.to}`,
@@ -231,10 +237,8 @@ export const incomeTaxIr1: MarketReturnFiling = {
   fileName: (period) => `IR-1_borrador_${period.year}.txt`,
 };
 
-/** An amount typed by a person: digits, thousands commas allowed, a dot for the decimals; empty is 0. */
+/** An `AMOUNT` option (`parseReturnAmount`, which the engine already checked); unstated is 0. */
 function amountOption(raw: string | undefined): number | null {
-  const text = (raw ?? '').replace(/,/g, '').trim();
-  if (text === '') return 0;
-  if (!/^\d{1,15}(\.\d{1,2})?$/.test(text)) return null;
-  return Number(text);
+  if ((raw ?? '').trim() === '') return 0;
+  return parseReturnAmount(raw);
 }

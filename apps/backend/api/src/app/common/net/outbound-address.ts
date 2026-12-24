@@ -1,4 +1,4 @@
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 import { lookup as dnsLookup, LookupAddress } from 'node:dns';
 import { Agent as HttpsAgent } from 'node:https';
 
@@ -11,43 +11,56 @@ import { Agent as HttpsAgent } from 'node:https';
  * implementation instead of one per feature.
  */
 
-/** True for any address a tenant must never reach from the server. */
+const REFUSED_V4 = [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10], // CGNAT, and one cloud's metadata service
+  ['127.0.0.0', 8],
+  ['168.63.129.16', 32], // a public address one cloud answers from inside every machine
+  ['169.254.0.0', 16], // link-local, cloud metadata
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24], // documentation
+  ['192.88.99.0', 24], // 6to4 relays, withdrawn
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15], // benchmarking
+  ['198.51.100.0', 24], // documentation
+  ['203.0.113.0', 24], // documentation
+  ['224.0.0.0', 3], // multicast, reserved, broadcast
+] as const;
+
+/** Within the public range, those that carry an IPv4 address inside, or lead nowhere. */
+const REFUSED_V6 = [
+  ['2001::', 23], // Teredo and other protocol assignments
+  ['2001:db8::', 32], // documentation
+  ['2002::', 16], // 6to4
+  ['3fff::', 20], // documentation
+] as const;
+
+const refused = new BlockList();
+for (const [net, prefix] of REFUSED_V4) refused.addSubnet(net, prefix, 'ipv4');
+for (const [net, prefix] of REFUSED_V6) refused.addSubnet(net, prefix, 'ipv6');
+
+/** The only IPv6 range assigned for public use; everything outside it is refused unnamed. */
+const publicV6 = new BlockList();
+publicV6.addSubnet('2000::', 3, 'ipv6');
+const mappedV4 = new BlockList();
+mappedV4.addSubnet('::ffff:0:0', 96, 'ipv6');
+
+/**
+ * True for any address a tenant must never reach from the server.
+ *
+ * Compared as numbers, never as text: an address has many spellings, and a URL rewrites the one it
+ * is given. `[::ffff:169.254.169.254]` becomes `[::ffff:a9fe:a9fe]`, which the pattern that stood
+ * here did not recognise as the metadata service it is (audit 2026-12-18, R-16).
+ */
 export function isBlockedAddress(address: string): boolean {
   const version = isIP(address);
-  if (version === 4) return isBlockedV4(address);
-  if (version === 6) {
-    const lower = address.toLowerCase();
-    // IPv4-mapped (::ffff:a.b.c.d) and IPv4-compatible forms carry a v4 address: check that one.
-    const mapped = /^(?:0*:)*(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-    if (mapped) return isBlockedV4(mapped[1]);
-    if (lower === '::' || lower === '::1') return true;
-    const first = parseInt(lower.split(':')[0] || '0', 16);
-    if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
-    if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
-    if ((first & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local (deprecated)
-    if ((first & 0xff00) === 0xff00) return true; // ff00::/8 multicast
-    if (lower.startsWith('64:ff9b:')) return true; // NAT64
-    if (lower.startsWith('2001:db8') || lower.startsWith('2001:0db8')) return true; // documentation
-    return false;
-  }
+  if (version === 4) return refused.check(address, 'ipv4');
+  // An IPv4 address written as IPv6 is checked by the IPv4 rules, which Node applies to it.
+  if (version === 6) return refused.check(address, 'ipv6') || !(publicV6.check(address, 'ipv6') || mappedV4.check(address, 'ipv6'));
   return true;
 }
-
-function isBlockedV4(address: string): boolean {
-  const [a, b, c] = address.split('.').map(Number);
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
-  if (a === 169 && b === 254) return true; // link-local, cloud metadata
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // IETF + documentation
-  if (a === 198 && (b === 18 || b === 19)) return true; // benchmarking
-  if (a === 198 && b === 51 && c === 100) return true; // documentation
-  if (a === 203 && b === 0 && c === 113) return true; // documentation
-  if (a >= 224) return true; // multicast + reserved + broadcast
-  return false;
-}
-
 
 /**
  * A DNS lookup that refuses blocked addresses at CONNECT time.

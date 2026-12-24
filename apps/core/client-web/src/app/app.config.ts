@@ -1,6 +1,7 @@
-import { VirtexTranslateStore, VirtexMissingTranslationHandler } from '@virtex/shared/ui-i18n';
+import { RegionalLocaleEffect, VirtexTranslateStore, VirtexMissingTranslationHandler } from '@virtex/shared/ui-i18n';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection, isDevMode, provideAppInitializer, inject } from '@angular/core';
-import { provideRouter, withInMemoryScrolling, TitleStrategy } from '@angular/router';
+import { provideRouter, withInMemoryScrolling, withNavigationErrorHandler, TitleStrategy } from '@angular/router';
+import { openNewVersion } from '@virtex/shared/ui-version';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideHighcharts } from 'highcharts-angular';
@@ -14,7 +15,6 @@ import {
 import { DEFAULT_LANGUAGE } from '@virtex/shared/types';
 import { TranslatedTitleStrategy } from './core/i18n/page-title.strategy';
 import { LazyTranslateLoader } from './core/i18n/translate-loader';
-import { RegionalLocaleEffect } from './core/i18n/regional-locale.effect';
 import { LanguageService } from './core/services/language';
 
 // import { RECAPTCHA_V3_SITE_KEY, RecaptchaV3Module } from 'ng-recaptcha';
@@ -66,6 +66,7 @@ const CORE_PROVIDERS = [
   provideRouter(
     APP_ROUTES,
     withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'top' }),
+    withNavigationErrorHandler(openNewVersion),
   ),
   provideAnimations(),
 ];

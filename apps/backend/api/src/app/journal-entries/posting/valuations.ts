@@ -5,6 +5,7 @@ import { roundAmount, toCents } from '../../common/money';
 import type { CreateJournalEntryLineDto } from '../dto/create-journal-entry.dto';
 import { JournalEntryLine } from '../entities/journal-entry-line.entity';
 import { JournalEntryLineValuation } from '../entities/journal-entry-line-valuation.entity';
+import { mappingRulesOf } from '../books-of-company';
 import { readAmount } from './line-currency';
 
 /** What each book records for a line: the figures every balance in the product is summed from. */
@@ -14,7 +15,7 @@ export async function mappingRulesBySource(
   manager: EntityManager,
   organizationId: string,
 ): Promise<Map<string, LedgerMappingRule[]>> {
-  const rules = await manager.find(LedgerMappingRule, { where: { organizationId } });
+  const rules = await mappingRulesOf(manager, organizationId);
   const bySource = new Map<string, LedgerMappingRule[]>();
   for (const rule of rules) {
     const key = `${rule.sourceLedgerId}-${rule.sourceAccountId}`;

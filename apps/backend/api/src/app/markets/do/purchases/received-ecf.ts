@@ -1,5 +1,5 @@
-import type { ReceivedDocumentReading } from '../../contracts';
-import { roundAmount } from '../../kit/money';
+import type { ReceivedDocumentLine, ReceivedDocumentReading } from '../../contracts';
+import { allocate, roundAmount, roundUnitPrice } from '../../kit/money';
 
 /**
  * A supplier's e-CF, as the company's electronic receptor received it, read field by field
@@ -11,6 +11,11 @@ import { roundAmount } from '../../kit/money';
  * repeats them in another currency, under names of its own). An item's `IndicadorFacturacion` says
  * its ITBIS rate (1 = ITBIS1, 2 = ITBIS2, 3 = ITBIS3, 4 = exento) or that it is not billed (0); with
  * `IndicadorMontoGravado` 1, a taxed item's amount includes its ITBIS, and is brought back to its base.
+ *
+ * A discount over the whole document (`DescuentosORecargos`) lowers each rate's base in `Totales` and
+ * no item (fields 92–96 of the format): the items alone add up to more than was billed. Each rate's
+ * difference is spread over its items, so what is entered line by line is the bases the ITBIS was
+ * charged on.
  */
 export function readReceivedEcf(
   payload: string,
@@ -32,22 +37,33 @@ export function readReceivedEcf(
     '3': percent(text(totals, 'ITBIS3')) ?? 0,
   };
   const inclusive = text(idDoc, 'IndicadorMontoGravado') === '1';
-  const lines = sections(section(xml, 'DetallesItems') ?? '', 'Item')
-    .filter((item) => text(item, 'IndicadorFacturacion') !== '0')
-    .map((item) => {
-      const rate = inclusive
-        ? (rates[text(item, 'IndicadorFacturacion') ?? ''] ?? 0)
-        : 0;
+  const items = sections(section(xml, 'DetallesItems') ?? '', 'Item')
+    .map((item) => ({ item, group: text(item, 'IndicadorFacturacion') ?? '' }))
+    .filter(({ group }) => group !== '0')
+    .map(({ item, group }) => {
+      const taxRate = group === '4' ? 0 : (rates[group] ?? null);
       const net = (value: number | null) =>
-        value === null ? null : round2(value / (1 + rate));
+        value === null || !inclusive ? value : value / (1 + (taxRate ?? 0));
+      const price = net(amount(text(item, 'PrecioUnitarioItem')));
+      const billed = net(amount(text(item, 'MontoItem')));
       return {
-        description: text(item, 'NombreItem') ?? '',
-        code: text(section(item, 'TablaCodigosItem') ?? '', 'CodigoItem'),
-        quantity: amount(text(item, 'CantidadItem')),
-        unitPrice: net(amount(text(item, 'PrecioUnitarioItem'))),
-        amount: net(amount(text(item, 'MontoItem'))),
+        group,
+        line: {
+          description: text(item, 'NombreItem') ?? '',
+          code: text(section(item, 'TablaCodigosItem') ?? '', 'CodigoItem'),
+          quantity: amount(text(item, 'CantidadItem')),
+          unitPrice: price === null ? null : roundUnitPrice(price),
+          amount: billed === null ? null : round2(billed),
+          nature: NATURE[text(item, 'IndicadorBienoServicio') ?? ''] ?? null,
+          taxRate,
+        } satisfies ReceivedDocumentLine,
       };
     });
+  const adjusted = Boolean(section(xml, 'DescuentosORecargos'));
+  const before = sum(items.map(({ line }) => line.amount));
+  if (adjusted || inclusive) fitToBases(items, totals);
+  const lines = items.map(({ line }) => line);
+  const adjustment = round2(sum(lines.map((line) => line.amount)) - before);
 
   const additional = sections(
     section(totals, 'ImpuestosAdicionales') ?? '',
@@ -86,6 +102,15 @@ export function readReceivedEcf(
     documentKind: kind,
     supplierName: text(issuer, 'RazonSocialEmisor'),
     supplierTaxId: text(issuer, 'RNCEmisor'),
+    supplierContact: {
+      address: text(issuer, 'DireccionEmisor'),
+      email: text(issuer, 'CorreoEmisor'),
+      phone: text(
+        section(issuer, 'TablaTelefonoEmisor') ?? '',
+        'TelefonoEmisor',
+      ),
+    },
+    buyerTaxId: text(section(header, 'Comprador') ?? '', 'RNCComprador'),
     supplierFiscalNumber: number,
     modifiedSupplierFiscalNumber: text(
       section(xml, 'InformacionReferencia') ?? '',
@@ -96,6 +121,7 @@ export function readReceivedEcf(
     currencyCode: 'DOP',
     paymentMethodCode: paymentForm(idDoc),
     lines,
+    documentAdjustment: adjusted && adjustment !== 0 ? adjustment : null,
     subtotal:
       taxed === null && exempt === null
         ? null
@@ -110,6 +136,42 @@ export function readReceivedEcf(
 }
 
 const PROPINA_LEGAL = '001';
+
+/** `IndicadorBienoServicio`: 1 bien, 2 servicio. */
+const NATURE: Readonly<Record<string, 'GOODS' | 'SERVICES'>> = {
+  '1': 'GOODS',
+  '2': 'SERVICES',
+};
+
+/** The base `Totales` states for the items of each `IndicadorFacturacion`. */
+const BASE_OF: Readonly<Record<string, string>> = {
+  '1': 'MontoGravadoI1',
+  '2': 'MontoGravadoI2',
+  '3': 'MontoGravadoI3',
+  '4': 'MontoExento',
+};
+
+/** Make each rate's items add up to the base the document states for them, in proportion to their amounts. */
+function fitToBases(
+  items: ReadonlyArray<{ group: string; line: ReceivedDocumentLine }>,
+  totals: string,
+): void {
+  for (const [group, field] of Object.entries(BASE_OF)) {
+    const base = amount(text(totals, field));
+    const lines = items
+      .filter((item) => item.group === group)
+      .map(({ line }) => line);
+    const weights = lines.map((line) => line.amount ?? 0);
+    if (base === null || sum(weights) === 0) continue;
+    allocate(base, weights, 'DOP').forEach((share, index) => {
+      lines[index].amount = share;
+    });
+  }
+}
+
+function sum(values: ReadonlyArray<number | null>): number {
+  return round2(values.reduce<number>((total, value) => total + (value ?? 0), 0));
+}
 
 /**
  * The types a supplier issues to the company as a sale: 31 crédito fiscal, 32 consumo, 44 régimen

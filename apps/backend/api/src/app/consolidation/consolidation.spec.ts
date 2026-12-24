@@ -199,6 +199,7 @@ describeWithDb('group consolidation', () => {
     await make('capital', '3101', 'Capital social', AccountType.EQUITY, AccountCategory.OWNERS_EQUITY, AccountNature.CREDIT);
     await make('revenue', '4101', 'Ingresos', AccountType.REVENUE, AccountCategory.OPERATING_REVENUE, AccountNature.CREDIT);
     await make('expense', '5101', 'Gastos', AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, AccountNature.DEBIT);
+    await make('finance', '5701', 'Gastos financieros', AccountType.EXPENSE, AccountCategory.NON_OPERATING_EXPENSE, AccountNature.DEBIT);
 
     await dataSource.getRepository(OrganizationSettings).save(
       dataSource.getRepository(OrganizationSettings).create({
@@ -422,6 +423,29 @@ describeWithDb('group consolidation', () => {
   });
 
   /** A group figure has to be traceable back to the company that produced it. */
+  /**
+   * A finance cost is an expense of the group whatever block of the individual statement it sits in.
+   *
+   * The income statement stated non-operating expenses already subtracted (a negative amount), and
+   * the group added them to its expenses as they came: 600 of interest REDUCED the group's expenses
+   * by 600, so its profit read 1,200 too high — and the balance sheet, which does not go through
+   * the income statement, still balanced and gave nothing away.
+   */
+  it('counts the finance costs of every member as expenses of the group', async () => {
+    await tradeBothCompanies();
+    await post(parentId, parentJournal.id, '2026-06-30', 'Intereses', [
+      { accountId: parentAccount['finance'], debit: 600 },
+      { accountId: parentAccount['cash'], credit: 600 },
+    ]);
+    const result = await run();
+
+    const parent = result.entities.find((e) => e.role === 'PARENT')!;
+    // 4,000 of sales, 1,000 of expenses and 600 of interest.
+    expect(parent.functional.netIncome).toBe(2_400);
+    expect(parent.presented.netIncome).toBe(2_400);
+    expect(result.incomeStatement.expenses.find((line) => line.code === '5701')?.amount).toBe(600);
+  });
+
   it('records which company contributed each consolidated line', async () => {
     await tradeBothCompanies();
     const result = await run();

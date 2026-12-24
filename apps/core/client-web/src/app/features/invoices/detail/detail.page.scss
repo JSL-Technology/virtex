@@ -293,3 +293,105 @@
     cursor: not-allowed;
   }
 }
+
+// Why the authority's rules refuse the document, one reason a line (QA-05).
+.refusal-reasons {
+  margin: 0.25rem 0 0.75rem;
+  padding-left: 1.25rem;
+
+  li + li {
+    margin-top: 0.25rem;
+  }
+
+  code {
+    font-size: 0.85em;
+    margin-right: 0.25rem;
+  }
+}
+
+// This application's own notice on the document, apart from the authority's words (QA-25).
+.product-notice {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--border-color, currentColor);
+
+  p {
+    margin: 0.25rem 0 0;
+  }
+}
+
+// ── What each party said about the document, and what can be done about it ─────
+// The markup named these blocks and nothing drew them: each label ran into its value («Respuesta del
+// comprador101010632 rechazó…»), the buttons touched, and a refusal looked like any other line.
+.invoice-document .detail-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--content-secondary);
+}
+
+.authority-messages,
+.authority-qr,
+.delivery-panel,
+.rejection-panel,
+.rejection-history {
+  margin-top: var(--space-5);
+}
+
+// Its own white margin: without it a scanner cannot tell the code from a dark page.
+.authority-qr qrcode {
+  display: block;
+  width: fit-content;
+  margin-bottom: var(--space-2);
+  padding: 3mm;
+  background: #fff;
+}
+
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+
+  p {
+    margin: var(--space-1) 0 0;
+  }
+}
+
+.alert-danger {
+  border-color: var(--error-border);
+  background: var(--error-surface);
+}
+
+.alert-warning {
+  border-color: var(--warning-border);
+  background: var(--warning-surface);
+}
+
+.alert-info {
+  border-color: var(--info-border);
+  background: var(--info-surface);
+}
+
+.draft-actions,
+.authority-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.authority-actions {
+  margin-top: var(--space-5);
+}
+
+.credit-panel .field {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+
+  > span {
+    font-size: var(--text-sm);
+    color: var(--content-secondary);
+  }
+}

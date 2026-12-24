@@ -56,10 +56,10 @@ export class SriRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     const settings = await this.settingsOf(context.manager, context.organizationId, 'EC');
 
     if (!settings?.establishment || !settings?.emissionPoint) {
-      throw new RegimeNotConfigured(this.regime, 'el establecimiento y el punto de emisión del SRI');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.ec.establishment_and_point');
     }
     if (!settings.numericCode) {
-      throw new RegimeNotConfigured(this.regime, 'el código numérico de ocho dígitos');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.numeric_code');
     }
 
     const { xml, accessKey } = this.builder.build({
@@ -119,10 +119,8 @@ export class SriRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
       ...received,
       status: 'PENDING',
       trackingId: document.documentKey,
-      messages: [
-        ...received.messages,
-        'Recibido por el SRI. La autorización se consulta por separado y es la que da efecto fiscal.',
-      ],
+      messages: received.messages,
+      notice: { messageKey: 'einvoicing.ec.received_awaiting_authorization' },
     };
   }
 
@@ -142,6 +140,6 @@ export class SriRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
   }
 
   loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate> {
-    return this.certificateFor(context, this.regime, 'su certificado de firma electrónica');
+    return this.certificateFor(context, this.regime, 'einvoicing.missing.ec.certificate');
   }
 }

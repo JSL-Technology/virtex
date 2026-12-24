@@ -57,7 +57,7 @@ export class SunatRegimeAdapter extends RegimeAdapterBase implements FiscalRegim
     // series a document belongs to is the one its number was drawn from, recorded when it was drawn.
     const documentType = context.invoice.fiscalDocumentType;
     if (!documentType) {
-      throw new RegimeNotConfigured(this.regime, 'el tipo de comprobante del documento');
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.pe.document_type');
     }
     const range = await this.ranges.rangeContaining(context.manager, {
       organizationId: context.organizationId,
@@ -128,6 +128,6 @@ export class SunatRegimeAdapter extends RegimeAdapterBase implements FiscalRegim
   }
 
   loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate> {
-    return this.certificateFor(context, this.regime, 'su certificado digital y sus claves SOL');
+    return this.certificateFor(context, this.regime, 'einvoicing.missing.pe.certificate_and_sol');
   }
 }

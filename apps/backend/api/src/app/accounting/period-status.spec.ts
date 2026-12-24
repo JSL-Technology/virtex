@@ -43,7 +43,8 @@ function openPeriod(name = 'Test', endDate = addDays(today, 10)): AccountingPeri
 /**
  * A manager over a scripted calendar: `periods` answers «which period covers this date», in order,
  * for each lookup after the horizon's own (today's period, `current`); `days` is the company's
- * horizon setting.
+ * horizon setting. `held` lists the lock each lookup of a period asked for, inside the posting's
+ * transaction.
  */
 function managerFor(options: {
   days?: number | null;
@@ -51,27 +52,26 @@ function managerFor(options: {
   closing?: string | null;
   current?: AccountingPeriod | null;
   periods?: Array<AccountingPeriod | null>;
-  reread?: AccountingPeriod;
 }) {
   const periods = [...(options.periods ?? [])];
-  const query = jest.fn(async (sql: string) =>
-    sql.includes('FROM organizations o')
-      ? [{ country: null, timezone: null, days: options.days === undefined ? 31 : options.days, closing: options.closing ?? null }]
-      : [],
-  );
-  const findOne = jest.fn(async (entity: unknown, { where }: { where: { startDate: { value: string } } }) => {
+  const held: unknown[] = [];
+  const findOne = jest.fn(async (entity: { name: string }, { where, lock }: { where: { startDate: { value: string } }; lock?: unknown }) => {
     if (entity === AccountingPeriod) {
+      held.push(lock);
       if (where.startDate.value === today && options.current !== undefined) return options.current;
       return periods.length ? periods.shift() : null;
     }
+    if (entity.name === 'Organization') return { country: null, timezone: null };
+    if (entity.name === 'OrganizationSettings') return { maxFuturePostingDays: options.days === undefined ? 31 : options.days };
     return null;
   });
   const manager = {
-    query,
+    query: jest.fn(async (sql: string) => (sql.includes('current_setting') ? [{ closing: options.closing ?? null }] : [])),
     findOne,
-    findOneBy: jest.fn(async () => options.reread ?? null),
+    connection: { subscribers: [], getMetadata: ({ name }: { name: string }) => ({ tableName: name }) },
+    queryRunner: { isTransactionActive: true },
   } as unknown as EntityManager;
-  return { manager, query, findOne };
+  return { manager, held };
 }
 
 describe('resolvePostingPeriod', () => {
@@ -82,23 +82,22 @@ describe('resolvePostingPeriod', () => {
 
   it('returns the covering period and creates nothing when one exists', async () => {
     const period = openPeriod('Now');
-    const { manager } = managerFor({ current: period, periods: [period], reread: period });
+    const { manager } = managerFor({ current: period, periods: [period] });
 
     await expect(resolvePostingPeriod(manager, ORG, addDays(today, 2))).resolves.toBe(period);
     expect(openMock).not.toHaveBeenCalled();
   });
 
-  it('holds the period FOR SHARE and decides on the status read after the lock (GL-04)', async () => {
-    const before = openPeriod('Now');
-    // A close committed while this posting waited for the lock: the re-read sees it.
-    const after = { ...before, status: PeriodStatus.CLOSED } as AccountingPeriod;
-    const { manager, query } = managerFor({ current: before, periods: [before], reread: after });
+  // What the lock then sees when a close was under way is PostgreSQL's: `posting-period.integration.spec`.
+  it('reads the period with its shared lock, and decides on what that read says (GL-04)', async () => {
+    const closed = { ...openPeriod('Now'), status: PeriodStatus.CLOSED } as AccountingPeriod;
+    const { manager, held } = managerFor({ current: closed });
 
     await expect(resolvePostingPeriod(manager, ORG, today)).rejects.toMatchObject({
       messageKey: 'accounting.transaction_date_falls_accounting_period_name',
       status: 409,
     });
-    expect(query).toHaveBeenCalledWith(expect.stringContaining('FOR SHARE'), [before.id]);
+    expect(held).toEqual([{ mode: 'pessimistic_read' }]);
   });
 
   it('refuses, as unprocessable, a date no period covers when no year follows', async () => {
@@ -117,7 +116,7 @@ describe('resolvePostingPeriod', () => {
 
     it('opens that year when the posting asks for it, and resolves the new period', async () => {
       const period = openPeriod('Materialised', date);
-      const { manager } = managerFor({ days: 366, current: null, periods: [null, period], reread: period });
+      const { manager } = managerFor({ days: 366, current: null, periods: [null, period] });
 
       await expect(resolvePostingPeriod(manager, ORG, date, undefined, { openNextYear: true })).resolves.toBe(period);
       expect(openMock).toHaveBeenCalledWith(manager, ORG);
@@ -132,10 +131,10 @@ describe('resolvePostingPeriod', () => {
     });
 
     it('a check admits it without opening or locking anything: the request may still be refused (C-07)', async () => {
-      const { manager, query } = managerFor({ days: 366, current: null, periods: [null] });
+      const { manager, held } = managerFor({ days: 366, current: null, periods: [null] });
       await expect(checkPostingPeriod(manager, ORG, date)).resolves.toBeNull();
       expect(openMock).not.toHaveBeenCalled();
-      expect(query).not.toHaveBeenCalledWith(expect.stringContaining('FOR SHARE'), expect.anything());
+      expect(held).not.toContainEqual({ mode: 'pessimistic_read' });
     });
   });
 
@@ -167,7 +166,7 @@ describe('resolvePostingPeriod', () => {
   it('never ends the horizon before the end of the current period: a month-end entry always fits', async () => {
     // No days ahead at all, and the period runs ten more days.
     const current = openPeriod('Now', addDays(today, 10));
-    const { manager } = managerFor({ days: 0, current, periods: [current], reread: current });
+    const { manager } = managerFor({ days: 0, current, periods: [current] });
 
     await expect(resolvePostingPeriod(manager, ORG, addDays(today, 10))).resolves.toBe(current);
     await expect(resolvePostingPeriod(managerFor({ days: 0, current }).manager, ORG, addDays(today, 11))).rejects.toMatchObject({
@@ -181,7 +180,7 @@ describe('resolvePostingPeriod', () => {
     // at that end, past the horizon — allowed on the close's transaction, and only there.
     const end = addDays(today, 60);
     const period = openPeriod('Early', end);
-    const { manager } = managerFor({ closing: end, current: null, periods: [period], reread: period });
+    const { manager } = managerFor({ closing: end, current: null, periods: [period] });
     await expect(resolvePostingPeriod(manager, ORG, end)).resolves.toBe(period);
     await expect(resolvePostingPeriod(managerFor({ closing: end, current: null }).manager, ORG, addDays(end, 1))).rejects.toMatchObject({
       messageKey: 'accounting.posting_date_beyond_horizon',

@@ -1,0 +1,86 @@
+VALS ["vendorId=Cloud Services Inc.","supplierFiscalNumber=","supplierInvoiceNumber=INV-2026-1201","date=19/12/2026","dueDate=19/12/2026","currencyCode=USD","paymentMethodCode=03","fiscal-purchaseCategory=02","fiscal-isrRetentionType=","fiscal-withholdingServiceCategory=","fiscal-foreignServiceDetail=24","fiscal-foreignWithholdingConcept=DIGITAL","fiscal-foreignPayeeKind=2","fiscal-foreignRelatedParty=0","taxAmount=0","taxWithheld=0","incomeTaxWithheld=0","taxToCost=0","taxProportional=0","exciseAmount=0","otherTaxes=0","serviceCharge=0"]
+TOT Subtotal | 200.00 | Impuestos | 0.00 | Total del documento | 200.00 | Retenciones | −0.00 | Neto a pagar | 200.00
+NCF field present 1
+URL http://localhost:4200/e/virtex-dev/accounts-payable/new
+RESPS [
+ "400 POST http://localhost:3000/api/v1/accounts-payable {\"statusCode\":400,\"code\":\"invoices.withholding_stated_stated_not_what_applicable\",\"messageKey\":\"invoices.withholding_stated_stated_not_what_applicable\",\"params\":{\"stated\":\"0 / 0\",\"resolved\":\"0 / 0.15\",\"regimes\":\"DO-ISR-15-EXT-DIGITAL\"},\"timestamp\":\"2026-12-19T06:52:19.555Z\",\"path\":\"/api/v1/accounts-payable\"}"
+]
+TOASTS ["Virtex Dev\nPeriodo 2026-12 abierto\nConectado","Error\n\nLa retención indicada (0 / 0) no corresponde al régimen aplicable (0 / 0.15, regímenes: DO-ISR-15-EXT-DIGITAL). Si la excepción es correcta, indica el motivo en «withholdingOverrideReason»."]
+Información general
+Proveedor *
+
+NCF
+N.º de factura del proveedor
+Fecha de emisión
+Fecha de vencimiento
+Moneda
+PAB · balboa panameño
+BOB · boliviano
+VES · bolívar venezolano
+CRC · colón costarricense
+NIO · córdoba nicaragüense
+CAD · dólar canadiense
+USD · dólar estadounidense
+EUR · euro
+CHF · franco suizo
+PYG · guaraní paraguayo
+HNL · lempira hondureño
+GBP · libra esterlina
+ARS · peso argentino
+CLP · peso chileno
+COP · peso colombiano
+DOP · peso dominicano
+MXN · peso mexicano
+UYU · peso uruguayo
+GTQ · quetzal guatemalteco
+BRL · real brasileño
+PEN · sol peruano
+JPY · yen japonés
+CNY · yuan renminbi
+Forma de pago
+01 — Efectivo
+02 — Cheque, transferencia o depósito
+03 — Tarjeta de crédito o débito
+04 — Compra a crédito
+05 — Permuta
+06 — Nota de crédito
+07 — Mixto
+Detalles de la factura
+DESCRIPCIÓN
+CANT.
+PRECIO
+CUENTA DE GASTO
+TOTAL
+
+Servicio
+Bien
+200.00
+Agregar línea
+Desglose fiscal
+Ocultar
+Tipo de bienes y servicios comprados
+Sin indicar
+01 — Gastos de personal
+02 — Bienes y servicios para el trabajo
+03 — Arrendamientos
+04 — Gastos de activos fijos
+05 — Gastos de representación
+06 — Otras deducciones admitidas
+07 — Gastos financieros
+08 — Gastos extraordinarios
+09 — Compras y gastos que formarán parte del costo de venta
+10 — Adquisiciones de activos
+11 — Gastos de seguros
+
+Clasifica la compra para la declaración de compras. Sin este dato la declaración no se puede generar.
+
+Tipo de retención en ISR
+Sin indicar
+01 — Alquileres
+02 — Honorarios por servicios
+03 — Otras rentas
+04 —
+console=2 pageerror=0 failed=0 http>=400=1
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+   400 POST /api/v1/accounts-payable {"statusCode":400,"code":"invoices.withholding_stated_stated_not_what_applicable","messageKey":"invoices.withholding_stated_stated_not_what_applicable","params":{"stated":"0 / 0","resolved":"0 / 0.15","regimes":"DO-ISR-15-EXT-DIGITAL"},"timestamp":"2026-12-19T06:52:19.555Z","path":"/api/v1/accounts-

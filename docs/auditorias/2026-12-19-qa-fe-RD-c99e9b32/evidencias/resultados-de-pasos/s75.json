@@ -1,0 +1,10 @@
+{
+ "ms": 11857,
+ "console": [
+  "[warning] [i18n] Missing translation: \"common.skip_to_content\" (es)",
+  "[warning] [i18n] Missing translation: \"common.skip_to_content\" (es)"
+ ],
+ "pageerror": [],
+ "failed": [],
+ "http": []
+}

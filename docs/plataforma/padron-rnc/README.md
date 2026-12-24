@@ -1,7 +1,7 @@
 # Padrón RNC de la DGII — capacidad general del mercado RD
 
 **Fecha:** 2026-12-20 · **Estado:** propuesta (`planned`), sin cambios en el código ·
-**Decisión:** [ADR-0031](../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md) (propuesta) ·
+**Decisión:** [ADR-0032](../../arquitectura/adr/0032-padron-de-contribuyentes-dgii.md) (propuesta) ·
 Todo lo regulatorio queda **a verificar con contador o abogado local**.
 
 El archivo de contribuyentes que publica la DGII sirve y hace falta. Es la única fuente oficial que dice de
@@ -425,7 +425,7 @@ pero se puede hacer antes y por sí sola, porque sirve a todo VIRTEX.
 
 | Paso | Qué | Se acepta cuando |
 |---|---|---|
-| P1 | ADR-0031 aceptado y opinión legal pedida | El ADR pasa a «Aceptada»; la solicitud de opinión está registrada |
+| P1 | ADR-0032 aceptado y opinión legal pedida | El ADR pasa a «Aceptada»; la solicitud de opinión está registrada |
 | P2 | Tablas globales de padrón, versiones y bitácora de cargas, con su migración | `verify:rls-runtime` y la clasificación de tablas pasan; `virtex_app` no puede escribir |
 | P3 | Lector estricto del archivo corregido (el CSV y, si se confirma, el TXT), con la codificación declarada | Pruebas con el padrón sintético: un archivo cortado, vacío, con otras columnas, con otra codificación o con una fila ilegible se rechaza; los valores se guardan tal como vienen |
 | P4 | Carga versionada, umbrales, cuarentena y cambio de una sola vez | Pruebas de cuarentena y de cambio atómico en PostgreSQL |

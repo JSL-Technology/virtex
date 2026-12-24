@@ -52,7 +52,7 @@ export class CsrfGuard implements CanActivate {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest<Request & { user?: { id?: string } }>();
+    const request = context.switchToHttp().getRequest<Request & { user?: { id?: string; apiKey?: { id: string } } }>();
     const method = request.method;
 
     if (CsrfGuard.SAFE_METHODS.has(method)) {
@@ -64,6 +64,13 @@ export class CsrfGuard implements CanActivate {
       context.getClass(),
     ]);
     if (exempt) {
+      return true;
+    }
+
+    // An API key is sent by the program that holds it, in a header no browser adds on its own: there
+    // is no ambient authority to abuse. Read from the principal, not from the header, so only a key
+    // that authenticated the request exempts it.
+    if (request.user?.apiKey) {
       return true;
     }
 

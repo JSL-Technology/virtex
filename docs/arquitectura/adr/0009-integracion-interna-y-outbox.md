@@ -32,6 +32,11 @@ es un adaptador nuevo.
 
 Quince eventos en `contracts/business-events`, emitidos después del commit. La transmisión fiscal ya
 tiene outbox propio (`fiscal_submissions`); las escrituras HTTP son idempotentes (`idempotency_records`).
+Los eventos para programas de fuera (`contracts/integration-events`) se escriben en la transacción que
+los produce, en `integration_events`, con una entrega por destino en `webhook_deliveries`, y se envían
+después. Las pruebas que dejan un envío a medias y comprueban la entrega están en
+`integrations/webhooks/webhooks.integration.spec.ts`. Los eventos entre módulos siguen siendo en
+memoria.
 
 ## Cómo se verifica
 

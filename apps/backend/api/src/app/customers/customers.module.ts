@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { CustomersDataTransferProvider } from './customers-data-transfer.provider';
 import { CustomersService } from './customers.service';
 import { CustomersController } from './customers.controller';
+import { CustomersPublicController } from './public-api/customers.public.controller';
 import { Customer } from './entities/customer.entity';
 import { AuthModule } from '../auth/auth.module';
 import { CustomerPayment } from './entities/customer-payment.entity';
@@ -56,6 +57,7 @@ import { CustomersSearchSource } from './customers-search.source';
   controllers: [
     CustomerStatementsController,
     CustomersController,
+    CustomersPublicController,
     CustomerPaymentsController,
     CustomerGroupsController,
   ],

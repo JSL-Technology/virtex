@@ -251,8 +251,8 @@
   },
   "mail.mail_test.note": {
     "es": "Lo enviaste tú desde Configuración › Correo saliente.",
-    "en": "You sent this yourself from Settings › Outgoing e-mail.",
-    "pt": "Você mesmo enviou isto em Configurações › E-mail de saída."
+    "en": "You sent this yourself from Settings › Outgoing email.",
+    "pt": "Você mesmo enviou isto em Configurações › Email de saída."
   },
   "mail.mail_test.preheader": {
     "es": "Así verán tus clientes los documentos de {{company}}.",
@@ -311,7 +311,7 @@
   },
   "mail.organization_invitation.if_you_do_not_recognise": {
     "es": "Si no reconoces a esta organización, rechaza la invitación o simplemente ignórala: caduca sola.",
-    "en": "If you do not recognise this organization, decline the invitation or simply ignore it: it expires on its own.",
+    "en": "If you do not recognize this organization, decline the invitation or simply ignore it: it expires on its own.",
     "pt": "Se você não reconhece esta organização, recuse o convite ou simplesmente ignore-o: ele expira sozinho."
   },
   "mail.organization_invitation.nothing_changes_until_you_accept": {
@@ -380,7 +380,7 @@
     "pt": "Recebemos uma solicitação para redefinir a senha da sua conta em {{appName}}. Para continuar, use o botão seguro abaixo."
   },
   "mail.payment_reminder.already_paid": {
-    "es": "Si ya realizó el pago, por favor ignore este mensaje o respóndanos con el comprobante.",
+    "es": "Si ya pagaste, ignora este mensaje o respóndenos con el comprobante.",
     "en": "If you have already paid, please disregard this message or reply with the receipt.",
     "pt": "Se já efetuou o pagamento, desconsidere esta mensagem ou responda com o comprovante."
   },

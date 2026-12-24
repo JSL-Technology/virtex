@@ -89,6 +89,7 @@ export class ImpersonationService {
     });
 
     // The wildcard is absolute: only another super-admin may assume it.
+    // permission-matcher-allow: whether each side IS a super-admin, not whether it holds a right.
     if (targetPermissions.includes('*') && !actorPermissions.includes('*')) {
       throw new ForbiddenError('auth.you_cannot_impersonate_user_with_full');
     }

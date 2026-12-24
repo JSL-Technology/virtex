@@ -40,6 +40,7 @@
       "OPERATING_EXPENSE",
       "NON_OPERATING_EXPENSE",
       "COST_OF_GOODS_SOLD",
+      "INCOME_TAX_EXPENSE",
       "CASH"
     ],
     "accounting.journal_entries": [
@@ -774,10 +775,13 @@
       "unreadable_image",
       "infected",
       "unscannable",
-      "count"
+      "count",
+      "not_in_plan",
+      "reader_unavailable"
     ],
     "inbound_mail.bill_reason": [
       "unknown_supplier",
+      "other_buyer",
       "not_a_bill",
       "possible_duplicate",
       "document_number",
@@ -824,6 +828,15 @@
     "inflation_adjustment.page.run_status": [
       "POSTED",
       "REVERSED"
+    ],
+    "integrations.webhook_url": [
+      "invalid_url",
+      "scheme_not_allowed",
+      "credentials_in_url",
+      "port_not_allowed",
+      "too_long",
+      "host_unresolvable",
+      "private_address"
     ],
     "inventory.common.status": [
       "DRAFT",
@@ -933,7 +946,9 @@
       "ACCEPTED",
       "ACCEPTED_WITH_OBSERVATIONS",
       "REJECTED",
-      "ERROR"
+      "ERROR",
+      "UNKNOWN",
+      "WITHDRAWN"
     ],
     "invoices.detail.regime.status": [
       "PENDING",
@@ -943,7 +958,9 @@
       "ACCEPTED",
       "ACCEPTED_WITH_OBSERVATIONS",
       "REJECTED",
-      "ERROR"
+      "ERROR",
+      "UNKNOWN",
+      "WITHDRAWN"
     ],
     "invoices.email.tone": [
       "cordial",
@@ -2034,6 +2051,18 @@
       "09",
       "12"
     ],
+    "returns.do.option.tipo_anulacion": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10"
+    ],
     "returns.do.option.tss_proceso": [
       "am",
       "ar"
@@ -2048,10 +2077,136 @@
       "si",
       "no"
     ],
+    "pos.journal.fiscal": [
+      "pending",
+      "error"
+    ],
+    "invoices.detail.rejection.cause": [
+      "REJECTED",
+      "NEVER_DELIVERED"
+    ],
     "invoices.detail.rejection.resolution": [
       "open",
       "reissued",
       "annulled"
+    ],
+    "accounts_payable.received.answer.authority_status": [
+      "PENDING",
+      "CONTINGENCY",
+      "SENT",
+      "ACCEPTED",
+      "ACCEPTED_WITH_OBSERVATIONS",
+      "REJECTED",
+      "ERROR"
+    ],
+    "settings.fiscal.contingency.state": [
+      "PENDING",
+      "IN_PROCESS",
+      "ATTENTION",
+      "REPLACED"
+    ],
+    "fiscal_archive.folder": [
+      "ISSUED",
+      "RECEIVED",
+      "DECLARED"
+    ],
+    "fiscal_archive.source": [
+      "ISSUED",
+      "RECEIVED",
+      "DECLARED"
+    ],
+    "fiscal_archive.suffix": [
+      "receipt",
+      "rejected",
+      "record"
+    ],
+    "fiscal_archive.column": [
+      "source",
+      "type",
+      "number",
+      "day",
+      "counterparty_tax_id",
+      "counterparty_name",
+      "currency",
+      "total",
+      "status",
+      "tracking_id",
+      "sent_at",
+      "answered_at",
+      "file",
+      "digest"
+    ],
+    "fiscal_archive.status": [
+      "PENDING",
+      "NOT_CONFIGURED",
+      "SENT",
+      "CONTINGENCY",
+      "ACCEPTED",
+      "ACCEPTED_WITH_OBSERVATIONS",
+      "CONDITIONAL",
+      "REJECTED",
+      "ERROR",
+      "UNKNOWN",
+      "WITHDRAWN",
+      "RECEIVED",
+      "NOT_RECEIVED",
+      "NOT_FOUND"
+    ],
+    "settings.fiscal.unused.status": [
+      "PENDING",
+      "CONTINGENCY",
+      "SENT",
+      "ACCEPTED",
+      "ACCEPTED_WITH_OBSERVATIONS",
+      "REJECTED",
+      "ERROR"
+    ],
+    "settings.fiscal.offline_tills.state": [
+      "PENDING",
+      "AUTHORIZED",
+      "REVOKED"
+    ],
+    "settings.fiscal.offline_tills.dialog": [
+      "authorize",
+      "refuse",
+      "revoke",
+      "retire"
+    ],
+    "settings.integrations.api_keys.state": [
+      "ACTIVE",
+      "EXPIRED",
+      "REVOKED",
+      "OWNER_WITHOUT_ACCESS"
+    ],
+    "settings.integrations.webhooks.state": [
+      "ACTIVE",
+      "PAUSED",
+      "DISABLED"
+    ],
+    "settings.integrations.webhooks.delivery": [
+      "PENDING",
+      "DELIVERED",
+      "FAILED"
+    ],
+    "settings.fiscal.offline_tills.act": [
+      "authorize",
+      "refuse",
+      "revoke",
+      "retire"
+    ],
+    "settings.fiscal.offline_tills.done": [
+      "authorize",
+      "refuse",
+      "revoke",
+      "retire"
+    ],
+    "accounts_payable.received.answer.supplier_status": [
+      "PENDING",
+      "DELIVERED",
+      "NOT_RECEIVED",
+      "NOT_ELECTRONIC",
+      "SKIPPED",
+      "FAILED"
     ],
     "invoices.detail.delivery.status": [
       "pending",
@@ -2073,6 +2228,44 @@
       "authentication_failed",
       "refused",
       "unreadable_answer"
+    ],
+    "einvoicing.do.authority_message": [
+      "signature_invalid",
+      "xml_structure_invalid",
+      "signer_not_delegate",
+      "sequence_not_authorized",
+      "sequence_expired",
+      "issuer_not_electronic",
+      "issuer_does_not_exist",
+      "issuer_inactive",
+      "field_required",
+      "field_length_invalid",
+      "encf_invalid",
+      "token_not_delegated_for_tracking",
+      "tracking_not_found",
+      "file_invalid",
+      "file_type_invalid",
+      "xml_schema_invalid",
+      "xml_schema_invalid_detail",
+      "xml_signature_invalid",
+      "certificate_not_delegated_for",
+      "certificate_not_delegated",
+      "certificate_rnc_not_delegated",
+      "approval_invoice_not_found",
+      "approval_not_required_for_type",
+      "approval_not_required_for_referenced",
+      "approval_no_valid_document",
+      "approval_not_processed",
+      "document_signature_invalid",
+      "document_type_invalid",
+      "annulment_range_inverted",
+      "annulment_sequences_used",
+      "annulment_partial",
+      "annulment_line_order_invalid",
+      "annulment_failed",
+      "annulment_failed_detail",
+      "number_not_for_rnc",
+      "document_not_found"
     ]
   },
   "not_keys": [

@@ -94,6 +94,12 @@ const UNRELATED = new Set([
   // Ephemeral RSA key generation and JWKS export — signing, not encryption at rest.
   join('apps', 'backend', 'api', 'src', 'app', 'auth', 'services', 'key-management.service.ts'),
   join('apps', 'backend', 'api', 'src', 'app', 'extensions', 'services', 'signing-key.provider.ts'),
+  // A key in transit, not at rest: the signing key goes to one till under a key made for that
+  // delivery and wrapped with the till's own RSA key. Nothing is stored and no secret is derived.
+  join('apps', 'backend', 'api', 'src', 'app', 'einvoicing', 'services', 'offline-signing-kit.service.ts'),
+  // The other end of that delivery in the till's tests: written with Node alone, so that a mistake
+  // in the server's sealing cannot hide in a helper both sides share.
+  join('apps', 'pos', 'src', 'testing', 'signing-kit.ts'),
 ]);
 
 function collect(dir) {

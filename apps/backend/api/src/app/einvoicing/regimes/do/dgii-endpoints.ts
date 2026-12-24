@@ -39,12 +39,18 @@ export interface DgiiEndpoints {
    * GET — «Consulta de estado e-CF»: whether a comprobante, by RNC emisor, e-NCF, RNC comprador and
    * código de seguridad, is Aceptado, Rechazado or unknown to the DGII. What a RECEPTOR asks before
    * crediting itself a supplier's ITBIS (audit 2026-12-12, H-04).
+   *
+   * Published for TesteCF and production only: the DGII withdrew it from certification (bitácora of
+   * 28-12-2020), so it is `null` there unless a deployment pins one (R-21).
    */
-  ecfValidity: string;
+  ecfValidity: string | null;
   /** POST — submits/receives a commercial approval (aprobación comercial) response. */
   commercialApproval: string;
-  /** POST — declares an authorized range as annulled (anulación de e-NCF). */
-  voidRange: string;
+  /**
+   * POST — declares an authorized range as annulled (anulación de e-NCF). Published for TesteCF and
+   * production only, like `ecfValidity`: `null` in certification unless pinned (R-21).
+   */
+  voidRange: string | null;
   /**
    * GET — «Consulta Directorio de Servicios», by RNC: whether a buyer is an electronic receptor and
    * the hosts of its reception, commercial-approval and (optional) authentication services. Where
@@ -102,6 +108,15 @@ export function resolveDgiiEndpoints(
   const base = trim(overrides.baseUrl ?? `${ECF_HOST}/${AMBIENTE[environment]}`);
   // A deployment that pins one host (a simulator, a proxy) gets the consumo services there too.
   const consumo = trim(overrides.consumoBaseUrl ?? overrides.baseUrl ?? `${FC_HOST}/${AMBIENTE[environment]}`);
+  // The services the DGII does not publish for certification (bitácora of 28-12-2020: anulación de
+  // rangos, consulta estado, consulta trackids, consulta directorio). Asking there answered 404 every
+  // time; a pinned host (a simulator) still gets each of them.
+  const outsideCertification = (name: 'trackIds' | 'ecfValidity' | 'voidRange' | 'directory'): string | null =>
+    overrides[name] !== undefined
+      ? (overrides[name] as string | null)
+      : environment === 'CerteCF' && !overrides.baseUrl
+        ? null
+        : `${base}${PATHS[name]}`;
   return {
     environment,
     seed: overrides.seed ?? `${base}${PATHS.seed}`,
@@ -110,23 +125,11 @@ export function resolveDgiiEndpoints(
     receptionConsumo: overrides.receptionConsumo ?? `${consumo}${CONSUMO_PATHS.receptionConsumo}`,
     consumoSummaryStatus: overrides.consumoSummaryStatus ?? `${consumo}${CONSUMO_PATHS.consumoSummaryStatus}`,
     status: overrides.status ?? `${base}${PATHS.status}`,
-    // Not published for certification, like the directory: asking there answered 404 every time.
-    trackIds:
-      overrides.trackIds !== undefined
-        ? overrides.trackIds
-        : environment === 'CerteCF' && !overrides.baseUrl
-          ? null
-          : `${base}${PATHS.trackIds}`,
-    ecfValidity: overrides.ecfValidity ?? `${base}${PATHS.ecfValidity}`,
+    trackIds: outsideCertification('trackIds'),
+    ecfValidity: outsideCertification('ecfValidity'),
     commercialApproval: overrides.commercialApproval ?? `${base}${PATHS.commercialApproval}`,
-    voidRange: overrides.voidRange ?? `${base}${PATHS.voidRange}`,
-    // Not published for certification: a pinned host (a simulator) still gets one.
-    directory:
-      overrides.directory !== undefined
-        ? overrides.directory
-        : environment === 'CerteCF' && !overrides.baseUrl
-          ? null
-          : `${base}${PATHS.directory}`,
+    voidRange: outsideCertification('voidRange'),
+    directory: outsideCertification('directory'),
     timbre: overrides.timbre ?? `${base}${PATHS.timbre}`,
     timbreConsumo: overrides.timbreConsumo ?? `${consumo}${CONSUMO_PATHS.timbreConsumo}`,
   };

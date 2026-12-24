@@ -2,7 +2,7 @@ name: Merge discipline
 
 # Every change that reaches `main` arrives through a pull request whose «CI required» check was green
 # on the commit merged (audit 2026-12-12, N-04). The ruleset in .github/rulesets/main.json enforces
-# it where an owner has applied it (tools/ci/apply-branch-ruleset.sh); this workflow is the witness
+# it where an owner has applied it (tools/ci/apply-rulesets.sh); this workflow is the witness
 # either way: three merges were made with CI running or red (PR #197, PR #199, internal audit of
 # 7 Nov) and nobody was told. A merge that breaks the rule fails here and opens an issue naming it.
 
@@ -47,7 +47,7 @@ jobs:
               -f title="$title" \
               -f body="$problem
 
-          La regla (auditoría 2026-12-12, N-04): \`main\` solo recibe pull requests con «CI required» en verde sobre el commit fusionado. Revisa el CI de \`$SHA\` en main y corrige o revierte. Para hacer cumplir la regla: \`tools/ci/apply-branch-ruleset.sh\` (requiere permisos de administración)." \
+          La regla (auditoría 2026-12-12, N-04): \`main\` solo recibe pull requests con «CI required» en verde sobre el commit fusionado. Revisa el CI de \`$SHA\` en main y corrige o revierte. Para hacer cumplir la regla: \`tools/ci/apply-rulesets.sh\` (requiere permisos de administración)." \
               -f "labels[]=merge-discipline" >/dev/null || echo "::warning::Could not open the issue."
           fi
           exit 1

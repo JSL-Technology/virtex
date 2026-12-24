@@ -1,0 +1,19 @@
+TOASTS anticipo-sin-datos ["Error\n\nLa declaración «ANTICIPO-ISR» necesita el dato «ingresosBrutosAnterior»."]
+SAVED anticipo-con-datos dl/returns/ANTICIPO-ISR_borrador_202612.txt
+TOASTS anticipo-con-datos ["Error\n\nLa declaración «ANTICIPO-ISR» necesita el dato «ingresosBrutosAnterior»."]
+TOASTS ir1 ["Error\n\nEl IR-1 es la declaración de una persona física: su RNC es su cédula de 11 dígitos, y 130456781 no lo es. Una sociedad presenta el IR-2."]
+TOASTS 623 ["Error\n\nEl IR-1 es la declaración de una persona física: su RNC es su cédula de 11 dígitos, y 130456781 no lo es. Una sociedad presenta el IR-2.","Error\n\nNinguna entidad del Estado te retuvo ISR en este año fiscal: no hay 623 que enviar. Si te retuvieron, revisa que el cliente esté registrado como «Gobierno» y que el cobro lleve la retención."]
+TOASTS tss ["Error\n\nNinguna entidad del Estado te retuvo ISR en este año fiscal: no hay 623 que enviar. Si te retuvieron, revisa que el cliente esté registrado como «Gobierno» y que el cobro lleve la retención.","Error\n\nLa declaración «novedades» lleva datos que tu usuario no tiene permiso de ver (payroll:view)."]
+console=38 pageerror=0 failed=0 http>=400=4
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [warning] [i18n] Missing translation: "charts.types.empty_chart" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.default_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.line_multiple" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_single" (es)
+   [warning] [i18n] Missing translation: "charts.types.spline_multiple" (es)
+   400 GET /api/v1/compliance/returns/ANTICIPO-ISR?year=2026&month=12 {"statusCode":400,"code":"compliance.return_option_required","messageKey":"compliance.return_option_required","params":{"option":"ingresosBrutosAnterior","code":"ANTICIPO-ISR"},"timestamp":"2026-12-19T07:08:13.356Z","path":"/api/v1/compliance/returns/ANTICIPO-ISR?year=2026&month=12"}
+   422 GET /api/v1/compliance/returns/IR-1?year=2026&month=12 {"statusCode":422,"code":"returns.do.ir1_filer_not_individual","messageKey":"returns.do.ir1_filer_not_individual","params":{"taxId":"130456781"},"timestamp":"2026-12-19T07:08:26.780Z","path":"/api/v1/compliance/returns/IR-1?year=2026&month=12"}
+   422 GET /api/v1/compliance/returns/623?year=2026&month=12 {"statusCode":422,"code":"compliance.report_623_nothing_withheld","messageKey":"compliance.report_623_nothing_withheld","params":{},"timestamp":"2026-12-19T07:08:35.155Z","path":"/api/v1/compliance/returns/623?year=2026&month=12"}
+   403 GET /api/v1/compliance/returns/novedades?year=2026&month=12 {"statusCode":403,"code":"compliance.return_needs_permission","messageKey":"compliance.return_needs_permission","params":{"code":"novedades","permission":"payroll:view"},"timestamp":"2026-12-19T07:08:43.493Z","path":"/api/v1/compliance/returns/novedades?year=2026&month=12"}

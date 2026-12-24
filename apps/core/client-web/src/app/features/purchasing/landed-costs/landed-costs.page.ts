@@ -19,6 +19,7 @@ import {
   LandedCostType,
   PurchasingService,
 } from '../data/purchasing.service';
+import { sumAmounts } from '@virtex/shared/money';
 
 /**
  * Landed costs (audit 2026-11-07, CMP-21): freight, customs and insurance applied to goods already
@@ -104,7 +105,7 @@ export class LandedCostsPage implements OnInit {
 
   /** What went into the value of the stock still on hand (the rest is cost of sales). */
   absorbedOf(row: LandedCostApplication): number {
-    return Math.round(row.lines.reduce((sum, line) => sum + Number(line.absorbed), 0) * 100) / 100;
+    return sumAmounts(row.lines.map((line) => Number(line.absorbed)));
   }
 
   typeName(id: string): string {

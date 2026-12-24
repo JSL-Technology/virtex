@@ -7,6 +7,7 @@ import { StatementExportService } from '../../../../core/export/statement-export
 import {
   FinancialReportingService,
   IncomeStatementReport,
+  StatementBlock,
 } from '../../../../core/api/financial-reporting.service';
 import { defaultPeriod } from '../report-period';
 import { VxAmountComponent } from '../../../../shared/components/amount';
@@ -63,6 +64,14 @@ export class IncomeStatementPage {
 
   constructor() {
     this.load();
+  }
+
+  /** Income and expenses outside the operation: each under its own title, and only if there are any. */
+  protected afterOperations(report: IncomeStatementReport): Array<StatementBlock & { titleKey: string }> {
+    return [
+      { titleKey: 'accounting.categories.non_operating_revenue', ...report.nonOperating.income },
+      { titleKey: 'accounting.categories.non_operating_expense', ...report.nonOperating.expenses },
+    ].filter((block) => block.accounts.length > 0);
   }
 
   onDimensionFilter(filter: Record<string, string>): void {

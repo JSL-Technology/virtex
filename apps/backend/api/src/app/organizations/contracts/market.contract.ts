@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
-import { Organization } from '../entities/organization.entity';
 import { findOrganizationBaseCurrency } from './base-currency.contract';
+import { companyOf } from './company.contract';
 
 /**
  * The market a company works in, as text written for it must know it: its country, the language its
@@ -17,10 +17,7 @@ export interface OrganizationMarket {
 }
 
 export async function organizationMarket(manager: EntityManager, organizationId: string): Promise<OrganizationMarket> {
-  const organization = await manager.findOne(Organization, {
-    where: { id: organizationId },
-    select: ['id', 'country', 'booksLanguage'],
-  });
+  const organization = await companyOf(manager, organizationId);
   return {
     country: organization?.country ? organization.country.toUpperCase() : null,
     booksLanguage: organization?.booksLanguage ?? null,

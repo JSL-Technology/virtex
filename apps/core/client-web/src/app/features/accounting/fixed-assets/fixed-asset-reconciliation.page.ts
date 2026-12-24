@@ -13,6 +13,7 @@ import { NotificationService } from '../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import type { Page } from '../../../core/api/page';
 import { CapitalizationSource, FixedAssetsService, ReconciliationReport, UnlinkedAsset, UntracedPosting } from '../data/fixed-assets.service';
+import { toCents } from '@virtex/shared/money';
 
 /**
  * The register against the ledger (audit 2026-11-07, FINB-15): on a day, each asset account and
@@ -70,7 +71,7 @@ export class FixedAssetReconciliationPage implements OnInit {
     return (
       !!report &&
       report.accounts.length > 0 &&
-      report.accounts.every((row) => cents(row.difference) === 0 && cents(row.untraced) === 0 && cents(row.unlinked) === 0)
+      report.accounts.every((row) => toCents(row.difference) === 0 && toCents(row.untraced) === 0 && toCents(row.unlinked) === 0)
     );
   });
   readonly empty = computed(() => !this.loading() && !this.error() && this.accounts().length === 0);
@@ -166,7 +167,3 @@ export class FixedAssetReconciliationPage implements OnInit {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-function cents(value: number): number {
-  return Math.round(value * 100);
-}

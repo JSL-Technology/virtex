@@ -1,6 +1,6 @@
 # VIRTEX Business Network — qué cambia de la propuesta y por qué
 
-**Fecha:** 2026-12-20 · **Estado:** propuesta (`planned`) · **Decisión:** [ADR-0032](../../arquitectura/adr/0032-virtex-business-network.md)
+**Fecha:** 2026-12-20 · **Estado:** propuesta (`planned`) · **Decisión:** [ADR-0033](../../arquitectura/adr/0033-virtex-business-network.md)
 
 Responde a la pregunta «¿la propuesta original de VIRTEX Business Network cambia o se mantiene igual? Y si
 cambia, ¿qué cambia?», con la justificación de cada punto. El tiempo y el dinero no fueron criterio.
@@ -265,7 +265,7 @@ y esa llamada enviaría a un tercero los RNC de los clientes.
 **En la versión corregida:** sección nueva 4.6, fase 1 nueva, amenaza nueva en 17.6, regla nueva 55, ADR
 en 29.5 y criterio nuevo 31. El diseño completo, como capacidad general del mercado RD y no solo de la
 red, está en [el padrón RNC de la DGII](../padron-rnc/README.md) y en
-[ADR-0031](../../arquitectura/adr/0031-padron-de-contribuyentes-dgii.md).
+[ADR-0032](../../arquitectura/adr/0032-padron-de-contribuyentes-dgii.md).
 
 ### Adición 2 · La evidencia concreta de RD para cada nivel de verificación de 19.2
 
@@ -367,7 +367,7 @@ conservando la integridad de los datos, y que se tome como correcto e íntegro.
 ### Actualización del 21-12-2026 · La implantación conjunta con la API pública
 
 La propuesta de la API pública de VIRTEX ([VIRTEX API Platform](../api-platform/README.md), con su decisión en
-[ADR-0033](../../arquitectura/adr/0033-virtex-api-platform.md)) necesita las mismas bases que la red. El
+[ADR-0034](../../arquitectura/adr/0034-virtex-api-platform.md)) necesita las mismas bases que la red. El
 [plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md) fija qué se construye
 una sola vez y en qué orden. Al cruzar las dos propuestas aparecieron tres cosas que cambian esta:
 
@@ -386,7 +386,7 @@ una sola vez y en qué orden. Al cruzar las dos propuestas aparecieron tres cosa
 - **La API y los webhooks de la red son los de la API pública.**
   - **Dice:** 14.4 y 14.5 piden APIs y webhooks con versionado, autenticación, firma, reintentos y el
     resto de su lista, y 21.2 define una Integration API que gestiona webhooks.
-  - **Cambia a:** son parte de la API pública (ADR-0033): la misma dirección, el mismo contrato, las
+  - **Cambia a:** son parte de la API pública (ADR-0034): la misma dirección, el mismo contrato, las
     aplicaciones e instalaciones, los alcances del catálogo de permisos y un solo servicio de webhooks. La
     Integration API administra los canales propios de la red.
   - **Por qué:** 2.10 y 16.10 prohíben duplicar un mecanismo que ya satisface los requisitos, y las «bases
@@ -402,7 +402,7 @@ una sola vez y en qué orden. Al cruzar las dos propuestas aparecieron tres cosa
 
 **Lo que se mantiene:** los 10 cambios y las 8 adiciones, las fases y su orden, y el resto de 16.9.
 
-**En la versión corregida:** notas 🔗 en 11.4, 14.4, 14.5, 16.9 (con la fila quitada) y 21.2; ADR-0033
+**En la versión corregida:** notas 🔗 en 11.4, 14.4, 14.5, 16.9 (con la fila quitada) y 21.2; ADR-0034
 junto a ADR-0017 en las bases en paralelo, con una nota; y el pedido de venta en el «Depende de» de la
 fase 4.
 
@@ -413,9 +413,9 @@ y, en paralelo, se construyen las bases que la propia propuesta pide reutilizar.
 
 | Fase | Contenido | Por qué va en ese lugar |
 |---|---|---|
-| 0 | La fase 0 de la propuesta, más: los ADR del registro oficial (ADR-0031) y de la red (ADR-0032), las reglas de aislamiento corregidas, el análisis de amenazas, la evaluación de privacidad y la opinión legal | La sección 24 exige validar antes de crear tablas |
+| 0 | La fase 0 de la propuesta, más: los ADR del registro oficial (ADR-0032) y de la red (ADR-0033), las reglas de aislamiento corregidas, el análisis de amenazas, la evaluación de privacidad y la opinión legal | La sección 24 exige validar antes de crear tablas |
 | 1 (nueva) | Registro oficial de contribuyentes | Para reconocer empresas, la sección 4.3 pide primero comparar el identificador con una fuente oficial, y hoy no existe |
-| En paralelo | Bandeja común de eventos (ADR-0009), inicio de sesión para usuarios de fuera (ADR-0006 y ADR-0021), API pública y notificaciones firmadas (ADR-0017 y ADR-0033) | La propuesta exige la bandeja de eventos (13.4) y reutilizar el inicio de sesión (15.4), sin duplicar (2.10) |
+| En paralelo | Bandeja común de eventos (ADR-0009), inicio de sesión para usuarios de fuera (ADR-0006 y ADR-0021), API pública y notificaciones firmadas (ADR-0017 y ADR-0034) | La propuesta exige la bandeja de eventos (13.4) y reutilizar el inicio de sesión (15.4), sin duplicar (2.10) |
 | 2 | Identidad de las empresas (fase 1 de la propuesta), con la evidencia de RD | Necesita el padrón para verificar |
 | 3 | Directorio y conexiones (fase 2), privados por defecto y sin motor de permisos aparte | Necesita las identidades |
 | 4 | Intercambio entre empresas de VIRTEX (fase 3), con la e-CF por la DGII y documentos en borrador | Necesita la bandeja común de eventos y, para recibir órdenes, el pedido de venta |
@@ -446,12 +446,12 @@ decían palabra por palabra. Se listan aquí para que nada entre sin decirlo:
 | 17.8 | El cambio de cuenta queda auditado | Adición 4, con 2.7 y 17.7 |
 | 19.2 | Niveles 1 y 6 sin evidencia propia de RD | Adición 2 |
 | 24 | «Depende de» en cada fase y los entregables de la fase 1 nueva | Cómo quedan las fases |
-| 24 | ADR-0033 junto a ADR-0017 en las bases en paralelo, y el pedido de venta en el «Depende de» de la fase 4 | Actualización del 21-12-2026 |
+| 24 | ADR-0034 junto a ADR-0017 en las bases en paralelo, y el pedido de venta en el «Depende de» de la fase 4 | Actualización del 21-12-2026 |
 | 25.11 | Variación de filas, lista de excepciones, cambio de versión de una sola vez y límites de consulta | Adiciones 1 y 8 |
 | 26.5 | Lo de RD vive en `apps/backend/api/src/app/markets/do` | Cambio 5 y adiciones 1 y 2 |
 | 27 | Seis riesgos nuevos | Cambios 1 y 5 y adiciones 1, 2 y 4 |
 | 28 | Reglas nuevas 55 a 59 | Cambios 3, 5, 6 y 9 y adición 5 |
-| 29.5 | ADR-0032 para la red como capacidad | Fase 0 |
+| 29.5 | ADR-0033 para la red como capacidad | Fase 0 |
 
 ## Líneas de la versión original que cambiaron
 

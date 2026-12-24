@@ -1,0 +1,81 @@
+{
+  "environment": {
+    "node": "v22.23.5",
+    "requests": 300,
+    "concurrency": 20,
+    "transport": "fastify.inject (in process)"
+  },
+  "posSales": {
+    "name": "POST /pos/sales",
+    "requests": 300,
+    "concurrency": 20,
+    "wallSeconds": 36.82,
+    "throughputPerSecond": 8.1,
+    "latencyMs": {
+      "p50": 2284.4,
+      "p95": 3881.8,
+      "p99": 4769.3,
+      "max": 6611.6
+    },
+    "statuses": {
+      "201": 300
+    },
+    "stampedTickets": 300
+  },
+  "sameKeyBurst": {
+    "name": "POST /pos/sales ×25, one key",
+    "requests": 25,
+    "concurrency": 25,
+    "wallSeconds": 0.24,
+    "throughputPerSecond": 103.9,
+    "latencyMs": {
+      "p50": 38.5,
+      "p95": 46.6,
+      "p99": 240.4,
+      "max": 240.4
+    },
+    "statuses": {
+      "201": 1,
+      "409": 24
+    }
+  },
+  "multiTerminal": {
+    "terminals": 4,
+    "name": "POST /pos/sales across 4 tills",
+    "requests": 300,
+    "concurrency": 20,
+    "wallSeconds": 31.61,
+    "throughputPerSecond": 9.5,
+    "latencyMs": {
+      "p50": 1719.5,
+      "p95": 4222.3,
+      "p99": 6665.7,
+      "max": 8504
+    },
+    "statuses": {
+      "201": 300
+    },
+    "stampedTickets": 300
+  },
+  "journalEntries": {
+    "name": "POST /journal-entries",
+    "requests": 300,
+    "concurrency": 20,
+    "wallSeconds": 11.97,
+    "throughputPerSecond": 25.1,
+    "latencyMs": {
+      "p50": 647.9,
+      "p95": 1794.2,
+      "p99": 2943.9,
+      "max": 3934.2
+    },
+    "statuses": {
+      "201": 300
+    }
+  },
+  "crashRecovery": {
+    "posSale": 201,
+    "journalEntry": 201
+  },
+  "failures": []
+}

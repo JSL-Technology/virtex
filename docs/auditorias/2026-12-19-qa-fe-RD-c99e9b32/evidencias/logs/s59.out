@@ -1,0 +1,93 @@
+VALS ["vendorId=Pedro Martínez","supplierFiscalNumber=B0100000045","supplierInvoiceNumber=PM-0045","date=19/12/2026","dueDate=19/12/2026","currencyCode=DOP","paymentMethodCode=02","fiscal-purchaseCategory=02","fiscal-isrRetentionType=","fiscal-withholdingServiceCategory=","fiscal-foreignServiceDetail=","fiscal-foreignWithholdingConcept=","fiscal-foreignPayeeKind=","fiscal-foreignRelatedParty=","taxAmount=9000","taxWithheld=0","incomeTaxWithheld=0","taxToCost=0","taxProportional=0","exciseAmount=0","otherTaxes=0","serviceCharge=0"]
+TOT Subtotal | 50,000.00 | Impuestos | 9,000.00 | Total del documento | 59,000.00 | Retenciones | −0.00 | Neto a pagar | 59,000.00
+DESGLOSE ros servicios (personas morales) | 31 — Arrendamiento de inmuebles (a personas físicas) | 32 — Arrendamiento de inmuebles (a personas morales) | 33 — Otros arrendamientos | 41 — Reparación de activos fijos | 42 — Mantenimiento de activos fijos | 51 — Relaciones públicas | 52 — Publicidad | 53 — Promociones | 54 — Otros gastos de representación | 61 — Préstamos con bancos | 62 — Préstamos con financieras | 63 — Préstamos con personas físicas | 64 — Préstamos con organismos internacionales | 65 — Otros gastos financieros | 71 — Gastos de seguros | 81 — Cesión o uso de marcas | 82 — Transferencia de know-how | 83 — Cesión o uso de patentes | 84 — Otras regalías | Solo para proveedores del exterior. Clasifica el pago en el formato 609 de la DGII. | Concepto de la retención de ISR al exterior | Sin indicar | GENERAL — Remesas y otros pagos sin tasa especial (27 %) | ROYALTIES — Regalías o derechos de propiedad intelectual (15 %) | DIGITAL — Licencias de software, publicidad en línea, uso o almacenamiento de datos (15 %) | FREIGHT — Fletes y transporte (27 % sobre el 10 %) | DIVIDENDS — Dividendos (10 %) | INTEREST — Intereses (10 %) | NOT_SUBJECT — No sujeto (renta no de fuente dominicana o convenio) | Solo para proveedores del exterior. Determina la tasa: 27 % general, 15 % regalías y servicios digitales, 30 % sobre RD$1.000 millones. | Tipo de beneficiario del exterior (609) | Sin indicar | 1 — Persona física | 2 — Persona jurídica | Persona física (se identifica con pasaporte) o jurídica (con su número de identificación tributaria). | Parte relacionada (609) | Sin indicar | 0 — No | 1 — Sí | Si el beneficiario es parte relacionada según el artículo 281 del Código Tributario. | Impuesto facturado | Impuesto retenido | Retención de renta | Impuesto llevado al costo | Impues
+URL http://localhost:4200/e/virtex-dev/accounts-payable/new
+RESPS [
+ "400 POST http://localhost:3000/api/v1/accounts-payable {\"statusCode\":400,\"code\":\"invoices.withholding_stated_stated_not_what_applicable\",\"messageKey\":\"invoices.withholding_stated_stated_not_what_applicable\",\"params\":{\"stated\":\"0 / 0\",\"resolved\":\"1 / 0.15\",\"regimes\":\"DO-ITBIS-100-PF, DO-ISR-15-SERV-PF\"},\"timestamp\":\"2026-12-19T06:51:06.099Z\",\"path\":\"/api/v1/accounts-payable\"}"
+]
+TOASTS ["Virtex Dev\nPeriodo 2026-12 abierto\nConectado","Error\n\nLa retención indicada (0 / 0) no corresponde al régimen aplicable (1 / 0.15, regímenes: DO-ITBIS-100-PF, DO-ISR-15-SERV-PF). Si la excepción es correcta, indica el motivo en «withholdingOverrideReason»."]
+Información general
+Proveedor *
+
+NCF
+N.º de factura del proveedor
+Fecha de emisión
+Fecha de vencimiento
+Moneda
+PAB · balboa panameño
+BOB · boliviano
+VES · bolívar venezolano
+CRC · colón costarricense
+NIO · córdoba nicaragüense
+CAD · dólar canadiense
+USD · dólar estadounidense
+EUR · euro
+CHF · franco suizo
+PYG · guaraní paraguayo
+HNL · lempira hondureño
+GBP · libra esterlina
+ARS · peso argentino
+CLP · peso chileno
+COP · peso colombiano
+DOP · peso dominicano
+MXN · peso mexicano
+UYU · peso uruguayo
+GTQ · quetzal guatemalteco
+BRL · real brasileño
+PEN · sol peruano
+JPY · yen japonés
+CNY · yuan renminbi
+Forma de pago
+01 — Efectivo
+02 — Cheque, transferencia o depósito
+03 — Tarjeta de crédito o débito
+04 — Compra a crédito
+05 — Permuta
+06 — Nota de crédito
+07 — Mixto
+Detalles de la factura
+DESCRIPCIÓN
+CANT.
+PRECIO
+CUENTA DE GASTO
+TOTAL
+
+Servicio
+Bien
+50,000.00
+Agregar línea
+Desglose fiscal
+Ocultar
+Tipo de bienes y servicios comprados
+Sin indicar
+01 — Gastos de personal
+02 — Bienes y servicios para el trabajo
+03 — Arrendamientos
+04 — Gastos de activos fijos
+05 — Gastos de representación
+06 — Otras deducciones admitidas
+07 — Gastos financieros
+08 — Gastos extraordinarios
+09 — Compras y gastos que formarán parte del costo de venta
+10 — Adquisiciones de activos
+11 — Gastos de seguros
+
+Clasifica la compra para la declaración de compras. Sin este dato la declaración no se puede generar.
+
+Tipo de retención en ISR
+Sin indicar
+01 — Alquileres
+02 — Honorarios por servicios
+03 — Otras rentas
+04 — Otras rentas (rentas presuntas)
+05 — Intereses pagados a personas jurídicas residentes
+06 — Intereses pagados a personas físicas residentes
+07 — Retención por proveedores del Estado
+08 — Juegos telefónicos
+09 — Retenciones subsector de ganadería de carne bovina
+
+Solo cuando se le retuvo impuesto
+console=2 pageerror=0 failed=0 http>=400=1
+   [warning] [i18n] Missing translation: "common.skip_to_content" (es)
+   [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+   400 POST /api/v1/accounts-payable {"statusCode":400,"code":"invoices.withholding_stated_stated_not_what_applicable","messageKey":"invoices.withholding_stated_stated_not_what_applicable","params":{"stated":"0 / 0","resolved":"1 / 0.15","regimes":"DO-ITBIS-100-PF, DO-ISR-15-SERV-PF"},"timestamp":"2026-12-19T06:51:06.099Z","path":"/api

@@ -1,7 +1,7 @@
 # Registro de búsquedas web de VIRTEX API Platform (20-12-2026)
 
 **Fecha:** 2026-12-20. Son las búsquedas que respaldan el análisis de la API pública de VIRTEX:
-[VIRTEX API Platform](api-platform/README.md), [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md) y el
+[VIRTEX API Platform](api-platform/README.md), [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md) y el
 [plan de implantación conjunta con Business Network](implantacion-conjunta-api-y-business-network.md).
 
 ## Cómo leer este registro
@@ -41,22 +41,22 @@
 | [11](#búsqueda-11) | 19:19:03 | Alegra API documentación autenticación token webhooks República Dominicana facturación | 18 | [análisis](api-platform/03-analisis-inicial.md), sección 3 (fila Alegra) |
 | [12](#búsqueda-12) | 19:19:03 | Siigo API integración partners; Bsale API; Bind ERP API documentación límites | 18 | No se cita: no encontró la documentación oficial de las API de Siigo, Bsale ni Bind ERP |
 | [13](#búsqueda-13) | 19:19:13 | OpenAPI Specification 3.2.0 release September 2025 latest version 3.2.1 patch | 18 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 6; [propuesta corregida](api-platform/01-propuesta-corregida.md), 8.2. La 3.2.1, que esta búsqueda solo encontró en un agregador, se confirmó el 21-12-2026 en la [copia de la especificación](api-platform/evidencias/estandares/openapi/3.2.1.md): es del 10-09-2026, y la 3.2.0 es del 19-09-2025 (el 23 es la fecha del anuncio) |
-| [14](#búsqueda-14) | 19:19:14 | RFC 9745 Deprecation HTTP response header field March 2025 Sunset RFC 8594 | 20 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 6; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md) |
+| [14](#búsqueda-14) | 19:19:14 | RFC 9745 Deprecation HTTP response header field March 2025 Sunset RFC 8594 | 20 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 6; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md) |
 | [15](#búsqueda-15) | 19:19:15 | draft-ietf-httpapi-idempotency-key-header status 2026 Idempotency-Key HTTP header field | 5 | [cambios](api-platform/02-cambios-y-justificacion.md), adición 4 (los códigos 409, 422 y 400 del borrador del IETF) |
 | [16](#búsqueda-16) | 19:19:15 | draft-ietf-httpapi-ratelimit-headers RateLimit RateLimit-Policy header fields status 2026 | 18 | [propuesta corregida](api-platform/01-propuesta-corregida.md), nota de 9.1; [análisis](api-platform/03-analisis-inicial.md), fuentes |
-| [17](#búsqueda-17) | 19:19:16 | Standard Webhooks specification webhook-id webhook-timestamp webhook-signature v1 v1a ed25519 secret rotation | 19 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 8; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md). La variante `v1a` que encontró esta búsqueda quedó obsoleta: la [copia de la especificación](api-platform/evidencias/estandares/standard-webhooks/standard-webhooks.md), descargada el 21-12-2026, define la firma asimétrica `v2a` |
-| [18](#búsqueda-18) | 19:19:17 | OWASP API Security Top 10 2023 list BOLA broken object property level authorization unrestricted resource consumption sensitive business flows | 18 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 3 (API1:2023) y adiciones 6 (API7:2023) y 9; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md) |
-| [19](#búsqueda-19) | 19:19:27 | RFC 9700 Best Current Practice for OAuth 2.0 Security January 2025 BCP 240 sender-constrained tokens refresh token rotation | 19 | [cambios](api-platform/02-cambios-y-justificacion.md), adición 2; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md) |
+| [17](#búsqueda-17) | 19:19:16 | Standard Webhooks specification webhook-id webhook-timestamp webhook-signature v1 v1a ed25519 secret rotation | 19 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 8; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md). La variante `v1a` que encontró esta búsqueda quedó obsoleta: la [copia de la especificación](api-platform/evidencias/estandares/standard-webhooks/standard-webhooks.md), descargada el 21-12-2026, define la firma asimétrica `v2a` |
+| [18](#búsqueda-18) | 19:19:17 | OWASP API Security Top 10 2023 list BOLA broken object property level authorization unrestricted resource consumption sensitive business flows | 18 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 3 (API1:2023) y adiciones 6 (API7:2023) y 9; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md) |
+| [19](#búsqueda-19) | 19:19:27 | RFC 9700 Best Current Practice for OAuth 2.0 Security January 2025 BCP 240 sender-constrained tokens refresh token rotation | 19 | [cambios](api-platform/02-cambios-y-justificacion.md), adición 2; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md) |
 | [20](#búsqueda-20) | 19:19:28 | Keycloak 26 DPoP support standard token exchange RFC 8693 FAPI 2.0 client policies organizations feature | 17 | [cambios](api-platform/02-cambios-y-justificacion.md), adición 2 (DPoP y FAPI 2.0 en Keycloak 26.4) |
 | [21](#búsqueda-21) | 19:19:29 | GitHub Apps installation access token expires one hour JWT private key fine-grained permissions user access token intersection | 16 | [cambios](api-platform/02-cambios-y-justificacion.md), adición 1 (los tokens de instalación duran una hora) |
-| [22](#búsqueda-22) | 19:19:29 | Model Context Protocol authorization specification 2025-11-25 OAuth 2.1 RFC 9728 protected resource metadata client ID metadata documents RFC 8707 resource indicators | 12 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 12; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md). Esta búsqueda atribuía a la revisión del 28-07-2026 el RFC 8707 obligatorio para los clientes; según las [copias de la especificación](api-platform/evidencias/README.md), descargadas el 21-12-2026, ya lo era el 25-11-2025, y lo nuevo de esa revisión es el `iss` del RFC 9207 |
+| [22](#búsqueda-22) | 19:19:29 | Model Context Protocol authorization specification 2025-11-25 OAuth 2.1 RFC 9728 protected resource metadata client ID metadata documents RFC 8707 resource indicators | 12 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 12; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md). Esta búsqueda atribuía a la revisión del 28-07-2026 el RFC 8707 obligatorio para los clientes; según las [copias de la especificación](api-platform/evidencias/README.md), descargadas el 21-12-2026, ya lo era el 25-11-2025, y lo nuevo de esa revisión es el `iss` del RFC 9207 |
 | [23](#búsqueda-23) | 19:19:30 | Ley 172-13 República Dominicana protección de datos personales cesión a terceros consentimiento transferencia internacional encargado del tratamiento | 16 | [cambios](api-platform/02-cambios-y-justificacion.md), adición 10 (el consentimiento de la Ley 172-13; nada específico sobre los encargados) |
 | [24](#búsqueda-24) | 19:19:31 | CloudEvents specification 1.0.2 CNCF graduated JSON format required attributes id source specversion type | 17 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 8 (proyecto graduado de la CNCF y atributos obligatorios). Las dos cosas se confirmaron el 21-12-2026 en las [copias de CloudEvents](api-platform/evidencias/README.md) |
 | [25](#búsqueda-25) | 19:19:51 | Shopify webhook X-Shopify-Hmac-Sha256 verify base64 HMAC; GraphQL Admin API calculated query cost leaky bucket 1000 points restore rate | 19 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 8; [análisis](api-platform/03-analisis-inicial.md), sección 3 (fila Shopify) |
 | [26](#búsqueda-26) | 19:19:52 | Xero webhooks x-xero-signature HMACSHA256 intent to receive validation events batched | 19 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 8 y adición 6 |
 | [27](#búsqueda-27) | 19:19:53 | Stripe API versioning Stripe-Version header monthly releases twice yearly major acacia basil; thin events event destinations v2 | 15 | [análisis](api-platform/03-analisis-inicial.md), sección 3 (fila Stripe); [cambios](api-platform/02-cambios-y-justificacion.md), adición 5 |
-| [28](#búsqueda-28) | 19:19:54 | oasdiff breaking changes OpenAPI CI; Spectral OpenAPI linting ruleset; SDK generation Stainless Speakeasy Fern OpenAPI Generator comparison | 18 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 6 (oasdiff y Spectral); [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md). La comparación de generadores de SDK no se cita. El comando `oasdiff breaking --fail-on ERR` se confirmó el 21-12-2026 en la [documentación de oasdiff](api-platform/evidencias/terceros/oasdiff/BREAKING-CHANGES.md) |
-| [29](#búsqueda-29) | 19:19:55 | AWS WAF rate-based rule custom aggregation key header; Amazon API Gateway usage plans API keys throttling quotas not for authorization | 34 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 1; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md) |
+| [28](#búsqueda-28) | 19:19:54 | oasdiff breaking changes OpenAPI CI; Spectral OpenAPI linting ruleset; SDK generation Stainless Speakeasy Fern OpenAPI Generator comparison | 18 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 6 (oasdiff y Spectral); [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md). La comparación de generadores de SDK no se cita. El comando `oasdiff breaking --fail-on ERR` se confirmó el 21-12-2026 en la [documentación de oasdiff](api-platform/evidencias/terceros/oasdiff/BREAKING-CHANGES.md) |
+| [29](#búsqueda-29) | 19:19:55 | AWS WAF rate-based rule custom aggregation key header; Amazon API Gateway usage plans API keys throttling quotas not for authorization | 34 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 1; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md) |
 | [30](#búsqueda-30) | 19:19:56 | RFC 9457 Problem Details for HTTP APIs obsoletes RFC 7807 application/problem+json type title status detail instance | 20 | [cambios](api-platform/02-cambios-y-justificacion.md), cambio 5 |
 | [31](#búsqueda-31) | 19:20:07 | Stripe thin events v2 event destinations fetch related object instead of snapshot payload | 17 | [cambios](api-platform/02-cambios-y-justificacion.md), adición 5 (los eventos finos de Stripe) |
 | [32](#búsqueda-32) | 19:20:07 | Shopify GraphQL Admin API rate limits calculated query cost bucket size restore rate points per second | 18 | [análisis](api-platform/03-analisis-inicial.md), sección 3 (fila Shopify) |
@@ -652,7 +652,7 @@
 
 **Consulta:** `RFC 9745 Deprecation HTTP response header field March 2025 Sunset RFC 8594`
 
-**Hora:** 2026-12-20 19:19:14 UTC · **Enlaces:** 20 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 6; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md)
+**Hora:** 2026-12-20 19:19:14 UTC · **Enlaces:** 20 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 6; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md)
 
 **Resumen automático del buscador** (copia literal):
 
@@ -762,7 +762,7 @@
 
 **Consulta:** `Standard Webhooks specification webhook-id webhook-timestamp webhook-signature v1 v1a ed25519 secret rotation`
 
-**Hora:** 2026-12-20 19:19:16 UTC · **Enlaces:** 19 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 8; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md). La variante `v1a` que encontró esta búsqueda quedó obsoleta: la [copia de la especificación](api-platform/evidencias/estandares/standard-webhooks/standard-webhooks.md), descargada el 21-12-2026, define la firma asimétrica `v2a`
+**Hora:** 2026-12-20 19:19:16 UTC · **Enlaces:** 19 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 8; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md). La variante `v1a` que encontró esta búsqueda quedó obsoleta: la [copia de la especificación](api-platform/evidencias/estandares/standard-webhooks/standard-webhooks.md), descargada el 21-12-2026, define la firma asimétrica `v2a`
 
 **Resumen automático del buscador** (copia literal):
 
@@ -804,7 +804,7 @@
 
 **Consulta:** `OWASP API Security Top 10 2023 list BOLA broken object property level authorization unrestricted resource consumption sensitive business flows`
 
-**Hora:** 2026-12-20 19:19:17 UTC · **Enlaces:** 18 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 3 (API1:2023) y adiciones 6 (API7:2023) y 9; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md)
+**Hora:** 2026-12-20 19:19:17 UTC · **Enlaces:** 18 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 3 (API1:2023) y adiciones 6 (API7:2023) y 9; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md)
 
 **Resumen automático del buscador** (copia literal):
 
@@ -844,7 +844,7 @@
 
 **Consulta:** `RFC 9700 Best Current Practice for OAuth 2.0 Security January 2025 BCP 240 sender-constrained tokens refresh token rotation`
 
-**Hora:** 2026-12-20 19:19:27 UTC · **Enlaces:** 19 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), adición 2; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md)
+**Hora:** 2026-12-20 19:19:27 UTC · **Enlaces:** 19 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), adición 2; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md)
 
 **Resumen automático del buscador** (copia literal):
 
@@ -965,7 +965,7 @@
 
 **Consulta:** `Model Context Protocol authorization specification 2025-11-25 OAuth 2.1 RFC 9728 protected resource metadata client ID metadata documents RFC 8707 resource indicators`
 
-**Hora:** 2026-12-20 19:19:29 UTC · **Enlaces:** 12 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 12; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md). Esta búsqueda atribuía a la revisión del 28-07-2026 el RFC 8707 obligatorio para los clientes; según las [copias de la especificación](api-platform/evidencias/README.md), descargadas el 21-12-2026, ya lo era el 25-11-2025, y lo nuevo de esa revisión es el `iss` del RFC 9207
+**Hora:** 2026-12-20 19:19:29 UTC · **Enlaces:** 12 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 12; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md). Esta búsqueda atribuía a la revisión del 28-07-2026 el RFC 8707 obligatorio para los clientes; según las [copias de la especificación](api-platform/evidencias/README.md), descargadas el 21-12-2026, ya lo era el 25-11-2025, y lo nuevo de esa revisión es el `iss` del RFC 9207
 
 **Resumen automático del buscador** (copia literal):
 
@@ -1206,7 +1206,7 @@
 
 **Consulta:** `oasdiff breaking changes OpenAPI CI; Spectral OpenAPI linting ruleset; SDK generation Stainless Speakeasy Fern OpenAPI Generator comparison`
 
-**Hora:** 2026-12-20 19:19:54 UTC · **Enlaces:** 18 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 6 (oasdiff y Spectral); [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md). La comparación de generadores de SDK no se cita. El comando `oasdiff breaking --fail-on ERR` se confirmó el 21-12-2026 en la [documentación de oasdiff](api-platform/evidencias/terceros/oasdiff/BREAKING-CHANGES.md)
+**Hora:** 2026-12-20 19:19:54 UTC · **Enlaces:** 18 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 6 (oasdiff y Spectral); [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md). La comparación de generadores de SDK no se cita. El comando `oasdiff breaking --fail-on ERR` se confirmó el 21-12-2026 en la [documentación de oasdiff](api-platform/evidencias/terceros/oasdiff/BREAKING-CHANGES.md)
 
 **Resumen automático del buscador** (copia literal):
 
@@ -1252,7 +1252,7 @@
 
 **Consulta:** `AWS WAF rate-based rule custom aggregation key header; Amazon API Gateway usage plans API keys throttling quotas not for authorization`
 
-**Hora:** 2026-12-20 19:19:55 UTC · **Enlaces:** 34 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 1; [ADR-0033](../arquitectura/adr/0033-virtex-api-platform.md)
+**Hora:** 2026-12-20 19:19:55 UTC · **Enlaces:** 34 · **Dónde se usa:** [cambios](api-platform/02-cambios-y-justificacion.md), cambio 1; [ADR-0034](../arquitectura/adr/0034-virtex-api-platform.md)
 
 **Resumen automático del buscador** (copia literal):
 

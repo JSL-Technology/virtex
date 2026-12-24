@@ -17,7 +17,7 @@
   "consolidation.elimination.investment_in_subsidiary": {
     "es": "Inversión en {{member}} contra su patrimonio a la fecha de adquisición ({{date}}).",
     "en": "Investment in {{member}} against its equity at the acquisition date ({{date}}).",
-    "pt": "Investimento em {{member}} contra o seu património à data de aquisição ({{date}})."
+    "pt": "Investimento em {{member}} contra o seu patrimônio à data de aquisição ({{date}})."
   },
   "consolidation.line.bargain_purchase_gain": {
     "es": "Ganancia por compra en condiciones ventajosas",
@@ -67,7 +67,7 @@
   "consolidation.line.pre_acquisition_equity": {
     "es": "Patrimonio de la subsidiaria a la adquisición (parte de la controladora)",
     "en": "Subsidiary equity at acquisition (parent's share)",
-    "pt": "Património da subsidiária na aquisição (parte da controladora)"
+    "pt": "Patrimônio da subsidiária na aquisição (parte da controladora)"
   },
   "consolidation.line.translation_reserve": {
     "es": "Diferencia de conversión acumulada (ORI)",
@@ -137,7 +137,7 @@
   "consolidation.page.closing_rate": {
     "es": "Tipo de cierre",
     "en": "Closing rate",
-    "pt": "Taxa de fecho"
+    "pt": "Taxa de fechamento"
   },
   "consolidation.page.credit": {
     "es": "Haber",
@@ -182,12 +182,12 @@
   "consolidation.page.equity": {
     "es": "Patrimonio convertido",
     "en": "Translated equity",
-    "pt": "Património convertido"
+    "pt": "Patrimônio convertido"
   },
   "consolidation.page.equity_parent": {
     "es": "Patrimonio de la controladora",
     "en": "Equity attributable to the parent",
-    "pt": "Património da controladora"
+    "pt": "Patrimônio da controladora"
   },
   "consolidation.page.from": {
     "es": "Desde",
@@ -272,12 +272,12 @@
   "consolidation.page.runs": {
     "es": "Consolidaciones guardadas",
     "en": "Saved consolidations",
-    "pt": "Consolidações guardadas"
+    "pt": "Consolidações salvas"
   },
   "consolidation.page.subtitle": {
     "es": "Estados consolidados (NIIF 10 / NIC 21) con cada eliminación como asiento. Cada corrida se guarda.",
     "en": "Consolidated statements (IFRS 10 / IAS 21) with every elimination as an entry. Every run is kept.",
-    "pt": "Demonstrações consolidadas (IFRS 10 / IAS 21) com cada eliminação como lançamento. Cada execução é guardada."
+    "pt": "Demonstrações consolidadas (IFRS 10 / IAS 21) com cada eliminação como lançamento. Cada execução fica salva."
   },
   "consolidation.page.title": {
     "es": "Consolidación del grupo",
@@ -297,7 +297,7 @@
   "consolidation.page.total_liabilities_equity": {
     "es": "Pasivo y patrimonio",
     "en": "Liabilities and equity",
-    "pt": "Passivo e património"
+    "pt": "Passivo e patrimônio"
   },
   "consolidation.page.translation_reserve": {
     "es": "Diferencia de conversión",
@@ -347,7 +347,7 @@
   "consolidation.warning.intercompany_transaction_transaction_status_only_one": {
     "es": "La operación intercompañía {{transaction}} está en estado {{status}}: solo una de sus dos mitades está registrada, por lo que no se elimina.",
     "en": "Intercompany transaction {{transaction}} is {{status}}: only one of its two halves is recorded, so it is not eliminated.",
-    "pt": "A operação intercompanhia {{transaction}} está em estado {{status}}: apenas uma das duas metades está registada, pelo que não é eliminada."
+    "pt": "A operação intercompanhia {{transaction}} está em estado {{status}}: apenas uma das duas metades está registrada, pelo que não é eliminada."
   },
   "consolidation.warning.intragroup_balance_mismatch": {
     "es": "Los saldos entre {{left}} y {{right}} no coinciden (por cobrar {{receivable}}, por pagar {{payable}}): la diferencia se presentó en la diferencia de conversión. Concílialos.",
@@ -357,7 +357,7 @@
   "consolidation.warning.intragroup_sales_mismatch": {
     "es": "{{seller}} vendió {{sold}} a {{buyer}}, que registró compras por {{bought}}: concilia la diferencia (documentos pendientes de registrar o conversión).",
     "en": "{{seller}} sold {{sold}} to {{buyer}}, which recorded purchases of {{bought}}: reconcile the difference (documents not yet recorded, or translation).",
-    "pt": "{{seller}} vendeu {{sold}} a {{buyer}}, que registou compras de {{bought}}: concilie a diferença (documentos por registar ou conversão)."
+    "pt": "{{seller}} vendeu {{sold}} a {{buyer}}, que registrou compras de {{bought}}: concilie a diferença (documentos por registrar ou conversão)."
   },
   "consolidation.warning.investment_account_missing": {
     "es": "No se encontró la cuenta de inversión en {{member}} entre los activos de la controladora: la eliminación se presenta en una línea propia. Revisa la cuenta indicada en la subsidiaria.",
@@ -370,24 +370,24 @@
     "pt": "O balanço individual de {{member}} está desequilibrado em {{amount}}."
   },
   "consolidation.warning.no_acquisition_cost": {
-    "es": "{{member}} no tiene costo de adquisición: la inversión no se elimina y el patrimonio a la adquisición queda en el patrimonio del grupo. Registra el costo en Ajustes › Subsidiarias.",
-    "en": "{{member}} has no acquisition cost: the investment is not eliminated and the equity at acquisition stays in group equity. Record the cost in Settings › Subsidiaries.",
-    "pt": "{{member}} não tem custo de aquisição: o investimento não é eliminado e o património na aquisição fica no património do grupo. Registe o custo em Ajustes › Subsidiárias."
+    "es": "{{member}} no tiene costo de adquisición: la inversión no se elimina y el patrimonio a la adquisición queda en el patrimonio del grupo. Registra el costo en Configuración › Estructura empresarial.",
+    "en": "{{member}} has no acquisition cost: the investment is not eliminated and the equity at acquisition stays in group equity. Record the cost in Settings › Company structure.",
+    "pt": "{{member}} não tem custo de aquisição: o investimento não é eliminado e o patrimônio na aquisição fica no patrimônio do grupo. Registre o custo em Configurações › Estrutura empresarial."
   },
   "consolidation.warning.no_acquisition_date": {
     "es": "Sin fecha de adquisición registrada: el patrimonio se convirtió a la tasa de cierre en lugar de la histórica (NIC 21.39(b)).",
     "en": "No acquisition date on record: equity was translated at the closing rate rather than the historical one (IAS 21.39(b)).",
-    "pt": "Sem data de aquisição registada: o património foi convertido à taxa de fecho em vez da histórica (IAS 21.39(b))."
+    "pt": "Sem data de aquisição registrada: o patrimônio foi convertido à taxa de fechamento em vez da histórica (IAS 21.39(b))."
   },
   "consolidation.warning.no_acquisition_rate": {
     "es": "Sin tasa de {{from}} a {{to}} en la fecha de adquisición {{date}}; se usó la tasa de cierre.",
     "en": "No {{from}} to {{to}} rate on the acquisition date {{date}}; the closing rate was used.",
-    "pt": "Sem taxa de {{from}} para {{to}} na data de aquisição {{date}}; usou-se a taxa de fecho."
+    "pt": "Sem taxa de {{from}} para {{to}} na data de aquisição {{date}}; usou-se a taxa de fechamento."
   },
   "consolidation.warning.no_average_rate": {
     "es": "Sin cotizaciones de {{from}} a {{to}} dentro del período; se usó la tasa de cierre como promedio.",
     "en": "No {{from}} to {{to}} quotations within the period; the closing rate was used as the average.",
-    "pt": "Sem cotações de {{from}} para {{to}} dentro do período; usou-se a taxa de fecho como média."
+    "pt": "Sem cotações de {{from}} para {{to}} dentro do período; usou-se a taxa de fechamento como média."
   },
   "consolidation.warning.no_consolidation_map": {
     "es": "Sin mapa de consolidación para {{member}}: sus cuentas se presentan con su propia codificación.",
@@ -396,7 +396,7 @@
   },
   "consolidation.warning.unrealised_profit_not_eliminated": {
     "es": "{{buyer}} compró mercancía a {{seller}}: el margen no realizado en su inventario al cierre no se elimina automáticamente (verificar con el contador).",
-    "en": "{{buyer}} bought goods from {{seller}}: the unrealised profit in its closing inventory is not eliminated automatically (check with your accountant).",
-    "pt": "{{buyer}} comprou mercadoria a {{seller}}: a margem não realizada no seu inventário de fecho não é eliminada automaticamente (verifique com o contabilista)."
+    "en": "{{buyer}} bought goods from {{seller}}: the unrealized profit in its closing inventory is not eliminated automatically (check with your accountant).",
+    "pt": "{{buyer}} comprou mercadoria a {{seller}}: a margem não realizada no seu inventário de fechamento não é eliminada automaticamente (verifique com o contabilista)."
   }
 }

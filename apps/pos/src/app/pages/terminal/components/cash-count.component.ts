@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
-import { CashCountLine, CashDenomination, cashDenominationsOf, tallyCashCount } from '@virtex/shared/types';
+import { roundAmount, tallyCashCount } from '@virtex/shared/money';
+import { CashCountLine, CashDenomination, cashDenominationsOf } from '@virtex/shared/types';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 
 /** What the counter reports: the lines with a quantity, largest first, and what they add up to. */
@@ -166,7 +167,7 @@ export class CashCountComponent {
   }
 
   protected amountOf(d: CashDenomination): number {
-    return (Math.round(d.value * 100) * (this.quantityOf(d) ?? 0)) / 100;
+    return roundAmount(d.value * (this.quantityOf(d) ?? 0));
   }
 
   protected setQuantity(d: CashDenomination, event: Event): void {

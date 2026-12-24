@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm';
 import { auditTrailFor } from '../../audit/contracts/audit-trail.testing';
+import { workflowEngineFor } from '../../workflow-engine/contracts/workflow-engine.testing';
 import { ApprovalHandlerRegistry } from '../approval-handler.registry';
 import { ApprovalPolicyStep } from '../entities/approval-policy-step.entity';
 import { ApprovalPolicy, DocumentTypeForApproval } from '../entities/approval-policy.entity';
@@ -40,7 +41,16 @@ export async function approvalsFor(
   await dataSource.manager.save(dataSource.manager.create(ApprovalPolicyStep, { policyId, order: 1, minAmount: policy.minAmount, roleId: policy.roleId }));
   const handlers = new ApprovalHandlerRegistry();
   const requests = dataSource.getRepository(ApprovalRequest);
-  const workflows = new WorkflowsService(dataSource.getRepository(ApprovalPolicy), requests, handlers, auditTrailFor(dataSource), dataSource);
+  const { engine, definitions } = workflowEngineFor(dataSource);
+  const workflows = new WorkflowsService(
+    dataSource.getRepository(ApprovalPolicy),
+    requests,
+    handlers,
+    auditTrailFor(dataSource),
+    dataSource,
+    engine,
+    definitions,
+  );
   const requestOf = (documentId: string) => requests.findOneByOrFail({ documentId });
   return {
     workflows,

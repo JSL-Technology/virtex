@@ -9,12 +9,15 @@ import { ScriptedScanner, notScanning, unavailableScanner } from '../../common/u
 import { pdfCarryingEicar } from '../../common/uploads/testing/malware-samples';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 
+/** The electronic document a supplier mails: what it states needs no model to be read. */
+const electronicXml = Buffer.from('<?xml version="1.0"?><ECF><Encabezado><IdDoc><eNCF>E310000000101</eNCF></IdDoc></Encabezado></ECF>');
+
 const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCaptureSuggestion =>
   ({
     attachment: { id: 'att-1', fileName: 'f.pdf', mimeType: 'application/pdf' },
     documentKind: 'invoice',
     market: { countryCode: 'DO', generic: false, documentKind: 'NCF' },
-    supplier: { match: { id: 'sup-1', name: 'Distribuidora', taxId: '131246753' }, name: 'Distribuidora', taxId: '131246753', taxIdValid: true, registry: null },
+    supplier: { match: { id: 'sup-1', name: 'Distribuidora', taxId: '131246753' }, name: 'Distribuidora', taxId: '131246753', taxIdValid: true, registry: null, contact: null },
     bill: {
       supplierFiscalNumber: 'B0100000123',
       modifiedSupplierFiscalNumber: null,
@@ -30,7 +33,7 @@ const suggestion = (overrides: Partial<BillCaptureSuggestion> = {}): BillCapture
       total: 6773.2,
     },
     lines: [{ description: 'Cemento', quantity: 10, unitPrice: 574, total: 5740, productId: 'cement', expenseAccountId: null, matchedBy: 'history' }],
-    checks: { supplierDocument: { status: 'ok', error: null, type: 'B01', warnings: [] }, arithmetic: [], duplicateBillId: null, sameFileBillId: null },
+    checks: { supplierDocument: { status: 'ok', error: null, type: 'B01', warnings: [] }, arithmetic: [], duplicateBillId: null, sameFileBillId: null, otherBuyerTaxId: null },
     confidence: { supplier: 1, document: 1, dates: 1, amounts: 1, lines: 1 },
     ...overrides,
   }) as BillCaptureSuggestion;
@@ -57,17 +60,31 @@ const message: InboundMailMessage = {
   mailboxOwnerUserId: null,
 };
 
-function build(read: BillCaptureSuggestion, poRows: unknown[] = [], scanner: MalwareScanner = notScanning()) {
+function build(
+  read: BillCaptureSuggestion,
+  poRows: unknown[] = [],
+  {
+    inPlan = true,
+    available = true,
+    electronic = read,
+    scanner = notScanning(),
+  }: { inPlan?: boolean; available?: boolean; electronic?: BillCaptureSuggestion; scanner?: MalwareScanner } = {},
+) {
   const dataSource = fakeTenantDataSource();
   (dataSource as unknown as { query: unknown }).query = jest.fn(async () => poRows);
-  const capture = { capture: jest.fn(async () => read) };
+  const capture = {
+    capture: jest.fn(async () => read),
+    readElectronicDocument: jest.fn(async (_organizationId: string, _userId: null, document: SupplierDocument) => (document.kind === 'xml' ? electronic : null)),
+    stage: jest.fn(async (_organizationId: string, _userId: null, document: SupplierDocument) => ({ id: `staged-${document.fileName}` })),
+    attach: jest.fn(async () => undefined),
+  };
   const bills = { create: jest.fn(async () => ({ id: 'bill-1', supplierFiscalNumber: 'B0100000123' })) };
   const handler = new BillMailHandler(
     new InboundMailHandlerRegistry(),
     capture as never,
     bills as never,
-    { checkFeature: async () => true } as never,
-    { available: () => true } as never,
+    { checkFeature: async () => inPlan } as never,
+    { available: () => available } as never,
     new UploadInspector(scanner),
     dataSource,
   );
@@ -92,11 +109,19 @@ describe('BillMailHandler', () => {
   });
 
   it('leaves anything in doubt for a person, with what was read', async () => {
-    const { handler, bills } = build(suggestion({ supplier: { match: null, name: 'Nuevo', taxId: '131246753', taxIdValid: true, registry: null } }));
+    const { handler, bills } = build(suggestion({ supplier: { match: null, name: 'Nuevo', taxId: '131246753', taxIdValid: true, registry: null, contact: null } }));
     const outcome = await handler.handle(message);
     expect(bills.create).not.toHaveBeenCalled();
     expect(outcome.status).toBe('NEEDS_REVIEW');
     expect((outcome.review as { bills: Array<{ reasons: string[] }> }).bills[0].reasons).toEqual(['unknown_supplier']);
+  });
+
+  it('leaves for a person a document that names another company as its buyer', async () => {
+    const read = suggestion();
+    const { handler, bills } = build({ ...read, checks: { ...read.checks, otherBuyerTaxId: '130862346' } });
+    const outcome = await handler.handle(message);
+    expect(bills.create).not.toHaveBeenCalled();
+    expect((outcome.review as { bills: Array<{ reasons: string[] }> }).bills[0].reasons).toEqual(['other_buyer']);
   });
 
   it('rejects a message with no document to read', async () => {
@@ -150,7 +175,7 @@ describe('BillMailHandler', () => {
     const scanner = new ScriptedScanner((bytes) =>
       bytes.equals(pdfCarryingEicar()) ? { outcome: 'infected', signature: 'Win.Test.EICAR_HDB-1' } : { outcome: 'clean' },
     );
-    const { handler, capture } = build(suggestion(), [], scanner);
+    const { handler, capture } = build(suggestion(), [], { scanner });
     const outcome = await handler.handle({
       ...message,
       attachments: [attached('v', 'factura.pdf', pdfCarryingEicar(), 'application/pdf'), attached('a', 'f.pdf', samplePdf(), 'application/pdf')],
@@ -162,7 +187,7 @@ describe('BillMailHandler', () => {
   });
 
   it('fails the message, for the queue to try again, while the scanner gives no verdict', async () => {
-    const { handler, capture, bills } = build(suggestion(), [], unavailableScanner());
+    const { handler, capture, bills } = build(suggestion(), [], { scanner: unavailableScanner() });
     await expect(handler.handle(message)).rejects.toMatchObject({ status: 503, code: MALWARE_SCAN_UNAVAILABLE });
     expect(capture.capture).not.toHaveBeenCalled();
     expect(bills.create).not.toHaveBeenCalled();
@@ -183,13 +208,74 @@ describe('BillMailHandler', () => {
     expect(read.orientation).toBeUndefined();
   });
 
+  // The electronic document is read field by field: neither a plan with AI nor the model has a part in it.
+  describe('an electronic document needs no model', () => {
+    const xml = attached('x', 'E310000000101.xml', electronicXml, 'text/xml');
+    const printed = attached('p', 'E310000000101.pdf', samplePdf(), 'application/pdf');
+    const another = attached('o', 'cotizacion.pdf', samplePdf(), 'application/pdf');
+    const electronic = suggestion({ bill: { ...suggestion().bill, supplierFiscalNumber: 'E310000000101' } });
+    const drafted = [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123', link: '/accounts-payable/bill-1' }];
+
+    it.each([
+      ['the plan has no AI', { inPlan: false }],
+      ['the model is not available', { available: false }],
+    ])('is drafted when %s', async (_name, how) => {
+      const { handler, capture } = build(suggestion(), [], { ...how, electronic });
+      expect(await handler.handle({ ...message, attachments: [xml] })).toEqual({ status: 'PROCESSED', records: drafted });
+      expect(capture.capture).not.toHaveBeenCalled();
+    });
+
+    it('keeps its printed copy with the bill, whichever comes first, and asks no model to read it again', async () => {
+      const { handler, capture, bills } = build(suggestion(), [], { electronic });
+      expect(await handler.handle({ ...message, attachments: [printed, xml] })).toEqual({ status: 'PROCESSED', records: drafted });
+      expect(bills.create).toHaveBeenCalledTimes(1);
+      expect(capture.capture).not.toHaveBeenCalled();
+      expect(capture.attach).toHaveBeenCalledWith('org-1', 'bill-1', { id: 'staged-E310000000101.pdf' });
+    });
+
+    it.each([
+      ['not_in_plan', { inPlan: false }],
+      ['reader_unavailable', { available: false }],
+    ])('names the other files nobody read: %s', async (reason, how) => {
+      const { handler } = build(suggestion(), [], { ...how, electronic });
+      expect(await handler.handle({ ...message, attachments: [another, xml] })).toEqual({
+        status: 'NEEDS_REVIEW',
+        records: drafted,
+        review: { bills: [], unread: [{ attachmentId: 'o', fileName: 'cotizacion.pdf', reason }] },
+      });
+    });
+
+    it('without one, a message waits for the model, or says that the plan does not read it', async () => {
+      const waiting = build(suggestion(), [], { available: false });
+      await expect(waiting.handler.handle(message)).rejects.toThrow('AI not available');
+      expect(await build(suggestion(), [], { inPlan: false }).handler.handle(message)).toMatchObject({ status: 'REJECTED', reason: 'inbound_mail.not_in_plan' });
+      expect(waiting.bills.create).not.toHaveBeenCalled();
+    });
+  });
+
   it('names every reason a read bill needs a person', () => {
     const doubtful = suggestion({
       documentKind: 'receipt',
-      checks: { supplierDocument: { status: 'invalid', error: 'format', type: null, warnings: [] }, arithmetic: [{ kind: 'subtotal_tax_vs_total', computed: 1, total: 2 }], duplicateBillId: 'b', sameFileBillId: null },
-      lines: [{ description: 'x', quantity: 1, unitPrice: 1, total: 1, productId: null, expenseAccountId: null, matchedBy: null }],
+      checks: { supplierDocument: { status: 'invalid', error: 'format', type: null, warnings: [] }, arithmetic: [{ kind: 'subtotal_tax_vs_total', computed: 1, total: 2 }], duplicateBillId: 'b', sameFileBillId: null, otherBuyerTaxId: null },
+      lines: [{ description: 'x', quantity: 1, unitPrice: 1, total: 1, nature: null, taxRate: null, productId: null, expenseAccountId: null, matchedBy: null }],
     });
     expect(reviewReasons(doubtful)).toEqual(['not_a_bill', 'possible_duplicate', 'document_number', 'arithmetic', 'unmatched_lines']);
     expect(draftFrom(suggestion(), null)).not.toHaveProperty('purchaseOrderId');
+  });
+
+  it('drafts an electronic document with the rate and nature of its lines and its other taxes (QA-17)', () => {
+    const base = suggestion();
+    const dto = draftFrom(
+      suggestion({
+        source: 'ELECTRONIC_DOCUMENT',
+        bill: { ...base.bill, exciseAmount: 100, otherTaxes: null },
+        lines: [{ ...base.lines[0], nature: 'GOODS', taxRate: 0.18 }],
+      }),
+      null,
+    );
+    expect(dto).toMatchObject({ exciseAmount: 100, lines: [{ nature: 'GOODS', taxRate: 0.18 }] });
+    expect(dto).not.toHaveProperty('otherTaxes');
+    // One read before the lines carried them says nothing about either.
+    expect(draftFrom(base, null).lines[0]).not.toHaveProperty('taxRate');
   });
 });

@@ -23,8 +23,9 @@ import { ActiveOrganizationService } from '../../../../core/tenancy/active-organ
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ChartOfAccountsApiService } from '../../data/chart-of-accounts.service';
 import { VX_SELECT } from '../../../../shared/components/select';
+import { roundTyped, toCents } from '@virtex/shared/money';
 
-const cents = (value: unknown): number => Math.round(Number(value || 0) * 100);
+const cents = (value: unknown): number => toCents(roundTyped(value || 0));
 
 /** A line is a debit or a credit: exactly one side, and more than zero. */
 function oneSide(group: AbstractControl): ValidationErrors | null {

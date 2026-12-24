@@ -1,0 +1,86 @@
+<vx-dialog size="md" [titleKey]="title()" [busy]="busy()" [closeOnScrim]="!secret()" [closeOnEscape]="!secret()" [hideCloseButton]="!!secret()" (dismissed)="dismissed.emit()">
+  <div class="integration-dialog">
+    @if (secret(); as issued) {
+      <vx-issued-secret inputId="webhook-secret" labelKey="settings.integrations.webhooks.secret" noteKey="settings.integrations.webhooks.once" [value]="issued" />
+      <p class="hint-message">{{ 'settings.integrations.webhooks.how_to_verify' | translate }}</p>
+    } @else if (act() === 'rotate') {
+      <p>{{ 'settings.integrations.webhooks.rotate_help' | translate: { name: webhook()?.name } }}</p>
+      <div class="field">
+        <label for="webhook-overlap">{{ 'settings.integrations.overlap.label' | translate }}</label>
+        <select id="webhook-overlap" (change)="overlap.set(+$any($event.target).value)">
+          @for (hours of overlaps; track hours) {
+            <option [value]="hours" [selected]="hours === overlap()">{{ overlapLabels[hours] | translate }}</option>
+          }
+        </select>
+      </div>
+    } @else {
+      <div class="field">
+        <label for="webhook-name">{{ 'settings.integrations.name' | translate }} *</label>
+        <input
+          id="webhook-name"
+          type="text"
+          required
+          cdkFocusInitial
+          autocomplete="off"
+          [attr.maxlength]="maxName"
+          [value]="name()"
+          [attr.aria-invalid]="checked() && nameMissing()"
+          [attr.aria-describedby]="checked() && nameMissing() ? 'webhook-name-error' : null"
+          (input)="name.set($any($event.target).value)"
+        />
+        @if (checked() && nameMissing()) {
+          <p id="webhook-name-error" class="error-message" role="alert">{{ 'settings.integrations.name_required' | translate }}</p>
+        }
+      </div>
+      <div class="field">
+        <label for="webhook-url">{{ 'settings.integrations.webhooks.url' | translate }} *</label>
+        <input
+          id="webhook-url"
+          type="url"
+          required
+          inputmode="url"
+          autocomplete="off"
+          spellcheck="false"
+          [attr.maxlength]="maxUrl"
+          [value]="url()"
+          [attr.aria-invalid]="!!urlError()"
+          aria-describedby="webhook-url-help"
+          (input)="writeUrl($any($event.target).value)"
+        />
+        <p id="webhook-url-help" [class]="urlError() ? 'error-message' : 'hint-message'" [attr.role]="urlError() ? 'alert' : null">
+          {{ urlError() ?? 'settings.integrations.webhooks.url_help' | translate }}
+        </p>
+      </div>
+
+      <fieldset class="integration-choices" [attr.aria-describedby]="checked() && !chosen().length ? 'webhook-events-error' : null">
+        <legend>{{ 'settings.integrations.webhooks.tell_of' | translate }} *</legend>
+        @for (event of events; track event.type) {
+          <!-- One the person may not see can be taken away, never added. -->
+          <label [class.is-unavailable]="!event.held">
+            <input type="checkbox" [value]="event.type" [disabled]="!event.held && !chosen().includes(event.type)" [checked]="chosen().includes(event.type)" (change)="toggle(event.type)" />
+            <span>
+              {{ eventLabels[event.type] | translate }} <code>{{ event.type }}</code>
+              @if (!event.held) {
+                <span class="integration-detail">{{ 'settings.integrations.not_yours' | translate }}</span>
+              }
+            </span>
+          </label>
+        }
+        @if (checked() && !chosen().length) {
+          <p id="webhook-events-error" class="error-message" role="alert">{{ 'settings.integrations.webhooks.events_required' | translate }}</p>
+        }
+      </fieldset>
+    }
+  </div>
+
+  <ng-container dialogActions>
+    @if (secret()) {
+      <button type="button" class="primary-button" (click)="dismissed.emit()">{{ 'settings.integrations.kept' | translate }}</button>
+    } @else {
+      <button type="button" class="secondary-button" [disabled]="busy()" (click)="dismissed.emit()">{{ 'common.cancel' | translate }}</button>
+      <button type="button" class="primary-button" [disabled]="busy()" (click)="confirm()" data-testid="webhook-confirm">
+        {{ (busy() ? 'settings.integrations.working' : act() === 'rotate' ? 'settings.integrations.webhooks.rotate' : 'common.save') | translate }}
+      </button>
+    }
+  </ng-container>
+</vx-dialog>
