@@ -1,5 +1,6 @@
 import { excise, EXCISE_KEYS as K } from './excise';
-import { exciseCatalogueCoverage, officialSpecificExcise, SPECIFIC_EXCISE_PERIODS } from './excise-specific-amounts';
+import { publishedContentIssues } from '../..';
+import { exciseCatalogueCoverage, officialSpecificExcise, specificExcise } from './excise-specific-amounts';
 import type { MarketExciseInput } from '../../contracts';
 
 /** What the engine does with a component: per unit × quantity, plus rate × base, rounded once. */
@@ -185,14 +186,43 @@ describe('Dominican ISC específico: the official amounts by period', () => {
     expect(excise.compute(input({ date: '2026-10-15', specificRate: null })).ok).toBe(true);
   });
 
-  it('declares how far it reaches, and no two periods overlap', () => {
-    expect(excise.specificCoverage?.()).toEqual(exciseCatalogueCoverage());
-    expect(exciseCatalogueCoverage()).toEqual({ from: '2026-10-01', to: '2026-12-31' });
-    const sorted = [...SPECIFIC_EXCISE_PERIODS].sort((a, b) => a.from.localeCompare(b.from));
-    for (const [index, period] of sorted.entries()) {
-      expect(period.from <= period.to).toBe(true);
-      if (index > 0) expect(sorted[index - 1].to < period.from).toBe(true);
-      expect(period.source).toMatch(/^ISC-\d{2} /);
-    }
+  describe('as published data', () => {
+    const { definition, content } = specificExcise;
+    const nextYear = { from: '2027-01-01', to: '2027-12-31', source: 'QA' };
+    const withNextYear = {
+      amounts: [
+        ...content['amounts'],
+        { base: 'ALCOHOL_LITRE', amount: 800, ...nextYear },
+        { base: 'CIGARETTES_PACK_10', amount: 34, ...nextYear },
+        { base: 'CIGARETTES_PACK_20', amount: 68, ...nextYear },
+      ],
+    };
+    afterEach(() => specificExcise.reset());
+
+    it('declares how far it reaches, and every amount says where it was read', () => {
+      expect(excise.specificCoverage?.()).toEqual(exciseCatalogueCoverage());
+      expect(exciseCatalogueCoverage()).toEqual({ from: '2026-10-01', to: '2026-12-31' });
+      expect(definition.coversUntil(content)).toBe('2026-12-31');
+      expect(publishedContentIssues(definition, content)).toEqual([]);
+      for (const row of content['amounts']) expect(row['source']).toMatch(/^ISC-\d{2} /);
+    });
+
+    it('charges the amounts of a new year from the moment a version with them is in force', () => {
+      specificExcise.install(withNextYear, { versionId: 'v2', revision: 2 });
+      expect(officialSpecificExcise('006', '2027-01-01')?.amount).toBe(800);
+      expect(officialSpecificExcise('006', '2026-12-31')?.amount).toBe(768.65);
+      expect(exciseCatalogueCoverage()).toEqual({ from: '2026-10-01', to: '2027-12-31' });
+    });
+
+    it('refuses two periods that overlap, and a period without its three amounts', () => {
+      const overlapping = { amounts: [...content['amounts'], { base: 'ALCOHOL_LITRE', amount: 1, from: '2026-12-31', to: '2027-03-31', source: 'QA' }] };
+      expect(publishedContentIssues(definition, overlapping)).toMatchObject([{ key: 'published_data.issue.overlapping_period', table: 'amounts' }]);
+      const incomplete = { amounts: withNextYear.amounts.filter((row) => row['base'] !== 'CIGARETTES_PACK_10' || row['from'] !== '2027-01-01') };
+      expect(publishedContentIssues(definition, incomplete)).toEqual([
+        { key: 'published_data.issue.period_incomplete', table: 'amounts', row: null, column: 'base', args: { from: '2027-01-01', missing: 'CIGARETTES_PACK_10' } },
+      ]);
+      // Known to the end of 2026 only: the year cannot be answered for with one amount missing.
+      expect(definition.coversUntil(incomplete)).toBe('2026-12-31');
+    });
   });
 });

@@ -3,7 +3,8 @@ import { DOMINICAN_BANKS, type ReferenceBank } from './do-banks';
 export type { ReferenceBank } from './do-banks';
 
 /**
- * The official bank lists the product ships, by ISO 3166-1 alpha-2 country.
+ * The official bank lists the program ships with, by ISO 3166-1 alpha-2 country: what applies until
+ * the platform's team publishes a newer version (`banks.dataset.ts`).
  *
  * A country is added here only with a list taken from its regulator, under the rules
  * `do-banks.ts` states; a country without one offers no import rather than a guessed list.
@@ -11,10 +12,6 @@ export type { ReferenceBank } from './do-banks';
 export const REFERENCE_BANKS: Readonly<Record<string, readonly ReferenceBank[]>> = {
   DO: DOMINICAN_BANKS,
 };
-
-export function referenceBanksFor(country: string | null | undefined): readonly ReferenceBank[] {
-  return (country && REFERENCE_BANKS[country.toUpperCase()]) || [];
-}
 
 /** A BIC that once identified an institution and must no longer be used to route a payment. */
 export interface RetiredBic {
@@ -43,9 +40,3 @@ export const RETIRED_BICS: readonly RetiredBic[] = [
   // Banco Múltiple Activo Dominicana left the system voluntarily in 2023.
   { bic: 'PVDLDOSD', institution: 'Banco Múltiple Activo Dominicana', successor: null },
 ];
-
-export function retiredBic(bic: string | null | undefined): RetiredBic | null {
-  const head = bic?.trim().toUpperCase().slice(0, 8);
-  if (!head) return null;
-  return RETIRED_BICS.find((retired) => retired.bic === head) ?? null;
-}

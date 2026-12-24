@@ -458,5 +458,85 @@
     "es": "{{authority}}: {{names}}. Revisa su ficha antes de la próxima operación.",
     "en": "{{authority}}: {{names}}. Check their record before the next transaction.",
     "pt": "{{authority}}: {{names}}. Confira o cadastro antes da próxima operação."
+  },
+  "notifications.published_data.draft.title": {
+    "es": "Publicación nueva por revisar: {{subject}} ({{country}})",
+    "en": "New publication to review: {{subject}} ({{country}})",
+    "pt": "Nova publicação para revisar: {{subject}} ({{country}})"
+  },
+  "notifications.published_data.draft.body": {
+    "es": "La plataforma leyó lo que publicó {{authority}}. Compáralo con la fuente antes de proponerlo.",
+    "en": "The platform read what {{authority}} published. Compare it with the source before proposing it.",
+    "pt": "A plataforma leu o que {{authority}} publicou. Compare com a fonte antes de propor."
+  },
+  "notifications.published_data.proposal.title": {
+    "es": "Por aprobar: {{subject}} ({{country}})",
+    "en": "To approve: {{subject}} ({{country}})",
+    "pt": "Para aprovar: {{subject}} ({{country}})"
+  },
+  "notifications.published_data.proposal.body": {
+    "es": "Hay una propuesta con datos de {{authority}}. No se usa hasta que alguien distinto de quien la propuso la apruebe.",
+    "en": "There is a proposal with data from {{authority}}. It is not used until someone other than whoever proposed it approves it.",
+    "pt": "Há uma proposta com dados de {{authority}}. Não é usada até que alguém diferente de quem a propôs a aprove."
+  },
+  "notifications.published_data.in_force.title": {
+    "es": "Ya en vigor: {{subject}} ({{country}})",
+    "en": "Now in force: {{subject}} ({{country}})",
+    "pt": "Já em vigor: {{subject}} ({{country}})"
+  },
+  "notifications.published_data.in_force.body": {
+    "es": "Todas las empresas del país usan los datos nuevos de {{authority}}.",
+    "en": "Every company in the country uses the new data from {{authority}}.",
+    "pt": "Todas as empresas do país usam os novos dados de {{authority}}."
+  },
+  "notifications.published_data.expiring.title": {
+    "es": "Por vencer: {{subject}} ({{country}})",
+    "en": "About to expire: {{subject}} ({{country}})",
+    "pt": "Prestes a vencer: {{subject}} ({{country}})"
+  },
+  "notifications.published_data.expiring.body": {
+    "es": "Lo que está en vigor llega hasta el {{date}}. Busca la publicación nueva de {{authority}}, o confirma que sigue igual.",
+    "en": "What is in force reaches {{date}}. Look for the new publication from {{authority}}, or confirm that it has not changed.",
+    "pt": "O que está em vigor vai até {{date}}. Procure a nova publicação de {{authority}} ou confirme que continua igual."
+  },
+  "notifications.published_data.expired.title": {
+    "es": "Vencido: {{subject}} ({{country}})",
+    "en": "Expired: {{subject}} ({{country}})",
+    "pt": "Vencido: {{subject}} ({{country}})"
+  },
+  "notifications.published_data.expired.body": {
+    "es": "Lo que está en vigor llegaba hasta el {{date}}. Hace falta la publicación nueva de {{authority}} cuanto antes.",
+    "en": "What is in force reached {{date}}. The new publication from {{authority}} is needed as soon as possible.",
+    "pt": "O que está em vigor ia até {{date}}. É preciso a nova publicação de {{authority}} o quanto antes."
+  },
+  "notifications.published_data.source_changed.title": {
+    "es": "Cambió una página oficial: {{subject}} ({{country}})",
+    "en": "An official page changed: {{subject}} ({{country}})",
+    "pt": "Mudou uma página oficial: {{subject}} ({{country}})"
+  },
+  "notifications.published_data.source_changed.body": {
+    "es": "{{authority}} publicó algo distinto de lo que decía la última vez. Mira si cambia lo que está en vigor.",
+    "en": "{{authority}} published something different from what it said last time. See whether it changes what is in force.",
+    "pt": "{{authority}} publicou algo diferente do que dizia da última vez. Veja se muda o que está em vigor."
+  },
+  "notifications.published_data.source_refused.title": {
+    "es": "No se puede leer una página oficial: {{subject}} ({{country}})",
+    "en": "An official page cannot be read: {{subject}} ({{country}})",
+    "pt": "Não é possível ler uma página oficial: {{subject}} ({{country}})"
+  },
+  "notifications.published_data.source_refused.body": {
+    "es": "{{authority}} no deja que la plataforma lea su página. Hay que mirarla a mano.",
+    "en": "{{authority}} does not let the platform read its page. Someone has to look at it by hand.",
+    "pt": "{{authority}} não deixa a plataforma ler a sua página. É preciso olhá-la à mão."
+  },
+  "notifications.published_data.delivery_failed.title": {
+    "es": "Hay empresas sin actualizar: {{subject}} ({{country}})",
+    "en": "Some companies are not up to date: {{subject}} ({{country}})",
+    "pt": "Há empresas por atualizar: {{subject}} ({{country}})"
+  },
+  "notifications.published_data.delivery_failed.body": {
+    "es": "Los datos en vigor no han llegado a todas las empresas después de varios intentos. Se sigue intentando.",
+    "en": "The data in force has not reached every company after several attempts. It keeps being tried.",
+    "pt": "Os dados em vigor não chegaram a todas as empresas depois de várias tentativas. Continua-se a tentar."
   }
 }

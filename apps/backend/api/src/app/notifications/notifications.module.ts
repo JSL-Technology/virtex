@@ -12,6 +12,7 @@ import { OperationsNotificationsListener } from './listeners/operations-notifica
 import { IntegrationNotificationsListener } from './listeners/integration-notifications.listener';
 import { BudgetNotificationsListener } from './listeners/budget-notifications.listener';
 import { CustomerAnswerNotificationsListener } from './listeners/customer-answer-notifications.listener';
+import { PublishedDataNotificationsListener } from './listeners/published-data-notifications.listener';
 import { TaxpayerRegistryNotificationsListener } from './listeners/taxpayer-registry-notifications.listener';
 import { OverdueInvoicesNotifier } from './overdue-invoices.notifier';
 
@@ -30,6 +31,7 @@ import { OverdueInvoicesNotifier } from './overdue-invoices.notifier';
     IntegrationNotificationsListener,
     BudgetNotificationsListener,
     CustomerAnswerNotificationsListener,
+    PublishedDataNotificationsListener,
     TaxpayerRegistryNotificationsListener,
     OverdueInvoicesNotifier,
   ],

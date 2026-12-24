@@ -41,6 +41,7 @@ export type BankKind = (typeof BANK_KINDS)[number];
  */
 @Entity({ name: 'banks' })
 @Index('UQ_banks_org_name', ['organizationId', 'name'], { unique: true })
+@Index('UQ_banks_org_reference', ['organizationId', 'referenceCode'], { unique: true, where: '"reference_code" IS NOT NULL' })
 @Check(
   'CHK_banks_kind',
   `"kind" IS NULL OR "kind" IN ('multiple_bank','savings_credit_bank','savings_loan_association','credit_corporation','other')`,
@@ -87,6 +88,10 @@ export class Bank {
    */
   @Column({ name: 'local_code', type: 'varchar', length: 20, nullable: true, transformer: blankToNullTransformer })
   localCode: string | null;
+
+  /** The code of the official list this institution comes from; null for one only the company knows. */
+  @Column({ name: 'reference_code', type: 'varchar', length: 40, nullable: true })
+  referenceCode: string | null;
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;

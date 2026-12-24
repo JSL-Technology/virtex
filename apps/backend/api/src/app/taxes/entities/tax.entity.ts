@@ -5,6 +5,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -21,6 +22,7 @@ export enum TaxType {
 
 @Entity({ name: 'taxes' })
 @NameTranslationsCheck('taxes')
+@Index('UQ_taxes_statutory_period', ['organizationId', 'statutoryCode', 'effectiveFrom'], { unique: true, where: '"statutory_code" IS NOT NULL' })
 @Check('CHK_taxes_period', `"effective_to" IS NULL OR "effective_from" IS NULL OR "effective_to" >= "effective_from"`)
 export class Tax {
   @PrimaryGeneratedColumn('uuid')
@@ -45,6 +47,14 @@ export class Tax {
 
   @Column({ nullable: true })
   countryCode?: string;
+
+  /**
+   * The code of the national rate this row mirrors (`ITBIS_GENERAL`): the law decides its rate and
+   * its dates, and `localization/fiscal/company-taxes.ts` keeps them. Null for a tax the company
+   * created.
+   */
+  @Column({ name: 'statutory_code', type: 'varchar', length: 40, nullable: true })
+  statutoryCode?: string | null;
 
   /**
    * The period this rate may be applied in (audit 2026-11-07, LOC-06). A document dated outside it

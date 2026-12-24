@@ -2,6 +2,7 @@ import { CashPositionProvider } from './cash-position.provider';
 import { TreasuryCopilotTools } from './treasury.copilot-tools';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { PublishedBanksProvider } from './published-banks.provider';
 import { TreasuryService } from './treasury.service';
 import { TreasuryController } from './treasury.controller';
 import { BankTransfer } from './entities/bank-transfer.entity';
@@ -29,7 +30,7 @@ import { AccountingModule } from '../accounting/accounting.module';
     AccountingModule,
   ],
   controllers: [TreasuryController, PaymentMethodsController],
-  providers: [TreasuryCopilotTools, CashPositionProvider, TreasuryService, BanksService, PaymentMethodsService],
+  providers: [PublishedBanksProvider, TreasuryCopilotTools, CashPositionProvider, TreasuryService, BanksService, PaymentMethodsService],
   exports: [TreasuryService, BanksService, PaymentMethodsService],
 })
 export class TreasuryModule {}

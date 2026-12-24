@@ -9,6 +9,7 @@ import { TenantWithholdingRegime } from './fiscal/entities/tenant-withholding-re
 import { LocalizationController } from './controllers/localization.controller';
 import { TaxJurisdictionsController } from './controllers/tax-jurisdictions.controller';
 import { TaxJurisdictionsService } from './services/tax-jurisdictions.service';
+import { PublishedTaxRatesProvider } from './fiscal/published-tax-rates.provider';
 import { WithholdingRegimesService } from './services/withholding-regimes.service';
 import { WithholdingRegimesController } from './controllers/withholding-regimes.controller';
 import { EinvoicingModule } from '../einvoicing/einvoicing.module';
@@ -37,6 +38,7 @@ import { LocalizationProvisioningModule } from './localization-provisioning.modu
     EinvoicingModule,
   ],
   providers: [
+    PublishedTaxRatesProvider,
     TaxJurisdictionsService,
     WithholdingRegimesService,
   ],

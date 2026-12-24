@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { likeTerm } from '../common/database/search-term';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
-import { standardSalesTaxRate } from '../inventory/contracts/sellable-product.contract';
+import { effectiveProductTaxRate } from '../inventory/contracts/sellable-product.contract';
+import { type CompanyTaxRates, companyTaxRatesOn } from '../localization/contracts/company-tax-rates.contract';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -968,7 +969,7 @@ export class InvoicesService {
       dto.branchId ?? null,
     );
     const listPrices = await this.listPrices(dto, organizationId, customer.id, currencyCode, manager);
-    const standardRate = await standardSalesTaxRate(manager, organizationId);
+    const taxRates = await companyTaxRatesOn(manager, organizationId, toIsoDate(dto.issueDate));
     const determined = await this.determinedTaxRate(
       organizationId,
       organization?.country ?? null,
@@ -979,7 +980,7 @@ export class InvoicesService {
     const taxInputs: TaxableLineInput[] = [];
     const resolved: ResolvedLine[] = [];
     for (const [index, lineDto] of dto.lineItems.entries()) {
-      const line = this.resolveLine(lineDto, products, index, determined?.rate, standardRate, {
+      const line = this.resolveLine(lineDto, products, index, determined?.rate, taxRates, {
         listPrice: listPrices[index],
         catalogueApplies: currencyCode === baseCurrency,
         // A line whose excise the market computes takes no per-unit amount of the tenant's own.
@@ -1082,7 +1083,7 @@ export class InvoicesService {
       dto.branchId ?? null,
     );
     const listPrices = await this.listPrices(dto, organizationId, customer.id, currencyCode, manager);
-    const standardRate = await standardSalesTaxRate(manager, organizationId);
+    const taxRates = await companyTaxRatesOn(manager, organizationId, toIsoDate(dto.issueDate));
     const determined = await this.determinedTaxRate(
       organizationId,
       organization?.country ?? null,
@@ -1095,7 +1096,7 @@ export class InvoicesService {
     const resolved: ResolvedLine[] = [];
 
     for (const [index, lineDto] of dto.lineItems.entries()) {
-      const line = this.resolveLine(lineDto, products, index, determined?.rate, standardRate, {
+      const line = this.resolveLine(lineDto, products, index, determined?.rate, taxRates, {
         listPrice: listPrices[index],
         catalogueApplies: currencyCode === baseCurrency,
         // A line whose excise the market computes takes no per-unit amount of the tenant's own.
@@ -1497,8 +1498,8 @@ export class InvoicesService {
      * city and 6.25 % in another.
      */
     determinedRate?: number,
-    /** The tenant's standard rate, for a taxed product that carries none. */
-    standardRate?: number,
+    /** The company's rates on the document's date: the standard one, and what a product's own is that day. */
+    taxRates?: CompanyTaxRates,
     pricing: {
       /** What the applicable price list says for this line, if anything. */
       listPrice?: ResolvedPrice;
@@ -1530,12 +1531,11 @@ export class InvoicesService {
     const treatment = dto.taxTreatment ?? this.treatmentOf(product);
     // Same rule as the till (`effectiveProductTaxRate`): a taxed product with no rate of its own
     // is taxed at the tenant's standard rate, never at zero.
-    const productRate = Number(product?.taxRate ?? 0);
     const taxRate =
       treatment === TaxTreatment.TAXED
         ? (determinedRate ??
           dto.taxRate ??
-          (productRate > 0 ? productRate : (standardRate ?? 0)))
+          (taxRates ? effectiveProductTaxRate({ taxTreatment: 'TAXED', taxRate: product?.taxRate ?? 0 }, taxRates) : Number(product?.taxRate ?? 0)))
         : 0;
 
     return {
@@ -2107,13 +2107,13 @@ export class InvoicesService {
 
       const today = await this.fiscalToday(organizationId, manager);
       const taxDate = dto.reason === 'PRICE_INCREASE' ? toIsoDate(original.issueDate) : today;
-      const standardRate = await standardSalesTaxRate(manager, organizationId);
+      const { standard: standardRate } = await companyTaxRatesOn(manager, organizationId, taxDate);
       const lines = dto.lines.map((line) => ({
         description: line.description.trim(),
         quantity: line.quantity,
         unitPrice: line.unitPrice,
         taxTreatment: line.taxTreatment,
-        taxRate: line.taxTreatment === TaxTreatment.TAXED ? (line.taxRate ?? standardRate ?? 0) : 0,
+        taxRate: line.taxTreatment === TaxTreatment.TAXED ? (line.taxRate ?? standardRate) : 0,
         isService: line.isService,
       }));
       const customer = original.customer ?? (await this.customersService.findOne(original.customerId, organizationId, manager));

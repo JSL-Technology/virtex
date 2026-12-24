@@ -10,7 +10,7 @@ import { StorageService } from '../storage/storage.service';
 import { StorageLinks } from '../storage/storage-links';
 import { PictureSubject, ProductPicturesPort } from './contracts/product-pictures.contract';
 import { NotFoundError } from '../i18n/localized.exception';
-import { standardSalesTaxRate } from './contracts/sellable-product.contract';
+import { companyTaxRatesOn } from '../localization/contracts/company-tax-rates.contract';
 import {
   CatalogContext,
   PricingHint,
@@ -189,7 +189,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
       })),
       units,
       brands: brands.map((row) => row.brand),
-      standardTaxRate: await standardSalesTaxRate(this.dataSource.manager, organizationId),
+      standardTaxRate: (await companyTaxRatesOn(this.dataSource.manager, organizationId)).standard,
     };
   }
 

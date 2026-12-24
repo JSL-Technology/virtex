@@ -5,6 +5,7 @@ export * from './documents';
 export * from './identity';
 export * from './profile';
 export * from './payroll';
+export * from './publications';
 export * from './purchases';
 export * from './returns';
 export * from './taxes';

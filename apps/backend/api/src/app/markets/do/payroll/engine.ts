@@ -41,6 +41,7 @@ export const DO_CONTRIBUTION = Object.freeze({
 
 export class DominicanPayrollEngine implements PayrollEngine {
   readonly countryCode = 'DO';
+  readonly authorities = 'TSS, INFOTEP, DGII';
 
   /**
    * The SDSS funds (Ley 87-01) and the INFOTEP levy (Ley 116-80). AFP and SFS employee shares are

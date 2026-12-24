@@ -329,16 +329,6 @@
     "en": "Employer contribution",
     "pt": "Encargo patronal"
   },
-  "payroll.contribution_code_invalid": {
-    "es": "El código de la contribución debe ir en mayúsculas, con letras, dígitos o guion bajo (2 a 32 caracteres).",
-    "en": "The contribution code must be upper case letters, digits or underscores (2 to 32 characters).",
-    "pt": "O código da contribuição deve ter letras maiúsculas, dígitos ou sublinhado (2 a 32 caracteres)."
-  },
-  "payroll.contribution_code_not_in_catalogue": {
-    "es": "{{code}} no es una contribución que la ley de {{country}} imponga en este sistema. Contribuciones disponibles: {{codes}}.",
-    "en": "{{code}} is not a contribution {{country}} law levies in this system. Available contributions: {{codes}}.",
-    "pt": "{{code}} não é uma contribuição que a lei de {{country}} imponha neste sistema. Contribuições disponíveis: {{codes}}."
-  },
   "payroll.deductions_p1_exceed_salary_net_pay": {
     "es": "Las deducciones de {{p1}} exceden su salario; el neto no puede ser negativo.",
     "en": "Deductions for {{p1}} exceed the salary; net pay cannot be negative.",
@@ -363,11 +353,6 @@
     "es": "Las novedades solo pueden modificarse mientras la corrida es editable.",
     "en": "Inputs can only be changed while the run is editable.",
     "pt": "Os lançamentos só podem ser alterados enquanto a folha for editável."
-  },
-  "payroll.legal_basis_required": {
-    "es": "Indica la norma que fija este valor (ley, decreto o resolución, con su número y fecha).",
-    "en": "State the instrument that sets this value (law, decree or resolution, with its number and date).",
-    "pt": "Indique a norma que fixa este valor (lei, decreto ou resolução, com o seu número e data)."
   },
   "payroll.my_payslips.period": {
     "es": "Período",
@@ -456,16 +441,6 @@
     "es": "Tabla de {{count}} tramos",
     "en": "Table of {{count}} brackets",
     "pt": "Tabela de {{count}} faixas"
-  },
-  "payroll.parameters.cap": {
-    "es": "Tope (× salario mínimo)",
-    "en": "Cap (× minimum wage)",
-    "pt": "Teto (× salário mínimo)"
-  },
-  "payroll.parameters.cap_help": {
-    "es": "Múltiplo del salario mínimo cotizable.",
-    "en": "A multiple of the minimum contributory wage.",
-    "pt": "Um múltiplo do salário mínimo contributivo."
   },
   "payroll.parameters.code": {
     "es": "Código",
@@ -657,16 +632,6 @@
     "en": "Values needed",
     "pt": "Faltam os valores"
   },
-  "payroll.parameters.new_rate": {
-    "es": "Nueva tasa",
-    "en": "New rate",
-    "pt": "Nova taxa"
-  },
-  "payroll.parameters.new_reference": {
-    "es": "Nuevo valor",
-    "en": "New value",
-    "pt": "Novo valor"
-  },
   "payroll.parameters.new_value": {
     "es": "Nuevo valor",
     "en": "New value",
@@ -772,11 +737,6 @@
     "es": "Las tasas e importes con los que se calcula tu nómina. Cuando uno cambie, registra el valor nuevo con la fecha desde la que rige: las nóminas anteriores conservan el que usaron.",
     "en": "The rates and amounts your payroll is calculated with. When one changes, record the new value with the date it applies from: earlier payrolls keep the one they used.",
     "pt": "As alíquotas e valores com que sua folha é calculada. Quando um mudar, registre o novo valor com a data a partir da qual vale: as folhas anteriores mantêm o que usaram."
-  },
-  "payroll.parameters.supersede": {
-    "es": "Sustituir",
-    "en": "Supersede",
-    "pt": "Substituir"
   },
   "payroll.parameters.table_help": {
     "es": "Copia los tramos anuales de la publicación oficial: desde, hasta, tasa marginal e impuesto acumulado al inicio del tramo. El último tramo queda abierto.",
@@ -1238,10 +1198,5 @@
     "es": "Quien aprueba la nómina no puede ser quien la calculó (segregación de funciones).",
     "en": "Whoever approves the payroll cannot be whoever calculated it (segregation of duties).",
     "pt": "Quem aprova a folha não pode ser quem a calculou (segregação de funções)."
-  },
-  "payroll.reference_currency_required": {
-    "es": "Indica la moneda del valor: {{country}} no es un mercado con nómina y no tiene una moneda propia.",
-    "en": "State the amount's currency: {{country}} is not a payroll market and has no currency of its own.",
-    "pt": "Informe a moeda do valor: {{country}} não é um mercado com folha de pagamento e não tem moeda própria."
   }
 }

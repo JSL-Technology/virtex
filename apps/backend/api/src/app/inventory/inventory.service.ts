@@ -3,7 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager, DataSource } from 'typeorm';
 import { Product, ProductKind } from './entities/product.entity';
 import { StockMovementType } from '../supply-chain/entities/stock-movement.entity';
-import { standardSalesTaxRate } from './contracts/sellable-product.contract';
+import { companyTaxRatesOn } from '../localization/contracts/company-tax-rates.contract';
+import { effectiveProductTaxRate } from './contracts/sellable-product.contract';
 import { GoodsReceiptPort, GoodsReceiptRequest, GoodsReceiptResult, GoodsReturnRequest, ReceivedCostAdjustment } from './contracts/goods-receipt.contract';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -156,7 +157,7 @@ export class InventoryService implements GoodsReceiptPort {
         treatment === 'TAXED'
           ? createProductDto.taxRate && createProductDto.taxRate > 0
             ? createProductDto.taxRate
-            : await standardSalesTaxRate(manager, organizationId)
+            : (await companyTaxRatesOn(manager, organizationId)).standard
           : 0;
       await this.assertFixedTax(manager, organizationId, createProductDto.exciseTaxId);
       const fiscalCodes = await this.checkedFiscalCodes(manager, organizationId, createProductDto.fiscalCodes, createProductDto);
@@ -204,7 +205,7 @@ export class InventoryService implements GoodsReceiptPort {
    *
    * Se busca por lo que el operador tiene delante: el nombre y el código del artículo.
    */
-  findAll(
+  async findAll(
     organizationId: string,
     options: { search?: string; limit?: number } = {},
   ): Promise<Product[]> {
@@ -225,15 +226,30 @@ export class InventoryService implements GoodsReceiptPort {
       query.take(options.limit);
     }
 
-    return query.getMany();
+    return this.withTodaysTaxRate(organizationId, await query.getMany());
+  }
+
+  /**
+   * The rate each product bears today, not the one it was saved with: when the law changes a rate,
+   * what the catalogue shows and a new document starts from is the new one.
+   */
+  private async withTodaysTaxRate(organizationId: string, products: Product[]): Promise<Product[]> {
+    if (!products.some((product) => Number(product.taxRate) > 0)) return products;
+    const rates = await companyTaxRatesOn(this.dataSource.manager, organizationId);
+    for (const product of products) {
+      if (Number(product.taxRate) > 0) product.taxRate = effectiveProductTaxRate(product, rates);
+    }
+    return products;
   }
 
   /** The catalogue a page at a time, for a program that walks it whole (`GET /public/products`). */
-  page(organizationId: string, query: CursorQueryDto & { search?: string }) {
+  async page(organizationId: string, query: CursorQueryDto & { search?: string }) {
     const found = this.productRepository.createQueryBuilder('product').where('product.organizationId = :organizationId', { organizationId });
     const term = likeTerm(query.search);
     if (term) found.andWhere('(product.name ILIKE :term OR product.sku ILIKE :term OR product.barcode ILIKE :term)', { term });
-    return cursorPage(found, query);
+    const page = await cursorPage(found, query);
+    await this.withTodaysTaxRate(organizationId, page.items);
+    return page;
   }
 
   async findOne(id: string, organizationId: string): Promise<Product> {
@@ -244,7 +260,7 @@ export class InventoryService implements GoodsReceiptPort {
     if (!product) {
       throw new NotFoundError('inventory.product_id_not_found', { id });
     }
-    return product;
+    return (await this.withTodaysTaxRate(organizationId, [product]))[0];
   }
 
   /**

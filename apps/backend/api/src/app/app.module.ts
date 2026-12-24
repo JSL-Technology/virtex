@@ -62,6 +62,8 @@ import { SuppliersModule } from './suppliers/suppliers.module';
 import { PriceListsModule } from './price-lists/price-lists.module';
 import { CurrenciesModule } from './currencies/currencies.module';
 import { TaxpayerRegistryModule } from './taxpayer-registry/taxpayer-registry.module';
+import { PublishedDataModule } from './published-data/published-data.module';
+import { OfficialSourcesModule } from './shared/official-sources/official-sources.module';
 import { TaxesModule } from './taxes/taxes.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ReconciliationModule } from './reconciliation/reconciliation.module';
@@ -321,6 +323,8 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     PriceListsModule,
     CurrenciesModule,
     TaxpayerRegistryModule,
+    OfficialSourcesModule,
+    PublishedDataModule,
     TaxesModule,
     JournalEntriesModule,
     DashboardModule,

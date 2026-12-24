@@ -398,24 +398,6 @@ export class PayrollService {
     return this.http.patch<CompanyPayrollParameter[]>(`${this.apiUrl}/company-parameters/${id}`, { active });
   }
 
-  upsertContribution(body: StatutoryContribution): Observable<StatutoryContribution> {
-    return this.http.put<StatutoryContribution>(`${this.apiUrl}/parameters/contributions`, body);
-  }
-
-  upsertReference(body: StatutoryReference): Observable<StatutoryReference> {
-    return this.http.put<StatutoryReference>(`${this.apiUrl}/parameters/references`, body);
-  }
-
-  /** The brackets are a set, not rows: a scale is replaced whole, as of a date. */
-  replaceTaxScale(body: {
-    countryCode: string;
-    effectiveFrom: string;
-    effectiveTo?: string | null;
-    brackets: { lowerAnnual: number; upperAnnual?: number | null; rate: number; accumulatedTax: number }[];
-  }): Observable<IncomeTaxBracket[]> {
-    return this.http.put<IncomeTaxBracket[]>(`${this.apiUrl}/parameters/tax-brackets`, body);
-  }
-
   /** What a termination would cost, before anybody commits to it. */
   previewSeverance(
     employeeId: string,

@@ -258,6 +258,8 @@ export interface StatutoryIdentifierSpec {
 
 export interface PayrollEngine {
   readonly countryCode: string;
+  /** Who publishes the figures it computes with, as they are known. */
+  readonly authorities: string;
   /**
    * Every statutory contribution this country's law levies on a payroll. A rate row whose code is
    * not here is a data defect and is refused, never guessed at.

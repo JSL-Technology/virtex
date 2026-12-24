@@ -266,61 +266,7 @@
         <h2 class="panel__title">{{ 'payroll.parameters.contributions' | translate }}</h2>
         <p class="section-note">{{ 'payroll.parameters.platform_note' | translate }}</p>
       </div>
-      @if (canManage() && contributionConcepts().length > 0) {
-        <button type="button" class="secondary-button" (click)="startContribution()">
-          {{ 'payroll.parameters.new_rate' | translate }}
-        </button>
-      }
     </header>
-
-    @if (contributionDraft(); as draft) {
-      <div class="editor">
-        <label class="field">
-          <span>{{ 'payroll.parameters.regime' | translate }}</span>
-          <select [value]="draft.code" (change)="patchContribution({ code: $any($event.target).value })">
-            @for (concept of contributionConcepts(); track concept.code) {
-              <option [value]="concept.code">{{ concept.labelKey | translate }}</option>
-            }
-          </select>
-        </label>
-        <label class="field" for="contributionEffectiveFrom">
-          <span>{{ 'payroll.parameters.effective_from' | translate }}</span>
-          <vx-date-field inputId="contributionEffectiveFrom" [value]="draft.effectiveFrom" (valueChange)="patchContribution({ effectiveFrom: ($event ?? '') })" />
-        </label>
-        <label class="field">
-          <span>{{ 'payroll.parameters.employee_rate' | translate }}</span>
-          <input type="number" step="0.000001" min="0" [value]="draft.employeeRate"
-            (input)="patchContribution({ employeeRate: +$any($event.target).value })" />
-        </label>
-        <label class="field">
-          <span>{{ 'payroll.parameters.employer_rate' | translate }}</span>
-          <input type="number" step="0.000001" min="0" [value]="draft.employerRate"
-            (input)="patchContribution({ employerRate: +$any($event.target).value })" />
-        </label>
-        <label class="field">
-          <span>{{ 'payroll.parameters.base' | translate }}</span>
-          <select [value]="draft.base" (change)="patchContribution({ base: $any($event.target).value })">
-            <option value="SALARY_CAPPED">{{ 'payroll.parameters.base_label.salary_capped' | translate }}</option>
-            <option value="PAYROLL_UNCAPPED">{{ 'payroll.parameters.base_label.payroll_uncapped' | translate }}</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>{{ 'payroll.parameters.cap' | translate }}</span>
-          <input type="number" step="0.0001" min="0" [value]="draft.capMinWageMultiplier ?? 0"
-            (input)="patchContribution({ capMinWageMultiplier: +$any($event.target).value })" />
-          <small class="field__note">{{ 'payroll.parameters.cap_help' | translate }}</small>
-        </label>
-        <div class="editor__actions">
-          <button type="button" class="primary-button" [disabled]="busy()" (click)="saveContribution()">
-            <lucide-icon [img]="SaveIcon" size="14"></lucide-icon>
-            <span>{{ 'common.save' | translate }}</span>
-          </button>
-          <button type="button" class="secondary-button" (click)="contributionDraft.set(null)">
-            {{ 'common.cancel' | translate }}
-          </button>
-        </div>
-      </div>
-    }
 
     <div class="table-wrapper">
       <table class="data-table">
@@ -331,9 +277,6 @@
             <th class="numeric">{{ 'payroll.parameters.employer_rate' | translate }}</th>
             <th>{{ 'payroll.parameters.base' | translate }}</th>
             <th>{{ 'payroll.parameters.in_force' | translate }}</th>
-            @if (canManage()) {
-              <th class="text-right">{{ 'common.actions' | translate }}</th>
-            }
           </tr>
         </thead>
         <tbody>
@@ -352,13 +295,6 @@
                   {{ 'payroll.parameters.in_force_since' | translate: { date: (row.effectiveFrom | vxDate) } }}
                 }
               </td>
-              @if (canManage()) {
-                <td class="text-right">
-                  <button type="button" class="secondary-button" (click)="startContribution(row)">
-                    {{ 'payroll.parameters.supersede' | translate }}
-                  </button>
-                </td>
-              }
             </tr>
           }
         </tbody>
@@ -370,49 +306,7 @@
   <section class="panel">
     <header class="panel__head">
       <h2 class="panel__title">{{ 'payroll.parameters.references' | translate }}</h2>
-      @if (canManage()) {
-        <button type="button" class="secondary-button" (click)="startReference()">
-          {{ 'payroll.parameters.new_reference' | translate }}
-        </button>
-      }
     </header>
-
-    @if (referenceDraft(); as draft) {
-      <div class="editor">
-        <label class="field">
-          <span>{{ 'payroll.parameters.key' | translate }}</span>
-          <select [value]="draft.key" (change)="patchReference({ key: $any($event.target).value })">
-            <option value="MIN_WAGE_COTIZABLE">
-              {{ 'payroll.parameters.key_label.min_wage_cotizable' | translate }}
-            </option>
-            <option value="ISR_ANNUAL_EXEMPT">
-              {{ 'payroll.parameters.key_label.isr_annual_exempt' | translate }}
-            </option>
-            <option value="BONUS_EMPLOYEE_LEVY_RATE">
-              {{ 'payroll.parameters.key_label.bonus_employee_levy_rate' | translate }}
-            </option>
-          </select>
-        </label>
-        <label class="field" for="referenceEffectiveFrom">
-          <span>{{ 'payroll.parameters.effective_from' | translate }}</span>
-          <vx-date-field inputId="referenceEffectiveFrom" [value]="draft.effectiveFrom" (valueChange)="patchReference({ effectiveFrom: ($event ?? '') })" />
-        </label>
-        <label class="field">
-          <span>{{ 'payroll.parameters.value' | translate }}</span>
-          <input type="number" step="0.01" min="0" [value]="draft.value"
-            (input)="patchReference({ value: +$any($event.target).value })" />
-        </label>
-        <div class="editor__actions">
-          <button type="button" class="primary-button" [disabled]="busy()" (click)="saveReference()">
-            <lucide-icon [img]="SaveIcon" size="14"></lucide-icon>
-            <span>{{ 'common.save' | translate }}</span>
-          </button>
-          <button type="button" class="secondary-button" (click)="referenceDraft.set(null)">
-            {{ 'common.cancel' | translate }}
-          </button>
-        </div>
-      </div>
-    }
 
     <div class="table-wrapper">
       <table class="data-table">
@@ -421,9 +315,6 @@
             <th>{{ 'payroll.parameters.key' | translate }}</th>
             <th class="numeric">{{ 'payroll.parameters.value' | translate }}</th>
             <th>{{ 'payroll.parameters.in_force' | translate }}</th>
-            @if (canManage()) {
-              <th class="text-right">{{ 'common.actions' | translate }}</th>
-            }
           </tr>
         </thead>
         <tbody>
@@ -438,13 +329,6 @@
                   {{ 'payroll.parameters.in_force_since' | translate: { date: (row.effectiveFrom | vxDate) } }}
                 }
               </td>
-              @if (canManage()) {
-                <td class="text-right">
-                  <button type="button" class="secondary-button" (click)="startReference(row)">
-                    {{ 'payroll.parameters.supersede' | translate }}
-                  </button>
-                </td>
-              }
             </tr>
           }
         </tbody>
@@ -457,7 +341,6 @@
     <header class="panel__head">
       <h2 class="panel__title">{{ 'payroll.parameters.tax_scale' | translate }}</h2>
     </header>
-    <!-- A scale is a set, replaced whole as of a date, which is why there is no per-row edit. -->
     <p class="section-note">{{ 'payroll.parameters.tax_scale_help' | translate }}</p>
 
     <div class="table-wrapper">

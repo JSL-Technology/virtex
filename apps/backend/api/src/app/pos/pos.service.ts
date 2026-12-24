@@ -17,8 +17,8 @@ import {
   findSellableProduct,
   isStockedProduct,
   listSellableCatalogue,
-  standardSalesTaxRate,
 } from '../inventory/contracts/sellable-product.contract';
+import { companyTaxRatesOn } from '../localization/contracts/company-tax-rates.contract';
 import { ProductPicturesPort } from '../inventory/contracts/product-pictures.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { issuedDocumentFiscalAttributes, organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
@@ -349,11 +349,13 @@ export class PosService {
         manager,
       );
       await this.inventory.hold(manager, organizationId, dto.items.map((item) => item.productId));
+      // A sale rung offline yesterday bears yesterday's rate.
+      const soldOn = offline ? fiscalDate(await organizationTimeZoneOf(manager, organizationId), offline.issuedAt) : undefined;
       for (const [itemIndex, item] of dto.items.entries()) {
         // Offline, the sale already happened and the customer has its comprobante: a product since
         // withdrawn, one since put under an excise, or a shelf the books thought empty are things to
         // look into, never reasons to leave the sale off the books.
-        const product = await findSellableProduct(manager, organizationId, item.productId, { alreadySold: offline !== null });
+        const product = await findSellableProduct(manager, organizationId, item.productId, { alreadySold: offline !== null, soldOn });
         if (!product) {
           throw new BadRequestError('pos.product_not_available', { productId: item.productId });
         }
@@ -663,10 +665,10 @@ export class PosService {
   /** Currency, standard rate and the company's fiscal identity, for the till and its tickets. */
   async context(organizationId: string): Promise<PosContext> {
     const manager = this.dataSource.manager;
-    const [identity, currency, standardTaxRate, printed] = await Promise.all([
+    const [identity, currency, { standard: standardTaxRate }, printed] = await Promise.all([
       organizationFiscalIdentity(manager, organizationId),
       organizationBaseCurrency(manager, organizationId),
-      standardSalesTaxRate(manager, organizationId),
+      companyTaxRatesOn(manager, organizationId),
       manager.query(`SELECT commercial_name AS "commercialName", address FROM organizations WHERE id = $1`, [organizationId]) as Promise<
         Array<{ commercialName: string | null; address: string | null }>
       >,

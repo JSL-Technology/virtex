@@ -6,7 +6,6 @@ import {
   Controller,
   Delete,
   Get,
-  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -21,14 +20,12 @@ import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { RequireStepUp, StepUpScope } from '../auth/contracts/step-up.contract';
-import { RequiresPlatformPermission } from '../security/decorators/platform-permission.decorator';
-import { PLATFORM_PERMISSIONS } from '../security/platform-permissions';
 import { AuditAccess } from '../contracts/audit/audit-access';
 import { PayrollRunService } from './services/payroll-run.service';
 import { PayrollConceptService } from './services/payroll-concept.service';
 import { PayrollInputService } from './services/payroll-input.service';
 import { PayrollParametersService } from './services/payroll-parameters.service';
-import { PayrollParametersAdminService } from './services/payroll-parameters-admin.service';
+import { StatutoryFiguresService } from './services/statutory-figures.service';
 import { CompanyPayrollParametersService } from './services/company-payroll-parameters.service';
 import { RecordCompanyParameterDto, SetCompanyParameterActiveDto } from './dto/company-parameter.dto';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
@@ -37,11 +34,6 @@ import { CreateConceptDto } from './dto/create-concept.dto';
 import { UpdateConceptDto } from './dto/update-concept.dto';
 import { UpsertInputsDto } from './dto/upsert-inputs.dto';
 import { PreviewSeveranceDto } from './dto/preview-severance.dto';
-import {
-  ReplaceTaxScaleDto,
-  UpsertContributionDto,
-  UpsertReferenceDto,
-} from './dto/upsert-parameters.dto';
 import { InModule } from '../shared/product-scope/product-scope';
 
 /**
@@ -61,7 +53,7 @@ export class PayrollController {
     private readonly concepts: PayrollConceptService,
     private readonly inputs: PayrollInputService,
     private readonly parameters: PayrollParametersService,
-    private readonly parametersAdmin: PayrollParametersAdminService,
+    private readonly statutory: StatutoryFiguresService,
     private readonly companyParameters: CompanyPayrollParametersService,
     private readonly tenantCountry: TenantCountryResolver,
   ) {}
@@ -256,7 +248,7 @@ export class PayrollController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('country') country?: string,
   ) {
-    return this.parametersAdmin.listContributions(
+    return this.statutory.listContributions(
       country ?? (await this.tenantCountry.resolve(user.organizationId)),
     );
   }
@@ -267,7 +259,7 @@ export class PayrollController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('country') country?: string,
   ) {
-    return this.parametersAdmin.listConcepts(
+    return this.statutory.listConcepts(
       country ?? (await this.tenantCountry.resolve(user.organizationId)),
     );
   }
@@ -278,7 +270,7 @@ export class PayrollController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('country') country?: string,
   ) {
-    return this.parametersAdmin.listReferences(
+    return this.statutory.listReferences(
       country ?? (await this.tenantCountry.resolve(user.organizationId)),
     );
   }
@@ -289,39 +281,9 @@ export class PayrollController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('country') country?: string,
   ) {
-    return this.parametersAdmin.listBrackets(
+    return this.statutory.listBrackets(
       country ?? (await this.tenantCountry.resolve(user.organizationId)),
     );
-  }
-
-  // The parameter writes below are recorded by the FinancialAuditSubscriber (the statutory tables are
-  // audited), so a rate change always leaves an actor and a before/after.
-
-  @Put('parameters/contributions')
-  @HasPermission(PERMISSIONS.PAYROLL_PARAMETERS_MANAGE)
-  // Statutory tables every tenant's payroll is computed with: platform-only.
-  @RequiresPlatformPermission(PLATFORM_PERMISSIONS.PAYROLL_STATUTORY_MANAGE)
-  @RequireStepUp(StepUpScope.MANAGE_COMPENSATION)
-  upsertContribution(@Body() dto: UpsertContributionDto) {
-    return this.parametersAdmin.upsertContribution(dto);
-  }
-
-  @Put('parameters/references')
-  @HasPermission(PERMISSIONS.PAYROLL_PARAMETERS_MANAGE)
-  // Statutory tables every tenant's payroll is computed with: platform-only.
-  @RequiresPlatformPermission(PLATFORM_PERMISSIONS.PAYROLL_STATUTORY_MANAGE)
-  @RequireStepUp(StepUpScope.MANAGE_COMPENSATION)
-  upsertReference(@Body() dto: UpsertReferenceDto) {
-    return this.parametersAdmin.upsertReference(dto);
-  }
-
-  @Put('parameters/tax-brackets')
-  @HasPermission(PERMISSIONS.PAYROLL_PARAMETERS_MANAGE)
-  // Statutory tables every tenant's payroll is computed with: platform-only.
-  @RequiresPlatformPermission(PLATFORM_PERMISSIONS.PAYROLL_STATUTORY_MANAGE)
-  @RequireStepUp(StepUpScope.MANAGE_COMPENSATION)
-  replaceTaxScale(@Body() dto: ReplaceTaxScaleDto) {
-    return this.parametersAdmin.replaceTaxScale(dto);
   }
 
   // ── Company parameters (the tenant's own, effective-dated) ─────────────────────

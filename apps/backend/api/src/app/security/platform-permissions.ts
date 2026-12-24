@@ -57,8 +57,10 @@ export const PLATFORM_PERMISSIONS = {
   ANALYTICS_REFRESH_VIEW: 'platform:analytics:refresh_view',
 
   /**
-   * Reference data every tenant reads: the currency catalogue and the units of measure. A tenant
-   * administrator could create, rename and DELETE rows in these tables for the whole installation.
+   * Reference data every tenant reads: the currency catalogue, the units of measure and what the
+   * authorities publish —tax rates, payroll figures, holidays, deadlines, banks (ADR-0035)—. A
+   * tenant administrator could create, rename and DELETE rows in these tables for the whole
+   * installation.
    */
   REFERENCE_DATA_MANAGE: 'platform:reference_data:manage',
   /**
@@ -74,11 +76,6 @@ export const PLATFORM_PERMISSIONS = {
    * table (`tenant_exchange_rates`), which only it reads.
    */
   EXCHANGE_RATES_REFRESH: 'platform:exchange_rates:refresh',
-  /**
-   * The statutory payroll parameters (contribution rates, caps, income-tax scale) that every
-   * tenant's payroll is calculated with. They were editable by any tenant administrator, for all.
-   */
-  PAYROLL_STATUTORY_MANAGE: 'platform:payroll:statutory_manage',
 } as const;
 
 export type PlatformPermission =

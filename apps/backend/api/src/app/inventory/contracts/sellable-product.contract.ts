@@ -3,6 +3,7 @@ import type { ProductPicturesPort } from './product-pictures.contract';
 import { Product, ProductKind, ProductStatus } from '../entities/product.entity';
 import { marketExcise } from '../../markets';
 import { companyCountryOf } from '../../organizations/contracts/company.contract';
+import { type CompanyTaxRates, companyTaxRatesOn } from '../../localization/contracts/company-tax-rates.contract';
 
 /**
  * What a sales channel needs to know to price one line: the catalogue's own answer, never the
@@ -35,12 +36,13 @@ export interface SellableProduct {
  *
  * @param options.alreadySold a sale that happened before this was asked — a till without connection
  *   rang it — takes a product withdrawn from the catalogue in the meantime.
+ * @param options.soldOn the day of the sale, whose tax rate it bears; today when left out.
  */
 export async function findSellableProduct(
   manager: EntityManager,
   organizationId: string,
   productId: string,
-  options: { alreadySold?: boolean } = {},
+  options: { alreadySold?: boolean; soldOn?: string } = {},
 ): Promise<SellableProduct | null> {
   const product = await manager.findOne(Product, { where: { id: productId, organizationId } });
   if (!product || (product.status !== ProductStatus.ACTIVE && !options.alreadySold)) return null;
@@ -48,7 +50,7 @@ export async function findSellableProduct(
     id: product.id,
     name: product.name,
     price: Number(product.price),
-    taxRate: effectiveProductTaxRate(product, await standardSalesTaxRate(manager, organizationId)),
+    taxRate: effectiveProductTaxRate(product, await companyTaxRatesOn(manager, organizationId, options.soldOn)),
     stocked: product.kind !== ProductKind.SERVICE,
     bearsExcise: productBearsExcise(product, await companyCountryOf(manager, organizationId)),
   };
@@ -64,44 +66,10 @@ export function productBearsExcise(
 }
 
 /**
- * The tenant's standard consumption-tax rate today, as a fraction (ITBIS 18 % in the Dominican
- * Republic, IVA 16 % in Mexico). Zero where none is set up.
- *
- * It was `MAX(rate)` of the tenant's list (audit 2026-11-07, FAC-TX-02), so registering any higher
- * rate — a luxury or excise rate — silently became the default tax of every taxed product. It is now
- * the country's GENERAL rate in force today, from `statutory_tax_rates` (the row whose code is the
- * general or basic rate). Only a market with no national table (the United States, Brazil) falls
- * back to the tenant's own highest percentage rate in force, since there the tenant's list is all
- * there is.
- */
-export async function standardSalesTaxRate(
-  manager: EntityManager,
-  organizationId: string,
-): Promise<number> {
-  const rows: Array<{ rate: string | number | null }> = await manager.query(
-    `WITH org AS (SELECT "country" FROM "organizations" WHERE "id" = $1),
-          national AS (
-            SELECT s."rate" FROM "statutory_tax_rates" s, org
-             WHERE s."country_code" = UPPER(org."country")
-               AND (s."tax_code" LIKE '%\\_GENERAL' OR s."tax_code" LIKE '%\\_BASIC')
-               AND s."effective_from" <= CURRENT_DATE AND (s."effective_to" IS NULL OR s."effective_to" >= CURRENT_DATE)
-             LIMIT 1),
-          own AS (
-            SELECT MAX(t."rate") AS "rate" FROM "taxes" t
-             WHERE t."organization_id" = $1 AND t."type" = 'Porcentaje'
-               AND (t."effective_from" IS NULL OR t."effective_from" <= CURRENT_DATE)
-               AND (t."effective_to" IS NULL OR t."effective_to" >= CURRENT_DATE))
-     SELECT COALESCE((SELECT "rate" FROM national), (SELECT "rate" FROM own)) AS "rate"`,
-    [organizationId],
-  );
-  const percent = Number(rows[0]?.rate ?? 0);
-  return Number.isFinite(percent) && percent > 0 ? percent / 100 : 0;
-}
-
-/**
  * The rate a product is taxed at — ONE rule for every channel (QA C-08).
  *
- * `TAXED` with its own rate uses it; `TAXED` with no rate (every product created before the form
+ * `TAXED` with its own rate uses it — or, when the law has changed it since it was written on the
+ * product, the one that took its place; `TAXED` with no rate (every product created before the form
  * asked for one — the column defaulted to 0) uses the tenant's standard rate, because "taxed at
  * zero" is what the ZERO_RATED treatment is for and cannot be what a taxed product means. Any other
  * treatment is untaxed. The till and the server used to disagree exactly here: the till applied
@@ -109,11 +77,11 @@ export async function standardSalesTaxRate(
  */
 export function effectiveProductTaxRate(
   product: Pick<Product, 'taxTreatment' | 'taxRate'>,
-  standardRate: number,
+  rates: CompanyTaxRates,
 ): number {
   if ((product.taxTreatment ?? 'TAXED') !== 'TAXED') return 0;
   const own = Number(product.taxRate);
-  return Number.isFinite(own) && own > 0 ? own : standardRate;
+  return Number.isFinite(own) && own > 0 ? rates.onThatDay(own) : rates.standard;
 }
 
 /** One item as a till shows it: what it is, what it costs, and how it is taxed — already resolved. */
@@ -155,7 +123,7 @@ export async function listSellableCatalogue(
   /** What each product shows as its picture: its first photo, linked, or the address it was given. */
   pictures: ProductPicturesPort,
 ): Promise<SellableCatalogueItem[]> {
-  const [products, standardRate, country] = await Promise.all([
+  const [products, rates, country] = await Promise.all([
     manager
       .createQueryBuilder(Product, 'product')
       .leftJoinAndSelect('product.category', 'category')
@@ -164,7 +132,7 @@ export async function listSellableCatalogue(
       .orderBy('product.name', 'ASC')
       .take(SELLABLE_CATALOGUE_LIMIT)
       .getMany(),
-    standardSalesTaxRate(manager, organizationId),
+    companyTaxRatesOn(manager, organizationId),
     companyCountryOf(manager, organizationId),
   ]);
   // A product that bears an excise is not offered to a till, which cannot charge it (N-03).
@@ -176,7 +144,7 @@ export async function listSellableCatalogue(
     sku: product.sku ?? null,
     barcode: product.barcode ?? null,
     price: Number(product.price),
-    taxRate: effectiveProductTaxRate(product, standardRate),
+    taxRate: effectiveProductTaxRate(product, rates),
     kind: product.kind,
     stock: product.kind === ProductKind.SERVICE ? 0 : Number(product.stock ?? 0),
     unitOfMeasure: product.unitOfMeasure,

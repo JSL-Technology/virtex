@@ -57,7 +57,7 @@ interface CompanyParameterDraft {
  *
  * - **The platform's statutory tables** — the TSS rates, the reference values and the ISR scale of a
  *   market whose rules the payroll engine computes (the Dominican Republic). The same for every
- *   company, kept by platform operators; a company reads them here.
+ *   company, published by the platform's team from its console; a company reads them here.
  * - **The company's own parameters** — any market. A US company starts with FICA Social Security,
  *   Medicare, Additional Medicare and FUTA as editable statutory defaults, plus the ones only it can
  *   fill in: its state's income-tax withholding table and the unemployment rate its state assigned
@@ -91,13 +91,6 @@ export class PayrollParametersPage {
   private readonly auth = inject(AuthService);
   private readonly countryPack = inject(CountryPackService);
 
-  /**
-   * The statutory tables every tenant's payroll is computed with.
-   * Held only by platform operators: a tenant administrator's `'*'` does not reach it (see
-   * `hasPermission`), so the actions are not offered to someone the server would refuse — and the
-   * «Actions» column is not drawn at all for them, instead of standing empty (QA M-13).
-   */
-  readonly canManage = computed(() => this.auth.hasPermissions(['platform:payroll:statutory_manage']));
   /** The company's own parameters: the tenant's parameters grant. */
   readonly canManageCompany = computed(() => this.auth.hasPermissions(['payroll:parameters_manage']));
   private readonly notifications = inject(NotificationService);
@@ -119,8 +112,6 @@ export class PayrollParametersPage {
   readonly busy = signal(false);
 
   /** The row being written. A change is always a *new* effective-dated row, never an edit. */
-  readonly contributionDraft = signal<StatutoryContribution | null>(null);
-  readonly referenceDraft = signal<StatutoryReference | null>(null);
   readonly companyDraft = signal<CompanyParameterDraft | null>(null);
 
   readonly inForceContributions = computed(() => this.currentOnly(this.contributions()));
@@ -149,63 +140,6 @@ export class PayrollParametersPage {
 
   constructor() {
     this.reload();
-  }
-
-  // ── Contributions ──────────────────────────────────────────────────────────
-
-  startContribution(existing?: StatutoryContribution): void {
-    this.contributionDraft.set({
-      countryCode: this.country(),
-      code: existing?.code ?? this.contributionConcepts()[0]?.code ?? '',
-      effectiveFrom: todayIso(),
-      effectiveTo: null,
-      employeeRate: existing?.employeeRate ?? 0,
-      employerRate: existing?.employerRate ?? 0,
-      base: existing?.base ?? 'SALARY_CAPPED',
-      capMinWageMultiplier: existing?.capMinWageMultiplier ?? null,
-      floorMinWageMultiplier: existing?.floorMinWageMultiplier ?? null,
-    });
-  }
-
-  patchContribution(patch: Partial<StatutoryContribution>): void {
-    this.contributionDraft.update((current) => (current ? { ...current, ...patch } : current));
-  }
-
-  saveContribution(): void {
-    const draft = this.contributionDraft();
-    if (!draft) return;
-    this.busy.set(true);
-    this.payroll.upsertContribution(draft).subscribe({
-      next: () => { this.busy.set(false); this.contributionDraft.set(null); this.reload(); },
-      error: (error: unknown) => this.fail(error),
-    });
-  }
-
-  // ── References ─────────────────────────────────────────────────────────────
-
-  startReference(existing?: StatutoryReference): void {
-    this.referenceDraft.set({
-      countryCode: this.country(),
-      key: existing?.key ?? 'MIN_WAGE_COTIZABLE',
-      effectiveFrom: todayIso(),
-      effectiveTo: null,
-      value: existing?.value ?? 0,
-      currencyCode: existing?.currencyCode ?? 'DOP',
-    });
-  }
-
-  patchReference(patch: Partial<StatutoryReference>): void {
-    this.referenceDraft.update((current) => (current ? { ...current, ...patch } : current));
-  }
-
-  saveReference(): void {
-    const draft = this.referenceDraft();
-    if (!draft) return;
-    this.busy.set(true);
-    this.payroll.upsertReference(draft).subscribe({
-      next: () => { this.busy.set(false); this.referenceDraft.set(null); this.reload(); },
-      error: (error: unknown) => this.fail(error),
-    });
   }
 
   // ── Company parameters ─────────────────────────────────────────────────────

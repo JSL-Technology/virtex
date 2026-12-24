@@ -12,3 +12,10 @@ export { SUPRANATIONAL_COUNTRY } from './kit/identity';
 export { parseReturnAmount, parseReturnPercent } from './kit/returns';
 export * from './queries';
 export { setListedDespiteCheckDigit, listedDespiteCheckDigitCount } from './kit/listed-numbers';
+export {
+  type PublishedRowChange,
+  canonicalContent as canonicalPublishedContent,
+  changesBetween as publishedChangesBetween,
+  issuesOf as publishedContentIssues,
+  publishedDataset,
+} from './kit/published-dataset';

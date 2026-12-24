@@ -17,7 +17,8 @@ import { StatutoryReference } from './entities/statutory-reference.entity';
 import { CompanyPayrollParameter } from './entities/company-payroll-parameter.entity';
 import { CompanyPayrollParametersService } from './services/company-payroll-parameters.service';
 import { PayrollParametersService } from './services/payroll-parameters.service';
-import { PayrollParametersAdminService } from './services/payroll-parameters-admin.service';
+import { PublishedPayrollFiguresProvider } from './published-payroll-figures.provider';
+import { StatutoryFiguresService } from './services/statutory-figures.service';
 import { PayrollCalculationService } from './services/payroll-calculation.service';
 import { SeveranceService } from './services/severance.service';
 import { PayrollAccountingService } from './services/payroll-accounting.service';
@@ -59,8 +60,9 @@ import { PayrollController } from './payroll.controller';
   ],
   controllers: [PayrollController],
   providers: [
+    PublishedPayrollFiguresProvider,
     PayrollParametersService,
-    PayrollParametersAdminService,
+    StatutoryFiguresService,
     CompanyPayrollParametersService,
     PayrollCalculationService,
     SeveranceService,

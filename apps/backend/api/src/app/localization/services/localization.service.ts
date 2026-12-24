@@ -1,5 +1,4 @@
 
-import { countryToday } from '../../shared/fiscal-clock';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
@@ -26,7 +25,7 @@ import {
   validateTaxId,
   type MarketDefinition,
 } from '../../markets';
-import { TaxType } from '../../taxes/entities/tax.entity';
+import { companyTaxes } from '../fiscal/company-taxes';
 import {
   PublicCountryConfig,
   PublicIdentityDocumentType,
@@ -387,9 +386,9 @@ export class LocalizationService extends LocalizationProvisioningPort implements
   /**
    * Seed the country's consumption taxes.
    *
-   * `computation` is what goes into `taxes.type` — the column is an enum of Porcentaje/Fijo. The
-   * regime (VAT, sales tax) is descriptive and deliberately not written there; conflating the two
-   * is what produced the enum error this replaces.
+   * What goes into `taxes.type` is an enum of Porcentaje/Fijo. The regime (VAT, sales tax) is
+   * descriptive and deliberately not written there; conflating the two is what produced the enum
+   * error this replaces.
    */
   private async applyCountryTaxes(
     countryCode: string,
@@ -411,35 +410,12 @@ export class LocalizationService extends LocalizationProvisioningPort implements
       return;
     }
 
-    // Each seeded rate is dated from the statutory period it mirrors (audit 2026-11-07, LOC-06), so
-    // the tenant's catalogue never validates a document dated before the rate existed. The table
-    // and the scheme agree on the current rates — `statutory-tax-rates.spec.ts` asserts it. Today is
-    // the country's: a rate that changes on the 1st is the new one from that country's midnight.
-    const today = countryToday(countryCode);
-    const statutory: Array<{ rate: string; effective_from: string; effective_to: string | null }> = await (
-      manager ?? this.taxesService.manager
-    ).query(
-      `SELECT "rate", to_char("effective_from", 'YYYY-MM-DD') AS effective_from,
-              to_char("effective_to", 'YYYY-MM-DD') AS effective_to
-         FROM "statutory_tax_rates"
-        WHERE "country_code" = $1 AND "effective_from" <= $2::date AND ("effective_to" IS NULL OR "effective_to" >= $2::date)`,
-      [countryCode.toUpperCase(), today],
-    );
-    for (const tax of scheme.taxes) {
-      const period = statutory.find((row) => Number(row.rate) === tax.rate);
-      await this.taxesService.create(
-        {
-          name: tax.name,
-          rate: tax.rate,
-          type: tax.computation === 'FIXED' ? TaxType.FIXED : TaxType.PERCENTAGE,
-          countryCode,
-          effectiveFrom: period?.effective_from,
-          effectiveTo: period?.effective_to ?? undefined,
-        },
-        organizationId,
-        manager,
-      );
-    }
+    // The rows of the law's table, each with its code and its dates (audit 2026-11-07, LOC-06): the
+    // same rule that brings a company up to date when a rate changes.
+    const company = { organizationId, country: countryCode.toUpperCase(), content: {}, given: null };
+    await (manager
+      ? companyTaxes.bringUpToDate(manager, company)
+      : this.taxesService.manager.transaction((own) => companyTaxes.bringUpToDate(own, company)));
   }
 
   private async applyCountryCoa(

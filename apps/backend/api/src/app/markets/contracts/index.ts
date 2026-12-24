@@ -3,6 +3,7 @@
  * package answers. See docs/ARQUITECTURA_MERCADOS.md.
  */
 export * from './accounting';
+export * from './calendar';
 export * from './coverage';
 export * from './documents';
 export * from './einvoicing';
@@ -11,6 +12,7 @@ export * from './market-definition';
 export * from './payments';
 export * from './payroll';
 export * from './profile';
+export * from './publications';
 export * from './purchases';
 export * from './returns';
 export * from './taxes';

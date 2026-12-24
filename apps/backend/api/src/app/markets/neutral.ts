@@ -1,5 +1,6 @@
 import type { MarketDefinition } from './contracts';
 import { NEUTRAL_ACCOUNTING } from './kit/accounting';
+import { NO_CALENDAR } from './kit/calendar';
 import { implemented, notImplemented } from './kit/coverage';
 import { NO_FISCAL_NUMBERING } from './kit/documents';
 import { GENERIC_PAYMENT_METHODS } from './kit/payments';
@@ -61,6 +62,8 @@ export function neutralMarket(code: string): NeutralMarket {
     filings: [],
       coverage: [{ capability: 'periodicReturns', ...notImplemented() }],
     },
+    calendar: NO_CALENDAR,
+    publications: { datasets: [] },
     einvoicing: { required: false, regime: null, channel: null, signing: null,
       settingsFields: [],
       rangeSecret: null,

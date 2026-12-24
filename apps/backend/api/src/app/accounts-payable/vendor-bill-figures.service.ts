@@ -4,6 +4,7 @@ import { roundAmount, sumAmounts, toCents } from '../common/money';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { BadRequestError } from '../i18n/localized.exception';
 import { WithholdingResolverService, type ResolvedWithholding } from '../invoices/services/withholding-resolver.service';
+import { companyTaxRatesOn } from '../localization/contracts/company-tax-rates.contract';
 import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
 import {
   checkReceivedDocument,
@@ -11,7 +12,6 @@ import {
   isForUnregisteredSupplier,
   marketFor,
   selfIssuedDocumentFor,
-  taxSchemeFor,
   withAnswersFromWithholding,
   withholdingServiceCategoryOf,
   type MarketWithholdingRegime,
@@ -167,7 +167,7 @@ export class VendorBillFiguresService {
       ...withholding,
       fiscalAttributes: withAnswersFromWithholding(facts.country, facts.fiscalAttributes, applied.map((regime) => regime.code)),
       allowedTaxRates,
-      usualTaxRate: this.usualTaxRate(facts, exempt, allowedTaxRates),
+      usualTaxRate: await this.usualTaxRate(manager, organizationId, facts, exempt, allowedTaxRates),
       total: roundAmount(subtotal + tax.amount + facts.exciseAmount + facts.otherTaxes + facts.serviceCharge),
       problems,
     };
@@ -189,16 +189,15 @@ export class VendorBillFiguresService {
   }
 
   /**
-   * The rate a new line starts with: the market's general one, the first of its scheme. None on a
+   * The rate a new line starts with: the market's general one on the bill's date. None on a
    * document that is exempt by definition, nor on a purchase from a supplier abroad, who does not
    * charge the market's tax. Whoever enters the bill changes it line by line.
    */
-  private usualTaxRate(facts: BillFacts, exempt: boolean, allowed: readonly number[]): number | null {
+  private async usualTaxRate(manager: EntityManager, organizationId: string, facts: BillFacts, exempt: boolean, allowed: readonly number[]): Promise<number | null> {
     if (allowed.length === 0) return null;
     if (exempt || isAbroad(facts)) return 0;
-    const general = taxSchemeFor(facts.country)?.taxes[0]?.rate;
-    const rate = general === undefined ? allowed[0] : Number(general) / 100;
-    return isAmong(allowed, rate) ? rate : allowed[0];
+    const { standard } = await companyTaxRatesOn(manager, organizationId, facts.date);
+    return isAmong(allowed, standard) ? standard : allowed[0];
   }
 
   /**

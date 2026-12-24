@@ -8,5 +8,10 @@
     "es": "Impuesto con ID \"{{id}}\" no encontrado.",
     "en": "Tax \"{{id}}\" was not found.",
     "pt": "Imposto \"{{id}}\" não encontrado."
+  },
+  "taxes.statutory_rate_is_the_law": {
+    "es": "La ley fija esta tasa y VIRTEX la actualiza cuando cambia. Puedes cambiarle el nombre; para otra tasa, crea un impuesto propio.",
+    "en": "The law sets this rate and VIRTEX updates it when it changes. You can rename it; for another rate, create a tax of your own.",
+    "pt": "A lei fixa esta alíquota e a VIRTEX a atualiza quando muda. Você pode mudar o nome; para outra alíquota, crie um imposto próprio."
   }
 }

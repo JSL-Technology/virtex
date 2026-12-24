@@ -2,7 +2,8 @@ import { isValidBic } from '../../common/validators/bank-identifiers.validator';
 import { isValidDominicanTaxId } from '../../markets/do/identity';
 import { BANK_KINDS } from '../entities/bank.entity';
 import { DOMINICAN_BANKS } from './do-banks';
-import { REFERENCE_BANKS, RETIRED_BICS, referenceBanksFor, retiredBic } from './index';
+import { bankListOf, retiredBic } from './banks.dataset';
+import { REFERENCE_BANKS, RETIRED_BICS } from './index';
 
 /**
  * The Dominican list is data a payment is routed by. These are the rules it was built under,
@@ -81,9 +82,10 @@ describe('Dominican reference banks', () => {
   });
 
   it('is offered by country, case aside, and not where no list is shipped', () => {
-    expect(referenceBanksFor('do')).toBe(DOMINICAN_BANKS);
-    expect(referenceBanksFor('MX')).toEqual([]);
-    expect(referenceBanksFor(null)).toEqual([]);
+    expect(bankListOf('do').banks.map((bank) => bank.name)).toEqual(DOMINICAN_BANKS.map((bank) => bank.name));
+    expect(new Set(bankListOf('DO').banks.map((bank) => bank.code)).size).toBe(43);
+    expect(bankListOf('MX').banks).toEqual([]);
+    expect(bankListOf(null).banks).toEqual([]);
     expect(Object.keys(REFERENCE_BANKS)).toEqual(['DO']);
   });
 

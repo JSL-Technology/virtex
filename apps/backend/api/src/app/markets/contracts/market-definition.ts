@@ -1,10 +1,12 @@
 import type { MarketAccounting } from './accounting';
+import type { MarketCalendar } from './calendar';
 import type { MarketDocuments } from './documents';
 import type { MarketEInvoicing } from './einvoicing';
 import type { MarketIdentity } from './identity';
 import type { MarketPayments } from './payments';
 import type { MarketPayroll } from './payroll';
 import type { MarketProfile } from './profile';
+import type { MarketPublications } from './publications';
 import type { MarketPurchases } from './purchases';
 import type { MarketReturns } from './returns';
 import type { MarketTaxes } from './taxes';
@@ -32,7 +34,9 @@ export interface MarketDefinition {
   readonly accounting: MarketAccounting;
   readonly payroll: MarketPayroll;
   readonly returns: MarketReturns;
+  readonly calendar: MarketCalendar;
   readonly einvoicing: MarketEInvoicing;
+  readonly publications: MarketPublications;
 }
 
 /**
@@ -49,5 +53,7 @@ export const MARKET_CAPABILITIES = [
   'accounting',
   'payroll',
   'returns',
+  'calendar',
   'einvoicing',
+  'publications',
 ] as const satisfies ReadonlyArray<Exclude<keyof MarketDefinition, 'code'>>;

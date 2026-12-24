@@ -1,0 +1,293 @@
+{
+  "$note": "Legal data the platform publishes (ADR-0035): what the server refuses, what is wrong with a proposed table, and what each kind of data is called. The authority's name is a parameter, never written here.",
+  "published_data.version_not_found": {
+    "es": "Esa versión no existe.",
+    "en": "That version does not exist.",
+    "pt": "Essa versão não existe."
+  },
+  "published_data.dataset_not_found": {
+    "es": "Ese dato legal no existe.",
+    "en": "That legal data does not exist.",
+    "pt": "Esse dado legal não existe."
+  },
+  "published_data.not_in_that_state": {
+    "es": "Eso ya cambió: actualiza la pantalla para ver cómo está ahora.",
+    "en": "That has already changed: refresh the screen to see how it is now.",
+    "pt": "Isso já mudou: atualize a tela para ver como está agora."
+  },
+  "published_data.second_person_needed": {
+    "es": "Tiene que decidirlo otra persona: tú lo propusiste.",
+    "en": "Another person has to decide: you proposed it.",
+    "pt": "Outra pessoa tem de decidir: foi você quem propôs."
+  },
+  "published_data.another_took_force": {
+    "es": "Entró en vigor otra versión después de esta propuesta. Compárala con la nueva y propónla otra vez.",
+    "en": "Another version took force after this proposal. Compare it with the new one and propose it again.",
+    "pt": "Outra versão entrou em vigor depois desta proposta. Compare-a com a nova e proponha-a de novo."
+  },
+  "published_data.person_needed": {
+    "es": "Lo que leyó la máquina tiene que tomarlo una persona antes de aprobarse.",
+    "en": "A person has to take on what the machine read before it is approved.",
+    "pt": "Uma pessoa tem de assumir o que a máquina leu antes da aprovação."
+  },
+  "published_data.already_waiting": {
+    "es": "Ya hay una propuesta con ese mismo contenido.",
+    "en": "There is already a proposal with that same content.",
+    "pt": "Já existe uma proposta com esse mesmo conteúdo."
+  },
+  "published_data.content_not_valid": {
+    "es": "Hay datos por corregir: {{count}}.",
+    "en": "There is data to correct: {{count}}.",
+    "pt": "Há dados a corrigir: {{count}}."
+  },
+  "published_data.changes_nothing": {
+    "es": "La propuesta dice lo mismo que ya está en vigor.",
+    "en": "The proposal says the same as what is already in force.",
+    "pt": "A proposta diz o mesmo que já está em vigor."
+  },
+  "published_data.reading_disabled_here": {
+    "es": "Esta instalación no consulta páginas oficiales.",
+    "en": "This installation does not read official pages.",
+    "pt": "Esta instalação não consulta páginas oficiais."
+  },
+  "published_data.source_title_required": {
+    "es": "Escribe el nombre de la publicación oficial.",
+    "en": "Enter the name of the official publication.",
+    "pt": "Escreva o nome da publicação oficial."
+  },
+  "published_data.source_url_invalid": {
+    "es": "Escribe la dirección completa de la página, con https.",
+    "en": "Enter the full address of the page, with https.",
+    "pt": "Escreva o endereço completo da página, com https."
+  },
+  "published_data.content_required": {
+    "es": "Faltan las tablas del dato legal.",
+    "en": "The tables of the legal data are missing.",
+    "pt": "Faltam as tabelas do dado legal."
+  },
+  "published_data.reason_required": {
+    "es": "Escribe el motivo, con al menos 10 caracteres.",
+    "en": "Enter the reason, at least 10 characters.",
+    "pt": "Escreva o motivo, com pelo menos 10 caracteres."
+  },
+  "published_data.confirmation_out_of_reach": {
+    "es": "La confirmación vale desde hoy y hasta un máximo de 13 meses.",
+    "en": "A confirmation is good from today and for 13 months at most.",
+    "pt": "A confirmação vale a partir de hoje e por no máximo 13 meses."
+  },
+  "published_data.nothing_to_confirm": {
+    "es": "Este dato ya dice hasta cuándo vale: no hace falta confirmarlo.",
+    "en": "This data already says until when it holds: there is no need to confirm it.",
+    "pt": "Este dado já diz até quando vale: não é preciso confirmá-lo."
+  },
+  "published_data.issue.too_few_rows": {
+    "es": "Hay {{found}} filas y se esperan al menos {{minimum}}.",
+    "en": "There are {{found}} rows and at least {{minimum}} are expected.",
+    "pt": "Há {{found}} linhas e são esperadas pelo menos {{minimum}}."
+  },
+  "published_data.issue.too_many_rows": {
+    "es": "Hay {{found}} filas y el máximo es {{maximum}}.",
+    "en": "There are {{found}} rows and the maximum is {{maximum}}.",
+    "pt": "Há {{found}} linhas e o máximo é {{maximum}}."
+  },
+  "published_data.issue.repeated_row": {
+    "es": "Repite la fila {{first}}.",
+    "en": "It repeats row {{first}}.",
+    "pt": "Repete a linha {{first}}."
+  },
+  "published_data.issue.repeated_value": {
+    "es": "Es el mismo valor de la fila {{first}}.",
+    "en": "It is the same value as in row {{first}}.",
+    "pt": "É o mesmo valor da linha {{first}}."
+  },
+  "published_data.issue.overlapping_period": {
+    "es": "Sus fechas coinciden en parte con las de la fila {{first}}.",
+    "en": "Its dates overlap those of row {{first}}.",
+    "pt": "As suas datas coincidem em parte com as da linha {{first}}."
+  },
+  "published_data.issue.required": {
+    "es": "Falta este dato.",
+    "en": "This value is missing.",
+    "pt": "Falta este dado."
+  },
+  "published_data.issue.not_a_number": {
+    "es": "Tiene que ser un número.",
+    "en": "It has to be a number.",
+    "pt": "Tem de ser um número."
+  },
+  "published_data.issue.not_an_integer": {
+    "es": "Tiene que ser un número entero.",
+    "en": "It has to be a whole number.",
+    "pt": "Tem de ser um número inteiro."
+  },
+  "published_data.issue.below_minimum": {
+    "es": "El mínimo es {{minimum}}.",
+    "en": "The minimum is {{minimum}}.",
+    "pt": "O mínimo é {{minimum}}."
+  },
+  "published_data.issue.above_maximum": {
+    "es": "El máximo es {{maximum}}.",
+    "en": "The maximum is {{maximum}}.",
+    "pt": "O máximo é {{maximum}}."
+  },
+  "published_data.issue.not_a_date": {
+    "es": "Tiene que ser una fecha que exista.",
+    "en": "It has to be a date that exists.",
+    "pt": "Tem de ser uma data que exista."
+  },
+  "published_data.issue.not_yes_or_no": {
+    "es": "Tiene que ser sí o no.",
+    "en": "It has to be yes or no.",
+    "pt": "Tem de ser sim ou não."
+  },
+  "published_data.issue.not_a_choice": {
+    "es": "Tiene que ser uno de estos: {{choices}}.",
+    "en": "It has to be one of these: {{choices}}.",
+    "pt": "Tem de ser um destes: {{choices}}."
+  },
+  "published_data.issue.not_text": {
+    "es": "Tiene que ser un texto.",
+    "en": "It has to be text.",
+    "pt": "Tem de ser um texto."
+  },
+  "published_data.issue.too_long": {
+    "es": "Pasa del máximo de {{maximum}} caracteres.",
+    "en": "It is longer than the maximum of {{maximum}} characters.",
+    "pt": "Passa do máximo de {{maximum}} caracteres."
+  },
+  "published_data.issue.wrong_format": {
+    "es": "No tiene la forma esperada.",
+    "en": "It does not have the expected form.",
+    "pt": "Não tem a forma esperada."
+  },
+  "published_data.issue.rate_without_successor": {
+    "es": "Esta tasa termina y ninguna la sigue. Agrega la que empieza al día siguiente.",
+    "en": "This rate ends and none follows it. Add the one that starts the next day.",
+    "pt": "Esta alíquota termina e nenhuma a segue. Acrescente a que começa no dia seguinte."
+  },
+  "published_data.issue.retired_bic": {
+    "es": "El BIC {{bic}} está en la lista de los que ya no se usan.",
+    "en": "BIC {{bic}} is on the list of those no longer in use.",
+    "pt": "O BIC {{bic}} está na lista dos que já não se usam."
+  },
+  "published_data.issue.unknown_contribution": {
+    "es": "El cálculo de nómina no conoce esa contribución. Conoce estas: {{known}}.",
+    "en": "The payroll calculation does not know that contribution. It knows these: {{known}}.",
+    "pt": "O cálculo da folha não conhece essa contribuição. Conhece estas: {{known}}."
+  },
+  "published_data.issue.minimum_wage_missing": {
+    "es": "Falta el salario mínimo cotizable en vigor, con la fecha de fin en blanco.",
+    "en": "The contributory minimum wage in force is missing, with its end date blank.",
+    "pt": "Falta o salário mínimo de contribuição em vigor, com a data de fim em branco."
+  },
+  "published_data.issue.scale_starts_above_zero": {
+    "es": "El primer tramo de la escala tiene que empezar en cero.",
+    "en": "The first bracket of the scale has to start at zero.",
+    "pt": "A primeira faixa da tabela tem de começar em zero."
+  },
+  "published_data.issue.scale_with_two_ends": {
+    "es": "Todos los tramos de una escala terminan el mismo día.",
+    "en": "All the brackets of a scale end on the same day.",
+    "pt": "Todas as faixas de uma tabela terminam no mesmo dia."
+  },
+  "published_data.issue.scale_with_gap": {
+    "es": "El tramo tiene que terminar donde empieza el siguiente: {{expected}}.",
+    "en": "The bracket has to end where the next one starts: {{expected}}.",
+    "pt": "A faixa tem de terminar onde começa a seguinte: {{expected}}."
+  },
+  "published_data.issue.scale_without_top": {
+    "es": "El último tramo no lleva límite superior.",
+    "en": "The last bracket has no upper limit.",
+    "pt": "A última faixa não leva limite superior."
+  },
+  "published_data.issue.scale_accumulated_tax": {
+    "es": "El impuesto acumulado debería ser {{expected}}.",
+    "en": "The accumulated tax should be {{expected}}.",
+    "pt": "O imposto acumulado deveria ser {{expected}}."
+  },
+  "published_data.issue.year_not_declared": {
+    "es": "El año {{year}} no está en la tabla de años.",
+    "en": "Year {{year}} is not in the table of years.",
+    "pt": "O ano {{year}} não está na tabela de anos."
+  },
+  "published_data.issue.year_incomplete": {
+    "es": "El año {{year}} trae solo {{found}} feriados.",
+    "en": "Year {{year}} has only {{found}} holidays.",
+    "pt": "O ano {{year}} traz só {{found}} feriados."
+  },
+  "published_data.issue.year_missing": {
+    "es": "Falta el año {{year}}.",
+    "en": "Year {{year}} is missing.",
+    "pt": "Falta o ano {{year}}."
+  },
+  "published_data.issue.unknown_obligation": {
+    "es": "Esa obligación no está en la tabla de obligaciones.",
+    "en": "That obligation is not in the table of obligations.",
+    "pt": "Essa obrigação não está na tabela de obrigações."
+  },
+  "published_data.issue.period_not_of_that_frequency": {
+    "es": "El período no corresponde a la frecuencia de la obligación.",
+    "en": "The period does not match how often the obligation is due.",
+    "pt": "O período não corresponde à frequência da obrigação."
+  },
+  "published_data.issue.due_before_period_ends": {
+    "es": "Vence antes de que termine su período.",
+    "en": "It is due before its period ends.",
+    "pt": "Vence antes de terminar o seu período."
+  },
+  "published_data.issue.obligation_without_deadline": {
+    "es": "Ninguna regla ni fecha dice cuándo vence.",
+    "en": "No rule or date says when it is due.",
+    "pt": "Nenhuma regra nem data diz quando vence."
+  },
+  "published_data.issue.period_incomplete": {
+    "es": "Desde el {{from}} faltan los montos de: {{missing}}.",
+    "en": "From {{from}} the amounts are missing for: {{missing}}.",
+    "pt": "A partir de {{from}} faltam os valores de: {{missing}}."
+  },
+  "published_data.issue.endings_left_out": {
+    "es": "{{obligation}}: ninguna fecha cubre estas terminaciones del número de contribuyente: {{missing}}.",
+    "en": "{{obligation}}: no date covers these endings of the taxpayer number: {{missing}}.",
+    "pt": "{{obligation}}: nenhuma data cobre estas terminações do número de contribuinte: {{missing}}."
+  },
+  "published_data.subject.banks": {
+    "es": "Bancos",
+    "en": "Banks",
+    "pt": "Bancos"
+  },
+  "published_data.subject.excise_specific": {
+    "es": "Montos del impuesto selectivo al consumo",
+    "en": "Excise duty amounts",
+    "pt": "Valores do imposto seletivo ao consumo"
+  },
+  "published_data.subject.filing_calendar": {
+    "es": "Vencimientos de declaraciones",
+    "en": "Filing deadlines",
+    "pt": "Vencimentos das declarações"
+  },
+  "published_data.subject.foreign_countries": {
+    "es": "Países para pagos al exterior",
+    "en": "Countries for payments abroad",
+    "pt": "Países para pagamentos ao exterior"
+  },
+  "published_data.subject.holidays": {
+    "es": "Feriados",
+    "en": "Public holidays",
+    "pt": "Feriados"
+  },
+  "published_data.subject.payroll": {
+    "es": "Cifras legales de nómina",
+    "en": "Statutory payroll figures",
+    "pt": "Valores legais da folha"
+  },
+  "published_data.subject.tax_rates": {
+    "es": "Tasas de impuestos",
+    "en": "Tax rates",
+    "pt": "Alíquotas de impostos"
+  },
+  "published_data.subject.withholding": {
+    "es": "Retenciones",
+    "en": "Withholding tables",
+    "pt": "Retenções"
+  }
+}

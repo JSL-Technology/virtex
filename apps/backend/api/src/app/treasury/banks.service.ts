@@ -4,9 +4,11 @@ import { EntityManager, Repository } from 'typeorm';
 import { Bank } from './entities/bank.entity';
 import { BankAccount } from './entities/bank-account.entity';
 import { CreateBankDto, UpdateBankDto } from './dto/bank.dto';
+import { oneAtATimeForCompany } from '../contracts/published-data/company-data.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { organizationMarket } from '../organizations/contracts/market.contract';
-import { referenceBanksFor, retiredBic, type ReferenceBank } from './reference';
+import { BANK_LISTS, bankListOf, retiredBic } from './reference/banks.dataset';
+import { CatalogueIndex, companyBanks } from './reference/company-banks';
 
 /** A catalogue bank, with how many of the tenant's bank accounts are held there. */
 export interface BankWithUsage extends Bank {
@@ -135,60 +137,31 @@ export class BanksService {
 
   /** Whether the official list for the company's country has institutions its catalogue lacks. */
   async referenceStatus(organizationId: string): Promise<ReferenceBanksStatus> {
-    const { country, reference, existing } = await this.referenceContext(organizationId);
-    const missing = reference.filter((entry) => !existing.has(entry)).length;
-    return { country, available: reference.length, missing };
+    const { country } = await organizationMarket(this.banks.manager, organizationId);
+    const { banks: listed } = bankListOf(country);
+    if (listed.length === 0) return { country, available: 0, missing: 0 };
+    const own = new CatalogueIndex(await this.banks.find({ where: { organizationId } }));
+    return { country, available: listed.length, missing: listed.filter((entry) => !own.has(entry)).length };
   }
 
   /**
-   * Adds to the catalogue the institutions of the official list for the company's country that it
-   * does not have yet.
+   * Puts back the institutions of the official list the company deleted. The list itself arrives by
+   * itself (`company-banks.ts`): this is how someone who took a bank out gets it again.
    *
-   * Idempotent and additive: an institution already there — matched by its name, its legal name,
-   * its BIC or its taxpayer number, whatever it is called in this catalogue — is left exactly as
-   * the company keeps it, never overwritten. Running it again after the list grows adds only what
-   * is new. Two imports racing each other cannot duplicate a bank: the per-tenant unique name
-   * turns the second insert of one into a no-op.
+   * What the company keeps is left exactly as it keeps it, whatever it calls it. Two people asking
+   * at once cannot duplicate a bank: the second waits for the first and finds them there.
    */
   async importReference(organizationId: string): Promise<ReferenceBanksImport> {
-    const { country, reference, existing } = await this.referenceContext(organizationId);
-    const toAdd = reference.filter((entry) => !existing.has(entry));
-    if (toAdd.length === 0) return { country, added: 0, skipped: reference.length };
-
-    const result = await this.banks
-      .createQueryBuilder()
-      .insert()
-      .into(Bank)
-      .values(
-        toAdd.map((entry) => ({
-          organizationId,
-          name: entry.name,
-          legalName: entry.legalName,
-          taxId: entry.taxId,
-          kind: entry.kind,
-          swiftBic: entry.swiftBic,
-          countryCode: country,
-          localCode: entry.localCode,
-          isActive: true,
-        })),
-      )
-      .orIgnore()
-      .returning(['id'])
-      .execute();
-    const added = Array.isArray(result.raw) ? result.raw.length : 0;
-    return { country, added, skipped: reference.length - added };
-  }
-
-  private async referenceContext(organizationId: string) {
-    const { country } = await organizationMarket(this.banks.manager, organizationId);
-    const reference = referenceBanksFor(country);
-    const banks = reference.length
-      ? await this.banks.find({
-          where: { organizationId },
-          select: ['id', 'name', 'legalName', 'swiftBic', 'taxId'],
-        })
-      : [];
-    return { country, reference, existing: new CatalogueIndex(banks) };
+    const { country, available, missing } = await this.referenceStatus(organizationId);
+    if (!country || missing === 0) return { country, added: 0, skipped: available };
+    return this.banks.manager.transaction(async (manager) => {
+      await oneAtATimeForCompany(manager, organizationId, 'banks');
+      const count = () => manager.count(Bank, { where: { organizationId } });
+      const before = await count();
+      await companyBanks.bringUpToDate(manager, { organizationId, country, content: BANK_LISTS.get(country)?.content ?? {}, given: null });
+      const added = (await count()) - before;
+      return { country, added, skipped: available - added };
+    });
   }
 
   /**
@@ -231,47 +204,6 @@ function assertBicInUse(bic: string | null): void {
     });
   }
   throw new BadRequestError('treasury.bank_bic_retired', { bic: retired.bic, institution: retired.institution });
-}
-
-/**
- * The ways a catalogue may already know an institution. A company that typed «Popular» by hand,
- * or the legal name, or only the BIC, already has it: the import adds nothing beside it.
- */
-class CatalogueIndex {
-  private readonly names = new Set<string>();
-  private readonly bics = new Set<string>();
-  private readonly taxIds = new Set<string>();
-
-  constructor(banks: Pick<Bank, 'name' | 'legalName' | 'swiftBic' | 'taxId'>[]) {
-    for (const bank of banks) {
-      this.names.add(nameKey(bank.name));
-      if (bank.legalName) this.names.add(nameKey(bank.legalName));
-      if (bank.swiftBic) this.bics.add(bank.swiftBic.slice(0, 8).toUpperCase());
-      const taxId = digits(bank.taxId);
-      if (taxId) this.taxIds.add(taxId);
-    }
-  }
-
-  has(entry: ReferenceBank): boolean {
-    if (this.names.has(nameKey(entry.name)) || this.names.has(nameKey(entry.legalName))) return true;
-    if (entry.swiftBic && this.bics.has(entry.swiftBic.slice(0, 8))) return true;
-    const taxId = digits(entry.taxId);
-    return !!taxId && this.taxIds.has(taxId);
-  }
-}
-
-/** Case, accents, punctuation and spacing aside: «Banco Múltiple BHD, S. A.» = «BANCO MULTIPLE BHD SA». */
-function nameKey(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '');
-}
-
-function digits(value: string | null | undefined): string | null {
-  const only = value?.replace(/\D/g, '');
-  return only ? only : null;
 }
 
 function normalizeBic(value: string | undefined | null): string | null {

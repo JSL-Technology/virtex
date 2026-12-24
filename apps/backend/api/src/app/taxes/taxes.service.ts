@@ -4,8 +4,11 @@ import { Repository, EntityManager } from 'typeorm';
 import { Tax } from './entities/tax.entity';
 import { CreateTaxDto } from './dto/create-tax.dto';
 import { UpdateTaxDto } from './dto/update-tax.dto';
-import { NotFoundError } from '../i18n/localized.exception';
+import { ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
+
+/** Of a national rate, a company decides how it is called and in which languages, not how much it is nor since when. */
+const WHAT_THE_LAW_DECIDES = ['rate', 'type', 'countryCode', 'effectiveFrom', 'effectiveTo'] as const satisfies ReadonlyArray<keyof UpdateTaxDto>;
 
 @Injectable()
 export class TaxesService {
@@ -40,6 +43,9 @@ export class TaxesService {
   async update(id: string, updateTaxDto: UpdateTaxDto, organizationId: string): Promise<Tax> {
     const tax = await this.findOne(id, organizationId);
     const { nameTranslations, ...changes } = updateTaxDto;
+    if (tax.statutoryCode && WHAT_THE_LAW_DECIDES.some((field) => changes[field] !== undefined && (changes[field] || null) !== (tax[field] || null))) {
+      throw new ConflictError('taxes.statutory_rate_is_the_law');
+    }
     const translations = await translationsAfterEdit(this.taxRepository.manager, organizationId, tax.nameTranslations, nameTranslations);
     // Assigned after the merge: `merge` deep-merges an object column, so a language sent empty to
     // remove it would survive inside it.
