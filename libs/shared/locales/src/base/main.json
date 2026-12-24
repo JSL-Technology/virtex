@@ -84,6 +84,16 @@
     "en": "Resolve now",
     "pt": "Resolver agora"
   },
+  "main.search_failed": {
+    "es": "No se pudo buscar",
+    "en": "The search could not be done",
+    "pt": "Não foi possível buscar"
+  },
+  "main.search_failed_help": {
+    "es": "Vuelve a intentarlo en un momento.",
+    "en": "Try again in a moment.",
+    "pt": "Tente novamente em instantes."
+  },
   "main.search_results": {
     "es": "Resultados de la búsqueda",
     "en": "Search results",

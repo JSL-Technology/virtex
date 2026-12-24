@@ -3,16 +3,16 @@ import { handleDocumentIntents } from '../../../../core/navigation/document-inte
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, FormatService, LocaleStore, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
-import { DialogService } from '../../../../core/services/dialog.service';
 import {
   PurchaseOrder,
   PurchaseOrderStatus,
@@ -23,6 +23,7 @@ import { SuppliersService } from '../../../../core/api/suppliers.service';
 import { Supplier } from '../../../../core/models/supplier.model';
 import { InventoryService } from '../../../../core/api/inventory.service';
 import { Product } from '../../../../core/models/product.model';
+import { ProductUnitsService, pricePerLineUnit } from '../../../inventory/data/product-units.service';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
@@ -32,6 +33,11 @@ import { VxDateFieldComponent, dateOrder } from '../../../../shared/components/d
 import { VX_SELECT } from '../../../../shared/components/select';
 import { PercentInputDirective } from '../../../../shared/directives/percent-input.directive';
 import { AiProvenanceBadgeComponent } from '../../../ai/provenance/ai-provenance-badge.component';
+import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
+import { RecordLinkDirective } from '../../../../shared/components/record-link';
+import { MenuItem } from '../../../../shared/components/context-menu';
+import { injectScreenAccess } from '../../../../core/modules/screen-access';
+import { PurchaseOrderAction, purchaseOrderActions } from '../../data/purchase-order.actions';
 import { roundTyped } from '@virtex/shared/money';
 
 /**
@@ -49,14 +55,13 @@ import { roundTyped } from '@virtex/shared/money';
 @Component({
   selector: 'app-purchase-order-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, AiProvenanceBadgeComponent, PercentInputDirective, VxBranchPickerComponent,
+  imports: [RecordLinkDirective, ActionBarComponent, VxNumberInputDirective, AiProvenanceBadgeComponent, PercentInputDirective, VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
     TranslateModule,
     ...FORMAT_PIPES,
     DraftShellComponent,
-    RouterLink,
     ...VX_FORM_A11Y, VxBadgeComponent, VxLifecycleStripComponent, VxAmountComponent, VxDateFieldComponent, ...VX_SELECT],
   templateUrl: './form.page.html',
   styleUrls: ['./form.page.scss'],
@@ -70,14 +75,7 @@ export class PurchaseOrderFormPage implements OnInit {
   private readonly documentIntents = handleDocumentIntents({
     route: () => (this.current()?.id ? `/purchasing/orders/${this.current()!.id}/edit` : null),
     ready: () => !!this.current(),
-    actions: {
-      'submit': () => this.canSubmit() && this.submit(),
-      'approve': () => this.canApprove() && this.approve(),
-      'send': () => this.canSend() && this.send(),
-      'create-bill': () => this.canBill() && this.createBill(),
-      'reject': () => this.canApprove() && this.startReject(),
-      'cancel': () => this.canCancel() && this.startCancel(),
-    },
+    actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
   });
 
   private readonly fb = inject(FormBuilder);
@@ -85,8 +83,11 @@ export class PurchaseOrderFormPage implements OnInit {
   private readonly purchasing = inject(PurchasingService);
   private readonly suppliersApi = inject(SuppliersService);
   private readonly inventory = inject(InventoryService);
+  /** The units each product's lines can be in (INV-14); the cost scales by the factor of the one chosen. */
+  readonly lineUnits = inject(ProductUnitsService).forForm();
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
+  private readonly format = inject(FormatService);
   private readonly locale = inject(LocaleStore);
   private readonly currencies = inject(CurrenciesService);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
@@ -167,41 +168,39 @@ export class PurchaseOrderFormPage implements OnInit {
   });
 
   /** Once the supplier has seen it, the terms are not ours alone to change. */
-  readonly editable = computed(
+  readonly editableByStatus = computed(
     () => this.isNew() || this.status() === 'DRAFT' || this.status() === 'PENDING_APPROVAL',
   );
-  readonly canSubmit = computed(() => this.status() === 'DRAFT');
-  readonly canApprove = computed(() => this.status() === 'PENDING_APPROVAL');
-  readonly canSend = computed(() => this.status() === 'APPROVED');
-  readonly canReceive = computed(
-    () => this.status() === 'SENT' || this.status() === 'PARTIALLY_RECEIVED',
-  );
-  /**
-   * Whether a supplier invoice can still be raised from this order: it has been sent and some line
-   * is not fully billed. Opens the vendor-bill form pre-filled and tied to the order lines, which is
-   * what makes the bill clear "goods received not invoiced" instead of receiving the goods again.
-   */
-  readonly canBill = computed(() => {
+  private readonly access = injectScreenAccess();
+  readonly editable = computed(() => this.editableByStatus() && this.access.canEdit());
+
+  /** What can be done with the order: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
     const order = this.current();
-    if (!order || !['SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(order.status)) return false;
-    return (order.lines ?? []).some(
-      (line) => Number(line.quantity) - Number(line.billedQuantity ?? 0) > 0.000001,
-    );
+    return order ? purchaseOrderActions(order, (action) => this.runAction(action)) : [];
   });
+
+  private runAction(action: PurchaseOrderAction): void {
+    const steps: Record<PurchaseOrderAction, () => unknown> = {
+      submit: () => this.submit(),
+      approve: () => this.approve(),
+      send: () => this.send(),
+      receive: () => this.receive(),
+      'create-bill': () => this.createBill(),
+      close: () => this.closeOrder(),
+      reject: () => this.reject(),
+      withdraw: () => this.withdraw(),
+      cancel: () => this.cancelOrder(),
+    };
+    void steps[action]();
+  }
 
   /** Deliveries recorded against the order, with the entry each one posted. */
   readonly receipts = signal<PurchaseOrderReceipt[]>([]);
 
-  readonly canCancel = computed(
-    () => this.status() !== null && !['RECEIVED', 'CANCELLED'].includes(this.status()!),
-  );
-
   readonly subtotal = signal(0);
   readonly taxTotal = signal(0);
   readonly total = signal(0);
-
-  readonly cancelling = signal(false);
-  readonly cancellationReason = signal('');
 
   /**
    * The order's currency (QA A-12): it starts on the books currency — the API already defaulted to
@@ -252,7 +251,7 @@ export class PurchaseOrderFormPage implements OnInit {
           this.load(order);
           this.loadReceipts(order.id);
         },
-        error: () => this.notifications.showError('procurement.order_not_found'),
+        error: () => undefined, // The form itself says why its record is not here.
       });
     } else {
       this.addLine();
@@ -276,6 +275,9 @@ export class PurchaseOrderFormPage implements OnInit {
         unitPrice: [0, [Validators.required, Validators.min(0)]],
         taxRate: [0, [Validators.min(0), Validators.max(1)]],
         unitOfMeasure: ['UND'],
+        //  Page-only, never sent: the factor of the unit and the cost per stock unit (INV-14).
+        unitFactor: [1],
+        stockUnitCost: [null as number | null],
       }),
     );
   }
@@ -301,8 +303,47 @@ export class PurchaseOrderFormPage implements OnInit {
     line.patchValue({
       description: line.value.description || product.name,
       unitPrice: Number(product.cost) || 0,
+      stockUnitCost: Number(product.cost) || 0,
+      unitFactor: 1,
       taxRate: Number(product.taxRate) || 0,
       unitOfMeasure: product.unitOfMeasure ?? 'UND',
+    });
+    //  Then the line in the product's purchase unit, at the cost of one of it (INV-14).
+    this.lineUnits.load(product.id, (units) => {
+      if (line.get('productId')?.value !== product.id) return;
+      this.applyUnit(index, units.purchaseUnit);
+    });
+  }
+
+  /** The units a line's product can be in; the line's own alone while they load. */
+  unitOptionsFor(index: number): string[] {
+    const line = this.lines.at(index);
+    return this.lineUnits.options(line.get('productId')?.value, line.get('unitOfMeasure')?.value);
+  }
+
+  stockUnitOf(index: number): string | null {
+    return this.lineUnits.stockUnit(this.lines.at(index).get('productId')?.value);
+  }
+
+  /**
+   * A line moved to another unit: its factor and, while the order still carries the catalogue's
+   * cost, the cost of one of the new unit. A cost the buyer typed is theirs and stays.
+   */
+  onUnitChange(index: number, unit: string): void {
+    this.applyUnit(index, unit);
+  }
+
+  private applyUnit(index: number, unit: string): void {
+    const line = this.lines.at(index);
+    const before = Number(line.get('unitFactor')?.value) || 1;
+    const factor = this.lineUnits.factor(line.get('productId')?.value, unit);
+    const perStockUnit = line.get('stockUnitCost')?.value as number | null;
+    const current = Number(line.get('unitPrice')?.value) || 0;
+    const followsCatalogue = perStockUnit !== null && Math.abs(current - pricePerLineUnit(perStockUnit, before)) < 0.000001;
+    line.patchValue({
+      unitOfMeasure: unit,
+      unitFactor: factor,
+      ...(followsCatalogue ? { unitPrice: pricePerLineUnit(perStockUnit, factor) } : {}),
     });
   }
 
@@ -350,7 +391,7 @@ export class PurchaseOrderFormPage implements OnInit {
         quantity: Number(line['quantity']),
         unitPrice: Number(line['unitPrice']),
         taxRate: Number(line['taxRate']) || 0,
-        unitOfMeasure: String(line['unitOfMeasure'] || 'UND'),
+        unitOfMeasure: String(line['unitOfMeasure'] || '').trim() || (line['productId'] ? undefined : 'UND'),
       })),
     };
 
@@ -379,9 +420,46 @@ export class PurchaseOrderFormPage implements OnInit {
     });
   }
 
-  submit(): void { this.act(this.purchasing.submitOrder(this.current()!.id), 'purchasing.orders.form.done.submitted'); }
-  approve(): void { this.act(this.purchasing.approveOrder(this.current()!.id), 'purchasing.orders.form.done.approved'); }
-  send(): void { this.act(this.purchasing.sendOrder(this.current()!.id), 'purchasing.orders.form.done.sent'); }
+  async submit(): Promise<void> {
+    const { id, number } = this.current()!;
+    this.saving.set(true);
+    await this.consequences.undoable('submit_order', {
+      run: (consent) => this.purchasing.submitOrder(id, consent),
+      undo: (_, consent) => this.purchasing.reopenOrder(id, consent),
+      says: () => ({ number }),
+      changed: (order) => this.load(order),
+      failed: 'purchasing.orders.form.save_failed',
+    });
+    this.saving.set(false);
+  }
+
+  async approve(): Promise<void> {
+    const order = this.current()!;
+    const consent = await this.consequences.ask('approve_order', { number: order.number, supplier: this.supplierOf(order), total: this.format.money(order.total, order.currencyCode) });
+    if (consent) this.act(this.purchasing.approveOrder(order.id, consent), 'purchasing.orders.form.done.approved');
+  }
+
+  async send(): Promise<void> {
+    const order = this.current()!;
+    const consent = await this.consequences.ask('send_order', { number: order.number, supplier: this.supplierOf(order) });
+    if (consent) this.act(this.purchasing.sendOrder(order.id, consent), 'purchasing.orders.form.done.sent');
+  }
+
+  /** Its author takes it back before anybody decides: until now only an approver could return it. */
+  async withdraw(): Promise<void> {
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('withdraw_order', { number });
+    if (consent) this.act(this.purchasing.reopenOrder(id, consent), 'purchasing.orders.form.done.withdrawn');
+  }
+
+  private supplierOf(order: PurchaseOrder): string {
+    return order.supplier?.name ?? '—';
+  }
+
+  /** Record what arrived: a receipt of its own, opened with what is still outstanding. */
+  receive(): void {
+    void this.router.navigate(['/purchasing/receipts/new'], { queryParams: { orderId: this.current()!.id } });
+  }
 
   /** Open a supplier invoice for what this order still has to bill. */
   createBill(): void {
@@ -398,39 +476,23 @@ export class PurchaseOrderFormPage implements OnInit {
   }
 
   /** The order will not be delivered in full: close what is outstanding, keep what arrived (CMP-15). */
-  readonly canClose = computed(() => this.status() === 'SENT' || this.status() === 'PARTIALLY_RECEIVED');
-
   async closeOrder(): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.orders.form.close_title',
-      message: 'purchasing.orders.form.close_message',
-      placeholder: 'purchasing.orders.form.close_reason',
-      minLength: 3,
-      tooShort: 'purchasing.orders.form.close_reason_too_short',
-    });
-    if (!reason) return;
-    this.act(this.purchasing.closeOrder(this.current()!.id, reason.trim()), 'purchasing.orders.form.done.closed');
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('close_order', { number });
+    if (consent) this.act(this.purchasing.closeOrder(id, consent), 'purchasing.orders.form.done.closed');
   }
-
-  startCancel(): void { this.cancelling.set(true); }
-  abortCancel(): void { this.cancelling.set(false); this.cancellationReason.set(''); }
-
-  startReject(): void { this.rejecting.set(true); }
-  abortReject(): void { this.rejecting.set(false); this.rejectionReason.set(''); }
 
   /** Back to draft with the reason, so the requester knows what to fix before resubmitting. */
-  confirmReject(): void {
-    const reason = this.rejectionReason().trim();
-    if (reason.length < 3) return;
-    this.act(this.purchasing.rejectOrder(this.current()!.id, reason), 'purchasing.orders.form.done.rejected');
-    this.abortReject();
+  async reject(): Promise<void> {
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('reject_order', { number });
+    if (consent) this.act(this.purchasing.rejectOrder(id, consent), 'purchasing.orders.form.done.rejected');
   }
 
-  confirmCancel(): void {
-    const reason = this.cancellationReason().trim();
-    if (reason.length < 3) return;
-    this.act(this.purchasing.cancelOrder(this.current()!.id, reason), 'purchasing.orders.form.done.cancelled');
-    this.abortCancel();
+  async cancelOrder(): Promise<void> {
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('cancel_order', { number });
+    if (consent) this.act(this.purchasing.cancelOrder(id, consent), 'purchasing.orders.form.done.cancelled');
   }
 
   cancel(): void {
@@ -473,6 +535,8 @@ export class PurchaseOrderFormPage implements OnInit {
           unitPrice: [Number(line.unitPrice), [Validators.required, Validators.min(0)]],
           taxRate: [Number(line.taxRate ?? 0), [Validators.min(0), Validators.max(1)]],
           unitOfMeasure: [line.unitOfMeasure ?? 'UND'],
+          unitFactor: [Number((line as { stockFactor?: number }).stockFactor) || 1],
+          stockUnitCost: [null as number | null],
         }),
       );
     }

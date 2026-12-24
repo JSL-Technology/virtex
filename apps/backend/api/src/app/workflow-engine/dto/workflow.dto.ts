@@ -151,12 +151,6 @@ export class SubjectDto {
   @IsOptional()
   @MaxLength(200)
   label?: string;
-
-  @IsString()
-  @IsOptional()
-  @MaxLength(300)
-  @Matches(/^\/(?!\/)/)
-  route?: string;
 }
 
 export class StartInstanceDto {

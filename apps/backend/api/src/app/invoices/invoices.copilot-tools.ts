@@ -163,7 +163,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
         commit: async (ctx, input) => {
           const dto = await this.toDto(ctx, input);
           const invoice = await this.invoices.create(dto, ctx.organizationId, ctx.user.id);
-          return { id: invoice.id, entityType: 'invoice', link: `/invoices/${invoice.id}`, label: invoice.invoiceNumber ?? '' };
+          return { id: invoice.id, entityType: 'invoice', label: invoice.invoiceNumber ?? '' };
         },
       },
     );

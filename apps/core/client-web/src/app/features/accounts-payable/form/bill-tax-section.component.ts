@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { FORMAT_PIPES, TranslateModule, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { CountryPackService } from '../../../core/api/country-pack.service';
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { BillQuoteStore } from './bill-quote.store';
 
 /**
@@ -18,7 +19,7 @@ import { BillQuoteStore } from './bill-quote.store';
 @Component({
   selector: 'app-bill-tax-section',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TranslateModule, VxNumberInputDirective, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [CanOpenDirective, ReactiveFormsModule, RouterLink, TranslateModule, VxNumberInputDirective, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './bill-tax-section.component.html',
   styleUrls: ['./bill-tax-section.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

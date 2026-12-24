@@ -26,7 +26,7 @@ import { LucideAngularModule, Plus, Trash2, FileText, Sparkles, Paperclip } from
 import { Observable, of, map } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { CountryPackService } from '../../../core/api/country-pack.service';
-import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
+import { PaymentMethodsService, type PaymentMethodRow } from '../../../core/api/payment-methods.service';
 
 import {
   AccountsPayableService,
@@ -55,8 +55,10 @@ import { Account } from '../../../core/models/account.model';
 import { AiService } from '../../ai/data/ai.service';
 import { composeKey } from '@virtex/shared/types';
 import { AuthService } from '../../../core/services/auth';
+import { InboundMailArchive } from '../../inbound-mail/inbound-mail-archive.service';
 import { InboundMailService } from '../../inbound-mail/inbound-mail.service';
 import { FileViewer } from '../../../core/files/file-viewer.service';
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { BillTaxSectionComponent } from './bill-tax-section.component';
 import { ReadingBadgeComponent } from './reading-badge.component';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -114,7 +116,7 @@ function isoOf(value: string | Date): string {
 @Component({
   selector: 'app-vendor-bill-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [CanOpenDirective, VxNumberInputDirective, 
     VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -171,7 +173,7 @@ export class VendorBillFormPage implements OnInit {
    * company's methods carry the DGII's 606 codes because its methods do, not because this screen
    * holds that catalogue.
    */
-  protected readonly paymentMethods = signal<ReadonlyArray<{ code: string; name: string }>>([]);
+  protected readonly paymentMethods = signal<ReadonlyArray<Pick<PaymentMethodRow, 'code' | 'name' | 'nameTranslations'>>>([]);
 
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
@@ -198,6 +200,7 @@ export class VendorBillFormPage implements OnInit {
   private readonly purchasing = inject(PurchasingService);
   private readonly ai = inject(AiService);
   private readonly inboundMail = inject(InboundMailService);
+  private readonly mailArchive = inject(InboundMailArchive);
   /** The mail message this bill was opened from, and whether it is the message's only bill. */
   readonly mailSource = signal<{ messageId: string; single: boolean } | null>(null);
   private readonly auth = inject(AuthService);
@@ -615,7 +618,7 @@ export class VendorBillFormPage implements OnInit {
     this.paymentMethodsApi.active().subscribe({
       next: (methods) => {
         if (methods.length === 0) return;
-        this.paymentMethods.set(methods.map((method) => ({ code: method.code, name: method.name })));
+        this.paymentMethods.set(methods);
         const control = this.form.get('paymentMethodCode');
         if (control && !control.dirty && !methods.some((method) => method.code === control.value)) {
           control.setValue(methods[0].code, { emitEvent: false });
@@ -774,6 +777,9 @@ export class VendorBillFormPage implements OnInit {
       expenseAccountId: [seed.expenseAccountId ?? '', stocked ? [] : [Validators.required]],
       productId: [seed.productId ?? ''],
       purchaseOrderLineId: [seed.purchaseOrderLineId ?? ''],
+      //  La unidad de la línea de la orden: la factura la cobra en la misma (INV-14). Se muestra,
+      //  no se elige: la cantidad y el precio del proveedor vienen de ese documento.
+      unitOfMeasure: [seed.unitOfMeasure ?? ''],
       //  Bien o servicio: el 606 separa las dos bases y la retención de ISR solo grava servicios.
       //  Una línea de catálogo toma el tipo del producto en el servidor.
       nature: [seed.nature ?? 'SERVICES'],
@@ -853,6 +859,7 @@ export class VendorBillFormPage implements OnInit {
               unitPrice: Number(line.unitPrice),
               productId: line.productId ?? '',
               purchaseOrderLineId: line.id ?? '',
+              unitOfMeasure: line.unitOfMeasure ?? '',
               taxRate: Number(line.taxRate ?? 0),
             };
           })
@@ -999,6 +1006,7 @@ export class VendorBillFormPage implements OnInit {
                 expenseAccountId: line.expenseAccountId ?? '',
                 productId: line.productId ?? '',
                 purchaseOrderLineId: line.purchaseOrderLineId ?? '',
+                unitOfMeasure: line.unitOfMeasure ?? '',
                 nature: line.nature ?? undefined,
                 taxRate: line.taxRate ?? null,
               }),
@@ -1063,7 +1071,7 @@ export class VendorBillFormPage implements OnInit {
       date: value.date,
       dueDate: value.dueDate,
       purchaseOrderId: this.sourceOrder()?.id,
-      lines: (value.lines ?? []).map((line: BillLineValue & { product: string; expenseAccountId: string; purchaseOrderLineId: string }) => ({
+      lines: (value.lines ?? []).map((line: BillLineValue & { product: string; expenseAccountId: string; purchaseOrderLineId: string; unitOfMeasure: string }) => ({
         product: line.product,
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
@@ -1071,6 +1079,7 @@ export class VendorBillFormPage implements OnInit {
         expenseAccountId: line.expenseAccountId || undefined,
         productId: line.productId || undefined,
         purchaseOrderLineId: line.purchaseOrderLineId || undefined,
+        unitOfMeasure: line.unitOfMeasure || undefined,
         nature: line.productId ? undefined : line.nature,
         taxRate: line.taxRate ?? undefined,
       })),
@@ -1133,7 +1142,7 @@ export class VendorBillFormPage implements OnInit {
         this.isLoading.set(false);
         // The bill was the message's only one: the message is done and leaves the mail inbox.
         const source = this.mailSource();
-        if (source?.single && !this.isEditMode()) this.inboundMail.dismiss('BILLS', source.messageId).subscribe({ error: () => undefined });
+        if (source?.single && !this.isEditMode()) void this.mailArchive.archive('BILLS', source.messageId);
         //  Esta ventana ya cumplió: el registro existe y la página se va a la lista. Si se dejara
         //  abierta seguiría anunciándose como «el formulario nuevo», y el siguiente clic en «Nuevo»
         //  la enfocaría con el documento ya guardado dentro. Ver `TabContext.close`.
@@ -1171,6 +1180,7 @@ interface BillLineSeed {
   expenseAccountId?: string;
   productId?: string;
   purchaseOrderLineId?: string;
+  unitOfMeasure?: string;
   taxRate?: number | null;
   nature?: 'GOODS' | 'SERVICES';
 }

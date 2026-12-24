@@ -1,0 +1,129 @@
+<div class="s-page">
+  <p class="sl__intro">{{ 'settings.scale_labels.intro' | translate }}</p>
+
+  @if (loading()) {
+    <p class="sl__state" role="status">{{ 'settings.sections.loading' | translate }}</p>
+  } @else if (loadError(); as message) {
+    <div class="sl__state sl__state--error" role="alert">
+      <p>{{ message }}</p>
+      @if (!forbidden()) {
+        <button type="button" class="secondary-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+      }
+    </div>
+  } @else {
+    @if (rows().length === 0) {
+      <p class="sl__state" data-testid="scale-labels-empty">{{ 'settings.scale_labels.empty' | vxNone }}</p>
+    } @else {
+      <div class="table-container card">
+        <table class="sl__table" data-testid="scale-labels-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'settings.scale_labels.prefix' | translate }}</th>
+              <th scope="col">{{ 'settings.scale_labels.plu_digits' | translate }}</th>
+              <th scope="col">{{ 'settings.scale_labels.value' | translate }}</th>
+              <th scope="col">{{ 'settings.scale_labels.decimals' | translate }}</th>
+              <th scope="col">{{ 'settings.scale_labels.weight_unit' | translate }}</th>
+              <th scope="col">{{ 'settings.scale_labels.value_check_digit' | translate }}</th>
+              <th scope="col">{{ 'settings.scale_labels.sample' | translate }}</th>
+              @if (canEdit()) {
+                <th scope="col"><span class="sr-only">{{ 'settings.scale_labels.remove' | translate }}</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track $index; let i = $index) {
+              @let problem = problems()[i];
+              @let rowName = ('settings.scale_labels.prefix' | translate) + ' ' + row.prefix;
+              <tr [class.sl__row--invalid]="problem" [attr.data-testid]="'scale-label-row-' + i">
+                <td>
+                  <select class="sl__input" [disabled]="!canEdit() || saving()" [attr.aria-label]="'settings.scale_labels.prefix' | translate"
+                    (change)="edit(i, { prefix: $any($event.target).value })" [attr.data-testid]="'scale-label-prefix-' + i">
+                    @for (prefix of prefixes; track prefix) {
+                      <option [value]="prefix" [selected]="prefix === row.prefix">{{ prefix }}</option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  <select class="sl__input" [disabled]="!canEdit() || saving()" [attr.aria-label]="('settings.scale_labels.plu_digits' | translate) + ' · ' + rowName"
+                    (change)="edit(i, { pluDigits: +$any($event.target).value })" [attr.data-testid]="'scale-label-plu-digits-' + i">
+                    @for (digits of [4, 5, 6]; track digits) {
+                      <option [value]="digits" [selected]="digits === row.pluDigits">{{ digits }}</option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  <select class="sl__input" [disabled]="!canEdit() || saving()" [attr.aria-label]="('settings.scale_labels.value' | translate) + ' · ' + rowName"
+                    (change)="edit(i, { value: $any($event.target).value })" [attr.data-testid]="'scale-label-value-' + i">
+                    <option value="WEIGHT" [selected]="row.value === 'WEIGHT'">{{ 'settings.scale_labels.value_weight' | translate }}</option>
+                    <option value="PRICE" [selected]="row.value === 'PRICE'">{{ 'settings.scale_labels.value_price' | translate }}</option>
+                  </select>
+                </td>
+                <td>
+                  <select class="sl__input" [disabled]="!canEdit() || saving()" [attr.aria-label]="('settings.scale_labels.decimals' | translate) + ' · ' + rowName"
+                    (change)="edit(i, { decimals: +$any($event.target).value })" [attr.data-testid]="'scale-label-decimals-' + i">
+                    @for (decimals of [0, 1, 2, 3]; track decimals) {
+                      <option [value]="decimals" [selected]="decimals === row.decimals">{{ decimals }}</option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  @if (row.value === 'WEIGHT') {
+                    <select class="sl__input" [disabled]="!canEdit() || saving()" [attr.aria-label]="('settings.scale_labels.weight_unit' | translate) + ' · ' + rowName"
+                      (change)="edit(i, { weightUnit: $any($event.target).value })" [attr.data-testid]="'scale-label-unit-' + i">
+                      @for (unit of units; track unit) {
+                        <option [value]="unit" [selected]="unit === row.weightUnit">{{ unit }}</option>
+                      }
+                    </select>
+                  } @else {
+                    <span class="sl__muted">{{ 'settings.scale_labels.not_applicable' | translate }}</span>
+                  }
+                </td>
+                <td>
+                  <input type="checkbox" [checked]="row.valueCheckDigit" [disabled]="!canEdit() || saving()"
+                    [attr.aria-label]="('settings.scale_labels.value_check_digit' | translate) + ' · ' + rowName"
+                    (change)="edit(i, { valueCheckDigit: $any($event.target).checked })" [attr.data-testid]="'scale-label-check-' + i" />
+                </td>
+                <td>
+                  @if (samples()[i]; as sample) {
+                    <code [attr.data-testid]="'scale-label-sample-' + i">{{ sample.code }}</code>
+                    <small class="sl__muted">
+                      {{ (row.value === 'WEIGHT' ? 'settings.scale_labels.sample_weight' : 'settings.scale_labels.sample_price')
+                        | translate: { value: sample.value, unit: row.weightUnit } }}
+                    </small>
+                  }
+                  @if (problem) {
+                    <small class="sl__error" role="alert" [attr.data-testid]="'scale-label-problem-' + i">{{ 'pos.scale_label.' + problem | translate: { prefix: row.prefix } }}</small>
+                  }
+                </td>
+                @if (canEdit()) {
+                  <td>
+                    <button type="button" class="secondary-button" [disabled]="saving()" (click)="remove(i)"
+                      [attr.aria-label]="('settings.scale_labels.remove' | translate) + ' · ' + rowName" [attr.data-testid]="'scale-label-remove-' + i">
+                      {{ 'settings.scale_labels.remove' | translate }}
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (canEdit()) {
+      <div>
+        <button type="button" class="secondary-button" [disabled]="!canAdd() || saving()" (click)="add()" data-testid="scale-labels-add">
+          {{ 'settings.scale_labels.add' | translate }}
+        </button>
+      </div>
+    }
+  }
+
+  <p class="sl__note">{{ 'settings.scale_labels.plu_note' | translate }}</p>
+
+  @if (canEdit()) {
+    <vx-settings-save-bar [dirty]="dirty()" [saving]="saving()"
+      [blockedKey]="invalid() ? 'settings.scale_labels.blocked_invalid' : null"
+      (save)="save()" (discard)="discard()" />
+  }
+</div>

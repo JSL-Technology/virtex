@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Check, X } from 'lucide-angular';
-import { TranslateModule, FORMAT_PIPES, FormatService } from '@virtex/shared/ui-i18n';
+import { Observable } from 'rxjs';
+import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { InboxShellComponent, InboxItem, InboxSection } from '../../shared/components/gestures';
+import { ConsequencesService } from '../../core/consequences/consequences.service';
 import { NotificationService } from '../../core/services/notification';
-import { DialogService } from '../../core/services/dialog.service';
-import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
-import { ApprovalsInboxService, PendingDecision } from './data/approvals-inbox.service';
+import { ApprovalsInboxService, PendingDecision } from '../../core/inbox/approvals-inbox.service';
+import { InboxPresenter, decisionKey } from '../../core/inbox/inbox-presenter.service';
 import { ModuleInboxService } from '../../core/inbox/module-inbox.service';
 import { MODULES } from '../../core/modules/module-registry';
 
@@ -22,7 +22,6 @@ import { MODULES } from '../../core/modules/module-registry';
  *
  * ## Decisions (QA A-11)
  *
- *
  * It read only the workflow engine, so purchase orders and requisitions «por aprobar» never showed
  * and the page said there was nothing pending. It now reads the approvals inbox — every source the
  * user may decide on — and each item links to its document, so it can be read before deciding.
@@ -32,7 +31,7 @@ import { MODULES } from '../../core/modules/module-registry';
 @Component({
   selector: 'app-approvals-page',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, InboxShellComponent, ...FORMAT_PIPES],
+  imports: [TranslateModule, LucideAngularModule, InboxShellComponent],
   templateUrl: './approvals.page.html',
   styleUrls: ['./approvals.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,10 +39,8 @@ import { MODULES } from '../../core/modules/module-registry';
 export class ApprovalsPage implements OnInit {
   private readonly inbox = inject(ApprovalsInboxService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
-  private readonly translate = inject(TranslateService);
-  private readonly format = inject(FormatService);
-  private readonly tenancy = inject(ActiveOrganizationService);
+  private readonly consequences = inject(ConsequencesService);
+  private readonly present = inject(InboxPresenter);
   private readonly moduleInbox = inject(ModuleInboxService);
 
   protected readonly ApproveIcon = Check;
@@ -54,7 +51,7 @@ export class ApprovalsPage implements OnInit {
   readonly error = signal<string | null>(null);
   readonly deciding = signal<string | null>(null);
 
-  private readonly byKey = computed(() => new Map(this.pending().map((d) => [keyOf(d), d])));
+  private readonly byKey = computed(() => new Map(this.pending().map((d) => [decisionKey(d), d])));
 
   /**
    * Decisions first — they block another person — then one section per module with blocked work.
@@ -67,7 +64,7 @@ export class ApprovalsPage implements OnInit {
     const byType = new Map<string, InboxItem[]>();
     for (const decision of this.pending()) {
       const items = byType.get(decision.documentTypeKey) ?? [];
-      items.push(this.toItem(decision));
+      items.push(this.present.decision(decision));
       byType.set(decision.documentTypeKey, items);
     }
     if (byType.size === 0) return [{ labelKey: 'approvals.waiting_your_decision', items: [] }];
@@ -77,14 +74,9 @@ export class ApprovalsPage implements OnInit {
   private readonly moduleSections = computed<InboxSection[]>(() =>
     this.moduleInbox.modules().map((module) => ({
       labelKey: MODULES.find((m) => m.id === module.moduleId)?.titleKey ?? module.moduleId,
-      //  The inbox shell takes composed text, not keys: the module sends the key and its parameters
-      //  and the sentence is resolved here, once, in the reader's language.
-      items: module.items.map((item) => ({
-        id: `${module.moduleId}:${item.id}`,
-        title: this.translate.instant(item.titleKey, item.titleParams),
-        when: this.translate.instant('inbox.blocked_since', { date: item.blockedSince.slice(0, 10) }),
-        link: this.tenancy.urlFor(item.route),
-      })),
+      items: this.present.moduleItems(module),
+      total: module.count,
+      incomplete: !module.complete,
     })),
   );
 
@@ -114,27 +106,29 @@ export class ApprovalsPage implements OnInit {
     return this.byKey().get(itemId);
   }
 
-  approve(itemId: string): void {
+  async approve(itemId: string): Promise<void> {
     const decision = this.decisionOf(itemId);
     if (!decision) return;
-    this.decide(this.inbox.approve(decision), itemId, 'approvals.request_approved');
+    const { document, total } = this.named(decision);
+    const consent = await this.consequences.ask('approve_document', { document, total: total ?? '' }, total ? undefined : 'plain');
+    if (consent) this.decide(this.inbox.approve(decision, consent), itemId, 'approvals.request_approved');
   }
 
   async reject(itemId: string): Promise<void> {
     const decision = this.decisionOf(itemId);
     if (!decision) return;
-    const reason = await this.dialog.prompt({
-      title: 'approvals.reason_rejection',
-      message: 'approvals.rejection_with_no_reason_not_decision',
-      confirmText: 'approvals.reject',
-      variant: 'danger',
-      minLength: 3,
-    });
-    if (reason === null) return;
-    this.decide(this.inbox.reject(decision, reason), itemId, 'approvals.request_rejected');
+    const consent = await this.consequences.ask('reject_document', { document: this.named(decision).document });
+    if (consent) this.decide(this.inbox.reject(decision, consent), itemId, 'approvals.request_rejected');
   }
 
-  private decide(request: ReturnType<ApprovalsInboxService['approve']>, itemId: string, successKey: string): void {
+  /** The document as its row says it: «Orden de compra OC-0042 · Ferretería Sol», and for how much. */
+  private named(decision: PendingDecision): { document: string; total?: string } {
+    const item = this.present.decision(decision);
+    const [number, ...rest] = [decision.number, decision.party].filter((part): part is string => !!part);
+    return { document: [[item.title, number].filter(Boolean).join(' '), ...rest].join(' · '), total: item.amount };
+  }
+
+  private decide(request: Observable<unknown>, itemId: string, successKey: string): void {
     this.deciding.set(itemId);
     request.subscribe({
       next: () => {
@@ -150,27 +144,4 @@ export class ApprovalsPage implements OnInit {
       },
     });
   }
-
-  private toItem(decision: PendingDecision): InboxItem {
-    const title = this.translate.instant(decision.documentTypeKey);
-    const detail = [
-      decision.number,
-      decision.party,
-      decision.step !== null ? this.translate.instant('approvals.step_step', { step: decision.step }) : null,
-    ]
-      .filter((part) => !!part)
-      .join(' · ');
-    return {
-      id: keyOf(decision),
-      title,
-      detail,
-      amount: decision.amount === null ? undefined : this.format.money(decision.amount, decision.currencyCode),
-      when: decision.requestedAt ? this.format.date(decision.requestedAt) : undefined,
-      link: decision.route ? this.tenancy.urlFor(decision.route) : null,
-    };
-  }
-}
-
-function keyOf(decision: Pick<PendingDecision, 'source' | 'id'>): string {
-  return `${decision.source}:${decision.id}`;
 }

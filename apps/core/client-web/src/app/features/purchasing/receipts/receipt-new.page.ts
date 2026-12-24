@@ -12,6 +12,9 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { PurchaseOrder, PurchasingService } from '../data/purchasing.service';
+import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.component';
+import type { DocumentLot } from '../../inventory/data/stock.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { roundTyped } from '@virtex/shared/money';
 
 const QUANTITY_EPSILON = 0.000001;
@@ -25,6 +28,9 @@ interface ReceiptLineValue {
   ordered: number;
   outstanding: number;
   quantity: number | null;
+  productId: string | null;
+  /** The lots that arrived, for a product tracked by lot or serial (V4). */
+  lots: DocumentLot[];
 }
 
 /**
@@ -38,7 +44,7 @@ interface ReceiptLineValue {
 @Component({
   selector: 'app-goods-receipt-new-page',
   standalone: true,
-  imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent],
+  imports: [NonePipe, VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent, LotLinesEditorComponent],
   templateUrl: './receipt-new.page.html',
   styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -107,7 +113,11 @@ export class GoodsReceiptNewPage implements OnInit {
     const raw = this.form.getRawValue();
     const lines = (raw.lines as ReceiptLineValue[])
       .filter((line) => Number(line.quantity) > 0)
-      .map((line) => ({ lineId: line.lineId, quantity: round6(Number(line.quantity)) }));
+      .map((line) => ({
+        lineId: line.lineId,
+        quantity: round6(Number(line.quantity)),
+        ...(line.lots?.length ? { lots: line.lots } : {}),
+      }));
     this.saving.set(true);
     this.purchasing
       .createReceipt({
@@ -157,6 +167,8 @@ export class GoodsReceiptNewPage implements OnInit {
               ordered: [Number(line.quantity)],
               outstanding: [outstanding],
               quantity: [outstanding, [Validators.min(0), Validators.max(outstanding)]],
+              productId: [line.productId ?? null],
+              lots: [[] as DocumentLot[]],
             }),
           );
         }

@@ -12,37 +12,14 @@
   (reload)="reload()"
 >
   <ng-container documentActions>
-    @if (canCalculate()) {
-      <button type="button" class="primary-button" [disabled]="busy()" (click)="calculate()">
-        <lucide-icon [img]="CalculateIcon" size="15" aria-hidden="true"></lucide-icon>
-        <span>{{ 'payroll.runs.calculate' | translate }}</span>
-      </button>
-    }
-    @if (canApprove()) {
-      <button type="button" class="primary-button" [disabled]="busy()" (click)="approve()">
-        <lucide-icon [img]="ApproveIcon" size="15" aria-hidden="true"></lucide-icon>
-        <span>{{ 'payroll.runs.approve' | translate }}</span>
-      </button>
-    }
-    @if (canPay()) {
-      <button type="button" class="primary-button" [disabled]="busy()" (click)="pay()">
-        <lucide-icon [img]="PayIcon" size="15" aria-hidden="true"></lucide-icon>
-        <span>{{ 'payroll.runs.pay' | translate }}</span>
-      </button>
-    }
-    @if (canCancel()) {
-      <button type="button" class="danger-button" [disabled]="busy()" (click)="cancel()">
-        <lucide-icon [img]="CancelIcon" size="15" aria-hidden="true"></lucide-icon>
-        <span>{{ 'payroll.runs.cancel' | translate }}</span>
-      </button>
-    }
+    <vx-action-bar [actions]="actions()" [busy]="busy()" [unsaved]="inputsDirty()" />
   </ng-container>
 
   @if (run(); as payrollRun) {
     <div class="run-page">
       @if (paying()) {
         <!-- De qué cuenta sale el dinero: el servidor lo exige y la pantalla no lo preguntaba (C-09). -->
-        <section class="pay-panel" role="region" [attr.aria-label]="'payroll.runs.pay_title' | translate">
+        <section appReveal class="pay-panel" role="region" [attr.aria-label]="'payroll.runs.pay_title' | translate">
           <h2 class="pay-panel__title">{{ 'payroll.runs.pay_title' | translate }}</h2>
           <label class="pay-panel__field">
             <span>{{ 'payroll.runs.pay_from' | translate }}</span>
@@ -222,7 +199,7 @@
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="5" class="muted">{{ 'payroll.runs.no_inputs' | translate }}</td>
+                    <td colspan="5" class="muted">{{ 'payroll.runs.no_inputs' | vxNone }}</td>
                   </tr>
                 }
               </tbody>
@@ -237,7 +214,7 @@
         </header>
 
         @if (payslips().length === 0) {
-          <p class="section-note">{{ 'payroll.runs.no_payslips' | translate }}</p>
+          <p class="section-note">{{ 'payroll.runs.no_payslips' | vxNone }}</p>
         } @else {
           <div class="table-wrapper">
             <table [appSort]="payslipsTable.sort" class="data-table">

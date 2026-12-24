@@ -4,7 +4,7 @@ import { DocumentIntentService } from '../../../core/navigation/document-intent.
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { CheckCircle, LucideAngularModule, PlusCircle, RotateCcw, RotateCw, Send, ShoppingCart, XCircle } from 'lucide-angular';
+import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { catchError, of, startWith, switchMap } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -18,6 +18,8 @@ import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { rowSections } from '../../../shared/components/action-bar';
+import { purchaseRequisitionActions } from '../data/purchase-requisition.actions';
 
 /** Lo que significa cada estado de una solicitud. El color lo pone `vx-badge`, una vez. */
 const STATUS_TONE: Record<PurchaseRequisitionStatus, VxTone> = {
@@ -55,23 +57,8 @@ export class RequisitionsPage {
     row: (ctx) => {
       const req = ctx.entity as PurchaseRequisition;
       const path = `/purchasing/requisitions/${req.id}/edit`;
-      const ask = (action: string) => this.menuIntents.request(path, action);
       return [
-        {
-          id: 'document',
-          items: [
-            { id: 'submit', label: 'purchasing.requisitions.form.submit', icon: Send, permission: 'procurement:manage', visible: () => req.status === 'DRAFT', run: () => ask('submit') },
-            { id: 'approve', label: 'purchasing.requisitions.form.approve', icon: CheckCircle, permission: 'procurement:approve', visible: () => req.status === 'PENDING_APPROVAL', run: () => ask('approve') },
-            { id: 'convert', label: 'purchasing.requisitions.form.convert_to_order', icon: ShoppingCart, permission: 'procurement:manage', visible: () => req.status === 'APPROVED', run: () => ask('convert') },
-            { id: 'reopen', label: 'purchasing.requisitions.form.reopen', icon: RotateCcw, permission: 'procurement:manage', visible: () => ['REJECTED', 'PENDING_APPROVAL'].includes(req.status), run: () => ask('reopen') },
-          ],
-        },
-        {
-          id: 'corrections',
-          items: [
-            { id: 'reject', label: 'purchasing.requisitions.form.reject', icon: XCircle, danger: true, permission: 'procurement:approve', visible: () => req.status === 'PENDING_APPROVAL', run: () => ask('reject') },
-          ],
-        },
+        ...rowSections(purchaseRequisitionActions(req, (action) => this.menuIntents.request(path, action))),
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.refresh() }] },
       ];
     },

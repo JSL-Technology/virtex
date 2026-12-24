@@ -1,3 +1,4 @@
+import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
@@ -171,6 +172,7 @@ describeWithDb('accounts payable', () => {
       // carry rather than a stub's.
       new LedgerNarrativeService(new I18nService()),
       inventory as never,
+      unitConversionsFor(dataSource),
       selfIssuedBills(dataSource, afterCommit),
       refusals,
     );

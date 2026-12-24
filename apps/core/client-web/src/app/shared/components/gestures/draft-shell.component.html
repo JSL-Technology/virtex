@@ -17,7 +17,7 @@
       </button>
 
       <div class="dr__identity">
-        <h1 class="dr__title">{{ title() }}</h1>
+        <h1 class="dr__title">{{ heading() }}</h1>
         @if (subtitle()) {
           <p class="dr__subtitle">{{ subtitle() }}</p>
         }
@@ -29,7 +29,7 @@
         `aria-live="polite"`: el estado de guardado cambia sin que el usuario haga nada visible, y
         es precisamente el dato que no puede quedarse solo en lo visual.
       -->
-      @if (!readOnly()) {
+      @if (!locked()) {
         <span class="dr__status" [class]="'dr__status--' + status()" aria-live="polite">
           @switch (status()) {
             @case ('saving') {
@@ -46,18 +46,22 @@
             }
           }
         </span>
+      } @else if (lookingOnly()) {
+        <vx-badge class="dr__looking" tone="info">{{ 'shell.read_only' | translate }}</vx-badge>
       }
 
-      <ng-content select="[draftActions]"></ng-content>
+      @if (!unread()) {
+        <ng-content select="[draftActions]"></ng-content>
 
-      @if (relationshipMapType() && relationshipMapId()) {
-        <vx-relationship-map-link [type]="relationshipMapType()!" [documentId]="relationshipMapId()" />
+        @if (relationshipMapType() && relationshipMapId()) {
+          <vx-relationship-map-link [type]="relationshipMapType()!" [documentId]="relationshipMapId()" />
+        }
       }
 
       <button type="button" class="dr__cancel" (click)="cancelled.emit()">
-        {{ cancelLabelKey() | translate }}
+        {{ (lookingOnly() ? 'common.close' : cancelLabelKey()) | translate }}
       </button>
-      @if (!readOnly()) {
+      @if (!locked()) {
         <button type="submit" class="dr__save" [disabled]="!canSubmit()">
           {{ saveLabelKey() | translate }}
         </button>
@@ -65,6 +69,11 @@
     </div>
   </header>
 
+  @if (unread(); as why) {
+    <div class="dr__body">
+      <vx-error-state class="dr__unread" [titleKey]="why.title" [detail]="why.help | translate" [retryable]="why.retry" (retry)="reads.reload()" />
+    </div>
+  } @else {
   <div class="dr__body">
     @if (error()) {
       <div class="dr__banner dr__banner--error" role="alert">
@@ -96,4 +105,5 @@
 
     <ng-content></ng-content>
   </div>
+  }
 </form>

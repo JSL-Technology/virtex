@@ -41,6 +41,9 @@ interface AfterCommit {
 const idOf = (reference: string | { id: string } | null | undefined): string | null =>
   typeof reference === 'string' ? reference : reference?.id ?? null;
 
+/** Stripe could not be reached, failed on its side, or asked to slow down. */
+const UNANSWERED = [Stripe.errors.StripeConnectionError, Stripe.errors.StripeAPIError, Stripe.errors.StripeRateLimitError] as const;
+
 @Injectable()
 export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
   private readonly logger = new Logger(StripePaymentAdapter.name);
@@ -274,7 +277,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       throw new ConflictError('payment.subscription_bills_no_plan');
     }
 
-    const session = await stripe.billingPortal.sessions.create({
+    const session = await this.answerTo(stripe.billingPortal.sessions.create({
       customer,
       return_url: request.cancelUrl,
       flow_data: {
@@ -285,7 +288,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         },
         after_completion: { type: 'redirect', redirect: { return_url: request.planChangedUrl } },
       },
-    });
+    }));
     return { flow: 'subscription_update', url: session.url };
   }
 
@@ -296,11 +299,11 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
   ): Promise<PlanChangeStart> {
     let customerId = organization.externalCustomerId;
     if (!customerId) {
-      const customer = await stripe.customers.create({
+      const customer = await this.answerTo(stripe.customers.create({
         email: request.userEmail,
         name: organization.legalName,
         metadata: { organizationId: organization.id },
-      });
+      }));
       customerId = customer.id;
       // Kept on the subscription the checkout will complete: the organization's, not the company's.
       const created = customerId;
@@ -316,7 +319,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     const metadata = { organizationId: organization.id, planSlug: plan.slug, initiatedBy: request.actorUserId };
     const methods = this.paymentMethodsFor(organization.country);
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await this.answerTo(stripe.checkout.sessions.create({
       customer: customerId,
       mode: 'subscription',
       ...(methods ? { payment_method_types: methods } : {}),
@@ -329,7 +332,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       ...this.taxCollection(true),
       subscription_data: { metadata },
       metadata,
-    });
+    }));
 
     if (!session.url) {
       throw new BadRequestError('payment.failed_create_stripe_session_url');
@@ -358,7 +361,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
 
     const methods = this.paymentMethodsFor(dto.countryCode);
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await this.answerTo(stripe.checkout.sessions.create({
       mode: 'subscription',
       // Omitted entirely when the market has no explicit list, so Stripe offers whatever the
       // account has enabled for that currency and country. Pinning `['card']` excluded PIX,
@@ -381,7 +384,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         metadata,
       },
       metadata,
-    });
+    }));
 
     if (!session.url) {
       throw new BadRequestError('payment.failed_create_stripe_session_url');
@@ -395,11 +398,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
    * returns from Stripe (so signup works even if the webhook is delayed).
    */
   async getCheckoutSession(sessionId: string): Promise<CheckoutSessionInfo> {
-    const stripe = this.ensureStripe();
-
-    const session = await stripe.checkout.sessions.retrieve(sessionId, {
-      expand: ['subscription'],
-    });
+    const session = await this.retrieveCheckout(sessionId);
 
     const subscription = (session.subscription && typeof session.subscription !== 'string')
       ? (session.subscription as Stripe.Subscription)
@@ -424,9 +423,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
    * plan. Idempotent — safe to call alongside the webhook.
    */
   async confirmOrganizationCheckout(organizationId: string, sessionId: string): Promise<BillingOverview> {
-    const stripe = this.ensureStripe();
-
-    const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['subscription'] });
+    const session = await this.retrieveCheckout(sessionId);
 
     // Security: only reconcile sessions that were created FOR this org — fail closed.
     //
@@ -449,34 +446,36 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       throw new BadRequestError('payment.payment_session_does_not_belong_organization');
     }
 
+    // Coming back is not having paid: the person can press «back» on the payment page, and some
+    // means settle days later. It answered with the company's overview all the same, and the screen
+    // read it as «payment complete».
     const settled = session.status === 'complete' &&
       (session.payment_status === 'paid' || session.payment_status === 'no_payment_required');
+    if (!settled) throw new ConflictError('payment.checkout_not_settled');
 
-    if (settled) {
-      const subscriptionId = idOf(session.subscription as string | Stripe.Subscription | null);
-      const subscription =
-        session.subscription && typeof session.subscription !== 'string'
-          ? (session.subscription as Stripe.Subscription)
-          : subscriptionId
-            ? await this.retrieveSubscription(subscriptionId)
-            : null;
-      if (!subscription) {
-        this.logger.error(
-          { event: 'checkout_confirm_without_subscription', organizationId, sessionId },
-          '[BILLING] A settled subscription checkout carried no subscription.',
-        );
-        return this.getBillingOverview(organizationId);
-      }
-
-      const snapshot = await this.snapshotOf(subscription);
-      const stale = await this.dataSource.transaction(async (manager) =>
-        this.billingState.record(manager, await this.billingState.subscriptionFor(manager, organizationId), snapshot, {
-          reason: PlanChangeReason.CHECKOUT,
-          changedBy: session.metadata?.initiatedBy ?? null,
-        }),
+    const subscriptionId = idOf(session.subscription as string | Stripe.Subscription | null);
+    const subscription =
+      session.subscription && typeof session.subscription !== 'string'
+        ? (session.subscription as Stripe.Subscription)
+        : subscriptionId
+          ? await this.retrieveSubscription(subscriptionId)
+          : null;
+    if (!subscription) {
+      this.logger.error(
+        { event: 'checkout_confirm_without_subscription', organizationId, sessionId },
+        '[BILLING] A settled subscription checkout carried no subscription.',
       );
-      await this.invalidate(stale);
+      throw new ConflictError('payment.checkout_not_settled');
     }
+
+    const snapshot = await this.snapshotOf(subscription);
+    const stale = await this.dataSource.transaction(async (manager) =>
+      this.billingState.record(manager, await this.billingState.subscriptionFor(manager, organizationId), snapshot, {
+        reason: PlanChangeReason.CHECKOUT,
+        changedBy: session.metadata?.initiatedBy ?? null,
+      }),
+    );
+    await this.invalidate(stale);
 
     return this.getBillingOverview(organizationId);
   }
@@ -687,10 +686,10 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       throw new BadRequestError('payment.no_active_subscription_manage');
     }
 
-    const session = await stripe.billingPortal.sessions.create({
+    const session = await this.answerTo(stripe.billingPortal.sessions.create({
       customer: organization.externalCustomerId,
       return_url: returnUrl,
-    });
+    }));
 
     return { url: session.url };
   }
@@ -951,7 +950,32 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
   /** The subscription by id, or `null` when there is none to read. */
   private async retrieveSubscription(subscriptionId: string | null): Promise<Stripe.Subscription | null> {
     if (!subscriptionId) return null;
-    return this.ensureStripe().subscriptions.retrieve(subscriptionId);
+    return this.answerTo(this.ensureStripe().subscriptions.retrieve(subscriptionId));
+  }
+
+  /** A checkout by the id the browser brought back: anything can be written there. */
+  private async retrieveCheckout(sessionId: string): Promise<Stripe.Checkout.Session> {
+    const asked = this.ensureStripe().checkout.sessions.retrieve(sessionId, { expand: ['subscription'] });
+    return this.answerTo(asked).catch((error: unknown) => {
+      if (error instanceof Stripe.errors.StripeInvalidRequestError && error.code === 'resource_missing') {
+        throw new BadRequestError('payment.payment_session_not_found');
+      }
+      throw error;
+    });
+  }
+
+  /**
+   * What Stripe answers, or a 503 that says it did not.
+   *
+   * A provider that is down, slow or over its limit is not a fault of this product: it is worth
+   * trying again, and the person is told so. It used to come out as «internal error» (500).
+   */
+  private answerTo<T>(asked: Promise<T>): Promise<T> {
+    return asked.catch((error: unknown) => {
+      if (!UNANSWERED.some((kind) => error instanceof kind)) throw error;
+      this.logger.error({ event: 'payment_provider_unanswered' }, `[BILLING] Stripe did not answer: ${(error as Error).message}`);
+      throw new ServiceUnavailableError('payment.provider_unreachable');
+    });
   }
 
   /** Stripe's view of a subscription, in the shape every adapter records. */

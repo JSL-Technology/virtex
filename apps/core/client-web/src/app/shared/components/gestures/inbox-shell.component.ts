@@ -1,32 +1,13 @@
 import { ChangeDetectionStrategy, Component, TemplateRef, computed, input, output } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
-import { RouterModule } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, AlertTriangle, CheckCircle, RotateCw } from 'lucide-angular';
+import { LucideAngularModule, CheckCircle } from 'lucide-angular';
+import { injectMissingReads } from '../../../core/http/reads/window-surface';
+import type { InboxItem, InboxSection } from '../../../core/inbox/inbox-item';
+import { VxErrorStateComponent } from '../feedback/error-state.component';
+import { VxUnknownStateComponent } from '../feedback/unknown-state.component';
+import { InboxListComponent } from './inbox-list.component';
 
-/** Algo que espera a esta persona. */
-export interface InboxItem {
-  id: string;
-  /** Ya compuesto: el nombre del documento o de la tarea. */
-  title: string;
-  /** Por qué está aquí, en una línea. Ya compuesto. */
-  detail?: string;
-  /** Desde cuándo espera, o para cuándo vence. Ya formateado. */
-  when?: string;
-  /** Vencido. Se lee como tal y no solo por el color. */
-  overdue?: boolean;
-  /** La cifra que decide —un importe—, ya formateada. */
-  amount?: string;
-  /** A dónde lleva el título. Ausente cuando el elemento se resuelve aquí mismo. */
-  link?: unknown[] | string | null;
-}
-
-/** Un tramo de la bandeja: aprobaciones, tareas, avisos. */
-export interface InboxSection {
-  /** Clave i18n del encabezado. */
-  labelKey: string;
-  items: InboxItem[];
-}
+export type { InboxAction, InboxItem, InboxSection } from '../../../core/inbox/inbox-item';
 
 /**
  * El gesto INBOX: qué te toca, ordenado por lo que bloquea.
@@ -52,7 +33,7 @@ export interface InboxSection {
 @Component({
   selector: 'vx-inbox-shell',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterModule, TranslateModule, LucideAngularModule],
+  imports: [TranslateModule, LucideAngularModule, InboxListComponent, VxErrorStateComponent, VxUnknownStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inbox-shell.component.html',
   styleUrls: ['./inbox-shell.component.scss'],
@@ -72,21 +53,26 @@ export class InboxShellComponent {
 
   readonly reload = output<void>();
 
-  protected readonly OverdueIcon = AlertTriangle;
+  private readonly reads = injectMissingReads();
+
   protected readonly ClearIcon = CheckCircle;
-  protected readonly ReloadIcon = RotateCw;
 
   protected readonly SKELETON = [1, 2, 3, 4] as const;
 
   /** Cuántas cosas esperan en total. Es el número que responde «¿he terminado?». */
   protected readonly pending = computed(() =>
-    this.sections().reduce((total, section) => total + section.items.length, 0),
+    this.sections().reduce((total, section) => total + this.countOf(section), 0),
   );
 
-  protected readonly state = computed<'loading' | 'error' | 'clear' | 'content'>(() => {
+  protected countOf(section: InboxSection): number {
+    return section.total ?? section.items.length;
+  }
+
+  protected readonly state = computed<'loading' | 'error' | 'unknown' | 'clear' | 'content'>(() => {
     if (this.loading()) return 'loading';
     if (this.error()) return 'error';
-    if (this.pending() === 0) return 'clear';
+    // «Todo al día» es la respuesta buena, y solo se da cuando se sabe (V-22).
+    if (this.pending() === 0 && !this.sections().some((section) => section.incomplete)) return this.reads.some() ? 'unknown' : 'clear';
     return 'content';
   });
 }

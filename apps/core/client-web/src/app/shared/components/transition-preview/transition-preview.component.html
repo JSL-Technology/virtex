@@ -9,7 +9,7 @@
         <div class="tp__check-body">
           <span>{{ check.messageKey | translate: paramsOf(check) }}</span>
           @if (check.remedy) {
-            <a class="tp__remedy" [routerLink]="check.remedy.route" (click)="cancelled.emit()">
+            <a class="tp__remedy" [appOpens]="check.remedy.destination" (followed)="cancelled.emit()">
               {{ check.remedy.labelKey | translate }}
             </a>
           }
@@ -97,7 +97,8 @@
       type="button"
       class="btn-primary"
       [disabled]="!preview().canExecute || busy()"
-      (click)="confirmed.emit()"
+      [vxConsent]="action()"
+      (given)="confirmed.emit($event)"
     >
       {{ confirmLabelKey() | translate }}
     </button>

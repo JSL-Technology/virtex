@@ -1,9 +1,10 @@
 import { DataSource } from 'typeorm';
-import { Product, ProductKind } from './entities/product.entity';
+import { Product, ProductKind, ProductStatus } from './entities/product.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { StockLedgerService } from './stock-ledger.service';
 import { StockTransfersService } from './stock-transfers.service';
 import { StockQueriesService } from './stock-queries.service';
+import { LOW_STOCK_SQL, OUT_OF_STOCK_SQL } from '../shared/database/stock-level';
 
 /**
  * Identity rows are created by entity NAME: inventory does not import the organizations module.
@@ -173,6 +174,36 @@ describeWithDb('Stock by warehouse', () => {
       ['Santiago', 5],
     ]);
     expect(register.totalValue).toBe(3_300);
+  });
+
+  /** The figure of the dashboard and the alert count with the same condition (`stock-level.ts`). */
+  it('lists exactly the products the stock alert counts, received or not', async () => {
+    const other = (name: string, over: object) =>
+      ds.getRepository(Product).save({ organizationId, name, price: 1, cost: 1, stock: 0, kind: ProductKind.GOOD, ...over } as unknown as Product);
+    // Received, and sold out in one of the two warehouses only: 5 left, with 8 as its minimum.
+    await ds.getRepository(Product).update({ id: productId }, { reorderLevel: 8 } as never);
+    await move(capital, 3);
+    await move(santiago, 5);
+    await move(capital, -3, 'SALE_DISPATCH');
+    const never = await other('Nunca recibido', {});
+    await other('Servicio', { kind: ProductKind.SERVICE });
+    await other('Archivado', { status: ProductStatus.INACTIVE });
+
+    const counted = async (condition: string) =>
+      (await ds.query(`SELECT COUNT(*)::int AS "n" FROM "products" p WHERE p."organization_id" = $1 AND ${condition}`, [organizationId]))[0].n;
+
+    const low = await queries.onHand(organizationId, { level: 'low' });
+    expect(low.products).toBe(await counted(LOW_STOCK_SQL('p')));
+    expect(low.items.map((row) => [row.productId, row.warehouseName, row.quantityOnHand])).toEqual([
+      [productId, 'Capital', 0],
+      [productId, 'Santiago', 5],
+      [never.id, null, 0],
+    ]);
+    expect([low.products, low.total]).toEqual([2, 3]);
+
+    const out = await queries.onHand(organizationId, { level: 'out' });
+    expect(out.products).toBe(await counted(OUT_OF_STOCK_SQL('p')));
+    expect(out.items.map((row) => row.productId)).toEqual([never.id]);
   });
 
   it('places stock in the default warehouse when a document names none, creating one if needed', async () => {

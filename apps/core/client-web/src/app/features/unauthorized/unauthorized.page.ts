@@ -5,12 +5,15 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
 import { ArrowLeft, CreditCard, LayoutGrid, LucideAngularModule, Mail, ShieldAlert, Sparkles } from 'lucide-angular';
 import { isPlatformModule, isSaasFeatureKey, planFeatureLabelKey, type PlatformModule, type SaasFeatureKey } from '@virtex/shared/types';
+import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../environments/environment';
 import { DialogService } from '../../core/services/dialog.service';
 import { NotificationService } from '../../core/services/notification';
 import { AuthService } from '../../core/services/auth';
+import { resolveRoute } from '../../core/modules/module-registry';
 import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
+import { pathWithoutOrganization } from '../../core/tenancy/organization-url';
 
 /**
  * Why a screen did not open, and what to do about it.
@@ -49,11 +52,21 @@ export class UnauthorizedPage {
   private readonly notifications = inject(NotificationService);
   private readonly auth = inject(AuthService);
   private readonly organization = inject(ActiveOrganizationService);
+  private readonly translate = inject(TranslateService);
 
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
 
   /** The address that was refused, as the person typed or followed it. */
   readonly attemptedUrl = computed(() => this.query().get('url'));
+
+  /**
+   * The screen's name, as the menu says it. An address is ours, not the reader's: the page printed
+   * `/e/…/payroll/runs` and «403 Forbidden», and so did the notice the administrator got.
+   */
+  protected readonly screenKey = computed(() => {
+    const url = this.attemptedUrl();
+    return (url && resolveRoute(pathWithoutOrganization(url))?.entry.route.titleKey) || null;
+  });
 
   /** The plan feature the screen needs, when that — not a permission — is why it did not open. */
   readonly feature = computed<SaasFeatureKey | null>(() => {
@@ -97,10 +110,12 @@ export class UnauthorizedPage {
     });
     if (reason === null) return;
     const path = this.attemptedUrl() || '/';
+    const screen = this.screenKey();
     this.requesting.set(true);
     this.http
       .post<{ notified: number }>(`${environment.apiUrl}/notifications/access-request`, {
         path: path.startsWith('/') ? path : `/${path}`,
+        ...(screen ? { screen: this.translate.instant(screen) } : {}),
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       })
       .pipe(map((response) => response.notified))

@@ -446,6 +446,44 @@ describeWithDb('bank reconciliation', () => {
       expect(transactions[0].status).toBe(TransactionStatus.UNMATCHED);
     });
 
+    it('takes back what one run of the rules did, and nothing an earlier one had (V-31)', async () => {
+      await postToBank('2026-03-05', 1000, 'Cobro');
+      const statement = await importCsv(
+        ['Fecha,Concepto,Entrada,Salida', '05/03/2026,Deposito,1000.00,', '31/03/2026,Comision por mantenimiento,,350.00'].join('\n'),
+        { endingBalance: 650 },
+      );
+      const states = async () =>
+        Object.fromEntries((await dataSource.getRepository(BankTransaction).find({ where: { statementId: statement.id } })).map((line) => [line.description, line.status]));
+      // The import confirmed the deposit on its own; the fee has nothing to match yet.
+      expect(await states()).toEqual({ Deposito: TransactionStatus.MATCHED, 'Comision por mantenimiento': TransactionStatus.UNMATCHED });
+
+      await reconciliation.createRule(
+        {
+          name: 'Comisiones bancarias',
+          conditionField: RuleConditionField.DESCRIPTION,
+          conditionOperator: RuleConditionOperator.CONTAINS,
+          conditionValue: 'comision',
+          direction: RuleDirection.MONEY_OUT,
+          action: RuleAction.CREATE_ENTRY,
+          targetAccountId: account['fees'],
+        } as never,
+        organizationId,
+      );
+      const { created, matchIds } = await reconciliation.applyRules(statement.id, organizationId, ACTOR);
+      expect({ created, matches: matchIds.length }).toEqual({ created: 1, matches: 1 });
+
+      expect(await reconciliation.unmatchMany(statement.id, matchIds, organizationId, ACTOR)).toEqual({ undone: 1 });
+      expect(await states()).toEqual({ Deposito: TransactionStatus.MATCHED, 'Comision por mantenimiento': TransactionStatus.UNMATCHED });
+      const all = await new AccountBalancesService(dataSource).balancesAsOf({ organizationId, ledgerId, asOf: '2099-12-31' });
+      expect(all.get(account['fees']) ?? 0).toBe(0);
+
+      // Pressed twice, or undone line by line meanwhile: nothing left to undo, and nothing breaks.
+      expect(await reconciliation.unmatchMany(statement.id, matchIds, organizationId, ACTOR)).toEqual({ undone: 0 });
+      await expect(reconciliation.unmatchMany(statement.id, matchIds, '00000000-0000-4000-8000-000000000000', ACTOR)).rejects.toMatchObject({
+        messageKey: 'reconciliation.statement_not_found',
+      });
+    });
+
     it('will not create an entry when a candidate already exists, whatever the rule says', async () => {
       await postToBank('2026-03-31', -350, 'Comisión bancaria ya registrada');
 
@@ -1086,7 +1124,7 @@ describeWithDb('bank reconciliation', () => {
       expect(await reconciliation.undoAutomatic(statement.id, organizationId, ACTOR)).toEqual({ undone: 20 });
       const effective = await reconciliation.effectiveSettings(organizationId, bankAccountId);
       expect(effective).toMatchObject({ paused: true, pausedReason: 'undo_rate', samples: 20, precision: 0 });
-      expect(await reconciliation.applyRules(statement.id, organizationId, ACTOR)).toEqual({ matched: 0, created: 0 });
+      expect(await reconciliation.applyRules(statement.id, organizationId, ACTOR)).toEqual({ matched: 0, created: 0, matchIds: [] });
 
       // A person resumes it.
       await reconciliation.updateAccountSettings(organizationId, bankAccountId, { resume: true }, ACTOR);

@@ -611,6 +611,83 @@ for (const file of walk(APP_ROOTS.api, /\.ts$/)) {
 }
 
 // ---------------------------------------------------------------------------
+// 6f. Every key a browser screen translates by its shape must exist.
+// ---------------------------------------------------------------------------
+/*
+ * The same blind spot as 6d and 6e, in the browser applications. Check 6a lets an undefined dotted
+ * string through because most of them are not keys — but three shapes always are:
+ *
+ * - a literal piped straight into the translate pipe: `{{ 'inventory.lots.title' | translate }}`;
+ * - a static template attribute whose name ends in `Key` or `key`: `titleKey="inventory.lots.title"`
+ *   — the shell components (`vx-page`, `vx-document-shell`) translate those inputs themselves;
+ * - a TypeScript property whose name ends in `Key` holding a literal: `{ titleKey: 'page_titles.x' }`.
+ *
+ * A key in one of those shapes that the application's catalogue lacks is printed on the screen as
+ * `[[the.key]]` (V4: the stock-lot list shipped its title and subtitle that way, unnoticed by every
+ * check until a live screenshot showed them).
+ */
+const PIPED_KEY = /['"`]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"`]\s*\|\s*translate\b/g;
+const ATTRIBUTE_KEY = /\s[a-zA-Z]*[kK]ey="([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)"/g;
+const PROPERTY_KEY = /\b[a-zA-Z]*Key\s*:\s*['"`]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"`]/g;
+for (const app of ['client-web', 'pos']) {
+  const catalogue = emitted[app];
+  if (!catalogue) continue;
+  for (const file of walk(APP_ROOTS[app], /\.(ts|html)$/)) {
+    if (/\.spec\.ts$/.test(file)) continue;
+    const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+    const shapes = file.endsWith('.html') ? [PIPED_KEY, ATTRIBUTE_KEY] : [PIPED_KEY, PROPERTY_KEY];
+    for (const shape of shapes) {
+      for (const match of text.matchAll(shape)) {
+        const key = match[1];
+        if (catalogue.has(key)) continue;
+        if (PLURAL_SUFFIXES.some((suffix) => catalogue.has(`${key}_${suffix}`))) continue;
+        fail(
+          'screen translates a key its catalogue lacks',
+          `${path.relative(ROOT, file)} translates ${key}, which ${key in source ? `targets.json does not ship to ${app}` : 'no base catalogue defines'}: the screen would print [[${key}]]`,
+        );
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 6g. A message with a placeholder is asked for with its value.
+// ---------------------------------------------------------------------------
+/**
+ * Asked for without parameters, «No encontramos {{name}}» reaches the reader with its braces. It
+ * passes every check above: the key exists, it is used, and the three languages agree on the
+ * placeholder. Three toasts shipped so, among them the one that says a product was deactivated.
+ *
+ * Only the calls whose whole argument is the literal key are read: `showSuccess('x.saved')`,
+ * `instant('x.saved')`, `'x.saved' | translate`. One given a variable, or a second argument, is
+ * somebody else's to fill.
+ */
+const TRANSLATED_ALONE = [
+  /\b(?:showError|showSuccess|showWarning|showInfo|instant|stream|get)\(\s*['"`]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"`]\s*\)/g,
+  /['"`]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"`]\s*\|\s*translate\b(?!\s*:)/g,
+];
+/** Texts that show a placeholder on purpose: they teach the reader how one is written. */
+const SHOWS_PLACEHOLDERS = new Set(['workflow_engine.designer.templated_hint']);
+
+for (const [app, root] of Object.entries({ ...APP_ROOTS, shared: SHARED_ROOTS[0] })) {
+  for (const file of walk(root, /\.(ts|html)$/)) {
+    if (/\.spec\.ts$/.test(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    for (const pattern of TRANSLATED_ALONE) {
+      for (const [, key] of text.matchAll(pattern)) {
+        const written = String(source[key]?.es ?? source[key]?.literal ?? '');
+        const [, placeholder] = /\{\{\s*([\w.]+)\s*\}\}/.exec(written) ?? [];
+        if (!placeholder || SHOWS_PLACEHOLDERS.has(key)) continue;
+        fail(
+          'placeholder without a value',
+          `${app} shows ${key} (${path.relative(ROOT, file)}) without parameters: the reader sees «{{${placeholder}}}»`,
+        );
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 7. Keys nothing references.
 // ---------------------------------------------------------------------------
 const allReferenced = new Set();

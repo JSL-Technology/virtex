@@ -7,7 +7,7 @@ import { Observable, defer, from, switchMap } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { AuthenticatedRequest } from '@virtex/shared/util-auth';
 import { BUSY_RETRY_AFTER_SECONDS, ConnectionTurns, turnsFor } from './connection-turns';
-import { TenantStore, runInTenantContext } from './tenant-context';
+import { runInTenantContext, type TenantStore } from './tenant-context';
 import { SHORT_LIVED_CONNECTIONS } from './short-lived-connections.decorator';
 
 /**

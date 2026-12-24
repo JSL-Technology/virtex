@@ -8,6 +8,7 @@ import { DialogService } from '../../../../core/services/dialog.service';
 import { TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../../shell';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 
 interface DocumentSequenceRow {
   id: string;
@@ -31,7 +32,7 @@ interface DocumentSequenceRow {
 @Component({
   selector: 'app-sequence-settings-page',
   standalone: true,
-  imports: [TranslateModule, RouterLink, SettingsSaveBarComponent],
+  imports: [NonePipe, TranslateModule, RouterLink, SettingsSaveBarComponent],
   templateUrl: './sequences.page.html',
   styleUrls: ['./sequences.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

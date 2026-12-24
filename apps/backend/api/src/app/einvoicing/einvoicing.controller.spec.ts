@@ -27,7 +27,7 @@ describe('EinvoicingController — declarations of unused numbers (QA-15)', () =
 
   const setup = (events: { list?: jest.Mock; find?: jest.Mock } = {}) => {
     const unused = { voidable: jest.fn().mockResolvedValue(null), declareVoid: jest.fn().mockResolvedValue(declaration()) };
-    const controller = new EinvoicingController({} as never, {} as never, events as never, {} as never, unused as never, {} as never);
+    const controller = new EinvoicingController({} as never, events as never, {} as never, unused as never, {} as never);
     return { controller, unused };
   };
   const response = () => ({ header: jest.fn().mockReturnThis() });

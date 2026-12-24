@@ -14,32 +14,14 @@
     puede hacer con el documento —una factura emitida no se edita, una anulada no se cobra—, así
     que enterarse a dos clics es enterarse tarde.
   -->
-  <!--
-    Los nombres de salida son los del componente. La página escuchaba `(navigate)`, `(print)`,
-    `(email)` y `(export)` mientras la barra emitía `navigateRequested`, `printRequested`…: catorce
-    de dieciséis botones no hacían nada (QA A-09).
-  -->
   <app-ai-provenance-badge documentActions entityType="invoice" [entityId]="inv.id" />
-  <app-invoice-toolbar
+  <app-document-arrows
     documentActions
-    [canCopyFrom]="inv.status === 'Draft'"
     [hasPrevious]="!!navigationIds()?.prev"
     [hasNext]="!!navigationIds()?.next"
-    [canCollect]="canCollect(inv)"
-    [collectIsMain]="!standing().reasonKey"
-    (collectRequested)="collect(inv)"
-    (navigateRequested)="handleNavigate($event)"
-    (printRequested)="printInvoice()"
-    (emailRequested)="emailInvoice()"
-    (exportRequested)="handleExport($event)"
-    (searchRequested)="focusLineSearch()"
-    (copyFrom)="handleCopyFrom()"
-    (copyTo)="handleCopyTo()"
-    (back)="goBack()"
-    (forward)="goForward()"
-    (tools)="openInvoicingSettings()"
-    (help)="openHelp()"
-  ></app-invoice-toolbar>
+    (moved)="handleNavigate($event)"
+  />
+  <vx-action-bar documentActions [actions]="actions()" [busy]="documentBusy() || previewBusy()" />
 
   <!-- Document Tabs -->
   <vx-tabs
@@ -135,7 +117,8 @@
           @for (item of filteredLineItems(); track item.id) {
           <tr>
             <td class="text-left">{{ item.description }}</td>
-            <td class="text-center">{{ item.quantity }}</td>
+            <!-- La cantidad en la unidad en que se vendió: «2 CJ», no «2» (INV-14). -->
+            <td class="text-center">{{ item.quantity | vxNumber: '1.0-6' }}@if (item.unitOfMeasure) { {{ item.unitOfMeasure }}}</td>
             <td class="text-right"><vx-amount [value]="item.price" /></td>
             @if (hasLineDiscounts()) {
               <td class="text-right"><vx-amount [value]="item.discountAmount || 0" /></td>
@@ -235,40 +218,8 @@
     </div>
   </div>
 
-  @if ((canCredit(inv) && mayCredit()) || (canDebit(inv) && mayDebit())) {
-    <!--
-      Un documento fiscal emitido no se borra ni se edita: se corrige con una nota (crédito o débito)
-      o se anula como lo permite su mercado. Cada botón bajo el permiso que el servidor exige (QA R3-M04).
-    -->
-    <div class="alert alert-neutral credit-actions" role="group" [attr.aria-label]="'invoices.detail.corrections' | translate">
-      <span>{{ 'invoices.detail.corrections_hint' | translate }}</span>
-      <!--
-        QA A-18: «Anular» (rojo) iba pegado a «Nota de crédito». La acción destructiva se aparta de
-        la correctiva y se presenta como enlace de peligro; además pide motivo antes de ejecutarse.
-      -->
-      <div class="draft-actions credit-actions__buttons">
-        @if (canCredit(inv) && mayCredit()) {
-          <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="createCreditNote()">
-            {{ 'invoices.detail.credit_note' | translate }}
-          </button>
-        }
-        @if (canDebit(inv) && mayDebit()) {
-          <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="startDebitNote()">
-            {{ 'invoices.detail.debit_note' | translate }}
-          </button>
-        }
-        @if (canCredit(inv) && mayCredit()) {
-          <span class="credit-actions__divider" aria-hidden="true"></span>
-          <button type="button" class="danger-link" [disabled]="documentBusy()" (click)="voidInvoice(inv)">
-            {{ 'invoices.detail.void_invoice' | translate }}
-          </button>
-        }
-      </div>
-    </div>
-  }
-
   @if (crediting()) {
-    <div class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.credit_note_title' | translate">
+    <div appReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.credit_note_title' | translate">
       <div class="card-body">
         <h3>{{ 'invoices.detail.credit_note_title' | translate }}</h3>
         <p class="hint">{{ 'invoices.detail.credit_note_message' | translate }}</p>
@@ -308,7 +259,7 @@
           <textarea rows="2" maxlength="500" [value]="creditReason()" (input)="creditReason.set($any($event.target).value)"></textarea>
         </label>
         <div class="draft-actions">
-          <button type="button" class="primary-button" [disabled]="documentBusy()" (click)="confirmCredit()">
+          <button type="button" class="primary-button" [disabled]="documentBusy()" vxConsent="issue_credit_note" (given)="confirmCredit($event)">
             {{ 'invoices.detail.credit_note_issue' | translate }}
           </button>
           <button type="button" class="secondary-button" (click)="cancelCredit()">{{ 'common.cancel' | translate }}</button>
@@ -319,7 +270,7 @@
 
   @if (debiting()) {
     <!-- Una nota de débito: cada cargo declara su tratamiento fiscal; el servidor no lo supone (FAC-INV-05). -->
-    <div class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.debit_note_title' | translate">
+    <div appReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.debit_note_title' | translate">
       <div class="card-body">
         <h3>{{ 'invoices.detail.debit_note_title' | translate }}</h3>
         <p class="hint">{{ 'invoices.detail.debit_note_message' | translate }}</p>
@@ -382,7 +333,7 @@
         </table>
         <div class="draft-actions">
           <button type="button" class="secondary-button" (click)="addDebitLine()">{{ 'invoices.detail.debit_note_add_line' | translate }}</button>
-          <button type="button" class="primary-button" [disabled]="documentBusy()" (click)="confirmDebit()">{{ 'invoices.detail.debit_note_issue' | translate }}</button>
+          <button type="button" class="primary-button" [disabled]="documentBusy()" vxConsent="issue_debit_note" (given)="confirmDebit($event)">{{ 'invoices.detail.debit_note_issue' | translate }}</button>
           <button type="button" class="secondary-button" (click)="cancelDebit()">{{ 'common.cancel' | translate }}</button>
         </div>
       </div>
@@ -391,7 +342,7 @@
 
   @if (cancelling(); as options) {
     <!-- Anular como lo permite el mercado de la factura: anulación comercial, o anulación declarada con el motivo de la autoridad. -->
-    <div class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.cancel_title' | translate">
+    <div appReveal class="card credit-panel" role="region" [attr.aria-label]="'invoices.detail.cancel_title' | translate">
       <div class="card-body">
         <h3>{{ 'invoices.detail.cancel_title' | translate }}</h3>
         <p class="hint">
@@ -413,7 +364,7 @@
           <textarea rows="2" maxlength="500" [value]="cancelReason()" (input)="cancelReason.set($any($event.target).value)"></textarea>
         </label>
         <div class="draft-actions">
-          <button type="button" class="danger-button" [disabled]="documentBusy()" (click)="confirmCancel()">{{ 'invoices.detail.void_invoice' | translate }}</button>
+          <button type="button" class="danger-button" [disabled]="documentBusy()" vxConsent="void_invoice" (given)="confirmCancel($event)">{{ 'invoices.detail.void_invoice' | translate }}</button>
           <button type="button" class="secondary-button" (click)="closeCancel()">{{ 'common.cancel' | translate }}</button>
         </div>
       </div>
@@ -425,20 +376,6 @@
       <div>
         <strong>{{ 'invoices.detail.document_draft' | translate }}</strong>
         {{ 'invoices.detail.has_no_fiscal_document_number_carries' | translate }}
-      </div>
-      <div class="draft-actions">
-        <button type="button" class="primary-button" [disabled]="documentBusy() || previewBusy()" (click)="previewIssue()">
-          {{
-            (documentBusy() ? 'invoices.detail.issuing' : 'invoices.detail.issue_document')
-              | translate
-          }}
-        </button>
-        <button type="button" class="secondary-button" [appCanOpen]="'/invoices/' + inv.id + '/edit'" (click)="editDraft()">
-          {{ 'invoices.detail.edit_draft' | translate }}
-        </button>
-        <button type="button" class="secondary-button" (click)="discardDraft()">
-          {{ 'invoices.detail.delete_draft' | translate }}
-        </button>
       </div>
     </div>
   }
@@ -522,11 +459,11 @@
                 {{ (r.numberReusable ? 'invoices.detail.rejection.number_reusable' : 'invoices.detail.rejection.number_spent') | translate: { number: s.fiscalNumber ?? '—' } }}
               </p>
               <div class="draft-actions">
-                <button type="button" class="primary-button" [disabled]="documentBusy() || !!r.reissueBlockedBy"
+                <button *appHasPermission="'invoices:create'" type="button" class="primary-button" [disabled]="documentBusy() || !!r.reissueBlockedBy"
                   [attr.title]="r.reissueBlockedBy ? (r.reissueBlockedBy | translate) : null" (click)="openReissue(inv)">
                   {{ 'invoices.detail.rejection.reissue' | translate }}
                 </button>
-                <button type="button" class="danger-button" [disabled]="documentBusy() || !!r.annulBlockedBy"
+                <button *appHasPermission="'invoices:void'" type="button" class="danger-button" [disabled]="documentBusy() || !!r.annulBlockedBy"
                   [attr.title]="r.annulBlockedBy ? (r.annulBlockedBy | translate) : null" (click)="annulRejected(inv)">
                   {{ 'invoices.detail.rejection.annul' | translate }}
                 </button>
@@ -555,11 +492,11 @@
                 </ul>
               }
               <div class="draft-actions">
-                <button type="button" class="primary-button" [disabled]="documentBusy() || !!r.reissueBlockedBy"
+                <button *appHasPermission="'invoices:create'" type="button" class="primary-button" [disabled]="documentBusy() || !!r.reissueBlockedBy"
                   [attr.title]="r.reissueBlockedBy ? (r.reissueBlockedBy | translate) : null" (click)="openReissue(inv)">
                   {{ 'invoices.detail.unreceived.reissue' | translate }}
                 </button>
-                <button type="button" class="danger-button" [disabled]="documentBusy() || !!r.annulBlockedBy"
+                <button *appHasPermission="'invoices:void'" type="button" class="danger-button" [disabled]="documentBusy() || !!r.annulBlockedBy"
                   [attr.title]="r.annulBlockedBy ? (r.annulBlockedBy | translate) : null" (click)="annulRejected(inv)">
                   {{ 'invoices.detail.unreceived.withdraw' | translate }}
                 </button>
@@ -571,7 +508,7 @@
           }
 
           @if (reissuing()) {
-            <div class="credit-panel" role="region" [attr.aria-label]="(neverReceived() ? 'invoices.detail.unreceived.reissue_title' : 'invoices.detail.rejection.reissue_title') | translate">
+            <div appReveal class="credit-panel" role="region" [attr.aria-label]="(neverReceived() ? 'invoices.detail.unreceived.reissue_title' : 'invoices.detail.rejection.reissue_title') | translate">
               <h4>{{ (neverReceived() ? 'invoices.detail.unreceived.reissue_title' : 'invoices.detail.rejection.reissue_title') | translate }}</h4>
               <p class="hint">{{ (neverReceived() ? 'invoices.detail.unreceived.reissue_hint' : 'invoices.detail.rejection.reissue_hint') | translate }}</p>
               @if (reissueTypes().length) {
@@ -602,7 +539,7 @@
                 <textarea rows="2" maxlength="500" [value]="reissueReason()" (input)="reissueReason.set($any($event.target).value)"></textarea>
               </label>
               <div class="draft-actions">
-                <button type="button" class="primary-button" [disabled]="documentBusy()" (click)="confirmReissue()">{{ (neverReceived() ? 'invoices.detail.unreceived.reissue' : 'invoices.detail.rejection.reissue') | translate }}</button>
+                <button type="button" class="primary-button" [disabled]="documentBusy()" vxConsent="reissue_rejected_invoice" (given)="confirmReissue($event)">{{ (neverReceived() ? 'invoices.detail.unreceived.reissue' : 'invoices.detail.rejection.reissue') | translate }}</button>
                 <button type="button" class="secondary-button" (click)="closeReissue()">{{ 'common.cancel' | translate }}</button>
               </div>
             </div>
@@ -654,7 +591,7 @@
                 <button type="button" class="secondary-button" (click)="downloadAcknowledgement()">{{ 'invoices.detail.delivery.download_acknowledgement' | translate }}</button>
               }
               @if (d.status !== 'DELIVERED' && d.status !== 'SKIPPED') {
-                <button type="button" class="secondary-button" [disabled]="deliveryBusy()" (click)="retryDelivery()">
+                <button *appHasPermission="'invoices:create'" type="button" class="secondary-button" [disabled]="deliveryBusy()" (click)="retryDelivery()">
                   {{ (deliveryBusy() ? 'invoices.detail.delivery.retrying' : 'invoices.detail.delivery.retry') | translate }}
                 </button>
               }
@@ -687,7 +624,7 @@
           <button type="button" class="secondary-button" (click)="downloadSubmissionXml()">{{ 'invoices.detail.download_signed_xml' | translate }}</button>
           @if (s.status !== 'ACCEPTED' && s.status !== 'ACCEPTED_WITH_OBSERVATIONS' && s.status !== 'REJECTED' && s.status !== 'WITHDRAWN') {
             <!-- Un documento que sus reglas rechazan no se «reenvía»: se vuelve a comprobar (QA-05). -->
-            <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="retrySubmission()">
+            <button *appHasPermission="'invoices:create'" type="button" class="secondary-button" [disabled]="documentBusy()" (click)="retrySubmission()">
               {{
                 (documentBusy()
                   ? 'invoices.detail.resending'
@@ -701,10 +638,10 @@
             </button>
           }
           @if (s.status === 'UNKNOWN') {
-            <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="recordAuthorityHandle()">
+            <button *appHasPermission="'taxes:edit'" type="button" class="secondary-button" [disabled]="documentBusy()" (click)="recordAuthorityHandle()">
               {{ 'invoices.detail.reconcile.record_handle' | translate }}
             </button>
-            <button type="button" class="secondary-button" [disabled]="documentBusy()" (click)="authorizeRetransmission()">
+            <button *appHasPermission="'taxes:edit'" type="button" class="secondary-button" [disabled]="documentBusy()" (click)="authorizeRetransmission()">
               {{ 'invoices.detail.reconcile.authorize' | translate }}
             </button>
           }
@@ -726,36 +663,16 @@
   something they have actually read.
 -->
 @if (issuePreview(); as preview) {
-  <!--
-    Dismissing by clicking the backdrop is a mouse convenience. Its keyboard equivalent is Escape,
-    handled at the document level in the component, plus the preview's own Cancel button. Giving
-    the backdrop a tabindex and a role to satisfy the rule would put a phantom tab stop in front of
-    the dialog, which is worse for the reader it is meant to help — the same reasoning as
-    `UiModalComponent`.
-  -->
-  <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus, @angular-eslint/template/click-events-have-key-events -->
-  <div
-    class="preview-backdrop"
-    (click)="$event.target === $event.currentTarget &amp;&amp; dismissPreview()"
-  >
-    <div
-      class="preview-panel"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="issue-preview-title"
-    >
-      <h2 class="preview-title" id="issue-preview-title">
-        {{ 'invoices.issue_preview_title' | translate }}
-      </h2>
-      <app-transition-preview
-        [preview]="preview"
-        [busy]="documentBusy()"
-        confirmLabelKey="invoices.issue"
-        (confirmed)="issue()"
-        (cancelled)="dismissPreview()"
-      ></app-transition-preview>
-    </div>
-  </div>
+  <vx-dialog titleKey="invoices.issue_preview_title" size="lg" [busy]="documentBusy()" (dismissed)="dismissPreview()">
+    <app-transition-preview
+      action="issue_invoice"
+      [preview]="preview"
+      [busy]="documentBusy()"
+      confirmLabelKey="invoices.issue"
+      (confirmed)="issue($event)"
+      (cancelled)="dismissPreview()"
+    ></app-transition-preview>
+  </vx-dialog>
 }
 
 @if (isEmailOpen() && invoice(); as inv) {

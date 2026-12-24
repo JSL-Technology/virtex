@@ -44,6 +44,7 @@ describe('QuotesService', () => {
       return { baseCurrency: 'DOP' };
     }),
     find: jest.fn(async () => []),
+    query: jest.fn(async () => []),
     delete: jest.fn(),
     update: jest.fn(async (_: unknown, __: unknown, patch: Partial<Quote>) => {
       Object.assign(stored, patch);
@@ -60,6 +61,13 @@ describe('QuotesService', () => {
   };
   const dataSource = { manager, transaction: jest.fn((work: (m: typeof manager) => unknown) => work(manager)) };
   const invoices = { preview: jest.fn(async (_dto: any, _org: string) => computed), create: jest.fn() };
+  const reservations = {
+    reserve: jest.fn(async (): Promise<unknown[]> => []),
+    release: jest.fn(async () => undefined),
+    transfer: jest.fn(async () => undefined),
+    settle: jest.fn(async () => undefined),
+    reservationsOf: jest.fn(async () => []),
+  };
   const sequences = { getNextNumber: jest.fn(async () => 'COT-2026-000001') };
   const customers = { findOne: jest.fn(async () => ({ id: 'cus-1', paymentTermDays: 15 })) };
   const settings = { findOne: jest.fn(async () => ({ baseCurrency: 'DOP', defaultPaymentTermDays: 30 })) };
@@ -72,6 +80,7 @@ describe('QuotesService', () => {
     customers as never,
     sequences as never,
     invoices as never,
+    reservations as never,
   );
 
   const dto = (over: Partial<CreateQuoteDto> = {}): CreateQuoteDto => ({
@@ -138,6 +147,38 @@ describe('QuotesService', () => {
     expect(accepted.status).toBe(QuoteStatus.ACCEPTED);
   });
 
+  it('sets the goods of an accepted quote aside in the warehouse of the branch that quoted it, and names what it is short of (INV-07)', async () => {
+    stored = Object.assign(quote(QuoteStatus.SENT), { branchId: 'branch-santiago' });
+    const short = [{ productId: 'p-1', productName: 'Silla', warehouseId: 'w-1', requested: 1.5, setAside: 1, onHand: 1, shortfall: 0.5 }];
+    reservations.reserve.mockResolvedValueOnce(short);
+
+    const accepted = await service.accept('q-1', ORG);
+
+    // Only the lines with a product; a free-text line sets nothing aside.
+    expect(reservations.reserve).toHaveBeenCalledWith(
+      manager,
+      ORG,
+      { sourceType: 'quote', sourceId: 'q-1', reference: 'COT-2026-000001' },
+      [{ productId: 'p-1', quantity: 1.5 }],
+      { branchId: 'branch-santiago' },
+    );
+    expect(accepted.stockShortfalls).toEqual(short);
+    // In the transaction that locks the quote: a second acceptance waits for it.
+    expect(manager.query).toHaveBeenCalledWith(expect.stringContaining('FOR UPDATE'), ['q-1', ORG]);
+  });
+
+  it('gives the goods back when an accepted quote is rejected (INV-07)', async () => {
+    stored = quote(QuoteStatus.ACCEPTED);
+    await service.reject('q-1', 'Compró a otro', ORG);
+    expect(reservations.release).toHaveBeenCalledWith(manager, ORG, { sourceType: 'quote', sourceId: 'q-1' }, 'rejected');
+  });
+
+  it('sets nothing aside when acceptance is refused', async () => {
+    stored = quote(QuoteStatus.SENT, inDays(-2));
+    await expect(service.accept('q-1', ORG)).rejects.toMatchObject({ messageKey: 'sales.quote_expired_cannot_accept' });
+    expect(reservations.reserve).not.toHaveBeenCalled();
+  });
+
   it('will not accept an expired quote, and says it is expired', async () => {
     stored = quote(QuoteStatus.SENT, inDays(-2));
     expect((await service.findOne('q-1', ORG)).expired).toBe(true);
@@ -172,6 +213,8 @@ describe('QuotesService', () => {
     expect(invoiceDto.lineItems[0]).toMatchObject({ productId: 'p-1', quantity: 1.5, unitPrice: 200, discountRate: 0.1 });
     expect(invoiceDto.dueDate).toBe(inDays(15));
     expect(stored).toMatchObject({ status: QuoteStatus.INVOICED, invoiceId: 'inv-1' });
+    // The goods the quote set aside pass to the invoice in the invoice's own transaction (INV-07).
+    expect(invoices.create.mock.calls[0][3]).toEqual({ takesReservationsOf: { sourceType: 'quote', sourceId: 'q-1' } });
 
     // A second click finds it claimed.
     await expect(service.convertToInvoice('q-1', ORG)).rejects.toMatchObject({

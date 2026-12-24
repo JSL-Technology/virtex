@@ -5,12 +5,15 @@ import { VirtexMissingTranslationHandler, VirtexTranslateStore } from '@virtex/s
 import { SafeDeleteService, SafeDeleteOptions } from './safe-delete.service';
 import { DialogService } from './dialog.service';
 import { NotificationService } from './notification';
+import { AuthService } from './auth';
+import { ConsequencesService } from '../consequences/consequences.service';
 
 /** A delete is offered only when it can succeed; otherwise the reader learns why (QA A-08). */
 describe('SafeDeleteService', () => {
   let dialog: { confirm: jest.Mock; alert: jest.Mock };
   let notifications: { showSuccess: jest.Mock; showHttpError: jest.Mock };
   let service: SafeDeleteService;
+  let held: string[];
 
   const words: Record<string, string> = {
     'common.dependents.invoices': 'facturas',
@@ -22,6 +25,7 @@ describe('SafeDeleteService', () => {
   };
 
   beforeEach(() => {
+    held = ['customers:delete', 'customers:edit'];
     dialog = { confirm: jest.fn().mockResolvedValue(true), alert: jest.fn().mockResolvedValue(undefined) };
     notifications = { showSuccess: jest.fn(), showHttpError: jest.fn() };
     TestBed.configureTestingModule({
@@ -30,6 +34,7 @@ describe('SafeDeleteService', () => {
         VirtexTranslateStore,
         { provide: TranslateStore, useExisting: VirtexTranslateStore },
         SafeDeleteService,
+        { provide: AuthService, useValue: { hasPermissions: (asked: string[]) => asked.every((one) => held.includes(one)) } },
         { provide: DialogService, useValue: dialog },
         { provide: NotificationService, useValue: notifications },
       ],
@@ -41,12 +46,13 @@ describe('SafeDeleteService', () => {
     service = TestBed.inject(SafeDeleteService);
   });
 
-  const options = (over: Partial<SafeDeleteOptions> = {}): SafeDeleteOptions => ({
+  const options = (over: Partial<SafeDeleteOptions<'delete_customer'>> = {}): SafeDeleteOptions<'delete_customer'> => ({
+    ask: () => TestBed.inject(ConsequencesService).ask('delete_customer', { name: 'Ferretería Central' }),
     name: 'Ferretería Central',
     check: () => of({ dependents: [] }),
     remove: jest.fn(() => of(undefined)),
     keys: {
-      confirmTitle: 't', confirmMessage: 'm', deleted: 'd', deleteFailed: 'f',
+      deleted: 'd', deleteFailed: 'f',
       blockedTitle: 'bt', blockedMessage: 'bm', deactivated: 'da',
     },
     ...over,
@@ -55,12 +61,12 @@ describe('SafeDeleteService', () => {
   it('borra lo que nada usa, tras la confirmación normal', async () => {
     const opts = options();
     expect(await service.run(opts)).toBe('deleted');
-    expect(opts.remove).toHaveBeenCalled();
-    expect(dialog.confirm.mock.calls[0][0].variant).toBe('danger');
+    expect(opts.remove).toHaveBeenCalledWith(expect.objectContaining({ action: 'delete_customer' }));
+    expect(dialog.confirm.mock.calls[0][0]).toMatchObject({ title: 'consequences.delete_customer.title', variant: 'danger' });
   });
 
   it('nombra uno solo con su etiqueta cuando el catálogo no tiene su singular', async () => {
-    await service.run(options({ check: () => of({ dependents: [{ label: 'common.dependents.payments', count: 1 }] }), deactivate: jest.fn(() => of(undefined)) }));
+    await service.run(options({ check: () => of({ dependents: [{ label: 'common.dependents.payments', count: 1 }] }), deactivate: { permission: 'customers:edit', run: jest.fn(() => of(undefined)) } }));
     expect(dialog.confirm.mock.calls[0][0].messageParams.summary).toBe('1 pagos');
   });
 
@@ -68,13 +74,29 @@ describe('SafeDeleteService', () => {
     const deactivate = jest.fn(() => of(undefined));
     const opts = options({
       check: () => of({ dependents: [{ label: 'common.dependents.invoices', count: 2 }, { label: 'common.dependents.quotes', count: 1 }] }),
-      deactivate,
+      deactivate: { permission: 'customers:edit', run: deactivate },
     });
 
     expect(await service.run(opts)).toBe('deactivated');
     expect(opts.remove).not.toHaveBeenCalled();
     expect(dialog.confirm.mock.calls[0][0].messageParams.summary).toBe('2 facturas y 1 cotización');
     expect(deactivate).toHaveBeenCalled();
+  });
+
+  /** Deactivating is an edit: whoever may delete but not edit was offered a step the API refuses (V-06). */
+  it('a quien puede borrar pero no editar le explica qué lo usa y no le ofrece desactivarlo', async () => {
+    held = ['customers:delete'];
+    const deactivate = jest.fn(() => of(undefined));
+    const opts = options({
+      check: () => of({ dependents: [{ label: 'common.dependents.invoices', count: 1 }] }),
+      deactivate: { permission: 'customers:edit', run: deactivate },
+    });
+
+    expect(await service.run(opts)).toBe('cancelled');
+    expect(dialog.confirm).not.toHaveBeenCalled();
+    expect(dialog.alert.mock.calls[0][0].message).toBe('[[common.record_in_use]]');
+    expect(deactivate).not.toHaveBeenCalled();
+    expect(opts.remove).not.toHaveBeenCalled();
   });
 
   it('sin estado inactivo, solo explica (sin un «Cancelar» que no cancela nada)', async () => {

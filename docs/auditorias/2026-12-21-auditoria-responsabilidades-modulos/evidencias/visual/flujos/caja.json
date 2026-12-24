@@ -1,0 +1,65 @@
+[
+ {
+  "n": 1,
+  "nombre": "La caja, con la sesión del ERP",
+  "api": [],
+  "nota": "Virtex POS QA-CONTA33 1797909649438 Caja principal Sin turno abierto En línea 11:21 a. m. Ventas del turno F6 Cerrar turno F7 Ir al ERP Q QA Conta33 Busca productos por nombre o SKU… F2 QC QA- Café de",
+  "dialogo": ""
+ },
+ {
+  "n": 2,
+  "nombre": "Abrir turno con 500 de fondo",
+  "api": [
+   "201 POST /pos/shifts",
+   "201 POST /pos/offline-numbers"
+  ],
+  "nota": "",
+  "dialogo": ""
+ },
+ {
+  "n": 3,
+  "nombre": "Tocar el producto dos veces",
+  "api": [],
+  "nota": "RD$236.00",
+  "dialogo": ""
+ },
+ {
+  "n": 4,
+  "nombre": "Cobrar",
+  "api": [],
+  "nota": "",
+  "dialogo": "Cobrar venta Total a pagar RD$236.00 Efectivo Tarjeta Transferencia Mixto Efectivo recibido RD$236.00 RD$240.00 RD$250.00 RD$300.00 RD$400.00 Recibido RD$236.00 Cambio RD$0.00 Cancelar Confirmar cobro de RD$236.00"
+ },
+ {
+  "n": 5,
+  "nombre": "Efectivo 500 y confirmar",
+  "api": [
+   "201 POST /pos/sales"
+  ],
+  "nota": "vuelto RD$264.00",
+  "dialogo": "Venta registrada Cambio RD$264.00 Factura de Consumo NCF: B0200000023 Ticket D962C474 Total RD$236.00 Efectivo RD$500.00 Imprimir ticket Nueva venta"
+ },
+ {
+  "n": 6,
+  "nombre": "Nueva venta",
+  "api": [],
+  "nota": "Factura de Consumo\nNCF: B0200000023",
+  "dialogo": ""
+ },
+ {
+  "n": 7,
+  "nombre": "Cerrar turno",
+  "api": [],
+  "nota": "",
+  "dialogo": "Reporte X · turno en curso Ventas 1 Total RD$236.00 Ticket medio RD$236.00 Artículos vendidos 2 POR FORMA DE PAGO Efectivo RD$236.00 Tarjeta RD$0.00 Transferencia RD$0.00 Otro RD$0.00 Impuestos RD$36.00 Anuladas (0) RD$0.00 MÁS VENDIDOS 2 × QA- Café de prueba RD$236.00 ARQUEO DE CAJA Fondo inicial RD$500.00 Ventas en efectivo RD$236.00 Efectivo esperado RD$736.00 Contar billetes y monedas Escribir solo el total Efect"
+ },
+ {
+  "n": 8,
+  "nombre": "Contar 736 y confirmar",
+  "api": [
+   "201 POST /pos/shifts/:id/close"
+  ],
+  "nota": "",
+  "dialogo": "Reporte Z · cierre de turno Ventas 1 Total RD$236.00 Ticket medio RD$236.00 Artículos vendidos 2 POR FORMA DE PAGO Efectivo RD$236.00 Tarjeta RD$0.00 Transferencia RD$0.00 Otro RD$0.00 Impuestos RD$36.00 Anuladas (0) RD$0.00 MÁS VENDIDOS 2 × QA- Café de prueba RD$236.00 ARQUEO DE CAJA Fondo inicial RD$500.00 Ventas en efectivo RD$236.00 Efectivo esperado RD$736.00 Efectivo contado RD$736.00 Diferencia RD$0.00 Imprimi"
+ }
+]

@@ -1,15 +1,11 @@
-import { UploadCertificateFieldsDto } from './dto/upload-certificate.dto';
-import { Controller, Get, Post, Delete, Query, Param, Body, UploadedFile, Res, StreamableFile } from '@nestjs/common';
+import { Controller, Get, Post, Query, Param, Body, Res, StreamableFile } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
-import { ReceivesFile } from '../common/uploads/receives-upload.decorator';
-import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import type { HttpResponse as Response } from '../common/http/http.types';
 import { generatedFileResponse } from '../common/http/file-response';
-import { SigningCertificateService } from './services/signing-certificate.service';
 import { FiscalSubmissionService, visibleSubmission } from './services/fiscal-submission.service';
 import { FiscalDocumentEventsService } from './services/fiscal-document-events.service';
 import { CustomerAnswer, ReceivedDocumentAnswersService } from './services/received-document-answers.service';
@@ -22,9 +18,9 @@ import { InModule } from '../shared/product-scope/product-scope';
 import { authorityMessagesOf, fiscalNumberText } from '../markets';
 
 /**
- * Tenant-facing electronic-invoicing operations: manage the signing certificate, inspect where a
- * document stands with its authority, and trigger a (re)submission. Certificate mutations require
- * company-settings permission; document operations require the invoice permissions.
+ * Tenant-facing electronic-invoicing operations: inspect where a document stands with its
+ * authority, and trigger a (re)submission. The certificate that signs them is configured in
+ * `SigningCertificatesController`.
  *
  * One set of routes for every market: the Dominican e-CF had its own pipeline and its own table
  * until its regime became an adapter like the others, and these routes answered for it alone.
@@ -33,51 +29,12 @@ import { authorityMessagesOf, fiscalNumberText } from '../markets';
 @Controller('einvoicing')
 export class EinvoicingController {
   constructor(
-    private readonly certificates: SigningCertificateService,
     private readonly submissions: FiscalSubmissionService,
     private readonly events: FiscalDocumentEventsService,
     private readonly answers: ReceivedDocumentAnswersService,
     private readonly unusedNumbers: UnusedNumbersService,
     private readonly organizations: TenantCountryResolver,
   ) {}
-
-  @Post('certificates')
-  @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
-  // A PKCS#12 by its structure, held in memory only: an upload never touches the filesystem, and
-  // this one is the company's private key. It is encrypted at rest by the service, never stored as
-  // a file.
-  @ReceivesFile('file', 'signingCertificate')
-  async uploadCertificate(
-    @UploadedFile() certificate: InspectedFile<'signingCertificate'>,
-    @Body() body: UploadCertificateFieldsDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    const uploaded = await this.certificates.upload(user.organizationId, { pfx: certificate.buffer, password: body.password, alias: body.alias ?? '' });
-    // A new certificate is what most often fixes refused credentials: a suspension for the one it
-    // replaces lifts on its own (`AuthorityConductService`), and what waited is due now, not in an
-    // hour (audit 2026-12-13, F-02).
-    const country = await this.organizations.resolve(user.organizationId);
-    if (country && (await this.submissions.authoritySuspension(user.organizationId, country)) === null) {
-      await this.submissions.requeueNotConfigured(user.organizationId, country);
-    }
-    return uploaded;
-  }
-
-  @Get('certificates')
-  @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
-  listCertificates(@CurrentUser() user: AuthenticatedUser) {
-    return this.certificates.list(user.organizationId);
-  }
-
-  @Delete('certificates/:id')
-  @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
-  async deactivateCertificate(
-    @Param('id', UuidParamPipe) id: string,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    await this.certificates.deactivate(user.organizationId, id);
-    return { success: true };
-  }
 
   /**
    * What the DGII knows about this invoice, or `null`.

@@ -6,8 +6,8 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { Account } from '../../../core/models/account.model';
 import {
@@ -17,6 +17,7 @@ import {
   LandedCostType,
   PurchasingService,
 } from '../data/purchasing.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { sumAmounts } from '@virtex/shared/money';
 
 /**
@@ -28,7 +29,7 @@ import { sumAmounts } from '@virtex/shared/money';
 @Component({
   selector: 'app-landed-costs-page',
   standalone: true,
-  imports: [FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, ListShellComponent, HasPermissionDirective],
+  imports: [NonePipe, FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, ListShellComponent, HasPermissionDirective],
   templateUrl: './landed-costs.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,11 +39,11 @@ export class LandedCostsPage implements OnInit {
   protected readonly locale = inject(LocaleStore);
   private readonly purchasing = inject(PurchasingService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly accounts = inject(ChartOfAccountsApiService);
 
   readonly loading = signal(true);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
   readonly types = signal<LandedCostType[]>([]);
   readonly applied = signal<LandedCostApplication[]>([]);
   readonly receipts = signal<GoodsReceiptRow[]>([]);
@@ -85,11 +86,11 @@ export class LandedCostsPage implements OnInit {
         this.types.set(types);
         this.applied.set(applied);
         this.receipts.set(receipts.items);
-        this.error.set(false);
+        this.error.set(null);
         this.loading.set(false);
       },
-      error: () => {
-        this.error.set(true);
+      error: (error: unknown) => {
+        this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.landed_costs.load_failed'));
         this.loading.set(false);
       },
     });
@@ -150,16 +151,9 @@ export class LandedCostsPage implements OnInit {
   }
 
   async voidApplication(id: string): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.landed_costs.void_title',
-      message: 'purchasing.landed_costs.void_message',
-      placeholder: 'purchasing.landed_costs.void_placeholder',
-      minLength: 5,
-      tooShort: 'purchasing.landed_costs.void_too_short',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.purchasing.voidLandedCost(id, reason.trim()).subscribe({
+    const consent = await this.consequences.ask('void_landed_cost');
+    if (!consent) return;
+    this.purchasing.voidLandedCost(id, consent).subscribe({
       next: () => this.load(),
       error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.landed_costs.not_saved'),
     });

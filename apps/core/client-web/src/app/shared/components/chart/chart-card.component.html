@@ -1,0 +1,68 @@
+<figure class="ch" [attr.aria-label]="heading()">
+  <figcaption class="ch__head">
+    <div class="ch__names">
+      <h2 class="ch__title">{{ heading() }}</h2>
+      @if (caption()) {
+        <p class="ch__caption">{{ caption() }}</p>
+      }
+    </div>
+    @if (content()) {
+      <button
+        type="button"
+        class="icon-button"
+        [attr.aria-label]="(asTable() ? 'charts.see_plot' : 'charts.see_table') | translate"
+        [title]="(asTable() ? 'charts.see_plot' : 'charts.see_table') | translate"
+        (click)="asTable.set(!asTable())"
+      >
+        <lucide-icon [img]="asTable() ? PlotIcon : TableIcon" size="16" aria-hidden="true"></lucide-icon>
+      </button>
+      <button
+        type="button"
+        class="icon-button"
+        aria-haspopup="menu"
+        [attr.aria-label]="'charts.menu' | translate"
+        [title]="'charts.menu' | translate"
+        (click)="openMenu($event)"
+      >
+        <lucide-icon [img]="MenuIcon" size="16" aria-hidden="true"></lucide-icon>
+      </button>
+    }
+  </figcaption>
+
+  <div class="ch__body">
+    @if (state() === 'loading') {
+      <div class="ch__skeleton" role="status"><span class="sr-only">{{ 'common.loading' | translate }}</span></div>
+    } @else if (state() === 'failed') {
+      <p class="ch__none">{{ 'window_reads.unknown_short' | translate }}</p>
+    } @else if (content(); as drawn) {
+      @if (asTable()) {
+        <div class="ch__scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ drawn.table.categoryLabel }}</th>
+                @for (column of drawn.table.columns; track column) {
+                  <th scope="col" class="numeric">{{ column }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of drawn.table.rows; track $index) {
+                <tr>
+                  <th scope="row">{{ row.label }}</th>
+                  @for (value of row.values; track $index) {
+                    <td class="numeric">{{ value | vxMoney }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <highcharts-chart class="ch__plot" [options]="options()" (chartInstance)="keep($event)" />
+      }
+    } @else {
+      <p class="ch__none">{{ emptyKey() | vxNone }}</p>
+    }
+  </div>
+</figure>

@@ -14,20 +14,25 @@
     "en": "Change payment method",
     "pt": "Alterar forma de pagamento"
   },
-  "billing.checkout.activating": {
-    "es": "¡Pago completado! Estamos activando tu suscripción…",
-    "en": "Payment complete! We are activating your subscription…",
-    "pt": "Pagamento concluído! Estamos ativando sua assinatura…"
-  },
-  "billing.checkout.active": {
+  "billing.checkout.applied": {
     "es": "¡Pago completado! Tu suscripción está activa.",
     "en": "Payment complete! Your subscription is active.",
     "pt": "Pagamento concluído! Sua assinatura está ativa."
+  },
+  "billing.checkout.confirming": {
+    "es": "Estamos confirmando tu pago…",
+    "en": "We are confirming your payment…",
+    "pt": "Estamos confirmando seu pagamento…"
   },
   "billing.checkout.start_failed": {
     "es": "No se pudo iniciar el proceso. Intenta de nuevo.",
     "en": "The process could not be started. Please try again.",
     "pt": "Não foi possível iniciar o processo. Tente novamente."
+  },
+  "billing.checkout.unconfirmed": {
+    "es": "Todavía no pudimos confirmar el pago. Si lo completaste, tu plan se activa solo en cuanto el proveedor nos avise: no vuelvas a pagar.",
+    "en": "We could not confirm the payment yet. If you completed it, your plan starts by itself as soon as the provider tells us: do not pay again.",
+    "pt": "Ainda não conseguimos confirmar o pagamento. Se você o concluiu, seu plano é ativado sozinho assim que o provedor nos avisar: não pague de novo."
   },
   "billing.invoice_numbered": {
     "es": "Factura {{number}}",
@@ -79,10 +84,20 @@
     "en": "You are switching to the {{plan}} plan. On the secure payment page you will see the prorated amount before you confirm.",
     "pt": "Você vai mudar para o plano {{plan}}. Na página segura de pagamento, você vai ver o valor proporcional antes de confirmar."
   },
+  "billing.plan_change.confirming": {
+    "es": "Estamos confirmando el cambio de plan…",
+    "en": "We are confirming the plan change…",
+    "pt": "Estamos confirmando a mudança de plano…"
+  },
   "billing.plan_change.subscribe_notice": {
     "es": "Elegiste el plan {{plan}}. Vas a completar el pago en la página segura de pago.",
     "en": "You chose the {{plan}} plan. You will complete the payment on the secure payment page.",
     "pt": "Você escolheu o plano {{plan}}. Você vai concluir o pagamento na página segura de pagamento."
+  },
+  "billing.plan_change.unconfirmed": {
+    "es": "Todavía no pudimos confirmar el cambio de plan. Si lo completaste, se aplica solo en cuanto el proveedor nos avise.",
+    "en": "We could not confirm the plan change yet. If you completed it, it applies by itself as soon as the provider tells us.",
+    "pt": "Ainda não conseguimos confirmar a mudança de plano. Se você a concluiu, ela é aplicada sozinha assim que o provedor nos avisar."
   },
   "billing.plans.enterprise.description": {
     "es": "Solución completa sin límites para grandes organizaciones",

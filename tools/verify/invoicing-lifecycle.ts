@@ -48,6 +48,7 @@ import { FiscalContingencyScope } from '../../apps/backend/api/src/app/einvoicin
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { makeTestCertificate } from './support/test-certificate';
 import { grantProbeSubscription } from './support/probe-subscription';
+import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
 
 /** Dominican RNC check digit: weights 7-9-8-6-5-4-3-2, modulo 11. */
 function dominicanRnc(prefix: string): string {
@@ -207,7 +208,8 @@ async function main(): Promise<void> {
     orgId,
   );
 
-  const today = new Date().toISOString().split('T')[0];
+  // The company's own today, in its fiscal time zone: the server validates document dates on it.
+  const today = await runAsTenantJob(ds, orgId, () => organizationToday(ds.manager, orgId));
 
   // ── A draft consumes no fiscal numbering ────────────────────────────────────
   const draft = await invoices.create(
@@ -272,8 +274,8 @@ async function main(): Promise<void> {
   check('sin certificado, la emisión se bloquea', !blocked.canExecute && Boolean(certificateCondition));
   check(
     'el bloqueo lleva a cargar el certificado',
-    certificateCondition?.remedy?.route === '/overview#settings/fiscal',
-    certificateCondition?.remedy?.route ?? 'sin remedio',
+    certificateCondition?.remedy?.destination.type === 'settings_fiscal_documents',
+    JSON.stringify(certificateCondition?.remedy ?? 'sin remedio'),
   );
   const afterBlocked = await invoices.findOne(draft.id, orgId);
   check('un intento bloqueado no consume numeración', !afterBlocked.fiscalNumber);
@@ -1157,7 +1159,7 @@ async function main(): Promise<void> {
       { companyName: 'Probe Customer LLC', email: `customer-us${stamp}@example.com`, phone: '5125550101', address: '1 Elm St', country: 'US' } as never,
       usOrg.id,
     );
-    const usToday = new Date().toISOString().slice(0, 10);
+    const usToday = await runAsTenantJob(ds, usOrg.id, () => organizationToday(ds.manager, usOrg.id));
     const usInvoice = await invoices.create(
       { customerId: usCustomer.id, issueDate: usToday, dueDate: usToday, currencyCode: 'USD', lineItems: [{ description: 'Consulting', quantity: 2, unitPrice: 150, isService: true }] } as never,
       usOrg.id,

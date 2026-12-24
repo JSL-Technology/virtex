@@ -8,9 +8,12 @@
   [invalid]="form.invalid"
   [problems]="problems()"
   [form]="form"
+  [readOnly]="!editableByStatus()"
   (save)="save()"
   (cancelled)="cancel()"
 >
+  <vx-action-bar draftActions [actions]="actions()" [busy]="saving()" [unsaved]="form.dirty" />
+
   <div class="form-body" [formGroup]="form">
 
     @if (current()) {
@@ -30,6 +33,26 @@
         está en ninguna etapa, y dibujarle el recorrido diría que sí.
       -->
       <vx-lifecycle-strip documentType="purchase-requisition" [status]="status()" />
+
+      @if (choosingSupplier()) {
+        <!-- The order the approval was for (QA R3-M07): the lines carry across to the chosen supplier. -->
+        <section class="form-section">
+          <label class="field convert-supplier" for="convertSupplier">
+            <span>{{ 'purchasing.requisitions.form.convert_supplier' | translate }} *</span>
+            <vx-select
+              inputId="convertSupplier"
+              [formControl]="convertSupplier"
+              [search]="searchSuppliers"
+              [resolveWith]="resolveSupplier"
+              [displayWith]="supplierName"
+              [valueWith]="supplierIdOf"
+              [describeWith]="supplierTaxId"
+              [required]="true"
+            />
+            <small class="field__note">{{ 'purchasing.requisitions.form.convert_help' | translate }}</small>
+          </label>
+        </section>
+      }
     }
 
 
@@ -58,6 +81,7 @@
               <th>{{ 'purchasing.requisitions.form.product' | translate }}</th>
               <th>{{ 'purchasing.requisitions.form.description' | translate }}</th>
               <th class="numeric">{{ 'purchasing.requisitions.form.quantity' | translate }}</th>
+              <th>{{ 'purchasing.requisitions.form.unit' | translate }}</th>
               <th class="numeric">{{ 'purchasing.requisitions.form.estimated_price' | translate }}</th>
               <th class="numeric">{{ 'purchasing.requisitions.total' | translate }}</th>
               <th></th>
@@ -79,9 +103,25 @@
                     (optionSelected)="onProductChange(i, $event)"
                   />
                 </td>
-                <td><input type="text" formControlName="description" maxlength="500" /></td>
-                <td class="numeric"><input type="number" step="0.000001" min="0" formControlName="quantity" /></td>
-                <td class="numeric"><input type="number" step="0.01" min="0" formControlName="estimatedUnitPrice" /></td>
+                <td><input type="text" formControlName="description" maxlength="500" [attr.aria-label]="'purchasing.requisitions.form.description' | translate" /></td>
+                <td class="numeric"><input type="number" step="0.000001" min="0" formControlName="quantity" [attr.aria-label]="'purchasing.requisitions.form.quantity' | translate" /></td>
+                <td>
+                  <!-- La unidad de la línea; el inventario la recibe en la suya por el factor (INV-14). -->
+                  @if (line.get('productId')?.value) {
+                    <select class="line-unit" formControlName="unitOfMeasure" [attr.aria-label]="'purchasing.requisitions.form.unit' | translate"
+                            (change)="onUnitChange(i, $any($event.target).value)">
+                      @for (unit of unitOptionsFor(i); track unit) {
+                        <option [value]="unit">{{ unit }}</option>
+                      }
+                    </select>
+                    @if (line.get('unitFactor')?.value !== 1 && stockUnitOf(i); as stockUnit) {
+                      <small class="field-hint">{{ 'purchasing.requisitions.form.unit_equivalence' | translate: { factor: (line.get('unitFactor')?.value | vxNumber: '1.0-6'), unit: stockUnit } }}</small>
+                    }
+                  } @else {
+                    <input type="text" class="line-unit" formControlName="unitOfMeasure" maxlength="16" [attr.aria-label]="'purchasing.requisitions.form.unit' | translate" />
+                  }
+                </td>
+                <td class="numeric"><input type="number" step="0.01" min="0" formControlName="estimatedUnitPrice" [attr.aria-label]="'purchasing.requisitions.form.estimated_price' | translate" /></td>
                 <td class="numeric"><vx-amount [value]="lineTotal(line.value)" /></td>
                 <td>
                   @if (editable()) {
@@ -113,69 +153,5 @@
         <small class="field__note">{{ 'purchasing.requisitions.form.estimate_note' | translate }}</small>
       </div>
     </section>
-
-    @if (current()) {
-      <section class="form-section doc-actions">
-        @if (canSubmit()) {
-          <button class="primary-button" type="button" [disabled]="saving()" (click)="submit()">
-            {{ 'purchasing.requisitions.form.submit' | translate }}
-          </button>
-        }
-        @if (canConvert()) {
-          <!-- The order the approval was for (QA R3-M07): the lines carry across to the chosen supplier. -->
-          <label class="field convert-supplier" for="convertSupplier">
-            <span>{{ 'purchasing.requisitions.form.convert_supplier' | translate }} *</span>
-            <vx-select
-              inputId="convertSupplier"
-              [formControl]="convertSupplier"
-              [search]="searchSuppliers"
-              [resolveWith]="resolveSupplier"
-              [displayWith]="supplierName"
-              [valueWith]="supplierIdOf"
-              [describeWith]="supplierTaxId"
-              [required]="true"
-            />
-          </label>
-          <button class="primary-button" type="button" [disabled]="saving() || !convertSupplier.value" (click)="convertToOrder()">
-            {{ 'purchasing.requisitions.form.convert_to_order' | translate }}
-          </button>
-        }
-        @if (canDecide()) {
-          <button class="primary-button" type="button" [disabled]="saving()" (click)="approve()">
-            {{ 'purchasing.requisitions.form.approve' | translate }}
-          </button>
-          <button class="danger-button" type="button" [disabled]="saving()" (click)="startReject()">
-            {{ 'purchasing.requisitions.form.reject' | translate }}
-          </button>
-        }
-        @if (canReopen()) {
-          <button class="secondary-button" type="button" [disabled]="saving()" (click)="reopen()">
-            {{ 'purchasing.requisitions.form.reopen' | translate }}
-          </button>
-        }
-
-        @if (rejecting()) {
-          <div class="reject-box">
-            <label class="field">
-              <span>{{ 'purchasing.requisitions.form.reject_reason' | translate }}</span>
-              <textarea rows="2" maxlength="500"
-                [value]="rejectionReason()"
-                (input)="rejectionReason.set($any($event.target).value)"></textarea>
-            </label>
-            <div class="reject-box__actions">
-              <button class="danger-button" type="button"
-                [disabled]="rejectionReason().trim().length < 3"
-                (click)="confirmReject()">
-                {{ 'purchasing.requisitions.form.confirm_reject' | translate }}
-              </button>
-              <button class="secondary-button" type="button" (click)="cancelReject()">
-                {{ 'common.cancel' | translate }}
-              </button>
-            </div>
-          </div>
-        }
-      </section>
-    }
-
   </div>
 </vx-draft-shell>

@@ -189,16 +189,6 @@
     "en": "Copying the current document into a new draft...",
     "pt": "Copiando o documento atual para um novo rascunho..."
   },
-  "invoices.detail.corrections": {
-    "es": "Correcciones",
-    "en": "Corrections",
-    "pt": "Correções"
-  },
-  "invoices.detail.corrections_hint": {
-    "es": "Un comprobante emitido no se edita ni se borra: se corrige con una nota de crédito o se anula.",
-    "en": "An issued document is never edited or deleted: it is corrected with a credit note or annulled.",
-    "pt": "Um documento emitido não é editado nem excluído: é corrigido com uma nota de crédito ou anulado."
-  },
   "invoices.detail.credit_available": {
     "es": "Por acreditar",
     "en": "Available to credit",
@@ -632,11 +622,6 @@
     "en": "Issue document",
     "pt": "Emitir documento"
   },
-  "invoices.detail.issuing": {
-    "es": "Emitiendo…",
-    "en": "Issuing…",
-    "pt": "Emitindo…"
-  },
   "invoices.detail.logistics": {
     "es": "Logística",
     "en": "Logistics",
@@ -822,21 +807,6 @@
     "en": "The document could not be annulled.",
     "pt": "Não foi possível anular o comprovante."
   },
-  "invoices.detail.rejection.annul_message": {
-    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. El documento sale de los reportes fiscales.",
-    "en": "The entries of {{number}} are reversed and the goods return to stock. The document leaves the tax reports.",
-    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. O documento sai dos relatórios fiscais."
-  },
-  "invoices.detail.rejection.annul_message_reusable": {
-    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. Como la autoridad no consumió el número, lo llevará el próximo comprobante.",
-    "en": "The entries of {{number}} are reversed and the goods return to stock. Since the authority did not consume the number, the next document will carry it.",
-    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao estoque. Como a autoridade não consumiu o número, o próximo comprovante o usará."
-  },
-  "invoices.detail.rejection.annul_title": {
-    "es": "Anular el comprobante rechazado",
-    "en": "Annul the rejected document",
-    "pt": "Anular o comprovante rejeitado"
-  },
   "invoices.detail.rejection.annulled": {
     "es": "Comprobante {{number}} anulado por rechazo.",
     "en": "Document {{number}} annulled for rejection.",
@@ -982,16 +952,6 @@
     "en": "Withdraw unsent",
     "pt": "Retirar sem enviar"
   },
-  "invoices.detail.unreceived.withdraw_title": {
-    "es": "Retirar el comprobante sin enviarlo",
-    "en": "Withdraw the document unsent",
-    "pt": "Retirar o comprovante sem enviá-lo"
-  },
-  "invoices.detail.unreceived.withdraw_message": {
-    "es": "Se revierten los asientos de {{number}} y la mercancía vuelve al almacén. Como la autoridad nunca lo recibió, su número lo llevará el próximo comprobante del mismo tipo y no hay que anularlo ante ella.",
-    "en": "The entries of {{number}} are reversed and the goods go back to the warehouse. As the authority never received it, the next document of the same type will carry its number, and nothing has to be annulled with the authority.",
-    "pt": "Os lançamentos de {{number}} são revertidos e a mercadoria volta ao armazém. Como a autoridade nunca o recebeu, o seu número será levado pelo próximo comprovante do mesmo tipo e não é preciso anulá-lo perante ela."
-  },
   "invoices.detail.unreceived.withdrawn": {
     "es": "Comprobante {{number}} retirado sin enviarse; su número vuelve al rango.",
     "en": "Document {{number}} withdrawn unsent; its number goes back to the range.",
@@ -1092,16 +1052,6 @@
     "es": "Anular",
     "en": "Void",
     "pt": "Anular"
-  },
-  "invoices.detail.void_title": {
-    "es": "Anular el comprobante",
-    "en": "Void the document",
-    "pt": "Anular o documento"
-  },
-  "invoices.detail.void_with_credit_note": {
-    "es": "Emitir nota de crédito total",
-    "en": "Issue a full credit note",
-    "pt": "Emitir nota de crédito total"
   },
   "invoices.document_discount_must_between_100_exclusive": {
     "es": "El descuento del documento debe estar entre 0 % y 100 % (exclusivo).",
@@ -1659,11 +1609,6 @@
     "en": "Record payment",
     "pt": "Registrar recebimento"
   },
-  "invoices.invoice_toolbar.copy": {
-    "es": "Copiar a",
-    "en": "Copy to",
-    "pt": "Copiar para"
-  },
   "invoices.invoice_toolbar.copy_from": {
     "es": "Copiar de",
     "en": "Copy from",
@@ -1688,16 +1633,6 @@
     "es": "Ayuda",
     "en": "Help",
     "pt": "Ajuda"
-  },
-  "invoices.invoice_toolbar.label": {
-    "es": "Acciones del documento",
-    "en": "Document actions",
-    "pt": "Ações do documento"
-  },
-  "invoices.invoice_toolbar.more": {
-    "es": "Más",
-    "en": "More",
-    "pt": "Mais"
   },
   "invoices.invoice_toolbar.pdf": {
     "es": "PDF",
@@ -2764,16 +2699,6 @@
     "en": "Authorize resend",
     "pt": "Autorizar reenvio"
   },
-  "invoices.detail.reconcile.authorize_title": {
-    "es": "Autorizar el reenvío",
-    "en": "Authorize resending",
-    "pt": "Autorizar o reenvio"
-  },
-  "invoices.detail.reconcile.authorize_message": {
-    "es": "Solo si comprobaste en el portal de {{authority}} que este documento NO consta recibido. Si ya lo tenía, el reenvío quedaría como duplicado. Indica qué comprobaste: queda registrado con tu nombre.",
-    "en": "Only if you checked {{authority}}'s portal and this document is NOT on record as received. If it was, the resend would be a duplicate. Say what you checked: it is recorded under your name.",
-    "pt": "Somente se verificou no portal de {{authority}} que este documento NÃO consta como recebido. Se já o tinha, o reenvio ficaria como duplicado. Indique o que verificou: fica registrado com o seu nome."
-  },
   "invoices.detail.reconcile.handle_title": {
     "es": "Registrar el identificador de la autoridad",
     "en": "Record the authority's handle",
@@ -2789,25 +2714,10 @@
     "en": "e.g. 1c6a7f3e-…",
     "pt": "ex. 1c6a7f3e-…"
   },
-  "invoices.detail.reconcile.handle_reason_message": {
-    "es": "¿Dónde encontraste {{trackingId}}? Queda registrado con tu nombre.",
-    "en": "Where did you find {{trackingId}}? It is recorded under your name.",
-    "pt": "Onde encontrou {{trackingId}}? Fica registrado com o seu nome."
-  },
   "invoices.detail.reconcile.record_handle": {
     "es": "Registrar Track ID",
     "en": "Record Track ID",
     "pt": "Registrar Track ID"
-  },
-  "invoices.detail.reconcile.reason_placeholder": {
-    "es": "Qué comprobaste y dónde",
-    "en": "What you checked, and where",
-    "pt": "O que verificou e onde"
-  },
-  "invoices.detail.reconcile.reason_too_short": {
-    "es": "Explica la decisión en al menos 10 caracteres.",
-    "en": "Explain the decision in at least 10 characters.",
-    "pt": "Explique a decisão em pelo menos 10 caracteres."
   },
   "invoices.detail.reconcile.done": {
     "es": "Conciliación registrada.",
@@ -2818,6 +2728,41 @@
     "es": "No se pudo registrar la conciliación.",
     "en": "The reconciliation could not be recorded.",
     "pt": "Não foi possível registrar a conciliação."
+  },
+  "invoices.new.unit": {
+    "es": "Unidad",
+    "en": "Unit",
+    "pt": "Unidade"
+  },
+  "invoices.new.unit_equivalence": {
+    "es": "= {{factor}} {{unit}} c/u",
+    "en": "= {{factor}} {{unit}} each",
+    "pt": "= {{factor}} {{unit}} cada"
+  },
+  "invoices.new.unit_free_placeholder": {
+    "es": "UND",
+    "en": "EA",
+    "pt": "UN"
+  },
+  "invoices.detail.issue_first": {
+    "es": "Emite la factura primero.",
+    "en": "Issue the invoice first.",
+    "pt": "Emita a fatura primeiro."
+  },
+  "invoices.detail.correct_it_first": {
+    "es": "No tiene validez fiscal: reemítela corregida o anúlala.",
+    "en": "It has no fiscal validity: reissue it corrected, or void it.",
+    "pt": "Não tem validade fiscal: reemita-a corrigida ou anule-a."
+  },
+  "invoices.detail.fully_credited": {
+    "es": "Ya se acreditó por completo.",
+    "en": "It has already been credited in full.",
+    "pt": "Já foi creditada por completo."
+  },
+  "invoices.detail.nothing_owed": {
+    "es": "No queda nada por cobrar.",
+    "en": "Nothing is left to collect.",
+    "pt": "Não resta nada a cobrar."
   },
   "invoices.note_on_rejected_document": {
     "es": "{{authority}} rechazó el comprobante {{document}}: no tiene validez fiscal y no admite notas de crédito ni de débito. Corrígelo y reemítelo, o anúlalo, desde su detalle; después podrás emitirle notas.",

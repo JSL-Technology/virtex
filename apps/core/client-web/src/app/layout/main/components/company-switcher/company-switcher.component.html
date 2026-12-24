@@ -35,6 +35,7 @@
           <lucide-icon [img]="SearchIcon" size="14"></lucide-icon>
           <input
             type="text"
+            [attr.aria-label]="'search.organizations' | translate"
             [placeholder]="'search.organizations' | translate"
             (input)="onSearch($event)"
             (click)="$event.stopPropagation()"

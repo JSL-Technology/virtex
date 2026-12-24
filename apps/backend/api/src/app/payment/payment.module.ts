@@ -15,6 +15,7 @@ import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
 import { RegistrationPaymentPort } from '../auth/ports/registration-payment.port';
 import { BillingStateService } from './billing-state.service';
+import { MailModule } from '../mail/mail.module';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
 import { PaymentGateway } from './payment-gateway.port';
 
@@ -27,6 +28,8 @@ import { PaymentGateway } from './payment-gateway.port';
     MetricsModule,
     // The subscriptions billing state is recorded on (`SubscriptionsService`).
     ControlPlaneModule,
+    // The one place that builds addresses of the client (`FrontendUrlService`).
+    MailModule,
   ],
   controllers: [PaymentController],
   providers: [

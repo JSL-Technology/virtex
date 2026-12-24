@@ -21,12 +21,13 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxSpinnerComponent, VxEmptyStateComponent } from '../../../../shared/components/feedback';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 
 @Component({
   selector: 'app-subsidiaries',
   standalone: true,
-  imports: [CountryNamePipe, VxNumberInputDirective, SettingsActionsDirective, CommonModule, LucideAngularModule, ReactiveFormsModule, TranslateModule, ...VX_FORM_A11Y, ...VX_SELECT, ...FORMAT_PIPES, VxDialogComponent, VxSpinnerComponent, VxEmptyStateComponent, VxDateFieldComponent, VxBadgeComponent],
+  imports: [CountryNamePipe, NonePipe, VxNumberInputDirective, SettingsActionsDirective, CommonModule, LucideAngularModule, ReactiveFormsModule, TranslateModule, ...VX_FORM_A11Y, ...VX_SELECT, ...FORMAT_PIPES, VxDialogComponent, VxSpinnerComponent, VxEmptyStateComponent, VxDateFieldComponent, VxBadgeComponent],
   templateUrl: './subsidiaries.page.html',
   styleUrls: ['./subsidiaries.page.scss'],
   // Signals and OnPush (QA A-16): the state lived in plain fields under a modal host that does not
@@ -111,7 +112,7 @@ export class SubsidiariesPage implements OnInit {
       investmentAccountId: value.investmentAccountId || null,
     };
     this.savingLink.set(true);
-    this.subsidiariesService.linkSubsidiary(body).subscribe({
+    this.subsidiariesService.linkSubsidiary(body, this.linkCandidates().find(({ id }) => id === body.organizationId)?.legalName).subscribe({
       next: () => {
         this.savingLink.set(false);
         this.notifications.showSuccess('settings.subsidiaries.linked');
@@ -215,7 +216,7 @@ export class SubsidiariesPage implements OnInit {
     // the fragment at the section so closing the form or reloading does not reopen it.
     if (this.router.url.split('#')[1] === 'settings/subsidiaries/new') {
       this.openCreateModal();
-      void this.router.navigate([], { fragment: 'settings/subsidiaries', replaceUrl: true });
+      void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: 'settings/subsidiaries', replaceUrl: true });
     }
     this.countryService
       .getSupportedCountries()
@@ -292,7 +293,7 @@ export class SubsidiariesPage implements OnInit {
       controlEndedOn: value.controlEndedOn || null,
     };
     this.savingEdit.set(true);
-    this.subsidiariesService.updateSubsidiary(link.subsidiaryOrganizationId, body).subscribe({
+    this.subsidiariesService.updateSubsidiary(link.subsidiaryOrganizationId, body, link.subsidiary?.legalName).subscribe({
       next: (saved) => {
         this.subsidiaries.update((list) =>
           list.map((row) =>

@@ -2,12 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
-import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
 import { BadRequestError } from '../i18n/localized.exception';
 import { daysBetween, IsoDate, toIsoDate } from '../common/dates';
 import { roundAmount, sumAmounts } from '../common/money';
 import { applyBranchScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { countsAsSaleSql, saleSignSql } from '../shared/database/sales-documents';
 
 /** One product or one customer, with what it sold and what it cost. */
 export interface ProfitabilityRow {
@@ -121,13 +122,10 @@ export class ProfitabilityService {
       .innerJoin('line.invoice', 'invoice')
       .where('invoice.organizationId = :organizationId', { organizationId })
       .andWhere('invoice.issueDate BETWEEN :startDate AND :endDate', { startDate, endDate })
-      // Issued documents only. A draft is a proposal; a void invoice was withdrawn.
-      .andWhere('invoice.status NOT IN (:...excluded)', {
-        excluded: [InvoiceStatus.DRAFT, InvoiceStatus.VOID],
-      })
-      // Sales only: a delivery free of charge, and a note on one, earned nothing, and its cost is
-      // the giveaway expense, not a margin on what was sold (F-07).
-      .andWhere("invoice.consideration = 'ONEROUS'");
+      // Sales only, by the product's one rule. A delivery free of charge earned nothing, and its cost
+      // is the giveaway expense, not a margin on what was sold (F-07); an invoice credited in full
+      // stays, because its note subtracts it: this report left it out AND subtracted the note.
+      .andWhere(countsAsSaleSql('invoice'));
     if (actorUserId || range.branchId) {
       const scope = await loadBranchScope(this.lineRepository.manager, organizationId, actorUserId ?? null);
       applyBranchScope(query, 'invoice', scope, range.branchId);
@@ -161,7 +159,7 @@ export class ProfitabilityService {
 
     // The sign follows the document type: a credit note reverses the sale it corrects, in both
     // revenue and cost, so it subtracts from both rather than being excluded or added.
-    const sign = `CASE WHEN invoice.type = '${InvoiceType.CREDIT_NOTE}' THEN -1 ELSE 1 END`;
+    const sign = saleSignSql('invoice');
     // Base currency throughout. `line_subtotal` and `unit_cost` are in the document's currency;
     // multiplying by the document's rate is what makes a peso invoice and a dollar invoice
     // addable.

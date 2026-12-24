@@ -21,11 +21,7 @@
         <span class="wri__meta">{{ 'workflow_engine.version' | translate: { version: run.definitionVersion } }}</span>
         @if (run.subject?.label) {
           <span class="wri__subject">
-            @if (run.subject?.route) {
-              <a [routerLink]="link(run.subject!.route!)">{{ run.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
-            } @else {
-              {{ run.subject?.label }}
-            }
+            <a [appRecordLink]="run.subject">{{ run.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
           </span>
         }
       </div>
@@ -126,7 +122,7 @@
               <section class="wri__section">
                 <h3>{{ 'workflow_engine.instance.tasks' | translate }}</h3>
                 @if (!d.tasks.length) {
-                  <p class="wri__muted">{{ 'workflow_engine.no_open_tasks' | translate }}</p>
+                  <p class="wri__muted">{{ 'workflow_engine.no_open_tasks' | vxNone }}</p>
                 } @else {
                   <ul class="wri__tasks">
                     @for (task of d.tasks; track task.id) {
@@ -176,7 +172,7 @@
             }
             @case ('data') {
               @if (!facts().length) {
-                <p class="wri__muted">{{ 'workflow_engine.instance.no_data' | translate }}</p>
+                <p class="wri__muted">{{ 'workflow_engine.instance.no_data' | vxNone }}</p>
               } @else {
                 @for (group of ['data', 'steps', 'system']; track group) {
                   @let items = factsIn(group);

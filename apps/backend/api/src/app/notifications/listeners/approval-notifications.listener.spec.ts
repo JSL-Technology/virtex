@@ -40,7 +40,7 @@ describe('ApprovalNotificationsListener', () => {
       bodyKey: 'notifications.approval.requested.body_step',
       params: { documentKey: 'notifications.document_type.vendor_bill', // The books' currency when the request names none, written as the company writes it.
         amount: new Intl.NumberFormat('en-DO', { style: 'currency', currency: 'DOP' }).format(15000), step: 2 },
-      link: '/approvals',
+      destination: { type: 'approval_request', id: 'req-1' },
       organizationId: 'org-1',
     });
     expect(notifications.createLocalizedNotification.mock.calls[1][1]).toBe('es');
@@ -57,14 +57,14 @@ describe('ApprovalNotificationsListener', () => {
     reason: 'Falta soporte',
   };
 
-  it('tells the requester how it ended, with a link to the document', async () => {
+  it('tells the requester how it ended, and opens the document', async () => {
     query.mockResolvedValueOnce([{ id: 'clerk', language: 'es' }]);
     await listener.onDecided(decided);
     expect(notifications.createLocalizedNotification).toHaveBeenCalledWith('clerk', 'es', {
       titleKey: 'notifications.approval.rejected.title',
       bodyKey: 'notifications.approval.rejected.body',
       params: { documentKey: 'notifications.document_type.journal_entry', reason: 'Falta soporte' },
-      link: '/accounting/journal-entries/je-1/edit',
+      destination: { type: 'journal_entry', id: 'je-1' },
       organizationId: 'org-1',
     });
   });

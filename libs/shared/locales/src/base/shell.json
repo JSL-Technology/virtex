@@ -154,6 +154,16 @@
     "en": "All clear.",
     "pt": "Em dia."
   },
+  "shell.inbox_section_first": {
+    "es": "Se muestran los {{shown}} que más llevan esperando, de {{total}}.",
+    "en": "Showing the {{shown}} that have waited longest, out of {{total}}.",
+    "pt": "Mostram-se os {{shown}} que esperam há mais tempo, de {{total}}."
+  },
+  "shell.inbox_section_incomplete": {
+    "es": "No se pudo leer todo lo que espera aquí. Puede haber más.",
+    "en": "Not everything waiting here could be read. There may be more.",
+    "pt": "Não foi possível ler tudo o que espera aqui. Pode haver mais."
+  },
   "shell.module_current_window": {
     "es": "aquí está la ventana abierta",
     "en": "your open window is here",
@@ -373,5 +383,35 @@
     "es": "«{{field}}» no es un número; escríbelo como {{example}} (línea {{line}})",
     "en": "“{{field}}” is not a number; write it as {{example}} (line {{line}})",
     "pt": "“{{field}}” não é um número; escreva como {{example}} (linha {{line}})"
+  },
+  "shell.read_only": {
+    "es": "Solo lectura",
+    "en": "Read only",
+    "pt": "Somente leitura"
+  },
+  "shell.unread.absent_help": {
+    "es": "Puede que se haya borrado, o que el enlace sea de otra empresa.",
+    "en": "It may have been deleted, or the link may belong to another company.",
+    "pt": "Pode ter sido excluído, ou o link pode ser de outra empresa."
+  },
+  "shell.unread.absent_title": {
+    "es": "Este registro no existe o ya no está disponible",
+    "en": "This record does not exist or is no longer available",
+    "pt": "Este registro não existe ou não está mais disponível"
+  },
+  "shell.unread.denied_title": {
+    "es": "No tienes acceso a este registro",
+    "en": "You do not have access to this record",
+    "pt": "Você não tem acesso a este registro"
+  },
+  "shell.unread.failed_help": {
+    "es": "El registro no ha cambiado. Vuelve a cargarlo para seguir editándolo.",
+    "en": "The record has not changed. Reload it to keep editing.",
+    "pt": "O registro não mudou. Recarregue-o para continuar editando."
+  },
+  "shell.unread.failed_title": {
+    "es": "No se pudo abrir este registro",
+    "en": "This record could not be opened",
+    "pt": "Não foi possível abrir este registro"
   }
 }

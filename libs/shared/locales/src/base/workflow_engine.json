@@ -219,36 +219,6 @@
     "en": "Cancel",
     "pt": "Cancelar"
   },
-  "workflow_engine.cancel_dialog.confirm": {
-    "es": "Cancelar ejecución",
-    "en": "Cancel run",
-    "pt": "Cancelar execução"
-  },
-  "workflow_engine.cancel_dialog.keep": {
-    "es": "Seguir en curso",
-    "en": "Keep running",
-    "pt": "Manter em curso"
-  },
-  "workflow_engine.cancel_dialog.message": {
-    "es": "Las tareas abiertas se cierran y la ejecución no continuará. Indica el motivo; queda en el historial.",
-    "en": "Open tasks are closed and the run will not continue. Give the reason; it is kept in the history.",
-    "pt": "As tarefas abertas são fechadas e a execução não continuará. Indique o motivo; fica no histórico."
-  },
-  "workflow_engine.cancel_dialog.placeholder": {
-    "es": "Motivo de la cancelación",
-    "en": "Reason for cancelling",
-    "pt": "Motivo do cancelamento"
-  },
-  "workflow_engine.cancel_dialog.title": {
-    "es": "Cancelar la ejecución",
-    "en": "Cancel the run",
-    "pt": "Cancelar a execução"
-  },
-  "workflow_engine.cancel_dialog.too_short": {
-    "es": "Escribe al menos 3 caracteres.",
-    "en": "Write at least 3 characters.",
-    "pt": "Escreva pelo menos 3 caracteres."
-  },
   "workflow_engine.cancel_failed": {
     "es": "No se pudo cancelar la ejecución.",
     "en": "The run could not be cancelled.",
@@ -518,26 +488,6 @@
     "es": "Publicado",
     "en": "Published",
     "pt": "Publicado"
-  },
-  "workflow_engine.delete_confirm.confirm": {
-    "es": "Eliminar",
-    "en": "Delete",
-    "pt": "Eliminar"
-  },
-  "workflow_engine.delete_confirm.message": {
-    "es": "Se eliminará «{{name}}» (v{{version}}). Esta acción no se puede deshacer.",
-    "en": "“{{name}}” (v{{version}}) will be deleted. This cannot be undone.",
-    "pt": "«{{name}}» (v{{version}}) será eliminado. Esta ação não pode ser anulada."
-  },
-  "workflow_engine.delete_confirm.message_draft": {
-    "es": "Se eliminará el borrador v{{version}} de «{{name}}». La versión publicada sigue en uso.",
-    "en": "The v{{version}} draft of “{{name}}” will be deleted. The published version stays in use.",
-    "pt": "O rascunho v{{version}} de «{{name}}» será eliminado. A versão publicada continua em uso."
-  },
-  "workflow_engine.delete_confirm.title": {
-    "es": "¿Eliminar el borrador?",
-    "en": "Delete the draft?",
-    "pt": "Eliminar o rascunho?"
   },
   "workflow_engine.delete_failed": {
     "es": "No se pudo eliminar.",
@@ -3554,30 +3504,15 @@
     "en": "Reactivate",
     "pt": "Reativar"
   },
-  "workflow_engine.reactivate.confirm": {
-    "es": "Reactivar",
-    "en": "Reactivate",
-    "pt": "Reativar"
-  },
   "workflow_engine.reactivate.done": {
     "es": "«{{name}}» está activo de nuevo.",
     "en": "“{{name}}” is live again.",
     "pt": "«{{name}}» está ativo de novo."
   },
-  "workflow_engine.reactivate.message": {
-    "es": "«{{name}}» volverá a iniciarse con su versión {{version}}.",
-    "en": "“{{name}}” will start again with its version {{version}}.",
-    "pt": "«{{name}}» voltará a iniciar-se com a sua versão {{version}}."
-  },
   "workflow_engine.reactivate.review": {
     "es": "El diseño necesita revisión antes de reactivarse; lo abrimos para que lo veas.",
     "en": "The design needs a review before it can be reactivated; it is open for you.",
     "pt": "O desenho precisa de revisão antes de ser reativado; abrimo-lo para o ver."
-  },
-  "workflow_engine.reactivate.title": {
-    "es": "¿Reactivar el proceso?",
-    "en": "Reactivate the process?",
-    "pt": "Reativar o processo?"
   },
   "workflow_engine.retried": {
     "es": "Ejecución reanudada.",
@@ -3593,21 +3528,6 @@
     "es": "No se pudo reintentar la ejecución.",
     "en": "The run could not be retried.",
     "pt": "Não foi possível repetir a execução."
-  },
-  "workflow_engine.rollback.confirm": {
-    "es": "Restaurar y publicar",
-    "en": "Restore and publish",
-    "pt": "Restaurar e publicar"
-  },
-  "workflow_engine.rollback.message": {
-    "es": "Vas a publicar la versión {{version}}, anterior a la que está en uso (v{{live}}). Las ejecuciones nuevas usarán esta.",
-    "en": "You are about to publish version {{version}}, older than the one in use (v{{live}}). New runs will use it.",
-    "pt": "Vai publicar a versão {{version}}, anterior à que está em uso (v{{live}}). As novas execuções vão usá-la."
-  },
-  "workflow_engine.rollback.title": {
-    "es": "¿Restaurar una versión anterior?",
-    "en": "Restore an older version?",
-    "pt": "Restaurar uma versão anterior?"
   },
   "workflow_engine.run_state.active": {
     "es": "En curso",
@@ -4324,21 +4244,6 @@
     "en": "Deactivate",
     "pt": "Desativar"
   },
-  "workflow_engine.unpublish.confirm": {
-    "es": "Desactivar",
-    "en": "Deactivate",
-    "pt": "Desativar"
-  },
-  "workflow_engine.unpublish.message": {
-    "es": "«{{name}}» dejará de iniciarse. Las ejecuciones en curso continúan hasta terminar.",
-    "en": "“{{name}}” will stop starting. Runs in progress carry on until they finish.",
-    "pt": "«{{name}}» deixará de ser iniciado. As execuções em curso continuam até terminar."
-  },
-  "workflow_engine.unpublish.title": {
-    "es": "¿Desactivar el proceso?",
-    "en": "Deactivate the process?",
-    "pt": "Desativar o processo?"
-  },
   "workflow_engine.unpublished": {
     "es": "El proceso ya no se inicia: queda desactivado.",
     "en": "The process no longer starts: it is now inactive.",
@@ -4528,16 +4433,6 @@
     "es": "Restaurar como borrador",
     "en": "Restore as draft",
     "pt": "Restaurar como rascunho"
-  },
-  "workflow_engine.versions.restore_message": {
-    "es": "El borrador actual se sustituirá por el diseño de la versión {{version}}. Lo publicado no cambia hasta que publiques.",
-    "en": "The current draft will be replaced by the design of version {{version}}. What is live does not change until you publish.",
-    "pt": "O rascunho atual será substituído pelo desenho da versão {{version}}. O publicado não muda até publicar."
-  },
-  "workflow_engine.versions.restore_title": {
-    "es": "¿Restaurar esta versión?",
-    "en": "Restore this version?",
-    "pt": "Restaurar esta versão?"
   },
   "workflow_engine.versions.title": {
     "es": "Historial de versiones",

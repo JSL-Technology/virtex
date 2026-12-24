@@ -4,6 +4,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { StatusBarComponent } from './status-bar.component';
 import { StatusBarService, CurrentPeriod } from './status-bar.service';
 import { AuthService } from '../../core/services/auth';
+import type { OrganizationContract } from '@virtex/shared/types';
 
 /**
  * The bar says whether work will be accepted, before the work.
@@ -15,10 +16,11 @@ import { AuthService } from '../../core/services/auth';
 describe('StatusBarComponent', () => {
   let fixture: ComponentFixture<StatusBarComponent>;
 
-  async function render(period: CurrentPeriod | null, organization: unknown = {
-    legalName: 'Nortex Comercial',
-    baseCurrency: 'DOP',
-  }) {
+  // Typed as the API's own contract. It used to be `unknown`, and invented the field the template
+  // read — `baseCurrency` — so the test passed while the bar never showed a currency (V-23).
+  const company: Partial<OrganizationContract> = { legalName: 'Nortex Comercial', currency: 'DOP' };
+
+  async function render(period: CurrentPeriod | null, organization: Partial<OrganizationContract> | null = company) {
     await TestBed.configureTestingModule({
       imports: [StatusBarComponent],
       providers: [

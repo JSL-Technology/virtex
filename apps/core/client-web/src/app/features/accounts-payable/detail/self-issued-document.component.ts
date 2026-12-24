@@ -6,7 +6,7 @@ import { AuthorityMessageView, FORMAT_PIPES, FormatService, TranslateModule, aut
 import { Subscription, timer } from 'rxjs';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { AccountsPayableService, SelfIssuedDocument, SelfIssuedRejection, SelfIssuedStanding, VendorBill } from '../../../core/services/accounts-payable';
-import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { VxAuthorityMessageComponent } from '../../../shared/components/authority-message';
 import { VxBadgeComponent } from '../../../shared/components/badge';
@@ -35,7 +35,7 @@ const LOOK_AGAIN_MS = [2_000, 4_000, 8_000, 15_000, 30_000] as const;
 export class SelfIssuedDocumentComponent {
   private readonly api = inject(AccountsPayableService);
   private readonly countryPack = inject(CountryPackService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
@@ -124,18 +124,11 @@ export class SelfIssuedDocumentComponent {
   }
 
   protected async reissue(document: SelfIssuedDocument): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: document.cause === 'NEVER_DELIVERED' ? 'invoices.detail.unreceived.reissue_title' : 'invoices.detail.rejection.reissue_title',
-      message: 'accounts_payable.detail.self_issued_reissue_message',
-      placeholder: 'invoices.detail.rejection.reason',
-      minLength: 3,
-      tooShort: 'accounts_payable.detail.self_issued_reissue_too_short',
-      confirmText: document.cause === 'NEVER_DELIVERED' ? 'invoices.detail.unreceived.reissue' : 'invoices.detail.rejection.reissue',
-    });
-    if (!reason) return;
+    const asked = await this.consequences.ask('reissue_self_issued_document', { number: document.fiscalNumber ?? '—' });
+    if (!asked) return;
     this.busy.set(true);
     this.api
-      .reissueSelfIssuedDocument(this.bill().id, reason.trim())
+      .reissueSelfIssuedDocument(this.bill().id, asked)
       .pipe(takeUntilDestroyed(this.destroyed))
       .subscribe({
         next: (reissued) => {

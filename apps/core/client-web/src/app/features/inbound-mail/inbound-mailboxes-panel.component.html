@@ -41,7 +41,7 @@
               </button>
             </div>
           } @else {
-            <button type="button" class="primary-button" [disabled]="busy() === purpose || !configured()" (click)="rotate(purpose)">
+            <button type="button" class="primary-button" [disabled]="busy() === purpose || !configured()" (click)="create(purpose)">
               {{ 'inbound_mail.create' | translate }}
             </button>
           }

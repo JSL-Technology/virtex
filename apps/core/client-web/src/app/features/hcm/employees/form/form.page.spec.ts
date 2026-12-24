@@ -3,6 +3,8 @@ import { HttpTestingController } from '@angular/common/http/testing';
 
 import { EmployeeFormPage } from './form.page';
 import { TAB_CONTEXT, TabContext } from '../../../../core/tabs/tab-context';
+import { AuthService } from '../../../../core/services/auth';
+import { authServiceMock } from '../../../../../testing/service-mocks';
 import { environment } from '../../../../../environments/environment';
 
 /**
@@ -101,7 +103,7 @@ describe('Employee form', () => {
   /** Answers the record read and its compensation history, as opening an employee does. */
   const flushEmployee = (id = 'emp-1') => {
     http.expectOne(`${API}/employees/${id}`).flush({ ...saved, id });
-    http.expectOne(`${API}/employees/${id}/compensation`).flush([]);
+    if (held.includes('payroll:view_compensation')) http.expectOne(`${API}/employees/${id}/compensation`).flush([]);
     fixture.detectChanges();
   };
 
@@ -118,11 +120,17 @@ describe('Employee form', () => {
     component.form.markAsDirty();
   };
 
+  let held: string[];
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    held = ['hcm:view', 'hcm:manage', 'payroll:view_compensation', 'payroll:edit_compensation'];
     await TestBed.configureTestingModule({
       imports: [EmployeeFormPage],
-      providers: [{ provide: TAB_CONTEXT, useValue: tab }],
+      providers: [
+        { provide: TAB_CONTEXT, useValue: tab },
+        { provide: AuthService, useFactory: () => authServiceMock({ user: { id: 'u1' }, permissions: held }) },
+      ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
   });
@@ -165,7 +173,6 @@ describe('Employee form', () => {
   it('sends the starting salary with the hire, dated by the hire date', () => {
     build();
     fillIn();
-    (component as unknown as { canSetPay: boolean }).canSetPay = true;
     component.initialSalary.set(45000);
 
     component.save();
@@ -178,6 +185,18 @@ describe('Employee form', () => {
     const req = http.expectOne((r) => r.url === `${API}/employees` && r.method === 'POST');
     expect(req.request.body.initialCompensation).toEqual({ baseSalary: 45000, payFrequency: 'MONTHLY' });
     req.flush(saved);
+  });
+
+  /**
+   * The section was drawn for whoever sees the staff list, its read was refused, and it said «Sin
+   * salario registrado» about somebody who is paid (auditoría V-06).
+   */
+  it('neither asks for the pay nor speaks about it to whoever may not see it', () => {
+    held = ['hcm:view', 'hcm:manage'];
+    build('emp-1');
+    flushEmployee();
+    http.expectNone(`${API}/employees/emp-1/compensation`);
+    expect(fixture.nativeElement.textContent).not.toContain('hcm.employees.form.pay_history');
   });
 
   it('never shows the revealed document as the placeholder', () => {
@@ -236,7 +255,10 @@ describe('Employee form — outside the workspace', () => {
   ];
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [EmployeeFormPage] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [EmployeeFormPage],
+      providers: [{ provide: AuthService, useValue: authServiceMock({ user: { id: 'u1' }, permissions: ['*'] }) }],
+    }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(EmployeeFormPage);
     component = fixture.componentInstance;

@@ -127,6 +127,20 @@ describe('appRowMenu / appTableMenu', () => {
     expect(service.sections().map((s) => s.id)).toEqual(['r', 't']);
   });
 
+  /** Whoever could only read the users was given a ⋮ on each row that opened an empty box (V-06). */
+  it('knows whether a row has anything to offer to this person, before anyone clicks', () => {
+    TestBed.overrideProvider(AuthService, { useValue: { hasPermissions: (asked: string[]) => !asked.includes('users:edit') } });
+    const { fixture } = setup();
+    const row = fixture.debugElement.query((el) => el.name === 'tr').injector.get(RowMenuDirective);
+    expect(row.offers()).toBe(true);
+
+    fixture.componentInstance.menu = { resource: 'users', row: () => [{ id: 'r', items: [{ id: 'edit', label: 'edit', permission: 'users:edit' }] }, { id: 'list', items: [{ id: 'refresh', label: 'refresh' }] }] };
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    // «Refrescar» is the list's, not the row's: it does not justify a button on every row.
+    expect(row.offers()).toBe(false);
+  });
+
   it('opens a table menu (not a row menu) when the click is outside any row', () => {
     const { fixture, service } = setup();
     const table = fixture.nativeElement.querySelector('table') as HTMLElement;
@@ -193,6 +207,39 @@ describe('ContextMenuComponent (overlay rendering)', () => {
 
     const items = Array.from(document.querySelectorAll<HTMLElement>('.cdk-overlay-container .vx-ctx-trigger'));
     expect(items).toHaveLength(1);
+  });
+
+  it('does not open an empty box when the person may do none of it', async () => {
+    TestBed.configureTestingModule({
+      imports: [HostApp],
+      providers: [{ provide: AuthService, useValue: { hasPermissions: () => false } }],
+    });
+    const fixture = TestBed.createComponent(HostApp);
+    fixture.detectChanges();
+    const event = new MouseEvent('contextmenu', { clientX: 10, clientY: 10 });
+    TestBed.inject(ContextMenuService).open(event, [{ id: 's', items: [{ id: 'a', label: 'Alpha', permission: 'secret' }] }], { kind: 'row', selection: [], event });
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(document.querySelector('.cdk-overlay-container .vx-ctx-panel')).toBeNull();
+  });
+
+  it('an action the state holds back is painted disabled, with its reason', async () => {
+    TestBed.configureTestingModule({
+      imports: [HostApp],
+      providers: [{ provide: AuthService, useValue: { hasPermissions: () => true } }],
+    });
+    const fixture = TestBed.createComponent(HostApp);
+    fixture.detectChanges();
+    const event = new MouseEvent('contextmenu', { clientX: 10, clientY: 10 });
+    const run = jest.fn();
+    TestBed.inject(ContextMenuService).open(event, [{ id: 's', items: [{ id: 'bill', label: 'Bill', run, blocked: () => ({ key: 'nothing.to.bill' }) }] }], { kind: 'document', selection: [], event });
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    const item = document.querySelector<HTMLButtonElement>('.cdk-overlay-container .vx-ctx-trigger')!;
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(item.textContent).toContain('nothing.to.bill');
+    item.click();
+    expect(run).not.toHaveBeenCalled();
   });
 
   // QA R3-B08: opened during the right-click, the overlay saw that same event reach the page and

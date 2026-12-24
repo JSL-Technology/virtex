@@ -6,6 +6,7 @@ import { CreateVendorBillDto } from './accounts-payable/dto/create-vendor-bill.d
 import { VendorBill, VendorBillStatus } from './accounts-payable/entities/vendor-bill.entity';
 import { VendorDebitNote } from './accounts-payable/entities/vendor-debit-note.entity';
 import { PurchaseFiscalRecordsProvider } from './accounts-payable/purchase-fiscal-records.provider';
+import { UnitConversionService } from './inventory/unit-conversion.service';
 import { SelfIssuedBillsService } from './accounts-payable/self-issued-bills.service';
 import { AuditTrailService } from './audit/audit.service';
 import { AuditLog } from './audit/entities/audit-log.entity';
@@ -174,6 +175,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       new VendorBillFiguresService(new WithholdingResolverService(), testExchangeRateResolver(ds)),
       narrative,
       { holdGoods: async () => undefined, receiveGoods: async () => ({ journalEntryId: null, stocked: [], warehouseId: null }), returnGoods: async () => null, absorbReceivedCostDifferences: async () => [] } as never,
+      new UnitConversionService(ds),
       bills,
       new ReceivedDocumentAnswerRegistry(),
     );

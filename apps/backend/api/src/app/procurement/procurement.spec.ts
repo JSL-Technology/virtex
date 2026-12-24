@@ -1,3 +1,4 @@
+import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
@@ -35,6 +36,7 @@ describeWithDb('purchasing', () => {
     receiveGoods: jest.fn(async (_m: unknown, _org: string, receipt: { lines: readonly unknown[] }) => ({
       journalEntryId: null,
       stocked: receipt.lines.map(() => false),
+      lots: receipt.lines.map(() => []),
       warehouseId: null,
     })),
     returnGoods: jest.fn(async () => null),
@@ -64,12 +66,14 @@ describeWithDb('purchasing', () => {
     requisitions = new ProcurementService(
       dataSource.getRepository(PurchaseRequisition),
       dataSource,
+      unitConversionsFor(dataSource),
     );
     orders = new PurchaseOrdersService(
       dataSource.getRepository(PurchaseOrder),
       dataSource,
       requisitions,
       goodsReceipts,
+      unitConversionsFor(dataSource),
     );
   });
 
@@ -185,6 +189,11 @@ describeWithDb('purchasing', () => {
         await expect(requisitions.approve(mine.id, organizationId, REQUESTER)).rejects.toMatchObject({
           messageKey: 'procurement.cannot_approve_own_requisition',
         });
+        // And the document says so beforehand, to each of them: the screen does not offer a button the
+        // server is going to refuse (auditoría V-06).
+        const pending = await requisitions.findOne(mine.id, organizationId);
+        expect((await requisitions.forApproval(pending, REQUESTER)).approvalBlockedKey).toBe('approvals.blocked.own_request');
+        expect((await requisitions.forApproval(pending, colleague.id)).approvalBlockedKey).toBeNull();
         const approved = await requisitions.approve(mine.id, organizationId, colleague.id);
         expect(approved.status).toBe(PurchaseRequisitionStatus.APPROVED);
       } finally {
@@ -196,6 +205,8 @@ describeWithDb('purchasing', () => {
     it('lets a one-person company approve its own request: there is nobody else to ask', async () => {
       const mine = await newRequisition();
       await requisitions.submit(mine.id, organizationId);
+      const pending = await requisitions.findOne(mine.id, organizationId);
+      expect((await requisitions.forApproval(pending, REQUESTER)).approvalBlockedKey).toBeNull();
       const approved = await requisitions.approve(mine.id, organizationId, REQUESTER);
       expect(approved.status).toBe(PurchaseRequisitionStatus.APPROVED);
     });
@@ -286,6 +297,7 @@ describeWithDb('purchasing', () => {
         dataSource,
         requisitions,
         goodsReceipts,
+        unitConversionsFor(dataSource),
         exchangeRates as never,
       );
       const order = await fx.create(
@@ -467,7 +479,7 @@ describeWithDb('purchasing', () => {
 
     it('voids: the order is owed the goods again and the stock goes back out', async () => {
       const order = await sentOrder();
-      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [true, true], warehouseId: null });
+      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [true, true], lots: [[], []], warehouseId: null });
       const receipt = await receipts.create({ orderId: order.id }, organizationId, REQUESTER);
       expect((await orders.findOne(order.id, organizationId)).status).toBe(PurchaseOrderStatus.RECEIVED);
 
@@ -508,7 +520,7 @@ describeWithDb('purchasing', () => {
     });
     it('returns part of a line: stock goes back out, the order is owed it again, and billed goods need a debit note (CMP-15)', async () => {
       const order = await sentOrder();
-      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [false], warehouseId: null });
+      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [false], lots: [[]], warehouseId: null });
       const receipt = await receipts.create(
         { orderId: order.id, lines: [{ lineId: order.lines[0].id, quantity: 10 }] },
         organizationId,

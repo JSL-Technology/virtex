@@ -2,7 +2,6 @@ import { SettingsActionsDirective } from '../shell';
 import { RoleNamePipe } from '../../../shared/pipes/role-name.pipe';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, FormArray, FormControl } from '@angular/forms';
-import { DialogService } from '../../../core/services/dialog.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 // ✅ CORREGIDO: Se importa el ícono 'X' que se usará como CloseIcon.
@@ -17,6 +16,7 @@ import {
   UpdateRoleDto,
   PermissionGroupContract,
 } from '../../../core/api/roles.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -39,7 +39,7 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
   styleUrls: ['./roles.page.scss'],
 })
 export class RolesManagementPage implements OnInit {
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly fb = inject(FormBuilder);
   private readonly rolesService = inject(RolesService);
   private readonly notificationService = inject(NotificationService);
@@ -117,7 +117,7 @@ export class RolesManagementPage implements OnInit {
 
   /** Clona un rol existente */
   cloneRole(role: Role): void {
-    this.rolesService.cloneRole(role.id).subscribe({
+    this.rolesService.cloneRole(role).subscribe({
       next: () => {
         this.notificationService.showSuccess('settings.roles.role_name_cloned_successfully', { name: role.name });
         this.loadRoles();
@@ -179,16 +179,10 @@ export class RolesManagementPage implements OnInit {
   /** Eliminar un rol */
   async deleteRole(role: Role): Promise<void> {
     if (role.isSystemRole) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_role.title',
-      message: 'dialog.delete_role.message',
-      messageParams: { name: role.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('delete_role', { name: role.name });
+    if (!consent) return;
 
-    this.rolesService.deleteRole(role.id).subscribe({
+    this.rolesService.deleteRole(role, consent).subscribe({
       next: () => {
         this.notificationService.showSuccess('settings.roles.role_deleted_successfully');
         this.loadRoles();

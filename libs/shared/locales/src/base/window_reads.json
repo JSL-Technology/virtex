@@ -1,0 +1,67 @@
+{
+  "window_reads.denied_help": {
+    "es": "Pídeselo a quien administra los usuarios de tu empresa. Volver a cargar no cambiará la respuesta.",
+    "en": "Ask whoever manages your company’s users. Loading it again will not change the answer.",
+    "pt": "Peça a quem administra os usuários da sua empresa. Carregar de novo não mudará a resposta."
+  },
+  "window_reads.denied_part_title": {
+    "es": "No tienes acceso a una parte de esta pantalla",
+    "en": "You do not have access to part of this screen",
+    "pt": "Você não tem acesso a uma parte desta tela"
+  },
+  "window_reads.denied_title": {
+    "es": "No tienes acceso a esta información",
+    "en": "You do not have access to this information",
+    "pt": "Você não tem acesso a esta informação"
+  },
+  "window_reads.failed_help": {
+    "es": "Lo que falta puede verse vacío sin estarlo.",
+    "en": "What is missing may look empty without being so.",
+    "pt": "O que falta pode parecer vazio sem estar."
+  },
+  "window_reads.failed_title": {
+    "es": "Una parte de esta pantalla no se pudo cargar",
+    "en": "Part of this screen could not be loaded",
+    "pt": "Uma parte desta tela não pôde ser carregada"
+  },
+  "window_reads.missing": {
+    "es": "Falta: {{list}}.",
+    "en": "Missing: {{list}}.",
+    "pt": "Falta: {{list}}."
+  },
+  "window_reads.own_arrangement": {
+    "es": "cómo tenías organizada esta pantalla",
+    "en": "how you had arranged this screen",
+    "pt": "como você tinha organizado esta tela"
+  },
+  "window_reads.reload": {
+    "es": "Volver a cargar",
+    "en": "Load again",
+    "pt": "Carregar de novo"
+  },
+  "window_reads.reload_confirm_action": {
+    "es": "Descartar y volver a cargar",
+    "en": "Discard and load again",
+    "pt": "Descartar e carregar de novo"
+  },
+  "window_reads.reload_confirm_message": {
+    "es": "Tienes cambios sin guardar en esta pantalla. Si la vuelves a cargar, se pierden.",
+    "en": "You have unsaved changes on this screen. Loading it again will lose them.",
+    "pt": "Você tem alterações não salvas nesta tela. Se carregar de novo, elas se perdem."
+  },
+  "window_reads.reload_confirm_title": {
+    "es": "¿Volver a cargar la pantalla?",
+    "en": "Load the screen again?",
+    "pt": "Carregar a tela de novo?"
+  },
+  "window_reads.unknown_short": {
+    "es": "No se pudo leer.",
+    "en": "It could not be read.",
+    "pt": "Não foi possível ler."
+  },
+  "window_reads.unknown_title": {
+    "es": "No sabemos si hay algo aquí: no se pudo leer",
+    "en": "We cannot tell whether there is anything here: it could not be read",
+    "pt": "Não sabemos se há algo aqui: não foi possível ler"
+  }
+}

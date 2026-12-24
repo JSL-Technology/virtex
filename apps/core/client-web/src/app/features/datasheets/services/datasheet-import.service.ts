@@ -1,33 +1,55 @@
-
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
+import { API_URL } from '../../../core/tokens/api-url.token';
+import type { CellContent } from '../components/sheet-cells';
 
-import { environment } from '../../../../environments/environment';
-export interface ImportModule {
+/** Records of the ERP this person may read, with the columns they have. Names are catalogue text. */
+export interface Dataset {
   id: string;
-  nameEn: string;
-  nameEs: string;
-  sets: string[];
+  set: string;
+  columns: string[];
 }
 
-@Injectable({
-  providedIn: 'root'
-})
-export class DatasheetImportService {
-  private apiUrl = `${environment.apiUrl}/datasheets/import`;
+export interface ImportedRows {
+  rows: CellContent[][];
+  total: number;
+}
 
-  private http = inject(HttpClient);
-getModules(): Observable<ImportModule[]> {
-    return this.http.get<ImportModule[]>(`${this.apiUrl}/modules`).pipe(
-      catchError(() => of([]))
-    );
+interface DatasetPage {
+  rows: Record<string, CellContent>[];
+  total: number;
+  hasMore: boolean;
+}
+
+/** What one import writes at most: beyond this, a sheet is not where to look at them. */
+export const IMPORT_ROW_LIMIT = 1_000;
+const PAGE_SIZE = 500;
+
+/** A day is a day, not an instant: `2026-12-23T00:00:00.000Z` is written `2026-12-23`. */
+const asCell = (value: CellContent): CellContent => (typeof value === 'string' ? value.replace(/^(\d{4}-\d{2}-\d{2})T[\d:.]+Z$/, '$1') : (value ?? null));
+
+@Injectable({ providedIn: 'root' })
+export class DatasheetImportService {
+  private readonly http = inject(HttpClient);
+  private readonly url = `${inject(API_URL)}/datasheets/import`;
+
+  datasets(): Observable<Dataset[]> {
+    return this.http.get<Dataset[]>(`${this.url}/modules`);
   }
 
-  fetchData(module: string, set: string, columns: string[], filters: any): Observable<any[]> {
-    return this.http.post<any[]>(`${this.apiUrl}/data`, { module, set, columns, filters }).pipe(
-      catchError(() => of([]))
+  /** The first `IMPORT_ROW_LIMIT` records, page by page, and how many there are. */
+  rows({ id, set }: Dataset, columns: string[]): Observable<ImportedRows> {
+    const page = (number: number) =>
+      this.http
+        .post<DatasetPage>(`${this.url}/data`, { module: id, set, columns, page: number, pageSize: PAGE_SIZE })
+        .pipe(map((answer) => ({ ...answer, number })));
+    return page(1).pipe(
+      expand(({ hasMore, number }) => (hasMore && number * PAGE_SIZE < IMPORT_ROW_LIMIT ? page(number + 1) : EMPTY)),
+      reduce<DatasetPage, ImportedRows>(
+        (all, { rows, total }) => ({ total, rows: [...all.rows, ...rows.map((row) => columns.map((column) => asCell(row[column])))] }),
+        { rows: [], total: 0 },
+      ),
     );
   }
 }

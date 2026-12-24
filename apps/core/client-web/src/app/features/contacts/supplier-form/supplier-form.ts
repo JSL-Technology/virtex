@@ -25,10 +25,11 @@ import {
 
 import { formPayload } from '../../../shared/utils/form-payload.util';
 import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
+import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 @Component({
   selector: 'app-supplier-form-page',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT],
+  imports: [EditOnlyDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT],
   templateUrl: './supplier-form.html',
   styleUrls: ['./supplier-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -91,6 +92,8 @@ export class SupplierForm implements OnInit {
 
   /** Qué falta antes de guardar. Se llena al pulsar, no mientras se teclea el primer campo. */
   readonly problems = signal<DraftProblem[]>([]);
+  /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
+  readonly recordName = signal<string | null>(null);
 
   supplierForm!: FormGroup;
   isEditMode = signal(false);
@@ -201,14 +204,12 @@ export class SupplierForm implements OnInit {
   loadSupplierData(id: string): void {
     this.suppliersService.getSupplierById(id).subscribe({
       next: (supplier) => {
+        this.recordName.set(supplier.name);
         this.supplierForm.patchValue(supplier);
         this.isLoading.set(false);
         this.loadBankAccounts(id);
       },
-      error: () => {
-        this.notificationService.showError('masters.supplier_form.supplier_could_not_loaded');
-        this.router.navigate(['/contacts/suppliers']);
-      },
+      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
     });
   }
 
@@ -245,7 +246,7 @@ export class SupplierForm implements OnInit {
       this.notificationService.showError('masters.supplier_bank.fill_bank_and_number');
       return;
     }
-    this.suppliersService.addBankAccount(id, { ...draft, bankName: draft.bankName.trim() }).subscribe({
+    this.suppliersService.addBankAccount(id, { ...draft, bankName: draft.bankName.trim() }, this.supplierForm.value.name ?? '').subscribe({
       next: () => {
         this.bankDraft.set({ bankName: '', accountNumber: '', accountType: 'CHECKING' });
         this.notificationService.showSuccess('masters.supplier_bank.added');
@@ -255,10 +256,18 @@ export class SupplierForm implements OnInit {
     });
   }
 
+  private accountSubject(accountId: string): { supplier: string; account_number: string | null } {
+    const account = this.bankAccounts().find((candidate) => candidate.id === accountId);
+    return {
+      supplier: this.supplierForm.value.name ?? '',
+      account_number: account ? `${account.bankName} · •••• ${account.accountLast4}` : null,
+    };
+  }
+
   makeDefault(accountId: string): void {
     const id = this.supplierId;
     if (!id) return;
-    this.suppliersService.makeDefaultBankAccount(id, accountId).subscribe({
+    this.suppliersService.makeDefaultBankAccount(id, accountId, this.accountSubject(accountId)).subscribe({
       next: () => this.loadBankAccounts(id),
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });
@@ -267,7 +276,7 @@ export class SupplierForm implements OnInit {
   removeBankAccount(accountId: string): void {
     const id = this.supplierId;
     if (!id) return;
-    this.suppliersService.removeBankAccount(id, accountId).subscribe({
+    this.suppliersService.removeBankAccount(id, accountId, this.accountSubject(accountId)).subscribe({
       next: () => this.loadBankAccounts(id),
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });

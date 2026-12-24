@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 
 export type PaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'CHEQUE' | 'CARD' | 'OTHER';
@@ -113,7 +114,7 @@ export class CustomerReceiptsService {
   }
 
   /** A bounced cheque, a returned transfer, a receipt raised in error. */
-  void(id: string, reason: string, reversalDate?: string): Observable<CustomerReceipt> {
-    return this.http.post<CustomerReceipt>(`${this.apiUrl}/${id}/void`, { reason, reversalDate });
+  void(id: string, consent: Consent<'void_customer_receipt'>, reversalDate?: string): Observable<CustomerReceipt> {
+    return this.http.post<CustomerReceipt>(`${this.apiUrl}/${id}/void`, { reason: consent.reason, reversalDate });
   }
 }

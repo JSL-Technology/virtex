@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { terminalDisplayName } from '@virtex/shared/types';
+import { Consent, terminalDisplayName } from '@virtex/shared/types';
 import { Observable } from 'rxjs';
+import { authorizing } from '../../../core/services/step-up-actions';
 import { environment } from '../../../../environments/environment';
 
 export type OfflinePolicyField = 'leaseHours' | 'consumerReserve' | 'taxpayerReserve' | 'paperReserve';
@@ -60,7 +61,7 @@ export class OfflineTillsService {
   }
 
   savePolicy(policy: OfflinePolicy): Observable<OfflinePolicyView> {
-    return this.http.put<OfflinePolicyView>(`${this.api}/policy`, policy);
+    return this.http.put<OfflinePolicyView>(`${this.api}/policy`, policy, authorizing('set_offline_tills_policy'));
   }
 
   devices(): Observable<SigningDevice[]> {
@@ -68,15 +69,19 @@ export class OfflineTillsService {
   }
 
   /** By the fingerprint whose code was compared: if the device changed meanwhile, the server refuses. */
-  authorize(device: SigningDevice): Observable<SigningDevice> {
-    return this.http.post<SigningDevice>(`${this.api}/devices/${device.id}/authorize`, { fingerprint: device.fingerprint });
+  authorize(device: SigningDevice, till: string): Observable<SigningDevice> {
+    return this.http.post<SigningDevice>(
+      `${this.api}/devices/${device.id}/authorize`,
+      { fingerprint: device.fingerprint },
+      authorizing('authorize_offline_till', { till, device_code: device.verificationCode }),
+    );
   }
 
-  revoke(id: string, reason: string): Observable<SigningDevice> {
+  revoke(id: string, reason: string, _asked: Consent<'stop_offline_till'>): Observable<SigningDevice> {
     return this.http.post<SigningDevice>(`${this.api}/devices/${id}/revoke`, { reason });
   }
 
-  retireNumbers(id: string): Observable<SigningDevice> {
+  retireNumbers(id: string, _asked: Consent<'retire_till_numbers'>): Observable<SigningDevice> {
     return this.http.post<SigningDevice>(`${this.api}/devices/${id}/retire-numbers`, {});
   }
 }

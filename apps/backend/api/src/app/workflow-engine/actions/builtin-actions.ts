@@ -112,7 +112,7 @@ export class BuiltinWorkflowActions implements OnModuleInit {
             titleKey: title ? 'workflow_engine.notify.custom_title_text' : 'workflow_engine.notify.custom_title',
             bodyKey: 'workflow_engine.notify.custom_body',
             params: { message, title, subject: ctx.subjectLabel ?? '' },
-            link: `/workflow-instances/${ctx.instanceId}`,
+            destination: { type: 'workflow_instance', id: ctx.instanceId },
             organizationId: ctx.organizationId,
           })
           .catch((error: unknown) => this.logger.warn(`notify falló: ${(error as Error)?.message ?? error}`));

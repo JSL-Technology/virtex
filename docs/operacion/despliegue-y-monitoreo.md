@@ -8,8 +8,9 @@
 | `virtex-api-migrate` | `apps/backend/api/Dockerfile` | `migrate` | Job previo al despliegue: `npm run migration:run` |
 | `virtex-web` | `apps/core/client-web/Dockerfile` | — | nginx sin privilegios (puerto 8080): ERP en `/`, POS en `/pos/`, `/healthz` |
 | `virtex-ai-engine` | `apps/ai-engine/Dockerfile` | `runtime` | Motor de previsiones y anomalías (Python). No abre ningún puerto: toma su trabajo de Redis |
+| `virtex-antivirus` | `deploy/antivirus/Dockerfile` | — | ClamAV con la configuración de [DEPLOYMENT §4d](../DEPLOYMENT.md): juzga cada archivo que se sube. Puerto 3310, solo para la API. Termina cuando termina `clamd` |
 
-- CI (`ci.yml`) construye las cuatro en cada cambio, sin publicarlas.
+- CI (`ci.yml`) construye las cinco en cada cambio, sin publicarlas.
 - `release.yml` las publica en GHCR al empujar una etiqueta `v*`. Cada imagen lleva:
   - etiquetas de versión y de commit;
   - procedencia SLSA y un SBOM;
@@ -23,10 +24,10 @@
 Orden de despliegue:
 1. Respaldo (`tools/db/backup.sh`).
 2. `virtex-api-migrate`.
-3. `virtex-api`.
+3. `virtex-api`, con `virtex-antivirus` a su lado.
 4. `virtex-web` y `virtex-ai-engine`.
 
-Las tres imágenes que sirven escriben solo en `/tmp`: se ejecutan con el resto del sistema de archivos en solo lectura y sin privilegios (`docker run --read-only --cap-drop ALL --security-opt no-new-privileges`). CI las prueba así, con un PDF impreso por la API. La excepción es una API con `STORAGE_DRIVER=local`: necesita un volumen en `STORAGE_LOCAL_DIR`.
+Las imágenes que sirven escriben solo en `/tmp` (`virtex-antivirus`, además en `/var/lib/clamav`, donde guarda las firmas): se ejecutan con el resto del sistema de archivos en solo lectura y sin privilegios (`docker run --read-only --cap-drop ALL --security-opt no-new-privileges`). CI las prueba así, con un PDF impreso por la API y un archivo de prueba EICAR rechazado por el antivirus. La excepción es una API con `STORAGE_DRIVER=local`: necesita un volumen en `STORAGE_LOCAL_DIR`.
 
 nginx guarda un año solo los archivos cuyo nombre cambia con su contenido. Los demás (`index.html`, `boot.js`, logos) se vuelven a comprobar cada vez. Quien tenga la página abierta durante un despliegue no tiene que hacer nada: si pide una pantalla que la versión nueva ya no tiene, se abre en la nueva, y el navegador avisa antes si hay algo sin guardar.
 
@@ -49,6 +50,11 @@ Métricas fiscales, publicadas por el reconciliador:
 
 El reconciliador procesa varias empresas a la vez (`FISCAL_RECONCILE_CONCURRENCY`, 4 por defecto, máximo 16). Cada empresa usa su propia conexión, así que el valor debe quedar muy por debajo del tamaño del pool de PostgreSQL. Dentro de una empresa los documentos siguen en orden, y una pasada trabaja hasta 4,5 minutos.
 
+Métricas del escaneo antimalware de los archivos que se suben ([DEPLOYMENT §4d](../DEPLOYMENT.md)):
+
+- `upload_scans_total{purpose,outcome}`: cada archivo juzgado, por propósito de la subida y resultado (`clean`, `infected`, `unscannable`, `unavailable`, `not_scanned`). `unavailable` es alguien que no pudo enviar un archivo porque clamd no dio veredicto (503); `unscannable`, un archivo rechazado porque alcanzó un límite de clamd antes de revisarse completo (422), que puede ser legítimo.
+- `malware_scanner_info{scanner}`: 1 para el motor con el que escanea la instancia (`clamav`; `none` solo en desarrollo).
+
 ### Recuperación tras una indisponibilidad de la autoridad (R-09)
 
 Los «Estándares de Comportamiento Esperado en la Integración» de la DGII (§5.2) piden cuatro cosas al recuperarse de una indisponibilidad: verificar que el servicio esté disponible antes de enviar la cola, transmitir en orden cronológico, hacerlo de forma sostenida y no en ráfaga, y verificar el estado de los primeros comprobantes enviados antes de continuar. El plazo para transmitir lo emitido sin conexión es de 72 horas (Decreto 587-24, art. 40.1). El producto lo aplica por empresa y mercado (`services/contingency-recovery.ts`):
@@ -57,7 +63,7 @@ Los «Estándares de Comportamiento Esperado en la Integración» de la DGII (§
 - **Sondeo.** Mientras la autoridad no haya dado veredicto (aceptado o rechazado) sobre un comprobante enviado después de la última vez que no respondió, solo salen los 3 más antiguos por pasada. El estado se guarda en `fiscal_authority_reachability`. Esos 3 salen en cuanto el portal de estado de la DGII dice que el servicio está arriba; sin portal, salen a su hora de reintento. El resto espera el veredicto. Si una de esas consultas pasa 30 minutos sin veredicto, deja de retener el resto.
 - **Vaciado.** Con el primer veredicto, lo pendiente se reprograma para ya y sale del más antiguo al más reciente. Cada pasada envía como máximo `FISCAL_RECOVERY_PER_PASS` comprobantes (200 por defecto, máximo 2000). Si la autoridad vuelve a no responder, la empresa vuelve a sondeo.
 
-Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`, y sus pruebas, en `fiscal-alerts.test.yml` (`promtool test rules`).
+Las reglas de alerta están en `deploy/monitoring/fiscal-alerts.yml`, con sus pruebas en `fiscal-alerts.test.yml` (`promtool test rules`), y en `deploy/monitoring/upload-scanning-alerts.yml`. Las del escaneo las verifica `scan-metrics.spec.ts`: solo nombran métricas y valores de etiqueta que la API publica.
 
 ## Apagado de una réplica
 
@@ -113,3 +119,4 @@ En otro proveedor hace falta lo mismo:
 - PostgreSQL gestionado con PITR, réplicas, y copias en almacenamiento WORM o con *object lock* durante 10 años.
 - Claves de cifrado de certificados (`SIGNING_*`) en un KMS o gestor de secretos.
 - TLS, WAF y límites de tasa en el borde, delante de `/fe/*` (receptor DGII).
+- `virtex-antivirus` junto a cada réplica de la API o en su red privada, con 3 GiB de memoria. La API no lo necesita para arrancar, pero sin él rechaza con 503 todo archivo que se suba.

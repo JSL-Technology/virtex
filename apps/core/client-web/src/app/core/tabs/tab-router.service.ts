@@ -4,6 +4,7 @@ import { filter } from 'rxjs/operators';
 import { TabStateService } from './tab-state.service';
 import { ActiveOrganizationService } from '../tenancy/active-organization.service';
 import { ORGANIZATION_SEGMENT, pathWithoutOrganization } from '../tenancy/organization-url';
+import { splitQuery } from '../navigation/arrival';
 
 /**
  * Puente bidireccional Router ↔ Workspace (TAB_ARCHITECTURE §1, §2).
@@ -45,40 +46,48 @@ export class TabRouterService {
         const external = !this.booted;
         this.booted = true;
         const intent = this.readIntent();
-        if (external && intent === undefined) this.tabState.openFromLink(path, query);
-        else this.tabState.openTab({ route: path, queryParams: query, preview: intent });
+        const opened =
+          external && intent === undefined
+            ? this.tabState.openFromLink(path, query)
+            : this.tabState.openTab({ route: path, queryParams: query, preview: intent });
+        // A page that did not open must not stay in the address bar or marked in the menu: the
+        // person would be reading one screen under the name of another (auditoría V-36).
+        if (!opened) this.followActiveTab({ replaceUrl: true });
       });
 
     // Tabs → Router
-    effect(() => {
-      const active = this.tabState.activeTab();
-      if (!active) return;
+    effect(() => this.followActiveTab());
+  }
 
-      const target = this.buildUrl(active.route, active.queryParams);
-      const current = this.stripFragment(this.router.url);
-      if (this.sameDestination(target, current)) return;
+  /** Takes the address to the active tab. `replaceUrl` leaves no trace of the page that was refused. */
+  private followActiveTab(extras?: { replaceUrl: boolean }): void {
+    const active = this.tabState.activeTab();
+    if (!active) return;
 
-      /**
-       * Fuera del área de trabajo, el sistema de pestañas no manda.
-       *
-       * Este efecto sincroniza la URL con la ventana activa, y lo hacía desde CUALQUIER URL: al
-       * denegarse una ruta, `permissionsGuard` llevaba a `/unauthorized?url=…` —correctamente— y
-       * este efecto veía que la pestaña activa seguía siendo «Inicio», así que navegaba acto
-       * seguido a `/overview`. La página que existe para explicar el rechazo no llegaba a verse
-       * nunca, y quien abría un enlace que no le corresponde aterrizaba en el escritorio sin una
-       * palabra. Lo mismo le habría pasado a cualquier página de nivel superior.
-       */
-      if (!this.isWorkspaceUrl(current)) return;
+    const target = this.buildUrl(active.route, active.queryParams);
+    const current = this.stripFragment(this.router.url);
+    if (this.sameDestination(target, current)) return;
 
-      this.suppressOpen = true;
-      this.router
-        .navigateByUrl(target)
-        .catch(() => { /* navegación cancelada por guard */ })
-        .finally(() => {
-          // Si la navegación no produjo NavigationEnd, libera la bandera.
-          this.suppressOpen = false;
-        });
-    });
+    /**
+     * Fuera del área de trabajo, el sistema de pestañas no manda.
+     *
+     * Este efecto sincroniza la URL con la ventana activa, y lo hacía desde CUALQUIER URL: al
+     * denegarse una ruta, `permissionsGuard` llevaba a `/unauthorized?url=…` —correctamente— y
+     * este efecto veía que la pestaña activa seguía siendo «Inicio», así que navegaba acto
+     * seguido a `/overview`. La página que existe para explicar el rechazo no llegaba a verse
+     * nunca, y quien abría un enlace que no le corresponde aterrizaba en el escritorio sin una
+     * palabra. Lo mismo le habría pasado a cualquier página de nivel superior.
+     */
+    if (!this.isWorkspaceUrl(current)) return;
+
+    this.suppressOpen = true;
+    this.router
+      .navigateByUrl(target, extras)
+      .catch(() => { /* navegación cancelada por guard */ })
+      .finally(() => {
+        // Si la navegación no produjo NavigationEnd, libera la bandera.
+        this.suppressOpen = false;
+      });
   }
 
   navigateToTab(route: string): void {
@@ -175,7 +184,7 @@ export class TabRouterService {
     if (queryString) {
       for (const [k, v] of new URLSearchParams(queryString)) query[k] = v;
     }
-    return { path, query };
+    return { path, query: splitQuery(query).screen };
   }
 
   /** Al revés: la empresa de esta ventana se vuelve a poner al navegar. */

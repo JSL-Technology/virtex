@@ -8,21 +8,11 @@ import {
   ApprovalDecidedEvent,
   ApprovalRequestedEvent,
 } from '../../workflows/events/approval.events';
+import { approvalDocument } from '../../contracts/approvals/approval-documents';
 import { NotificationsService } from '../notifications.service';
 import { Recipient, membersWithPermission } from '../recipients';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { amountFormatterFor } from '../amount-format';
-
-/** Where the document behind a request is opened in the client, by type. */
-const DOCUMENT_LINKS: Readonly<Record<string, (id: string) => string>> = {
-  VENDOR_BILL: (id) => `/accounts-payable/${id}`,
-  JOURNAL_ENTRY: (id) => `/accounting/journal-entries/${id}/edit`,
-  AUDIT_ADJUSTMENT: () => '/accounting/audit-adjustments',
-  PERIOD_REOPENING: () => '/accounting/periods',
-  PAYMENT_BATCH: () => '/accounts-payable/payments',
-  PURCHASE_ORDER: (id) => `/purchasing/orders/${id}/edit`,
-  PURCHASE_REQUISITION: (id) => `/purchasing/requisitions/${id}/edit`,
-};
 
 /**
  * Approvals in the bell (QA B-02: «la campana no muestra ninguna notificación pese a los eventos»).
@@ -78,7 +68,7 @@ export class ApprovalNotificationsListener {
           amount: format(event.amount, language, event.currencyCode),
           ...(event.reference ? { reference: event.reference } : { step: event.stepOrder ?? 1 }),
         },
-        link: '/approvals',
+        destination: { type: 'approval_request', id: event.requestId },
         organizationId: event.organizationId,
       });
     }
@@ -122,7 +112,7 @@ export class ApprovalNotificationsListener {
         reason: event.reason ?? '',
         ...(event.reference ? { reference: event.reference } : {}),
       },
-      link: DOCUMENT_LINKS[event.documentType]?.(event.documentId) ?? null,
+      destination: approvalDocument(event.documentType, event.documentId),
       organizationId: event.organizationId,
     });
   }

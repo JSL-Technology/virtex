@@ -1,81 +1,73 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { LucideAngularModule, ChevronRight, CheckCircle2 } from 'lucide-angular';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { DatasheetImportService, ImportModule } from '../services/datasheet-import.service';
 import { firstValueFrom } from 'rxjs';
+import { NotificationService } from '../../../core/services/notification';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { DatasheetImportService, Dataset, IMPORT_ROW_LIMIT } from '../services/datasheet-import.service';
+import type { CellContent, CellType } from './sheet-cells';
+import { TranslateService } from '@ngx-translate/core';
 
 export type DatasheetSidebarTab = 'properties' | 'import';
-export type DatasheetCellType = 'general' | 'number' | 'currency' | 'date';
+
+const nameOf = ({ id, set }: Dataset): string => `${id}.${set}`;
 
 /**
- * The editor's side panel: the selected cells' format and the ERP import wizard.
+ * The editor's side panel: how the selected cells are shown, and bringing records of the ERP into them.
  *
- * It was written in Tailwind utility classes the application does not load, so it rendered as
- * bare browser-default HTML beside the grid (QA R3-A06). It now carries its own styles on the
- * design tokens. The «Charts» tab only ever said «select a range», with nothing behind it, and is
- * gone until there is a chart to insert.
+ * It asked the server for modules «with their sets» and the server answers datasets with their columns,
+ * so opening «Import» threw; and what it wrote was a formula that no engine or server ever had. It
+ * writes the records themselves.
  */
 @Component({
   selector: 'app-datasheet-sidebar',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule],
+  imports: [NonePipe, TranslateModule],
   template: `
     <div class="ds-side">
       <div class="ds-side__tabs" role="tablist">
-        <button type="button" role="tab" [attr.aria-selected]="activeTab === 'properties'" [class.is-active]="activeTab === 'properties'" (click)="activeTab = 'properties'">
-          {{ 'datasheets.properties' | translate }}
-        </button>
-        <button type="button" role="tab" [attr.aria-selected]="activeTab === 'import'" [class.is-active]="activeTab === 'import'" (click)="activeTab = 'import'">
-          {{ 'datasheets.import' | translate }}
-        </button>
+        @for (tab of tabs; track tab) {
+          <button type="button" role="tab" [id]="'ds-tab-' + tab" aria-controls="ds-panel" [attr.aria-selected]="shown() === tab" [class.is-active]="shown() === tab" (click)="shown.set(tab)">
+            {{ 'datasheets.' + tab | translate }}
+          </button>
+        }
       </div>
 
-      <div class="ds-side__body">
-        @if (activeTab === 'properties') {
+      <div class="ds-side__body" id="ds-panel" role="tabpanel" [attr.aria-labelledby]="'ds-tab-' + shown()">
+        @if (shown() === 'properties') {
           <h3 class="ds-side__heading">{{ 'datasheets.cell_format' | translate }}</h3>
           <label class="ds-side__label" for="datasheet-cell-type">{{ 'datasheets.cell_type' | translate }}</label>
           <select id="datasheet-cell-type" class="ds-side__select" (change)="cellTypeChange.emit($any($event.target).value)">
-            <option value="general">{{ 'datasheets.cell_type.general' | translate }}</option>
-            <option value="number">{{ 'datasheets.cell_type.number' | translate }}</option>
-            <option value="currency">{{ 'datasheets.cell_type.currency' | translate }}</option>
-            <option value="date">{{ 'datasheets.cell_type.date' | translate }}</option>
+            @for (type of cellTypes; track type) {
+              <option [value]="type">{{ 'datasheets.cell_type.' + type | translate }}</option>
+            }
           </select>
           <p class="ds-side__hint">{{ 'datasheets.cell_type_hint' | translate }}</p>
-        }
-
-        @if (activeTab === 'import') {
+        } @else {
           <h3 class="ds-side__heading">{{ 'datasheets.import_wizard' | translate }}</h3>
-
-          @if (!selectedModule) {
-            @for (mod of importModules; track mod.id) {
-              <button type="button" class="ds-side__option" (click)="selectedModule = mod">
-                <span>
-                  <span class="ds-side__option-title">{{ mod.nameEn }}</span>
-                  <span class="ds-side__option-sub">{{ 'datasheets.available_sets' | translate: { count: mod.sets.length } }}</span>
-                </span>
-                <lucide-icon [img]="ChevronRightIcon" [size]="16" aria-hidden="true"></lucide-icon>
-              </button>
-            } @empty {
-              <p class="ds-side__hint">{{ 'datasheets.no_import_modules' | translate }}</p>
+          <label class="ds-side__label" for="datasheet-dataset">{{ 'datasheets.import_what' | translate }}</label>
+          <select id="datasheet-dataset" class="ds-side__select" (change)="choose($any($event.target).value)">
+            @for (dataset of datasets(); track nameOf(dataset)) {
+              <option [value]="nameOf(dataset)" [selected]="dataset === chosen()">{{ 'datasheets.dataset.' + nameOf(dataset) | translate }}</option>
             }
-          } @else if (!selectedSet) {
-            <button type="button" class="ds-side__back" (click)="selectedModule = null">← {{ 'datasheets.back' | translate }}</button>
-            @for (set of selectedModule.sets; track set) {
-              <button type="button" class="ds-side__option" (click)="selectedSet = set">{{ set | titlecase }}</button>
-            }
-          } @else {
-            <button type="button" class="ds-side__back" (click)="selectedSet = null">← {{ 'datasheets.back' | translate }}</button>
-            <div class="ds-side__box">
-              <p class="ds-side__label">{{ 'datasheets.columns_to_import' | translate }}</p>
-              @for (col of importColumnKeys; track col) {
-                <label class="ds-side__check"><input type="checkbox" checked disabled /> {{ col | translate }}</label>
+          </select>
+          @if (chosen(); as dataset) {
+            <fieldset class="ds-side__box">
+              <legend class="ds-side__label">{{ 'datasheets.columns_to_import' | translate }}</legend>
+              @for (column of dataset.columns; track column) {
+                <label class="ds-side__check">
+                  <input type="checkbox" [checked]="columns().includes(column)" (change)="toggle(column)" />
+                  {{ 'datasheets.column.' + column | translate }}
+                </label>
               }
-            </div>
-            <button type="button" class="primary-button ds-side__confirm" (click)="confirmImport()">
-              <lucide-icon [img]="CheckIcon" [size]="16" aria-hidden="true"></lucide-icon>
+            </fieldset>
+            <p class="ds-side__hint">{{ 'datasheets.import_hint' | translate }}</p>
+            <button type="button" class="primary-button ds-side__confirm" [disabled]="!columns().length || importing()" (click)="confirmImport(dataset)">
               {{ 'datasheets.confirm_import' | translate }}
             </button>
+          } @else if (datasets()) {
+            <p class="ds-side__hint">{{ 'datasheets.no_import_modules' | vxNone }}</p>
           }
         }
       </div>
@@ -96,59 +88,56 @@ export type DatasheetCellType = 'general' | 'number' | 'currency' | 'date';
     .ds-side__label { font-size: var(--text-xs); color: var(--text-secondary); }
     .ds-side__select { width: 100%; }
     .ds-side__hint { margin: 0; font-size: var(--text-xs); color: var(--text-secondary); }
-    .ds-side__option {
-      display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%;
-      padding: var(--space-3); text-align: left; font: inherit; font-size: var(--text-sm); color: inherit;
-      background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer;
-    }
-    .ds-side__option:hover { border-color: var(--accent-primary); }
-    .ds-side__option-title { display: block; font-weight: 500; }
-    .ds-side__option-sub { display: block; font-size: var(--text-xs); color: var(--text-secondary); }
-    .ds-side__back { align-self: flex-start; padding: 0; background: none; border: 0; font: inherit; font-size: var(--text-xs); color: var(--accent-text); cursor: pointer; }
-    .ds-side__box { padding: var(--space-3); background: var(--bg-secondary); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: var(--space-1); }
+    .ds-side__box { margin: 0; padding: var(--space-3); border: 0; background: var(--bg-secondary); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: var(--space-1); }
     .ds-side__check { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
     .ds-side__confirm { justify-content: center; }
   `],
 })
-export class DatasheetSidebarComponent implements OnInit {
-  @Input() activeTab: DatasheetSidebarTab = 'properties';
-  importModules: ImportModule[] = [];
+export class DatasheetSidebarComponent {
+  private readonly importService = inject(DatasheetImportService);
+  private readonly notifications = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
 
-  /**
-   * The columns the import wizard offers, as catalogue keys.
-   *
-   * They were written into the template as `['Nombre', 'Precio', 'Stock', 'Referencia']`, so the
-   * wizard listed its columns in Spanish whatever language the reader had chosen.
-   */
-  readonly importColumnKeys = [
-    'datasheets.import_column.name',
-    'datasheets.import_column.price',
-    'datasheets.import_column.stock',
-    'datasheets.import_column.reference',
-  ];
-  selectedModule: ImportModule | null = null;
-  selectedSet: string | null = null;
+  readonly activeTab = input<DatasheetSidebarTab>('properties');
+  /** The format chosen for the selected cells. */
+  readonly cellTypeChange = output<CellType | 'general'>();
+  /** The records to write from the selected cell, under the name of each column. */
+  readonly imported = output<CellContent[][]>();
 
-  @Output() importRequested = new EventEmitter<string>();
-  /** The format chosen for the selected cells (it used to be a select wired to nothing). */
-  @Output() cellTypeChange = new EventEmitter<DatasheetCellType>();
+  protected readonly tabs = ['properties', 'import'] as const;
+  protected readonly cellTypes = ['general', 'number', 'currency', 'date'] as const;
+  protected readonly nameOf = nameOf;
+  protected readonly shown = linkedSignal(() => this.activeTab());
 
-  readonly ChevronRightIcon = ChevronRight;
-  readonly CheckIcon = CheckCircle2;
+  protected readonly datasets = toSignal(this.importService.datasets().pipe(leaveToWindow()));
+  private readonly name = signal<string | null>(null);
+  protected readonly chosen = computed(() => this.datasets()?.find((dataset) => nameOf(dataset) === this.name()) ?? this.datasets()?.[0]);
+  protected readonly columns = linkedSignal(() => this.chosen()?.columns ?? []);
+  protected readonly importing = signal(false);
 
-  private importService = inject(DatasheetImportService);
-
-  async ngOnInit() {
-    this.importModules = await firstValueFrom(this.importService.getModules());
+  protected choose(name: string): void {
+    this.name.set(name);
   }
 
-  confirmImport() {
-    if (this.selectedModule && this.selectedSet) {
-      const fnName = `IMPORTAR_${this.selectedModule.id.toUpperCase()}_${this.selectedSet.toUpperCase()}`;
-      const formula = `=${fnName}("Nombre", "Precio", "Stock")`;
-      this.importRequested.emit(formula);
-      this.selectedModule = null;
-      this.selectedSet = null;
+  /** In the dataset's order, whatever the order they were marked in. */
+  protected toggle(column: string): void {
+    const kept = this.columns();
+    this.columns.set((this.chosen()?.columns ?? []).filter((each) => (each === column ? !kept.includes(each) : kept.includes(each))));
+  }
+
+  protected async confirmImport(dataset: Dataset): Promise<void> {
+    this.importing.set(true);
+    try {
+      const columns = this.columns();
+      const { rows, total } = await firstValueFrom(this.importService.rows(dataset, columns));
+      if (!rows.length) return this.notifications.showInfo('datasheets.import_empty');
+      this.imported.emit([columns.map((column) => this.translate.instant('datasheets.column.' + column) as string), ...rows]);
+      if (total > rows.length) this.notifications.showWarning('datasheets.import_cut', { limit: IMPORT_ROW_LIMIT, total });
+      else this.notifications.showSuccess('datasheets.import_done', { count: rows.length });
+    } catch (error) {
+      this.notifications.showHttpError(error, 'datasheets.import_failed');
+    } finally {
+      this.importing.set(false);
     }
   }
 }

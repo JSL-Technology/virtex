@@ -82,10 +82,8 @@
   flex-shrink: 0;
 }
 
-//  Este panel ya pedía `backdrop-filter: blur(20px)` sobre un fondo OPACO, con
-//  lo que el desenfoque no tenía nada que desenfocar: se pagaba el coste de
-//  composición sin ver el efecto. Ahora la superficie es translúcida de verdad
-//  y el desenfoque sale de los mismos tokens que el resto de capas flotantes.
+//  Opaco (ver `popover-surface`): se abre desde el armazón de cristal, y el texto de detrás se
+//  leía a través del panel.
 .switcher-dropdown {
   position: absolute;
   top: calc(100% + 8px);
@@ -97,7 +95,7 @@
   overflow: hidden;
   animation: dropdown-fade-in 0.2s ease-out;
   transform-origin: top left;
-  @include ds.glass-surface('strong');
+  @include ds.popover-surface;
 }
 
 .dropdown-header {
@@ -165,7 +163,7 @@
 
   &.selected {
     background: var(--primary-light);
-    color: var(--accent-primary);
+    color: var(--accent-text);
 
     .org-icon {
       background: var(--accent-primary);
@@ -240,7 +238,7 @@
     color: var(--text-primary);
 
     lucide-icon {
-      color: var(--accent-primary);
+      color: var(--accent-text);
     }
   }
 }

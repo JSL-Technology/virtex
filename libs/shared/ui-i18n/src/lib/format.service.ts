@@ -529,6 +529,7 @@ export type DatePreset =
   | 'dateTimeLong'
   | 'time'
   | 'monthYear'
+  | 'monthYearShort'
   | 'dayMonth'
   | 'weekday';
 
@@ -539,6 +540,8 @@ const DATE_PRESETS: Readonly<Record<DatePreset, Intl.DateTimeFormatOptions>> = {
   dateTimeLong: { dateStyle: 'long', timeStyle: 'short' },
   time: { hour: '2-digit', minute: '2-digit' },
   monthYear: { year: 'numeric', month: 'long' },
+  // Twelve of them share an axis.
+  monthYearShort: { year: '2-digit', month: 'short' },
   dayMonth: { day: '2-digit', month: 'short' },
   // «domingo, 11 de octubre»: the day spelled out reads as a sentence; «Domingo, 11 Oct» did not.
   weekday: { weekday: 'long', day: 'numeric', month: 'long' },

@@ -12,6 +12,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { provideTestBranches } from '../../../core/tenancy/branches.service.testing';
+import { agreedTo } from '../../../../testing/consequences';
 
 /** Payments to suppliers are a list and documents: filtered on the server, voidable while paid. */
 describe('payments to suppliers', () => {
@@ -74,7 +75,7 @@ describe('payments to suppliers', () => {
 
     payables['payment'].mockReturnValue(of({ ...batch, status: 'VOID' }));
     await page.voidPayment();
-    expect(payables['voidPayment']).toHaveBeenCalledWith('pay-1', 'Cheque devuelto');
+    expect(payables['voidPayment']).toHaveBeenCalledWith('pay-1', agreedTo('void_supplier_payment', 'Cheque devuelto'));
     expect(page.payment()?.status).toBe('VOID');
     expect(page.canVoid()).toBe(false);
   });

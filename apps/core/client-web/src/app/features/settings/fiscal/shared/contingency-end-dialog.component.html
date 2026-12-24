@@ -36,7 +36,7 @@
 
   <ng-container dialogActions>
     <button type="button" class="secondary-button" [disabled]="busy()" (click)="dismissed.emit()">{{ 'common.cancel' | translate }}</button>
-    <button type="button" class="primary-button" [disabled]="busy()" (click)="confirm()">
+    <button type="button" class="primary-button" [disabled]="busy()" vxConsent="end_contingency" (given)="confirm($event)">
       {{ (busy() ? 'settings.fiscal.contingency.saving' : 'settings.fiscal.contingency.end') | translate }}
     </button>
   </ng-container>

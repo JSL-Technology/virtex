@@ -207,6 +207,23 @@ const SANCTIONED = [
     contains: 'deltaMs / 1000',
     why: 'Seconds, for a relative time («hace 5 segundos»).',
   },
+  // `@virtex/shared/types` depends on nothing, so it cannot call `@virtex/shared/money`: what it
+  // rounds is listed here only if no tie of an amount is ever decided there.
+  {
+    file: join('libs', 'shared', 'types', 'src', 'lib', 'money', 'cash-denominations.contract.ts'),
+    contains: 'Math.round(known.value * 100) * quantity',
+    why: 'The face value of a note or coin of the catalogue, two decimals at most: only undoes the binary noise.',
+  },
+  {
+    file: join('libs', 'shared', 'types', 'src', 'lib', 'store-devices', 'mass-units.contract.ts'),
+    contains: 'MASS_UNIT_KILOGRAMS[to.toUpperCase()]) * 1e6) / 1e6',
+    why: 'A weight in another unit, to the six decimals of a quantity, not an amount.',
+  },
+  {
+    file: join('libs', 'shared', 'types', 'src', 'lib', 'store-devices', 'scale-label.contract.ts'),
+    contains: 'const scaled = Math.round(value * 10 ** layout.decimals)',
+    why: 'The digits of a sample label, for the settings screen and the simulator: nothing is charged by it.',
+  },
 ];
 
 const ROUNDING = /Math\.round\(([^;]*?)(\*\s*1e?\d|\/\s*1e?\d|\*\s*10{2,}|\/\s*10{2,}|Number\.EPSILON)/;

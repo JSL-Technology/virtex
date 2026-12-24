@@ -1,7 +1,8 @@
 import type { ReturnPreparationReport } from '../contracts';
+import type { DestinationType, RecordDestinationType } from '@virtex/shared/types';
 
 /** A report a return is prepared from. */
-export const preparationReport = (labelKey: string, route: string): ReturnPreparationReport => ({ labelKey, route });
+export const preparationReport = (labelKey: string, type: Exclude<DestinationType, RecordDestinationType>): ReturnPreparationReport => ({ labelKey, destination: { type } });
 
 /**
  * Where a market has no return generator, the reports its returns are prepared from: the sales and
@@ -9,11 +10,11 @@ export const preparationReport = (labelKey: string, route: string): ReturnPrepar
  * trial balance and income statement for the annual return.
  */
 export const PREPARE_WITH_LEDGERS: readonly ReturnPreparationReport[] = [
-  preparationReport('localization.country_pack.reports.sales_invoices', '/invoices'),
-  preparationReport('localization.country_pack.reports.vendor_bills', '/accounts-payable'),
-  preparationReport('localization.country_pack.reports.general_ledger', '/accounting/general-ledger'),
-  preparationReport('localization.country_pack.reports.trial_balance', '/reports/financial-statements/trial-balance'),
-  preparationReport('localization.country_pack.reports.income_statement', '/reports/financial-statements/income-statement'),
+  preparationReport('localization.country_pack.reports.sales_invoices', 'invoices'),
+  preparationReport('localization.country_pack.reports.vendor_bills', 'vendor_bills'),
+  preparationReport('localization.country_pack.reports.general_ledger', 'general_ledger'),
+  preparationReport('localization.country_pack.reports.trial_balance', 'trial_balance'),
+  preparationReport('localization.country_pack.reports.income_statement', 'income_statement'),
 ];
 
 /**

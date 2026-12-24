@@ -96,7 +96,7 @@
             <td><button type="button" class="link-button" (click)="open(row)">{{ 'purchasing.rfqs.open' | translate }}</button></td>
           </tr>
         } @empty {
-          <tr><td colspan="6">{{ 'purchasing.agreements.empty' | translate }}</td></tr>
+          <tr><td colspan="6">{{ 'purchasing.agreements.empty' | vxNone }}</td></tr>
         }
       </tbody>
     </table>
@@ -172,7 +172,7 @@
             · {{ 'purchasing.orders.status_label.' + order.status | translate }}
           </li>
         } @empty {
-          <li>{{ 'purchasing.agreements.no_releases' | translate }}</li>
+          <li>{{ 'purchasing.agreements.no_releases' | vxNone }}</li>
         }
       </ul>
     </section>

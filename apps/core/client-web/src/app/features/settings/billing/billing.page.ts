@@ -1,22 +1,33 @@
+import { SettingsShellService } from '../shell/settings-shell.service';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { translateOrLiteral, FormatService } from '@virtex/shared/ui-i18n';
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, ViewContainerRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule, CreditCard, Download, CheckCircle, Info, Zap, ExternalLink, AlertTriangle, RefreshCw, Settings } from 'lucide-angular';
-import { toSignal } from '@angular/core/rxjs-interop';
+import type { Observable } from 'rxjs';
 import { BillingService, BillingOverview, BillingInvoice, UsageMetric } from '../../../core/services/billing';
-import { StepUpService, StepUpScope } from '../../../core/services/step-up.service';
+import { Arrival } from '../../../core/navigation/arrival';
+import { StepUpService } from '../../../core/services/step-up.service';
 import { formatPlanPrice, minorUnitFactorFor } from '../../../core/models/plan.model';
 import { LanguageService } from '../../../core/services/language';
 import { TranslateService } from '@ngx-translate/core';
 import { composeKey } from '@virtex/shared/types';
 import { VxSpinnerComponent } from '../../../shared/components/feedback';
 import { VxPaymentCardComponent } from '../../../shared/components/payment-card';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { authorization } from '../../../core/services/step-up-actions';
+
+/** What the person went to do on the provider's page, and what we know of it. */
+interface Outcome {
+  readonly what: 'billing.checkout' | 'billing.plan_change';
+  readonly state: 'confirming' | 'applied' | 'unconfirmed';
+  readonly retry?: () => void;
+}
 
 @Component({
   selector: 'app-billing-page',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, TranslateModule, VxSpinnerComponent, VxPaymentCardComponent, ...FORMAT_PIPES],
+  imports: [NonePipe, CommonModule, LucideAngularModule, TranslateModule, VxSpinnerComponent, VxPaymentCardComponent, ...FORMAT_PIPES],
   templateUrl: './billing.page.html',
   styleUrls: ['./billing.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +39,7 @@ export class BillingPage implements OnInit {
   private readonly format = inject(FormatService);
   private readonly translate = inject(TranslateService);
   private viewContainerRef = inject(ViewContainerRef);
+  private readonly arrival = inject(Arrival);
 
   protected readonly CreditCardIcon = CreditCard;
   protected readonly DownloadIcon = Download;
@@ -39,7 +51,7 @@ export class BillingPage implements OnInit {
   protected readonly RefreshCwIcon = RefreshCw;
   protected readonly SettingsIcon = Settings;
 
-  usageMetrics = toSignal(this.billingService.getUsage(), { initialValue: [] as UsageMetric[] });
+  usageMetrics = signal<UsageMetric[]>([]);
 
   overview = signal<BillingOverview | null>(null);
   overviewLoading = signal(true);
@@ -49,7 +61,8 @@ export class BillingPage implements OnInit {
   isRedirecting = signal(false);
   isOpeningPortal = signal(false);
   checkoutError = signal<string | null>(null);
-  successMessage = signal<string | null>(null);
+  /** How what the person did on the provider's page ended, as far as we know. Never said before knowing it. */
+  protected readonly outcome = signal<Outcome | null>(null);
 
   availablePlans = this.billingService.plans;
   plansState = this.billingService.plansState;
@@ -78,76 +91,44 @@ export class BillingPage implements OnInit {
   ngOnInit(): void {
     // The provider sends the browser back with `?session_id=…` after buying a subscription, and
     // with `?plan_change=confirmed` after changing the one in force.
-    const params = new URLSearchParams(window.location.search);
-    const sessionId = params.get('session_id');
-    const planChanged = params.get('plan_change') === 'confirmed';
-    if (sessionId || planChanged) {
-      // Clean the URL so a refresh doesn't re-run the confirmation or re-show the banner.
-      window.history.replaceState({}, '', window.location.pathname);
-    }
-    if (sessionId) {
-      this.confirmCheckout(sessionId);
-      return;
-    }
-    if (planChanged) {
-      this.reconcilePlanChange();
-      return;
-    }
-
-    this.refreshBillingData();
+    const { session_id: sessionId, plan_change: planChange } = this.arrival.take('session_id', 'plan_change');
+    if (sessionId) this.confirm('billing.checkout', () => this.billingService.confirmCheckout(sessionId));
+    else if (planChange === 'confirmed') this.confirm('billing.plan_change', () => this.billingService.reconcileSubscription());
+    else this.refreshBillingData();
   }
 
   /**
-   * Record a plan change the customer just confirmed on the provider's page, without waiting for
-   * the webhook — the same reason `confirmCheckout` exists for a new subscription.
+   * Records what the person has just done on the provider's page, without waiting for its notice: in
+   * development that notice never arrives, and in production a moment later.
+   *
+   * The screen said «Payment complete!» as soon as the browser came back, before asking, and kept
+   * saying it when the answer was no (auditoría V-34). Coming back is not having paid.
    */
-  private reconcilePlanChange(): void {
+  private confirm(what: Outcome['what'], ask: () => Observable<BillingOverview | null>): void {
+    this.outcome.set({ what, state: 'confirming' });
     this.overviewLoading.set(true);
-    this.billingService.reconcileSubscription().subscribe(overview => {
+    ask().subscribe((overview) => {
       if (!overview) {
+        this.outcome.set({ what, state: 'unconfirmed', retry: () => this.confirm(what, ask) });
         this.refreshBillingData();
         return;
       }
-      this.overview.set(overview);
-      this.overviewLoading.set(false);
-      this.successMessage.set(this.translate.instant('billing.plan_change.applied'));
-      this.loadInvoices(overview);
-    });
-  }
-
-  /**
-   * Reconcile a just-completed Checkout instead of waiting for Stripe's webhook.
-   *
-   * The webhook is the source of truth in production, but in local development it never reaches
-   * the backend (no public URL / no `stripe listen`), so the subscription status and the card on
-   * file would otherwise never appear — the card entered at Checkout (e.g. 4242…) is charged but
-   * the account still shows no payment method. `confirmCheckout` retrieves the paid session from
-   * Stripe server-side and syncs the plan, subscription and default payment method, returning the
-   * refreshed overview.
-   */
-  private confirmCheckout(sessionId: string): void {
-    this.successMessage.set(this.translate.instant('billing.checkout.activating'));
-    this.overviewLoading.set(true);
-    this.billingService.confirmCheckout(sessionId).subscribe(overview => {
-      if (overview) {
-        this.overview.set(overview);
-        this.overviewLoading.set(false);
-        this.successMessage.set(this.translate.instant('billing.checkout.active'));
-        this.loadInvoices(overview);
-      } else {
-        // Confirmation failed (Stripe unreachable, etc.) — fall back to whatever the API reports.
-        this.refreshBillingData();
-      }
+      this.outcome.set({ what, state: 'applied' });
+      this.show(overview);
     });
   }
 
   refreshBillingData(): void {
     this.overviewLoading.set(true);
-    this.billingService.getOverview().subscribe(data => {
-      this.overview.set(data);
-      this.overviewLoading.set(false);
-      this.loadInvoices(data);
-    });
+    this.billingService.getOverview().subscribe((overview) => this.show(overview));
+  }
+
+  /** The plan, and what hangs from it: how much of it is used, and its invoices. All of the same plan. */
+  private show(overview: BillingOverview | null): void {
+    this.overview.set(overview);
+    this.overviewLoading.set(false);
+    this.billingService.getUsage().subscribe((usage) => this.usageMetrics.set(usage));
+    this.loadInvoices(overview);
   }
 
   /** The invoices are the paying company's: a company billed through its parent has none to list. */
@@ -163,6 +144,9 @@ export class BillingPage implements OnInit {
     this.billingService.loadPlans();
   }
 
+  /** Whether this person may change what the company pays (`billing:manage`); the rest is read. */
+  protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
+
   selectPlan(planSlug: string): void {
     if (planSlug === this.currentPlanSlug()) return;
     this.selectedPlan.set(planSlug);
@@ -177,7 +161,7 @@ export class BillingPage implements OnInit {
     this.isRedirecting.set(true);
     this.checkoutError.set(null);
 
-    this.stepUpService.requireStepUp(StepUpScope.MANAGE_PAYMENT, this.viewContainerRef, () =>
+    this.stepUpService.requireStepUp(authorization('change_plan', { plan: this.availablePlans().find((plan) => plan.slug === planSlug)?.name }), this.viewContainerRef, () =>
       this.billingService.changePlan(planSlug),
     ).subscribe({
       next: (ok) => {
@@ -198,7 +182,7 @@ export class BillingPage implements OnInit {
     this.isOpeningPortal.set(true);
     this.checkoutError.set(null);
 
-    this.stepUpService.requireStepUp(StepUpScope.MANAGE_PAYMENT, this.viewContainerRef, () => {
+    this.stepUpService.requireStepUp(authorization('open_billing_portal'), this.viewContainerRef, () => {
       return this.billingService.openBillingPortal();
     }).subscribe({
       next: (ok) => {

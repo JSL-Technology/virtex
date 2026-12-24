@@ -92,7 +92,7 @@ describe('credit note: the tax-refund window of the market', () => {
       },
       goods: {
         hold: async (_manager: unknown, _organizationId: string, products: string[]) => void taken.push(`goods ${products.join()}`),
-        increaseStock: jest.fn(async () => ({ unitCost: 600 })),
+        increaseStock: jest.fn(async () => ({ unitCost: 600, lots: [] })),
       },
       eventEmitter: { emit: jest.fn() },
       triggerFiscalTransmission: jest.fn(),

@@ -7,19 +7,18 @@
          the country, contradicting that section (QA R3-M03). -->
     <p class="e-empty">
       {{ 'settings.pages.einvoicing.configured_elsewhere' | translate }}
-      <a [routerLink]="[]" fragment="settings/fiscal">{{ 'settings.modal.electronic_invoicing' | translate }}</a>
+      <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/fiscal">{{ 'settings.sections_meta.fiscal.label' | translate }}</a>
     </p>
   } @else if (!hasRegime()) {
     <!--
       Said plainly rather than shown as an empty form. A market with no implemented regime is not
       a market whose configuration is merely unfilled, and a blank form invites the tenant to try.
     -->
-    <p class="e-empty">{{ 'settings.pages.einvoicing.no_regime' | translate }}</p>
+    <p class="e-empty">{{ 'settings.pages.einvoicing.no_regime' | vxNone }}</p>
   } @else {
     <!-- How the company issues and what it can issue today: the same card in every market. -->
     <vx-emission-mode-card
       [context]="invoicing()"
-      (modeChange)="emissionMode.set($event)"
       (changed)="loadInvoicingState()"
     />
 
@@ -28,6 +27,7 @@
 
     <section class="card e-settings">
       <h2>{{ 'settings.pages.einvoicing.settings_title' | translate }}</h2>
+      <fieldset class="e-lock" [disabled]="!canEdit()">
       <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
         <div class="e-grid">
 
@@ -90,10 +90,13 @@
           }
         </div>
 
-        <button class="primary-button" type="submit" [disabled]="savingSettings()">
-          {{ 'settings.pages.einvoicing.save' | translate }}
-        </button>
+        @if (canEdit()) {
+          <button class="primary-button" type="submit" [disabled]="savingSettings()">
+            {{ 'settings.pages.einvoicing.save' | translate }}
+          </button>
+        }
       </form>
+      </fieldset>
     </section>
 
     <section class="card e-transmission" aria-labelledby="e-transmission-title">
@@ -104,6 +107,7 @@
           {{ (current.configured ? 'settings.pages.einvoicing.transmission.configured' : 'settings.pages.einvoicing.transmission.not_configured') | translate }}
         </p>
       }
+      <fieldset class="e-lock" [disabled]="!canEdit()">
       <form [formGroup]="transmissionForm" (ngSubmit)="saveTransmission()">
         <div class="e-grid">
           <label class="form-field">
@@ -134,21 +138,24 @@
             </small>
           </label>
         </div>
-        <button class="primary-button" type="submit" [disabled]="savingTransmission()">
-          {{ 'settings.pages.einvoicing.transmission.save' | translate }}
-        </button>
-        @if (transmission()?.hasCredential) {
-          <button class="secondary-button" type="button" [disabled]="savingTransmission()" (click)="saveTransmission(true)">
-            {{ 'settings.pages.einvoicing.transmission.remove_credential' | translate }}
+        @if (canEdit()) {
+          <button class="primary-button" type="submit" [disabled]="savingTransmission()">
+            {{ 'settings.pages.einvoicing.transmission.save' | translate }}
           </button>
+          @if (transmission()?.hasCredential) {
+            <button class="secondary-button" type="button" [disabled]="savingTransmission()" (click)="saveTransmission(true)">
+              {{ 'settings.pages.einvoicing.transmission.remove_credential' | translate }}
+            </button>
+          }
         }
       </form>
+      </fieldset>
     </section>
 
     <!-- The ranges the authority granted: the same card, and the same rules, in every market. -->
     <vx-fiscal-ranges-card
       [documentTypes]="documentTypes()"
-      [emissionMode]="emissionMode()"
+      [emissionMode]="invoicing()?.emissionMode ?? 'BOTH'"
       [emissionModeApplies]="invoicing()?.emissionModeApplies === true"
       [secretKind]="secretKind()"
       (changed)="loadInvoicingState()"

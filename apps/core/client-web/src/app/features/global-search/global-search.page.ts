@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit, effect } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { LucideAngularModule, Search, FileText, Package, User } from 'lucide-angular';
 import {
   SearchService,
@@ -9,6 +9,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SearchResultTextService } from '../../core/services/search-result-text.service';
 import { ListShellComponent } from '../../shared/components/gestures';
+import { RecordLinkDirective } from '../../shared/components/record-link';
 
 interface SearchResultGroup extends BaseSearchResultGroup {
   icon: any;
@@ -17,7 +18,7 @@ interface SearchResultGroup extends BaseSearchResultGroup {
 @Component({
   selector: 'app-global-search-page',
   standalone: true,
-  imports: [RouterLink, LucideAngularModule, TranslatePipe, ListShellComponent],
+  imports: [RecordLinkDirective, LucideAngularModule, TranslatePipe, ListShellComponent],
   templateUrl: './global-search.page.html',
   styleUrls: ['./global-search.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,6 +45,7 @@ export class GlobalSearchPage implements OnInit {
   totalResults = signal(0);
   resultGroups = signal<SearchResultGroup[]>([]);
   isLoading = signal(false);
+  readonly error = signal<string | null>(null);
 
   constructor() {
     //  El armazón escribe en `searchQuery` letra a letra. Buscar en cada pulsación sería una
@@ -84,6 +86,7 @@ export class GlobalSearchPage implements OnInit {
     }
     
     this.isLoading.set(true);
+    this.error.set(null);
     this.searchService.search(query).subscribe({
       next: (groups) => {
         const enhancedGroups = groups.map(group => ({
@@ -101,7 +104,7 @@ export class GlobalSearchPage implements OnInit {
         this.isLoading.set(false);
         this.resultGroups.set([]);
         this.totalResults.set(0);
-        // Aquí podrías manejar el error, por ejemplo, mostrando un mensaje al usuario.
+        this.error.set('main.search_failed');
       }
     });
   }

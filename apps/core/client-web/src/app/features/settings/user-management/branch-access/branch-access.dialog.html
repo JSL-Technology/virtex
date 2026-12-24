@@ -5,7 +5,7 @@
     <p class="ba-lead">{{ 'branches.access.lead' | translate: { name: userName() } }}</p>
 
     @if (branches().length === 0) {
-      <p class="ba-empty">{{ 'branches.access.no_branches' | translate }}</p>
+      <p class="ba-empty">{{ 'branches.access.no_branches' | vxNone }}</p>
     } @else {
       <fieldset class="ba-scope">
         <legend>{{ 'branches.access.scope' | translate }}</legend>

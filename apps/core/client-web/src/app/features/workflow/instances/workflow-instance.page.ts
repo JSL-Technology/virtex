@@ -6,7 +6,7 @@ import { TranslateModule, FORMAT_PIPES, FormatService, LocaleStore, translateOrL
 import { Ban, ExternalLink, LucideAngularModule, Pause, Play, RefreshCw, RotateCcw } from 'lucide-angular';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
-import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { roleLabel } from '../../../shared/pipes/role-name.pipe';
@@ -22,6 +22,8 @@ import {
 } from '../data/workflow.service';
 import { CanvasEdge, CanvasNode, CanvasPrefs, WorkflowCanvasComponent } from '../designer/workflow-canvas.component';
 import { setSummaryLocale, summarizePredicate } from '../designer/predicate-summary';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 const REFRESH_MS = 15000;
 const REPLAY_STEP_MS = 650;
@@ -65,7 +67,7 @@ interface TimelineEntry {
 @Component({
   selector: 'app-workflow-instance-page',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, RouterLink, ...FORMAT_PIPES, ...VX_UI, WorkflowCanvasComponent],
+  imports: [RecordLinkDirective, NonePipe, TranslateModule, LucideAngularModule, RouterLink, ...FORMAT_PIPES, ...VX_UI, WorkflowCanvasComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './workflow-instance.page.html',
   styleUrl: './workflow-instance.page.scss',
@@ -74,7 +76,7 @@ export class WorkflowInstancePage {
   private readonly service = inject(WorkflowService);
   private readonly tenancy = inject(ActiveOrganizationService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
   private readonly localeStore = inject(LocaleStore);
@@ -336,20 +338,10 @@ export class WorkflowInstancePage {
   async cancel(): Promise<void> {
     const instance = this.instance();
     if (!instance || this.busy()) return;
-    const reason = await this.dialog.prompt({
-      title: 'workflow_engine.cancel_dialog.title',
-      message: 'workflow_engine.cancel_dialog.message',
-      placeholder: 'workflow_engine.cancel_dialog.placeholder',
-      confirmText: 'workflow_engine.cancel_dialog.confirm',
-      // «Cancelar» next to «Cancelar ejecución» asked the reader to guess which one stops the run.
-      cancelText: 'workflow_engine.cancel_dialog.keep',
-      minLength: 3,
-      tooShort: 'workflow_engine.cancel_dialog.too_short',
-      variant: 'danger',
-    });
-    if (!reason?.trim()) return;
+    const consent = await this.consequences.ask('cancel_process_run');
+    if (!consent) return;
     this.busy.set(true);
-    this.service.cancelInstance(instance.id, reason.trim()).subscribe({
+    this.service.cancelInstance(instance.id, consent).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('workflow_engine.cancelled');
@@ -363,11 +355,13 @@ export class WorkflowInstancePage {
     });
   }
 
-  retry(): void {
+  async retry(): Promise<void> {
     const instance = this.instance();
     if (!instance || this.busy()) return;
+    const consent = await this.consequences.ask('retry_process_run');
+    if (!consent) return;
     this.busy.set(true);
-    this.service.retryInstance(instance.id).subscribe({
+    this.service.retryInstance(instance.id, consent).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('workflow_engine.retried');

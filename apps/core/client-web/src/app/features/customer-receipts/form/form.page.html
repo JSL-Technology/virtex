@@ -110,7 +110,7 @@
     @if (!customerChosen()) {
       <p class="section-note">{{ 'customer_receipts.form.choose_customer_to_see_invoices' | translate }}</p>
     } @else if (openInvoices().length === 0) {
-      <p class="section-note">{{ 'customer_receipts.form.customer_has_no_invoices_with_outstanding' | translate }}</p>
+      <p class="section-note">{{ 'customer_receipts.form.customer_has_no_invoices_with_outstanding' | vxNone }}</p>
     } @else {
       <!--
         Se pulsan. Parecían etiquetas: mismo tamaño, mismo color, sin icono y sin nada que dijera
@@ -156,10 +156,10 @@
               <tr [formGroupName]="i">
                 <td>{{ line.value.invoiceNumber }}</td>
                 <td class="numeric"><vx-amount [value]="line.value.balance" /></td>
-                <td class="numeric"><input type="number" step="0.01" formControlName="amount" /></td>
-                <td class="numeric"><input type="number" step="0.01" formControlName="taxWithheld" /></td>
-                <td class="numeric"><input type="number" step="0.01" formControlName="incomeTaxWithheld" /></td>
-                <td class="numeric"><input type="number" step="0.01" formControlName="discount" /></td>
+                <td class="numeric"><input type="number" step="0.01" formControlName="amount" [attr.aria-label]="'customer_receipts.form.cash' | translate" /></td>
+                <td class="numeric"><input type="number" step="0.01" formControlName="taxWithheld" [attr.aria-label]="'customer_receipts.form.consumption_tax_withheld' | translate" /></td>
+                <td class="numeric"><input type="number" step="0.01" formControlName="incomeTaxWithheld" [attr.aria-label]="'customer_receipts.form.income_tax_withheld' | translate" /></td>
+                <td class="numeric"><input type="number" step="0.01" formControlName="discount" [attr.aria-label]="'customer_receipts.form.discount' | translate" /></td>
                 <!--
                   What the line actually settles: cash plus what the customer withheld and paid to
                   the authority on our behalf, plus any discount granted. Withholding relieves the
@@ -169,7 +169,7 @@
                   <vx-amount [value]="settledBy(line.value)" />
                 </td>
                 <td>
-                  <button class="icon-button" type="button" (click)="removeLine(i)">×</button>
+                  <button class="icon-button" type="button" (click)="removeLine(i)" [attr.aria-label]="'common.delete' | translate">×</button>
                 </td>
               </tr>
             }

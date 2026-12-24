@@ -4,6 +4,9 @@ import { Transform } from 'class-transformer';
 
 const toBoolean = ({ value }: { value: unknown }) => value === true || value === 'true' || value === '1';
 
+export const STOCK_LEVELS = ['low', 'out'] as const;
+export type StockLevel = (typeof STOCK_LEVELS)[number];
+
 export class StockOnHandQueryDto {
   @IsUUID()
   @IsOptional()
@@ -17,6 +20,11 @@ export class StockOnHandQueryDto {
   @IsOptional()
   @MaxLength(100)
   search?: string;
+
+  /** Only what runs short: `low`, at or under its reorder level; `out`, nothing left. */
+  @IsIn(STOCK_LEVELS)
+  @IsOptional()
+  level?: StockLevel;
 
   /** Rows at zero too: a count sheet lists everything a warehouse has ever held. */
   @Transform(toBoolean)
@@ -48,6 +56,8 @@ export const MOVEMENT_TYPES = [
   'REVALUATION',
   'TRANSFER_OUT',
   'TRANSFER_IN',
+  'PRODUCTION_ISSUE',
+  'PRODUCTION_RECEIPT',
 ] as const;
 
 /** The kardex columns that sort (QA R3-B02). */
@@ -61,6 +71,11 @@ export class StockMovementsQueryDto {
   @IsUUID()
   @IsOptional()
   warehouseId?: string;
+
+  /** One lot's or serial number's movements (V4). */
+  @IsUUID()
+  @IsOptional()
+  lotId?: string;
 
   @IsDateString({ strict: true })
   @IsOptional()
@@ -95,4 +110,45 @@ export class StockMovementsQueryDto {
   @IsIn(['asc', 'desc'])
   @IsOptional()
   direction?: 'asc' | 'desc';
+}
+
+/** The states a reservation can be listed by; `ALL` lists every one. Default `OPEN`. */
+export const RESERVATION_STATUSES = ['OPEN', 'FULFILLED', 'RELEASED', 'TRANSFERRED', 'ALL'] as const;
+
+/** Goods set aside, and for which document (INV-07). */
+export class StockReservationsQueryDto {
+  @IsIn(RESERVATION_STATUSES)
+  @IsOptional()
+  status?: (typeof RESERVATION_STATUSES)[number];
+
+  @IsUUID()
+  @IsOptional()
+  productId?: string;
+
+  @IsUUID()
+  @IsOptional()
+  warehouseId?: string;
+
+  /** The kind of document: `quote`, `invoice`. */
+  @IsString()
+  @MaxLength(40)
+  @IsOptional()
+  sourceType?: string;
+
+  @IsUUID()
+  @IsOptional()
+  sourceId?: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  page?: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  @IsOptional()
+  limit?: number;
 }

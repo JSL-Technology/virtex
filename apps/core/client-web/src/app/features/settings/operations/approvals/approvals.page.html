@@ -8,7 +8,7 @@
        Say so, and where the other one lives (QA A-02). -->
   <p class="ap__workflows" role="note">
     {{ 'settings.approvals.workflows_note' | translate }}
-    <a routerLink="/workflows">{{ 'settings.approvals.go_workflows' | translate }}</a>
+    <a routerLink="/workflows" [appCanOpen]="'/workflows'">{{ 'settings.approvals.go_workflows' | translate }}</a>
   </p>
 
   @if (loading()) {

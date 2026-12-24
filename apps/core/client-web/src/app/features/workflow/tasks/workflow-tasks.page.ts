@@ -1,9 +1,13 @@
+import { Consent } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { Destinations } from '../../../core/navigation/destinations.service';
 import { TranslateService } from '@ngx-translate/core';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES, FormatService } from '@virtex/shared/ui-i18n';
 import { ExternalLink, LucideAngularModule, MessageSquareText } from 'lucide-angular';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
@@ -29,7 +33,7 @@ const REFRESH_MS = 60000;
 @Component({
   selector: 'app-workflow-tasks-page',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, RouterLink, ...FORMAT_PIPES, ...VX_UI, InboxShellComponent, WorkflowFieldsComponent],
+  imports: [ConsentDirective, TranslateModule, LucideAngularModule, RouterLink, ...FORMAT_PIPES, ...VX_UI, InboxShellComponent, WorkflowFieldsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workflow-tasks.page.scss',
   template: `
@@ -83,10 +87,8 @@ const REFRESH_MS = 60000;
             <span>{{ task.definitionName }} · {{ 'workflow_engine.version' | translate: { version: task.definitionVersion } }}</span>
             @if (task.subject?.label) {
               <span>
-                @if (task.subject?.route) {
-                  <a [href]="link(task.subject!.route!)" (click)="$event.preventDefault(); leaveTo(task.subject!.route!)">{{ task.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
-                } @else {
-                  {{ task.subject?.label }}
+                @if (subjectLink(); as address) {
+                  <a [href]="address" (click)="$event.preventDefault(); leaveTo(address)">{{ task.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
                 }
               </span>
             }
@@ -163,7 +165,7 @@ const REFRESH_MS = 60000;
           @if (task.status === 'OPEN') {
             @for (outcome of task.outcomes; track outcome) {
               <button type="button" [class]="tone(outcome) === 'danger' ? 'secondary-button wft__danger' : tone(outcome) === 'primary' ? 'primary-button' : 'secondary-button'"
-                [disabled]="pending().has(task.id)" (click)="submit(task, outcome)">
+                [disabled]="pending().has(task.id)" vxConsent="complete_process_task" (given)="submit(task, outcome, $event)">
                 {{ label(task, outcome) }}
               </button>
             }
@@ -176,10 +178,12 @@ const REFRESH_MS = 60000;
 export class WorkflowTasksPage {
   private readonly service = inject(WorkflowService);
   private readonly tenancy = inject(ActiveOrganizationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
   private readonly router = inject(Router);
+  private readonly destinations = inject(Destinations);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
@@ -333,8 +337,9 @@ export class WorkflowTasksPage {
   }
 
   /** From the row: a plain decision. */
-  complete(task: WorkflowTask, outcome: string): void {
-    this.send(task, { outcome });
+  async complete(task: WorkflowTask, outcome: string): Promise<void> {
+    const consent = await this.consequences.ask('answer_process_task', { task: task.name, outcome: this.label(task, outcome) });
+    if (consent) this.send(task, { outcome }, consent);
   }
 
   /** The chosen answer is a refusal: it asks for a reason and waives the form's required fields. */
@@ -342,6 +347,12 @@ export class WorkflowTasksPage {
     const outcome = this.chosen();
     return !!outcome && (task.commentRequiredFor ?? []).includes(outcome);
   }
+
+  /** Where the document the open task is about opens, for whoever can open it. */
+  protected readonly subjectLink = computed(() => {
+    const subject = this.active()?.subject;
+    return this.destinations.canOpen(subject) ? (this.destinations.link(subject)?.toString() ?? null) : null;
+  });
 
   /**
    * Leave the dialog for another page. The dialog is closed and rendered closed first: the page we
@@ -358,18 +369,22 @@ export class WorkflowTasksPage {
   }
 
   /** From the dialog: checks the form and the comment first. */
-  submit(task: WorkflowTask, outcome: string): void {
+  submit(task: WorkflowTask, outcome: string, consent: Consent<'complete_process_task'>): void {
     this.chosen.set(outcome);
     this.submitted.set(true);
     if (task.form?.length && Object.keys(fieldProblems(task.form, this.formData(), { relaxRequired: this.refusing(task) })).length) return;
     if ((task.commentRequiredFor ?? []).includes(outcome) && !this.comment().trim()) return;
-    this.send(task, { outcome, formData: task.form?.length ? this.formData() : undefined, comment: this.comment().trim() || undefined });
+    this.send(task, { outcome, formData: task.form?.length ? this.formData() : undefined, comment: this.comment().trim() || undefined }, consent);
   }
 
-  private send(task: WorkflowTask, body: { outcome: string; formData?: Record<string, unknown>; comment?: string }): void {
+  private send(
+    task: WorkflowTask,
+    body: { outcome: string; formData?: Record<string, unknown>; comment?: string },
+    consent: Consent<'complete_process_task' | 'answer_process_task'>,
+  ): void {
     if (this.pending().has(task.id)) return;
     this.pending.update((set) => new Set(set).add(task.id));
-    this.service.completeTask(task.id, body).subscribe({
+    this.service.completeTask(task.id, body, consent).subscribe({
       next: () => {
         this.done(task.id);
         this.notifications.showSuccess('workflow_engine.task_completed', { outcome: this.label(task, body.outcome) });

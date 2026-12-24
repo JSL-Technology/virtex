@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { UploadRefusal } from '../../common/uploads/upload-inspector';
+import type { RecordDestinationType } from '@virtex/shared/types';
 
 /**
  * Mail a company receives at one of its Virtex addresses, handed to the module that owns its
@@ -72,7 +73,7 @@ export interface InboundMailOutcome {
   /** Why, as an i18n key, when not processed. */
   reason?: string;
   /** The records made, to link from the inbox and to record their provenance. */
-  records: Array<{ type: string; id: string; label: string; link: string }>;
+  records: Array<{ type: RecordDestinationType; id: string; label: string }>;
   /** What a person needs to finish it, and the attachments the handler could not read. */
   review?: InboundMailReview;
 }

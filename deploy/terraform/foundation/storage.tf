@@ -100,7 +100,7 @@ resource "aws_s3_bucket_replication_configuration" "uploads" {
 # The images, kept here and in the recovery region: raising a replica, or the other region, must not
 # depend on the registry where they were published.
 resource "aws_ecr_repository" "this" {
-  for_each             = toset(["api", "api-migrate", "web", "ai-engine"])
+  for_each             = toset(["api", "api-migrate", "web", "ai-engine", "antivirus"])
   name                 = "${var.name}/${each.key}"
   image_tag_mutability = "IMMUTABLE"
   image_scanning_configuration {

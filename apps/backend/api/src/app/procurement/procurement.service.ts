@@ -1,3 +1,4 @@
+import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -18,6 +19,7 @@ import { REQUISITION_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from '../workflows/events/approval.events';
 import { PERMISSIONS } from '../shared/permissions';
+import { ForApproval, OWN_REQUEST_KEY, isOwnToApprove } from './own-document.rule';
 
 /**
  * Purchase requisitions: somebody in the business asking to buy something.
@@ -42,6 +44,8 @@ export class ProcurementService {
     @InjectRepository(PurchaseRequisition)
     private readonly requisitionRepository: Repository<PurchaseRequisition>,
     private readonly dataSource: DataSource,
+    /** The unit each line is requested in must convert to the product's stock unit (INV-14). */
+    private readonly units: UnitConversionPort,
     /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
     @Optional() private readonly events?: EventEmitter2,
   ) {}
@@ -102,6 +106,14 @@ export class ProcurementService {
       throw new NotFoundError('procurement.requisition_not_found', { id });
     }
     return requisition;
+  }
+
+  /** The requisition with the reason this person cannot approve it, if there is one. */
+  async forApproval(requisition: PurchaseRequisition, viewerId: string): Promise<ForApproval<PurchaseRequisition>> {
+    const own =
+      requisition.status === PurchaseRequisitionStatus.PENDING_APPROVAL &&
+      (await isOwnToApprove(this.dataSource, requisition.organizationId, requisition.requestedByUserId, viewerId));
+    return Object.assign(requisition, { approvalBlockedKey: own ? OWN_REQUEST_KEY : null });
   }
 
   async create(
@@ -172,14 +184,8 @@ export class ProcurementService {
       // Never your own (QA A-11, as for orders in M-08): a requester approving their own request is
       // no control at all. A one-person company has nobody else to ask, so the rule applies only
       // while the organization has another member.
-      if (requisition.requestedByUserId === actorUserId) {
-        const others: Array<{ count: string }> = await manager.query(
-          'SELECT COUNT(*)::int AS count FROM user_organizations WHERE organization_id = $1 AND user_id <> $2',
-          [organizationId, actorUserId],
-        );
-        if (Number(others[0]?.count ?? 0) > 0) {
-          throw new ForbiddenError('procurement.cannot_approve_own_requisition');
-        }
+      if (await isOwnToApprove(manager, organizationId, requisition.requestedByUserId, actorUserId)) {
+        throw new ForbiddenError('procurement.cannot_approve_own_requisition');
       }
       requisition.decidedByUserId = actorUserId;
       requisition.decidedAt = new Date();
@@ -299,6 +305,12 @@ export class ProcurementService {
     lines: CreatePurchaseRequisitionDto['lines'],
     organizationId: string,
   ): Promise<void> {
+    // Its own unit, else the product's purchase unit, else its stock unit; one that does not
+    // convert is refused here, where it is typed, not when the order is raised (INV-14).
+    const units = await this.units.resolve(
+      organizationId,
+      lines.map((line) => ({ productId: line.productId ?? null, unitOfMeasure: line.unitOfMeasure, purpose: 'purchase' as const })),
+    );
     await manager.delete(PurchaseRequisitionLine, { requisitionId: requisition.id });
 
     let total = 0;
@@ -312,7 +324,7 @@ export class ProcurementService {
         description: line.description,
         quantity: line.quantity,
         estimatedUnitPrice: line.estimatedUnitPrice ?? 0,
-        unitOfMeasure: line.unitOfMeasure ?? 'UND',
+        unitOfMeasure: units[index].unitOfMeasure,
         sortOrder: index,
       });
     });

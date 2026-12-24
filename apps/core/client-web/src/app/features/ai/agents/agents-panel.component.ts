@@ -1,14 +1,16 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { AgentRun, AgentsApiService, CopilotFeedbackReport, CopilotProposalEntry, ReplenishmentSettings } from './agents.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { OpensDirective, RecordLinkDirective } from '../../../shared/components/record-link';
 
 /**
  * Admin › AI › Agents: the replenishment agent's settings, a run on request, and the log of
@@ -20,7 +22,7 @@ import { AgentRun, AgentsApiService, CopilotFeedbackReport, CopilotProposalEntry
 @Component({
   selector: 'app-ai-agents-panel',
   standalone: true,
-  imports: [VxNumberInputDirective, FormsModule, RouterLink, TranslatePipe, HasPermissionDirective, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [OpensDirective, RecordLinkDirective, NonePipe, VxNumberInputDirective, FormsModule, TranslatePipe, HasPermissionDirective, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './agents-panel.component.html',
   styleUrl: './agents-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +30,7 @@ import { AgentRun, AgentsApiService, CopilotFeedbackReport, CopilotProposalEntry
 export class AiAgentsPanelComponent implements OnInit {
   private readonly api = inject(AgentsApiService);
   private readonly auth = inject(AuthService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   protected readonly k = composeKey;
 
@@ -36,6 +39,8 @@ export class AiAgentsPanelComponent implements OnInit {
   readonly proposals = signal<CopilotProposalEntry[]>([]);
   readonly feedback = signal<CopilotFeedbackReport | null>(null);
   readonly running = signal(false);
+  /** Turning the agent on and bounding it is `ai_agents:manage`; reading what it did is not. */
+  protected readonly canManage = computed(() => this.auth.hasPermissions(['ai_agents:manage']));
 
   /** The replenishment agent is a plan feature (`ai_agents`); the log of runs is not. */
   readonly agentsInPlan = this.auth.hasFeature('ai_agents');
@@ -66,9 +71,11 @@ export class AiAgentsPanelComponent implements OnInit {
     this.update({ maxOrderAmount: value === '' || value === null || !(amount > 0) ? null : amount });
   }
 
-  runNow(): void {
+  async runNow(): Promise<void> {
+    const consent = await this.consequences.ask('run_replenishment', {}, this.settings()?.submitForApproval ? 'submits' : undefined);
+    if (!consent) return;
     this.running.set(true);
-    this.api.runReplenishment().subscribe({
+    this.api.runReplenishment(consent).subscribe({
       next: (result) => {
         this.running.set(false);
         this.notifications.showSuccess('ai.agents.replenishment.ran', { count: result.orders.length });

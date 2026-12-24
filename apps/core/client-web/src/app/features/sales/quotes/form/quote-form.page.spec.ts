@@ -1,7 +1,7 @@
 import { provideTestBranches } from '../../../../core/tenancy/branches.service.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { CustomersService } from '../../../../core/api/customers.service';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
@@ -10,7 +10,10 @@ import { DialogService } from '../../../../core/services/dialog.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { Quote, QuotesService } from '../data/quotes.service';
+import { MenuItem } from '../../../../shared/components/context-menu';
+import { DOCUMENT_CONTEXT } from '../../../../shared/components/action-bar';
 import { QuoteFormPage } from './quote-form.page';
+import { agreedTo } from '../../../../../testing/consequences';
 
 /** QA M-09: «Nueva cotización» led to «módulo en construcción». */
 describe('QuoteFormPage', () => {
@@ -31,7 +34,7 @@ describe('QuoteFormPage', () => {
     markSent: jest.fn(), reject: jest.fn(), cancel: jest.fn(), duplicate: jest.fn(),
   };
   const dialog = { confirm: jest.fn(), prompt: jest.fn() };
-  const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), showError: jest.fn() };
+  const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), showError: jest.fn(), showWarning: jest.fn() };
 
   function create(id?: string) {
     TestBed.configureTestingModule({
@@ -55,6 +58,10 @@ describe('QuoteFormPage', () => {
     fixture.detectChanges();
     return fixture.componentInstance;
   }
+
+  /** What the quote's bar holds, by its state: free, or held back with the reason shown. */
+  const free = (page: QuoteFormPage): string[] =>
+    (page as unknown as { actions: () => MenuItem[] }).actions().filter((action) => !action.blocked?.(DOCUMENT_CONTEXT)).map((action) => action.id);
 
   afterEach(() => jest.clearAllMocks());
 
@@ -81,8 +88,8 @@ describe('QuoteFormPage', () => {
     expect(page.editable()).toBe(false);
     expect(page.form.disabled).toBe(true);
     expect(page.totals()?.total).toBe(318.6);
-    expect(page.canAccept()).toBe(true);
-    expect(page.canSend()).toBe(false);
+    expect(free(page)).toEqual(expect.arrayContaining(['accept', 'reject', 'cancel']));
+    expect(free(page)).not.toContain('mark-sent');
   });
 
   it('turns an accepted quote into an invoice after confirmation, and opens it', async () => {
@@ -96,14 +103,40 @@ describe('QuoteFormPage', () => {
 
     dialog.confirm.mockResolvedValueOnce(true);
     await page.convert();
-    expect(api.convertToInvoice).toHaveBeenCalledWith('q-1');
+    expect(api.convertToInvoice).toHaveBeenCalledWith('q-1', agreedTo('convert_quote'));
     expect(navigate).toHaveBeenCalledWith('/acme/invoices/inv-9');
+  });
+
+  it('accepting sets the goods aside and says at once what the warehouse could not cover (INV-07)', async () => {
+    const page = create('q-1');
+    api.accept.mockReturnValueOnce(
+      of({
+        ...sent,
+        status: 'ACCEPTED',
+        stockShortfalls: [{ productId: 'p-1', productName: 'Silla', warehouseId: 'w-1', requested: 1.5, setAside: 1, onHand: 1, shortfall: 0.5 }],
+      }),
+    );
+    dialog.confirm.mockResolvedValueOnce(true);
+    await page.accept();
+    expect(api.accept).toHaveBeenCalledWith('q-1', agreedTo('accept_quote'));
+    expect(notifications.showSuccess).toHaveBeenCalledWith('sales.quotes.accepted', { number: 'COT-2026-000001' });
+    expect(notifications.showWarning).toHaveBeenCalledWith(
+      'sales.quotes.accepted_short_stock',
+      expect.objectContaining({ number: 'COT-2026-000001', count: 1, items: expect.stringContaining('Silla') }),
+      expect.objectContaining({ commands: ['/acme/inventory/reservations'], queryParams: { sourceType: 'quote', sourceId: 'q-1' } }),
+    );
+  });
+
+  it('accepting with every product covered raises no warning', () => {
+    const page = create('q-1');
+    page.accept();
+    expect(notifications.showWarning).not.toHaveBeenCalled();
   });
 
   it('does not offer acceptance once expired', () => {
     api.get.mockReturnValueOnce(of({ ...sent, expired: true }));
     const page = create('q-1');
-    expect(page.canAccept()).toBe(false);
+    expect(free(page)).not.toContain('accept');
     expect(page.statusKey()).toBe('sales.quotes.status.expired');
   });
 });

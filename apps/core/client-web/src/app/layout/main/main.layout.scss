@@ -105,18 +105,18 @@
 @mixin primary-button-outline {
   @include primary-button;
   background-color: transparent;
-  color: var(--accent-primary);
+  color: var(--accent-text);
   border: 1px solid var(--accent-primary);
 
   &:hover {
     background-color: var(--primary-light);
-    color: var(--primary-hover);
+    color: var(--accent-text);
     border-color: var(--primary-hover);
   }
 
   &:active {
     background-color: var(--primary-light);
-    color: var(--primary);
+    color: var(--accent-text);
     border-color: var(--primary);
   }
 
@@ -208,7 +208,7 @@
 
   .main-topbar {
     grid-area: topbar;
-    z-index: 100;
+    z-index: var(--z-header);
   }
 
   .main-content {
@@ -231,7 +231,7 @@
 .main-sidebar {
   flex-direction: column;
   position: relative;
-  z-index: 101;
+  z-index: var(--z-drawer);
   border-right: 1px solid var(--glass-border);
   @include ds.glass-surface('strong');
   border-block: 0;
@@ -296,7 +296,7 @@
 
     &.active {
       background-color: var(--primary-light);
-      color: var(--accent-primary);
+      color: var(--accent-text);
 
       &::before {
         content: '';
@@ -340,7 +340,7 @@
   height: 56px;
   padding: 0 var(--space-8);
   position: relative;
-  z-index: 100;
+  z-index: var(--z-header);
   //  Mismo color que el lienzo (el fondo del body): la barra superior se funde con
   //  él y no se lee como una franja aparte. La barra de estado ya es transparente
   //  sobre el mismo lienzo, así que ambas comparten el fondo del armazón.
@@ -723,7 +723,7 @@ app-module-rail {
       color: var(--text-primary);
       background-color: var(--bg-hover);
       lucide-icon {
-        color: var(--accent-primary);
+        color: var(--accent-text);
       }
     }
   }
@@ -767,7 +767,7 @@ app-module-rail {
   justify-content: center;
   border: 2px solid var(--bg-card);
   pointer-events: none;
-  z-index: 10;
+  z-index: var(--z-raised);
 }
 
 .notification-dropdown {
@@ -1251,7 +1251,7 @@ app-module-rail {
     background-color: var(--search-popover-bg);
     border-radius: var(--search-border-radius);
     box-shadow: var(--search-popover-shadow);
-    z-index: 1000;
+    z-index: var(--z-dropdown);
     max-height: 70vh;
     overflow: hidden;
     display: flex;
@@ -1483,11 +1483,6 @@ router-outlet + * {
   overflow-y: auto;
 }
 
-.gridster-row,
-.gridster-column {
-  border-color: var(--border-color) !important;
-}
-
 // ── Mega-menú de módulo (barra superior) ──────────────────────────
 .nav-module {
   position: relative;
@@ -1498,10 +1493,10 @@ router-outlet + * {
   position: absolute;
   top: calc(100% + var(--space-2));
   left: 0;
-  z-index: 1100;
+  z-index: var(--z-dropdown);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  @include ds.glass-surface('strong');
+  @include ds.popover-surface;
   overflow: hidden;
 }
 
@@ -1515,14 +1510,14 @@ router-outlet + * {
 
 app-module-rail {
   grid-area: rail;
-  z-index: 102; // Sobre el panel: es la pieza que nunca se tapa.
+  z-index: calc(var(--z-drawer) + 1); // Sobre el panel: es la pieza que nunca se tapa.
   min-height: 0;
   overflow: hidden;
 }
 
 app-status-bar {
   grid-area: status;
-  z-index: 102;
+  z-index: calc(var(--z-drawer) + 1);
   min-width: 0;
 }
 
@@ -1600,7 +1595,7 @@ app-status-bar {
       width: var(--rail-width);
       transform: translateX(-100%);
       transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      z-index: 1201;
+      z-index: calc(var(--z-drawer) + 1);
       display: block;
     }
 
@@ -1639,7 +1634,7 @@ app-status-bar {
     width: min(calc(82vw - var(--rail-width)), 300px);
     transform: translateX(calc(-100% - var(--rail-width)));
     transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-    z-index: 1200;
+    z-index: var(--z-drawer);
     box-shadow: var(--shadow-lg);
   }
 
@@ -1657,7 +1652,7 @@ app-status-bar {
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 1150;
+    z-index: calc(var(--z-drawer) - 1);
     background: rgba(var(--shadow-color-rgb), 0.5);
     backdrop-filter: blur(1px);
     animation: dropdown-fade-in 0.2s ease;

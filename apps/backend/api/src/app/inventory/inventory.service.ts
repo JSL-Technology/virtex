@@ -1,11 +1,15 @@
+import { perLineUnit, perStockUnit, toStockQuantity } from './contracts/unit-conversion.contract';
+import { DocumentLot, lotsInStockUnits, MovedLot } from './contracts/stock-lots.contract';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager, DataSource } from 'typeorm';
-import { Product, ProductKind } from './entities/product.entity';
+import { Product, ProductKind, TrackingMethod } from './entities/product.entity';
 import { StockMovementType } from '../supply-chain/entities/stock-movement.entity';
 import { standardSalesTaxRate } from './contracts/sellable-product.contract';
 import { GoodsReceiptPort, GoodsReceiptRequest, GoodsReceiptResult, GoodsReturnRequest, ReceivedCostAdjustment } from './contracts/goods-receipt.contract';
-import { CreateProductDto } from './dto/create-product.dto';
+import { CreateProductDto, ProductUnitConversionDto } from './dto/create-product.dto';
+import { ProductUnitConversion } from './entities/product-unit-conversion.entity';
+import { UnitConversionService, factorBetween, normaliseUnit } from './unit-conversion.service';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { InventoryPostingService } from './inventory-posting.service';
@@ -31,7 +35,11 @@ const PRODUCT_DEPENDENTS: readonly DependentReference[] = [
   { table: 'inventory_adjustment_lines', column: 'product_id', label: 'common.dependents.stock_movements' },
   { table: 'stock_transfer_lines', column: 'product_id', label: 'common.dependents.stock_movements' },
   { table: 'bill_of_materials', column: 'product_id', label: 'common.dependents.boms' },
+  // As a component, too: a bill that lists it, an order released with it (INV-20). Deleting the
+  // product would leave the bill naming nothing and the order unable to report its output.
+  { table: 'bill_of_material_items', column: 'component_product_id', label: 'common.dependents.boms' },
   { table: 'production_orders', column: 'product_id', label: 'common.dependents.production_orders' },
+  { table: 'production_order_components', column: 'component_product_id', label: 'common.dependents.production_orders' },
 ];
 
 /** Where and why stock moves, from the document that moves it. */
@@ -43,8 +51,33 @@ export interface StockMovementContext {
   reference: string;
   sourceType: string;
   sourceId: string | null;
+  /**
+   * Whether goods set aside for other documents are off limits (see `StockMove.reservations`).
+   * Omitted, the movement type decides.
+   */
+  reservations?: 'honour' | 'override';
+  /**
+   * Stock units in one unit of the quantity — the factor the document line froze when it was
+   * written (INV-14). Omitted, 1: the quantity is in the product's stock unit.
+   */
+  stockFactor?: number;
+  /**
+   * The lots it moves, in the line's unit (V4). Omitted on the way out, the lots that expire first;
+   * on a reversal, the lots the reversed document moved.
+   */
+  lots?: ReadonlyArray<DocumentLot> | null;
   /** See `StockMove.alreadyLeft`. */
   alreadyLeft?: boolean;
+  /** The document this movement undoes: a credit note undoes its invoice (V4). */
+  reverseOf?: { sourceType: string; sourceId: string };
+}
+
+/** What a movement did, for a caller that posts its value and keeps the lots it moved. */
+export interface StockMovementOutcome {
+  /** Per unit of the caller's quantity. */
+  unitCost: number;
+  /** In stock units, signed. Empty for a product without lots. */
+  lots: MovedLot[];
 }
 
 /** At most this many attributes on a product, each key and value bounded. */
@@ -91,7 +124,84 @@ export class InventoryService implements GoodsReceiptPort {
     /** The only writer of what is held, per warehouse. */
     private readonly ledger: StockLedgerService,
     private readonly images: ProductImagesService,
+    /** Purchase and sales units, and packagings, must convert to the stock unit (INV-14). */
+    private readonly units: UnitConversionService,
   ) {}
+
+  /**
+   * The product's units, checked and written in the caller's transaction (audit 2026-11-07, INV-14):
+   *
+   * - each packaging names a unit the company can use, other than the stock unit, once;
+   * - what is sent replaces the packagings there were (`undefined`: they stay);
+   * - a purchase or a sales unit converts to the stock unit — through the catalogue's ratios or a
+   *   packaging — or it is refused: a default no line could move stock by is no default.
+   */
+  private async settleUnits(
+    manager: EntityManager,
+    organizationId: string,
+    product: Product,
+    packagings: ProductUnitConversionDto[] | undefined,
+  ): Promise<void> {
+    const stockUnit = normaliseUnit(product.unitOfMeasure) ?? 'UND';
+    const catalogue = await this.units.catalogue(manager, organizationId);
+    let rows: Map<string, number>;
+    if (packagings !== undefined) {
+      rows = new Map();
+      for (const packaging of packagings) {
+        const unit = normaliseUnit(packaging.unitOfMeasure);
+        if (!unit) continue;
+        if (unit === stockUnit) throw new BadRequestError('uom.errors.packaging_is_stock_unit', { unit });
+        if (rows.has(unit)) throw new BadRequestError('uom.errors.packaging_repeated', { unit });
+        if (!catalogue.has(unit)) throw new BadRequestError('uom.errors.unknown_unit', { unit });
+        rows.set(unit, Number(packaging.factor));
+      }
+      await manager.delete(ProductUnitConversion, { organizationId, productId: product.id });
+      if (rows.size > 0) {
+        await manager.save(
+          [...rows].map(([unitOfMeasure, factor]) =>
+            manager.create(ProductUnitConversion, { organizationId, productId: product.id, unitOfMeasure, factor }),
+          ),
+        );
+      }
+    } else {
+      rows = (await this.units.packagings(manager, organizationId, [product.id])).get(product.id) ?? new Map();
+    }
+    const defaults: Array<['purchase' | 'sales', string | null | undefined]> = [
+      ['purchase', product.purchaseUnitOfMeasure],
+      ['sales', product.salesUnitOfMeasure],
+    ];
+    for (const [purpose, value] of defaults) {
+      const unit = normaliseUnit(value);
+      if (!unit || unit === stockUnit) continue;
+      if (!catalogue.has(unit) && !rows.has(unit)) throw new BadRequestError('uom.errors.unknown_unit', { unit });
+      if (factorBetween(unit, stockUnit, catalogue, rows) === null) {
+        throw new BadRequestError(
+          purpose === 'purchase' ? 'uom.errors.purchase_unit_does_not_convert' : 'uom.errors.sales_unit_does_not_convert',
+          { unit, stockUnit },
+        );
+      }
+    }
+  }
+
+  /**
+   * Whether anything already counted this product in its stock unit: a kardex line, or a document
+   * line that will move it. Its stock unit is then fixed — every one of those quantities was
+   * written in it, and would silently mean something else (INV-14).
+   */
+  private async stockUnitInUse(manager: EntityManager, organizationId: string, productId: string): Promise<boolean> {
+    const rows: Array<{ used: boolean }> = await manager.query(
+      `SELECT (
+         EXISTS (SELECT 1 FROM "stock_movements" WHERE "organization_id" = $1 AND "product_id" = $2)
+         OR EXISTS (SELECT 1 FROM "invoice_line_item" WHERE "productId" = $2)
+         OR EXISTS (SELECT 1 FROM "quote_lines" WHERE "product_id" = $2)
+         OR EXISTS (SELECT 1 FROM "purchase_order_lines" WHERE "organization_id" = $1 AND "product_id" = $2)
+         OR EXISTS (SELECT 1 FROM "vendor_bill_line" WHERE "product_id" = $2)
+         OR EXISTS (SELECT 1 FROM "bill_of_material_items" WHERE "component_product_id" = $2)
+       ) AS "used"`,
+      [organizationId, productId],
+    );
+    return Boolean(rows[0]?.used);
+  }
 
   /**
    * The tax a product charges per unit is a FIXED tax of the same company (FAC-TX-01). Read by SQL:
@@ -160,7 +270,8 @@ export class InventoryService implements GoodsReceiptPort {
           : 0;
       await this.assertFixedTax(manager, organizationId, createProductDto.exciseTaxId);
       const fiscalCodes = await this.checkedFiscalCodes(manager, organizationId, createProductDto.fiscalCodes, createProductDto);
-      const { stock: openingStock = 0, warehouseId, imageIds = [], ...fields } = createProductDto;
+      const { stock: openingStock = 0, warehouseId, imageIds = [], unitConversions, openingLots, ...fields } = createProductDto;
+      assertExpiryNeedsLots(fields.trackingMethod ?? TrackingMethod.NONE, fields.tracksExpiry ?? false, fields.name);
       let product = await manager.save(
         manager.create(Product, {
           ...fields,
@@ -176,6 +287,9 @@ export class InventoryService implements GoodsReceiptPort {
       // that failed to save leaves its photos unclaimed, never attached to nothing. The first is
       // the product's picture from then on, linked whenever it is read (`ProductPicturesPort`).
       await this.images.claimImages(manager, organizationId, product.id, imageIds);
+      if (unitConversions !== undefined || product.purchaseUnitOfMeasure || product.salesUnitOfMeasure) {
+        await this.settleUnits(manager, organizationId, product, unitConversions);
+      }
       // The opening stock is a movement like any other: it lands in a warehouse and on the kardex.
       if (openingStock > 0 && product.kind !== ProductKind.SERVICE) {
         ({ product } = await this.ledger.move(manager, organizationId, {
@@ -187,6 +301,8 @@ export class InventoryService implements GoodsReceiptPort {
           reference: product.sku || product.name,
           sourceType: 'product_opening',
           sourceId: product.id,
+          // The lots it is in, for a product tracked by lot or serial (V4).
+          lots: openingLots,
         }));
       }
       await this.posting.postOpeningStock(manager, product, actorUserId);
@@ -239,7 +355,7 @@ export class InventoryService implements GoodsReceiptPort {
   async findOne(id: string, organizationId: string): Promise<Product> {
     const product = await this.productRepository.findOne({
       where: { id, organizationId },
-      relations: ['category'],
+      relations: ['category', 'unitConversions'],
     });
     if (!product) {
       throw new NotFoundError('inventory.product_id_not_found', { id });
@@ -266,7 +382,38 @@ export class InventoryService implements GoodsReceiptPort {
       if (!product) {
         throw new NotFoundError('inventory.product_id_not_found', { id });
       }
-      const changes = { ...updateProductDto };
+      const { unitConversions, imageIds = [], ...changes } = updateProductDto;
+      // How the stock is tracked changes only while there is none (V4): units already counted
+      // without lots cannot be split into lots afterwards, nor lots merged into none. Read under
+      // the product's lock, the one every movement takes first, so no receipt slips in between.
+      const tracking = changes.trackingMethod ?? product.trackingMethod;
+      if (changes.trackingMethod !== undefined && changes.trackingMethod !== product.trackingMethod) {
+        const [locked] = await manager.query(
+          `SELECT "stock"::text AS "stock" FROM "products" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`,
+          [product.id, organizationId],
+        );
+        const [held] = await manager.query(
+          `SELECT COALESCE(SUM(ABS("quantity_on_hand")), 0)::text AS "held" FROM "stock_levels"
+            WHERE "organization_id" = $1 AND "product_id" = $2`,
+          [organizationId, product.id],
+        );
+        if (Number(locked?.stock ?? 0) !== 0 || Number(held?.held ?? 0) !== 0) {
+          throw new BadRequestError('inventory.tracking_change_needs_zero_stock', { name: product.name });
+        }
+      }
+      if (tracking === TrackingMethod.NONE && changes.trackingMethod !== undefined) changes.tracksExpiry = false;
+      assertExpiryNeedsLots(tracking, changes.tracksExpiry ?? product.tracksExpiry, product.name);
+      // The unit stock is counted in is fixed once anything counted in it (INV-14).
+      if (
+        changes.unitOfMeasure !== undefined &&
+        normaliseUnit(changes.unitOfMeasure) !== normaliseUnit(product.unitOfMeasure) &&
+        (await this.stockUnitInUse(manager, organizationId, product.id))
+      ) {
+        throw new BadRequestError('inventory.stock_unit_fixed_once_used', {
+          name: product.name,
+          stockUnit: product.unitOfMeasure,
+        });
+      }
       // What is held changes through documents, not through the catalogue: an adjustment has a
       // warehouse, a reason, a number and its own entry, and the kardex shows it.
       if (changes.stock !== undefined && Number(changes.stock) !== Number(product.stock)) {
@@ -310,6 +457,16 @@ export class InventoryService implements GoodsReceiptPort {
       // A price or cost that changes leaves a row behind: who, when, from what, to what.
       const before = { price: Number(product.price), cost: Number(product.cost) };
       const saved = await manager.save(manager.merge(Product, product, changes));
+      // A new photo becomes the product's picture with the rest of the edit, or not at all.
+      if (imageIds.length) await this.images.claimImages(manager, organizationId, saved.id, imageIds);
+      if (
+        unitConversions !== undefined ||
+        changes.unitOfMeasure !== undefined ||
+        changes.purchaseUnitOfMeasure !== undefined ||
+        changes.salesUnitOfMeasure !== undefined
+      ) {
+        await this.settleUnits(manager, organizationId, saved, unitConversions);
+      }
       const priceChanged = changes.price !== undefined && Number(saved.price) !== before.price;
       const costChanged = changes.cost !== undefined && Number(saved.cost) !== before.cost;
       if (priceChanged || costChanged) {
@@ -396,20 +553,38 @@ export class InventoryService implements GoodsReceiptPort {
     manager: EntityManager,
     organizationId: string,
     movement: StockMovementContext,
-  ): Promise<{ unitCost: number }> {
+  ): Promise<StockMovementOutcome> {
     // The unit cost the goods left at, so a caller posting the cost of sale (the till) values it
-    // exactly as the kardex line does.
-    const { product } = await this.ledger.move(manager, organizationId, {
+    // exactly as the kardex line does — per unit of the caller's quantity: a box of 24 leaves at 24
+    // times the piece's cost (INV-14).
+    const { product, lots } = await this.ledger.move(manager, organizationId, {
       productId,
       warehouseId: await this.ledger.resolveWarehouse(manager, organizationId, movement.place),
-      quantity: -Math.abs(quantity),
+      quantity: -toStockQuantity(Math.abs(quantity), movement.stockFactor),
       type: movement.type ?? 'SALE_DISPATCH',
       reference: movement.reference,
       sourceType: movement.sourceType,
       sourceId: movement.sourceId,
+      reservations: movement.reservations,
+      lots: lotsInStockUnits(movement.lots, movement.stockFactor),
+      reverseOf: movement.reverseOf,
       alreadyLeft: movement.alreadyLeft,
     });
-    return { unitCost: Number(product.cost) };
+    return { unitCost: perLineUnit(Number(product.cost), movement.stockFactor), lots };
+  }
+
+  /**
+   * What each product can be sold from the warehouse a document at this place would sell from:
+   * on hand less what is set aside there, never below zero (INV-07). Read-only: a company with no
+   * warehouse yet holds nothing, and the map is empty. `null` warehouse when there is none.
+   *
+   * A read of committed figures on Inventory's own connection: the caller has nothing to write with
+   * it, so no transaction crosses the module boundary for it.
+   */
+  async availableAt(organizationId: string, place: StockPlace): Promise<{ warehouseId: string | null; available: Map<string, number> }> {
+    const manager = this.dataSource.manager;
+    const warehouseId = await this.ledger.findWarehouse(manager, organizationId, place);
+    return { warehouseId, available: warehouseId ? await this.ledger.availableIn(manager, organizationId, warehouseId) : new Map() };
   }
 
   /**
@@ -423,17 +598,19 @@ export class InventoryService implements GoodsReceiptPort {
     manager: EntityManager,
     organizationId: string,
     movement: StockMovementContext,
-  ): Promise<{ unitCost: number }> {
-    const { product } = await this.ledger.move(manager, organizationId, {
+  ): Promise<StockMovementOutcome> {
+    const { product, lots } = await this.ledger.move(manager, organizationId, {
       productId,
       warehouseId: await this.ledger.resolveWarehouse(manager, organizationId, movement.place),
-      quantity: Math.abs(quantity),
+      quantity: toStockQuantity(Math.abs(quantity), movement.stockFactor),
       type: movement.type ?? 'SALE_RETURN',
       reference: movement.reference,
       sourceType: movement.sourceType,
       sourceId: movement.sourceId,
+      lots: lotsInStockUnits(movement.lots, movement.stockFactor),
+      reverseOf: movement.reverseOf,
     });
-    return { unitCost: Number(product.cost) };
+    return { unitCost: perLineUnit(Number(product.cost), movement.stockFactor), lots };
   }
 
   /**
@@ -456,6 +633,7 @@ export class InventoryService implements GoodsReceiptPort {
     actorUserId: string | null,
   ): Promise<GoodsReceiptResult> {
     const stocked: boolean[] = [];
+    const lots: MovedLot[][] = [];
     const posted: Array<{ description: string; amount: number }> = [];
     let warehouseId: string | null = null;
 
@@ -463,38 +641,47 @@ export class InventoryService implements GoodsReceiptPort {
     for (const line of receipt.lines) {
       if (!line.productId || line.quantity <= 0) {
         stocked.push(false);
+        lots.push([]);
         continue;
       }
       const product = await this.lockProduct(line.productId, organizationId, manager);
       if (product.kind === ProductKind.SERVICE) {
         stocked.push(false);
+        lots.push([]);
         continue;
       }
 
+      // In stock units: ten boxes of 24 at 480 each are 240 pieces at 20 (INV-14). The value is
+      // the line's either way — the entry below books quantity × cost as the document states them.
+      const stockQuantity = toStockQuantity(line.quantity, line.stockFactor);
+      const stockUnitCost = perStockUnit(line.unitCost, line.stockFactor);
       const onHand = Number(product.stock);
       const previousCost = Number(product.cost);
       const averagingBase = Math.max(onHand, 0);
       // `line.quantity` is positive here and the base never negative, so there is always something to
       // average over.
       product.cost = roundAmount(
-        (averagingBase * previousCost + line.quantity * line.unitCost) / (averagingBase + line.quantity),
+        (averagingBase * previousCost + line.quantity * line.unitCost) / (averagingBase + stockQuantity),
         6,
       );
       await manager.save(Product, product);
 
       warehouseId ??= await this.ledger.resolveWarehouse(manager, organizationId, receipt.place);
-      await this.ledger.move(manager, organizationId, {
+      const moved = await this.ledger.move(manager, organizationId, {
         productId: product.id,
         warehouseId,
-        quantity: line.quantity,
-        unitCost: line.unitCost,
+        quantity: stockQuantity,
+        unitCost: stockUnitCost,
         type: 'PURCHASE_RECEIPT',
         reference: receipt.reference,
         sourceType: receipt.sourceType,
         sourceId: receipt.sourceId,
+        // The lots printed on the goods, required for a product tracked by lot or serial (V4).
+        lots: lotsInStockUnits(line.lots, line.stockFactor),
       });
 
       stocked.push(true);
+      lots.push(moved.lots);
       posted.push({
         description: product.name,
         amount: roundAmount(line.quantity * line.unitCost),
@@ -510,7 +697,7 @@ export class InventoryService implements GoodsReceiptPort {
         }, actorUserId)
       : null;
 
-    return { journalEntryId, stocked, warehouseId };
+    return { journalEntryId, stocked, warehouseId, lots };
   }
 
   /**
@@ -537,8 +724,9 @@ export class InventoryService implements GoodsReceiptPort {
       const warehouseId =
         request.warehouseId ?? (await this.ledger.resolveWarehouse(manager, organizationId, request.place ?? {}));
 
+      const stockQuantity = toStockQuantity(line.quantity, line.stockFactor);
       const onHand = Number(product.stock);
-      const remaining = onHand - line.quantity;
+      const remaining = onHand - stockQuantity;
       if (remaining > 0) {
         const value = onHand * Number(product.cost) - line.quantity * line.unitCost;
         product.cost = Math.max(0, roundAmount(value / remaining, 6));
@@ -548,12 +736,15 @@ export class InventoryService implements GoodsReceiptPort {
       await this.ledger.move(manager, organizationId, {
         productId: product.id,
         warehouseId,
-        quantity: -line.quantity,
-        unitCost: line.unitCost,
+        quantity: -stockQuantity,
+        unitCost: perStockUnit(line.unitCost, line.stockFactor),
         type: 'PURCHASE_RETURN',
         reference: request.reference,
         sourceType: request.sourceType,
         sourceId: request.sourceId,
+        // The very lots the receipt brought in, unless the line names them (V4).
+        lots: lotsInStockUnits(line.lots, line.stockFactor),
+        reverseOf: request.reverseOf,
       });
     }
 
@@ -596,16 +787,20 @@ export class InventoryService implements GoodsReceiptPort {
 
     const onHand = Math.max(Number(product.stock), 0);
     if (onHand <= 0) return none;
+    // In stock units: the difference is about `quantity` units of the document's line (INV-14).
+    const factor = Number(adjustment.stockFactor) > 0 ? Number(adjustment.stockFactor) : 1;
+    const about = toStockQuantity(adjustment.quantity, factor);
     // Of the units this difference is about, at most what is still on the shelf can carry it.
-    const units = Math.min(onHand, adjustment.quantity);
-    const absorbed = roundAmount((adjustment.amount * units) / adjustment.quantity);
+    const units = Math.min(onHand, about);
+    const absorbed = roundAmount((adjustment.amount * units) / about);
     if (absorbed === 0) return none;
     const value = onHand * Number(product.cost) + absorbed;
     // Never below zero: a give-back larger than the stock is worth is not absorbed at all.
     if (value < 0) return none;
     product.cost = roundAmount(value / onHand, 6);
     await manager.save(Product, product);
-    return { absorbed, units: roundAmount(units, 6) };
+    // Back in the caller's units, so a later give-back names the same units it took.
+    return { absorbed, units: roundAmount(units / factor, 6) };
   }
 
   private async lockProduct(
@@ -624,5 +819,12 @@ export class InventoryService implements GoodsReceiptPort {
       throw new NotFoundError('inventory.product_product_id_not_found_organization', { productId });
     }
     return product;
+  }
+}
+
+/** Expiry lives on a lot: a product without lots has nowhere to keep the date (V4). */
+function assertExpiryNeedsLots(tracking: TrackingMethod, tracksExpiry: boolean, name: string): void {
+  if (tracksExpiry && tracking === TrackingMethod.NONE) {
+    throw new BadRequestError('inventory.expiry_needs_lot_tracking', { name });
   }
 }

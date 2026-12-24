@@ -1,0 +1,125 @@
+{
+  "_": "Solo puede acortarse. Lo lee tools/verify/screen-permissions.mjs, que falla si una entrada ya no existe.",
+  "pendientes": [
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/budgets/budget-form.page.html",
+      "que": "save()",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/chart-of-accounts/chart-of-accounts.page.html",
+      "que": "/accounting/general-ledger/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/chart-of-accounts/chart-of-accounts.page.html",
+      "que": "goToAccountForm(account.id)",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/daily-journal/daily-journal.page.html",
+      "que": "/accounting/journal-entries/:x/edit",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "ruta-inexistente",
+      "archivo": "features/accounting/data/chart-of-accounts.service.ts",
+      "que": "DELETE /chart-of-accounts/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/entry-templates/entry-template-form.page.html",
+      "que": "save()",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/fixed-assets/depreciation-run.page.html",
+      "que": "/accounting/fixed-assets/:x/edit",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/fixed-assets/fixed-asset-categories.page.html",
+      "que": "/accounting/fixed-assets/categories/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/fixed-assets/fixed-asset-reconciliation.page.html",
+      "que": "/accounts-payable/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/fixed-assets/fixed-asset.page.html",
+      "que": "/accounting/fixed-assets/categories/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/fixed-assets/fixed-asset.page.html",
+      "que": "/accounts-payable/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/journal-entries/journal-entries.page.html",
+      "que": "/accounting/journal-entries/:x/edit",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/journal-form/journal-form.page.html",
+      "que": "onSubmit()",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/journal-list/journal-list.page.html",
+      "que": "remove(journal)",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/periods/periods.page.html",
+      "que": "close(period)",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/periods/periods.page.html",
+      "que": "reopen(period)",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/accounting/recurring/recurring-entry-form.page.html",
+      "que": "save()",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/ai/close/close-assistant.component.html",
+      "que": "/accounts-payable",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/ai/close/close-assistant.component.html",
+      "que": "/reports/anomalies",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "tipo": "sin-permiso",
+      "archivo": "features/masters/taxes/taxes.page.html",
+      "que": "saveState()",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import { catchError, of } from 'rxjs';
 import { LucideAngularModule, MapPin, Plus } from 'lucide-angular';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { Branch, BranchesService, SaveBranch } from '../../../../core/tenancy/branches.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
@@ -63,6 +64,7 @@ export class BranchesSettingsPage implements OnInit {
   private readonly api = inject(BranchesService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
@@ -112,7 +114,7 @@ export class BranchesSettingsPage implements OnInit {
     // `#settings/branches/new`: open the form on arrival, then leave the fragment at the section.
     if (this.router.url.split('#')[1] === 'settings/branches/new') {
       this.openCreate();
-      void this.router.navigate([], { fragment: 'settings/branches', replaceUrl: true });
+      void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: 'settings/branches', replaceUrl: true });
     }
   }
 
@@ -240,16 +242,10 @@ export class BranchesSettingsPage implements OnInit {
   }
 
   async remove(branch: Branch): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'branches.settings.delete_title',
-      message: 'branches.settings.delete_message',
-      messageParams: { name: branch.name },
-      confirmText: 'branches.settings.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('delete_branch', { name: branch.name });
+    if (!consent) return;
     this.api
-      .remove(branch.id)
+      .remove(branch.id, consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

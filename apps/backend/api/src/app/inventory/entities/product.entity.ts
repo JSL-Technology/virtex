@@ -2,20 +2,13 @@
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ProductCategory } from './product-category.entity';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
+import { scalePluTransformer } from '../contracts/scale-plu';
 import {
   numericTransformer,
   numericTransformerNotNull,
 } from '../../common/database/numeric.transformer';
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  JoinColumn,
-  Index,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, Index, OneToMany, Check } from 'typeorm';
+import type { ProductUnitConversion } from './product-unit-conversion.entity';
 
 export enum ProductStatus {
   ACTIVE = 'Active',
@@ -43,12 +36,18 @@ export enum ProductKind {
 }
 
 @Entity({ name: 'products' })
+@Check('CHK_products_tracks_expiry', `"tracks_expiry" = false OR "trackingMethod" <> 'NONE'`)
 @Index(['organizationId', 'sku'], { unique: true, where: '"sku" IS NOT NULL' })
 @Index(['organizationId', 'name'], { unique: true })
 @Index('UQ_products_organization_barcode', ['organizationId', 'barcode'], {
   unique: true,
   where: '"barcode" IS NOT NULL',
 })
+@Index('UQ_products_organization_scale_plu', ['organizationId', 'scalePlu'], {
+  unique: true,
+  where: '"scale_plu" IS NOT NULL',
+})
+@Check('CHK_products_scale_plu', `"scale_plu" IS NULL OR "scale_plu" ~ '^(0|[1-9][0-9]{0,5})$'`)
 // Filing the register by category is the first thing anybody does with one.
 @Index('IDX_products_org_created', ['organizationId', 'createdAt', 'id'])
 @Index('IDX_products_category_id', ['categoryId'])
@@ -80,6 +79,15 @@ export class Product {
    */
   @Column({ type: 'varchar', length: 64, nullable: true, transformer: blankToNullTransformer })
   barcode?: string | null;
+
+  /**
+   * The item's code in the shop's scales — its PLU — when it is weighed or priced at a
+   * label-printing scale (doc 15, V6). The till reads it back from the label's EAN-13
+   * (`readScaleLabel`). Digits only, kept without leading zeros, unique among the company's
+   * products: `00123` on a label and `123` here are the same item.
+   */
+  @Column({ name: 'scale_plu', type: 'varchar', length: 6, nullable: true, transformer: scalePluTransformer })
+  scalePlu?: string | null;
 
   @Column({ type: 'varchar', length: 120, nullable: true, transformer: blankToNullTransformer })
   brand?: string | null;
@@ -153,6 +161,21 @@ export class Product {
   /** Unit of measure code (`UND`, `KG`, `HR`, `LT`…), mapped to the authority's catalogue on send. */
   @Column({ name: 'unit_of_measure', type: 'varchar', length: 16, default: 'UND' })
   unitOfMeasure: string;
+
+  /**
+   * The unit a purchase line takes unless it says otherwise — a box bought from the supplier of
+   * a product stocked by the piece (INV-14). `null`: the stock unit. Always convertible to it.
+   */
+  @Column({ name: 'purchase_unit_of_measure', type: 'varchar', length: 16, nullable: true })
+  purchaseUnitOfMeasure?: string | null;
+
+  /** The unit a sales line takes unless it says otherwise; `null`: the stock unit. */
+  @Column({ name: 'sales_unit_of_measure', type: 'varchar', length: 16, nullable: true })
+  salesUnitOfMeasure?: string | null;
+
+  /** What its own packagings hold of the stock unit — «CJ = 24» (INV-14). Read with the product. */
+  @OneToMany('ProductUnitConversion', 'product')
+  unitConversions?: ProductUnitConversion[];
 
   /**
    * How this item is treated for consumption tax, and at what rate.
@@ -260,4 +283,12 @@ export class Product {
       'Define si el producto se traza por lote, número de serie o ninguno.',
   })
   trackingMethod: TrackingMethod;
+
+  /**
+   * Whether its lots carry an expiry date (V4): a lot received without one is refused, goods leave
+   * first-expired-first-out, and an expired lot is never sold. Only for a product tracked by lot or
+   * serial — a product without lots has nowhere to keep the date.
+   */
+  @Column({ name: 'tracks_expiry', type: 'boolean', default: false })
+  tracksExpiry: boolean;
 }

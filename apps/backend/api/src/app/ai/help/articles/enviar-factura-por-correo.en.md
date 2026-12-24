@@ -1,6 +1,6 @@
 ---
 title: E-mailing an invoice with a message
-route: /invoices
+opens: invoices
 ---
 
 ## How it is sent

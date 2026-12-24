@@ -1,3 +1,4 @@
+import type { MovedLot } from '../../inventory/contracts/stock-lots.contract';
 import {
   Check,
   Column,
@@ -30,10 +31,18 @@ export interface PosSaleItem {
   priceListId?: string | null;
   quantity: number;
   taxRate: number;
+  /**
+   * The discount granted on the line, off `price × quantity` (audit 2026-11-07, INV-04). Absent on
+   * a line without one, and on every sale rung before discounts existed.
+   */
+  discountAmount?: number;
+  /** What the line is charged before tax, net of its discount: the tax base. */
   lineSubtotal: number;
   lineTax: number;
   /** A service line: reported as services in the 607 and credited to service revenue. */
   isService?: boolean;
+  /** The lots or serial numbers the line took, in stock units, as the kardex recorded them (V4). */
+  lots?: MovedLot[];
 }
 
 /** One tender of a till sale. */
@@ -56,6 +65,7 @@ export interface PosPayment {
 @Entity({ name: 'pos_sales' })
 @Check('CHK_pos_sales_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Check('CHK_pos_sales_buyer_named', `"customer_tax_id" IS NULL OR "customerName" IS NOT NULL`)
+@Check('CHK_pos_sales_discount_total', '"discount_total" >= 0')
 @Index('IDX_pos_sales_org_created', ['organizationId', 'createdAt'])
 @Index('UQ_pos_sales_org_idempotency_key', ['organizationId', 'idempotencyKey'], { unique: true, where: '"idempotency_key" IS NOT NULL' })
 @Index('IDX_pos_sales_org_shift', ['organizationId', 'shiftId'])
@@ -109,8 +119,16 @@ export class PosSale {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   items: PosSaleItem[];
 
+  /** The lines' amounts before tax, net of their discounts: the sale's tax base. */
   @Column({ type: 'numeric', precision: 14, scale: 2, transformer: numericTransformerNotNull, default: 0 })
   subtotal: number;
+
+  /**
+   * The discounts granted on the lines, already off `subtotal` (audit 2026-11-07, INV-04): the
+   * amount before them is `subtotal + discountTotal`. Posted to the sales discounts account.
+   */
+  @Column({ name: 'discount_total', type: 'numeric', precision: 14, scale: 2, transformer: numericTransformerNotNull, default: 0 })
+  discountTotal: number;
 
   @Column({ type: 'numeric', precision: 14, scale: 2, transformer: numericTransformerNotNull, default: 0 })
   tax: number;

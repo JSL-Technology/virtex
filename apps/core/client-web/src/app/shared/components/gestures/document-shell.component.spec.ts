@@ -111,7 +111,7 @@ describe('DocumentShellComponent', () => {
     // sobre datos que no se tienen.
     expect(el.querySelector('.history')).toBeNull();
 
-    (el.querySelector('.ds__retry') as HTMLButtonElement).click();
+    (el.querySelector('[role="alert"] button') as HTMLButtonElement).click();
     expect(host.reloads).toBe(1);
   });
 

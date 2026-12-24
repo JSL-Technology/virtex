@@ -26,6 +26,7 @@ import { AppError, ErrorHandlerService, retryAfterOf } from '../../../core/servi
 import { relativeWait } from '../../../shared/utils/relative-wait';
 import { HttpErrorResponse } from '@angular/common/http';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxDialogComponent } from '../../../shared/components/dialog';
 
 /** The reasons a session can end by itself, and what the sign-in page says about each. */
 const SIGN_OUT_NOTICE: Record<string, string | undefined> = {
@@ -38,6 +39,7 @@ const SIGN_OUT_NOTICE: Record<string, string | undefined> = {
   selector: 'app-login',
   standalone: true,
   imports: [
+    VxDialogComponent,
     CommonModule,
     ReactiveFormsModule,
     RouterModule,

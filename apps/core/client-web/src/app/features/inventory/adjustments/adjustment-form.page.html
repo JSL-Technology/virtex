@@ -89,7 +89,7 @@
         <lucide-icon [img]="WarnIcon" size="18" aria-hidden="true"></lucide-icon>
         <p>
           {{ 'inventory.adjustments.accounts_missing' | translate }}
-          <a [href]="settingsLink">{{ 'inventory.adjustments.accounts_missing_link' | translate }}</a>
+          <a [appOpens]="{ type: 'settings_inventory_accounts' }">{{ 'inventory.adjustments.accounts_missing_link' | translate }}</a>
         </p>
       </div>
     }
@@ -306,6 +306,20 @@
                   </td>
                 }
               </tr>
+              @if (line.get('productId')?.value) {
+                <!-- El lote o la serie que cuenta o mueve la línea (V4); oculto si el artículo no lleva lotes. -->
+                <tr class="lot-row" [formGroupName]="i">
+                  <td [attr.colspan]="editable() ? 9 : 8">
+                    <vx-lot-lines
+                      formControlName="lots"
+                      mode="identity"
+                      [productId]="line.get('productId')?.value"
+                      [warehouseId]="form.get('warehouseId')?.value || null"
+                      [readonly]="!editable()"
+                    />
+                  </td>
+                </tr>
+              }
             }
           </tbody>
           @if (lines.length > 0) {

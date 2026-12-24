@@ -10,8 +10,8 @@ import {
   S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import { Readable } from 'stream';
-import { StorageService, StoredFileStream } from '../storage.service';
-import { NotFoundError, ServiceUnavailableError } from '../../i18n/localized.exception';
+import { StorageService, StoredFileStream, storageUnavailable } from '../storage.service';
+import { NotFoundError } from '../../i18n/localized.exception';
 
 /**
  * S3 storage: the only driver a deployment may use (PLT-STO-01).
@@ -70,7 +70,7 @@ export class S3StorageStrategy extends StorageService {
     } catch (error) {
       if (isMissingObject(error)) throw new NotFoundError('storage.file_not_available');
       this.logger.error(`S3 read failed (${storageKey}): ${(error as Error).message}`, error);
-      throw new ServiceUnavailableError('storage.temporarily_unavailable');
+      throw storageUnavailable();
     }
     return {
       stream: result.Body as Readable,

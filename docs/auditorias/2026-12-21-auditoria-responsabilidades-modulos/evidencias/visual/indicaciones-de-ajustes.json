@@ -1,0 +1,754 @@
+{
+ "resumen": {
+  "mensajes_con_indicacion": 57,
+  "llaman_al_area": {
+   "Configuración": 14,
+   "Ajustes": 43
+  },
+  "resultado": {
+   "no existe con ese nombre": 26,
+   "sección": 25,
+   "grupo": 6
+  },
+  "nombres_inexistentes": {
+   "Cierre": 1,
+   "Facturación": 8,
+   "Subsidiarias": 1,
+   "Fiscal": 1,
+   "Cuentas por defecto": 1,
+   "Finanzas": 2,
+   "Contabilidad": 8,
+   "Impuestos": 4
+  }
+ },
+ "detalle": [
+  {
+   "mensaje": "accounting.posting_date_beyond_horizon",
+   "area": "Configuración",
+   "indica": "Cierre",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "La fecha {{date}} queda más allá de lo que la empresa admite contabilizar por adelantado: hasta el {{limit}} ({{days}} días desde hoy, o el fin del período en curso). Si la fecha es correcta, amplía el plazo en Configuración › Cierre.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "audit_adjustments.confirm_without_approval",
+   "area": "Configuración",
+   "indica": "Aprobaciones",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No hay una política de aprobación para ajustes de auditoría: el ajuste por {{amount}} se contabilizará ahora mismo en el ejercicio cerrado, con fecha {{date}} y a tu nombre. Para que otra persona lo apruebe antes, crea una política en Configuración › Aprobaciones.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "auth.checkout_complete.trial_what_happens",
+   "area": "Configuración",
+   "indica": "Facturación",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Al terminar la prueba, tu suscripción continuará con el plan elegido y se cobrará el primer periodo. Si no quieres seguir, cancélala antes desde Configuración › Facturación y no se te cobrará nada.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Facturación electrónica",
+    "Plan y facturación"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "branches.access.no_branches",
+   "area": "Configuración",
+   "indica": "Sucursales",
+   "catalogos": [
+    "cliente"
+   ],
+   "texto": "Esta empresa aún no tiene sucursales. Créalas en Configuración › Sucursales.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "compliance.no_active_ncf_sequence_type_type",
+   "area": "Ajustes",
+   "indica": "Comprobantes fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No hay una secuencia de NCF activa para el tipo {{type}}. Registra el rango autorizado por la DGII en Ajustes › Comprobantes fiscales antes de emitir este comprobante.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "consolidation.warning.no_acquisition_cost",
+   "area": "Ajustes",
+   "indica": "Subsidiarias",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "{{member}} no tiene costo de adquisición: la inversión no se elimina y el patrimonio a la adquisición queda en el patrimonio del grupo. Registra el costo en Ajustes › Subsidiarias.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "contacts.customer_form.automatic_reminders_hint",
+   "area": "Configuración",
+   "indica": "Operaciones › Cobranza",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Desmárcalo para recordarle solo a mano, desde Cobranza. Los recordatorios automáticos se activan en Configuración › Operaciones › Cobranza.",
+   "resultado": "grupo"
+  },
+  {
+   "mensaje": "einvoicing.certificate.none_active",
+   "area": "Ajustes",
+   "indica": "Comprobantes fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No hay un certificado digital activo para firmar los comprobantes electrónicos que exige la autoridad fiscal ({{authority}}). Cárgalo en Ajustes › Comprobantes fiscales.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "einvoicing.certificate.organization_has_no_tax_id",
+   "area": "Ajustes",
+   "indica": "Empresa",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Tu empresa no tiene {{label}} registrado. Complétalo en Ajustes › Empresa antes de cargar el certificado o emitir comprobantes electrónicos.",
+   "resultado": "grupo"
+  },
+  {
+   "mensaje": "einvoicing.do.issuer_registered_address_required_fill_under",
+   "area": "Ajustes",
+   "indica": "Empresa",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "la dirección fiscal del emisor es obligatoria; complétala en Ajustes → Empresa",
+   "resultado": "grupo"
+  },
+  {
+   "mensaje": "einvoicing.do.municipality_code_not_in_dgii_catalogue",
+   "area": "Ajustes",
+   "indica": "Empresa",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "«{{value}}» no es un código de municipio del catálogo de la DGII (seis dígitos, p. ej. 320100); revisa la ciudad en Ajustes › Empresa",
+   "resultado": "grupo"
+  },
+  {
+   "mensaje": "einvoicing.do.province_code_not_in_dgii_catalogue",
+   "area": "Ajustes",
+   "indica": "Empresa",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "«{{value}}» no es un código de provincia del catálogo de la DGII (seis dígitos, p. ej. 320000); revisa la provincia en Ajustes › Empresa",
+   "resultado": "grupo"
+  },
+  {
+   "mensaje": "einvoicing.do.range_authorization_has_no_expiry_date",
+   "area": "Ajustes",
+   "indica": "Comprobantes fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "la autorización del rango no tiene fecha de vencimiento registrada; añádela en Ajustes › Comprobantes fiscales",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "einvoicing.mx.issuer_tax_regime_missing_set_under",
+   "area": "Ajustes",
+   "indica": "Fiscal",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Falta el régimen fiscal del emisor. Confígúralo en Ajustes → Fiscal.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Comprobantes fiscales",
+    "Jurisdicciones fiscales"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "inflation_adjustment.net_monetary_account_missing",
+   "area": "Configuración",
+   "indica": "Cuentas por defecto",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Falta la cuenta del resultado por exposición a la inflación (Configuración › Cuentas por defecto).",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "invoices.cost_accounts_not_configured",
+   "area": "Ajustes",
+   "indica": "Cuentas predeterminadas",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No se puede emitir {{invoice}}: la empresa no tiene configuradas las cuentas de inventario y de costo de ventas. Configúralas en Ajustes › Cuentas predeterminadas; sin ellas, la salida de mercancía no tendría su asiento.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.detail.regime.hint.not_configured",
+   "area": "Ajustes",
+   "indica": "Facturación electrónica",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Revisa el certificado y la transmisión en Ajustes › Facturación electrónica; al guardarlos se reintenta solo.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.document_fiscal_attributes_missing",
+   "area": "Ajustes",
+   "indica": "Perfil de la empresa › Datos fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "{{authority}} pide en cada comprobante estos datos y la empresa no los tiene definidos: {{fields}}. Defínelos en Ajustes › Perfil de la empresa › Datos fiscales, o indícalos en el documento.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.document_type_not_allowed_by_emission_mode",
+   "area": "Ajustes",
+   "indica": "Comprobantes fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Tu empresa no emite comprobantes {{type}}: revisa la modalidad de emisión en Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.document_type_undetermined",
+   "area": "Ajustes",
+   "indica": "Empresa",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No se puede determinar el tipo de comprobante: falta un dato fiscal de la empresa que {{authority}} exige (por ejemplo, su condición frente al impuesto). Complétalo en Ajustes › Empresa.",
+   "resultado": "grupo"
+  },
+  {
+   "mensaje": "invoices.gaps.document_fiscal_attributes",
+   "area": "Ajustes",
+   "indica": "Perfil de la empresa › Datos fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "los datos fiscales que la autoridad pide en cada comprobante (Ajustes › Perfil de la empresa › Datos fiscales)",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.gaps.fiscal_sequence",
+   "area": "Ajustes",
+   "indica": "Comprobantes fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "un rango de numeración fiscal vigente autorizado por la autoridad tributaria (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.gaps.fiscal_sequence_electronic",
+   "area": "Ajustes",
+   "indica": "Comprobantes fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "un rango de numeración electrónica vigente autorizado por la autoridad tributaria (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.gaps.fiscal_sequence_traditional",
+   "area": "Ajustes",
+   "indica": "Comprobantes fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "un rango de numeración tradicional (impresa) vigente autorizado por la autoridad tributaria (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.gaps.issuer_tax_id",
+   "area": "Ajustes",
+   "indica": "Perfil de la empresa",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "la identificación fiscal de tu empresa (Ajustes › Perfil de la empresa)",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.gaps.signing_certificate",
+   "area": "Ajustes",
+   "indica": "Comprobantes fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "un certificado digital vigente para firmar comprobantes electrónicos (Ajustes › Comprobantes fiscales o Facturación electrónica, según tu país)",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.gratuitous.no_giveaway_account",
+   "area": "Ajustes",
+   "indica": "Finanzas",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Configura la cuenta de obsequios y muestras entregados en Ajustes › Finanzas antes de emitir una entrega gratuita.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "invoices.issuer_tax_id_required",
+   "area": "Ajustes",
+   "indica": "Perfil de la empresa",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No se puede emitir un comprobante fiscal sin la identificación fiscal de tu empresa: el documento y las declaraciones la exigen. Regístrala en Ajustes › Perfil de la empresa.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.issuing_point_missing",
+   "area": "Ajustes",
+   "indica": "Facturación electrónica",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "{{authority}} numera por establecimiento y punto de emisión, y no están indicados. Configúralos en la sucursal o en Ajustes › Facturación electrónica.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "invoices.new.gratuitous_account_missing",
+   "area": "Ajustes",
+   "indica": "Finanzas",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Antes de emitirla, configura la cuenta de obsequios y muestras en Ajustes › Finanzas.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "invoices.no_journal_code_organization_create_under",
+   "area": "Ajustes",
+   "indica": "Contabilidad",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No existe el diario \"{{code}}\" para esta organización. Créalo en Ajustes → Contabilidad.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "invoices.no_tax_rate_in_force_on_date",
+   "area": "Ajustes",
+   "indica": "Impuestos",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No hay ninguna tasa de impuesto registrada para {{countryCode}} en la fecha {{date}}. Registra la tasa vigente en esa fecha en Ajustes › Impuestos, indicando desde cuándo aplica.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": true
+  },
+  {
+   "mensaje": "invoices.organization_accounting_setup_incomplete_accounts_receivable",
+   "area": "Ajustes",
+   "indica": "Contabilidad",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "La configuración contable de la organización está incompleta: se requieren las cuentas de Cuentas por Cobrar, Ingresos por Ventas e Impuesto sobre Ventas por Pagar. Revísalas en Ajustes → Contabilidad.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "invoices.organization_cannot_invoice_yet",
+   "area": "Ajustes",
+   "indica": "Contabilidad",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "La organización todavía no puede facturar. Falta: {{missing}}. Complétalo en Ajustes → Contabilidad.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "invoices.organization_has_no_default_ledger_create",
+   "area": "Ajustes",
+   "indica": "Contabilidad",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "La organización no tiene un libro contable por defecto. Créalo en Ajustes → Contabilidad.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "invoices.transmission_not_configured",
+   "area": "Ajustes",
+   "indica": "Facturación electrónica",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Configura la transmisión a la autoridad fiscal ({{country}}) en Ajustes › Facturación electrónica antes de emitir un documento electrónico: sin ella el número se gastaría en un documento que la autoridad nunca recibiría.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "legal.terms.s3.body",
+   "area": "Configuración",
+   "indica": "Facturación",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "La prueba gratuita dura lo que se indica al registrarse y no genera ningún cargo. Al terminar, la suscripción continúa con el plan elegido y se cobra por adelantado en cada periodo, en la moneda mostrada y con los impuestos que correspondan, salvo que la canceles antes desde Configuración › Facturación. Puedes cancelar en cualquier momento; la cancelación surte efecto al final del periodo ya pagado. Los periodos parciales no se reembolsan, salvo cuando la ley lo exija.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Facturación electrónica",
+    "Plan y facturación"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "localization.no_jurisdictions_registered_country_code_so",
+   "area": "Ajustes",
+   "indica": "Impuestos",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No hay jurisdicciones registradas para {{countryCode}}, así que no se cobra impuesto. Regístralas en Ajustes → Impuestos si tienes obligación de recaudar.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": true
+  },
+  {
+   "mensaje": "localization.tax_configuration_required_before_invoicing",
+   "area": "Ajustes",
+   "indica": "Impuestos",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Configura los impuestos de tu empresa en {{countryCode}} (Ajustes → Impuestos) antes de facturar: sin ellos la factura saldría sin el impuesto que corresponde.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": true
+  },
+  {
+   "mensaje": "organizations.country_not_set",
+   "area": "Ajustes",
+   "indica": "Perfil de la empresa",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Esta empresa no tiene país configurado, y sin él no se puede validar un documento ni calcular una nómina. Fíjalo en Ajustes › Perfil de la empresa.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "pos.accounting_setup_incomplete",
+   "area": "Ajustes",
+   "indica": "Contabilidad",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "La caja no puede contabilizar esta venta: configura las cuentas de caja, banco, ingresos por ventas e impuesto por pagar en Ajustes › Contabilidad.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "pos.cash_variance_account_missing",
+   "area": "Ajustes",
+   "indica": "Cuentas predeterminadas",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No se puede cerrar el turno: la diferencia de caja no tiene dónde contabilizarse. Configura las cuentas de caja y de faltantes y sobrantes de caja en Ajustes › Cuentas predeterminadas.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "pos.consumer_receipt_unavailable",
+   "area": "Ajustes",
+   "indica": "Comprobantes fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "La caja no puede cobrar: no hay una secuencia vigente para el comprobante de consumo ({{types}}) y en este país toda venta lleva comprobante fiscal. Regístrala en Ajustes › Comprobantes fiscales y vuelve a cobrar.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "pos.fiscal_attributes_missing",
+   "area": "Ajustes",
+   "indica": "Perfil de la empresa › Datos fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "La caja no puede emitir comprobantes fiscales: cada comprobante declara datos que tu empresa no ha definido ({{fields}}), y en este país toda venta lleva uno. Defínelos en Ajustes › Perfil de la empresa › Datos fiscales.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "pos.issuer_tax_id_required",
+   "area": "Ajustes",
+   "indica": "Perfil de la empresa",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "La caja no puede emitir comprobantes fiscales sin la identificación fiscal de tu empresa, y en este país toda venta lleva uno. Regístrala en Ajustes › Perfil de la empresa.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "pos.tax_needs_configuration",
+   "area": "Ajustes",
+   "indica": "Impuestos",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Este país calcula el impuesto por estado o municipio. Configúralo en Ajustes → Impuestos antes de cobrar.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": true
+  },
+  {
+   "mensaje": "pos.taxpayer_receipt_unavailable",
+   "area": "Ajustes",
+   "indica": "Comprobantes fiscales",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No hay una secuencia vigente para el comprobante con crédito fiscal ({{types}}). Regístrala en Ajustes › Comprobantes fiscales o cobra la venta como consumo, sin identificación del comprador.",
+   "resultado": "sección"
+  },
+  {
+   "mensaje": "procurement.landed_cost.cost_of_sales_account_not_configured",
+   "area": "Ajustes",
+   "indica": "Contabilidad",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Configura la cuenta de costo de ventas en Ajustes › Contabilidad: parte del costo cae sobre mercancía ya vendida.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "procurement.landed_cost.inventory_account_not_configured",
+   "area": "Ajustes",
+   "indica": "Contabilidad",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Configura la cuenta de inventario en Ajustes › Contabilidad.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "reports.no_default_ledger_configured_set_one",
+   "area": "Ajustes",
+   "indica": "Contabilidad",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "No hay un libro contable por defecto configurado. Defínelo en Ajustes → Contabilidad antes de generar el reporte.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Contabilidad e impuestos"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "saas.limit_reached.body",
+   "area": "Configuración",
+   "indica": "Facturación",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Tu plan permite {{limit}} {{resource}}. Amplía el plan en Configuración → Facturación para seguir trabajando.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Facturación electrónica",
+    "Plan y facturación"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "saas.limit_warning.body",
+   "area": "Configuración",
+   "indica": "Facturación",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "Has usado {{used}} de {{limit}} {{resource}} de tu plan. Puedes ampliarlo en Configuración → Facturación antes de alcanzarlo.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Facturación electrónica",
+    "Plan y facturación"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "saas.payment_failed.amount_charge_could_not_completed_we",
+   "area": "Configuración",
+   "indica": "Facturación",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "El cobro de {{amount}} no se pudo completar. Lo reintentaremos el {{nextAttempt}} y tu acceso continúa hasta el {{gracePeriodEnd}}. Actualiza tu método de pago en Configuración → Facturación.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Facturación electrónica",
+    "Plan y facturación"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "saas.payment_failed.amount_charge_could_not_completed_your",
+   "area": "Configuración",
+   "indica": "Facturación",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "El cobro de {{amount}} no se pudo completar. Tu acceso continúa hasta el {{gracePeriodEnd}}. Actualiza tu método de pago en Configuración → Facturación.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Facturación electrónica",
+    "Plan y facturación"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "saas.payment_failed.body",
+   "area": "Configuración",
+   "indica": "Facturación",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "El cobro de {{amount}} no se pudo completar. Actualiza tu método de pago en Configuración → Facturación.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Facturación electrónica",
+    "Plan y facturación"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "saas.payment_failed.body_retry",
+   "area": "Configuración",
+   "indica": "Facturación",
+   "catalogos": [
+    "cliente",
+    "api"
+   ],
+   "texto": "El cobro de {{amount}} no se pudo completar. Lo reintentaremos el {{nextAttempt}}. Actualiza tu método de pago en Configuración → Facturación.",
+   "resultado": "no existe con ese nombre",
+   "parecidos": [
+    "Facturación electrónica",
+    "Plan y facturación"
+   ],
+   "esta_en_un_modulo": false
+  },
+  {
+   "mensaje": "mail.mail_test.note",
+   "area": "Configuración",
+   "indica": "Correo saliente",
+   "catalogos": [
+    "api"
+   ],
+   "texto": "Lo enviaste tú desde Configuración › Correo saliente.",
+   "resultado": "sección"
+  }
+ ]
+}

@@ -33,6 +33,31 @@ describe('datasheet book DTOs', () => {
       pipe.transform({ name: 'QA', sheets: [{ name: 'Hoja 1', index: 0, cells: { A1: { v: 1 } } }] }, { type: 'body', metatype: CreateDatasheetBookDto }),
     ).resolves.toBeInstanceOf(CreateDatasheetBookDto);
   });
+
+  const sheet = (fields: object) =>
+    pipe.transform({ name: 'QA', sheets: [{ name: 'Hoja 1', index: 0, ...fields }] }, { type: 'body', metatype: CreateDatasheetBookDto });
+
+  it('accept what the editor saves: formulas, formats and the values of a snapshot', async () => {
+    await expect(
+      sheet({
+        cells: { A1: { v: '=TOTAL_SALES()', t: 'currency' }, AB12: { v: true }, B2: { v: null } },
+        snapshot: { takenAt: '2026-12-23T14:05:00.000Z', values: { TOTAL_SALES: 1500.5, COMPANY_NAME: 'QA' } },
+      }),
+    ).resolves.toBeInstanceOf(CreateDatasheetBookDto);
+    await expect(sheet({ snapshot: null })).resolves.toBeInstanceOf(CreateDatasheetBookDto);
+  });
+
+  it.each([
+    ['a list of rows', { cells: [['a', 'b']] }],
+    ['an address that is not one', { cells: { 'A0; DROP': { v: 1 } } }],
+    ['a cell that holds an object', { cells: { A1: { v: { nested: true } } } }],
+    ['a format nobody draws', { cells: { A1: { v: 1, t: 'barcode' } } }],
+    ['more cells than a sheet holds', { cells: Object.fromEntries(Array.from({ length: 20_001 }, (_, row) => [`A${row + 1}`, { v: 1 }])) }],
+    ['a snapshot without its moment', { snapshot: { values: { TOTAL_SALES: 1 } } }],
+    ['a snapshot value that is not a figure or a text', { snapshot: { takenAt: '2026-12-23T14:05:00Z', values: { TOTAL_SALES: [1] } } }],
+  ])('refuse %s', async (_what, fields) => {
+    await expect(sheet(fields)).rejects.toBeInstanceOf(BadRequestException);
+  });
 });
 
 describeWithDb('datasheet books across tenants', () => {
@@ -90,6 +115,17 @@ describeWithDb('datasheet books across tenants', () => {
     ).rejects.toMatchObject({ messageKey: 'datasheets.sheet_not_found' });
     const [sheet] = await ds.query(`SELECT name FROM datasheet_sheets WHERE id = $1`, [theirSheet.id]);
     expect(sheet.name).toBe(theirSheet.name);
+  });
+
+  it('a saved sheet comes back as it was, snapshot included, and live again without it', async () => {
+    const cells = { A1: { v: '=TOTAL_SALES()', t: 'currency' as const }, C3: { v: 'QA' } };
+    const snapshot = { takenAt: '2026-12-23T14:05:00.000Z', values: { TOTAL_SALES: 1500.5 } };
+    const book = await service.create({ name: 'QA', sheets: [{ name: 'Hoja 1', index: 0, cells, snapshot }] } as CreateDatasheetBookDto, userA as never);
+    expect(book.sheets).toEqual([expect.objectContaining({ cells, snapshot })]);
+
+    const [saved] = book.sheets;
+    const live = await service.update(book.id, { sheets: [{ id: saved.id, name: saved.name, index: 0, snapshot: null }] } as UpdateDatasheetBookDto, userA as never);
+    expect(live.sheets).toEqual([expect.objectContaining({ id: saved.id, cells, snapshot: null })]);
   });
 
   it('a new book refuses sheets that name an id', async () => {

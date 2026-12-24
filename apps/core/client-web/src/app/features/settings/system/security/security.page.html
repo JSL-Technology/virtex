@@ -14,12 +14,12 @@
         <p class="sec__hint" role="status">{{ 'settings.sections.loading' | translate }}</p>
       }
       <p class="sec__links">
-        <a [routerLink]="[]" fragment="settings/account-security">{{ 'settings.security.own_second_factor' | translate }}</a>
+        <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/account-security">{{ 'settings.security.own_second_factor' | translate }}</a>
         ·
-        <a [routerLink]="[]" fragment="settings/sso">{{ 'settings.security.single_sign_on' | translate }}</a>
+        <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/sso">{{ 'settings.security.single_sign_on' | translate }}</a>
         @if (canReadTrail) {
           ·
-          <a [routerLink]="[]" fragment="settings/audit-trail">{{ 'settings.security.open_trail' | translate }}</a>
+          <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/audit-trail">{{ 'settings.security.open_trail' | translate }}</a>
         }
       </p>
     </section>

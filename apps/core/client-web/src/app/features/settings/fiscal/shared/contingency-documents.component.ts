@@ -4,7 +4,8 @@ import { RouterLink } from '@angular/router';
 import { composeKey } from '@virtex/shared/types';
 import { FORMAT_PIPES, FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import { Subscription, firstValueFrom } from 'rxjs';
-import { DialogService } from '../../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
@@ -42,7 +43,7 @@ interface Run {
 @Component({
   selector: 'vx-contingency-documents',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, RouterLink, HasPermissionDirective, VxAuthorityMessageComponent, VxBadgeComponent, VxPagerComponent, VxTabsComponent],
+  imports: [NonePipe, TranslateModule, ...FORMAT_PIPES, RouterLink, HasPermissionDirective, VxAuthorityMessageComponent, VxBadgeComponent, VxPagerComponent, VxTabsComponent],
   templateUrl: './contingency-documents.component.html',
   styleUrls: ['./contingency-documents.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,7 +51,7 @@ interface Run {
 export class ContingencyDocumentsComponent {
   private readonly api = inject(FiscalContingencyService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly format = inject(FormatService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -156,11 +157,13 @@ export class ContingencyDocumentsComponent {
     return document.invoiceId ?? document.posSaleId ?? document.posSaleReturnId ?? (document.vendorBillId as string);
   }
 
-  protected replace(document: PaperDocument): void {
+  protected async replace(document: PaperDocument): Promise<void> {
     if (this.working()) return;
+    const asked = await this.consequences.ask('replace_paper_document', { number: document.fiscalNumber, authority: this.authority() });
+    if (!asked || this.working()) return;
     this.busy.set(this.idOf(document));
     this.api
-      .replace(document)
+      .replace(document, asked)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ fiscalNumber }) => {
@@ -177,19 +180,11 @@ export class ContingencyDocumentsComponent {
   protected async reissue(document: PaperDocument): Promise<void> {
     const replacement = document.replacement;
     if (!replacement || this.working()) return;
-    const reason = await this.dialog.prompt({
-      title: 'invoices.detail.unreceived.reissue_title',
-      message: 'settings.fiscal.contingency.reissue_message',
-      messageParams: { number: document.fiscalNumber, authority: this.authority() },
-      placeholder: 'invoices.detail.rejection.reason',
-      minLength: 3,
-      tooShort: 'accounts_payable.detail.self_issued_reissue_too_short',
-      confirmText: 'invoices.detail.unreceived.reissue',
-    });
-    if (!reason) return;
+    const asked = await this.consequences.ask('reissue_paper_replacement', { number: document.fiscalNumber, authority: this.authority() });
+    if (!asked || this.working()) return;
     this.busy.set(this.idOf(document));
     this.api
-      .reissue(replacement.submissionId, reason.trim())
+      .reissue(replacement.submissionId, asked)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ fiscalNumber }) => {
@@ -207,21 +202,15 @@ export class ContingencyDocumentsComponent {
   protected async replaceAll(): Promise<void> {
     if (this.working()) return;
     const total = this.pending();
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.fiscal.contingency.replace_all_title',
-      message: 'settings.fiscal.contingency.replace_all_message',
-      messageParams: { count: this.format.number(total, '1.0-0'), authority: this.authority() },
-      confirmText: 'settings.fiscal.contingency.replace_all_confirm',
-      variant: 'primary',
-    });
-    if (!confirmed || this.working()) return;
+    const asked = await this.consequences.ask('replace_paper_documents', { count: total, authority: this.authority() });
+    if (!asked || this.working()) return;
 
     const id = this.contingencyId();
     this.run.set({ total, done: 0, replaced: 0, failed: [], running: true });
     let after: string | null = null;
     try {
       do {
-        const batch: ReplacementBatch = await firstValueFrom(this.api.replaceSome(id, BATCH, after));
+        const batch: ReplacementBatch = await firstValueFrom(this.api.replaceSome(id, BATCH, after, asked));
         if (this.left) return;
         if (this.contingencyId() !== id) {
           // Another contingency is on screen: this one goes no further, and what it did is counted.

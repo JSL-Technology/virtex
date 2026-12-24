@@ -144,10 +144,9 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
       useFactory: async (config: ConfigService) => {
         return {
           pinoHttp: {
-            // env-gating-allow: the log LEVEL and the pretty-printer. Not a security gate —
-            // getting this wrong costs verbose logs, not a weaker control.
-            level: config.get<string>('NODE_ENV') !== 'production' ? 'debug' : 'info',
-            // env-gating-allow: as above, the development pretty-printer.
+            level: config.getOrThrow<string>('LOG_LEVEL'),
+            // env-gating-allow: the development pretty-printer. Not a security gate — getting this
+            // wrong costs verbose logs, not a weaker control.
             transport: config.get<string>('NODE_ENV') !== 'production'
               ? { target: 'pino-pretty' }
               : undefined,

@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { provideTestCountryPack } from '../../../../core/api/country-pack.service.testing';
+import { AuthService } from '../../../../core/services/auth';
 import { NotificationService } from '../../../../core/services/notification';
 import { FiscalDocumentTypeView } from '../../data/fiscal-settings.service';
 import { OfflinePolicyView, SigningDevice } from '../../data/offline-tills.service';
@@ -21,6 +22,7 @@ describe('OfflineTillsCardComponent', () => {
   const base = `${environment.apiUrl}/pos/offline-signing`;
   const P = 'settings.fiscal.offline_tills';
   const HOUR = 3_600_000;
+  const held = jest.fn(() => true);
 
   const policy = (over: Partial<OfflinePolicyView> = {}): OfflinePolicyView => ({
     signingEnabled: true, leaseHours: 72, consumerReserve: 100, taxpayerReserve: 20, paperReserve: 20, supported: true,
@@ -63,9 +65,8 @@ describe('OfflineTillsCardComponent', () => {
     http.expectOne(`${base}/devices`).flush(now);
     fixture.detectChanges();
   };
-  const create = (rules: OfflinePolicyView, devices: SigningDevice[] = [], readonly = false) => {
+  const create = (rules: OfflinePolicyView, devices: SigningDevice[] = []) => {
     fixture = TestBed.createComponent(OfflineTillsCardComponent);
-    fixture.componentRef.setInput('readonly', readonly);
     fixture.componentRef.setInput('documentTypes', ['E31', 'E32', 'B02'].map((code) => ({ code, labelKey: `type.${code}`, name: code }) as FiscalDocumentTypeView));
     fixture.detectChanges();
     http.expectOne({ url: `${base}/policy`, method: 'GET' }).flush(rules);
@@ -77,19 +78,20 @@ describe('OfflineTillsCardComponent', () => {
     Object.values(notifications).forEach((mock) => mock.mockReset());
     await TestBed.configureTestingModule({
       imports: [OfflineTillsCardComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideTestCountryPack(), { provide: NotificationService, useValue: notifications }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideTestCountryPack(), { provide: AuthService, useValue: { hasPermissions: held } }, { provide: NotificationService, useValue: notifications }],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
 
   it('shows nothing to whoever may not decide it, nor where a till has nothing to keep', () => {
+    held.mockReturnValue(false);
     fixture = TestBed.createComponent(OfflineTillsCardComponent);
     fixture.detectChanges();
-    http.expectOne(`${base}/policy`).flush({}, { status: 403, statusText: 'Forbidden' });
-    fixture.detectChanges();
+    // Nothing is asked of a server that would refuse it.
+    http.expectNone(`${base}/policy`);
     expect(root().querySelector('section')).toBeNull();
-    expect(notifications.showHttpError).not.toHaveBeenCalled();
+    held.mockReturnValue(true);
     create(policy({ supported: false, documentTypes: { consumer: null, taxpayer: null, paper: null } }));
     expect(root().querySelector('section')).toBeNull();
   });
@@ -162,7 +164,7 @@ describe('OfflineTillsCardComponent', () => {
   it('calls each till what the till itself is called, never by the id of an unnamed one', () => {
     create(policy(), [device(), device({ id: 'd2', terminalId: 'CAJA-2' }), device({ id: 'd3', terminalId: 'CAJA-3', label: 'Mostrador' })]);
     const named = jest.spyOn(TestBed.inject(TranslateService), 'instant');
-    fixture.componentRef.setInput('readonly', true);
+    fixture.componentRef.setInput('documentTypes', []);
     fixture.detectChanges();
     expect(named).toHaveBeenCalledWith('pos.terminal_default_name');
     expect(fixture.componentInstance['nameOf'](device({ terminalId: 'CAJA-2' }))).toBe('CAJA-2');
@@ -210,12 +212,6 @@ describe('OfflineTillsCardComponent', () => {
     act('authorize', [device({ status: 'REVOKED', revokedAt: '2026-12-22T15:00:00Z' })]);
     expect(dialog()).toBeNull();
     expect(notifications.showWarning).toHaveBeenCalledWith(`${P}.changed`);
-    expect(button(`${P}.act.authorize`)).toBeUndefined();
-  });
-
-  it('read only, shows it and offers nothing', () => {
-    create(policy(), [device()], true);
-    expect(root().querySelector('fieldset')?.disabled).toBe(true);
     expect(button(`${P}.act.authorize`)).toBeUndefined();
   });
 });

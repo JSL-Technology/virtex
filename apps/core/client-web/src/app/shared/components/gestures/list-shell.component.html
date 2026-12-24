@@ -71,7 +71,7 @@
   -->
   <ng-content select="[listCreate]"></ng-content>
 
-  <div class="ls__body">
+  <div class="ls__body" [appKeyboardScroll]="titleKey() | translate">
     @switch (state()) {
       @case ('loading') {
         <!-- Esqueleto y no un texto: ocupa el sitio que ocuparán las filas, así que la lista no
@@ -84,14 +84,10 @@
         </div>
       }
       @case ('error') {
-        <div class="ls__state ls__state--error" role="alert">
-          <lucide-icon [img]="AlertIcon" size="28" aria-hidden="true"></lucide-icon>
-          <p class="ls__state-title">{{ error() | translate }}</p>
-          <button type="button" class="ls__retry" (click)="reload.emit()">
-            <lucide-icon [img]="ReloadIcon" size="15" aria-hidden="true"></lucide-icon>
-            <span>{{ 'common.retry' | translate }}</span>
-          </button>
-        </div>
+        <vx-error-state class="ls__state" [titleKey]="error()!" (retry)="reload.emit()" />
+      }
+      @case ('unknown') {
+        <vx-unknown-state class="ls__state" />
       }
       @case ('filtered') {
         <div class="ls__state">

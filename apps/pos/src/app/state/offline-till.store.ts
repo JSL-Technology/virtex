@@ -12,7 +12,7 @@ import { ContingencyDeclaration, DuplicatedSale, PosApiService, PosPayment, PosS
 import { TerminalConfigService } from '../core/terminal-config.service';
 import { TillScopeService } from '../core/till-scope.service';
 import { ToastService } from '../core/toast.service';
-import type { CartLine, CartTotals } from '../domain/cart';
+import type { CartTotals, PricedLine } from '../domain/cart';
 import { DocumentRefused } from '../domain/document-refused';
 import { newIdempotencyKey, newSaleId } from '../domain/idempotency';
 import {
@@ -29,6 +29,7 @@ import {
   takeNumber,
   undeclaredContingency,
 } from '../domain/offline-sale';
+import { offlineSaleItems } from '../domain/sale-items';
 import type { TillDocument } from '../domain/till-document';
 
 /** The longest reference the server keeps of a declared contingency. */
@@ -43,8 +44,9 @@ const SPENT_KEPT_MS = 7 * 24 * 60 * 60_000;
 /** A ticket to be rung without the server. */
 export interface OfflineOrder {
   shift: PosShift;
-  lines: readonly CartLine[];
-  totals: Pick<CartTotals, 'subtotal' | 'tax' | 'total'>;
+  /** As they are charged, discounts included (`priceLines`). */
+  lines: readonly PricedLine[];
+  totals: Pick<CartTotals, 'subtotal' | 'tax' | 'total' | 'discount'>;
   payments: PosPayment[];
   changeDue: number;
   customerName: string;
@@ -304,14 +306,7 @@ export class OfflineTillStore {
         key: saleId,
         payload: {
           terminalId,
-          items: order.lines.map((line) => ({
-            productId: line.productId,
-            productName: line.name,
-            price: line.price,
-            quantity: line.quantity,
-            taxRate: line.taxRate,
-            isService: line.kind === 'SERVICE',
-          })),
+          items: offlineSaleItems(order.lines),
           subtotal: order.totals.subtotal,
           tax: order.totals.tax,
           total: order.totals.total,

@@ -1,9 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
-import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Check } from 'typeorm';
+import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import type { Quote } from './quote.entity';
 import { Product } from '../../inventory/entities/product.entity';
 
 @Entity({ name: 'quote_lines' })
+@Check('CHK_quote_lines_stock_factor', '"stock_factor" > 0')
 export class QuoteLine {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -34,6 +35,19 @@ export class QuoteLine {
   /** Fractional: hours of service and kilograms are quoted too. It was an integer. */
   @Column('decimal', { precision: 18, scale: 6, transformer: numericTransformerNotNull })
   quantity: number;
+
+  /** The unit the line is quoted in; `null` on lines written before units converted — the stock unit. */
+  @Column({ name: 'unit_of_measure', type: 'varchar', length: 16, nullable: true })
+  unitOfMeasure?: string | null;
+
+  /**
+   * Stock units one unit of this line holds — 24 for a box of 24 of a product stocked by the piece
+   * (INV-14). Resolved when the line is written and frozen: a packaging changed later does not
+   * change what the document moves. 1 for a line in the stock unit, and for every line written
+   * before conversions existed, which moved one-for-one.
+   */
+  @Column('decimal', { name: 'stock_factor', precision: 24, scale: 12, default: 1, transformer: numericTransformerWithDefault })
+  stockFactor: number;
 
   @Column('decimal', { precision: 18, scale: 6, transformer: numericTransformerNotNull })
   unitPrice: number;

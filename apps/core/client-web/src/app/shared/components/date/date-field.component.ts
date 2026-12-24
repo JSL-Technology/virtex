@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, booleanAttribute, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { ControlValueAccessor, NgControl } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, CalendarDays } from 'lucide-angular';
@@ -104,9 +104,9 @@ export class VxDateFieldComponent implements ControlValueAccessor {
   /** `YYYY-MM-DD`. The other end of a range, usually. */
   readonly min = input<string | null>(null);
   readonly max = input<string | null>(null);
-  readonly required = input(false);
+  readonly required = input(false, { transform: booleanAttribute });
   /** Shown and focusable, not editable: a field of a finished step, say. */
-  readonly readonly = input(false);
+  readonly readonly = input(false, { transform: booleanAttribute });
   readonly ariaLabel = input<string | null>(null);
   readonly ariaLabelledBy = input<string | null>(null);
   readonly ariaDescribedBy = input<string | null>(null);

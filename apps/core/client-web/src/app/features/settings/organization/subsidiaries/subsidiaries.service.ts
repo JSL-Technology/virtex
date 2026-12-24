@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
+import { authorizing } from '../../../../core/services/step-up-actions';
 
 export interface Subsidiary {
   parentOrganizationId: string;
@@ -60,7 +61,7 @@ export class SubsidiariesService {
   }
 
   createSubsidiary(data: CreateSubsidiaryDto): Observable<Subsidiary> {
-    return this.http.post<Subsidiary>(this.apiUrl, data);
+    return this.http.post<Subsidiary>(this.apiUrl, data, authorizing('create_subsidiary', { company: data.legalName }));
   }
 
   /** Ownership, acquisition and end of control — what consolidation needs. Asks for step-up. */
@@ -68,11 +69,11 @@ export class SubsidiariesService {
    * Put an organization that already exists under this one: an acquisition (FINB-35). The caller
    * must administer both; the server refuses cycles and a company another parent controls.
    */
-  linkSubsidiary(data: LinkSubsidiaryDto): Observable<Subsidiary> {
-    return this.http.post<Subsidiary>(`${this.apiUrl}/link`, data);
+  linkSubsidiary(data: LinkSubsidiaryDto, company: string | undefined): Observable<Subsidiary> {
+    return this.http.post<Subsidiary>(`${this.apiUrl}/link`, data, authorizing('link_subsidiary', { company }));
   }
 
-  updateSubsidiary(subsidiaryId: string, data: UpdateSubsidiaryDto): Observable<Subsidiary> {
-    return this.http.patch<Subsidiary>(`${this.apiUrl}/${subsidiaryId}`, data);
+  updateSubsidiary(subsidiaryId: string, data: UpdateSubsidiaryDto, company: string | undefined): Observable<Subsidiary> {
+    return this.http.patch<Subsidiary>(`${this.apiUrl}/${subsidiaryId}`, data, authorizing('edit_subsidiary', { company }));
   }
 }

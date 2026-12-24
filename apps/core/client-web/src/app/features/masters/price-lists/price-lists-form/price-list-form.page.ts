@@ -2,7 +2,7 @@ import { Component, ChangeDetectionStrategy, inject, OnInit, signal, input, effe
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LucideAngularModule, Save, Plus, Trash2 } from 'lucide-angular';
+import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { PriceListsService, CreatePriceListDto, UpdatePriceListDto } from '../../../../core/api/price-lists.service';
 import { InventoryService } from '../../../../core/api/inventory.service';
 import { NotificationService } from '../../../../core/services/notification';
@@ -16,10 +16,11 @@ import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../s
 import { VX_SELECT } from '../../../../shared/components/select';
 import { TranslateModule, LocaleStore, VxCurrencyNamePipe, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { CurrenciesService, Currency } from '../../../../core/api/currencies.service';
+import { EditOnlyDirective } from '../../../../shared/directives/edit-only.directive';
 
 @Component({
   selector: 'app-price-list-form-page',
-  imports: [VxNumberInputDirective, ReactiveFormsModule, LucideAngularModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, VxCurrencyNamePipe],
+  imports: [EditOnlyDirective, VxNumberInputDirective, ReactiveFormsModule, LucideAngularModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, VxCurrencyNamePipe],
   templateUrl: './price-list-form.page.html',
   styleUrls: ['./price-list-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,6 +60,8 @@ export class PriceListFormPage implements OnInit {
   protected readonly validityPresets = VALIDITY_PRESETS;
 
   readonly problems = signal<DraftProblem[]>([]);
+  /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
+  readonly recordName = signal<string | null>(null);
 
   priceListForm!: FormGroup;
   isEditMode = signal(false);
@@ -131,6 +134,7 @@ export class PriceListFormPage implements OnInit {
     this.isLoading.set(true);
     this.priceListsService.getPriceListById(id).subscribe({
       next: (priceList) => {
+        this.recordName.set(priceList.name);
         this.selectedCurrency.set(priceList.currency);
         this.priceListForm.patchValue({
           ...priceList,
@@ -145,10 +149,7 @@ export class PriceListFormPage implements OnInit {
 
         this.isLoading.set(false);
       },
-      error: (error: unknown) => {
-        this.notificationService.showHttpError(error, 'masters.price_lists_form.price_list_could_not_loaded');
-        this.router.navigate(['/masters/price-lists']);
-      },
+      error: () => this.isLoading.set(false), // The form itself says why its record is not here.
     });
   }
 

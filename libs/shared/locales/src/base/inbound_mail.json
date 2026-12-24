@@ -34,6 +34,11 @@
     "en": "Password-protected",
     "pt": "Protegido por senha"
   },
+  "inbound_mail.attachment_reason.infected": {
+    "es": "Contiene software malicioso",
+    "en": "Contains malicious software",
+    "pt": "Contém software malicioso"
+  },
   "inbound_mail.attachment_reason.macros": {
     "es": "Contiene macros",
     "en": "Contains macros",
@@ -68,6 +73,11 @@
     "es": "Imagen dañada o ilegible",
     "en": "Damaged or unreadable image",
     "pt": "Imagem danificada ou ilegível"
+  },
+  "inbound_mail.attachment_reason.unscannable": {
+    "es": "Demasiado complejo para revisarlo",
+    "en": "Too complex to check",
+    "pt": "Complexo demais para verificar"
   },
   "inbound_mail.attachment_unavailable": {
     "es": "No se pudo abrir el adjunto.",
@@ -209,6 +219,11 @@
     "en": "The e-mail does not look like an order.",
     "pt": "O e-mail não parece uma encomenda."
   },
+  "inbound_mail.not_archived": {
+    "es": "El mensaje ya no está archivado.",
+    "en": "The message is no longer archived.",
+    "pt": "A mensagem já não está arquivada."
+  },
   "inbound_mail.not_configured": {
     "es": "Esta instalación todavía no tiene un dominio de correo entrante configurado.",
     "en": "This installation has no inbound mail domain configured yet.",
@@ -294,16 +309,6 @@
     "en": "Change address",
     "pt": "Mudar endereço"
   },
-  "inbound_mail.rotate_message": {
-    "es": "La dirección actual dejará de funcionar de inmediato. Tendrás que avisar la nueva a quienes te escriben.",
-    "en": "The current address will stop working at once. You will have to give the new one to whoever writes to you.",
-    "pt": "O endereço atual deixará de funcionar de imediato. Terá de dar o novo a quem lhe escreve."
-  },
-  "inbound_mail.rotate_title": {
-    "es": "¿Cambiar la dirección?",
-    "en": "Change the address?",
-    "pt": "Mudar o endereço?"
-  },
   "inbound_mail.save_failed": {
     "es": "No se pudo guardar.",
     "en": "Could not save.",
@@ -354,9 +359,19 @@
     "en": "Rejected",
     "pt": "Rejeitado"
   },
+  "inbound_mail.still_processing": {
+    "es": "El mensaje se está leyendo ahora mismo. Vuelve a intentarlo en un momento.",
+    "en": "The message is being read right now. Try again in a moment.",
+    "pt": "A mensagem está sendo lida neste momento. Tente novamente em instantes."
+  },
   "inbound_mail.unknown_purpose": {
     "es": "Buzón desconocido.",
     "en": "Unknown mailbox.",
     "pt": "Caixa de correio desconhecida."
+  },
+  "inbound_mail.archive_failed": {
+    "es": "No se pudo archivar el mensaje. Sigue en el buzón.",
+    "en": "The message could not be archived. It is still in the inbox.",
+    "pt": "Não foi possível arquivar a mensagem. Ela continua na caixa de entrada."
   }
 }

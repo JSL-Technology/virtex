@@ -43,7 +43,7 @@ export class CustomerAnswerNotificationsListener {
         titleKey: 'notifications.customer_refused_document.title',
         bodyKey: event.reason ? 'notifications.customer_refused_document.body_with_reason' : 'notifications.customer_refused_document.body',
         params: { customer: event.customerName ?? event.customerTaxId, document: event.documentNumber, reason: event.reason ?? '' },
-        link: event.invoiceId ? `/invoices/${event.invoiceId}` : '/invoices',
+        destination: event.invoiceId ? { type: 'invoice', id: event.invoiceId } : { type: 'invoices' },
         organizationId: event.organizationId,
       });
     }

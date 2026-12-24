@@ -1,3 +1,5 @@
+import { ResolvedUnit, UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
+import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -20,7 +22,7 @@ import { Page, resolvePaging, toPage } from '../common/pagination';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { ProcurementService } from './procurement.service';
-import { roundAmount, toCents } from '../common/money';
+import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { canTransition } from '@virtex/shared/types';
 import { PURCHASE_ORDER_LIFECYCLE } from './procurement-lifecycles';
@@ -30,6 +32,7 @@ import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalReq
 import { PERMISSIONS } from '../shared/permissions';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { ForApproval, OWN_REQUEST_KEY, isOwnToApprove } from './own-document.rule';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
 const QUANTITY_EPSILON = 0.000001;
@@ -71,6 +74,8 @@ export class PurchaseOrdersService {
     private readonly dataSource: DataSource,
     private readonly requisitions: ProcurementService,
     private readonly inventory: GoodsReceiptPort,
+    /** The unit each line is ordered in, and the stock units one of it holds (INV-14). */
+    private readonly units: UnitConversionPort,
     // Optional only so the suites that build this service by hand for domestic orders keep
     // compiling; the application always injects it.
     @Optional() private readonly exchangeRates?: ExchangeRates,
@@ -149,6 +154,14 @@ export class PurchaseOrdersService {
       assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), order.branchId);
     }
     return order;
+  }
+
+  /** The order with the reason this person cannot approve it, if there is one. */
+  async forApproval(order: PurchaseOrder, viewerId: string): Promise<ForApproval<PurchaseOrder>> {
+    const own =
+      order.status === PurchaseOrderStatus.PENDING_APPROVAL &&
+      (await isOwnToApprove(this.dataSource, order.organizationId, order.createdByUserId, viewerId));
+    return Object.assign(order, { approvalBlockedKey: own ? OWN_REQUEST_KEY : null });
   }
 
   async create(
@@ -351,14 +364,8 @@ export class PurchaseOrdersService {
    */
   async approve(id: string, organizationId: string, actorUserId: string): Promise<PurchaseOrder> {
     const approved = await this.transition(id, organizationId, PurchaseOrderStatus.APPROVED, async (order, manager) => {
-      if (order.createdByUserId && order.createdByUserId === actorUserId) {
-        const others: Array<{ count: string }> = await manager.query(
-          'SELECT COUNT(*)::int AS count FROM user_organizations WHERE organization_id = $1 AND user_id <> $2',
-          [organizationId, actorUserId],
-        );
-        if (Number(others[0]?.count ?? 0) > 0) {
-          throw new ForbiddenError('procurement.cannot_approve_own_order');
-        }
+      if (await isOwnToApprove(manager, organizationId, order.createdByUserId, actorUserId)) {
+        throw new ForbiddenError('procurement.cannot_approve_own_order');
       }
       order.approvedByUserId = actorUserId;
       order.approvedAt = new Date();
@@ -460,7 +467,7 @@ export class PurchaseOrdersService {
       const overTolerance = Math.max(0, Number(tolerance?.bps ?? 0)) / 10_000;
 
       const byId = new Map(order.lines.map((line) => [line.id, line]));
-      const requested = dto.lines?.length
+      const requested: ReadonlyArray<{ lineId: string; quantity: number; lots?: DocumentLot[] | null }> = dto.lines?.length
         ? dto.lines
         : order.lines.map((line) => ({
             lineId: line.id,
@@ -470,7 +477,13 @@ export class PurchaseOrdersService {
       // The day the goods arrived, as the company's books read it — not the server's UTC date.
       const receivedOn = dto.receivedAt ? toIsoDate(dto.receivedAt) : await organizationToday(manager, organizationId);
       const rate = await this.receiptRate(manager, order, organizationId, receivedOn);
-      const arriving: Array<{ line: PurchaseOrderLine; quantity: number; unitCost: number }> = [];
+      const arriving: Array<{
+        line: PurchaseOrderLine;
+        quantity: number;
+        unitCost: number;
+        stockFactor: number;
+        lots: DocumentLot[] | null;
+      }> = [];
       for (const received of requested) {
         const line = byId.get(received.lineId);
         if (!line) throw new BadRequestError('procurement.order_line_not_found', { id: received.lineId });
@@ -489,6 +502,8 @@ export class PurchaseOrdersService {
           line,
           quantity: received.quantity,
           unitCost: roundAmount(line.unitPrice * rate, 6),
+          stockFactor: Number(line.stockFactor) || 1,
+          lots: normaliseDocumentLots(received.lots),
         });
       }
       if (arriving.length === 0) {
@@ -520,7 +535,7 @@ export class PurchaseOrdersService {
         }),
       );
 
-      const { journalEntryId, stocked, warehouseId } = await this.inventory.receiveGoods(
+      const { journalEntryId, stocked, warehouseId, lots } = await this.inventory.receiveGoods(
         manager,
         organizationId,
         {
@@ -529,11 +544,15 @@ export class PurchaseOrdersService {
           sourceId: receipt.id,
           date: receivedOn,
           place: { warehouseId: dto.warehouseId ?? null, branchId: order.branchId },
-          lines: arriving.map(({ line, quantity, unitCost }) => ({
+          // In the order's units; Inventory counts them in stock units by the line's factor.
+          lines: arriving.map(({ line, quantity, unitCost, stockFactor, lots }) => ({
             productId: line.productId,
             quantity,
             unitCost,
             description: line.description,
+            stockFactor,
+            // The lots printed on the goods, in the order's unit (V4).
+            lots,
           })),
         },
         actorUserId,
@@ -546,13 +565,16 @@ export class PurchaseOrdersService {
 
       receipt.journalEntryId = journalEntryId;
       receipt.warehouseId = warehouseId;
-      receipt.lines = arriving.map(({ line, quantity, unitCost }, index) => ({
+      receipt.lines = arriving.map(({ line, quantity, unitCost, stockFactor }, index) => ({
         lineId: line.id,
         productId: line.productId,
         description: line.description,
         quantity,
         unitCost,
+        unitOfMeasure: line.unitOfMeasure,
+        stockFactor,
         stocked: stocked[index] ?? false,
+        ...(lots[index]?.length ? { lots: lots[index] } : {}),
       }));
       await manager.save(receipt);
 
@@ -627,6 +649,22 @@ export class PurchaseOrdersService {
     return order;
   }
 
+  /**
+   * The unit of each purchasing line — its own, else the product's purchase unit, else its stock
+   * unit — refused when a product line names one that does not convert to the stock unit (INV-14).
+   * Requisitions, requests for quotation and agreements check their lines with it when written,
+   * so a unit that could never be received is refused where it is typed, not at the order.
+   */
+  resolvePurchaseUnits(
+    organizationId: string,
+    lines: ReadonlyArray<{ productId?: string | null; unitOfMeasure?: string | null }>,
+  ): Promise<ResolvedUnit[]> {
+    return this.units.resolve(
+      organizationId,
+      lines.map((line) => ({ productId: line.productId ?? null, unitOfMeasure: line.unitOfMeasure, purpose: 'purchase' as const })),
+    );
+  }
+
   /** Wholesale replacement, and the document totals itself from what it now says. */
   private async replaceLines(
     manager: EntityManager,
@@ -635,6 +673,10 @@ export class PurchaseOrdersService {
     organizationId: string,
     lineLinks?: ReadonlyArray<string | null>,
   ): Promise<void> {
+    // Each line's unit — its own, else the product's purchase unit, else its stock unit — and the
+    // stock units one of it holds, frozen on the line: what a receipt moves is fixed when the order
+    // is written, whatever later happens to the packaging (INV-14).
+    const units = await this.resolvePurchaseUnits(organizationId, lines);
     await manager.delete(PurchaseOrderLine, { orderId: order.id });
 
     let subtotal = 0;
@@ -653,7 +695,8 @@ export class PurchaseOrdersService {
         receivedQuantity: 0,
         unitPrice: line.unitPrice,
         taxRate: line.taxRate ?? 0,
-        unitOfMeasure: line.unitOfMeasure ?? 'UND',
+        unitOfMeasure: units[index].unitOfMeasure,
+        stockFactor: units[index].factor,
         sortOrder: index,
         agreementLineId: lineLinks?.[index] ?? null,
       });

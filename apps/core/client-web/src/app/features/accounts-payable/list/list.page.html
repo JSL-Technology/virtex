@@ -27,7 +27,7 @@
   <div listEmpty class="empty-invite">
     <h2>{{ 'accounts_payable.list.no_vendor_bills' | translate }}</h2>
     <p>{{ 'accounts_payable.list.create_your_first_vendor_bill_get' | translate }}</p>
-    <a routerLink="/accounts-payable/new" class="primary-button">
+    <a *appHasPermission="'accounts_payable:create'" routerLink="/accounts-payable/new" class="primary-button">
       <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>
       <span>{{ 'accounts_payable.list.create_invoice' | translate }}</span>
     </a>

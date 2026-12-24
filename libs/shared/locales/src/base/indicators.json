@@ -1,0 +1,515 @@
+{
+  "indicators.alerts.name": {
+    "es": "Requiere atención",
+    "en": "Needs attention",
+    "pt": "Requer atenção"
+  },
+  "indicators.alerts.none": {
+    "es": "Nada requiere atención ahora mismo.",
+    "en": "Nothing needs attention right now.",
+    "pt": "Nada requer atenção neste momento."
+  },
+  "indicators.alerts.period_unclosed": {
+    "es": "El período «{{period}}» sigue abierto y su fecha de cierre ya pasó.",
+    "en": "The period «{{period}}» is still open and its closing date has passed.",
+    "pt": "O período «{{period}}» continua aberto e a sua data de fechamento já passou."
+  },
+  "indicators.alerts.receivables_overdue": {
+    "es": "{{count}} factura(s) vencida(s) por {{amount}} sin cobrar.",
+    "en": "{{count}} overdue invoice(s) worth {{amount}} still unpaid.",
+    "pt": "{{count}} fatura(s) vencida(s) no valor de {{amount}} por cobrar."
+  },
+  "indicators.alerts.stock_depleted": {
+    "es": "{{count}} producto(s) agotados.",
+    "en": "{{count}} product(s) out of stock.",
+    "pt": "{{count}} produto(s) esgotados."
+  },
+  "indicators.alerts.stock_low": {
+    "es": "{{count}} producto(s) por debajo de su punto de pedido.",
+    "en": "{{count}} product(s) below their reorder level.",
+    "pt": "{{count}} produto(s) abaixo do seu nível de reposição."
+  },
+  "indicators.board.add": {
+    "es": "Añadir indicador",
+    "en": "Add indicator",
+    "pt": "Adicionar indicador"
+  },
+  "indicators.board.add_hint": {
+    "es": "Se coloca en el primer hueco del tablero.",
+    "en": "It goes in the first gap on the board.",
+    "pt": "Fica no primeiro espaço livre do painel."
+  },
+  "indicators.board.adjust": {
+    "es": "Ajustar {{name}}",
+    "en": "Adjust {{name}}",
+    "pt": "Ajustar {{name}}"
+  },
+  "indicators.board.all_added": {
+    "es": "Ya están todos en el tablero.",
+    "en": "They are all on the board.",
+    "pt": "Já estão todos no painel."
+  },
+  "indicators.board.arrange": {
+    "es": "Organizar",
+    "en": "Arrange",
+    "pt": "Organizar"
+  },
+  "indicators.board.changed_elsewhere": {
+    "es": "Cambiaste el tablero en otra ventana. Esta es la última versión.",
+    "en": "You changed the board in another window. This is the latest version.",
+    "pt": "Alteraste o painel noutra janela. Esta é a última versão."
+  },
+  "indicators.board.done": {
+    "es": "Listo",
+    "en": "Done",
+    "pt": "Concluído"
+  },
+  "indicators.board.drag": {
+    "es": "Arrastrar",
+    "en": "Drag",
+    "pt": "Arrastar"
+  },
+  "indicators.board.empty": {
+    "es": "El tablero está vacío. Pulsa «Organizar» para añadir indicadores.",
+    "en": "The board is empty. Press “Arrange” to add indicators.",
+    "pt": "O painel está vazio. Carrega em «Organizar» para adicionar indicadores."
+  },
+  "indicators.board.hint": {
+    "es": "Arrastra cada tarjeta por su barra, o usa su botón de ajustes para moverla, cambiar su tamaño o quitarla. Se guarda en tu cuenta.",
+    "en": "Drag each card by its bar, or use its settings button to move it, resize it or remove it. It is saved in your account.",
+    "pt": "Arrasta cada cartão pela barra, ou usa o botão de ajustes para o mover, redimensionar ou retirar. Fica guardado na tua conta."
+  },
+  "indicators.board.move_down": {
+    "es": "Bajar",
+    "en": "Move down",
+    "pt": "Descer"
+  },
+  "indicators.board.move_left": {
+    "es": "Mover a la izquierda",
+    "en": "Move left",
+    "pt": "Mover para a esquerda"
+  },
+  "indicators.board.move_right": {
+    "es": "Mover a la derecha",
+    "en": "Move right",
+    "pt": "Mover para a direita"
+  },
+  "indicators.board.move_up": {
+    "es": "Subir",
+    "en": "Move up",
+    "pt": "Subir"
+  },
+  "indicators.board.narrower": {
+    "es": "Más estrecha",
+    "en": "Narrower",
+    "pt": "Mais estreita"
+  },
+  "indicators.board.not_saved": {
+    "es": "No se pudo guardar el tablero.",
+    "en": "The board could not be saved.",
+    "pt": "Não foi possível guardar o painel."
+  },
+  "indicators.board.remove": {
+    "es": "Quitar del tablero",
+    "en": "Remove from the board",
+    "pt": "Retirar do painel"
+  },
+  "indicators.board.restore": {
+    "es": "Volver al original",
+    "en": "Back to the original",
+    "pt": "Voltar ao original"
+  },
+  "indicators.board.restored": {
+    "es": "El tablero volvió a su disposición original.",
+    "en": "The board is back to its original layout.",
+    "pt": "O painel voltou à disposição original."
+  },
+  "indicators.board.saved": {
+    "es": "Guardado en tu cuenta",
+    "en": "Saved in your account",
+    "pt": "Guardado na tua conta"
+  },
+  "indicators.board.saving": {
+    "es": "Guardando…",
+    "en": "Saving…",
+    "pt": "A guardar…"
+  },
+  "indicators.board.shorter": {
+    "es": "Más baja",
+    "en": "Shorter",
+    "pt": "Mais baixa"
+  },
+  "indicators.board.taller": {
+    "es": "Más alta",
+    "en": "Taller",
+    "pt": "Mais alta"
+  },
+  "indicators.board.wider": {
+    "es": "Más ancha",
+    "en": "Wider",
+    "pt": "Mais larga"
+  },
+  "indicators.chart.amount": {
+    "es": "Importe",
+    "en": "Amount",
+    "pt": "Valor"
+  },
+  "indicators.chart.budget_vs_actual.actual": {
+    "es": "Real",
+    "en": "Actual",
+    "pt": "Real"
+  },
+  "indicators.chart.budget_vs_actual.budgeted": {
+    "es": "Presupuesto",
+    "en": "Budget",
+    "pt": "Orçamento"
+  },
+  "indicators.chart.budget_vs_actual.empty": {
+    "es": "No hay ningún presupuesto en los últimos 12 meses.",
+    "en": "There is no budget in the last 12 months.",
+    "pt": "Não há nenhum orçamento nos últimos 12 meses."
+  },
+  "indicators.chart.budget_vs_actual.name": {
+    "es": "Presupuesto y real",
+    "en": "Budget and actual",
+    "pt": "Orçamento e real"
+  },
+  "indicators.chart.cash_flow.caption": {
+    "es": "Del ejercicio en curso, por actividad",
+    "en": "This fiscal year, by activity",
+    "pt": "Do exercício em curso, por atividade"
+  },
+  "indicators.chart.cash_flow.empty": {
+    "es": "No hubo movimientos de efectivo en el ejercicio.",
+    "en": "No cash moved in the fiscal year.",
+    "pt": "Não houve movimentos de caixa no exercício."
+  },
+  "indicators.chart.cash_flow.financing": {
+    "es": "Financiación",
+    "en": "Financing",
+    "pt": "Financiamento"
+  },
+  "indicators.chart.cash_flow.investing": {
+    "es": "Inversión",
+    "en": "Investing",
+    "pt": "Investimento"
+  },
+  "indicators.chart.cash_flow.name": {
+    "es": "Flujo de efectivo",
+    "en": "Cash flow",
+    "pt": "Fluxo de caixa"
+  },
+  "indicators.chart.cash_flow.operating": {
+    "es": "Operación",
+    "en": "Operating",
+    "pt": "Operação"
+  },
+  "indicators.chart.cash_flow.step": {
+    "es": "Actividad",
+    "en": "Activity",
+    "pt": "Atividade"
+  },
+  "indicators.chart.expenses.account": {
+    "es": "Cuenta",
+    "en": "Account",
+    "pt": "Conta"
+  },
+  "indicators.chart.expenses.caption": {
+    "es": "Las cuentas con más gasto, últimos 12 meses",
+    "en": "The accounts with most expense, last 12 months",
+    "pt": "As contas com mais despesa, últimos 12 meses"
+  },
+  "indicators.chart.expenses.empty": {
+    "es": "No hay gastos en los últimos 12 meses.",
+    "en": "There are no expenses in the last 12 months.",
+    "pt": "Não há despesas nos últimos 12 meses."
+  },
+  "indicators.chart.expenses.name": {
+    "es": "Gastos",
+    "en": "Expenses",
+    "pt": "Despesas"
+  },
+  "indicators.chart.invoice_status.caption": {
+    "es": "Importe de todas las facturas emitidas y en borrador",
+    "en": "Amount of all invoices, issued and draft",
+    "pt": "Valor de todas as faturas emitidas e em rascunho"
+  },
+  "indicators.chart.invoice_status.empty": {
+    "es": "Todavía no hay facturas.",
+    "en": "There are no invoices yet.",
+    "pt": "Ainda não há faturas."
+  },
+  "indicators.chart.invoice_status.name": {
+    "es": "Facturas por estado",
+    "en": "Invoices by status",
+    "pt": "Faturas por estado"
+  },
+  "indicators.chart.invoice_status.status": {
+    "es": "Estado",
+    "en": "Status",
+    "pt": "Estado"
+  },
+  "indicators.chart.last_12_months": {
+    "es": "Últimos 12 meses",
+    "en": "Last 12 months",
+    "pt": "Últimos 12 meses"
+  },
+  "indicators.chart.month": {
+    "es": "Mes",
+    "en": "Month",
+    "pt": "Mês"
+  },
+  "indicators.chart.receivables_ageing.age": {
+    "es": "Atraso",
+    "en": "Overdue",
+    "pt": "Atraso"
+  },
+  "indicators.chart.receivables_ageing.between": {
+    "es": "{{from}} a {{to}} días",
+    "en": "{{from}} to {{to}} days",
+    "pt": "{{from}} a {{to}} dias"
+  },
+  "indicators.chart.receivables_ageing.caption": {
+    "es": "Facturas sin cobrar, por días de atraso",
+    "en": "Unpaid invoices, by days overdue",
+    "pt": "Faturas por cobrar, por dias de atraso"
+  },
+  "indicators.chart.receivables_ageing.empty": {
+    "es": "Nadie te debe nada.",
+    "en": "Nobody owes you anything.",
+    "pt": "Ninguém te deve nada."
+  },
+  "indicators.chart.receivables_ageing.name": {
+    "es": "Antigüedad de lo que se te debe",
+    "en": "Age of what you are owed",
+    "pt": "Antiguidade do que te devem"
+  },
+  "indicators.chart.receivables_ageing.not_due": {
+    "es": "Sin vencer",
+    "en": "Not yet due",
+    "pt": "Por vencer"
+  },
+  "indicators.chart.receivables_ageing.over": {
+    "es": "Más de {{days}} días",
+    "en": "Over {{days}} days",
+    "pt": "Mais de {{days}} dias"
+  },
+  "indicators.chart.receivables_ageing.owed": {
+    "es": "Sin cobrar",
+    "en": "Unpaid",
+    "pt": "Por cobrar"
+  },
+  "indicators.chart.sales_trend.empty": {
+    "es": "No hay ventas en los últimos 12 meses.",
+    "en": "There are no sales in the last 12 months.",
+    "pt": "Não há vendas nos últimos 12 meses."
+  },
+  "indicators.chart.sales_trend.name": {
+    "es": "Ventas por mes",
+    "en": "Sales by month",
+    "pt": "Vendas por mês"
+  },
+  "indicators.chart.top_products.billed": {
+    "es": "Facturado",
+    "en": "Billed",
+    "pt": "Faturado"
+  },
+  "indicators.chart.top_products.caption": {
+    "es": "Por importe facturado, últimos 12 meses",
+    "en": "By amount billed, last 12 months",
+    "pt": "Por valor faturado, últimos 12 meses"
+  },
+  "indicators.chart.top_products.empty": {
+    "es": "No hay ventas en los últimos 12 meses.",
+    "en": "There are no sales in the last 12 months.",
+    "pt": "Não há vendas nos últimos 12 meses."
+  },
+  "indicators.chart.top_products.name": {
+    "es": "Productos más vendidos",
+    "en": "Best-selling products",
+    "pt": "Produtos mais vendidos"
+  },
+  "indicators.chart.top_products.product": {
+    "es": "Producto",
+    "en": "Product",
+    "pt": "Produto"
+  },
+  "indicators.chart.type.area": {
+    "es": "Área",
+    "en": "Area",
+    "pt": "Área"
+  },
+  "indicators.chart.type.bar": {
+    "es": "Barras",
+    "en": "Bars",
+    "pt": "Barras"
+  },
+  "indicators.chart.type.column": {
+    "es": "Columnas",
+    "en": "Columns",
+    "pt": "Colunas"
+  },
+  "indicators.chart.type.line": {
+    "es": "Línea",
+    "en": "Line",
+    "pt": "Linha"
+  },
+  "indicators.chart.type.waterfall": {
+    "es": "Cascada",
+    "en": "Waterfall",
+    "pt": "Cascata"
+  },
+  "indicators.figure.active_customers.name": {
+    "es": "Clientes activos",
+    "en": "Active customers",
+    "pt": "Clientes ativos"
+  },
+  "indicators.figure.as_of": {
+    "es": "Al {{date}}",
+    "en": "As of {{date}}",
+    "pt": "A {{date}}"
+  },
+  "indicators.figure.current_ratio.about": {
+    "es": "Activo corriente por cada unidad que vence en un año.",
+    "en": "Current assets for each unit due within a year.",
+    "pt": "Ativo corrente por cada unidade que vence num ano."
+  },
+  "indicators.figure.current_ratio.name": {
+    "es": "Liquidez corriente",
+    "en": "Current ratio",
+    "pt": "Liquidez corrente"
+  },
+  "indicators.figure.debt_to_equity.about": {
+    "es": "Lo que se debe por cada unidad de patrimonio.",
+    "en": "What is owed for each unit of equity.",
+    "pt": "O que se deve por cada unidade de capital próprio."
+  },
+  "indicators.figure.debt_to_equity.name": {
+    "es": "Endeudamiento",
+    "en": "Debt to equity",
+    "pt": "Endividamento"
+  },
+  "indicators.figure.ebitda.about": {
+    "es": "Lo que deja el negocio antes de intereses, impuestos y depreciación.",
+    "en": "What the business earns before interest, tax and depreciation.",
+    "pt": "O que o negócio rende antes de juros, impostos e depreciação."
+  },
+  "indicators.figure.ebitda.name": {
+    "literal": "EBITDA"
+  },
+  "indicators.figure.free_cash_flow.about": {
+    "es": "El efectivo de la operación menos lo invertido en activos.",
+    "en": "Cash from operations less what was invested in assets.",
+    "pt": "O dinheiro da operação menos o investido em ativos."
+  },
+  "indicators.figure.free_cash_flow.name": {
+    "es": "Flujo de caja libre",
+    "en": "Free cash flow",
+    "pt": "Fluxo de caixa livre"
+  },
+  "indicators.figure.low_stock_items.name": {
+    "es": "Productos con pocas existencias",
+    "en": "Products low on stock",
+    "pt": "Produtos com poucas existências"
+  },
+  "indicators.figure.net_margin.about": {
+    "es": "Lo que queda de cada venta después de todos los gastos.",
+    "en": "What is left of each sale after all expenses.",
+    "pt": "O que fica de cada venda depois de todas as despesas."
+  },
+  "indicators.figure.net_margin.name": {
+    "es": "Margen neto",
+    "en": "Net margin",
+    "pt": "Margem líquida"
+  },
+  "indicators.figure.not_enough": {
+    "es": "No hay con qué calcularla en este periodo.",
+    "en": "There is nothing to work it out from in this period.",
+    "pt": "Não há com que a calcular neste período."
+  },
+  "indicators.figure.pending_invoices.name": {
+    "es": "Facturas por cobrar",
+    "en": "Unpaid invoices",
+    "pt": "Faturas por cobrar"
+  },
+  "indicators.figure.period": {
+    "es": "Del {{from}} al {{to}}",
+    "en": "{{from}} to {{to}}",
+    "pt": "De {{from}} a {{to}}"
+  },
+  "indicators.figure.quick_ratio.about": {
+    "es": "Lo mismo, sin contar el inventario.",
+    "en": "The same, leaving inventory out.",
+    "pt": "O mesmo, sem contar o inventário."
+  },
+  "indicators.figure.quick_ratio.name": {
+    "es": "Prueba ácida",
+    "en": "Quick ratio",
+    "pt": "Liquidez reduzida"
+  },
+  "indicators.figure.return_on_assets.about": {
+    "es": "Lo que gana todo lo que tiene la empresa.",
+    "en": "What everything the company owns earns.",
+    "pt": "O que rende tudo o que a empresa tem."
+  },
+  "indicators.figure.return_on_assets.name": {
+    "es": "ROA (retorno sobre activos)",
+    "en": "ROA (return on assets)",
+    "pt": "ROA (retorno sobre ativos)"
+  },
+  "indicators.figure.return_on_equity.about": {
+    "es": "Lo que gana la inversión de los socios.",
+    "en": "What the owners’ investment earns.",
+    "pt": "O que rende o investimento dos sócios."
+  },
+  "indicators.figure.return_on_equity.name": {
+    "es": "ROE (retorno sobre patrimonio)",
+    "en": "ROE (return on equity)",
+    "pt": "ROE (retorno sobre o capital próprio)"
+  },
+  "indicators.figure.sales_today.name": {
+    "es": "Ventas de hoy",
+    "en": "Today's sales",
+    "pt": "Vendas de hoje"
+  },
+  "indicators.figure.short_of_cash": {
+    "es": "Vence a corto plazo más de lo que hay para pagarlo.",
+    "en": "More falls due soon than there is to pay it with.",
+    "pt": "Vence a curto prazo mais do que há para o pagar."
+  },
+  "indicators.figure.working_capital.about": {
+    "es": "Activo corriente menos pasivo corriente.",
+    "en": "Current assets less current liabilities.",
+    "pt": "Ativo corrente menos passivo corrente."
+  },
+  "indicators.figure.working_capital.name": {
+    "es": "Capital de trabajo",
+    "en": "Working capital",
+    "pt": "Fundo de maneio"
+  },
+  "indicators.low_stock.depleted": {
+    "es": "Agotado",
+    "en": "Out of stock",
+    "pt": "Esgotado"
+  },
+  "indicators.low_stock.name": {
+    "es": "Existencias bajas",
+    "en": "Low stock",
+    "pt": "Existências baixas"
+  },
+  "indicators.low_stock.none": {
+    "es": "Ningún producto está por debajo de su punto de pedido.",
+    "en": "No product is below its reorder point.",
+    "pt": "Nenhum produto está abaixo do ponto de encomenda."
+  },
+  "indicators.ratios.name": {
+    "es": "Razones financieras",
+    "en": "Financial ratios",
+    "pt": "Rácios financeiros"
+  },
+  "indicators.refresh": {
+    "es": "Actualizar los indicadores",
+    "en": "Refresh the indicators",
+    "pt": "Atualizar os indicadores"
+  }
+}

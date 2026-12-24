@@ -17,6 +17,8 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { StepUpShown } from '../../../core/services/step-up-actions';
 import { roundTyped } from '@virtex/shared/money';
 
 /**
@@ -36,7 +38,7 @@ import { roundTyped } from '@virtex/shared/money';
 @Component({
   selector: 'app-vendor-payment-page',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [NonePipe, VxNumberInputDirective, 
     VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -257,6 +259,17 @@ export class VendorPaymentPage implements OnInit {
     });
   }
 
+  /** What the password will be asked for: how much leaves, from which account and to whom. */
+  private whatIsPaid(): StepUpShown<'pay_suppliers'> {
+    const account = this.bankAccounts().find((candidate) => candidate.id === this.form.get('bankAccountId')?.value);
+    const vendors = (this.lines.getRawValue() as { vendorName: string }[]).map((line) => line.vendorName);
+    return {
+      amount: this.format.money(this.totals().cash, account?.currencyCode ?? null),
+      from_account: account?.name,
+      supplier: [...new Set(vendors)].filter(Boolean).join(', '),
+    };
+  }
+
   readonly problems = signal<DraftProblem[]>([]);
 
   cancel(): void {
@@ -338,7 +351,7 @@ export class VendorPaymentPage implements OnInit {
           incomeTaxWithheld: Number(line['incomeTaxWithheld']) || 0,
           discount: Number(line['discount']) || 0,
         })),
-      })
+      }, this.whatIsPaid())
       .subscribe({
         next: (batch) => {
           this.saving.set(false);

@@ -42,7 +42,7 @@
           <p class="rm-finder__hint">{{ 'relationship_map.finder.searching' | translate }}</p>
         } @else if (results(); as hits) {
           @if (hits.length === 0) {
-            <p class="rm-finder__hint">{{ 'relationship_map.finder.no_results' | translate }}</p>
+            <p class="rm-finder__hint">{{ 'relationship_map.finder.no_results' | vxNone }}</p>
           } @else {
             <ul class="rm-finder__list">
               @for (hit of hits; track hit.key) {

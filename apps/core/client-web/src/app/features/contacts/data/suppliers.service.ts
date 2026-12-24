@@ -2,8 +2,10 @@ import { RecordDependents } from '../../../core/services/safe-delete.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { Supplier, SupplierBankAccount } from '../../../core/models/supplier.model';
+import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
 
 export type CreateSupplierDto = Omit<Supplier, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>;
 export type UpdateSupplierDto = Partial<CreateSupplierDto>;
@@ -46,16 +48,17 @@ export class SuppliersService {
   addBankAccount(
     id: string,
     account: { bankName: string; accountNumber: string; accountType: 'CHECKING' | 'SAVINGS'; accountHolder?: string | null; isDefault?: boolean },
+    supplier: string,
   ): Observable<SupplierBankAccount> {
-    return this.http.post<SupplierBankAccount>(`${this.apiUrl}/${id}/bank-accounts`, account);
+    return this.http.post<SupplierBankAccount>(`${this.apiUrl}/${id}/bank-accounts`, account, authorizing('add_supplier_account', { supplier, account_number: `${account.bankName} · ${account.accountNumber}` }));
   }
 
-  makeDefaultBankAccount(id: string, accountId: string): Observable<SupplierBankAccount> {
-    return this.http.patch<SupplierBankAccount>(`${this.apiUrl}/${id}/bank-accounts/${accountId}`, { isDefault: true });
+  makeDefaultBankAccount(id: string, accountId: string, shown: StepUpShown<'change_supplier_account'>): Observable<SupplierBankAccount> {
+    return this.http.patch<SupplierBankAccount>(`${this.apiUrl}/${id}/bank-accounts/${accountId}`, { isDefault: true }, authorizing('change_supplier_account', shown));
   }
 
-  removeBankAccount(id: string, accountId: string): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}/bank-accounts/${accountId}`);
+  removeBankAccount(id: string, accountId: string, shown: StepUpShown<'remove_supplier_account'>): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}/bank-accounts/${accountId}`, authorizing('remove_supplier_account', shown));
   }
 
   updateSupplier(id: string, supplier: UpdateSupplierDto): Observable<Supplier> {
@@ -67,7 +70,7 @@ export class SuppliersService {
     return this.http.get<RecordDependents>(`${this.apiUrl}/${id}/dependents`);
   }
 
-  deleteSupplier(id: string): Observable<void> {
+  deleteSupplier(id: string, consent: Consent<'delete_supplier'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

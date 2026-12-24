@@ -23,7 +23,7 @@
   @if (!loading() && sessions().length === 0) {
     <div class="sess-card sess-empty">
       <lucide-icon [img]="MonitorIcon" size="32"></lucide-icon>
-      <p>{{ 'settings.sessions.no_active_sessions_record' | translate }}</p>
+      <p>{{ 'settings.sessions.no_active_sessions_record' | vxNone }}</p>
     </div>
   }
 

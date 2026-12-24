@@ -34,21 +34,6 @@
     "en": "Customer “{{reference}}” updated",
     "pt": "Cliente «{{reference}}» atualizado"
   },
-  "overview.activity.item.generic.create": {
-    "es": "{{reference}} creado",
-    "en": "{{reference}} created",
-    "pt": "{{reference}} criado"
-  },
-  "overview.activity.item.generic.delete": {
-    "es": "{{reference}} eliminado",
-    "en": "{{reference}} deleted",
-    "pt": "{{reference}} eliminado"
-  },
-  "overview.activity.item.generic.update": {
-    "es": "{{reference}} actualizado",
-    "en": "{{reference}} updated",
-    "pt": "{{reference}} atualizado"
-  },
   "overview.activity.item.invoices.create": {
     "es": "Factura {{reference}} registrada",
     "en": "Invoice {{reference}} recorded",
@@ -79,6 +64,21 @@
     "en": "Entry {{reference}} changed",
     "pt": "Lançamento {{reference}} alterado"
   },
+  "overview.activity.item.payment_batches.create": {
+    "es": "Pago a proveedor {{reference}} registrado",
+    "en": "Vendor payment {{reference}} recorded",
+    "pt": "Pagamento a fornecedor {{reference}} registrado"
+  },
+  "overview.activity.item.payment_batches.delete": {
+    "es": "Pago a proveedor {{reference}} eliminado",
+    "en": "Vendor payment {{reference}} deleted",
+    "pt": "Pagamento a fornecedor {{reference}} eliminado"
+  },
+  "overview.activity.item.payment_batches.update": {
+    "es": "Pago a proveedor {{reference}} modificado",
+    "en": "Vendor payment {{reference}} changed",
+    "pt": "Pagamento a fornecedor {{reference}} alterado"
+  },
   "overview.activity.item.products.create": {
     "es": "Producto «{{reference}}» añadido al catálogo",
     "en": "Product “{{reference}}” added to the catalogue",
@@ -93,6 +93,21 @@
     "es": "Producto «{{reference}}» actualizado",
     "en": "Product “{{reference}}” updated",
     "pt": "Produto «{{reference}}» atualizado"
+  },
+  "overview.activity.item.quotes.create": {
+    "es": "Cotización {{reference}} registrada",
+    "en": "Quote {{reference}} recorded",
+    "pt": "Orçamento {{reference}} registrado"
+  },
+  "overview.activity.item.quotes.delete": {
+    "es": "Cotización {{reference}} eliminada",
+    "en": "Quote {{reference}} deleted",
+    "pt": "Orçamento {{reference}} eliminado"
+  },
+  "overview.activity.item.quotes.update": {
+    "es": "Cotización {{reference}} actualizada",
+    "en": "Quote {{reference}} updated",
+    "pt": "Orçamento {{reference}} atualizado"
   },
   "overview.activity.item.suppliers.create": {
     "es": "Proveedor «{{reference}}» registrado",
@@ -124,21 +139,6 @@
     "en": "Vendor bill {{reference}} updated",
     "pt": "Fatura de fornecedor {{reference}} atualizada"
   },
-  "overview.activity.item.vendor_payments.create": {
-    "es": "Pago a proveedor {{reference}} registrado",
-    "en": "Vendor payment {{reference}} recorded",
-    "pt": "Pagamento a fornecedor {{reference}} registrado"
-  },
-  "overview.activity.item.vendor_payments.delete": {
-    "es": "Pago a proveedor {{reference}} eliminado",
-    "en": "Vendor payment {{reference}} deleted",
-    "pt": "Pagamento a fornecedor {{reference}} eliminado"
-  },
-  "overview.activity.item.vendor_payments.update": {
-    "es": "Pago a proveedor {{reference}} modificado",
-    "en": "Vendor payment {{reference}} changed",
-    "pt": "Pagamento a fornecedor {{reference}} alterado"
-  },
   "overview.activity.no_reference": {
     "es": "sin número",
     "en": "unnumbered",
@@ -159,65 +159,80 @@
     "en": "Vendor bill {{reference}} falls due",
     "pt": "Vence a fatura de fornecedor {{reference}}"
   },
-  "overview.events.item.payable_overdue": {
-    "es": "Factura de proveedor {{reference}} vencida",
-    "en": "Vendor bill {{reference}} is overdue",
-    "pt": "Fatura de fornecedor {{reference}} vencida"
-  },
   "overview.events.item.period_close": {
     "es": "Cierre del período «{{reference}}»",
     "en": "Period “{{reference}}” closes",
     "pt": "Fechamento do período «{{reference}}»"
-  },
-  "overview.events.item.period_close_overdue": {
-    "es": "El período «{{reference}}» sigue abierto",
-    "en": "Period “{{reference}}” is still open",
-    "pt": "O período «{{reference}}» continua aberto"
   },
   "overview.events.item.receivable_due": {
     "es": "Vence la factura {{reference}}",
     "en": "Invoice {{reference}} falls due",
     "pt": "Vence a fatura {{reference}}"
   },
-  "overview.events.item.receivable_overdue": {
-    "es": "Factura {{reference}} vencida",
-    "en": "Invoice {{reference}} is overdue",
-    "pt": "Fatura {{reference}} vencida"
-  },
   "overview.events.kind.payable_due": {
     "es": "Por pagar",
     "en": "Payable",
     "pt": "A pagar"
-  },
-  "overview.events.kind.payable_overdue": {
-    "es": "Vencida",
-    "en": "Overdue",
-    "pt": "Vencida"
   },
   "overview.events.kind.period_close": {
     "es": "Cierre contable",
     "en": "Period close",
     "pt": "Fechamento contábil"
   },
-  "overview.events.kind.period_close_overdue": {
-    "es": "Cierre atrasado",
-    "en": "Close overdue",
-    "pt": "Fechamento atrasado"
-  },
   "overview.events.kind.receivable_due": {
     "es": "Por cobrar",
     "en": "Receivable",
     "pt": "A receber"
   },
-  "overview.events.kind.receivable_overdue": {
-    "es": "Vencida",
-    "en": "Overdue",
-    "pt": "Vencida"
-  },
   "overview.events.title": {
     "es": "Próximos vencimientos",
     "en": "What falls due",
     "pt": "Próximos vencimentos"
+  },
+  "overview.figures.customers": {
+    "es": "Clientes activos",
+    "en": "Active customers",
+    "pt": "Clientes ativos"
+  },
+  "overview.figures.low_stock": {
+    "es": "Productos con pocas existencias",
+    "en": "Products low on stock",
+    "pt": "Produtos com poucas existências"
+  },
+  "overview.figures.open_invoices": {
+    "es": "{{count}} factura(s) sin cobrar",
+    "en": "{{count}} unpaid invoice(s)",
+    "pt": "{{count}} fatura(s) por cobrar"
+  },
+  "overview.figures.out_of_stock": {
+    "es": "{{count}} agotado(s)",
+    "en": "{{count}} out of stock",
+    "pt": "{{count}} esgotado(s)"
+  },
+  "overview.figures.receivables": {
+    "es": "Por cobrar",
+    "en": "Receivable",
+    "pt": "A receber"
+  },
+  "overview.figures.sales_today": {
+    "es": "Ventas de hoy",
+    "en": "Today's sales",
+    "pt": "Vendas de hoje"
+  },
+  "overview.figures.than_month_start": {
+    "es": "desde el día 1",
+    "en": "since the 1st",
+    "pt": "desde o dia 1"
+  },
+  "overview.figures.than_yesterday": {
+    "es": "frente a ayer",
+    "en": "vs yesterday",
+    "pt": "face a ontem"
+  },
+  "overview.figures.title": {
+    "es": "Resumen",
+    "en": "Summary",
+    "pt": "Resumo"
   },
   "overview.greeting.afternoon": {
     "es": "Buenas tardes",
@@ -234,30 +249,15 @@
     "en": "Good morning",
     "pt": "Bom dia"
   },
-  "overview.hero.here_snapshot_your_day": {
-    "es": "Aquí tienes un resumen de tu día.",
-    "en": "Here's a snapshot of your day.",
-    "pt": "Aqui está um resumo do seu dia."
-  },
-  "overview.hero.new_invoice": {
-    "es": "Nueva factura",
-    "en": "New invoice",
-    "pt": "Nova fatura"
-  },
-  "overview.indicators.title": {
-    "es": "Indicadores del negocio",
-    "en": "Business indicators",
-    "pt": "Indicadores do negócio"
-  },
-  "overview.quick.invoices": {
-    "es": "Ver facturas",
-    "en": "View invoices",
-    "pt": "Ver faturas"
-  },
   "overview.quick.new_customer": {
     "es": "Nuevo cliente",
     "en": "New customer",
     "pt": "Novo cliente"
+  },
+  "overview.quick.new_entry": {
+    "es": "Nuevo asiento",
+    "en": "New entry",
+    "pt": "Novo lançamento"
   },
   "overview.quick.new_invoice": {
     "es": "Nueva factura",
@@ -274,30 +274,45 @@
     "en": "New quote",
     "pt": "Novo orçamento"
   },
-  "overview.quick.reports": {
-    "es": "Reportes",
-    "en": "Reports",
-    "pt": "Relatórios"
+  "overview.quick.new_receipt": {
+    "es": "Registrar cobro",
+    "en": "Record receipt",
+    "pt": "Registrar recebimento"
+  },
+  "overview.quick.new_vendor_bill": {
+    "es": "Nueva factura de proveedor",
+    "en": "New vendor bill",
+    "pt": "Nova fatura de fornecedor"
   },
   "overview.quick.title": {
-    "es": "Accesos rápidos",
-    "en": "Quick actions",
-    "pt": "Atalhos"
+    "es": "Empezar",
+    "en": "Start",
+    "pt": "Começar"
   },
   "overview.refresh": {
     "es": "Actualizar",
     "en": "Refresh",
     "pt": "Atualizar"
   },
-  "overview.state.error": {
-    "es": "No se pudo cargar la información.",
-    "en": "We couldn't load this information.",
-    "pt": "Não foi possível carregar as informações."
+  "overview.waiting.decide": {
+    "es": "Decidir",
+    "en": "Decide",
+    "pt": "Decidir"
   },
-  "overview.state.retry": {
-    "es": "Reintentar",
-    "en": "Try again",
-    "pt": "Tentar novamente"
+  "overview.waiting.none": {
+    "es": "No tienes nada pendiente.",
+    "en": "You have nothing pending.",
+    "pt": "Não tens nada pendente."
+  },
+  "overview.waiting.see_all": {
+    "es": "Ver todo",
+    "en": "See all",
+    "pt": "Ver tudo"
+  },
+  "overview.waiting.title": {
+    "es": "Te espera",
+    "en": "Waiting for you",
+    "pt": "À tua espera"
   },
   "overview.activity.item.workflow_definitions.create": {
     "es": "Proceso «{{reference}}» creado",

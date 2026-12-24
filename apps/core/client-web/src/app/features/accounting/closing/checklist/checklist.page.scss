@@ -40,7 +40,7 @@
     .task-status-icon { color: var(--success-text); }
     .task-name { text-decoration: line-through; color: var(--text-secondary); }
   }
-  &.in-progress .task-status-icon { color: var(--accent-primary); }
+  &.in-progress .task-status-icon { color: var(--accent-text); }
   &.error .task-status-icon { color: var(--error-text); }
   &.pending .task-status-icon { color: var(--text-tertiary); }
 }
@@ -79,7 +79,7 @@
     gap: var(--space-3);
 
     lucide-icon {
-        color: var(--accent-primary);
+        color: var(--accent-text);
     }
 }
 

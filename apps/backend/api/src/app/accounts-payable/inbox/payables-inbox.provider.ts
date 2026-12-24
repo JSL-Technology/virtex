@@ -1,26 +1,46 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, LessThan, Repository } from 'typeorm';
 
 import {
   INBOX_ITEM_LIMIT,
-  ModuleInbox,
+  InboxAnswer,
+  InboxQueue,
   ModuleInboxPort,
 } from '../../shared/inbox/module-inbox.port';
+import { PERMISSIONS } from '../../shared/permissions';
+import { type Viewer, withinBranches } from '../../shared/viewer';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
+import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { VendorBill, VendorBillStatus } from '../entities/vendor-bill.entity';
 import { vendorBillName } from '../vendor-bill-name';
 
 /**
  * Lo que tiene bloqueado Compras.
  *
- * Facturas de proveedor en borrador o esperando aprobación: un gasto que ya ocurrió y todavía no
- * está en los libros. Cuanto más tiempo lleve ahí, más probable es que el periodo se cierre sin
- * él y haya que reabrirlo.
+ * Facturas de proveedor vencidas sin pagar —un proveedor que espera, y a veces un recargo— y en
+ * borrador: un gasto que ya ocurrió y todavía no está en los libros. Cuanto más tiempo lleve ahí,
+ * más probable es que el periodo se cierre sin él y haya que reabrirlo.
+ *
+ * Las que esperan aprobación no están aquí: esperan una decisión, y la bandeja de aprobaciones ya
+ * se las enseña a quien puede tomarla. Contarlas en las dos era el mismo documento dos veces.
  */
 @Injectable()
 export class PayablesInboxProvider extends ModuleInboxPort implements OnModuleInit {
   readonly moduleId = 'compras';
+
+  readonly queues: readonly InboxQueue[] = [
+    {
+      id: 'compras.overdue',
+      permissions: [PERMISSIONS.ACCOUNTS_PAYABLE_VIEW],
+      pending: (viewer) => this.overdue(viewer),
+    },
+    {
+      id: 'compras.drafts',
+      permissions: [PERMISSIONS.ACCOUNTS_PAYABLE_VIEW, PERMISSIONS.ACCOUNTS_PAYABLE_EDIT],
+      pending: (viewer) => this.drafts(viewer),
+    },
+  ];
 
   constructor(
     @InjectRepository(VendorBill)
@@ -35,28 +55,56 @@ export class PayablesInboxProvider extends ModuleInboxPort implements OnModuleIn
     this.registry.register(this);
   }
 
-  async pending(organizationId: string): Promise<ModuleInbox> {
-    const [pending, count] = await this.bills.findAndCount({
+  private async overdue(viewer: Viewer): Promise<InboxAnswer> {
+    const today = await organizationToday(this.bills.manager, viewer.organizationId);
+    const [rows, count] = await this.bills.findAndCount({
       where: {
-        organizationId,
-        status: In([VendorBillStatus.DRAFT, VendorBillStatus.PENDING_APPROVAL]),
+        organizationId: viewer.organizationId,
+        ...withinBranches(viewer),
+        status: In([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID]),
+        dueDate: LessThan(today),
       },
-      order: { date: 'ASC' },
+      order: { dueDate: 'ASC', id: 'ASC' },
       take: INBOX_ITEM_LIMIT,
     });
 
     return {
-      moduleId: this.moduleId,
       count,
-      items: pending.map((bill) => ({
+      items: rows.map((bill) => ({
         id: bill.id,
-        titleKey:
-          bill.status === VendorBillStatus.PENDING_APPROVAL
-            ? 'inbox.payables.awaiting_approval'
-            : 'inbox.payables.draft_bill',
+        titleKey: 'inbox.payables.overdue_bill',
         titleParams: { number: vendorBillName(bill) },
-        route: `/accounts-payable/${bill.id}`,
+        destination: { type: 'vendor_bill' as const, id: bill.id },
+        blockedSince: new Date(bill.dueDate).toISOString(),
+        counterparty: bill.vendor?.name ?? null,
+        amount: Number(bill.balance),
+        currencyCode: bill.currencyCode,
+        action: {
+          labelKey: 'inbox.payables.pay',
+          destination: { type: 'pay_vendor_bill' as const, id: bill.id },
+        },
+      })),
+    };
+  }
+
+  private async drafts(viewer: Viewer): Promise<InboxAnswer> {
+    const [rows, count] = await this.bills.findAndCount({
+      where: { organizationId: viewer.organizationId, ...withinBranches(viewer), status: VendorBillStatus.DRAFT },
+      order: { date: 'ASC', id: 'ASC' },
+      take: INBOX_ITEM_LIMIT,
+    });
+
+    return {
+      count,
+      items: rows.map((bill) => ({
+        id: bill.id,
+        titleKey: 'inbox.payables.draft_bill',
+        titleParams: { number: vendorBillName(bill) },
+        destination: { type: 'vendor_bill' as const, id: bill.id },
         blockedSince: new Date(bill.date).toISOString(),
+        counterparty: bill.vendor?.name ?? null,
+        amount: Number(bill.total),
+        currencyCode: bill.currencyCode,
       })),
     };
   }

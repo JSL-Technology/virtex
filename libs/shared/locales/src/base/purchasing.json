@@ -19,20 +19,10 @@
     "en": "Close",
     "pt": "Fechar"
   },
-  "purchasing.agreements.close_message": {
-    "es": "Lo ya emitido se mantiene; no se emitirán más órdenes. ¿Por qué se cierra?",
-    "en": "What was released stays; no more orders will be released. Why is it closed?",
-    "pt": "O já emitido mantém-se; não se emitirão mais ordens. Porque é fechado?"
-  },
   "purchasing.agreements.close_reason": {
     "es": "Motivo del cierre",
     "en": "Reason for closing",
     "pt": "Motivo do fechamento"
-  },
-  "purchasing.agreements.close_title": {
-    "es": "Cerrar el acuerdo",
-    "en": "Close the agreement",
-    "pt": "Fechar o acordo"
   },
   "purchasing.agreements.closed": {
     "es": "Acuerdo cerrado.",
@@ -58,6 +48,11 @@
     "es": "Otra persona lo pone en vigor. Lo usado se calcula de las órdenes emitidas que siguen en pie: anular una devuelve sus unidades.",
     "en": "Someone else puts it in force. What is used is computed from the releases still standing: cancelling one gives its units back.",
     "pt": "Outra pessoa o põe em vigor. O usado calcula-se das ordens emitidas que continuam de pé: anular uma devolve as suas unidades."
+  },
+  "purchasing.agreements.load_failed": {
+    "es": "No se pudieron cargar los acuerdos de compra.",
+    "en": "The purchase agreements could not be loaded.",
+    "pt": "Não foi possível carregar os acordos de compra."
   },
   "purchasing.agreements.max_amount": {
     "es": "Tope total (sin impuesto)",
@@ -209,6 +204,11 @@
     "en": "It is prorated over the stocked lines by the type’s method: what is still in the warehouse rises in average cost, and what was already sold goes to the cost of sales.",
     "pt": "É rateado pelas linhas de inventário segundo o método do tipo: o que está em armazém sobe de custo médio e o já vendido vai para o custo das vendas."
   },
+  "purchasing.landed_costs.load_failed": {
+    "es": "No se pudieron cargar los costos de importación.",
+    "en": "The landed costs could not be loaded.",
+    "pt": "Não foi possível carregar os custos de importação."
+  },
   "purchasing.landed_costs.method.quantity": {
     "es": "por cantidad",
     "en": "by quantity",
@@ -309,26 +309,6 @@
     "en": "Void",
     "pt": "Anular"
   },
-  "purchasing.landed_costs.void_message": {
-    "es": "El costo sale del costo promedio de lo que siga en almacén y el asiento se revierte.",
-    "en": "The cost leaves the average cost of what is still in stock, and the entry is reversed.",
-    "pt": "O custo sai do custo médio do que estiver em armazém e o lançamento é revertido."
-  },
-  "purchasing.landed_costs.void_placeholder": {
-    "es": "Motivo de la anulación",
-    "en": "Reason for voiding",
-    "pt": "Motivo da anulação"
-  },
-  "purchasing.landed_costs.void_title": {
-    "es": "Anular el costo de importación",
-    "en": "Void the landed cost",
-    "pt": "Anular o custo de importação"
-  },
-  "purchasing.landed_costs.void_too_short": {
-    "es": "Escribe un motivo de al menos 5 caracteres.",
-    "en": "Write a reason of at least 5 characters.",
-    "pt": "Escreva um motivo com pelo menos 5 caracteres."
-  },
   "purchasing.orders.document_name": {
     "es": "Orden de compra",
     "en": "Purchase order",
@@ -349,45 +329,10 @@
     "en": "Cancel order",
     "pt": "Cancelar ordem"
   },
-  "purchasing.orders.form.cancel_reason": {
-    "es": "Motivo de la cancelación",
-    "en": "Why it is being cancelled",
-    "pt": "Motivo do cancelamento"
-  },
-  "purchasing.orders.form.close_message": {
-    "es": "Lo que falta por recibir no llegará. Lo recibido se queda y se puede facturar; la orden ya no recibirá más.",
-    "en": "What is still outstanding will not arrive. What was received stays and can be billed; the order will receive nothing more.",
-    "pt": "O que falta receber não chegará. O recebido fica e pode ser faturado; a ordem não receberá mais."
-  },
   "purchasing.orders.form.close_order": {
     "es": "Cerrar saldo pendiente",
     "en": "Close outstanding balance",
     "pt": "Fechar saldo pendente"
-  },
-  "purchasing.orders.form.close_reason": {
-    "es": "Motivo del cierre",
-    "en": "Reason for closing",
-    "pt": "Motivo do fechamento"
-  },
-  "purchasing.orders.form.close_reason_too_short": {
-    "es": "Escribe un motivo de al menos 3 caracteres.",
-    "en": "Write a reason of at least 3 characters.",
-    "pt": "Escreva um motivo com pelo menos 3 caracteres."
-  },
-  "purchasing.orders.form.close_title": {
-    "es": "Cerrar el saldo de la orden",
-    "en": "Close the order balance",
-    "pt": "Fechar o saldo da ordem"
-  },
-  "purchasing.orders.form.confirm_cancel": {
-    "es": "Confirmar cancelación",
-    "en": "Confirm cancellation",
-    "pt": "Confirmar cancelamento"
-  },
-  "purchasing.orders.form.confirm_reject": {
-    "es": "Rechazar y devolver a borrador",
-    "en": "Reject and return to draft",
-    "pt": "Rejeitar e voltar para rascunho"
   },
   "purchasing.orders.form.create_bill": {
     "es": "Crear factura de proveedor",
@@ -429,10 +374,10 @@
     "es": "Orden {{number}} marcada como enviada al proveedor.",
     "pt": "Pedido {{number}} marcado como enviado ao fornecedor."
   },
-  "purchasing.orders.form.done.submitted": {
-    "en": "Order {{number}} submitted for approval.",
-    "es": "Orden {{number}} enviada a aprobación.",
-    "pt": "Pedido {{number}} enviado para aprovação."
+  "purchasing.orders.form.done.withdrawn": {
+    "es": "La orden {{number}} volvió a borrador.",
+    "en": "Order {{number}} is a draft again.",
+    "pt": "O pedido {{number}} voltou a rascunho."
   },
   "purchasing.orders.form.expected_date": {
     "es": "Fecha esperada",
@@ -463,6 +408,11 @@
     "es": "Notas",
     "en": "Notes",
     "pt": "Observações"
+  },
+  "purchasing.orders.form.nothing_to_bill": {
+    "es": "Todas sus líneas ya están facturadas.",
+    "en": "All its lines are already billed.",
+    "pt": "Todas as suas linhas já estão faturadas."
   },
   "purchasing.orders.form.product": {
     "es": "Producto",
@@ -504,11 +454,6 @@
     "en": "Reject",
     "pt": "Rejeitar"
   },
-  "purchasing.orders.form.reject_reason": {
-    "es": "Motivo del rechazo (lo verá quien la solicitó)",
-    "en": "Reason for rejection (the requester will see it)",
-    "pt": "Motivo da rejeição (o solicitante verá)"
-  },
   "purchasing.orders.form.rejected_reason": {
     "es": "Rechazada: {{reason}}",
     "en": "Rejected: {{reason}}",
@@ -547,10 +492,25 @@
     "en": "Tax",
     "pt": "Imposto"
   },
+  "purchasing.orders.form.unit": {
+    "es": "Unidad",
+    "en": "Unit",
+    "pt": "Unidade"
+  },
+  "purchasing.orders.form.unit_equivalence": {
+    "es": "= {{factor}} {{unit}} c/u",
+    "en": "= {{factor}} {{unit}} each",
+    "pt": "= {{factor}} {{unit}} cada"
+  },
   "purchasing.orders.form.unit_price": {
     "es": "Precio acordado",
     "en": "Agreed price",
     "pt": "Preço acordado"
+  },
+  "purchasing.orders.form.withdraw": {
+    "es": "Retirar de aprobación",
+    "en": "Withdraw from approval",
+    "pt": "Retirar da aprovação"
   },
   "purchasing.orders.new_order": {
     "es": "Nueva orden",
@@ -830,11 +790,6 @@
     "en": "{{description}}: how many units go back to the supplier? {{available}} remain from this receipt.",
     "pt": "{{description}}: quantas unidades voltam ao fornecedor? Restam {{available}} deste recebimento."
   },
-  "purchasing.receipts.return_reason_message": {
-    "es": "¿Por qué se devuelve? El motivo queda en el documento de devolución.",
-    "en": "Why is it returned? The reason stays on the return document.",
-    "pt": "Porque é devolvido? O motivo fica no documento de devolução."
-  },
   "purchasing.receipts.return_title": {
     "es": "Devolver al proveedor",
     "en": "Return to supplier",
@@ -920,26 +875,6 @@
     "en": "Could not void the receipt.",
     "pt": "Não foi possível anular o recebimento."
   },
-  "purchasing.receipts.void_message": {
-    "es": "Las existencias de {{number}} saldrán del almacén al costo con que entraron, se contabilizará la devolución y la orden volverá a esperar esa mercancía.",
-    "en": "The stock from {{number}} will leave the warehouse at the cost it came in at, the return will be posted and the order will wait for those goods again.",
-    "pt": "O estoque de {{number}} sairá do depósito ao custo com que entrou, a devolução será contabilizada e a ordem voltará a aguardar essas mercadorias."
-  },
-  "purchasing.receipts.void_reason": {
-    "es": "Motivo de la anulación",
-    "en": "Reason for voiding",
-    "pt": "Motivo da anulação"
-  },
-  "purchasing.receipts.void_reason_too_short": {
-    "es": "Escribe un motivo de al menos 3 caracteres.",
-    "en": "Write a reason of at least 3 characters.",
-    "pt": "Escreva um motivo de pelo menos 3 caracteres."
-  },
-  "purchasing.receipts.void_title": {
-    "es": "Anular recepción",
-    "en": "Void receipt",
-    "pt": "Anular recebimento"
-  },
   "purchasing.receipts.voided": {
     "es": "Recepción {{number}} anulada.",
     "en": "Receipt {{number}} voided.",
@@ -985,10 +920,10 @@
     "en": "Approve",
     "pt": "Aprovar"
   },
-  "purchasing.requisitions.form.confirm_reject": {
-    "es": "Confirmar rechazo",
-    "en": "Confirm rejection",
-    "pt": "Confirmar rejeição"
+  "purchasing.requisitions.form.convert_help": {
+    "es": "Elige a quién se le compra y pulsa «Convertir en orden de compra». Las líneas pasan a la orden.",
+    "en": "Choose who you are buying from and press “Convert into a purchase order”. The lines carry over to the order.",
+    "pt": "Escolha de quem se compra e toque em «Converter em pedido de compra». As linhas passam para o pedido."
   },
   "purchasing.requisitions.form.convert_supplier": {
     "en": "Supplier for the order",
@@ -1004,6 +939,21 @@
     "es": "Descripción",
     "en": "Description",
     "pt": "Descrição"
+  },
+  "purchasing.requisitions.form.done.approved": {
+    "es": "Requisición {{number}} aprobada.",
+    "en": "Requisition {{number}} approved.",
+    "pt": "Requisição {{number}} aprovada."
+  },
+  "purchasing.requisitions.form.done.rejected": {
+    "es": "Requisición {{number}} rechazada.",
+    "en": "Requisition {{number}} rejected.",
+    "pt": "Requisição {{number}} rejeitada."
+  },
+  "purchasing.requisitions.form.done.reopened": {
+    "es": "La requisición {{number}} volvió a borrador.",
+    "en": "Requisition {{number}} is a draft again.",
+    "pt": "A requisição {{number}} voltou a rascunho."
   },
   "purchasing.requisitions.form.estimate_note": {
     "es": "Estimado: todavía nadie ha cotizado.",
@@ -1050,11 +1000,6 @@
     "en": "Reject",
     "pt": "Rejeitar"
   },
-  "purchasing.requisitions.form.reject_reason": {
-    "es": "Motivo del rechazo",
-    "en": "Why it is being rejected",
-    "pt": "Motivo da rejeição"
-  },
   "purchasing.requisitions.form.reopen": {
     "es": "Devolver a borrador",
     "en": "Send back to draft",
@@ -1074,6 +1019,16 @@
     "es": "Enviar a aprobación",
     "en": "Send for approval",
     "pt": "Enviar para aprovação"
+  },
+  "purchasing.requisitions.form.unit": {
+    "es": "Unidad",
+    "en": "Unit",
+    "pt": "Unidade"
+  },
+  "purchasing.requisitions.form.unit_equivalence": {
+    "es": "= {{factor}} {{unit}} c/u",
+    "en": "= {{factor}} {{unit}} each",
+    "pt": "= {{factor}} {{unit}} cada"
   },
   "purchasing.requisitions.items": {
     "es": "Artículos",
@@ -1148,25 +1103,10 @@
     "en": "Award",
     "pt": "Adjudicar"
   },
-  "purchasing.rfqs.award_message": {
-    "es": "Se creará una orden de compra en borrador a los precios de esta cotización, y las demás quedarán descartadas.",
-    "en": "A draft purchase order will be created at this quotation prices, and the others will be declined.",
-    "pt": "Será criada uma ordem de compra em rascunho aos preços desta cotação, e as outras ficarão descartadas."
-  },
-  "purchasing.rfqs.award_not_cheapest": {
-    "es": "Esta no es la cotización más baja. Explica por qué la eliges: el motivo queda en la solicitud.",
-    "en": "This is not the lowest quotation. Explain why you choose it: the reason stays on the request.",
-    "pt": "Esta não é a cotação mais baixa. Explique porque a escolhe: o motivo fica no pedido."
-  },
   "purchasing.rfqs.award_reason": {
     "es": "Motivo de la adjudicación",
     "en": "Reason for the award",
     "pt": "Motivo da adjudicação"
-  },
-  "purchasing.rfqs.award_title": {
-    "es": "Adjudicar la cotización",
-    "en": "Award the quotation",
-    "pt": "Adjudicar a cotação"
   },
   "purchasing.rfqs.awarded": {
     "es": "Cotización adjudicada: revisa y envía la orden de compra.",
@@ -1182,16 +1122,6 @@
     "es": "Anular",
     "en": "Cancel",
     "pt": "Anular"
-  },
-  "purchasing.rfqs.cancel_message": {
-    "es": "Anularla impide adjudicarla. ¿Por qué se anula?",
-    "en": "It will not be possible to award it. Why is it cancelled?",
-    "pt": "Não poderá ser adjudicado. Porque é anulado?"
-  },
-  "purchasing.rfqs.cancel_title": {
-    "es": "Anular la solicitud de cotización",
-    "en": "Cancel the request for quotation",
-    "pt": "Anular o pedido de cotação"
   },
   "purchasing.rfqs.cancelled": {
     "es": "Solicitud anulada.",
@@ -1278,6 +1208,11 @@
     "en": "The lines are taken from the requisition.",
     "pt": "As linhas são tiradas da requisição."
   },
+  "purchasing.rfqs.load_failed": {
+    "es": "No se pudieron cargar las solicitudes de cotización.",
+    "en": "The requests for quotation could not be loaded.",
+    "pt": "Não foi possível carregar os pedidos de cotação."
+  },
   "purchasing.rfqs.net": {
     "es": "Neto",
     "en": "Net",
@@ -1343,16 +1278,6 @@
     "en": "Received",
     "pt": "Recebida"
   },
-  "purchasing.rfqs.reason": {
-    "es": "Motivo",
-    "en": "Reason",
-    "pt": "Motivo"
-  },
-  "purchasing.rfqs.reason_too_short": {
-    "es": "Escribe un motivo de al menos 3 caracteres.",
-    "en": "Write a reason of at least 3 characters.",
-    "pt": "Escreva um motivo com pelo menos 3 caracteres."
-  },
   "purchasing.rfqs.record_quote": {
     "es": "Registrar una cotización",
     "en": "Record a quotation",
@@ -1389,9 +1314,9 @@
     "pt": "Ver a ordem de compra"
   },
   "purchasing.rfqs.send": {
-    "es": "Enviar a los proveedores",
-    "en": "Send to the suppliers",
-    "pt": "Enviar aos fornecedores"
+    "es": "Marcar como enviada",
+    "en": "Mark as sent",
+    "pt": "Marcar como enviada"
   },
   "purchasing.rfqs.sent": {
     "es": "Solicitud enviada: ya puedes registrar cotizaciones.",

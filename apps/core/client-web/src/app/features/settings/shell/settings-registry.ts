@@ -11,6 +11,7 @@ import {
   KeyRound,
   Landmark,
   Lock,
+  Weight,
   LucideIconData,
   Mail,
   MapPin,
@@ -64,6 +65,8 @@ export interface SettingsSectionDef {
   countries?: readonly string[];
   /** Hidden for companies of these countries. */
   exceptCountries?: readonly string[];
+  /** The section that does this job in the other markets: a link to one opens the other there. */
+  elsewhere?: string;
   /** Shown only when the company's plan includes this capability (single sign-on is Enterprise's). */
   feature?: SaasFeatureKey;
   /** Inputs for the section's component — one component may serve two sections. */
@@ -181,13 +184,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     load: () => import('../finance/accounting-policies/accounting-policies.page').then((m) => m.AccountingPoliciesPage),
   },
   {
-    id: 'fiscal', group: 'accounting', scope: 'company', icon: ReceiptText, countries: ['DO'],
+    id: 'fiscal', group: 'accounting', scope: 'company', icon: ReceiptText, countries: ['DO'], elsewhere: 'einvoicing-regime',
     labelKey: 'settings.sections_meta.fiscal.label', descriptionKey: 'settings.sections_meta.fiscal.description',
     keywordsKey: 'settings.sections_meta.fiscal.keywords', viewPermission: 'taxes:view', editPermission: 'taxes:edit',
     load: () => import('../fiscal/fiscal.page').then((m) => m.FiscalSettingsPage),
   },
   {
-    id: 'einvoicing-regime', group: 'accounting', scope: 'company', icon: Landmark, exceptCountries: ['DO'],
+    id: 'einvoicing-regime', group: 'accounting', scope: 'company', icon: Landmark, exceptCountries: ['DO'], elsewhere: 'fiscal',
     labelKey: 'settings.sections_meta.einvoicing_regime.label', descriptionKey: 'settings.sections_meta.einvoicing_regime.description',
     keywordsKey: 'settings.sections_meta.einvoicing_regime.keywords', viewPermission: 'taxes:view', editPermission: 'taxes:edit',
     load: () => import('../finance/einvoicing-regime/einvoicing-regime.page').then((m) => m.EinvoicingRegimePage),
@@ -217,6 +220,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     labelKey: 'settings.sections_meta.collections.label', descriptionKey: 'settings.sections_meta.collections.description',
     keywordsKey: 'settings.sections_meta.collections.keywords', viewPermission: 'settings:edit_company',
     load: () => import('../operations/collections/collections-settings.page').then((m) => m.CollectionsSettingsPage),
+  },
+  {
+    // The labels the shop's scales print (doc 15, V6): read at the till, set up with the company.
+    id: 'scale-labels', group: 'operations', scope: 'company', icon: Weight,
+    labelKey: 'settings.sections_meta.scale_labels.label', descriptionKey: 'settings.sections_meta.scale_labels.description',
+    keywordsKey: 'settings.sections_meta.scale_labels.keywords', viewPermission: 'pos:view', editPermission: 'settings:edit_company',
+    load: () => import('../operations/scale-labels/scale-labels.page').then((m) => m.ScaleLabelSettingsPage),
   },
   {
     id: 'approvals', group: 'operations', scope: 'company', icon: Workflow,

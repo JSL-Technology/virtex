@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 import { NotificationService } from '../../../core/services/notification';
 import { CopilotApiService } from '../copilot/copilot-api.service';
 import { ProposalPage } from './proposal.page';
+import { anyoneWhoCan } from '../../../../testing/screen-access';
 
 const PENDING = {
   id: 'p1', tool: 'draft_quote', summary: 'Cotización para Cliente de prueba', status: 'PROPOSED', channel: 'MCP', afterExternalText: true,
@@ -18,12 +19,13 @@ describe('ProposalPage', () => {
   async function create(proposal = of(PENDING)) {
     api = {
       proposal: jest.fn().mockReturnValue(proposal),
-      confirm: jest.fn().mockReturnValue(of({ ...PENDING, status: 'CONFIRMED', result: { id: 'q1', label: 'COT-1', link: '/sales/quotes/q1' } })),
+      confirm: jest.fn().mockReturnValue(of({ ...PENDING, status: 'CONFIRMED', result: { label: 'COT-1', destination: { type: 'quote', id: 'q1' } } })),
       reject: jest.fn().mockReturnValue(of({ ...PENDING, status: 'REJECTED' })),
     };
     await TestBed.configureTestingModule({
       imports: [ProposalPage],
       providers: [
+        anyoneWhoCan(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'p1' }) } } },
         { provide: CopilotApiService, useValue: api },
@@ -50,7 +52,7 @@ describe('ProposalPage', () => {
     fixture.componentInstance.decide('confirm');
     fixture.detectChanges();
     expect(api['confirm']).toHaveBeenCalledWith('p1');
-    expect(fixture.nativeElement.querySelector('a')?.getAttribute('href')).toBe('/sales/quotes/q1');
+    expect(fixture.nativeElement.querySelector('a')?.getAttribute('href')).toBe('/quotes/q1/edit');
   });
 
   it('says so when the proposal does not exist or is not yours', async () => {

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
+import { AuthService } from '../../../../core/services/auth';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { TranslateModule } from '@virtex/shared/ui-i18n';
@@ -28,7 +29,9 @@ export class ReceptorServicesCardComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly readonly = input(false);
+  private readonly auth = inject(AuthService);
+  /** Shown, not changeable: the declaration is `taxes:edit`. */
+  protected readonly readonly = computed(() => !this.auth.hasPermissions(['taxes:edit']));
   readonly services = signal<ReceptorServices | null>(null);
   readonly saving = signal(false);
 

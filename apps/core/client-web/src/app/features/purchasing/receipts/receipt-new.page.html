@@ -52,7 +52,7 @@
         <h2 class="form-section-title">{{ 'purchasing.receipts.what_arrived' | translate }}</h2>
         <p class="form-hint">{{ 'purchasing.receipts.effect' | translate }}</p>
         @if (lines.length === 0) {
-          <p class="form-hint">{{ 'purchasing.receipts.nothing_outstanding' | translate: { number: current.number } }}</p>
+          <p class="form-hint">{{ 'purchasing.receipts.nothing_outstanding' | vxNone: { number: current.number } }}</p>
         } @else {
           <div class="table-wrapper">
             <table class="lines-table" formArrayName="lines">
@@ -75,6 +75,14 @@
                              [attr.aria-label]="'purchasing.receipts.receiving_now' | translate" />
                     </td>
                   </tr>
+                  @if (line.value.productId) {
+                    <!-- Lotes o series de lo que llega (V4); se oculta para un artículo sin seguimiento. -->
+                    <tr class="lot-row" [formGroupName]="i">
+                      <td colspan="4">
+                        <vx-lot-lines formControlName="lots" direction="in" [productId]="line.value.productId" [quantity]="line.value.quantity" />
+                      </td>
+                    </tr>
+                  }
                 }
               </tbody>
             </table>

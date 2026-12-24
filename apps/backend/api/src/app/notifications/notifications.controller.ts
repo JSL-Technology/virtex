@@ -19,6 +19,12 @@ export class AccessRequestDto {
   @Matches(/^\/[^\s]*$/, { message: 'validation.constraints.matches' })
   path: string;
 
+  /** The screen's name as the person saw it, for the administrator to read instead of an address. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120, { message: 'validation.constraints.max_length|{"max":120}' })
+  screen?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })

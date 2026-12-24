@@ -2,6 +2,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { composeKey } from '@virtex/shared/types';
 import { translateOrLiteral } from '@virtex/shared/ui-i18n';
 import {
+  type LucideIconData,
   CircleDot,
   Clock,
   GitBranch,
@@ -27,7 +28,7 @@ import {
  * of the product does, so the reader sees their own language and never a raw identifier.
  */
 
-export const NODE_ICONS: Record<WorkflowNodeType, unknown> = {
+export const NODE_ICONS: Record<WorkflowNodeType, LucideIconData> = {
   start: CircleDot,
   end: Square,
   task: UserCheck,

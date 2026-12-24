@@ -35,10 +35,7 @@
   @if (loading()) {
     <p class="mr__muted">{{ 'ai.manager_report.loading' | translate }}</p>
   } @else if (!report()) {
-    <div class="card mr__empty">
-      <p class="mr__strong">{{ 'ai.manager_report.none_yet' | translate }}</p>
-      <p class="mr__muted">{{ 'ai.manager_report.none_yet_help' | translate }}</p>
-    </div>
+    <vx-empty-state class="card" titleKey="ai.manager_report.none_yet" descriptionKey="ai.manager_report.none_yet_help" />
   } @else {
     @switch (report()!.status) {
       @case ('QUEUED') { <p class="mr__muted" role="status">{{ 'ai.manager_report.writing' | translate }}</p> }

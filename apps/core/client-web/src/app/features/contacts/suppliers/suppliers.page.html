@@ -48,14 +48,14 @@
                 >
                   <lucide-icon [img]="StatementIcon" size="18" aria-hidden="true"></lucide-icon>
                 </a>
-                <a
+                <a *appHasPermission="'suppliers:edit'"
                   [routerLink]="['/contacts/suppliers', supplier.id, 'edit']"
                   class="icon-button"
                   [attr.aria-label]="'contacts.suppliers.edit' | translate"
                 >
                   <lucide-icon [img]="EditIcon" size="18" aria-hidden="true"></lucide-icon>
                 </a>
-                <button
+                <button *appHasPermission="'suppliers:delete'"
                   type="button"
                   class="icon-button delete"
                   [attr.aria-label]="'contacts.suppliers.delete' | translate"

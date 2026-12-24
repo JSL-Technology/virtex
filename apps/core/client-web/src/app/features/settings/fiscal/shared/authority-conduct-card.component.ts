@@ -1,3 +1,4 @@
+import { AuthService } from '../../../../core/services/auth';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRef, computed, inject, input, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -26,10 +27,14 @@ import {
 } from '../../data/fiscal-settings.service';
 import { CountryService } from '../../../../core/services/country.service';
 import { InvoicingContext } from '../../../../core/services/invoices';
-import { StepUpScope, StepUpService } from '../../../../core/services/step-up.service';
+import { StepUpService } from '../../../../core/services/step-up.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { StepUpSubject, authorization } from '../../../../core/services/step-up-actions';
+import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
 
 const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
@@ -68,7 +73,7 @@ const SUBMISSION_STATUSES = new Set([
 @Component({
   selector: 'vx-authority-conduct-card',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxAuthorityMessageComponent, VxBadgeComponent],
+  imports: [HasPermissionDirective, NonePipe, TranslateModule, ...FORMAT_PIPES, VxAuthorityMessageComponent, VxBadgeComponent],
   templateUrl: './authority-conduct-card.component.html',
   styleUrls: ['./authority-conduct-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,16 +81,19 @@ const SUBMISSION_STATUSES = new Set([
 export class AuthorityConductCardComponent implements OnInit {
   private readonly api = inject(FiscalSettingsService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
+  private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly stepUp = inject(StepUpService);
   private readonly viewContainerRef = inject(ViewContainerRef);
   private readonly countries = inject(CountryService);
-  private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
   private readonly locale = inject(LocaleStore);
 
-  readonly readonly = input(false);
+  private readonly auth = inject(AuthService);
+  /** Shown, not changeable: the environment, the suspension and an authorized resend are `taxes:edit`. */
+  protected readonly readonly = computed(() => !this.auth.hasPermissions(['taxes:edit']));
   /** What the page already knows of the company's market: the authority is named from it. */
   readonly context = input<InvoicingContext | null>(null);
 
@@ -185,7 +193,7 @@ export class AuthorityConductCardComponent implements OnInit {
     if (!confirmed) return;
     this.busy.set(true);
     this.api
-      .setAuthorityEnvironment(next)
+      .setAuthorityEnvironment(next, { environment: this.translate.instant(this.labelOf(next)) })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
@@ -202,16 +210,11 @@ export class AuthorityConductCardComponent implements OnInit {
   }
 
   async resume(): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.fiscal.authority.resume_title',
-      message: 'settings.fiscal.authority.resume_message',
-      confirmText: 'settings.fiscal.authority.resume',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('resume_fiscal_sending');
+    if (!consent) return;
     this.busy.set(true);
     this.api
-      .resumeAuthority()
+      .resumeAuthority(consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ requeued }) => {
@@ -313,18 +316,9 @@ export class AuthorityConductCardComponent implements OnInit {
    */
   async authorizeRetransmission(row: SubmissionForReview): Promise<void> {
     if (row.status !== 'UNKNOWN' || this.busy()) return;
-    const reason = await this.dialog.prompt({
-      title: 'invoices.detail.reconcile.authorize_title',
-      message: 'invoices.detail.reconcile.authorize_message',
-      messageParams: { authority: this.fiscalAuthority() },
-      placeholder: 'invoices.detail.reconcile.reason_placeholder',
-      minLength: 10,
-      tooShort: 'invoices.detail.reconcile.reason_too_short',
-      confirmText: 'invoices.detail.reconcile.authorize',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.reconcile(() => this.api.authorizeRetransmission(row.id, reason));
+    const consent = await this.consequences.ask('authorize_retransmission', { authority: this.fiscalAuthority() });
+    if (!consent) return;
+    this.reconcile(authorization('authorize_retransmission', { document: row.fiscalNumber }), () => this.api.authorizeRetransmission(row.id, consent));
   }
 
   /** The handle the authority's portal shows for the document, recorded by hand and confirmed with the authority. */
@@ -339,23 +333,17 @@ export class AuthorityConductCardComponent implements OnInit {
       confirmText: 'common.continue',
     });
     if (!trackingId) return;
-    const reason = await this.dialog.prompt({
-      title: 'invoices.detail.reconcile.handle_title',
-      message: 'invoices.detail.reconcile.handle_reason_message',
-      messageParams: { trackingId: trackingId.trim() },
-      placeholder: 'invoices.detail.reconcile.reason_placeholder',
-      minLength: 10,
-      tooShort: 'invoices.detail.reconcile.reason_too_short',
-      confirmText: 'invoices.detail.reconcile.record_handle',
-    });
-    if (!reason) return;
-    this.reconcile(() => this.api.recordAuthorityHandle(row.id, trackingId.trim(), reason));
+    const consent = await this.consequences.ask('record_authority_handle', { tracking: trackingId.trim() });
+    if (!consent) return;
+    this.reconcile(authorization('record_authority_handle', { document: row.fiscalNumber, tracking: trackingId }), () =>
+      this.api.recordAuthorityHandle(row.id, trackingId.trim(), consent),
+    );
   }
 
-  private reconcile(action: () => Observable<unknown>): void {
+  private reconcile(subject: StepUpSubject, action: () => Observable<unknown>): void {
     this.busy.set(true);
     this.stepUp
-      .requireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT, this.viewContainerRef, action)
+      .requireStepUp(subject, this.viewContainerRef, action)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

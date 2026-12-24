@@ -2,12 +2,13 @@ import { AuthService } from '../../../core/services/auth';
 import { VX_DATE } from '../../../shared/components/date';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Mail, PhoneCall, RefreshCw, Sparkles, X } from 'lucide-angular';
 import { FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { composeKey } from '@virtex/shared/types';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
@@ -21,6 +22,8 @@ import {
   CollectionsWorklistItem,
   ReminderTone,
 } from './collections.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 /** The filters offered, in the order a collector works through them. */
 const ACTIONS: CollectionAction[] = ['call', 'firm_reminder', 'reminder', 'courtesy_reminder', 'await_promise', 'wait'];
@@ -41,13 +44,14 @@ const ACTIONS: CollectionAction[] = ['call', 'firm_reminder', 'reminder', 'court
 @Component({
   selector: 'app-collections-page',
   standalone: true,
-  imports: [VxNumberInputDirective, ...VX_DATE, FormsModule, RouterLink, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, HasPermissionDirective, VxBadgeComponent, ListShellComponent],
+  imports: [RecordLinkDirective, NonePipe, VxNumberInputDirective, ...VX_DATE, FormsModule, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, HasPermissionDirective, VxBadgeComponent, ListShellComponent],
   templateUrl: './collections.page.html',
   styleUrl: './collections.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CollectionsPage implements OnInit {
   private readonly api = inject(CollectionsApiService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
@@ -195,9 +199,11 @@ export class CollectionsPage implements OnInit {
     });
   }
 
-  send(): void {
+  async send(): Promise<void> {
     const item = this.selected();
     if (!item) return;
+    const consent = await this.consequences.ask('send_payment_reminder', { number: item.number, recipient: this.to() || item.email || item.customerName });
+    if (!consent) return;
     this.sending.set(true);
     this.api
       .send(item.invoiceId, {
@@ -205,7 +211,7 @@ export class CollectionsPage implements OnInit {
         message: this.message() || undefined,
         to: this.to() || undefined,
         draftId: this.draftId() ?? undefined,
-      })
+      }, consent)
       .subscribe({
         next: ({ to }) => {
           this.sending.set(false);
@@ -221,16 +227,24 @@ export class CollectionsPage implements OnInit {
       });
   }
 
-  discardDraft(): void {
+  async discardDraft(): Promise<void> {
     const id = this.draftId();
-    if (!id) return;
-    this.api.cancelDraft(id).subscribe({
-      next: () => {
-        this.draftId.set(null);
-        this.message.set('');
+    const item = this.selected();
+    if (!id || !item) return;
+    const kept = { tone: this.tone(), message: this.message() || undefined, to: this.to() || undefined };
+    await this.consequences.undoable('discard_reminder_draft', {
+      run: (consent) => this.api.cancelDraft(id, consent),
+      undo: () => this.api.saveDraft(item.invoiceId, kept),
+      says: () => ({}),
+      // Undone, the same words are a draft again; they may be looking at another invoice by then.
+      changed: (draft: CollectionActivity | void) => {
+        if (this.selected()?.invoiceId === item.invoiceId) {
+          this.draftId.set(draft ? draft.id : null);
+          this.message.set((draft && draft.message) || '');
+        }
         this.load();
       },
-      error: (error) => this.notifications.showHttpError(error, 'errors.unexpected'),
+      failed: 'errors.unexpected',
     });
   }
 

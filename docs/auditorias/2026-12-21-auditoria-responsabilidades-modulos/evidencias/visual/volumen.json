@@ -1,0 +1,58 @@
+{
+ "antes": {
+  "Clientes": {
+   "peticion": "GET /api/v1/customers",
+   "filas_recibidas": 2,
+   "kb": 1,
+   "respuesta_ms": 631,
+   "asentada_ms": 1131,
+   "filas": 2,
+   "nodos": 746,
+   "buscador": 0,
+   "paginador": 0,
+   "cabecera": "Clientes 2 Administra tu base de datos de clientes y su historial. Nuevo cliente",
+   "avisa": false
+  },
+  "Transferencias": {
+   "peticion": "GET /api/v1/inventory/transfers",
+   "filas_recibidas": 1,
+   "kb": 1,
+   "respuesta_ms": 376,
+   "asentada_ms": 878,
+   "filas": 1,
+   "nodos": 715,
+   "buscador": 0,
+   "paginador": 0,
+   "cabecera": "Transferencias de inventario 1 Movimiento de existencias entre almacenes. Al contabilizar, sale del origen y entra al destino al mismo costo. Nueva transferencia",
+   "avisa": false
+  }
+ },
+ "con-volumen": {
+  "Clientes": {
+   "peticion": "GET /api/v1/customers",
+   "filas_recibidas": 5002,
+   "kb": 3759,
+   "respuesta_ms": 683,
+   "asentada_ms": 4129,
+   "filas": 5002,
+   "nodos": 145747,
+   "buscador": 0,
+   "paginador": 0,
+   "cabecera": "Clientes 5002 Administra tu base de datos de clientes y su historial. Nuevo cliente",
+   "avisa": false
+  },
+  "Transferencias": {
+   "peticion": "GET /api/v1/inventory/transfers",
+   "filas_recibidas": 500,
+   "kb": 255,
+   "respuesta_ms": 532,
+   "asentada_ms": 1039,
+   "filas": 500,
+   "nodos": 5206,
+   "buscador": 0,
+   "paginador": 0,
+   "cabecera": "Transferencias de inventario 500 Movimiento de existencias entre almacenes. Al contabilizar, sale del origen y entra al destino al mismo costo. Nueva transferencia",
+   "avisa": false
+  }
+ }
+}

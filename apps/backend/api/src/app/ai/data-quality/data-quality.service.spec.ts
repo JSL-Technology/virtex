@@ -58,7 +58,7 @@ describeWithDb('data quality', () => {
       viewPermission: 'customers:view',
       editPermission: 'customers:edit',
       records: async (_org, offset, limit) => customers.slice(offset, offset + limit),
-      link: (id) => `/contacts/customers/${id}/edit`,
+      destination: 'customer',
     });
     service = new DataQualityService(registry, dataSource.getRepository(AiDuplicateSuggestion));
   });
@@ -67,7 +67,7 @@ describeWithDb('data quality', () => {
     expect(await service.scan(organizationId)).toEqual({ CUSTOMER: { found: 1, added: 1, stale: 0 } });
     const { items } = await service.list(organizationId, admin, {});
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ recordAId: ids[0], recordBId: ids[1], linkA: `/contacts/customers/${ids[0]}/edit` });
+    expect(items[0]).toMatchObject({ recordAId: ids[0], recordBId: ids[1], destinationA: { type: 'customer', id: ids[0] }, destinationB: { type: 'customer', id: ids[1] } });
 
     await service.decide(organizationId, admin, items[0].id, 'NOT_DUPLICATE');
     expect(await service.scan(organizationId)).toEqual({ CUSTOMER: { found: 1, added: 0, stale: 0 } });
@@ -80,6 +80,17 @@ describeWithDb('data quality', () => {
     customers[1] = { ...customers[1], name: 'Tienda Azul', email: null };
     expect(await service.scan(organizationId)).toEqual({ CUSTOMER: { found: 0, added: 0, stale: 1 } });
     expect((await service.list(organizationId, admin, { status: 'STALE' })).total).toBe(1);
+  });
+
+  it('says which types the person may decide on, and scans only the ones asked for', async () => {
+    expect((await service.list(organizationId, admin, {})).decidable).toEqual(['CUSTOMER']);
+    expect((await service.list(organizationId, clerk, {})).decidable).toEqual([]);
+    // Editing without reading decides on nothing: the pair could not even be looked at.
+    expect(service.decidableTypes({ id: admin.id, permissions: ['customers:edit'] })).toEqual([]);
+
+    // A supplier's buyer asks for a new look: the customers' pairs are neither counted nor touched.
+    expect(await service.scan(organizationId, ['SUPPLIER'])).toEqual({});
+    expect((await service.list(organizationId, admin, {})).total).toBe(0);
   });
 
   it('shows a type only to who may read it, and lets only an editor decide', async () => {

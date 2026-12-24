@@ -154,7 +154,10 @@ export abstract class PaymentGateway {
 
   abstract getBillingOverview(organizationId: string): Promise<BillingOverview>;
 
-  /** Record a checkout the browser came back from, without waiting for the webhook. */
+  /**
+   * Record a checkout the browser came back from, without waiting for the webhook. Refuses one the
+   * provider has not settled: its answer means the plan bought is in force.
+   */
   abstract confirmOrganizationCheckout(organizationId: string, sessionId: string): Promise<BillingOverview>;
 
   /**

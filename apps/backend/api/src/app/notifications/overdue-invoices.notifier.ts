@@ -86,7 +86,7 @@ export class OverdueInvoicesNotifier {
           totalCount: row.totalCount,
           totalAmount: format(Number(row.totalAmount), language, row.currency),
         },
-        link: '/collections',
+        destination: { type: 'collections' },
         organizationId,
       });
     }

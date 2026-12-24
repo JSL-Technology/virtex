@@ -4,25 +4,15 @@
     "en": "Analysis and spreadsheets connected to the ERP in real-time.",
     "pt": "Análises e planilhas conectadas ao ERP em tempo real."
   },
-  "datasheets.available_sets": {
-    "es": "{{count}} conjuntos disponibles",
-    "en": "{{count}} sets available",
-    "pt": "{{count}} conjuntos disponíveis"
+  "datasheets.book_name": {
+    "es": "Nombre de la hoja",
+    "en": "Spreadsheet name",
+    "pt": "Nome da planilha"
   },
-  "datasheets.available_sets_one": {
-    "es": "{{count}} conjunto disponible",
-    "en": "{{count}} set available",
-    "pt": "{{count}} conjunto disponível"
-  },
-  "datasheets.available_sets_other": {
-    "es": "{{count}} conjuntos disponibles",
-    "en": "{{count}} sets available",
-    "pt": "{{count}} conjuntos disponíveis"
-  },
-  "datasheets.back": {
-    "es": "Volver",
-    "en": "Back",
-    "pt": "Voltar"
+  "datasheets.cell_address": {
+    "en": "Cell {{address}}",
+    "es": "Celda {{address}}",
+    "pt": "Célula {{address}}"
   },
   "datasheets.cell_format": {
     "es": "Formato de celda",
@@ -59,6 +49,111 @@
     "es": "Se aplica a las celdas seleccionadas.",
     "pt": "Aplica-se às células selecionadas."
   },
+  "datasheets.column.cliente": {
+    "en": "Customer",
+    "es": "Cliente",
+    "pt": "Cliente"
+  },
+  "datasheets.column.correo": {
+    "en": "Email",
+    "es": "Correo",
+    "pt": "E-mail"
+  },
+  "datasheets.column.costo": {
+    "en": "Cost",
+    "es": "Costo",
+    "pt": "Custo"
+  },
+  "datasheets.column.descripcion": {
+    "en": "Description",
+    "es": "Descripción",
+    "pt": "Descrição"
+  },
+  "datasheets.column.direccion": {
+    "en": "Address",
+    "es": "Dirección",
+    "pt": "Endereço"
+  },
+  "datasheets.column.estado": {
+    "en": "Status",
+    "es": "Estado",
+    "pt": "Status"
+  },
+  "datasheets.column.existencia": {
+    "en": "Stock",
+    "es": "Existencia",
+    "pt": "Estoque"
+  },
+  "datasheets.column.fecha": {
+    "en": "Date",
+    "es": "Fecha",
+    "pt": "Data"
+  },
+  "datasheets.column.impuesto": {
+    "en": "Tax",
+    "es": "Impuesto",
+    "pt": "Imposto"
+  },
+  "datasheets.column.moneda": {
+    "en": "Currency",
+    "es": "Moneda",
+    "pt": "Moeda"
+  },
+  "datasheets.column.nombre": {
+    "en": "Name",
+    "es": "Nombre",
+    "pt": "Nome"
+  },
+  "datasheets.column.numero": {
+    "en": "Number",
+    "es": "Número",
+    "pt": "Número"
+  },
+  "datasheets.column.numero_fiscal": {
+    "en": "Fiscal number",
+    "es": "Número fiscal",
+    "pt": "Número fiscal"
+  },
+  "datasheets.column.precio": {
+    "en": "Price",
+    "es": "Precio",
+    "pt": "Preço"
+  },
+  "datasheets.column.saldo": {
+    "en": "Balance",
+    "es": "Saldo",
+    "pt": "Saldo"
+  },
+  "datasheets.column.sku": {
+    "en": "SKU",
+    "es": "SKU",
+    "pt": "SKU"
+  },
+  "datasheets.column.subtotal": {
+    "en": "Subtotal",
+    "es": "Subtotal",
+    "pt": "Subtotal"
+  },
+  "datasheets.column.tax_id": {
+    "en": "Tax ID",
+    "es": "Identificación fiscal",
+    "pt": "Identificação fiscal"
+  },
+  "datasheets.column.telefono": {
+    "en": "Phone",
+    "es": "Teléfono",
+    "pt": "Telefone"
+  },
+  "datasheets.column.total": {
+    "en": "Total",
+    "es": "Total",
+    "pt": "Total"
+  },
+  "datasheets.column.vencimiento": {
+    "en": "Due date",
+    "es": "Vencimiento",
+    "pt": "Vencimento"
+  },
   "datasheets.columns_to_import": {
     "es": "Columnas a importar",
     "en": "Columns to import",
@@ -73,6 +168,26 @@
     "es": "El país {{country}} no tiene una tasa nacional única; el impuesto se determina por jurisdicción.",
     "en": "Country {{country}} has no single national rate; tax is determined per jurisdiction.",
     "pt": "O país {{country}} não tem uma alíquota nacional única; o imposto é determinado por jurisdição."
+  },
+  "datasheets.dataset.customers.list": {
+    "en": "Customers",
+    "es": "Clientes",
+    "pt": "Clientes"
+  },
+  "datasheets.dataset.inventory.products": {
+    "en": "Products",
+    "es": "Productos",
+    "pt": "Produtos"
+  },
+  "datasheets.dataset.purchases.bills": {
+    "en": "Supplier bills",
+    "es": "Facturas de proveedor",
+    "pt": "Faturas de fornecedor"
+  },
+  "datasheets.dataset.sales.invoices": {
+    "en": "Sales invoices",
+    "es": "Facturas de venta",
+    "pt": "Faturas de venda"
   },
   "datasheets.dataset_requested_does_not_exist_available": {
     "es": "El conjunto «{{requested}}» no existe. Disponibles: {{available}}.",
@@ -104,30 +219,40 @@
     "en": "Import",
     "pt": "Importar"
   },
-  "datasheets.import_column.name": {
-    "es": "Nombre",
-    "en": "Name",
-    "pt": "Nome"
+  "datasheets.import_cut": {
+    "en": "The sheet takes {{limit}} rows per import and there are {{total}}. The first {{limit}} were imported.",
+    "es": "La hoja admite {{limit}} filas por importación y hay {{total}}. Se importaron las primeras {{limit}}.",
+    "pt": "A planilha aceita {{limit}} linhas por importação e há {{total}}. As primeiras {{limit}} foram importadas."
   },
-  "datasheets.import_column.price": {
-    "es": "Precio",
-    "en": "Price",
-    "pt": "Preço"
+  "datasheets.import_done": {
+    "en": "Rows imported: {{count}}.",
+    "es": "Filas importadas: {{count}}.",
+    "pt": "Linhas importadas: {{count}}."
   },
-  "datasheets.import_column.reference": {
-    "es": "Referencia",
-    "en": "Reference",
-    "pt": "Referência"
-  },
-  "datasheets.import_column.stock": {
-    "es": "Existencias",
-    "en": "Stock",
-    "pt": "Stock"
+  "datasheets.import_empty": {
+    "en": "There are no records to import.",
+    "es": "No hay registros que importar.",
+    "pt": "Não há registros para importar."
   },
   "datasheets.import_erp": {
     "es": "Importar ERP",
     "en": "Import ERP",
     "pt": "Importar do ERP"
+  },
+  "datasheets.import_failed": {
+    "en": "The data could not be imported. The sheet did not change.",
+    "es": "No se pudieron importar los datos. La hoja no cambió.",
+    "pt": "Não foi possível importar os dados. A planilha não mudou."
+  },
+  "datasheets.import_hint": {
+    "en": "They are written from the selected cell. It is a copy: it does not change if the ERP changes later.",
+    "es": "Se escriben a partir de la celda seleccionada. Es una copia: no cambia si después cambia el ERP.",
+    "pt": "São escritos a partir da célula selecionada. É uma cópia: não muda se o ERP mudar depois."
+  },
+  "datasheets.import_what": {
+    "en": "What do you want to bring into the sheet?",
+    "es": "¿Qué quieres traer a la hoja?",
+    "pt": "O que você quer trazer para a planilha?"
   },
   "datasheets.import_wizard": {
     "es": "Asistente de importación",
@@ -143,6 +268,11 @@
     "es": "No se pudieron cargar las hojas de datos.",
     "en": "The datasheets could not be loaded.",
     "pt": "Não foi possível carregar as planilhas."
+  },
+  "datasheets.load_failed": {
+    "es": "No se pudo abrir la hoja. Tus datos siguen guardados.",
+    "en": "The sheet could not be opened. Your data is still saved.",
+    "pt": "Não foi possível abrir a planilha. Seus dados continuam salvos."
   },
   "datasheets.mode_live": {
     "es": "En vivo",
@@ -256,6 +386,231 @@
     "en": "Untitled workbook",
     "es": "Libro sin título",
     "pt": "Pasta sem título"
+  },
+  "datasheets.value_loading": {
+    "en": "Loading…",
+    "es": "Cargando…",
+    "pt": "Carregando…"
+  },
+  "datasheets.value_unavailable": {
+    "en": "The value could not be read. Refresh the data to try again.",
+    "es": "No se pudo consultar el valor. Actualiza los datos para intentarlo de nuevo.",
+    "pt": "Não foi possível consultar o valor. Atualize os dados para tentar de novo."
+  },
+  "datasheets.values_as_of": {
+    "en": "Values as of {{when}}",
+    "es": "Valores del {{when}}",
+    "pt": "Valores de {{when}}"
+  },
+  "datasheets.variable.accounts_payable": {
+    "en": "Balance owed to all suppliers",
+    "es": "Saldo pendiente con todos los proveedores",
+    "pt": "Saldo pendente com todos os fornecedores"
+  },
+  "datasheets.variable.accounts_receivable": {
+    "en": "Balance to collect from all customers",
+    "es": "Saldo por cobrar a todos los clientes",
+    "pt": "Saldo a receber de todos os clientes"
+  },
+  "datasheets.variable.active_employees": {
+    "en": "Employees on record",
+    "es": "Empleados registrados",
+    "pt": "Funcionários registrados"
+  },
+  "datasheets.variable.average_ticket": {
+    "en": "Average amount per issued invoice",
+    "es": "Importe medio por factura emitida",
+    "pt": "Valor médio por fatura emitida"
+  },
+  "datasheets.variable.company_name": {
+    "en": "Legal name of the company",
+    "es": "Nombre legal de la empresa",
+    "pt": "Razão social da empresa"
+  },
+  "datasheets.variable.company_tax_id": {
+    "en": "Tax identification of the company",
+    "es": "Identificación fiscal de la empresa",
+    "pt": "Identificação fiscal da empresa"
+  },
+  "datasheets.variable.current_cash_flow": {
+    "en": "Balance available in cash and bank accounts",
+    "es": "Saldo disponible en caja y bancos",
+    "pt": "Saldo disponível em caixa e bancos"
+  },
+  "datasheets.variable.current_user_name": {
+    "en": "Name of whoever opens the sheet",
+    "es": "Nombre de quien abre la hoja",
+    "pt": "Nome de quem abre a planilha"
+  },
+  "datasheets.variable.customer_debt": {
+    "en": "Outstanding balance of one customer",
+    "es": "Saldo pendiente de un cliente",
+    "pt": "Saldo pendente de um cliente"
+  },
+  "datasheets.variable.delinquency_index": {
+    "en": "Percentage of the receivable portfolio that is overdue",
+    "es": "Porcentaje de la cartera por cobrar que está vencida",
+    "pt": "Percentual da carteira a receber que está vencida"
+  },
+  "datasheets.variable.ebitda": {
+    "en": "Earnings before interest, taxes, depreciation and amortization",
+    "es": "Resultado antes de intereses, impuestos, depreciación y amortización",
+    "pt": "Resultado antes de juros, impostos, depreciação e amortização"
+  },
+  "datasheets.variable.exchange_rate": {
+    "en": "Today’s rate from the given currency to the books’ currency",
+    "es": "Tasa de hoy de la moneda indicada a la moneda de los libros",
+    "pt": "Taxa de hoje da moeda indicada para a moeda dos livros"
+  },
+  "datasheets.variable.goal_fulfillment": {
+    "en": "Percentage reached of the month’s revenue budget",
+    "es": "Porcentaje alcanzado del presupuesto de ingresos del mes",
+    "pt": "Percentual alcançado do orçamento de receitas do mês"
+  },
+  "datasheets.variable.gross_margin": {
+    "en": "Gross margin percentage for the year to date",
+    "es": "Porcentaje de margen bruto del año en curso",
+    "pt": "Percentual de margem bruta do ano em curso"
+  },
+  "datasheets.variable.gross_profit": {
+    "en": "Revenue less cost of sales for the year to date",
+    "es": "Ingresos menos costo de ventas del año en curso",
+    "pt": "Receitas menos custo das vendas do ano em curso"
+  },
+  "datasheets.variable.inventory_value": {
+    "en": "Inventory value at current cost",
+    "es": "Valor del inventario al costo actual",
+    "pt": "Valor do estoque ao custo atual"
+  },
+  "datasheets.variable.month_purchases": {
+    "en": "Supplier bills recorded this month",
+    "es": "Facturas de proveedor registradas en el mes actual",
+    "pt": "Faturas de fornecedor registradas no mês atual"
+  },
+  "datasheets.variable.month_sales": {
+    "en": "Sales invoiced this month",
+    "es": "Ventas facturadas en el mes actual",
+    "pt": "Vendas faturadas no mês atual"
+  },
+  "datasheets.variable.out_of_stock_products": {
+    "en": "Products with zero stock",
+    "es": "Productos con existencia en cero",
+    "pt": "Produtos com estoque zerado"
+  },
+  "datasheets.variable.overdue_ar": {
+    "en": "Receivable balance past its due date",
+    "es": "Saldo por cobrar que ya venció",
+    "pt": "Saldo a receber já vencido"
+  },
+  "datasheets.variable.previous_month_sales": {
+    "en": "Sales invoiced last month",
+    "es": "Ventas facturadas en el mes anterior",
+    "pt": "Vendas faturadas no mês anterior"
+  },
+  "datasheets.variable.product_cost": {
+    "en": "Current cost of one product, by its SKU",
+    "es": "Costo actual de un producto, por su SKU",
+    "pt": "Custo atual de um produto, pelo SKU"
+  },
+  "datasheets.variable.product_stock": {
+    "en": "Stock of one product, by its SKU",
+    "es": "Existencia de un producto, por su SKU",
+    "pt": "Estoque de um produto, pelo SKU"
+  },
+  "datasheets.variable.projected_cash_flow": {
+    "en": "Cash today, plus receivables and less payables due within N days (30 unless you say otherwise)",
+    "es": "Caja de hoy, más los cobros y menos los pagos que vencen en N días (30 si no indicas otro)",
+    "pt": "Caixa de hoje, mais os recebimentos e menos os pagamentos que vencem em N dias (30 se você não indicar outro)"
+  },
+  "datasheets.variable.sales_cost": {
+    "en": "Cost of sales for the year to date, from the ledger",
+    "es": "Costo de ventas del año en curso, según el mayor",
+    "pt": "Custo das vendas do ano em curso, segundo o razão"
+  },
+  "datasheets.variable.tax_rate": {
+    "en": "Standard consumption-tax rate of the company’s country",
+    "es": "Tasa general del impuesto al consumo del país de la empresa",
+    "pt": "Alíquota geral do imposto sobre o consumo do país da empresa"
+  },
+  "datasheets.variable.today_date": {
+    "en": "Today’s date in the company’s time zone",
+    "es": "Fecha de hoy en la zona horaria de la empresa",
+    "pt": "Data de hoje no fuso horário da empresa"
+  },
+  "datasheets.variable.today_sales": {
+    "en": "Sales invoiced today",
+    "es": "Ventas facturadas hoy",
+    "pt": "Vendas faturadas hoje"
+  },
+  "datasheets.variable.top_selling_product": {
+    "en": "Product with the highest invoiced amount this month",
+    "es": "Producto con mayor importe facturado en el mes",
+    "pt": "Produto com maior valor faturado no mês"
+  },
+  "datasheets.variable.total_sales": {
+    "en": "All sales invoiced to date, less credit notes",
+    "es": "Todas las ventas facturadas hasta hoy, menos las notas de crédito",
+    "pt": "Todas as vendas faturadas até hoje, menos as notas de crédito"
+  },
+  "datasheets.variable.units_in_stock": {
+    "en": "Physical units in stock",
+    "es": "Unidades físicas en existencia",
+    "pt": "Unidades físicas em estoque"
+  },
+  "datasheets.variable.year_sales": {
+    "en": "Sales invoiced this calendar year",
+    "es": "Ventas facturadas en el año en curso",
+    "pt": "Vendas faturadas no ano em curso"
+  },
+  "datasheets.variable_module.ap": {
+    "en": "Payables",
+    "es": "Por pagar",
+    "pt": "A pagar"
+  },
+  "datasheets.variable_module.ar": {
+    "en": "Receivables",
+    "es": "Por cobrar",
+    "pt": "A receber"
+  },
+  "datasheets.variable_module.cashflow": {
+    "en": "Treasury",
+    "es": "Tesorería",
+    "pt": "Tesouraria"
+  },
+  "datasheets.variable_module.costs": {
+    "en": "Costs",
+    "es": "Costos",
+    "pt": "Custos"
+  },
+  "datasheets.variable_module.financial": {
+    "en": "Finance",
+    "es": "Finanzas",
+    "pt": "Finanças"
+  },
+  "datasheets.variable_module.fiscal": {
+    "en": "Taxes",
+    "es": "Impuestos",
+    "pt": "Impostos"
+  },
+  "datasheets.variable_module.hr": {
+    "en": "People",
+    "es": "Personal",
+    "pt": "Pessoal"
+  },
+  "datasheets.variable_module.inventory": {
+    "en": "Inventory",
+    "es": "Inventario",
+    "pt": "Estoque"
+  },
+  "datasheets.variable_module.sales": {
+    "en": "Sales",
+    "es": "Ventas",
+    "pt": "Vendas"
+  },
+  "datasheets.variable_module.system": {
+    "en": "Company",
+    "es": "Empresa",
+    "pt": "Empresa"
   },
   "datasheets.variable_name_catalogued_but_has_no": {
     "es": "La variable «{{name}}» está en el catálogo pero no tiene implementación.",

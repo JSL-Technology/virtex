@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { API_KEY_EXPIRY_NOTICE_DAYS, composeKey } from '@virtex/shared/types';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { AuthService } from '../../../../core/services/auth';
-import { DialogService } from '../../../../core/services/dialog.service';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { ApiKeyView, IntegrationsService } from '../../data/integrations.service';
@@ -19,14 +20,14 @@ const TONES: Record<ApiKeyView['status'], VxTone> = { ACTIVE: 'ok', OWNER_WITHOU
 @Component({
   selector: 'vx-api-keys-card',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxBadgeComponent, ApiKeyDialogComponent],
+  imports: [NonePipe, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent, ApiKeyDialogComponent],
   templateUrl: './api-keys-card.component.html',
   styleUrls: ['./integrations-ui.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ApiKeysCardComponent implements OnInit {
   private readonly api = inject(IntegrationsService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -87,16 +88,10 @@ export class ApiKeysCardComponent implements OnInit {
   }
 
   protected async revoke(key: ApiKeyView): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.integrations.api_keys.revoke_title',
-      message: 'settings.integrations.api_keys.revoke_message',
-      messageParams: { name: key.name },
-      confirmText: 'settings.integrations.api_keys.revoke',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const asked = await this.consequences.ask('revoke_api_key', { name: key.name });
+    if (!asked) return;
     this.api
-      .revokeKey(key.id)
+      .revokeKey(key.id, asked)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

@@ -1,6 +1,7 @@
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { composeKey } from '@virtex/shared/types';
+import { Consent, composeKey } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { Observable } from 'rxjs';
@@ -24,7 +25,7 @@ const REASON = { min: 3, max: 255 };
 @Component({
   selector: 'vx-offline-till-dialog',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxDialogComponent],
+  imports: [TranslateModule, ...FORMAT_PIPES, VxDialogComponent, ConsentDirective],
   templateUrl: './offline-till-dialog.component.html',
   styleUrls: ['./offline-till-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,7 +51,6 @@ export class OfflineTillDialogComponent {
   protected readonly checked = signal(false);
   protected readonly busy = signal(false);
 
-  protected readonly asksReason = computed(() => this.act() === 'refuse' || this.act() === 'revoke');
   protected readonly reasonMissing = computed(() => this.reason().trim().length < REASON.min);
   /** Until when it can go on signing with what it was handed; null when it cannot. */
   protected readonly signsUntil = computed(() => {
@@ -62,13 +62,25 @@ export class OfflineTillDialogComponent {
     return tillNameOf(this.device(), (key) => this.translate.instant(key));
   }
 
-  protected confirm(): void {
-    if (this.busy()) return;
+  /** What it grants is on the screen and the password is asked on top of it: the server's own question. */
+  protected authorize(): void {
     this.checked.set(true);
-    if (this.act() === 'authorize' && !this.compared()) return;
-    if (this.asksReason() && this.reasonMissing()) return;
+    if (this.compared()) this.send(() => this.api.authorize(this.device(), this.name()));
+  }
+
+  protected stop(asked: Consent<'stop_offline_till'>): void {
+    this.checked.set(true);
+    if (!this.reasonMissing()) this.send(() => this.api.revoke(this.device().id, this.reason().trim(), asked));
+  }
+
+  protected retire(asked: Consent<'retire_till_numbers'>): void {
+    this.send(() => this.api.retireNumbers(this.device().id, asked));
+  }
+
+  private send(request: () => Observable<SigningDevice>): void {
+    if (this.busy()) return;
     this.busy.set(true);
-    this.request()
+    request()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -83,15 +95,4 @@ export class OfflineTillDialogComponent {
       });
   }
 
-  private request(): Observable<SigningDevice> {
-    const device = this.device();
-    switch (this.act()) {
-      case 'authorize':
-        return this.api.authorize(device);
-      case 'retire':
-        return this.api.retireNumbers(device.id);
-      default:
-        return this.api.revoke(device.id, this.reason().trim());
-    }
-  }
 }

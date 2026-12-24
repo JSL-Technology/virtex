@@ -8,7 +8,7 @@ import { Router } from '@angular/router';
 import { LucideAngularModule, Eye } from 'lucide-angular';
 import { catchError, of } from 'rxjs';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, tenantToday, FormatService } from '@virtex/shared/ui-i18n';
 import { NotificationService } from '../../../../core/services/notification';
 import {
   Department,
@@ -17,6 +17,7 @@ import {
   HcmService,
   IdentityDocumentTypeOption,
   StatutoryIdentifierTypeOption,
+  fullName,
 } from '../../../../core/api/hcm.service';
 import { TranslateService } from '@ngx-translate/core';
 import { PayrollService, SeverancePreview } from '../../../../core/api/payroll.service';
@@ -24,6 +25,7 @@ import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { refreshWhenStale } from '../../../../core/data/data-version.service';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 
 /**
  * One person's record: who they are, what they are paid, and what leaving would cost.
@@ -47,6 +49,7 @@ import { refreshWhenStale } from '../../../../core/data/data-version.service';
   selector: 'app-employee-form-page',
   standalone: true,
   imports: [
+    NonePipe,
     CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
@@ -67,7 +70,7 @@ export class EmployeeFormPage implements OnInit {
     route: () => (this.current()?.id ? `/hcm/employees/${this.current()!.id}/edit` : null),
     ready: () => !!this.current(),
     actions: {
-      'severance': () => document.getElementById('balanceSheetAsOf')?.focus(),
+      severance: () => document.getElementById('balanceSheetAsOf')?.focus(),
     },
   });
 
@@ -77,6 +80,7 @@ export class EmployeeFormPage implements OnInit {
   private readonly payroll = inject(PayrollService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatService);
   private readonly auth = inject(AuthService);
 
   /**
@@ -85,6 +89,13 @@ export class EmployeeFormPage implements OnInit {
    * once for it and for the bank account together.
    */
   readonly canSetPay = this.auth.hasPermissions(['payroll:edit_compensation']);
+  /**
+   * What somebody earns is not for everybody who sees the staff list. Without this the section was
+   * drawn anyway, its read was rejected, and it said «Sin salario registrado» about a paid employee.
+   */
+  readonly canSeePay = this.auth.hasPermissions(['payroll:view_compensation']);
+  /** Working out a settlement is part of preparing the payroll: the API asks for the same. */
+  readonly canCalculateSeverance = this.auth.hasPermissions(['payroll:process']);
   readonly initialSalary = signal<number | null>(null);
   readonly initialFrequency = signal<'MONTHLY' | 'BIWEEKLY' | 'WEEKLY'>('MONTHLY');
   protected readonly payFrequencies = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'] as const;
@@ -351,7 +362,7 @@ export class EmployeeFormPage implements OnInit {
 
     this.saving.set(true);
     const request = this.current()
-      ? this.hcm.updateEmployee(this.current()!.id, body)
+      ? this.hcm.updateEmployee(this.current()!.id, body, fullName(this.current()!))
       : this.hcm.createEmployee(body);
 
     const creating = !this.current();
@@ -386,7 +397,7 @@ export class EmployeeFormPage implements OnInit {
   reveal(): void {
     const employee = this.current();
     if (!employee) return;
-    this.hcm.getSensitive(employee.id).subscribe({
+    this.hcm.getSensitive(employee).subscribe({
       next: (full) => this.revealed.set(full),
       error: (error: unknown) => this.fail(error),
     });
@@ -400,6 +411,10 @@ export class EmployeeFormPage implements OnInit {
       .addCompensation(employee.id, {
         effectiveFrom: this.payEffectiveFrom(),
         baseSalary: this.payAmount(),
+      }, {
+        employee: fullName(employee),
+        salary: this.format.money(this.payAmount(), this.currentSalary()?.currencyCode ?? null),
+        effective_from: this.format.date(this.payEffectiveFrom(), 'date', { dateOnly: true }),
       })
       .subscribe({
         next: () => {
@@ -478,7 +493,7 @@ export class EmployeeFormPage implements OnInit {
 
         this.loadCompensation(id);
       },
-      error: () => this.notifications.showError('hcm.employee_not_found'),
+      error: () => undefined, // The form itself says why its record is not here.
     });
   }
 
@@ -491,7 +506,8 @@ export class EmployeeFormPage implements OnInit {
   });
 
   private loadCompensation(employeeId: string): void {
-    this.hcm.listCompensation(employeeId).pipe(catchError(() => of([] as EmployeeCompensation[]))).subscribe(
+    if (!this.canSeePay) return;
+    this.hcm.listCompensation(employeeId, fullName(this.current() ?? {})).pipe(catchError(() => of([] as EmployeeCompensation[]))).subscribe(
       (rows) =>
         // Newest first: the salary in force is the one anybody is looking for.
         this.compensation.set(

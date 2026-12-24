@@ -9,6 +9,7 @@ import { Organization } from '../../../../shared/interfaces/user.interface';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { Router } from '@angular/router';
 import { OrganizationInvitationsService, ReceivedInvitation } from '../../../../core/services/organization-invitations.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { StorageUrlPipe } from '../../../../shared/pipes/storage-url.pipe';
 
 @Component({
@@ -19,6 +20,7 @@ import { StorageUrlPipe } from '../../../../shared/pipes/storage-url.pipe';
   styleUrls: ['./company-switcher.component.scss']
 })
 export class CompanySwitcherComponent implements OnInit {
+  private readonly consequences = inject(ConsequencesService);
   private authService = inject(AuthService);
   private tenancy = inject(ActiveOrganizationService);
   private router = inject(Router);
@@ -103,12 +105,14 @@ export class CompanySwitcherComponent implements OnInit {
     });
   }
 
-  declineInvitation(invitation: ReceivedInvitation, event: Event): void {
+  async declineInvitation(invitation: ReceivedInvitation, event: Event): Promise<void> {
     event.stopPropagation();
     if (this.answering()) return;
+    const consent = await this.consequences.ask('decline_invitation', { company: invitation.organizationName });
+    if (!consent) return;
     this.answering.set(invitation.id);
     this.invitationError.set(null);
-    this.invitations.decline(invitation.id).subscribe({
+    this.invitations.decline(invitation.id, consent).subscribe({
       next: () => this.answering.set(null),
       error: () => {
         this.answering.set(null);
@@ -195,7 +199,7 @@ export class CompanySwitcherComponent implements OnInit {
    */
   openMyCompanies(adding: boolean): void {
     this.isOpen.set(false);
-    void this.router.navigate([], { fragment: adding ? 'settings/organizations/new' : 'settings/organizations' });
+    void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: adding ? 'settings/organizations/new' : 'settings/organizations' });
   }
 
   onSearch(event: Event) {

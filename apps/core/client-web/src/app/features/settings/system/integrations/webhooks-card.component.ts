@@ -3,8 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { composeKey } from '@virtex/shared/types';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { Observable } from 'rxjs';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { AuthService } from '../../../../core/services/auth';
-import { DialogService } from '../../../../core/services/dialog.service';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { IntegrationsService, WebhookView } from '../../data/integrations.service';
@@ -21,14 +22,14 @@ const TONES: Record<WebhookView['status'], VxTone> = { ACTIVE: 'ok', PAUSED: 'ne
 @Component({
   selector: 'vx-webhooks-card',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxBadgeComponent, WebhookDialogComponent, WebhookLogDialogComponent],
+  imports: [NonePipe, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent, WebhookDialogComponent, WebhookLogDialogComponent],
   templateUrl: './webhooks-card.component.html',
   styleUrls: ['./integrations-ui.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WebhooksCardComponent implements OnInit {
   private readonly api = inject(IntegrationsService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -66,10 +67,17 @@ export class WebhooksCardComponent implements OnInit {
     this.run(webhook, this.api.testWebhook(webhook.id), 'settings.integrations.webhooks.test_failed', () => this.reading.set(webhook));
   }
 
-  protected pause(webhook: WebhookView): void {
-    this.run(webhook, this.api.pauseWebhook(webhook.id), 'settings.integrations.webhooks.pause_failed', () =>
-      this.notifications.showSuccess('settings.integrations.webhooks.paused', { name: webhook.name }),
-    );
+  /** Nothing is lost while it is paused —what happens is kept and sent afterwards—, so the notice offers to undo it. */
+  protected async pause(webhook: WebhookView): Promise<void> {
+    this.busy.set(webhook.id);
+    await this.consequences.undoable('pause_webhook', {
+      run: (asked) => this.api.pauseWebhook(webhook.id, asked),
+      undo: () => this.api.resumeWebhook(webhook.id),
+      says: () => ({ name: webhook.name }),
+      changed: () => this.load(),
+      failed: 'settings.integrations.webhooks.pause_failed',
+    });
+    this.busy.set(null);
   }
 
   protected resume(webhook: WebhookView): void {
@@ -79,15 +87,9 @@ export class WebhooksCardComponent implements OnInit {
   }
 
   protected async remove(webhook: WebhookView): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.integrations.webhooks.remove_title',
-      message: 'settings.integrations.webhooks.remove_message',
-      messageParams: { name: webhook.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.run(webhook, this.api.removeWebhook(webhook.id), 'settings.integrations.webhooks.remove_failed', () =>
+    const asked = await this.consequences.ask('delete_webhook', { name: webhook.name });
+    if (!asked) return;
+    this.run(webhook, this.api.removeWebhook(webhook.id, asked), 'settings.integrations.webhooks.remove_failed', () =>
       this.notifications.showSuccess('settings.integrations.webhooks.removed', { name: webhook.name }),
     );
   }

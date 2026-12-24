@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TranslateService } from '@ngx-translate/core';
 import { API_KEY_LIFETIMES_DAYS, CREDENTIAL_OVERLAP_HOURS, PUBLIC_API_SCOPES, PublicApiScope } from '@virtex/shared/types';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../../core/services/auth';
@@ -31,6 +32,7 @@ export class ApiKeyDialogComponent {
   private readonly api = inject(IntegrationsService);
   private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
   /** The key being replaced; null to issue a new one. */
@@ -73,8 +75,11 @@ export class ApiKeyDialogComponent {
     if (!replaced && (this.nameMissing() || !this.chosen().length)) return;
     this.busy.set(true);
     (replaced
-      ? this.api.rotateKey(replaced.id, this.overlap())
-      : this.api.issueKey({ name: this.name().trim(), scopes: this.chosen(), expiresInDays: this.lifetime() })
+      ? this.api.rotateKey(replaced, this.overlap())
+      : this.api.issueKey(
+          { name: this.name().trim(), scopes: this.chosen(), expiresInDays: this.lifetime() },
+          this.chosen().map((scope) => this.translate.instant(SCOPE_LABELS[scope]) as string).join(' · '),
+        )
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

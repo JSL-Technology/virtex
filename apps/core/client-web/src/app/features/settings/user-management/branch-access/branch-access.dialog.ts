@@ -15,9 +15,11 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { forkJoin } from 'rxjs';
 import { Branch, BranchesService } from '../../../../core/tenancy/branches.service';
 import { NotificationService } from '../../../../core/services/notification';
-import { StepUpScope, StepUpService } from '../../../../core/services/step-up.service';
+import { StepUpService } from '../../../../core/services/step-up.service';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxSpinnerComponent } from '../../../../shared/components/feedback';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { authorization } from '../../../../core/services/step-up-actions';
 
 /**
  * Which branches one person may work at, and which one their documents start on.
@@ -30,7 +32,7 @@ import { VxSpinnerComponent } from '../../../../shared/components/feedback';
 @Component({
   selector: 'app-user-branch-access-dialog',
   standalone: true,
-  imports: [TranslateModule, VxDialogComponent, VxSpinnerComponent],
+  imports: [NonePipe, TranslateModule, VxDialogComponent, VxSpinnerComponent],
   templateUrl: './branch-access.dialog.html',
   styleUrls: ['./branch-access.dialog.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -116,7 +118,7 @@ export class UserBranchAccessDialogComponent implements OnInit {
     };
     this.saving.set(true);
     this.stepUp
-      .requireStepUp(StepUpScope.MANAGE_ROLES, this.viewContainerRef, () => this.api.setAccess(this.userId(), body))
+      .requireStepUp(authorization('set_branch_access', { person: this.userName() }), this.viewContainerRef, () => this.api.setAccess(this.userId(), body))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

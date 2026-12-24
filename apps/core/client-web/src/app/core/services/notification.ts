@@ -1,9 +1,12 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { ToastService } from '../../shared/services/toast.service';
 import { ToastAction } from '../../shared/interfaces/toast.interface';
 import { HttpErrorResponse } from '@angular/common/http';
+import type { Destination } from '@virtex/shared/types';
 import { ErrorHandlerService } from './error-handler.service';
+import type { AppError } from './error-handler.service';
+import { Destinations } from '../navigation/destinations.service';
 
 /**
  * A call-to-action a caller attaches to a toast, named the way the rest of this service is: the
@@ -20,8 +23,8 @@ export interface NotificationAction {
   commands?: unknown[];
   /** Query params to carry on a `commands` navigation. */
   queryParams?: Record<string, unknown>;
-  /** URL fragment to set on the current page — how the settings overlay is opened. */
-  fragment?: string;
+  /** The record, screen or settings section it opens, by its name. */
+  destination?: Destination;
   /** An arbitrary callback, run before any navigation. */
   handler?: () => void;
 }
@@ -53,6 +56,8 @@ export class NotificationService {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly errors = inject(ErrorHandlerService);
+  /** Asked for when a refusal needs it: opening a screen depends on the session, which raises toasts too. */
+  private readonly injector = inject(Injector);
 
   showSuccess(messageKey: string, params?: Record<string, unknown>, action?: NotificationAction): void {
     this.toastService.success(this.resolve(messageKey, params), undefined, this.toAction(action), this.keyOf(messageKey, params));
@@ -76,21 +81,21 @@ export class NotificationService {
    * the operation. A field-level validation message is appended, since "Revisa los datos" with no
    * field is the other half of the same problem.
    *
+   * When the server says where it is solved, the toast offers to go there: the sentence used to
+   * name the place, and the person had to look for it (auditoría V-34). Only to whoever can open it.
+   *
    * Accepts a raw `HttpErrorResponse` or an `AppError` already described by `ErrorHandlerService`.
    */
   showHttpError(error: unknown, fallbackKey: string, params?: Record<string, unknown>): void {
-    this.toastService.error(this.httpErrorMessage(error, fallbackKey, params));
+    const remedy = this.described(error)?.remedy;
+    const action = remedy && this.injector.get(Destinations).canOpen(remedy.destination) ? this.toAction(remedy) : undefined;
+    this.toastService.error(this.httpErrorMessage(error, fallbackKey, params), undefined, action);
   }
 
   /** The sentence {@link showHttpError} would show, for a caller that renders it inline. */
   httpErrorMessage(error: unknown, fallbackKey: string, params?: Record<string, unknown>): string {
     const fallback = this.resolve(fallbackKey, params);
-    const described =
-      error instanceof HttpErrorResponse
-        ? this.errors.describe(error)
-        : isAppErrorLike(error)
-          ? error
-          : null;
+    const described = this.described(error);
     if (!described) return fallback;
 
     const generic = GENERIC_ERROR_KEYS.test(described.messageKey ?? '');
@@ -103,6 +108,11 @@ export class NotificationService {
       return generic ? fieldMessages.join(' ') : `${described.message} ${fieldMessages.join(' ')}`;
     }
     return generic || !described.message ? fallback : described.message;
+  }
+
+  private described(error: unknown): AppErrorLike | null {
+    if (error instanceof HttpErrorResponse) return this.errors.describe(error);
+    return isAppErrorLike(error) ? error : null;
   }
 
   showInfo(messageKey: string, params?: Record<string, unknown>, action?: NotificationAction): void {
@@ -120,7 +130,7 @@ export class NotificationService {
       label: this.resolve(action.labelKey, action.labelParams),
       commands: action.commands,
       queryParams: action.queryParams,
-      fragment: action.fragment,
+      destination: action.destination,
       handler: action.handler,
     };
   }
@@ -150,11 +160,7 @@ export class NotificationService {
 const GENERIC_ERROR_KEYS =
   /^errors\.(http_\d{3}|unexpected|internal|validation_failed|request_not_valid_check_data_try)$/;
 
-interface AppErrorLike {
-  message: string;
-  messageKey: string;
-  fieldErrors?: Record<string, string[]>;
-}
+type AppErrorLike = Pick<AppError, 'message' | 'messageKey'> & Partial<AppError>;
 
 function isAppErrorLike(value: unknown): value is AppErrorLike {
   return (

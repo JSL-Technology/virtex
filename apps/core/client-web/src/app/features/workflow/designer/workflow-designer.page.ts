@@ -1,4 +1,4 @@
-import { composeKey } from '@virtex/shared/types';
+import { Consent, composeKey } from '@virtex/shared/types';
 import { TranslateModule, VxDatePipe, VxPluralKeyPipe } from '@virtex/shared/ui-i18n';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -61,6 +61,7 @@ import { firstValueFrom } from 'rxjs';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { TabEvent } from '../../../core/tabs/tab-event-bus.service';
@@ -105,6 +106,7 @@ import {
   DEFAULT_CANVAS_PREFS,
   WorkflowCanvasComponent,
 } from './workflow-canvas.component';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 type ControlScheme = 'default' | 'select' | 'scroll';
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
@@ -142,6 +144,7 @@ let sessionClipboard: DesignerClipboard | null = null;
   selector: 'app-workflow-designer-page',
   standalone: true,
   imports: [
+    NonePipe,
     VxDatePipe,
     VxPluralKeyPipe,
     TranslateModule,
@@ -220,6 +223,7 @@ export class WorkflowDesignerPage {
   private readonly service = inject(WorkflowService);
   private readonly translate = inject(TranslateService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -264,7 +268,7 @@ export class WorkflowDesignerPage {
   readonly publishWarnings = signal<WorkflowIssue[] | null>(null);
   /** Whether the process has a live version other than this one (an archived one can be reactivated when not). */
   readonly hasLiveVersion = signal(true);
-  private pendingRollback = false;
+  private pendingPublish: { consent: Consent<'publish_process'>; rollback: boolean } | null = null;
 
   readonly canDesign = computed(() => this.auth.hasPermissions(['workflow_engine:design']));
   readonly readOnly = computed(() => {
@@ -703,18 +707,26 @@ export class WorkflowDesignerPage {
 
   // ── Publishing and versions ─────────────────────────────────────────────────
 
-  async publish(rollback = false, acknowledgeWarnings = false): Promise<void> {
+  async publish(): Promise<void> {
     const definition = this.definition();
     if (!definition || this.publishing()) return;
     if (this.store.dirty() && !(await this.save({ silent: true }))) return;
-    if (!rollback && this.errorCount() > 0) {
+    if (this.errorCount() > 0) {
       this.inspectorTab.set('issues');
       this.setPref('inspector', true);
       this.notifications.showError(pluralKey(this.translate, 'workflow_engine.designer.fix_before_publish', this.errorCount()), { count: this.errorCount() });
       return;
     }
+    const consent = await this.consequences.ask('publish_process', { name: definition.name, version: definition.version });
+    if (consent) this.publishWith(consent);
+  }
+
+  /** The yes holds while the author reads the warnings the server found: it is one decision, not two. */
+  private publishWith(consent: Consent<'publish_process'>, rollback = false, acknowledgeWarnings = false): void {
+    const definition = this.definition();
+    if (!definition || this.publishing()) return;
     this.publishing.set(true);
-    this.service.publish(definition.id, rollback, acknowledgeWarnings).subscribe({
+    this.service.publish(definition.id, consent, rollback, acknowledgeWarnings).subscribe({
       next: (published) => {
         this.publishing.set(false);
         this.publishWarnings.set(null);
@@ -731,20 +743,13 @@ export class WorkflowDesignerPage {
           // The server found warnings: the author reads each one and decides, in one dialog,
           // instead of publishing past a yellow badge they may never have opened (QA C-01).
           const warnings = paramsOf(err)['issues'];
-          this.pendingRollback = rollback;
+          this.pendingPublish = { consent, rollback };
           this.publishWarnings.set(Array.isArray(warnings) ? (warnings as WorkflowIssue[]) : []);
           return;
         }
         if (key === 'workflow_engine.stale_version') {
-          const params = paramsOf(err);
-          const confirmed = await this.dialog.confirm({
-            title: 'workflow_engine.rollback.title',
-            message: 'workflow_engine.rollback.message',
-            messageParams: params,
-            confirmText: 'workflow_engine.rollback.confirm',
-            variant: 'warning',
-          });
-          if (confirmed) void this.publish(true, acknowledgeWarnings);
+          const again = await this.consequences.ask('publish_process', { name: definition.name, version: definition.version }, 'restore');
+          if (again) this.publishWith(again, true, acknowledgeWarnings);
           return;
         }
         const issues = paramsOf(err)['issues'];
@@ -760,20 +765,17 @@ export class WorkflowDesignerPage {
 
   confirmPublishWithWarnings(): void {
     this.publishWarnings.set(null);
-    void this.publish(this.pendingRollback, true);
+    const pending = this.pendingPublish;
+    this.pendingPublish = null;
+    if (pending) this.publishWith(pending.consent, pending.rollback, true);
   }
 
   /** An archived version with nothing live in its place: make it live again (QA A-07). */
   async reactivate(): Promise<void> {
     const definition = this.definition();
     if (!definition) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.reactivate.title',
-      message: 'workflow_engine.reactivate.message',
-      messageParams: { name: definition.name, version: definition.version },
-      confirmText: 'workflow_engine.reactivate.confirm',
-    });
-    if (confirmed) void this.publish(true);
+    const consent = await this.consequences.ask('publish_process', { name: definition.name, version: definition.version }, 'reactivate');
+    if (consent) this.publishWith(consent, true);
   }
 
   // ── Versions ────────────────────────────────────────────────────────────────
@@ -809,20 +811,14 @@ export class WorkflowDesignerPage {
   /** Make an earlier version live again. It is validated like any publish; warnings are shown. */
   async restoreVersion(id: string): Promise<void> {
     const version = this.versions()?.find((v) => v.id === id);
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.versions.restore_title',
-      message: 'workflow_engine.versions.restore_message',
-      messageParams: { version: version?.version ?? '' },
-      confirmText: 'workflow_engine.versions.restore',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('publish_process', { name: this.definition()?.name ?? '', version: version?.version ?? '' }, 'restore');
+    if (!consent) return;
     this.openVersion(id);
     // The version loads read-only; publishing it as a rollback is the restore.
     const wait = setInterval(() => {
       if (this.definition()?.id === id && !this.loading()) {
         clearInterval(wait);
-        void this.publish(true);
+        this.publishWith(consent, true);
       }
     }, 100);
     setTimeout(() => clearInterval(wait), 10_000);
@@ -831,15 +827,9 @@ export class WorkflowDesignerPage {
   async unpublish(): Promise<void> {
     const definition = this.definition();
     if (!definition) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.unpublish.title',
-      message: 'workflow_engine.unpublish.message',
-      messageParams: { name: definition.name },
-      confirmText: 'workflow_engine.unpublish.confirm',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
-    this.service.unpublish(definition.id).subscribe({
+    const consent = await this.consequences.ask('unpublish_process', { name: definition.name });
+    if (!consent) return;
+    this.service.unpublish(definition.id, consent).subscribe({
       next: (updated) => {
         this.definition.set(updated);
         this.notifications.showSuccess('workflow_engine.unpublished');

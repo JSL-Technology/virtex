@@ -2,6 +2,7 @@
   "$not_keys_note": "Dotted lower_snake strings that are NOT catalogue keys, even though they look exactly like one. `user.<column>` is a TypeORM sort expression and `invoice.<field>` is a property path in a report query; both share a prefix with a real namespace, so the composed-family check would otherwise ask for them to be declared. 'sales' is here for a third reason: it is a PERMISSION prefix in permissions.util.ts, where 'sales.*' matches 'sales.create'.",
   "$note": "Key families whose LEAF is composed at runtime from a value the API returned, so no scan for string literals can find them. Two tools need the same list and must not keep separate copies: verify-catalogues.mjs treats them as USED (without this it reports them dead, and pruning would delete exactly the keys whose absence is hardest to see -- the badge that renders a stored English word because its translation is gone), and translation-coverage.spec asserts every value exists in every language.\n\nValues are written as the SOURCE spells them -- SCREAMING_SNAKE for a TypeORM enum, camelCase for a DTO field, kebab for a coverage level -- and normalised to the catalogue's spelling by normalizeKey, exactly as the runtime does. An empty array means the domain is open (any permission name, any DTO property), so the family is only registered as used and its completeness cannot be checked.",
   "families": {
+    "consequences": [],
     "accounting.account_form.fx_treatment_option": [
       "REVALUED",
       "HISTORICAL"
@@ -432,12 +433,22 @@
       "PURCHASE_ORDER",
       "PURCHASE_REQUISITION"
     ],
+    "billing.checkout": [
+      "applied",
+      "confirming",
+      "unconfirmed"
+    ],
     "billing.invoice_status": [
       "draft",
       "open",
       "paid",
       "uncollectible",
       "void"
+    ],
+    "billing.plan_change": [
+      "applied",
+      "confirming",
+      "unconfirmed"
     ],
     "billing.subscription_status": [
       "active",
@@ -572,8 +583,6 @@
       "POSTED",
       "VOID"
     ],
-    "dashboard.financial_ratios": [],
-    "dashboard.summary": [],
     "data_transfer.datasets": [
       "customers",
       "suppliers",
@@ -590,31 +599,6 @@
       "VALIDATED",
       "FAILED",
       "PARTIAL"
-    ],
-    "dialog": [],
-    "dialog.block_user": [
-      "TITLE",
-      "MESSAGE"
-    ],
-    "dialog.delete_document": [
-      "TITLE",
-      "MESSAGE"
-    ],
-    "dialog.delete_folder": [
-      "TITLE",
-      "MESSAGE"
-    ],
-    "dialog.impersonate_user": [
-      "TITLE",
-      "MESSAGE"
-    ],
-    "dialog.reset_password": [
-      "TITLE",
-      "MESSAGE"
-    ],
-    "dialog.revoke_session": [
-      "TITLE",
-      "MESSAGE"
     ],
     "documents.templates.type": [
       "NONE",
@@ -773,6 +757,8 @@
       "encrypted",
       "unpacks_too_large",
       "unreadable_image",
+      "infected",
+      "unscannable",
       "count",
       "not_in_plan",
       "reader_unavailable"
@@ -841,6 +827,10 @@
       "POSTED",
       "CANCELLED"
     ],
+    "inventory.stock.level": [
+      "low",
+      "out"
+    ],
     "inventory.movements.type": [
       "OPENING",
       "PURCHASE_RECEIPT",
@@ -849,7 +839,90 @@
       "SALE_RETURN",
       "ADJUSTMENT",
       "TRANSFER_OUT",
-      "TRANSFER_IN"
+      "TRANSFER_IN",
+      "PRODUCTION_ISSUE",
+      "PRODUCTION_RECEIPT"
+    ],
+    "inventory.lots.status": [
+      "ACTIVE",
+      "QUARANTINE",
+      "RECALLED"
+    ],
+    "inventory.lots.event": [
+      "QUARANTINED",
+      "RELEASED",
+      "RECALLED",
+      "DATES_CORRECTED"
+    ],
+    "pos.scale_label": [
+      "invalid_prefix",
+      "invalid_plu_digits",
+      "invalid_decimals",
+      "invalid_weight_unit",
+      "value_check_digit_needs_4_or_5_digits"
+    ],
+    "pos.scan": [
+      "scale_label_unreadable",
+      "scale_plu_unknown",
+      "scale_label_not_weighed",
+      "scale_label_no_price",
+      "gs1_unknown_gtin",
+      "gs1_expired"
+    ],
+    "pos.weigh.status": [
+      "unstable",
+      "overload",
+      "underload",
+      "zero",
+      "unreadable",
+      "stable"
+    ],
+    "pos.devices": [
+      "device_timeout",
+      "device_unavailable",
+      "serial_unsupported",
+      "serial_port_missing",
+      "network_unsupported",
+      "network_refused"
+    ],
+    "pos.devices.printer_via": [
+      "browser",
+      "serial",
+      "network",
+      "simulator"
+    ],
+    "pos.devices.scale_via": [
+      "none",
+      "serial",
+      "simulator"
+    ],
+    "pos.cash_count": [
+      "unknown_denomination",
+      "repeated_denomination",
+      "invalid_quantity"
+    ],
+    "inventory.product_form.tracking": [
+      "NONE",
+      "LOT",
+      "SERIAL_NUMBER"
+    ],
+    "inventory.reservations.reason": [
+      "consumed",
+      "issued",
+      "transferred",
+      "discarded",
+      "rejected"
+    ],
+    "inventory.reservations.source": [
+      "quote",
+      "invoice"
+    ],
+    "inventory.reservations.status": [
+      "OPEN",
+      "FULFILLED",
+      "RELEASED",
+      "TRANSFERRED",
+      "ALL"
     ],
     "invoices.adjustment_reason": [
       "ANNULMENT",
@@ -1081,6 +1154,10 @@
     ],
     "permissions.actions": [],
     "permissions.groups": [],
+    "pos.discount.kind": [
+      "percent",
+      "amount"
+    ],
     "pos.pay.method": [
       "cash",
       "card",
@@ -2143,6 +2220,190 @@
       "authentication_failed",
       "refused",
       "unreadable_answer"
+    ],
+    "auth.step_up.action": [
+      "change_password",
+      "change_email",
+      "enable_2fa",
+      "disable_2fa",
+      "regenerate_backup_codes",
+      "register_passkey",
+      "remove_passkey",
+      "revoke_session",
+      "revoke_other_sessions",
+      "reveal_session_origin",
+      "impersonate",
+      "invite_user",
+      "resend_invitation",
+      "edit_user",
+      "delete_user",
+      "change_user_status",
+      "block_user",
+      "reset_user_password",
+      "force_logout",
+      "change_user_email",
+      "set_branch_access",
+      "create_role",
+      "clone_role",
+      "edit_role",
+      "delete_role",
+      "create_subsidiary",
+      "link_subsidiary",
+      "edit_subsidiary",
+      "grant_portal_account",
+      "create_identity_provider",
+      "edit_identity_provider",
+      "delete_identity_provider",
+      "add_sso_domain",
+      "verify_sso_domain",
+      "delete_sso_domain",
+      "pay_suppliers",
+      "transfer_funds",
+      "add_supplier_account",
+      "change_supplier_account",
+      "remove_supplier_account",
+      "edit_bank",
+      "create_bank_account",
+      "edit_bank_account",
+      "change_plan",
+      "open_billing_portal",
+      "approve_payroll",
+      "pay_payroll",
+      "view_payroll_inputs",
+      "edit_payroll_inputs",
+      "view_payslips",
+      "set_payroll_contribution",
+      "set_payroll_reference",
+      "replace_tax_scale",
+      "set_company_parameter",
+      "toggle_company_parameter",
+      "view_employee_sensitive",
+      "create_employee",
+      "change_payout_account",
+      "view_compensation",
+      "add_compensation",
+      "save_fiscal_credentials",
+      "change_fiscal_environment",
+      "resume_fiscal_sending",
+      "authorize_retransmission",
+      "record_authority_handle",
+      "register_extension",
+      "revoke_extension",
+      "rebuild_analytical_view"
+    ],
+    "auth.step_up.detail": [
+      "new_email",
+      "passkey",
+      "device",
+      "person",
+      "role",
+      "company",
+      "identity_provider",
+      "domain",
+      "amount",
+      "from_account",
+      "to_account",
+      "supplier",
+      "account_number",
+      "own_account",
+      "bank",
+      "plan",
+      "period",
+      "net_pay",
+      "people",
+      "parameter",
+      "effective_from",
+      "employee",
+      "salary",
+      "environment",
+      "document",
+      "tracking",
+      "extension"
+    ],
+    "datasheets": [
+      "properties",
+      "import"
+    ],
+    "datasheets.cell_type": [
+      "currency",
+      "date",
+      "general",
+      "number"
+    ],
+    "datasheets.column": [
+      "cliente",
+      "correo",
+      "costo",
+      "descripcion",
+      "direccion",
+      "estado",
+      "existencia",
+      "fecha",
+      "impuesto",
+      "moneda",
+      "nombre",
+      "numero",
+      "numero_fiscal",
+      "precio",
+      "saldo",
+      "sku",
+      "subtotal",
+      "tax_id",
+      "telefono",
+      "total",
+      "vencimiento"
+    ],
+    "datasheets.dataset": [
+      "customers.list",
+      "inventory.products",
+      "purchases.bills",
+      "sales.invoices"
+    ],
+    "datasheets.variable": [
+      "accounts_payable",
+      "accounts_receivable",
+      "active_employees",
+      "average_ticket",
+      "company_name",
+      "company_tax_id",
+      "current_cash_flow",
+      "current_user_name",
+      "customer_debt",
+      "delinquency_index",
+      "ebitda",
+      "exchange_rate",
+      "goal_fulfillment",
+      "gross_margin",
+      "gross_profit",
+      "inventory_value",
+      "month_purchases",
+      "month_sales",
+      "out_of_stock_products",
+      "overdue_ar",
+      "previous_month_sales",
+      "product_cost",
+      "product_stock",
+      "projected_cash_flow",
+      "sales_cost",
+      "tax_rate",
+      "today_date",
+      "today_sales",
+      "top_selling_product",
+      "total_sales",
+      "units_in_stock",
+      "year_sales"
+    ],
+    "datasheets.variable_module": [
+      "ap",
+      "ar",
+      "cashflow",
+      "costs",
+      "financial",
+      "fiscal",
+      "hr",
+      "inventory",
+      "sales",
+      "system"
     ],
     "einvoicing.do.authority_message": [
       "signature_invalid",

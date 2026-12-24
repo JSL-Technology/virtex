@@ -5,6 +5,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth';
 import { DialogService } from '../../../../core/services/dialog.service';
+import { answered } from '../../../../../testing/consequences';
 import { NotificationService } from '../../../../core/services/notification';
 import { DeliveryView, WebhookView } from '../../data/integrations.service';
 import { WebhooksCardComponent } from './webhooks-card.component';
@@ -155,18 +156,32 @@ describe('WebhooksCardComponent', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('pauses, resumes and, once confirmed, deletes', async () => {
+  it('pauses at once, and the notice takes it back', async () => {
     start([webhook()]);
     press(`${P}.pause`);
     http.expectOne(`${base}/w1/pause`).flush(webhook({ status: 'PAUSED' }));
+    await answered();
     answer([webhook({ status: 'PAUSED' })]);
+    expect(confirm).not.toHaveBeenCalled();
+    const [said, params, undo] = notifications.showSuccess.mock.calls[0];
+    expect([said, params, undo.labelKey]).toEqual(['consequences.pause_webhook.done', { name: 'Tienda en línea' }, 'common.undo']);
+    undo.handler();
+    http.expectOne(`${base}/w1/resume`).flush(webhook());
+    await answered();
+    answer([webhook()]);
+    expect(notifications.showSuccess).toHaveBeenLastCalledWith('consequences.pause_webhook.undone', { name: 'Tienda en línea' });
+  });
+
+  it('resumes one that was stopped, and deletes one once it was asked', async () => {
+    start([webhook({ status: 'PAUSED' })]);
     press(`${P}.resume`);
     http.expectOne(`${base}/w1/resume`).flush(webhook());
     answer([webhook()]);
 
     confirm.mockResolvedValueOnce(true);
     press('common.delete');
-    await fixture.whenStable();
+    await answered();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'consequences.delete_webhook.title', messageParams: expect.objectContaining({ name: 'Tienda en línea' }) }));
     http.expectOne({ url: `${base}/w1`, method: 'DELETE' }).flush(null);
     answer([]);
     expect(text()).toContain(`${P}.none`);

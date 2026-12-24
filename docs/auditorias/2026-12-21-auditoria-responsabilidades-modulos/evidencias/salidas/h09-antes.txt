@@ -1,0 +1,188 @@
+FAIL client-web src/app/features/customer-receipts/form/form.page.spec.ts
+  ● CustomerReceiptFormPage › shows what it applies as the amount received is typed, and sends what is corrected in the row
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Array [
+    -   "300",
+    +   "3",
+      ]
+
+      189 |     }
+      190 |     expect(component.lines.value.map((line: { amount: number }) => line.amount)).toEqual([300]);
+    > 191 |     expect(shownInRows(fixture, 'amount')).toEqual(['300']);
+          |                                            ^
+      192 |
+      193 |     typeInRow(fixture, 'amount', 0, '250');
+      194 |     expect(component.lines.at(0).value.amount).toBe(250);
+
+      at src/app/features/customer-receipts/form/form.page.spec.ts:191:44
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:410:32)
+      at ProxyZoneSpec.onInvoke (../../../node_modules/zone.js/bundles/zone-testing.umd.js:2219:43)
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:409:38)
+      at ZoneImpl.run (../../../node_modules/zone.js/bundles/zone.umd.js:145:47)
+      at Object.wrappedFunc (../../../node_modules/zone.js/bundles/zone-testing.umd.js:449:38)
+
+FAIL client-web src/app/features/accounts-payable/form/form.page.spec.ts
+  ● VendorBillFormPage › shows what the purchase order brought, and sends what is corrected in the row
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Array [
+    -   "Café molido",
+    +   "",
+      ]
+
+      381 |     fixture.detectChanges();
+      382 |
+    > 383 |     expect(shownInRows(fixture, 'product')).toEqual(['Café molido']);
+          |                                             ^
+      384 |     expect(shownInRows(fixture, 'quantity')).toEqual(['4']);
+      385 |     expect(shownInRows(fixture, 'unitPrice')).toEqual(['200']);
+      386 |
+
+      at src/app/features/accounts-payable/form/form.page.spec.ts:383:45
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:410:32)
+      at ProxyZoneSpec.onInvoke (../../../node_modules/zone.js/bundles/zone-testing.umd.js:2219:43)
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:409:38)
+      at ZoneImpl.run (../../../node_modules/zone.js/bundles/zone.umd.js:145:47)
+      at Object.wrappedFunc (../../../node_modules/zone.js/bundles/zone-testing.umd.js:449:38)
+
+  ● VendorBillFormPage › takes away the line it was asked to, on screen as well as in the document
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Array [
+        "A",
+    -   "C",
+    +   "B",
+      ]
+
+      404 |
+      405 |     expect(component.lines.value.map((line: { product: string }) => line.product)).toEqual(['A', 'C']);
+    > 406 |     expect(shownInRows(fixture, 'product')).toEqual(['A', 'C']);
+          |                                             ^
+      407 |   });
+      408 |
+      409 |   it('will not save a document with nothing on it', () => {
+
+      at src/app/features/accounts-payable/form/form.page.spec.ts:406:45
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:410:32)
+      at ProxyZoneSpec.onInvoke (../../../node_modules/zone.js/bundles/zone-testing.umd.js:2219:43)
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:409:38)
+      at ZoneImpl.run (../../../node_modules/zone.js/bundles/zone.umd.js:145:47)
+      at Object.wrappedFunc (../../../node_modules/zone.js/bundles/zone-testing.umd.js:449:38)
+
+FAIL client-web src/app/shared/forms/form-rows.spec.ts
+  ● las filas de un formulario con líneas › siguen a su línea, no a su posición
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 16
+
+    - Array []
+    + Array [
+    +   "features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.html:90 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/accounting/budgets/budget-form.page.html:39 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/accounting/journal-entry-form/journal-entry-form.page.html:116 → @for (line of lines.controls; track $index)",
+    +   "features/accounts-payable/form/form.page.html:191 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/accounts-payable/payment/payment.page.html:83 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/customer-receipts/form/form.page.html:155 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/inventory/adjustments/adjustment-form.page.html:207 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/inventory/transfers/transfer-form.page.html:65 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/invoices/new/new.page.html:171 → @for (line of lineItems.controls; track $index; let i = $index)",
+    +   "features/masters/price-lists/price-lists-form/price-list-form.page.html:76 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/purchasing/orders/form/form.page.html:115 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/purchasing/receipts/receipt-new.page.html:68 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/purchasing/requisitions/form/form.page.html:68 → @for (line of lines.controls; track $index; let i = $index)",
+    +   "features/sales/quotes/form/quote-form.page.html:76 → @for (line of lines.controls; track $index; let i = $index)",
+    + ]
+
+      80 |   it('siguen a su línea, no a su posición', () => {
+      81 |     const offenders = files.flatMap(({ path, code }) => offendersIn(code).map((loop) => `${path}:${loop.line} → @for (${loop.header})`));
+    > 82 |     expect(offenders).toEqual([]);
+         |                       ^
+      83 |   });
+      84 |
+      85 |   it('se han leído de verdad', () => {
+
+      at src/app/shared/forms/form-rows.spec.ts:82:23
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:410:32)
+      at ProxyZoneSpec.onInvoke (../../../node_modules/zone.js/bundles/zone-testing.umd.js:2219:43)
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:409:38)
+      at ZoneImpl.run (../../../node_modules/zone.js/bundles/zone.umd.js:145:47)
+      at Object.wrappedFunc (../../../node_modules/zone.js/bundles/zone-testing.umd.js:449:38)
+
+FAIL client-web src/app/features/accounting/journal-entry-form/journal-entry-form.page.spec.ts
+  ● JournalEntryForm › takes away the line it was asked to, on screen as well as in the entry
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Array [
+        "11",
+    -   "33",
+    +   "22",
+      ]
+
+      36 |     removeRow(fixture, 'debit', 1);
+      37 |
+    > 38 |     expect(shownInRows(fixture, 'debit')).toEqual(component.lines.controls.map((line) => String(line.value.debit)));
+         |                                           ^
+      39 |     expect(shownInRows(fixture, 'debit').slice(0, 2)).toEqual(['11', '33']);
+      40 |   });
+      41 |
+
+      at src/app/features/accounting/journal-entry-form/journal-entry-form.page.spec.ts:38:43
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:410:32)
+      at ProxyZoneSpec.onInvoke (../../../node_modules/zone.js/bundles/zone-testing.umd.js:2219:43)
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:409:38)
+      at ZoneImpl.run (../../../node_modules/zone.js/bundles/zone.umd.js:145:47)
+      at Object.wrappedFunc (../../../node_modules/zone.js/bundles/zone-testing.umd.js:449:38)
+
+FAIL client-web src/app/features/invoices/new/new.spec.ts (5.043 s)
+  ● NewInvoicePage › las líneas › quita la que se pidió, en la pantalla y en la factura
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Array [
+        "A",
+    -   "C",
+    +   "B",
+      ]
+
+      540 |
+      541 |       expect(component.lineItems.value.map((line: { description: string }) => line.description)).toEqual(['A', 'C']);
+    > 542 |       expect(shownInRows(fixture, 'description')).toEqual(['A', 'C']);
+          |                                                   ^
+      543 |     });
+      544 |   });
+      545 | });
+
+      at src/app/features/invoices/new/new.spec.ts:542:51
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:410:32)
+      at ProxyZoneSpec.onInvoke (../../../node_modules/zone.js/bundles/zone-testing.umd.js:2219:43)
+      at _ZoneDelegate.invoke (../../../node_modules/zone.js/bundles/zone.umd.js:409:38)
+      at ZoneImpl.run (../../../node_modules/zone.js/bundles/zone.umd.js:145:47)
+      at Object.wrappedFunc (../../../node_modules/zone.js/bundles/zone-testing.umd.js:449:38)
+
+Test Suites: 5 failed, 5 total
+Tests:       6 failed, 61 passed, 67 total
+Snapshots:   0 total
+Time:        6.354 s
+Ran all test suites matching src/app/shared/forms/form-rows.spec.ts|src/app/features/accounts-payable/form/form.page.spec.ts|src/app/features/customer-receipts/form/form.page.spec.ts|src/app/features/accounting/journal-entry-form/journal-entry-form.page.spec.ts|src/app/features/invoices/new/new.spec.ts.

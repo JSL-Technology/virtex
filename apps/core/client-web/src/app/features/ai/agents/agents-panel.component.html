@@ -7,18 +7,18 @@
       <h3 class="ag__h3">{{ 'ai.agents.replenishment.title' | translate }}</h3>
       <p class="ag__muted">{{ 'ai.agents.replenishment.help' | translate }}</p>
       <label class="ag__check">
-        <input type="checkbox" [checked]="s.enabled" (change)="update({ enabled: $any($event.target).checked })" />
+        <input type="checkbox" [checked]="s.enabled" [disabled]="!canManage()" (change)="update({ enabled: $any($event.target).checked })" />
         <span>{{ 'ai.agents.replenishment.enabled' | translate }}</span>
       </label>
       <label class="ag__check">
-        <input type="checkbox" [checked]="s.submitForApproval" (change)="update({ submitForApproval: $any($event.target).checked })" />
+        <input type="checkbox" [checked]="s.submitForApproval" [disabled]="!canManage()" (change)="update({ submitForApproval: $any($event.target).checked })" />
         <span>{{ 'ai.agents.replenishment.submit' | translate }}</span>
       </label>
       <label class="ag__field">
         <span>{{ 'ai.agents.replenishment.limit' | translate }}</span>
-        <input type="number" min="0" step="0.01" [ngModel]="s.maxOrderAmount" (change)="setLimit($any($event.target).value)" [placeholder]="'ai.agents.replenishment.no_limit' | translate" />
+        <input type="number" min="0" step="0.01" [ngModel]="s.maxOrderAmount" [disabled]="!canManage()" (change)="setLimit($any($event.target).value)" [placeholder]="'ai.agents.replenishment.no_limit' | translate" />
       </label>
-      <div class="ag__actions" *appHasPermission="'procurement:manage'">
+      <div class="ag__actions" *appHasPermission="['ai_agents:manage', 'procurement:manage']">
         <button type="button" class="btn-secondary" [disabled]="running()" (click)="runNow()">
           {{ (running() ? 'ai.agents.replenishment.running' : 'ai.agents.replenishment.run_now') | translate }}
         </button>
@@ -28,7 +28,7 @@
 
   <h3 class="ag__h3">{{ 'ai.agents.log' | translate }}</h3>
   @if (!runs().length) {
-    <p class="ag__muted">{{ 'ai.agents.log_empty' | translate }}</p>
+    <p class="ag__muted">{{ 'ai.agents.log_empty' | vxNone }}</p>
   } @else {
     <ul class="ag__runs">
       @for (run of runs(); track run.id) {
@@ -38,11 +38,7 @@
           @if (run.proposals.length) {
             <span class="ag__proposals">
               @for (proposal of run.proposals; track proposal.id) {
-                @if (proposal.link) {
-                  <a [routerLink]="proposal.link">{{ proposal.label }}</a>
-                } @else {
-                  <span>{{ proposal.label }}</span>
-                }
+                <a [appRecordLink]="proposal.destination">{{ proposal.label }}</a>
                 <span class="ag__muted">({{ k('ai.agents.state', proposal.state) | translate }})</span>
               }
             </span>
@@ -57,16 +53,14 @@
 
   <h3 class="ag__h3">{{ 'ai.agents.copilot' | translate }}</h3>
   @if (!proposals().length) {
-    <p class="ag__muted">{{ 'ai.agents.copilot_empty' | translate }}</p>
+    <p class="ag__muted">{{ 'ai.agents.copilot_empty' | vxNone }}</p>
   } @else {
     <ul class="ag__runs">
       @for (item of proposals(); track item.id) {
         <li class="ag__run">
           <span>{{ item.summary }}</span>
           <span class="ag__muted">{{ item.createdAt | vxDate: 'dateTime' }} · {{ k('ai.copilot.proposal_status', item.status) | translate }}</span>
-          @if (item.link) {
-            <a [routerLink]="item.link">{{ 'ai.agents.open' | translate }}</a>
-          }
+          <a [appOpens]="item.destination">{{ 'ai.agents.open' | translate }}</a>
         </li>
       }
     </ul>
@@ -87,7 +81,7 @@
         }
       </ul>
     } @else {
-      <p class="ag__muted">{{ 'ai.agents.feedback_empty' | translate }}</p>
+      <p class="ag__muted">{{ 'ai.agents.feedback_empty' | vxNone }}</p>
     }
   }
 </section>

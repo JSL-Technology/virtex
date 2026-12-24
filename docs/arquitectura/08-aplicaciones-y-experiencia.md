@@ -10,7 +10,7 @@ especializadas, no una interfaz genérica que oculta menús según la licencia.
 | client-web | El ERP completo: todos los módulos, un menú filtrado por plan y permisos | `apps/core/client-web` |
 | pos | Punto de venta, servido en `/pos/` del mismo origen para compartir la sesión | `apps/pos` |
 | desktop | Electron que empaqueta el POS, con política de seguridad y cadena de suministro verificadas | `apps/desktop` |
-| Bibliotecas compartidas | Tipos, catálogos de idioma, accesibilidad, internacionalización, permisos | `libs/shared/{types,locales,ui-a11y,ui-i18n,util-auth}` |
+| Bibliotecas compartidas | Tipos, catálogos de idioma, accesibilidad, avisos antes de actuar, internacionalización, permisos | `libs/shared/{types,locales,ui-a11y,ui-consent,ui-i18n,util-auth}` |
 
 Hay un sistema de diseño con fichas y contraste verificados (`docs/design-system.md`,
 `lint:design-system`, `lint:tokens`, `lint:contrast`) y accesibilidad de formularios
@@ -112,6 +112,36 @@ Las localizaciones requeridas por producto quedan pendientes.
 | Fiscal | e-CF por la vía del outbox; contingencia según la norma de la DGII (**verificar con contador local**) |
 | Caja | Apertura, arqueo, cierre y diferencias con su asiento; un cajero no ve lo de otro |
 | Accesibilidad e idioma | Contraste y foco verificados; español, inglés y portugués |
+
+**Estado (caja, auditoría 2026-11-07 INV-02, INV-03 e INV-04).**
+- Donde el mercado exige el comprobante fiscal (DO), sin comprobante no hay venta. La caja avisa
+  antes de cobrar y dice dónde registrar el rango. La confirmación de la venta muestra el
+  comprobante entregado («Factura de Consumo · NCF: …»), igual que el ticket impreso.
+- El cierre de turno contabiliza la diferencia del arqueo en la misma transacción que lo cierra.
+  Un faltante es un débito a la cuenta de faltantes y sobrantes de caja (rol `CASH_OVER_SHORT`,
+  5160) contra caja; un sobrante es lo contrario. Si la cuenta falta, el cierre se rechaza y el turno
+  sigue abierto.
+- Por encima del umbral de la empresa (Ajustes › Políticas contables › Punto de venta), la
+  diferencia la acepta un supervisor (`pos:manage_shifts`). El fondo de caja no se contabiliza: sale
+  de la misma cuenta de caja; si viene del banco, es una transferencia de tesorería.
+- La caja concede descuentos por línea y al ticket, en porcentaje o en importe. El del ticket se
+  reparte entre las líneas; el impuesto se calcula sobre lo que queda.
+- Un cajero concede hasta el límite de la empresa: Ajustes › Políticas contables › Punto de venta
+  › «Descuento máximo que concede un cajero», en porcentaje de la línea antes del descuento. Con 0,
+  el valor por defecto, todo descuento lo concede un supervisor.
+- Por encima del límite, el servidor rechaza la venta (403) salvo a quien tiene
+  `pos:manage_shifts`. El supervisor lo concede con su propia sesión, también en la caja de otro
+  cajero, y la venta queda a su nombre. La caja lo dice antes de cobrar.
+- Una venta sin conexión ya entregó su comprobante. Si llega con un descuento por encima del límite,
+  se acepta y queda en el registro con un aviso.
+- El ingreso se contabiliza bruto y el descuento se debita a descuentos en ventas (rol
+  `SALES_DISCOUNTS`, 4300); sin esa cuenta, se resta del ingreso. La devolución acredita su parte
+  del descuento.
+- El descuento aparece en el ticket, en la nota de crédito, en el e-CF (`DescuentoMonto`) y en los
+  reportes X y Z.
+- Las devoluciones se registran en el turno abierto de la caja, aunque el de la venta ya esté
+  cerrado (685560d9). El comprobante con crédito fiscal (B01/E31) lleva el RNC del comprador
+  (b451b267). El tratamiento fiscal del descuento queda por **verificar con contador local**.
 
 ## 5. Internacionalización y accesibilidad
 

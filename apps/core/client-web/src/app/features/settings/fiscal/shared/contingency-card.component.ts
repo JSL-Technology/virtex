@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FORMAT_PIPES, FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
+import { AuthService } from '../../../../core/services/auth';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
@@ -22,6 +24,7 @@ import { ContingencyEndDialogComponent } from './contingency-end-dialog.componen
   selector: 'vx-contingency-card',
   standalone: true,
   imports: [
+    NonePipe,
     TranslateModule,
     ...FORMAT_PIPES,
     VxBadgeComponent,
@@ -36,6 +39,7 @@ import { ContingencyEndDialogComponent } from './contingency-end-dialog.componen
 })
 export class ContingencyCardComponent implements OnInit {
   private readonly api = inject(FiscalContingencyService);
+  private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
   private readonly format = inject(FormatService);
   private readonly destroyRef = inject(DestroyRef);
@@ -58,6 +62,7 @@ export class ContingencyCardComponent implements OnInit {
   protected readonly shown = computed(() => this.overview()?.contingencies.find((contingency) => contingency.id === this.shownId()) ?? null);
 
   ngOnInit(): void {
+    if (!this.auth.hasPermissions(['invoices:view'])) return;
     this.load(true);
   }
 
@@ -73,7 +78,6 @@ export class ContingencyCardComponent implements OnInit {
           const waiting = overview.contingencies.filter((contingency) => this.owes(contingency));
           this.shownId.set(waiting[waiting.length - 1]?.id ?? null);
         },
-        // Someone who may not see the company's documents sees no card; the rest of the page stands.
         error: () => this.overview.set(null),
       });
   }

@@ -109,6 +109,11 @@
     "en": "Budgets",
     "pt": "Orçamentos"
   },
+  "page_titles.business_indicators": {
+    "es": "Indicadores del negocio",
+    "en": "Business indicators",
+    "pt": "Indicadores do negócio"
+  },
   "page_titles.cash_flow": {
     "es": "Flujo de efectivo",
     "en": "Cash flow",
@@ -188,6 +193,11 @@
     "es": "Hoja de datos",
     "en": "Datasheet",
     "pt": "Folha de dados"
+  },
+  "page_titles.datasheet_new": {
+    "es": "Nuevo libro",
+    "en": "New book",
+    "pt": "Nova pasta de trabalho"
   },
   "page_titles.datasheets": {
     "es": "Hojas de datos",
@@ -654,6 +664,16 @@
     "en": "Import statement",
     "pt": "Importar extrato"
   },
+  "page_titles.stock_lot": {
+    "es": "Lote",
+    "en": "Lot",
+    "pt": "Lote"
+  },
+  "page_titles.stock_lots": {
+    "es": "Lotes y series",
+    "en": "Lots and serials",
+    "pt": "Lotes e séries"
+  },
   "page_titles.stock_movements": {
     "es": "Kárdex",
     "en": "Stock movements",
@@ -663,6 +683,11 @@
     "es": "Existencias",
     "en": "Stock on hand",
     "pt": "Estoque disponível"
+  },
+  "page_titles.stock_reservations": {
+    "es": "Reservas de existencias",
+    "en": "Stock reservations",
+    "pt": "Reservas de estoque"
   },
   "page_titles.stock_transfer": {
     "es": "Transferencia de inventario",

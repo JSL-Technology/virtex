@@ -94,7 +94,7 @@
             </table>
           </div>
         } @else {
-          <p class="empty">{{ 'settings.integrations.api_keys.none' | translate }}</p>
+          <p class="empty">{{ 'settings.integrations.api_keys.none' | vxNone }}</p>
         }
         @if (old(); as count) {
           <button type="button" class="link-button" [attr.aria-expanded]="showOld()" (click)="showOld.set(!showOld())">

@@ -28,8 +28,6 @@ import { User } from '../../shared/interfaces/user.interface';
 import { Passkey } from '../../shared/interfaces/passkey.interface';
 import { LoginCredentials } from '../../shared/interfaces/login-credentials.interface';
 import { AuthStatus } from '../../shared/enums/auth-status.enum';
-import { UserStatus } from '../../shared/enums/user-status.enum';
-import { UserPayload } from '../../shared/interfaces/user-payload.interface';
 import { NotificationService } from './notification';
 import { WebSocketService } from './websocket.service';
 import { DialogService } from './dialog.service';
@@ -65,7 +63,7 @@ export interface AddCompanyPayload {
 import { readCsrfCookie } from '../auth/csrf-token';
 import { ReturnUrlService } from '../auth/return-url';
 import { hasPermission } from '@virtex/shared/util-auth';
-import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
+import type { Consent, PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { LanguageService } from './language';
 import { ActivityTrackerService } from './activity-tracker.service';
@@ -1137,35 +1135,7 @@ export class AuthService {
       .pipe(catchError((err) => this.errorHandlerService.handleError('getInvitationDetails', err)));
   }
 
-  // --- NUEVOS MÉTODOS ---
-
-  /**
-   * Invita a un nuevo usuario al sistema.
-   */
-  inviteUser(payload: UserPayload): Observable<User> {
-    // Nota: El backend creará este usuario con estado 'PENDING'.
-    return this.http.post<User>(`${this.usersUrl}/invite`, payload);
-  }
-
-  // H6 FIX: User management operations belong to /users not /auth.
-  private get usersUrl(): string {
-    return `${this.baseUrl}/users`;
-  }
-
-  updateUser(id: string, payload: UserPayload): Observable<User> {
-    return this.http.patch<User>(`${this.usersUrl}/${id}`, payload);
-  }
-
-  updateUserStatus(id: string, status: UserStatus): Observable<User> {
-    return this.http.patch<User>(`${this.usersUrl}/${id}/status`, { status });
-  }
-
-  deleteUser(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.usersUrl}/${id}`);
-  }
-
-  // --- NUEVOS MÉTODOS PARA SUPLANTACIÓN ---
-  impersonate(userId: string): Observable<User> {
+  impersonate(userId: string, consent: Consent<'impersonate_user'>): Observable<User> {
     return this.http
       .post<{ user: User }>(
         `${this.apiUrl}/impersonate`,

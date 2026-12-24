@@ -1,7 +1,6 @@
-import { SettingsShellService } from '../shell';
 import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FiscalEmissionMode, InvoicesService, InvoicingContext } from '../../../core/services/invoices';
+import { InvoicesService, InvoicingContext } from '../../../core/services/invoices';
 import { NotificationService } from '../../../core/services/notification';
 import {
   FiscalDocumentTypeView,
@@ -42,17 +41,14 @@ import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FiscalSettingsPage implements OnInit {
-  /** Whether this person may change the fiscal set-up (`taxes:edit`); read only otherwise. */
-  protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
-
   private invoices = inject(InvoicesService);
   private notifications = inject(NotificationService);
   private fiscalSettings = inject(FiscalSettingsService);
 
-  // ── How the company issues (`vx-emission-mode-card` reads and saves it) ──────────
-  readonly emissionMode = signal<FiscalEmissionMode>('BOTH');
-
-  /** What the invoice form will offer, as the server computes it: the page's live summary. */
+  /**
+   * How the company issues and what the invoice form will offer, as the server computes it: the one
+   * answer the cards of this page draw from. `vx-emission-mode-card` changes the mode, and it is read again.
+   */
   readonly invoicing = signal<InvoicingContext | null>(null);
 
   /**
@@ -105,11 +101,6 @@ export class FiscalSettingsPage implements OnInit {
       // Context, not the point of the page.
       error: () => this.coverage.set(null),
     });
-  }
-
-  /** The emission-mode card read or changed the mode: the ranges card follows it. */
-  onModeChange(mode: FiscalEmissionMode): void {
-    this.emissionMode.set(mode);
   }
 
   /** Something the issue readiness depends on changed: read it again. */

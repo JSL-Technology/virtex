@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Copy, RefreshCw } from 'lucide-angular';
+import { Observable } from 'rxjs';
 import { composeKey } from '@virtex/shared/types';
-import { DialogService } from '../../core/services/dialog.service';
+import { ConsequencesService } from '../../core/consequences/consequences.service';
 import { NotificationService } from '../../core/services/notification';
 import { AuthService } from '../../core/services/auth';
 import { InboundMailbox, InboundMailPurpose, InboundMailService } from './inbound-mail.service';
@@ -24,12 +25,14 @@ const PURPOSES: InboundMailPurpose[] = ['BILLS', 'ORDERS'];
 })
 export class InboundMailboxesPanelComponent implements OnInit {
   private readonly api = inject(InboundMailService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly auth = inject(AuthService);
 
   readonly purposes = PURPOSES;
-  readonly canManage = signal(false);
+  private readonly unavailable = signal(false);
+  /** The addresses are a secret: only who manages them sees the panel, and only once they were read. */
+  readonly canManage = computed(() => this.auth.hasPermissions(['inbound_mail:manage']) && !this.unavailable());
   readonly configured = signal(true);
   readonly mailboxes = signal<Partial<Record<InboundMailPurpose, InboundMailbox>>>({});
   readonly busy = signal<InboundMailPurpose | null>(null);
@@ -38,29 +41,29 @@ export class InboundMailboxesPanelComponent implements OnInit {
   protected readonly k = composeKey;
 
   ngOnInit(): void {
-    this.canManage.set(this.auth.hasPermissions(['inbound_mail:manage']));
     if (!this.canManage()) return;
     this.api.mailboxes().subscribe({
       next: ({ configured, mailboxes }) => {
         this.configured.set(configured);
         this.mailboxes.set(Object.fromEntries(mailboxes.map((mailbox) => [mailbox.purpose, mailbox])));
       },
-      error: () => this.canManage.set(false),
+      error: () => this.unavailable.set(true),
     });
   }
 
+  create(purpose: InboundMailPurpose): void {
+    this.save(purpose, this.api.create(purpose));
+  }
+
+  /** The address people write to stops working: asked first, unlike giving the company its first one. */
   async rotate(purpose: InboundMailPurpose): Promise<void> {
-    if (this.mailboxes()[purpose]) {
-      const confirmed = await this.dialog.confirm({
-        title: 'inbound_mail.rotate_title',
-        message: 'inbound_mail.rotate_message',
-        confirmText: 'inbound_mail.rotate',
-        variant: 'danger',
-      });
-      if (!confirmed) return;
-    }
+    const consent = await this.consequences.ask('rotate_mailbox');
+    if (consent) this.save(purpose, this.api.rotate(purpose, consent));
+  }
+
+  private save(purpose: InboundMailPurpose, request: Observable<InboundMailbox>): void {
     this.busy.set(purpose);
-    this.api.rotate(purpose).subscribe({
+    request.subscribe({
       next: (mailbox) => this.store(mailbox),
       error: (err) => this.failed(err),
     });

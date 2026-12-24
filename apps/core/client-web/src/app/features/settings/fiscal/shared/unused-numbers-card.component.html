@@ -10,7 +10,7 @@
       }
 
       @if (numbers.stretches.length === 0) {
-        <p class="empty">{{ 'settings.fiscal.unused.none' | translate }}</p>
+        <p class="empty">{{ 'settings.fiscal.unused.none' | vxNone }}</p>
       } @else {
         <div class="table-scroll">
           <table class="data-table">
@@ -193,7 +193,7 @@
     </div>
     <ng-container dialogActions>
       <button type="button" class="secondary-button" [disabled]="busy() !== null" (click)="close()">{{ 'common.cancel' | translate }}</button>
-      <button type="button" class="danger-button" [disabled]="busy() !== null" (click)="confirm(stretch)">
+      <button type="button" class="danger-button" [disabled]="busy() !== null" vxConsent="close_unused_numbers" (given)="confirm(stretch, $event)">
         {{ (busy() === 'dialog' ? 'settings.fiscal.unused.sending' : 'settings.fiscal.unused.confirm') | translate }}
       </button>
     </ng-container>

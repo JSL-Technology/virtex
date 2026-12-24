@@ -1,0 +1,139 @@
+{
+ "MODULE_OF_FOLDER": {
+  "auth": "identidad",
+  "users": "identidad",
+  "roles": "identidad",
+  "organizations": "identidad",
+  "control-plane": "identidad",
+  "saas": "identidad",
+  "payment": "identidad",
+  "geo": "identidad",
+  "legal": "identidad",
+  "accounting": "contabilidad",
+  "journal-entries": "contabilidad",
+  "chart-of-accounts": "contabilidad",
+  "financial-reporting": "contabilidad",
+  "consolidation": "contabilidad",
+  "intercompany": "contabilidad",
+  "fixed-assets": "contabilidad",
+  "dimensions": "contabilidad",
+  "batch-processes": "contabilidad",
+  "treasury": "finanzas",
+  "reconciliation": "finanzas",
+  "budgets": "finanzas",
+  "invoices": "ventas",
+  "sales": "ventas",
+  "customers": "ventas",
+  "collections": "ventas",
+  "pos": "ventas",
+  "price-lists": "ventas",
+  "einvoicing": "ventas",
+  "compliance": "ventas",
+  "customer-service": "ventas",
+  "procurement": "compras",
+  "accounts-payable": "compras",
+  "suppliers": "compras",
+  "inventory": "inventario",
+  "supply-chain": "inventario",
+  "units-of-measure": "inventario",
+  "manufacturing": "inventario",
+  "payroll": "rrhh",
+  "hcm": "rrhh",
+  "jurisdictions": "rrhh",
+  "reports": "reportes",
+  "analytical-reporting": "reportes",
+  "bi": "reportes",
+  "dashboard": "reportes",
+  "overview": "reportes",
+  "datasheets": "reportes",
+  "my-work": "reportes",
+  "relationship-map": "reportes",
+  "ai": "inteligencia",
+  "localization": "configuracion",
+  "taxes": "configuracion",
+  "extensions": "configuracion",
+  "workflows": "configuracion",
+  "workflow-engine": "configuracion",
+  "audit": "configuracion",
+  "documents": "configuracion",
+  "notifications": "configuracion",
+  "push-notifications": "configuracion",
+  "projects": "configuracion",
+  "data-transfer": "configuracion",
+  "inbound-mail": "configuracion",
+  "common": "plataforma",
+  "shared": "plataforma",
+  "contracts": "plataforma",
+  "security": "plataforma",
+  "i18n": "plataforma",
+  "core": "plataforma",
+  "cache": "plataforma",
+  "queues": "plataforma",
+  "websockets": "plataforma",
+  "mail": "plataforma",
+  "search": "plataforma",
+  "health": "plataforma",
+  "metrics": "plataforma",
+  "storage": "plataforma",
+  "config": "plataforma",
+  "database": "plataforma",
+  "currencies": "plataforma",
+  "markets": "plataforma"
+ },
+ "ALLOWED_DEPENDENCIES": {
+  "plataforma": [],
+  "identidad": [
+   "plataforma"
+  ],
+  "configuracion": [
+   "plataforma",
+   "identidad"
+  ],
+  "contabilidad": [
+   "plataforma",
+   "identidad",
+   "configuracion"
+  ],
+  "finanzas": [
+   "plataforma",
+   "identidad",
+   "configuracion",
+   "contabilidad"
+  ],
+  "inventario": [
+   "plataforma",
+   "identidad",
+   "configuracion"
+  ],
+  "ventas": [
+   "plataforma",
+   "identidad",
+   "configuracion",
+   "inventario",
+   "finanzas"
+  ],
+  "compras": [
+   "plataforma",
+   "identidad",
+   "configuracion",
+   "inventario",
+   "finanzas"
+  ],
+  "rrhh": [
+   "plataforma",
+   "identidad",
+   "configuracion"
+  ],
+  "reportes": [
+   "plataforma",
+   "identidad",
+   "configuracion"
+  ],
+  "inteligencia": [
+   "plataforma",
+   "identidad",
+   "configuracion",
+   "inventario"
+  ]
+ }
+}

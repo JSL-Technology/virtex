@@ -13,12 +13,13 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VxSpinnerComponent } from '../../../../shared/components/feedback';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { environment } from '../../../../../environments/environment';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 
 @Component({
   selector: 'app-sessions',
   standalone: true,
-  imports: [CountryNamePipe, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxSpinnerComponent, VxBadgeComponent],
+  imports: [CountryNamePipe, NonePipe, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxSpinnerComponent, VxBadgeComponent],
   templateUrl: './sessions.component.html',
   styleUrls: ['./sessions.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -102,7 +103,9 @@ export class SessionsComponent implements OnInit {
 
   revoke(sessionId: string) {
     this.processingId.set(sessionId);
-    this.sessionService.revokeSession(sessionId)
+    const session = this.sessions().find((candidate) => candidate.id === sessionId);
+    this.sessionService
+      .revokeSession(sessionId, session && [session.browser, session.os, session.city].filter(Boolean).join(' · '))
       .pipe(finalize(() => { this.processingId.set(null); this.cdr.markForCheck(); }))
       .subscribe({
         next: () => {

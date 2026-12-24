@@ -5,7 +5,7 @@ import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/cont
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { Ban, CheckCircle, LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
+import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent } from '../../../shared/components/badge';
@@ -15,6 +15,8 @@ import { NotificationService } from '../../../core/services/notification';
 import { StockTransfer, StockDocumentStatus, StockService } from '../data/stock.service';
 import { STOCK_DOCUMENT_TONE } from '../adjustments/adjustment-form.page';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { rowSections } from '../../../shared/components/action-bar';
+import { stockTransferActions } from '../data/stock-transfer.actions';
 
 /** Transfers between warehouses: drafts, and what was posted, newest first. */
 @Component({
@@ -34,20 +36,8 @@ export class StockTransfersPage implements OnInit {
     row: (ctx) => {
       const doc = ctx.entity as StockTransfer;
       const path = `/inventory/transfers/${doc.id}`;
-      const ask = (action: string) => this.menuIntents.request(path, action);
       return [
-        {
-          id: 'document',
-          items: [
-            { id: 'post', label: 'inventory.transfers.post', icon: CheckCircle, permission: 'inventory:transfer', visible: () => doc.status === 'DRAFT', run: () => ask('post') },
-          ],
-        },
-        {
-          id: 'corrections',
-          items: [
-            { id: 'cancel', label: 'inventory.transfers.cancel_document', icon: Ban, danger: true, permission: 'inventory:transfer', visible: () => doc.status === 'DRAFT', run: () => ask('cancel') },
-          ],
-        },
+        ...rowSections(stockTransferActions(doc, (action) => this.menuIntents.request(path, action))),
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },
       ];
     },

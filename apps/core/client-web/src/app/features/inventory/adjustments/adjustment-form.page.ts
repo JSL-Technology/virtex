@@ -1,3 +1,4 @@
+import { Consent } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -17,6 +18,7 @@ import { DraftAutosave } from '../../../shared/forms/draft-autosave';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { Product } from '../../../core/models/product.model';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
@@ -31,6 +33,9 @@ import {
   StockService,
 } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
+import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
+import type { DocumentLot } from '../data/stock.service';
+import { OpensDirective } from '../../../shared/components/record-link';
 import { roundTyped } from '@virtex/shared/money';
 
 export const STOCK_DOCUMENT_TONE: Record<StockDocumentStatus, VxTone> = {
@@ -92,9 +97,10 @@ interface LineFigures {
 @Component({
   selector: 'app-inventory-adjustment-form',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [LotLinesEditorComponent, VxNumberInputDirective, 
     ReactiveFormsModule,
     RouterLink,
+    OpensDirective,
     LucideAngularModule,
     TranslateModule,
     ...FORMAT_PIPES,
@@ -116,6 +122,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
   private readonly products = inject(InventoryService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly auth = inject(AuthService);
   private readonly format = inject(FormatService);
@@ -191,7 +198,6 @@ export class InventoryAdjustmentFormPage implements OnInit {
     const id = this.current()?.warehouseId;
     return this.warehouses().find((warehouse) => warehouse.id === id)?.name ?? this.current()?.warehouseName ?? null;
   });
-  readonly settingsLink = '#settings/default-accounts/inventory';
 
   /** Line by line, what the posting will move — or, once posted, what it moved. */
   readonly figures = computed<LineFigures[]>(() => {
@@ -288,7 +294,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
           this.load(adjustment);
           this.offerRecovery();
         },
-        error: (error: unknown) => this.notifications.showHttpError(error, 'inventory.adjustments.load_failed'),
+        error: () => undefined, // The form itself says why its record is not here.
       });
     } else {
       this.addLine(this.productId() ?? '');
@@ -383,15 +389,17 @@ export class InventoryAdjustmentFormPage implements OnInit {
     });
   }
 
+  /** The yes to posting; it holds while they decide what to do with the lines that moved meanwhile. */
+  private agreed: Consent<'post_adjustment'> | null = null;
+
   async post(decision?: BalanceChangeDecision): Promise<void> {
     const adjustment = this.current();
     if (!adjustment || !this.editable()) return;
     if (!decision) {
       const impact = this.impact();
-      const confirmed = await this.dialog.confirm({
-        title: 'inventory.adjustments.post_title',
-        message: impact.unknown ? 'inventory.adjustments.post_message_unknown' : 'inventory.adjustments.post_message_impact',
-        messageParams: {
+      this.agreed = await this.consequences.ask(
+        'post_adjustment',
+        {
           number: adjustment.number,
           lines: impact.lines,
           shortfall: this.money(impact.shortfall),
@@ -399,13 +407,12 @@ export class InventoryAdjustmentFormPage implements OnInit {
           revaluation: this.money(impact.revaluation),
           net: this.money(impact.net),
         },
-        confirmText: 'inventory.adjustments.post',
-        variant: 'warning',
-      });
-      if (!confirmed) return;
+        impact.unknown ? 'unknown' : undefined,
+      );
     }
+    if (!this.agreed) return;
     this.saving.set(true);
-    this.stock.postAdjustment(adjustment.id, decision).subscribe({
+    this.stock.postAdjustment(adjustment.id, this.agreed, decision).subscribe({
       next: (posted) => {
         this.saving.set(false);
         this.conflicts.set(null);
@@ -432,16 +439,10 @@ export class InventoryAdjustmentFormPage implements OnInit {
   async cancelDocument(): Promise<void> {
     const adjustment = this.current();
     if (!adjustment || !this.editable()) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'inventory.adjustments.cancel_title',
-      message: 'inventory.adjustments.cancel_message',
-      messageParams: { number: adjustment.number },
-      confirmText: 'inventory.adjustments.cancel_document',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('cancel_adjustment', { number: adjustment.number });
+    if (!consent) return;
     this.saving.set(true);
-    this.stock.cancelAdjustment(adjustment.id).subscribe({
+    this.stock.cancelAdjustment(adjustment.id, consent).subscribe({
       next: (cancelled) => {
         this.saving.set(false);
         this.autosave?.clear();
@@ -455,19 +456,10 @@ export class InventoryAdjustmentFormPage implements OnInit {
   async reverse(): Promise<void> {
     const adjustment = this.current();
     if (!adjustment || !this.canReverse()) return;
-    const reason = await this.dialog.prompt({
-      title: 'inventory.adjustments.reverse_title',
-      message: 'inventory.adjustments.reverse_message',
-      messageParams: { number: adjustment.number },
-      placeholder: 'inventory.adjustments.reverse_placeholder',
-      confirmText: 'inventory.adjustments.reverse',
-      variant: 'warning',
-      minLength: 3,
-      tooShort: 'inventory.adjustments.reverse_reason_short',
-    });
-    if (!reason) return;
+    const consent = await this.consequences.ask('reverse_adjustment', { number: adjustment.number });
+    if (!consent) return;
     this.saving.set(true);
-    this.stock.reverseAdjustment(adjustment.id, { reason: reason.trim() }).subscribe({
+    this.stock.reverseAdjustment(adjustment.id, consent).subscribe({
       next: (reversal) => {
         this.saving.set(false);
         this.notifications.showSuccess('inventory.adjustments.reversed', { number: adjustment.number, reversal: reversal.number });
@@ -651,19 +643,30 @@ export class InventoryAdjustmentFormPage implements OnInit {
           quantityChange: counted === null ? num(line['quantityChange']) : null,
           unitCost: num(line['unitCost']),
           newUnitCost: num(line['newUnitCost']),
+          ...lotFields(line['lots'] as DocumentLot[] | undefined),
         };
       }),
     };
   }
 
   private lineGroup(values: Partial<Record<string, unknown>> = {}): FormGroup {
-    return this.fb.group({
+    const group = this.fb.group({
       productId: [values['productId'] ?? '', [Validators.required]],
       countedQuantity: [values['countedQuantity'] ?? null, [Validators.min(0)]],
       quantityChange: [values['quantityChange'] ?? null],
       unitCost: [values['unitCost'] ?? null, [Validators.min(0)]],
       newUnitCost: [values['newUnitCost'] ?? null, [Validators.min(0)]],
+      //  El lote o la serie de la línea (V4): lo que guarda ese lote es lo que se cuenta.
+      lots: [(values['lots'] as DocumentLot[] | undefined) ?? []],
     });
+    group
+      .get('lots')!
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        const index = this.lines.controls.indexOf(group);
+        if (index >= 0) this.refreshOnHand(index);
+      });
+    return group;
   }
 
   /** What the warehouse holds of the line's product (or of every line's), from the register. */
@@ -676,15 +679,29 @@ export class InventoryAdjustmentFormPage implements OnInit {
         this.onHand.update((all) => ({ ...all, [i]: null }));
         continue;
       }
-      this.stock
-        .onHand({ productId, warehouseId, includeZero: true, limit: 1 })
-        .pipe(catchError(() => of(null)))
-        .subscribe((result) => {
-          // A late answer for a line that has since changed product or warehouse is dropped.
-          if (this.lines.at(i)?.value.productId !== productId || this.form.value.warehouseId !== warehouseId) return;
-          this.onHand.update((all) => ({ ...all, [i]: result ? Number(result.items[0]?.quantityOnHand ?? 0) : null }));
-          this.revision.update((n) => n + 1);
-        });
+      // A line of one lot counts what that lot holds here (V4); a new lot holds nothing yet.
+      const [lot] = (this.lines.at(i)?.value.lots as DocumentLot[] | undefined) ?? [];
+      const held$: Observable<number | null> = lot
+        ? this.stock.availableLots(productId, { warehouseId, sellableOnly: false }).pipe(
+            map((rows) => {
+              const code = lot.code?.trim().toUpperCase();
+              const found = rows.find((row) => (lot.lotId ? row.id === lot.lotId : row.code.toUpperCase() === code));
+              return Number(found?.quantityOnHand ?? 0);
+            }),
+            catchError(() => of(null)),
+          )
+        : this.stock.onHand({ productId, warehouseId, includeZero: true, limit: 1 }).pipe(
+            map((result) => Number(result.items[0]?.quantityOnHand ?? 0)),
+            catchError(() => of(null)),
+          );
+      held$.subscribe((held) => {
+        // A late answer for a line that has since changed product, lot or warehouse is dropped.
+        const [current] = (this.lines.at(i)?.value.lots as DocumentLot[] | undefined) ?? [];
+        if (this.lines.at(i)?.value.productId !== productId || this.form.value.warehouseId !== warehouseId) return;
+        if ((current?.lotId ?? current?.code ?? null) !== (lot?.lotId ?? lot?.code ?? null)) return;
+        this.onHand.update((all) => ({ ...all, [i]: held }));
+        this.revision.update((n) => n + 1);
+      });
     }
   }
 
@@ -734,6 +751,15 @@ export class InventoryAdjustmentFormPage implements OnInit {
           quantityChange: line.countedQuantity === null ? line.quantityChange || null : null,
           unitCost: line.unitCost,
           newUnitCost: line.newUnitCost,
+          lots: line.lotId || line.lotCode
+            ? [{
+                lotId: line.lotId ?? null,
+                code: line.lotDisplayCode ?? line.lotCode ?? null,
+                quantity: 0,
+                expiryDate: line.lotExpiryDate ?? line.lotDisplayExpiry ?? null,
+                manufacturedOn: line.lotManufacturedOn ?? null,
+              }]
+            : [],
         }),
         { emitEvent: false },
       );
@@ -764,4 +790,21 @@ export class InventoryAdjustmentFormPage implements OnInit {
     this.revision.update((n) => n + 1);
     this.tab?.markClean();
   }
+}
+
+/** The one lot an adjustment line names, as the API takes it: an existing lot, or a new code with its dates. */
+function lotFields(lots: DocumentLot[] | undefined): {
+  lotId?: string | null;
+  lotCode?: string | null;
+  lotExpiryDate?: string | null;
+  lotManufacturedOn?: string | null;
+} {
+  const [lot] = lots ?? [];
+  if (!lot) return {};
+  if (lot.lotId) return { lotId: lot.lotId };
+  return {
+    lotCode: lot.code?.trim().toUpperCase() || null,
+    lotExpiryDate: lot.expiryDate ?? null,
+    lotManufacturedOn: lot.manufacturedOn ?? null,
+  };
 }

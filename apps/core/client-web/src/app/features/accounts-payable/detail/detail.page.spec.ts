@@ -8,6 +8,7 @@ import { provideTestCountryPack } from '../../../core/api/country-pack.service.t
 import type { VendorBill } from '../../../core/services/accounts-payable';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
+import { offerOf } from '../../../../testing/document-actions';
 import { VendorBillDetailPage } from './detail.page';
 
 describe('VendorBillDetailPage', () => {
@@ -41,6 +42,8 @@ describe('VendorBillDetailPage', () => {
     });
     fixture.detectChanges();
   };
+  /** The actions of the bill's own bar, by whether they are there for it. */
+  const offered = (id: string) => !offerOf((fixture.componentInstance as unknown as { actions: () => Parameters<typeof offerOf>[0] }).actions()).absent.includes(id);
   const settle = async () => {
     for (let turn = 0; turn < 4; turn++) await Promise.resolve();
   };
@@ -81,11 +84,11 @@ describe('VendorBillDetailPage', () => {
 
   it('waits for a supplier\'s number only on a bill the supplier documents', () => {
     show();
-    expect(fixture.componentInstance.canRecordSupplierDocument()).toBe(true);
+    expect(offered('record-supplier-document')).toBe(true);
     expect(fixture.nativeElement.querySelector('app-self-issued-document')).toBeNull();
     fixture.componentInstance.bill.update((bill) => ({ ...(bill as VendorBill), selfIssuedDocumentType: 'E41' }));
     fixture.detectChanges();
-    expect(fixture.componentInstance.canRecordSupplierDocument()).toBe(false);
+    expect(offered('record-supplier-document')).toBe(false);
     expect(fixture.nativeElement.querySelector('app-self-issued-document')).not.toBeNull();
   });
 

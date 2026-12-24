@@ -5,9 +5,10 @@ import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowInstance } from './entities/workflow-instance.entity';
 import { WorkflowTask } from './entities/workflow-task.entity';
 import { DirectoryUser, WorkflowDirectoryService } from './workflow-directory.service';
+import type { Destination } from '@virtex/shared/types';
 
-/** The in-app link a task's notices point at: the inbox, opened on that task. */
-export const taskLink = (taskId: string): string => `/workflow-tasks?task=${taskId}`;
+/** What a task's notices open: the inbox, on that task. */
+export const taskNotice = (taskId: string) => ({ type: 'workflow_task', id: taskId }) as const;
 
 /**
  * Tells people about the workflow work that concerns them.
@@ -34,7 +35,7 @@ export class WorkflowNotifier {
         titleKey: task.nodeType === 'approval' ? 'workflow_engine.notify.approval_title' : 'workflow_engine.notify.task_title',
         bodyKey: subject ? 'workflow_engine.notify.task_body_subject' : 'workflow_engine.notify.task_body',
         params: { task: task.name, subject },
-        link: taskLink(task.id),
+        destination: taskNotice(task.id),
         organizationId: task.organizationId,
       });
     }
@@ -42,7 +43,7 @@ export class WorkflowNotifier {
 
   /** The task no longer waits on anyone: its notices are read and say so (QA A-10). */
   async taskClosed(task: WorkflowTask): Promise<void> {
-    await this.notifications.resolveByLink(task.organizationId, taskLink(task.id), {
+    await this.notifications.resolveAbout(task.organizationId, taskNotice(task.id), {
       titleKey: 'workflow_engine.notify.task_closed_title',
       bodyKey: 'workflow_engine.notify.task_closed_body',
     });
@@ -60,7 +61,7 @@ export class WorkflowNotifier {
         titleKey: 'workflow_engine.notify.overdue_title',
         bodyKey: 'workflow_engine.notify.overdue_body',
         params: { task: task.name, subject: instance.subject?.label ?? '' },
-        link: taskLink(task.id),
+        destination: taskNotice(task.id),
         organizationId: task.organizationId,
       });
     }
@@ -76,7 +77,7 @@ export class WorkflowNotifier {
         titleKey: 'workflow_engine.notify.failed_title',
         bodyKey: 'workflow_engine.notify.failed_body',
         params: { workflow: definition.name, subject: instance.subject?.label ?? '' },
-        link: `/workflow-instances/${instance.id}`,
+        destination: { type: 'workflow_instance', id: instance.id },
         organizationId: instance.organizationId,
       });
     }
@@ -94,7 +95,7 @@ export class WorkflowNotifier {
 
   private async send(
     recipient: DirectoryUser,
-    message: { titleKey: string; bodyKey: string; params: Record<string, unknown>; link: string; organizationId: string },
+    message: { titleKey: string; bodyKey: string; params: Record<string, unknown>; destination: Destination; organizationId: string },
   ): Promise<void> {
     await this.notifications
       .createLocalizedNotification(recipient.id, recipient.language, message)

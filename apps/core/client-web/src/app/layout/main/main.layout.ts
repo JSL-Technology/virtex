@@ -24,6 +24,7 @@ import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs/operators';
 import { SettingsModalComponent } from '../../features/settings/modal/settings-modal.component';
+import { readSettingsFragment, settingsFragment } from '../../core/navigation/settings-address';
 import { AuthService } from '../../core/services/auth';
 import { Notification, NotificationCenterService } from '../../core/services/notification-center.service';
 import { NotificationService } from '../../core/services/notification';
@@ -110,14 +111,13 @@ import { VxResizeHandleComponent } from '../../shared/components/resize-handle';
 import { ShortcutsService } from '../../core/keyboard/shortcuts.service';
 import { SidebarResizeService } from '../../core/services/sidebar-resize.service';
 
-import { CanOpenDirective } from '../../core/modules/can-open.directive';
-import { canAccess } from '../../core/modules/route-access';
-import { resolveRoute } from '../../core/modules/module-registry';
+import { ambientRead } from '../../core/http/reads/read-failure';
+import { RecordLinkDirective } from '../../shared/components/record-link';
 
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [RoleNamePipe, 
+  imports: [RecordLinkDirective, RoleNamePipe,
     CommonModule,
     RouterLink,
     ThemeToggle,
@@ -132,7 +132,6 @@ import { resolveRoute } from '../../core/modules/module-registry';
     DialogHostComponent,
     StatusBarComponent,
     ModuleRailComponent,
-    CanOpenDirective,
     ...FORMAT_PIPES, VxSpinnerComponent, VxKbdComponent, ShortcutsDialogComponent, VxResizeHandleComponent, CopilotPanelComponent], // ✅ Directiva añadida a los imports
   templateUrl: './main.layout.html',
   styleUrls: ['./main.layout.scss'],
@@ -231,8 +230,14 @@ export class MainLayout implements OnInit {
         switchMap((query) => {
           if (query.trim().length > 0) {
             return this.searchService
-              .search(query.trim())
-              .pipe(catchError(() => of([] as SearchResultGroup[])));
+              .search(query.trim(), ambientRead())
+              .pipe(
+                tap(() => this.searchFailed.set(false)),
+                catchError(() => {
+                  this.searchFailed.set(true);
+                  return of([] as SearchResultGroup[]);
+                }),
+              );
           } else {
             return of([] as SearchResultGroup[]);
           }
@@ -277,19 +282,16 @@ export class MainLayout implements OnInit {
     { initialValue: '' },
   );
 
-  readonly isSettingsOpen = computed(() =>
-    this.currentFragment().startsWith('settings'),
-  );
-
+  private readonly settingsAddress = computed(() => readSettingsFragment(this.currentFragment()));
+  readonly isSettingsOpen = computed(() => this.settingsAddress() !== null);
+  /** `section` or `section/action`: what the link brought for it is read by the section itself. */
   readonly settingsSection = computed(() => {
-    const frag = this.currentFragment();
-    if (frag.startsWith('settings/')) return frag.slice('settings/'.length);
-    if (frag === 'settings') return 'my-profile';
-    return 'my-profile';
+    const address = this.settingsAddress();
+    return address ? [address.section, address.action].filter(Boolean).join('/') : 'my-profile';
   });
 
   openSettings(section = 'my-profile'): void {
-    this.router.navigate([], { fragment: 'settings/' + section });
+    void this.router.navigate([], { fragment: settingsFragment(section), queryParamsHandling: 'preserve' });
   }
 
   closeSettings(): void {
@@ -311,6 +313,8 @@ export class MainLayout implements OnInit {
     this.isSidebarOpen.set(false);
   }
   searchResults = signal<SearchResultGroup[]>([]);
+  /** The last search did not come back: «no results» is not known. */
+  readonly searchFailed = signal(false);
   isSearchLoading = signal(false);
   private searchQuery$ = new Subject<string>();
 
@@ -640,12 +644,8 @@ export class MainLayout implements OnInit {
     // `event.code`, not `event.key` — on macOS Option is a compose key, so Option+Shift+I yields a
     // dead-key character instead of 'i' and `event.key` would never match.
     const match = this.shortcuts.matchCreate(event);
-    // The same rule as the menu: a shortcut to a screen the user may not open, or that no
-    // manifest declares, does nothing rather than landing on a 403 or a 404.
-    const target = match?.route ? resolveRoute(match.route) : null;
-    if (!match?.route || !target || !canAccess(this.authService, target.entry.access)) {
-      return;
-    }
+    // Only the shortcuts of this person match: one to a screen they may not open does nothing.
+    if (!match?.route) return;
 
     event.preventDefault();
     this.closeQuickCreateModal();

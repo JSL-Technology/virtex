@@ -3,6 +3,7 @@ import { LucideAngularModule, ExternalLink, ScanBarcode, Banknote, ClipboardChec
 import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { POS_URL } from '../../../core/tokens/pos-url';
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 
 /**
  * The point of sale's place in the ERP: a door to the till, not the till.
@@ -16,7 +17,7 @@ import { POS_URL } from '../../../core/tokens/pos-url';
 @Component({
   selector: 'app-pos-launcher-page',
   standalone: true,
-  imports: [LucideAngularModule, TranslateModule, RouterLink],
+  imports: [CanOpenDirective, LucideAngularModule, TranslateModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="launcher">
@@ -34,7 +35,7 @@ import { POS_URL } from '../../../core/tokens/pos-url';
             <lucide-icon [img]="OpenIcon" size="16" aria-hidden="true"></lucide-icon>
             <span>{{ 'sales.pos_launcher.open' | translate }}</span>
           </a>
-          <a class="secondary-button" routerLink="/sales/history">{{ 'page_titles.pos_tickets' | translate }}</a>
+          <a class="secondary-button" appCanOpen routerLink="/sales/history">{{ 'page_titles.pos_tickets' | translate }}</a>
         </div>
         <p class="launcher__note">{{ 'sales.pos_launcher.same_session' | translate }}</p>
       </div>
@@ -48,7 +49,7 @@ import { POS_URL } from '../../../core/tokens/pos-url';
       .launcher__lead { margin: 0; color: var(--text-secondary); }
       .launcher__features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); color: var(--text-primary); }
       .launcher__features li { display: flex; align-items: center; gap: var(--space-2); }
-      .launcher__features lucide-icon { color: var(--accent-primary); }
+      .launcher__features lucide-icon { color: var(--accent-text); }
       .launcher__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
       .launcher__actions a { text-decoration: none; }
       .launcher__note { margin: 0; color: var(--text-tertiary); font-size: var(--text-sm); }

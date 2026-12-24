@@ -15,7 +15,9 @@
 //   - permissions are denied except a short list, and only to trusted origins;
 //   - the packaged binary carries Electron fuses (no ELECTRON_RUN_AS_NODE, no --inspect, no
 //     NODE_OPTIONS, asar integrity, app code only from the asar) — see electron-builder.config.cjs;
-//   - updates are installed only after a signed release statement verifies (updater.js).
+//   - updates are installed only after a signed release statement verifies (updater.js);
+//   - the till's devices (network printing, serial ports, the customer display) are offered to the
+//     point-of-sale origin only, each request held to device-policy.js.
 //
 // Every trust decision is a pure function in security-policy.js / release-verification.js /
 // app-config.js, tested with `node --test` without Electron.
@@ -28,12 +30,15 @@ const {
   ipcMain,
   net,
   powerMonitor,
+  screen,
   session,
   shell,
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const policy = require('./security-policy');
+const devicePolicy = require('./device-policy');
+const { createNetworkPrinter } = require('./network-printer');
 const { loadAppConfig } = require('./app-config');
 const { createLogger } = require('./logger');
 const { createUpdateController } = require('./updater');
@@ -150,6 +155,35 @@ const updates = createUpdateController({
   getWindow: () => mainWindow,
 });
 
+/** The renderer settings every window of the shell uses. */
+function secureWebPreferences() {
+  return {
+    preload: path.join(__dirname, 'preload.js'),
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+    webSecurity: true,
+    allowRunningInsecureContent: false,
+    // The shell never shows a <webview>, and no page needs to spell-check through a remote service.
+    webviewTag: false,
+    spellcheck: false,
+    devTools: !app.isPackaged,
+  };
+}
+
+/** Keep a window's navigation inside the trusted origins; anything else goes to the system browser. */
+function guardNavigation(win) {
+  const guard = (event, url) => {
+    if (!policy.isTrustedUrl(url, ALLOWED_ORIGINS)) {
+      event.preventDefault();
+      openExternally(url);
+    }
+  };
+  win.webContents.on('will-navigate', guard);
+  // A server redirect is a navigation too; without this a trusted page could be redirected off-origin.
+  win.webContents.on('will-redirect', guard);
+}
+
 function createWindow() {
   const isMac = process.platform === 'darwin';
 
@@ -173,18 +207,7 @@ function createWindow() {
     ...(isMac
       ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 16, y: 24 } }
       : { frame: false }),
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      // The shell never shows a <webview>, and no page needs to spell-check through a remote service.
-      webviewTag: false,
-      spellcheck: false,
-      devTools: !app.isPackaged,
-    },
+    webPreferences: secureWebPreferences(),
   });
 
   mainWindow.once('ready-to-show', () => mainWindow && mainWindow.show());
@@ -202,15 +225,7 @@ function createWindow() {
   mainWindow.on('unmaximize', reportMaximized);
 
   // Keep navigation inside the trusted origins; anything else opens in the system browser.
-  const guard = (event, url) => {
-    if (!policy.isTrustedUrl(url, ALLOWED_ORIGINS)) {
-      event.preventDefault();
-      openExternally(url);
-    }
-  };
-  mainWindow.webContents.on('will-navigate', guard);
-  // A server redirect is a navigation too; without this a trusted page could be redirected off-origin.
-  mainWindow.webContents.on('will-redirect', guard);
+  guardNavigation(mainWindow);
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (policy.isTrustedUrl(url, ALLOWED_ORIGINS)) return { action: 'allow' };
     openExternally(url);
@@ -356,6 +371,107 @@ ipcMain.handle('virtex:window-is-maximized', (event) => {
   return BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false;
 });
 
+// ── The till's devices ───────────────────────────────────────────────────────────────────────────
+//
+// Offered to the point-of-sale origin only (the portal has no use for a cash drawer), and each
+// request is held to device-policy.js. In development the printer may be a simulator on loopback.
+
+const printRaw = createNetworkPrinter({ allowLoopback: !app.isPackaged });
+
+/** Whether an IPC message comes from the point-of-sale page. */
+function fromPointOfSale(event) {
+  const url = event.senderFrame ? event.senderFrame.url : '';
+  return devicePolicy.isPointOfSale(url, POS_URL);
+}
+
+ipcMain.handle('virtex:devices-print-raw', async (event, host, port, data) => {
+  if (!fromPointOfSale(event)) return { ok: false, reason: 'not_point_of_sale' };
+  try {
+    const { bytes } = await printRaw({ host, port, data });
+    logger.info('device_print', { host: String(host), port, bytes });
+    return { ok: true };
+  } catch (error) {
+    const reason = error && error.reason ? error.reason : 'printer_unreachable';
+    logger.warn('device_print_refused', { host: String(host), port, reason });
+    return { ok: false, reason };
+  }
+});
+
+/** @type {BrowserWindow | null} */
+let customerDisplayWindow = null;
+
+/**
+ * The customer display: the point-of-sale `/display` page, on the second screen when there is one.
+ *
+ * Same renderer hardening as the main window. The page itself only listens (BroadcastChannel, same
+ * origin and session as the till); it has no controls, so the window has no menu and cannot be
+ * navigated anywhere but the trusted origins.
+ */
+function openCustomerDisplay() {
+  if (customerDisplayWindow && !customerDisplayWindow.isDestroyed()) {
+    customerDisplayWindow.showInactive();
+    return true;
+  }
+  const placement = devicePolicy.customerDisplayPlacement(screen.getAllDisplays(), screen.getPrimaryDisplay().id);
+  customerDisplayWindow = new BrowserWindow({
+    ...placement.bounds,
+    fullscreen: placement.fullscreen,
+    frame: !placement.fullscreen,
+    autoHideMenuBar: true,
+    backgroundColor: '#141414',
+    show: false,
+    // The till keeps the keyboard focus: the cashier never types into the display.
+    focusable: !placement.fullscreen,
+    webPreferences: secureWebPreferences(),
+  });
+  customerDisplayWindow.setMenu(null);
+  guardNavigation(customerDisplayWindow);
+  customerDisplayWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  customerDisplayWindow.once('ready-to-show', () => customerDisplayWindow && customerDisplayWindow.showInactive());
+  customerDisplayWindow.on('closed', () => {
+    customerDisplayWindow = null;
+  });
+  customerDisplayWindow.loadURL(devicePolicy.customerDisplayUrl(POS_URL));
+  return true;
+}
+
+ipcMain.handle('virtex:devices-open-customer-display', (event) => {
+  if (!fromPointOfSale(event)) return false;
+  return openCustomerDisplay();
+});
+
+/**
+ * Serial ports (scales, serial printers) through the browser's Web Serial API.
+ *
+ * Electron draws no chooser of its own: the till asks with filters for the port the cashier set up,
+ * and when exactly one matches it is the answer; with several the cashier picks from a native list.
+ */
+function allowSerialPorts(target) {
+  target.on('select-serial-port', (event, portList, webContents, callback) => {
+    event.preventDefault();
+    if (!devicePolicy.isPointOfSale(webContents.getURL(), POS_URL)) return callback('');
+    const choice = devicePolicy.chooseSerialPort(portList);
+    if (choice.portId) return callback(choice.portId);
+    if (choice.none) return callback('');
+    const owner = BrowserWindow.fromWebContents(webContents) ?? undefined;
+    const labels = portList.map((port) => devicePolicy.serialPortLabel(port));
+    const options = {
+      type: 'question',
+      title: t('desktop.devices.choose_serial_port'),
+      message: t('desktop.devices.choose_serial_port'),
+      buttons: [...labels, t('desktop.devices.cancel')],
+      cancelId: labels.length,
+      noLink: true,
+    };
+    (owner ? dialog.showMessageBox(owner, options) : dialog.showMessageBox(options))
+      .then(({ response }) => callback(response < labels.length ? portList[response].portId : ''))
+      .catch(() => callback(''));
+  });
+  target.setDevicePermissionHandler((details) =>
+    details.deviceType === 'serial' && devicePolicy.isPointOfSale(details.origin, POS_URL),
+  );
+}
+
 // Hardening that applies to every web contents the app ever creates, not only the main window.
 app.on('web-contents-created', (_event, contents) => {
   // No <webview>: it would be a second, unguarded browser inside the shell.
@@ -380,9 +496,12 @@ function hardenSession(target) {
   target.setPermissionRequestHandler((contents, permission, callback) => {
     callback(policy.mayGrantPermission(permission, contents.getURL(), ALLOWED_ORIGINS));
   });
-  target.setPermissionCheckHandler((contents, permission, requestingOrigin) =>
-    policy.mayGrantPermission(permission, requestingOrigin || (contents ? contents.getURL() : ''), ALLOWED_ORIGINS),
-  );
+  target.setPermissionCheckHandler((contents, permission, requestingOrigin) => {
+    const url = requestingOrigin || (contents ? contents.getURL() : '');
+    // Serial ports belong to the till alone (see allowSerialPorts).
+    if (permission === 'serial') return devicePolicy.isPointOfSale(url, POS_URL);
+    return policy.mayGrantPermission(permission, url, ALLOWED_ORIGINS);
+  });
 
   // The baseline CSP on every document the trusted origins serve.
   target.webRequest.onHeadersReceived(
@@ -414,6 +533,7 @@ function hardenSession(target) {
 
 app.whenReady().then(() => {
   hardenSession(session.defaultSession);
+  allowSerialPorts(session.defaultSession);
   buildMenu();
   createWindow();
   updates.start();

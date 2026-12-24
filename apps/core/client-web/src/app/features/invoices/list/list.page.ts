@@ -3,7 +3,7 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit, computed, effect, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Ban, Copy, Download, FileDown, FileMinus, FilePen, FileSpreadsheet, HandCoins, LucideAngularModule, Mail, PlusCircle, Printer, RotateCw, Send, Trash2 } from 'lucide-angular';
+import { Download, FileSpreadsheet, LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import {
@@ -30,6 +30,9 @@ import { VxPagerComponent } from '../../../shared/components/pager';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { TableSort, VX_SORT } from '../../../shared/components/sort';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { rowSections } from '../../../shared/components/action-bar';
+import { invoiceActions } from '../data/invoice.actions';
 
 type InvoiceSortKey = 'number' | 'fiscalNumber' | 'customer' | 'issueDate' | 'dueDate' | 'total' | 'status';
 
@@ -47,19 +50,10 @@ type InvoiceSortKey = 'number' | 'fiscalNumber' | 'customer' | 'issueDate' | 'du
  * that page only, which is worse than not offering it. A header click sends the column and returns
  * to the first page; with no column chosen the order is the server's, newest first.
  */
-/** What the detail page's `canCredit` says: an issued invoice not yet fully credited. */
-function creditable(invoice: Invoice): boolean {
-  return (
-    invoice.type === 'INVOICE' &&
-    !['Draft', 'Void', 'Credit Note'].includes(invoice.status) &&
-    Number(invoice.creditedTotal ?? 0) < Number(invoice.total ?? 0)
-  );
-}
-
 @Component({
   selector: 'app-invoices-list-page',
   standalone: true,
-  imports: [...VX_SORT, ...VX_CONTEXT_MENU, RowLinkDirective, CanOpenDirective, RouterLink, LucideAngularModule, FormsModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, ...VX_FORM_A11Y, VxBadgeComponent, VxPagerComponent, VxBranchPickerComponent, VxBranchLabelComponent],
+  imports: [HasPermissionDirective, ...VX_SORT, ...VX_CONTEXT_MENU, RowLinkDirective, CanOpenDirective, RouterLink, LucideAngularModule, FormsModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, ...VX_FORM_A11Y, VxBadgeComponent, VxPagerComponent, VxBranchPickerComponent, VxBranchLabelComponent],
   templateUrl: './list.page.html',
   styleUrls: ['./list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -94,31 +88,14 @@ export class InvoicesListPage implements OnInit {
     ],
     row: (ctx) => {
       const invoice = ctx.entity as Invoice;
-      const ask = (action: string) => () => this.intents.request(`/invoices/${invoice.id}`, action);
-      const draft = invoice.status === 'Draft';
-      const issued = !draft && invoice.status !== 'Void';
-      return [
-        {
-          id: 'document',
-          items: [
-            { id: 'edit-draft', label: 'invoices.detail.edit_draft', icon: FilePen, permission: 'invoices:edit', visible: () => draft, run: () => void this.router.navigate(['/invoices', invoice.id, 'edit']) },
-            { id: 'issue', label: 'invoices.detail.issue_document', icon: Send, permission: 'invoices:create', visible: () => draft, run: ask('issue') },
-            { id: 'collect', label: 'invoices.invoice_toolbar.collect', icon: HandCoins, permission: 'accounts_receivable:collect', visible: () => this.canCollect(invoice), run: ask('collect') },
-            { id: 'email', label: 'invoices.invoice_toolbar.send', icon: Mail, visible: () => issued, run: ask('email') },
-            { id: 'pdf', label: 'invoices.invoice_toolbar.pdf', icon: FileDown, visible: () => !draft, run: ask('pdf') },
-            { id: 'print', label: 'invoices.invoice_toolbar.print', icon: Printer, visible: () => !draft, run: ask('print') },
-            { id: 'duplicate', label: 'actions.duplicate', icon: Copy, permission: 'invoices:create', visible: () => invoice.type === 'INVOICE', run: ask('duplicate') },
-          ],
-        },
-        {
-          id: 'corrections',
-          items: [
-            { id: 'credit-note', label: 'invoices.detail.credit_note', icon: FileMinus, permission: 'invoices:void', visible: () => creditable(invoice), run: ask('credit-note') },
-            { id: 'void', label: 'invoices.detail.void_invoice', icon: Ban, danger: true, permission: 'invoices:void', visible: () => creditable(invoice), run: ask('void') },
-            { id: 'delete-draft', label: 'invoices.detail.delete_draft', icon: Trash2, danger: true, permission: 'invoices:edit', visible: () => draft, run: ask('delete-draft') },
-          ],
-        },
-      ];
+      const path = `/invoices/${invoice.id}`;
+      return rowSections(
+        // A debit note waits for the market to be known: the document offers it, with its charges.
+        invoiceActions(invoice, { debitNotes: false }, (action) => {
+          if (action === 'edit-draft') void this.router.navigate(['/invoices', invoice.id, 'edit']);
+          else this.intents.request(path, action);
+        }),
+      );
     },
   };
   /** The branch column and filter appear only for a company that uses branches. */

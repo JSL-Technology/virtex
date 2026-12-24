@@ -9,11 +9,12 @@ import { VX_SELECT } from '../../../shared/components/select';
 import { VALIDITY_PRESETS, VxDateRangeComponent, completeRange } from '../../../shared/components/date';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import { SuppliersService } from '../../../core/api/suppliers.service';
 import { Supplier } from '../../../core/models/supplier.model';
 import { AgreementStatus, PurchaseAgreement, PurchasingService } from '../data/purchasing.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 const STATUS_TONE: Record<AgreementStatus, VxTone> = { DRAFT: 'neutral', ACTIVE: 'ok', CLOSED: 'info', CANCELLED: 'danger' };
 
@@ -27,7 +28,7 @@ interface DraftLine { description: string; unitPrice: number | null; taxPercent:
 @Component({
   selector: 'app-purchase-agreements-page',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, ListShellComponent, HasPermissionDirective, VxBadgeComponent],
+  imports: [NonePipe, FormsModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, ListShellComponent, HasPermissionDirective, VxBadgeComponent],
   templateUrl: './agreements.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,11 +37,11 @@ export class PurchaseAgreementsPage implements OnInit {
   private readonly purchasing = inject(PurchasingService);
   private readonly suppliersApi = inject(SuppliersService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly router = inject(Router);
 
   readonly loading = signal(true);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
   readonly agreements = signal<PurchaseAgreement[]>([]);
   readonly selected = signal<PurchaseAgreement | null>(null);
   readonly busy = signal(false);
@@ -72,11 +73,11 @@ export class PurchaseAgreementsPage implements OnInit {
     this.purchasing.agreements().subscribe({
       next: (rows) => {
         this.agreements.set(rows);
-        this.error.set(false);
+        this.error.set(null);
         this.loading.set(false);
       },
-      error: () => {
-        this.error.set(true);
+      error: (error: unknown) => {
+        this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.agreements.load_failed'));
         this.loading.set(false);
       },
     });
@@ -140,24 +141,18 @@ export class PurchaseAgreementsPage implements OnInit {
     });
   }
 
-  activate(): void {
+  async activate(): Promise<void> {
     const agreement = this.selected();
-    if (agreement) this.act(this.purchasing.activateAgreement(agreement.id), 'purchasing.agreements.activated');
+    if (!agreement) return;
+    const consent = await this.consequences.ask('activate_agreement', { number: agreement.number });
+    if (consent) this.act(this.purchasing.activateAgreement(agreement.id, consent), 'purchasing.agreements.activated');
   }
 
   async close(): Promise<void> {
     const agreement = this.selected();
     if (!agreement) return;
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.agreements.close_title',
-      message: 'purchasing.agreements.close_message',
-      placeholder: 'purchasing.rfqs.reason',
-      minLength: 3,
-      tooShort: 'purchasing.rfqs.reason_too_short',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.act(this.purchasing.closeAgreement(agreement.id, reason.trim()), 'purchasing.agreements.closed');
+    const consent = await this.consequences.ask('close_agreement', { number: agreement.number });
+    if (consent) this.act(this.purchasing.closeAgreement(agreement.id, consent), 'purchasing.agreements.closed');
   }
 
   patchRelease(lineId: string, quantity: number | null): void {

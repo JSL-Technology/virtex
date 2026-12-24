@@ -54,6 +54,16 @@
     "en": "The account could not be deleted.",
     "pt": "Não foi possível excluir a conta."
   },
+  "core.tabs.go_to_unsaved": {
+    "es": "Ver «{{tab}}»",
+    "en": "Go to “{{tab}}”",
+    "pt": "Ver “{{tab}}”"
+  },
+  "core.tabs.kept_unsaved": {
+    "es": "Pestañas que siguen abiertas por tener cambios sin guardar: {{count}} ({{tabs}}).",
+    "en": "Tabs still open because they have unsaved changes: {{count}} ({{tabs}}).",
+    "pt": "Abas que continuam abertas por terem alterações não salvas: {{count}} ({{tabs}})."
+  },
   "core.tabs.not_in_plan": {
     "es": "«{{feature}}» no está incluida en el plan de tu empresa.",
     "en": "“{{feature}}” is not included in your company's plan.",
@@ -63,6 +73,16 @@
     "es": "Esta pantalla pertenece a un producto que tu empresa no tiene en servicio.",
     "en": "This screen belongs to a product your company does not have in service.",
     "pt": "Esta tela pertence a um produto que a sua empresa não tem em serviço."
+  },
+  "core.tabs.oldest_closed_for_limit": {
+    "es": "Se cerró «{{tab}}», la que llevaba más tiempo sin usarse: el máximo es de {{maxTabs}} pestañas.",
+    "en": "“{{tab}}” was closed because it had been unused the longest: the maximum is {{maxTabs}} tabs.",
+    "pt": "“{{tab}}” foi fechada por ser a que estava há mais tempo sem uso: o máximo é de {{maxTabs}} abas."
+  },
+  "core.tabs.reopen": {
+    "es": "Reabrir",
+    "en": "Reopen",
+    "pt": "Reabrir"
   },
   "core.tabs.save_your_changes_from_view_itself": {
     "es": "Guarda los cambios desde la propia vista antes de cerrar.",
@@ -75,8 +95,8 @@
     "pt": "Você não tem permissão para abrir este módulo."
   },
   "core.tabs.you_have_reached_maximum_max_tabs": {
-    "es": "Has alcanzado el máximo de {{maxTabs}} pestañas. Cierra alguna para continuar.",
-    "en": "You have reached the maximum of {{maxTabs}} tabs. Close one to continue.",
-    "pt": "Você atingiu o máximo de {{maxTabs}} abas. Feche alguma para continuar."
+    "es": "Ya tienes {{maxTabs}} pestañas, el máximo, y todas están fijadas o tienen cambios sin guardar. Guarda o cierra una para abrir otra.",
+    "en": "You already have {{maxTabs}} tabs, the maximum, and all of them are pinned or have unsaved changes. Save or close one to open another.",
+    "pt": "Você já tem {{maxTabs}} abas, o máximo, e todas estão fixadas ou têm alterações não salvas. Salve ou feche uma para abrir outra."
   }
 }

@@ -1,3 +1,5 @@
+import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
+import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
 import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
@@ -129,6 +131,8 @@ export class AccountsPayableService {
      * receipt uses, so stock, average cost and kardex move with the entry or not at all.
      */
     private readonly goodsReceipt: GoodsReceiptPort,
+    /** The unit each line is billed in, and the stock units one of it holds (INV-14). */
+    private readonly units: UnitConversionPort,
     /** The document the company issues itself for a purchase, where the supplier issues none (QA-01). */
     private readonly selfIssued: SelfIssuedBillsService,
     /** Whether the company refused the document a bill is entered from (QA-16). */
@@ -290,6 +294,9 @@ export class AccountsPayableService {
         supplierInvoiceKey: invoiceKey,
         organizationId,
         ...recordedFigures(figures),
+        // Each line's unit, frozen with the stock units one of it holds — once the figures have
+        // checked that every product named is the company's (INV-14).
+        lines: await this.measureLines(manager, organizationId, figures.lines),
         balance: figures.total,
         status: VendorBillStatus.DRAFT,
         currencyCode,
@@ -616,7 +623,7 @@ export class AccountsPayableService {
       const { lines, ...amounts } = recordedFigures(figures);
       if (dto.lines) {
         await manager.delete(VendorBillLine, { vendorBill: { id: bill.id } });
-        bill.lines = lines.map((line) => manager.create(VendorBillLine, line));
+        bill.lines = (await this.measureLines(manager, organizationId, lines)).map((line) => manager.create(VendorBillLine, line));
       }
       Object.assign(bill, amounts, { balance: figures.total });
       if (recorded.date !== toIsoDate(bill.date) || recorded.currencyCode !== bill.currencyCode || recorded.total !== figures.total) {
@@ -1022,7 +1029,12 @@ export class AccountsPayableService {
         const priceDifference = roundAmount(billedMatched - matched.grniAmount);
         if (toCents(priceDifference) !== 0) {
           const [{ absorbed, units }] = await this.goodsReceipt.absorbReceivedCostDifferences(manager, organizationId, [
-            { productId: line.productId, quantity: matched.grniQuantity, amount: roundAmount(priceDifference * rate) },
+            {
+              productId: line.productId,
+              quantity: matched.grniQuantity,
+              amount: roundAmount(priceDifference * rate),
+              stockFactor: Number(line.stockFactor) || 1,
+            },
           ]);
           const toInventory = roundAmount(absorbed / rate);
           const toCostOfSales = roundAmount(priceDifference - toInventory);
@@ -1135,6 +1147,8 @@ export class AccountsPayableService {
         productId: line.productId,
         quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
         unitCost: roundAmount(Number(line.unitPrice) * rate),
+        stockFactor: Number(line.stockFactor) || 1,
+        lots: line.lots ?? null,
         reference,
       }))
       .filter((line) => line.productId && line.quantity > 0);
@@ -1155,6 +1169,10 @@ export class AccountsPayableService {
             quantity: line.quantity,
             unitCost: line.unitCost,
             description: reference,
+            // In the unit billed; Inventory counts it in stock units (INV-14).
+            stockFactor: line.stockFactor,
+            // The lots the bill brings in, in the unit billed (V4).
+            lots: line.lots,
           })),
         },
         actorUserId,
@@ -1263,6 +1281,51 @@ export class AccountsPayableService {
       });
     }
     return null;
+  }
+
+  /**
+   * The unit each bill line is in and the stock units one of it holds, frozen on the line
+   * (INV-14). A line against an order line is in that line's unit — the three-way match compares
+   * billed, ordered and received quantities, and they compare only in one unit — and one stating
+   * another is refused. Any other line: its own unit, else the product's purchase unit, else its
+   * stock unit, refused when it does not convert.
+   */
+  private async measureLines<L extends { productId?: string | null; purchaseOrderLineId?: string | null; unitOfMeasure?: string | null; lots?: DocumentLot[] | null }>(
+    manager: EntityManager,
+    organizationId: string,
+    lines: readonly L[],
+  ): Promise<Array<L & { unitOfMeasure: string; stockFactor: number }>> {
+    const orderLineIds = lines.map((line) => line.purchaseOrderLineId).filter((id): id is string => !!id);
+    const orderLines = orderLineIds.length
+      ? await manager.find(PurchaseOrderLine, {
+          where: { id: In(orderLineIds), organizationId },
+          select: ['id', 'description', 'unitOfMeasure', 'stockFactor'],
+        })
+      : [];
+    const byId = new Map(orderLines.map((line) => [line.id, line]));
+    const resolved = await this.units.resolve(
+      organizationId,
+      lines.map((line) => ({
+        productId: line.purchaseOrderLineId && byId.has(line.purchaseOrderLineId) ? null : (line.productId ?? null),
+        unitOfMeasure: line.unitOfMeasure,
+        purpose: 'purchase' as const,
+      })),
+    );
+    return lines.map((line, index) => {
+      const ordered = line.purchaseOrderLineId ? byId.get(line.purchaseOrderLineId) : undefined;
+      if (ordered) {
+        const stated = line.unitOfMeasure?.trim().toUpperCase();
+        if (stated && stated !== ordered.unitOfMeasure.toUpperCase()) {
+          throw new BadRequestError('accounts_payable.purchase_order_line_unit_mismatch', {
+            description: ordered.description,
+            unit: stated,
+            ordered: ordered.unitOfMeasure,
+          });
+        }
+        return ({ ...line, lots: normaliseDocumentLots(line.lots), unitOfMeasure: ordered.unitOfMeasure, stockFactor: Number(ordered.stockFactor) || 1 });
+      }
+      return ({ ...line, lots: normaliseDocumentLots(line.lots), unitOfMeasure: resolved[index].unitOfMeasure, stockFactor: resolved[index].factor });
+    });
   }
 
   private async assertPurchaseOrderLinks(
@@ -2069,6 +2132,7 @@ export class AccountsPayableService {
               productId: line.productId,
               quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
               unitCost: roundAmount(Number(line.unitPrice) * rate),
+              stockFactor: Number(line.stockFactor) || 1,
             }))
             .filter((line) => line.productId && line.quantity > 0)
         : [];
@@ -2088,10 +2152,13 @@ export class AccountsPayableService {
               place: { branchId: bill.branchId ?? null },
               // The reversal of the bill's entry gives the value back; nothing to post here.
               posted: false,
+              // The lots the bill brought in go back out (V4).
+              reverseOf: { sourceType: 'vendor_bill', sourceId: bill.id },
               lines: voidLines.map((line) => ({
                 productId: line.productId as string,
                 quantity: line.quantity,
                 unitCost: line.unitCost,
+                stockFactor: line.stockFactor,
               })),
             },
             actorUserId,
@@ -2108,6 +2175,7 @@ export class AccountsPayableService {
             productId: line.productId as string,
             quantity: Number(line.receivedCostUnits ?? 0),
             amount: -Number(line.receivedCostAbsorbed),
+            stockFactor: Number(line.stockFactor) || 1,
           })),
         );
         const consumed = absorbedBy.find((line, i) => toCents(back[i].absorbed) !== toCents(-Number(line.receivedCostAbsorbed)));

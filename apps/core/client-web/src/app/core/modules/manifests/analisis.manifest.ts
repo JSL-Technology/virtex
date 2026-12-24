@@ -28,11 +28,27 @@ export const ANALISIS_MODULE: ModuleManifest = {
       load: () => import('../../../features/reports/hub/reports-hub.page').then((m) => m.ReportsHubPage),
     },
     {
-      //  Clientes, proveedores y productos probablemente repetidos. Cada tipo lo filtra el servidor
-      //  con su propio permiso (ver, decidir), así que la ventana no exige uno solo.
+      //  Los indicadores de la empresa entera. Iban dentro de Inicio, que abre todo el mundo, y cada
+      //  una de sus llamadas pide `dashboard:view`: quien no lo tenía empezaba el día con una docena
+      //  de rechazos (auditoría V-21). En Inicio quedan las cifras de los documentos de cada quien.
+      path: 'indicators',
+      kind: WindowKind.OVERVIEW,
+      permission: 'dashboard:view',
+      titleKey: 'page_titles.business_indicators',
+      icon: 'Gauge',
+      entityKeyFn: () => 'analisis:indicators',
+      menu: { group: 'analysis', labelKey: 'page_titles.business_indicators' },
+      load: () => import('../../../features/dashboard/dashboard.page').then((m) => m.DashboardPage),
+    },
+    {
+      //  Clientes, proveedores y productos probablemente repetidos: una cola de decisiones («es el
+      //  mismo», «son dos»). La abre quien puede decidir sobre algún tipo, y el servidor filtra cada
+      //  uno con su propio permiso. Se enseñaba a todo el mundo, y para quien solo consulta era un
+      //  área entera, «Análisis», con una única entrada en la que no había nada que hacer (V-11).
       path: 'data-quality',
       kind: WindowKind.LIST,
       permission: AUTHENTICATED_ONLY,
+      anyOf: ['customers:edit', 'suppliers:edit', 'products:edit'],
       // In every plan, and still the AI API (`ai/data-quality`): only the products that run on
       // intelligence reach it.
       platformModule: 'inteligencia',
@@ -143,12 +159,24 @@ export const DATASHEETS_MODULE: ModuleManifest = {
       load: () => import('../../../features/datasheets/pages/datasheet-list/datasheet-list.page').then((m) => m.DatasheetListPage),
     },
     {
+      //  Un libro nuevo tiene ruta propia porque pide otro permiso. Entraba por `:id`, que se abre para
+      //  mirar: quien solo consulta componía una hoja entera y al guardarla recibía el rechazo (V-06).
+      path: 'new',
+      kind: WindowKind.CANVAS,
+      permission: 'datasheets:manage',
+      icon: 'Table2',
+      titleKey: 'page_titles.datasheet_new',
+      entityKeyFn: () => 'analisis:datasheet:new',
+      load: () => import('../../../features/datasheets/pages/datasheet-editor/datasheet-editor.page').then((m) => m.DatasheetEditorPage),
+    },
+    {
       //  Una hoja de cálculo: barra de fórmulas, rejilla y panel de variables. No es un documento
       //  que se lee, es una superficie sobre la que se compone, y el armazón de documento —cabecera
       //  fija, cuerpo, panel lateral— estorbaría en las tres.
       path: ':id',
       kind: WindowKind.CANVAS,
       permission: 'datasheets:view',
+      editPermission: 'datasheets:manage',
       icon: 'Table2',
       //  El nombre de la hoja lo pone el editor al abrirla; ver la nota en `ventas.manifest.ts`.
       titleKey: 'page_titles.datasheet',

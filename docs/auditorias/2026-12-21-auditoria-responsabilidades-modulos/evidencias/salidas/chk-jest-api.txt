@@ -1,0 +1,39 @@
+
+  ┌───────────────────────────────────────────────────────────────────────────┐
+  │  ⚠  No database configured (DB_HOST / DB_NAME unset).                       │
+  │     Integration suites — ledger integrity, period close, reconciliation,   │
+  │     invoicing — will be SKIPPED, not run. A green result does not cover     │
+  │     them.                                                                   │
+  │                                                                             │
+  │     Run them locally with a throwaway database:                             │
+  │       docker compose -f docker-compose.test.yml up -d                       │
+  │       DB_HOST=localhost DB_NAME=virtex_test DB_USERNAME=postgres \         │
+  │         DB_PASSWORD=postgres npx nx test api                                │
+  └───────────────────────────────────────────────────────────────────────────┘
+
+[Nest] 6372  - 12/21/2026, 6:31:13 AM     LOG [MailProcessor] Object(3) {
+  event: 'mail_saved_to_dev_outbox',
+  template: 'invoice',
+  file: null
+}
+[Nest] 6372  - 12/21/2026, 6:31:13 AM     LOG [MailProcessor] No SMTP server configured: "Asunto" was saved to null
+[Nest] 6372  - 12/21/2026, 6:31:13 AM     LOG [MailProcessor] Object(3) {
+  event: 'mail_saved_to_dev_outbox',
+  template: 'invoice',
+  file: null
+}
+[Nest] 6372  - 12/21/2026, 6:31:13 AM     LOG [MailProcessor] No SMTP server configured: "Asunto" was saved to null
+[Nest] 6372  - 12/21/2026, 6:31:13 AM     LOG [MailProcessor] Object(3) {
+  event: 'mail_saved_to_dev_outbox',
+  template: 'invoice',
+  file: null
+}
+[Nest] 6372  - 12/21/2026, 6:31:13 AM     LOG [MailProcessor] No SMTP server configured: "Asunto" was saved to null
+[Nest] 6366  - 12/21/2026, 6:31:13 AM    WARN [InvoiceRendererService] The logo of org-1 could not be read; the document prints without it: no object
+[Nest] 6366  - 12/21/2026, 6:31:14 AM    WARN [InvoiceRendererService] The logo of org-1 could not be read; the document prints without it: The object is 2097153 bytes, over the 2097152 this read allows.
+
+Test Suites: 5 passed, 5 total
+Tests:       113 passed, 113 total
+Snapshots:   0 total
+Time:        9.708 s
+Ran all test suites matching apps/backend/api/src/app/invoices/services/invoice-renderer.service.spec.ts|apps/backend/api/src/app/mail/.

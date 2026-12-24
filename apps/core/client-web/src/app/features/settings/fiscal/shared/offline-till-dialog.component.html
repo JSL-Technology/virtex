@@ -60,8 +60,17 @@
 
   <ng-container dialogActions>
     <button type="button" class="secondary-button" [disabled]="busy()" (click)="dismissed.emit()">{{ 'common.cancel' | translate }}</button>
-    <button type="button" [class]="act() === 'authorize' ? 'primary-button' : 'danger-button'" [disabled]="busy()" (click)="confirm()" data-testid="offline-confirm">
-      {{ (busy() ? 'settings.fiscal.offline_tills.saving' : k('settings.fiscal.offline_tills.act', act())) | translate }}
-    </button>
+    @let label = busy() ? 'settings.fiscal.offline_tills.saving' : k('settings.fiscal.offline_tills.act', act());
+    @switch (act()) {
+      @case ('authorize') {
+        <button type="button" class="primary-button" [disabled]="busy()" (click)="authorize()" data-testid="offline-confirm">{{ label | translate }}</button>
+      }
+      @case ('retire') {
+        <button type="button" class="danger-button" [disabled]="busy()" vxConsent="retire_till_numbers" (given)="retire($event)" data-testid="offline-confirm">{{ label | translate }}</button>
+      }
+      @default {
+        <button type="button" class="danger-button" [disabled]="busy()" vxConsent="stop_offline_till" (given)="stop($event)" data-testid="offline-confirm">{{ label | translate }}</button>
+      }
+    }
   </ng-container>
 </vx-dialog>

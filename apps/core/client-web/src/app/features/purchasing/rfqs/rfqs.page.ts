@@ -2,18 +2,20 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, forkJoin, of } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, FormatService } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import { SuppliersService } from '../../../core/api/suppliers.service';
 import { Supplier } from '../../../core/models/supplier.model';
-import { PurchaseRequisition, PurchasingService, Rfq, RfqComparison, RfqStatus } from '../data/purchasing.service';
+import { PurchaseRequisition, PurchasingService, QuoteStanding, Rfq, RfqComparison, RfqStatus } from '../data/purchasing.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
 
 const STATUS_TONE: Record<RfqStatus, VxTone> = { DRAFT: 'neutral', SENT: 'info', AWARDED: 'ok', CANCELLED: 'danger' };
 
@@ -27,7 +29,7 @@ interface DraftLine { description: string; quantity: number | null }
 @Component({
   selector: 'app-rfqs-page',
   standalone: true,
-  imports: [FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxDateFieldComponent, ListShellComponent, HasPermissionDirective, VxBadgeComponent, RouterLink],
+  imports: [NonePipe, FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxDateFieldComponent, ListShellComponent, HasPermissionDirective, VxBadgeComponent, RouterLink],
   templateUrl: './rfqs.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,11 +38,12 @@ export class RfqsPage implements OnInit {
   private readonly purchasing = inject(PurchasingService);
   private readonly suppliersApi = inject(SuppliersService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
+  private readonly format = inject(FormatService);
   private readonly router = inject(Router);
 
   readonly loading = signal(true);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
   readonly rfqs = signal<Rfq[]>([]);
   readonly requisitions = signal<PurchaseRequisition[]>([]);
   readonly selected = signal<Rfq | null>(null);
@@ -74,11 +77,11 @@ export class RfqsPage implements OnInit {
       next: ({ rfqs, requisitions }) => {
         this.rfqs.set(rfqs);
         this.requisitions.set(requisitions.rows.filter((r) => r.status === 'APPROVED'));
-        this.error.set(false);
+        this.error.set(null);
         this.loading.set(false);
       },
-      error: () => {
-        this.error.set(true);
+      error: (error: unknown) => {
+        this.error.set(this.notifications.httpErrorMessage(error, 'purchasing.rfqs.load_failed'));
         this.loading.set(false);
       },
     });
@@ -90,7 +93,7 @@ export class RfqsPage implements OnInit {
 
   private rememberSupplier(id: string): void {
     if (this.supplierNames()[id]) return;
-    this.suppliersApi.getSupplierById(id).subscribe((supplier) => this.supplierNames.update((names) => ({ ...names, [id]: supplier.name })));
+    this.suppliersApi.getSupplierById(id).pipe(leaveToWindow()).subscribe((supplier) => this.supplierNames.update((names) => ({ ...names, [id]: supplier.name })));
   }
 
   // ── Create ──────────────────────────────────────────────────────────────
@@ -153,31 +156,24 @@ export class RfqsPage implements OnInit {
         this.selected.set(rfq);
         this.quote.set(this.emptyQuote());
         for (const invite of rfq.suppliers ?? []) this.rememberSupplier(invite.supplierId);
-        (rfq.status === 'DRAFT' ? of(null) : this.purchasing.rfqComparison(rfq.id)).subscribe((comparison) => this.comparison.set(comparison));
+        (rfq.status === 'DRAFT' ? of(null) : this.purchasing.rfqComparison(rfq.id).pipe(leaveToWindow())).subscribe((comparison) => this.comparison.set(comparison));
       },
       error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.rfqs.not_saved'),
     });
   }
 
-  send(): void {
+  async send(): Promise<void> {
     const rfq = this.selected();
     if (!rfq) return;
-    this.act(this.purchasing.sendRfq(rfq.id), 'purchasing.rfqs.sent');
+    const consent = await this.consequences.ask('send_rfq', { number: rfq.number });
+    if (consent) this.act(this.purchasing.sendRfq(rfq.id, consent), 'purchasing.rfqs.sent');
   }
 
   async cancel(): Promise<void> {
     const rfq = this.selected();
     if (!rfq) return;
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.rfqs.cancel_title',
-      message: 'purchasing.rfqs.cancel_message',
-      placeholder: 'purchasing.rfqs.reason',
-      minLength: 3,
-      tooShort: 'purchasing.rfqs.reason_too_short',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.act(this.purchasing.cancelRfq(rfq.id, reason.trim()), 'purchasing.rfqs.cancelled');
+    const consent = await this.consequences.ask('cancel_rfq', { number: rfq.number });
+    if (consent) this.act(this.purchasing.cancelRfq(rfq.id, consent), 'purchasing.rfqs.cancelled');
   }
 
   patchQuote(patch: Partial<{ supplierId: string; reference: string; validUntil: string; leadTimeDays: number | null }>): void {
@@ -216,26 +212,14 @@ export class RfqsPage implements OnInit {
   }
 
   /** Award: the cheapest eligible quotation needs no reason; any other does. */
-  async award(quoteId: string, cheapest: boolean): Promise<void> {
+  async award(quote: QuoteStanding, currencyCode: string): Promise<void> {
     const rfq = this.selected();
     if (!rfq) return;
-    let reason: string | undefined;
-    if (cheapest) {
-      const confirmed = await this.dialog.confirm({ title: 'purchasing.rfqs.award_title', message: 'purchasing.rfqs.award_message', confirmText: 'purchasing.rfqs.award' });
-      if (!confirmed) return;
-    } else {
-      const given = await this.dialog.prompt({
-        title: 'purchasing.rfqs.award_title',
-        message: 'purchasing.rfqs.award_not_cheapest',
-        placeholder: 'purchasing.rfqs.reason',
-        minLength: 3,
-        tooShort: 'purchasing.rfqs.reason_too_short',
-      });
-      if (!given) return;
-      reason = given.trim();
-    }
+    const shown = { supplier: quote.supplierName ?? this.nameOf(quote.supplierId), total: this.format.money(quote.total, currencyCode) };
+    const consent = quote.cheapest ? await this.consequences.ask('award_rfq', shown) : await this.consequences.ask('award_dearer_rfq', shown);
+    if (!consent) return;
     this.busy.set(true);
-    this.purchasing.awardQuote(rfq.id, quoteId, reason).subscribe({
+    this.purchasing.awardQuote(rfq.id, quote.quoteId, consent).subscribe({
       next: (order) => {
         this.busy.set(false);
         this.notifications.showSuccess('purchasing.rfqs.awarded');

@@ -10,6 +10,7 @@ import {
 import { ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { AiDuplicateSuggestion, DuplicateStatus } from '../entities/ai-duplicate-suggestion.entity';
 import { findDuplicates } from './duplicate-matching';
+import { asDestination, type Destination } from '@virtex/shared/types';
 
 /** Records read per type in one scan; a book larger than this is scanned in its first part. */
 const MAX_RECORDS = 50_000;
@@ -40,9 +41,14 @@ export class DataQualityService {
     @InjectRepository(AiDuplicateSuggestion) private readonly suggestions: Repository<AiDuplicateSuggestion>,
   ) {}
 
-  async scan(organizationId: string): Promise<Record<string, { found: number; added: number; stale: number }>> {
+  /**
+   * Looks for duplicates again. Every type, for the weekly job; only `types` when a person asks:
+   * the answer counts what it found, and those counts are about records they must be able to read.
+   */
+  async scan(organizationId: string, types?: readonly DuplicateEntityType[]): Promise<Record<string, { found: number; added: number; stale: number }>> {
     const summary: Record<string, { found: number; added: number; stale: number }> = {};
-    for (const source of this.sources.all()) {
+    const sources = this.sources.all().filter((source) => !types || types.includes(source.type));
+    for (const source of sources) {
       const records: DuplicateRecord[] = [];
       for (let offset = 0; offset < MAX_RECORDS; offset += PAGE) {
         const page = await source.records(organizationId, offset, PAGE);
@@ -107,10 +113,20 @@ export class DataQualityService {
       .map((source) => source.type);
   }
 
+  /** The types this person may read and decide on: where looking again and deciding are theirs to do. */
+  decidableTypes(user: DataQualityUser): DuplicateEntityType[] {
+    return this.sources
+      .all()
+      .filter((source) => hasPermission(user.permissions, [source.viewPermission, source.editPermission]))
+      .map((source) => source.type);
+  }
+
   async list(organizationId: string, user: DataQualityUser, query: { type?: DuplicateEntityType; status?: DuplicateStatus; limit?: number; offset?: number }) {
     const visible = this.visibleTypes(user);
+    // Sent with the list so the screen offers «look again» and the decision only where they are accepted.
+    const decidable = this.decidableTypes(user);
     const types = query.type ? visible.filter((type) => type === query.type) : visible;
-    if (!types.length) return { total: 0, items: [], counts: {} };
+    if (!types.length) return { total: 0, items: [], counts: {}, decidable };
     const [rows, total] = await this.suggestions.findAndCount({
       where: { organizationId, entityType: In(types), status: query.status ?? 'OPEN' },
       order: { score: 'DESC', detectedAt: 'DESC' },
@@ -124,19 +140,25 @@ export class DataQualityService {
     return {
       total,
       counts,
+      decidable,
       items: rows.map((row) => ({
         ...row,
-        linkA: this.sources.get(row.entityType)?.link(row.recordAId) ?? null,
-        linkB: this.sources.get(row.entityType)?.link(row.recordBId) ?? null,
+        destinationA: this.open(row.entityType, row.recordAId),
+        destinationB: this.open(row.entityType, row.recordBId),
       })),
     };
+  }
+
+  /** The record of a pair, for the client to open it. */
+  private open(type: DuplicateEntityType, id: string): Destination | null {
+    return asDestination(this.sources.get(type)?.destination, id);
   }
 
   async decide(organizationId: string, user: DataQualityUser, id: string, decision: 'SAME' | 'NOT_DUPLICATE' | 'OPEN') {
     const row = await this.suggestions.findOne({ where: { id, organizationId } });
     if (!row) throw new NotFoundError('ai.data_quality.not_found');
     const source = this.sources.get(row.entityType);
-    if (!source || !hasPermission(user.permissions, [source.editPermission])) {
+    if (!source || !this.decidableTypes(user).includes(source.type)) {
       throw new ForbiddenError('ai.data_quality.cannot_decide');
     }
     row.status = decision;

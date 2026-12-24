@@ -4,11 +4,12 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Plus, Pencil, Trash2 } from 'lucide-angular';
 import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import { Department, HcmService } from '../../../core/api/hcm.service';
-import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
 
 /**
  * Departments: the company's own structure, and the cost centre each part posts to.
@@ -23,17 +24,18 @@ import { VX_SORT, sortable } from '../../../shared/components/sort';
 @Component({
   selector: 'app-departments-page',
   standalone: true,
-  imports: [...VX_SORT, CanOpenDirective, CommonModule, LucideAngularModule, TranslateModule, ListShellComponent],
+  imports: [EditOnlyDirective, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ListShellComponent],
   templateUrl: './departments.page.html',
   styleUrls: ['./departments.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DepartmentsPage {
+  protected readonly access = injectScreenAccess();
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.departments());
   private readonly hcm = inject(HcmService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
 
   protected readonly AddIcon = Plus;
   protected readonly EditIcon = Pencil;
@@ -101,17 +103,11 @@ export class DepartmentsPage {
   }
 
   async remove(department: Department): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_department.title',
-      message: 'dialog.delete_department.message',
-      messageParams: { name: department.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('delete_department', { name: department.name });
+    if (!consent) return;
 
     this.busy.set(true);
-    this.hcm.removeDepartment(department.id).subscribe({
+    this.hcm.removeDepartment(department.id, consent).subscribe({
       next: () => { this.busy.set(false); this.reload(); },
       error: (error) => this.fail(error),
     });

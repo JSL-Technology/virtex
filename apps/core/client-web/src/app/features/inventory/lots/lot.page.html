@@ -1,0 +1,264 @@
+<vx-document-shell
+  [title]="lot()?.code ?? ('page_titles.stock_lot' | translate)"
+  [subtitle]="lot()?.productName ?? null"
+  [statusKey]="lot() ? statusKey(lot()!.status) : null"
+  [statusTone]="tone()"
+  [loading]="loading()"
+  [error]="error()"
+  backLabelKey="inventory.lots.back"
+  (back)="goToList()"
+  (reload)="load()"
+>
+  <ng-container documentActions>
+    @if (lot()) {
+      <ng-container *appHasPermission="'inventory:manage_lots'">
+        @if (canHold()) {
+          <button type="button" class="secondary-button" [disabled]="busy()" (click)="hold()">
+            <lucide-icon [img]="HoldIcon" size="16" aria-hidden="true"></lucide-icon>
+            <span>{{ 'inventory.lots.hold' | translate }}</span>
+          </button>
+        }
+        @if (canRelease()) {
+          <button type="button" class="secondary-button" [disabled]="busy()" (click)="release()">
+            <lucide-icon [img]="ReleaseIcon" size="16" aria-hidden="true"></lucide-icon>
+            <span>{{ 'inventory.lots.release' | translate }}</span>
+          </button>
+        }
+        @if (!serial()) {
+          <button type="button" class="secondary-button" [disabled]="busy()" (click)="correctDates()">
+            <lucide-icon [img]="DatesIcon" size="16" aria-hidden="true"></lucide-icon>
+            <span>{{ 'inventory.lots.correct' | translate }}</span>
+          </button>
+        }
+        @if (canRecall()) {
+          <button type="button" class="danger-button" [disabled]="busy()" (click)="recall()">
+            <lucide-icon [img]="RecallIcon" size="16" aria-hidden="true"></lucide-icon>
+            <span>{{ 'inventory.lots.recall' | translate }}</span>
+          </button>
+        }
+      </ng-container>
+    }
+  </ng-container>
+
+  @if (trace(); as t) {
+    <div class="doc-view">
+      @if (t.lot.status === 'RECALLED') {
+        <div class="banner-error" role="status">
+          <strong>{{ 'inventory.lots.recalled_banner' | translate: { quantity: (t.quantityWithCustomers | vxNumber: '1.0-6') } }}</strong>
+          @if (t.lot.statusReason) {
+            <span>{{ t.lot.statusReason }}</span>
+          }
+        </div>
+      } @else if (t.lot.status === 'QUARANTINE') {
+        <div class="banner-info" role="status">
+          <strong>{{ 'inventory.lots.held_banner' | translate }}</strong>
+          @if (t.lot.statusReason) {
+            <span>{{ t.lot.statusReason }}</span>
+          }
+        </div>
+      } @else if (t.lot.expired) {
+        <div class="banner-error" role="status">{{ 'inventory.lots.expired_banner' | translate }}</div>
+      }
+
+      <section class="doc-card">
+        <dl class="doc-facts">
+          <div>
+            <dt>{{ 'inventory.common.product' | translate }}</dt>
+            <dd>
+              <a [appRecordLink]="['/inventory/products', t.lot.productId, 'edit']">{{ t.lot.productName }}</a>
+              @if (t.lot.sku) {
+                <span class="muted"> · {{ t.lot.sku }}</span>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>{{ (serial() ? 'inventory.lots.serial' : 'inventory.lots.code') | translate }}</dt>
+            <dd>{{ t.lot.code }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'inventory.lots.expiry' | translate }}</dt>
+            <dd>
+              {{ t.lot.expiryDate ? (t.lot.expiryDate | vxDate: 'date') : '—' }}
+              @if (t.lot.daysToExpiry !== null && !t.lot.expired) {
+                <span class="muted"> · {{ 'inventory.lots.in_days' | translate: { days: t.lot.daysToExpiry } }}</span>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'inventory.lots.manufactured' | translate }}</dt>
+            <dd>{{ t.lot.manufacturedOn ? (t.lot.manufacturedOn | vxDate: 'date') : '—' }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'inventory.lots.on_hand' | translate }}</dt>
+            <dd>{{ onHand() | vxNumber: '1.0-6' }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'inventory.lots.with_customers' | translate }}</dt>
+            <dd>{{ t.quantityWithCustomers | vxNumber: '1.0-6' }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <div class="lot-grid">
+        <section class="doc-card">
+          <h2 class="form-section-title">{{ 'inventory.lots.where_now' | translate }}</h2>
+          @if (t.balances.length) {
+            <table class="lines-table">
+              <tbody>
+                @for (row of t.balances; track row.warehouseId) {
+                  <tr>
+                    <td>
+                      <a routerLink="/inventory/movements" [queryParams]="{ productId: t.lot.productId, warehouseId: row.warehouseId, lotId: t.lot.id }">{{ row.warehouseName }}</a>
+                    </td>
+                    <td class="numeric">{{ row.quantity | vxNumber: '1.0-6' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="muted">{{ 'inventory.lots.nothing_in_stock' | vxNone }}</p>
+          }
+        </section>
+
+        <section class="doc-card">
+          <h2 class="form-section-title">{{ 'inventory.lots.suppliers' | translate }}</h2>
+          @if (t.suppliers.length) {
+            <table class="lines-table">
+              <tbody>
+                @for (party of t.suppliers; track party.partyId ?? party.partyName) {
+                  <tr>
+                    <td>
+                      <strong>{{ party.partyName }}</strong>
+                      <div class="muted">{{ party.documents.join(', ') }}</div>
+                    </td>
+                    <td class="numeric">{{ party.quantity | vxNumber: '1.0-6' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="muted">{{ 'inventory.lots.no_suppliers' | vxNone }}</p>
+          }
+        </section>
+      </div>
+
+      <section class="doc-card">
+        <h2 class="form-section-title">{{ 'inventory.lots.customers' | translate }}</h2>
+        @if (t.customers.length) {
+          <table class="lines-table">
+            <thead>
+              <tr>
+                <th>{{ 'inventory.lots.customer' | translate }}</th>
+                <th>{{ 'inventory.lots.contact' | translate }}</th>
+                <th>{{ 'inventory.lots.documents' | translate }}</th>
+                <th class="numeric">{{ 'inventory.lots.quantity_held' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (party of t.customers; track party.partyId ?? party.partyName) {
+                <tr>
+                  <td>
+                    @if (party.partyId) {
+                      <a [appRecordLink]="['/contacts/customers', party.partyId, 'edit']">{{ party.partyName }}</a>
+                    } @else {
+                      {{ party.partyName }}
+                    }
+                  </td>
+                  <td>
+                    @if (party.partyEmail) {
+                      <a [href]="'mailto:' + party.partyEmail">{{ party.partyEmail }}</a>
+                    }
+                    @if (party.partyPhone) {
+                      <span class="muted"> · {{ party.partyPhone }}</span>
+                    }
+                    @if (!party.partyEmail && !party.partyPhone) {
+                      —
+                    }
+                  </td>
+                  <td>{{ party.documents.join(', ') }}</td>
+                  <td class="numeric">{{ party.quantity | vxNumber: '1.0-6' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="muted">{{ 'inventory.lots.no_customers' | vxNone }}</p>
+        }
+      </section>
+
+      @if (t.components.length || t.derived.length) {
+        <div class="lot-grid">
+          <section class="doc-card">
+            <h2 class="form-section-title">{{ 'inventory.lots.made_from' | translate }}</h2>
+            @for (linked of t.components; track linked.lotId + linked.reference) {
+              <p>
+                <a [routerLink]="['/inventory/lots', linked.lotId]">{{ linked.code }}</a>
+                · {{ linked.productName }} · {{ linked.quantity | vxNumber: '1.0-6' }}
+                <span class="muted"> · {{ linked.reference }}</span>
+              </p>
+            } @empty {
+              <p class="muted">—</p>
+            }
+          </section>
+          <section class="doc-card">
+            <h2 class="form-section-title">{{ 'inventory.lots.made_into' | translate }}</h2>
+            @for (linked of t.derived; track linked.lotId + linked.reference) {
+              <p>
+                <a [routerLink]="['/inventory/lots', linked.lotId]">{{ linked.code }}</a>
+                · {{ linked.productName }} · {{ linked.quantity | vxNumber: '1.0-6' }}
+                <span class="muted"> · {{ linked.reference }}</span>
+              </p>
+            } @empty {
+              <p class="muted">—</p>
+            }
+          </section>
+        </div>
+      }
+
+      <section class="doc-card">
+        <h2 class="form-section-title">{{ 'inventory.lots.movements' | translate }}</h2>
+        <div class="table-wrapper">
+          <table class="lines-table">
+            <thead>
+              <tr>
+                <th>{{ 'inventory.lots.date' | translate }}</th>
+                <th>{{ 'inventory.lots.movement' | translate }}</th>
+                <th>{{ 'inventory.lots.document' | translate }}</th>
+                <th>{{ 'inventory.lots.party' | translate }}</th>
+                <th>{{ 'inventory.common.warehouse' | translate }}</th>
+                <th class="numeric">{{ 'inventory.lots.quantity' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of t.movements; track row.id) {
+                <tr>
+                  <td>{{ row.date | vxDate: 'dateTime' }}</td>
+                  <td>{{ movementTypeKey(row.type) | translate }}</td>
+                  <td>
+                    <a [appRecordLink]="row.sourceType | stockSource: row.sourceId">{{ row.party?.number ?? row.reference }}</a>
+                  </td>
+                  <td>{{ row.party?.partyName ?? '—' }}</td>
+                  <td>{{ row.warehouseName }}</td>
+                  <td class="numeric">{{ row.quantity | vxNumber: '1.0-6' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="doc-card">
+        <h2 class="form-section-title">{{ 'inventory.lots.history' | translate }}</h2>
+        @for (event of t.events; track event.occurredAt + event.kind) {
+          <p>
+            <strong>{{ eventKey(event.kind) | translate }}</strong>
+            <span class="muted"> · {{ event.occurredAt | vxDate: 'dateTime' }}</span>
+            — {{ event.reason }}
+          </p>
+        } @empty {
+          <p class="muted">{{ 'inventory.lots.no_history' | vxNone }}</p>
+        }
+      </section>
+    </div>
+  }
+</vx-document-shell>

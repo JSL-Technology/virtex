@@ -57,7 +57,7 @@ export class BudgetNotificationsListener {
           actual: format(event.actual, language),
           budgeted: format(event.budgeted, language),
         },
-        link: `/accounting/variance-analysis?from=${event.period}&to=${event.period}`,
+        destination: { type: 'budget_variance', id: event.period },
         organizationId: event.organizationId,
       });
     }

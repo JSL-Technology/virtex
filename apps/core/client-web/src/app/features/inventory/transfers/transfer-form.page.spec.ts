@@ -9,6 +9,7 @@ import { WarehousesService } from '../../masters/data/warehouses.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
+import { agreedTo } from '../../../../testing/consequences';
 
 /** A transfer moves stock between two different warehouses and only quantities above zero. */
 describe('StockTransferFormPage', () => {
@@ -88,7 +89,7 @@ describe('StockTransferFormPage', () => {
   it('posts a draft and locks it', async () => {
     const page = create({ id: 't-1' });
     await page.post();
-    expect(stock['postTransfer']).toHaveBeenCalledWith('t-1');
+    expect(stock['postTransfer']).toHaveBeenCalledWith('t-1', agreedTo('post_transfer'));
     expect(page.editable()).toBe(false);
   });
 });

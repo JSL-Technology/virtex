@@ -51,3 +51,27 @@
     backdrop-filter: blur(4px);
   }
 }
+
+//  Casi toda la pantalla, con el contenido a ras de borde: Ajustes. El contenido trae sus propios
+//  paneles y su propio desplazamiento, así que el cuerpo del diálogo no añade ninguno.
+.cdk-overlay-pane.vx-dialog__pane--window {
+  width: min(1360px, calc(100vw - var(--space-8)));
+  height: calc(100dvh - var(--space-8));
+
+  .vx-dialog__panel { height: 100%; max-height: none; }
+  .vx-dialog__header { padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border-default); align-items: center; }
+  .vx-dialog__title { font-size: var(--text-base); }
+  .vx-dialog__body { display: flex; padding: 0; overflow: hidden; }
+}
+
+//  En un teléfono no sobra pantalla para enseñar los bordes: la ventana la ocupa entera.
+@media (max-width: 767.98px) {
+  .cdk-overlay-pane.vx-dialog__pane--window {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+
+    .vx-dialog__panel { border: 0; border-radius: 0; }
+  }
+}

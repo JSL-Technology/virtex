@@ -5,6 +5,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth';
 import { DialogService } from '../../../../core/services/dialog.service';
+import { answered } from '../../../../../testing/consequences';
 import { NotificationService } from '../../../../core/services/notification';
 import { ApiKeyView } from '../../data/integrations.service';
 import { ApiKeysCardComponent } from './api-keys-card.component';
@@ -160,12 +161,13 @@ describe('ApiKeysCardComponent', () => {
     start([key()]);
     confirm.mockResolvedValueOnce(false);
     press(`${P}.revoke`);
-    await fixture.whenStable();
+    await answered();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'consequences.revoke_api_key.title', messageParams: expect.objectContaining({ name: 'Tienda en línea' }) }));
     http.expectNone(`${base}/k1/revoke`);
 
     confirm.mockResolvedValueOnce(true);
     press(`${P}.revoke`);
-    await fixture.whenStable();
+    await answered();
     http.expectOne(`${base}/k1/revoke`).flush(key({ status: 'REVOKED' }));
     http.expectOne(base).flush([]);
     expect(notifications.showSuccess).toHaveBeenCalledWith(`${P}.revoked`, { name: 'Tienda en línea' });

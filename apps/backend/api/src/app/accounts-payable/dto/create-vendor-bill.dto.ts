@@ -1,6 +1,7 @@
 
 import { Type } from 'class-transformer';
 import { VendorBillLineNature } from '../entities/vendor-bill-line.entity';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 import {
   ArrayMaxSize,
   IsArray,
@@ -29,6 +30,27 @@ class CreateVendorBillLineDto {
   @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
   quantity: number;
+
+  /**
+   * The unit the supplier billed in — a box, for a product stocked by the piece (INV-14). Omitted:
+   * the order line's unit for a line against an order, else the product's purchase unit, else its
+   * stock unit. A line against an order line is in that line's unit.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  unitOfMeasure?: string;
+
+  /**
+   * The lots or serial numbers of goods the bill brings in itself, in the line's unit — required
+   * at approval for a product tracked by lot or serial that no order receipt brought in (V4).
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 
   @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })

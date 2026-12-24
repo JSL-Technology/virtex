@@ -106,7 +106,7 @@ export class ProcurementCopilotTools implements OnModuleInit {
         },
         commit: async (ctx, input) => {
           const order = await this.orders.create(await this.toDto(ctx, input), ctx.organizationId, ctx.user.id);
-          return { id: order.id, entityType: 'purchase_order', link: `/purchasing/orders/${order.id}/edit`, label: order.number ?? '' };
+          return { id: order.id, entityType: 'purchase_order', label: order.number ?? '' };
         },
       },
     );

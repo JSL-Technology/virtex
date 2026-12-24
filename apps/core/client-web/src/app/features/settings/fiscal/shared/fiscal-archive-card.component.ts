@@ -4,6 +4,7 @@ import { FORMAT_PIPES, FormatService, TranslateModule } from '@virtex/shared/ui-
 import { finalize } from 'rxjs';
 import { saveFile } from '../../../../core/files/browser-files';
 import { AuthService } from '../../../../core/services/auth';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
 import { ArchiveCounts, FiscalArchiveOverview, FiscalSettingsService } from '../../data/fiscal-settings.service';
 
@@ -24,7 +25,7 @@ const NEEDED = ['invoices:view', 'accounts_payable:view'];
 @Component({
   selector: 'vx-fiscal-archive-card',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES],
+  imports: [NonePipe, TranslateModule, ...FORMAT_PIPES],
   templateUrl: './fiscal-archive-card.component.html',
   styleUrls: ['./fiscal-archive-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

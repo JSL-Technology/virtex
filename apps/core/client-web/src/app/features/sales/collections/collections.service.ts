@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export type CollectionAction = 'call' | 'firm_reminder' | 'reminder' | 'courtesy_reminder' | 'await_promise' | 'wait' | 'none';
@@ -117,11 +118,12 @@ export class CollectionsApiService {
   send(
     invoiceId: string,
     reminder: { tone?: ReminderTone; message?: string; to?: string; draftId?: string },
+    consent: Consent<'send_payment_reminder'>,
   ): Observable<{ queued: true; to: string; activityId: string }> {
     return this.http.post<{ queued: true; to: string; activityId: string }>(`${this.apiUrl}/invoices/${invoiceId}/reminder/send`, reminder);
   }
 
-  cancelDraft(id: string): Observable<void> {
+  cancelDraft(id: string, consent: Consent<'discard_reminder_draft'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/drafts/${id}`);
   }
 }

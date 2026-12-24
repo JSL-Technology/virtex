@@ -5,7 +5,7 @@ import { LucideAngularModule, Shield, QrCode, Laptop, Globe, AlertTriangle, Chec
 import { TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../../../core/services/auth';
 import { SecurityService, Session } from '../../../../core/api/security.service';
-import { StepUpService, StepUpScope } from '../../../../core/services/step-up.service';
+import { StepUpService } from '../../../../core/services/step-up.service';
 import { DesktopWindowService } from '../../../../core/windows/desktop-window.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { saveFile } from '../../../../core/files/browser-files';
@@ -23,6 +23,9 @@ import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { DeviceIconComponent } from './device-icon.component';
 import { DeviceIconId, deviceIconFor, isDesktopApp } from './device-presentation';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
+import { authorization } from '../../../../core/services/step-up-actions';
 import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 
 type SetupStep = 'INTRO' | 'EMAIL_VERIFY' | 'QR_SETUP' | 'BACKUP_CODES';
@@ -30,7 +33,7 @@ type SetupStep = 'INTRO' | 'EMAIL_VERIFY' | 'QR_SETUP' | 'BACKUP_CODES';
 @Component({
   selector: 'app-security-settings',
   standalone: true,
-  imports: [CountryNamePipe, CommonModule, LucideAngularModule, TranslateModule, QRCodeComponent, FormsModule, ConfirmationModalComponent, OtpComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDialogComponent, VxBadgeComponent, DeviceIconComponent],
+  imports: [CountryNamePipe, NonePipe, CommonModule, LucideAngularModule, TranslateModule, QRCodeComponent, FormsModule, ConfirmationModalComponent, OtpComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDialogComponent, VxBadgeComponent, DeviceIconComponent],
   templateUrl: './security-settings.component.html',
   styleUrls: ['./security-settings.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -134,7 +137,7 @@ export class SecuritySettingsComponent implements OnInit {
     this.registeringPasskey.set(true);
     try {
       await firstValueFrom(
-        this.stepUpService.requireStepUp(StepUpScope.REGISTER_PASSKEY, this.viewContainerRef, () =>
+        this.stepUpService.requireStepUp(authorization('register_passkey'), this.viewContainerRef, () =>
           from(this.authService.registerPasskey()),
         ),
         { defaultValue: undefined },
@@ -248,7 +251,7 @@ export class SecuritySettingsComponent implements OnInit {
 
   /** Signs out every device but this one, behind the same step-up as revoking one. */
   revokeOtherSessions(): void {
-    this.stepUpService.requireStepUp(StepUpScope.REVOKE_SESSION, this.viewContainerRef, () => {
+    this.stepUpService.requireStepUp(authorization('revoke_other_sessions'), this.viewContainerRef, () => {
       return this.securityService.revokeOtherSessions();
     }).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
@@ -274,7 +277,7 @@ export class SecuritySettingsComponent implements OnInit {
 
   loadSessions() {
     this.securityService.getActiveSessions()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(leaveToWindow(), takeUntilDestroyed(this.destroyRef))
       .subscribe(sessions => this.sessions.set(sessions));
   }
 
@@ -327,7 +330,7 @@ export class SecuritySettingsComponent implements OnInit {
    */
   removePasskey(passkey: Passkey) {
     this.removingPasskeyId.set(passkey.id);
-    this.stepUpService.requireStepUp(StepUpScope.REMOVE_PASSKEY, this.viewContainerRef, () =>
+    this.stepUpService.requireStepUp(authorization('remove_passkey', { passkey: passkey.name }), this.viewContainerRef, () =>
       this.authService.deletePasskey(passkey.id),
     ).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
@@ -423,7 +426,7 @@ export class SecuritySettingsComponent implements OnInit {
     const finalCode = code || this.verificationCode();
     if (!finalCode || finalCode.length < 6) return;
 
-    this.stepUpService.requireStepUp(StepUpScope.ENABLE_2FA, this.viewContainerRef, () => {
+    this.stepUpService.requireStepUp(authorization('enable_2fa'), this.viewContainerRef, () => {
       return this.securityService.enable2fa(finalCode);
     }).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
@@ -481,7 +484,7 @@ export class SecuritySettingsComponent implements OnInit {
   onDisableConfirmed() {
     this.showDisableConfirmation.set(false);
 
-    this.stepUpService.requireStepUp(StepUpScope.DISABLE_2FA, this.viewContainerRef, () => {
+    this.stepUpService.requireStepUp(authorization('disable_2fa'), this.viewContainerRef, () => {
       return this.securityService.disable2fa();
     }).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
@@ -496,7 +499,9 @@ export class SecuritySettingsComponent implements OnInit {
 
   revokeSession(sessionId: string, event: Event) {
     event.stopPropagation();
-    this.stepUpService.requireStepUp(StepUpScope.REVOKE_SESSION, this.viewContainerRef, () => {
+    const session = this.sessions().find((candidate) => candidate.id === sessionId);
+    const device = session && [session.browser, session.os, session.city].filter(Boolean).join(' · ');
+    this.stepUpService.requireStepUp(authorization('revoke_session', { device }), this.viewContainerRef, () => {
       return this.securityService.revokeSession(sessionId);
     }).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({

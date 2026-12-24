@@ -29,6 +29,7 @@ Three things used to make a reproducible deployment impossible:
 | Node.js    | 20.x    | Pinned by `.nvmrc` and `engines`. |
 | PostgreSQL | 16+     | `uuid-ossp` and `pgcrypto` are created by the baseline migration. |
 | Redis      | 6+      | Sessions, rate limiting, plan-limit counters, job queues. |
+| ClamAV     | 1.0+    | `clamd` and `freshclam`. Every file people send is scanned before it is kept (§4d). Not needed in development. |
 | pgvector   | 0.5+    | Optional. Enables duplicate-product detection by photo. |
 | Python     | 3.12    | Only for the AI engine container (`apps/ai-engine`). |
 
@@ -175,7 +176,8 @@ The role needs exactly this on the bucket:
 
 `s3:ListBucket` is what lets S3 say that a key does not exist: without it a missing object reads as
 "access denied". The API answers a missing object with 404 and any other failure of the store —
-a permission the role lacks, S3 unreachable or throttling — with 503 `storage.temporarily_unavailable`,
+a permission the role lacks, S3 unreachable or throttling — with 503 `STORAGE_UNAVAILABLE` (worded
+by `errors.storage_unavailable`: the file cannot be read right now, try again in a few minutes),
 logged as an error, so a broken role shows up as an error rate rather than as files that seem to
 have been deleted.
 
@@ -203,6 +205,99 @@ Nothing serves a folder of uploaded files any more. Files uploaded by a developm
 this change, in the API's old `public/uploads` folder, are not moved: the API logs at start where
 they are and how to keep them, and migration `StoredPicturesByKey1789930000000` turns the picture
 URLs saved in the database into keys, clearing — and listing by id — any it cannot attribute.
+
+## 4d. Malware scanning
+
+Every file people send — through a form, or attached to a mail a mailbox receives — is judged by
+ClamAV's daemon (`clamd`) before anything keeps it: after the cheap checks (size, kind, macros,
+encryption) and before a picture is decoded, so a file crafted against an image decoder is judged
+before the decoder reads it. A mailed attachment is judged again when its message is read, with the
+signatures of that moment.
+
+- A file clamd recognises is refused with 422 `storage.content_infected`, which names the file and
+  never the signature. A mailed one is listed in the inbox as not kept, with why. The API's warning
+  log names the signature and the upload's purpose.
+- A file clamd cannot judge whole — it reaches one of clamd's limits first (its size, the files
+  inside it, their depth, the time spent), which `AlertExceedsMax` reports as
+  `Heuristics.Limits.Exceeded.<limit>` — is refused with 422 `storage.content_unscannable`: too large
+  or complex to check, neither malware nor clean. The warning log names the limit.
+- When clamd gives no verdict — down, slow, the file larger than it takes, or an answer that is not
+  its protocol — nothing is kept and the request fails with 503 `MALWARE_SCAN_UNAVAILABLE` (worded
+  by `errors.malware_scan_unavailable`: try again in a few minutes). Fail closed: a file nobody
+  judged is not a clean file. A mail is then not received at all: the webhook answers 503 and keeps
+  nothing, so whatever receives the company's mail must post it again (choose a receiver that
+  retries on a 5xx). A received mail whose reading fails this way is retried by its queue. The e-CF
+  receptor (`/fe/…`) answers 503 as well, and the issuing system has to send again, as when the API
+  cannot be reached: keep clamd as available as the API.
+
+Outside `development` and `test` the scanner is required: `MALWARE_SCANNER` is `clamav` by default
+and `none` stops the boot.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `MALWARE_SCANNER` | no | `clamav`: the default, and the only value outside development and test. `none`, development and test only (and their default): nothing is scanned, and the start-up log says so. |
+| `CLAMD_HOST` | yes, unless `CLAMD_SOCKET` | Where clamd listens over TCP (`TCPSocket`). A private address: clamd has no authentication, so nothing but the API may reach it. |
+| `CLAMD_PORT` | no | 3310 by default. |
+| `CLAMD_SOCKET` | no | A Unix socket instead (`LocalSocket`), for clamd beside the API on the same host or pod. Wins over host and port. |
+| `CLAMD_TIMEOUT_MS` | no | How long one scan may take, connection included: 30 000 by default, between 1 000 and 300 000. |
+
+The API streams each file to clamd (`INSTREAM`): clamd needs no access to the bucket and no disk
+shared with the API, and keeps nothing. Each scan is one connection and nothing else, so clamd
+scales as the API does: several replicas behind one service address, each with its own signatures.
+
+Files are judged while the request waits, not after they are kept: the largest is 25 MiB, nothing
+is ever stored before its verdict, so there is no quarantine to keep and no file that can be read
+before it was judged.
+
+### clamd's configuration
+
+`deploy/antivirus` is the image to run: ClamAV with its configuration inside (`clamd.conf` says why
+each limit is what it is), freshclam beside it, and nothing else. It runs without privileges and with
+its filesystem read-only, and writes only to `/var/lib/clamav` and `/tmp`. It ends when clamd ends,
+so that whoever runs it starts another. CI asks it to judge the largest file the API accepts, a
+malware sample and a file too large to unpack.
+
+Put one beside each replica of the API (`CLAMD_HOST=127.0.0.1`), as `deploy/terraform/services` does:
+no file travels to be judged, and there are as many as replicas. One service for all the replicas
+works too, on a network only the API is in.
+
+If you run clamd some other way, it must take the largest file the API accepts (25 MiB, a document)
+and what such a file unpacks to (the API itself refuses an office document that unpacks to more than
+256 MiB): use that `clamd.conf`. `StreamMaxLength` is above the largest upload (a smaller one answers
+"size limit exceeded", a 503) and `AlertExceedsMax` reports a file too large to scan whole instead
+of passing it as clean. One limit it does not report: of a single file packed inside another, clamd
+judges the first `MaxFileSize` and says nothing of the rest (ClamAV 1.5.5, tried with 300 MB). That is
+why the API refuses what unpacks to more than 256 MiB before asking clamd; do not lower `MaxFileSize`
+below it.
+
+Leave clamd's other `Alert…` options as they are: whatever it reports as found, other than a limit
+reached, is refused as malware.
+
+`freshclam` keeps the official signatures current. The API's start-up log names the engine, its
+database version and where it answers, and warns when the signatures are more than three days old
+or when no official database is loaded at all. With the official databases clamd takes about
+1.5 GiB of memory, and twice that while a reload swaps them: give its container 3 GiB.
+
+The image carries the signatures of the day it was built, and answers once it has loaded them, less
+than a minute after it starts. Until then the API refuses files with 503 and
+its start-up log says the scanner does not answer; everything else is served. `GET
+/api/v1/health/ready` reports `checks.malwareScanner` (`up`, `down`, or `off` in development)
+without depending on it: taking every API instance out of rotation because the scanner restarts
+would turn a scanner restart into an outage of the whole product.
+
+### What to watch
+
+The alert rules are in `deploy/monitoring/upload-scanning-alerts.yml`, on the metrics `/metrics`
+publishes:
+
+| Signal | Means | Act |
+| --- | --- | --- |
+| `upload_scans_total{outcome="unavailable"}` grows | People could not send files: the scanner gave no verdict (503). | The API's error log says why: a timeout, a refused connection, or `INSTREAM size limit exceeded` (raise `StreamMaxLength`). |
+| `upload_scans_total{outcome="infected"}` grows | A file was refused for what it carried. Nothing was kept. | The API's warning log names the signature and the purpose: look at who sent it. |
+| `upload_scans_total{outcome="unscannable"}` grows | A file reached one of clamd's limits before it was judged whole, and was refused. It may be a legitimate file. | The API's warning log names the limit (`MaxFileSize`, `MaxScanSize`, `MaxFiles`, `MaxRecursion`, `MaxScanTime`…): raise it in `clamd.conf` if such files are expected. |
+| `malware_scanner_info{scanner="none"} == 1` | An instance keeps files nobody judged. The configuration refuses it outside development; this catches a deployment whose `NODE_ENV` says otherwise. | Treat as an incident. |
+| `checks.malwareScanner: "down"` in `/api/v1/health/ready` | clamd does not answer `PING`. | Restart clamd; check its memory and its log. |
+| Start-up warning about the signatures | freshclam is not running, or cannot reach its mirror. | Fix freshclam: clamd recognises only what it has loaded. |
 
 ## 5. Reverse proxy
 

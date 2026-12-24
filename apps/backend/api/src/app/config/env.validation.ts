@@ -2,6 +2,7 @@ import * as Joi from 'joi';
 import * as crypto from 'crypto';
 import { parseExternalEffects } from './external-effects';
 import { parseProductUrls } from './product-deployments';
+import { MALWARE_SCANNER_ENGINES } from '../common/uploads/scanning/malware-scanner';
 
 /**
  * Startup validation for the process environment.
@@ -581,6 +582,10 @@ export const envValidation = Joi.object({
    * minimum below refuses that mistake at boot instead of shipping it.
    */
   THROTTLE_TTL: Joi.number().integer().min(1000).default(60_000),
+  /** What the log keeps. `debug` in development and `info` in a deployment, unless it says otherwise. */
+  LOG_LEVEL: Joi.string()
+    .valid('fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent')
+    .when('NODE_ENV', { is: DEV_LIKE, then: Joi.string().default('debug'), otherwise: Joi.string().default('info') }),
   THROTTLE_LIMIT: Joi.number().integer().min(1).default(600),
   AUTH_THROTTLE_TTL: Joi.number().integer().min(1000).default(60_000),
   AUTH_THROTTLE_LIMIT: Joi.number().integer().min(1).default(5),
@@ -692,6 +697,45 @@ export const envValidation = Joi.object({
       'any.unknown': 'AWS_SECRET_ACCESS_KEY is set without AWS_ACCESS_KEY_ID: set both, or neither to use the role of the task.',
     }),
   }),
+
+  /**
+   * Every file people send is scanned for malware before anything keeps it (audit 2026-11-07,
+   * PLT-STO-02; `common/uploads/scanning`). `clamav` is ClamAV's daemon, reached at `CLAMD_SOCKET`
+   * or at `CLAMD_HOST`:`CLAMD_PORT`; `none` scans nothing and exists for development and tests.
+   * Outside them `clamav` is the only value, and the default: a file nobody judged is never kept,
+   * so a deployment says where clamd answers, and every upload is refused (503) while it does not.
+   */
+  MALWARE_SCANNER: Joi.when('NODE_ENV', {
+    is: DEV_LIKE,
+    then: Joi.string().valid(...MALWARE_SCANNER_ENGINES).default('none'),
+    otherwise: Joi.string().valid('clamav').default('clamav').messages({
+      'any.only':
+        'MALWARE_SCANNER must be "clamav" outside development and test (got "{{#value}}"): every file people ' +
+        'send is scanned before it is kept, and a file nobody judged is not a clean file.',
+    }),
+  }),
+  /** clamd's Unix socket (`LocalSocket` in clamd.conf). When set, it is used instead of host and port. */
+  CLAMD_SOCKET: Joi.string().empty('').optional(),
+  /** clamd's address (`TCPAddr`); required with `clamav` unless `CLAMD_SOCKET` is set. */
+  CLAMD_HOST: Joi.string()
+    .empty('')
+    .hostname()
+    .when('MALWARE_SCANNER', {
+      is: 'clamav',
+      then: Joi.when('CLAMD_SOCKET', { is: Joi.exist(), then: Joi.optional(), otherwise: Joi.required() }),
+      otherwise: Joi.optional(),
+    })
+    .messages({
+      'any.required': 'CLAMD_HOST is required with MALWARE_SCANNER=clamav (or CLAMD_SOCKET): it is where clamd answers.',
+    }),
+  /** clamd's port (`TCPSocket`). */
+  CLAMD_PORT: Joi.number().port().default(3310),
+  /**
+   * How long one file's scan may take, whole — connect, send, verdict — before it counts as no
+   * verdict and the file is refused with 503. Thirty seconds by default: far more than one file takes
+   * on a daemon that is answering, and far less than a person waits for an upload.
+   */
+  CLAMD_TIMEOUT_MS: Joi.number().integer().min(1_000).max(300_000).default(30_000),
 
   // Billing. `stripeProvider` returns null without a key and `ensureStripe()` answers 503, so a
   // local run works with billing disabled instead of not running at all.

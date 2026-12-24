@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, firstValueFrom, tap } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 import { ActiveOrganizationService } from './active-organization.service';
 
@@ -162,7 +163,7 @@ export class BranchesService {
   }
 
   /** Refused once anything was issued from the branch; deactivating is the alternative. */
-  remove(id: string): Observable<void> {
+  remove(id: string, consent: Consent<'delete_branch'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`).pipe(tap(() => this.invalidate()));
   }
 

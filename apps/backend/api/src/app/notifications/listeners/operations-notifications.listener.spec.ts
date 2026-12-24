@@ -51,7 +51,7 @@ describe('OperationsNotificationsListener (QA R3-M09)', () => {
       params: expect.objectContaining({
         amount: new Intl.NumberFormat('en-DO', { style: 'currency', currency: 'DOP' }).format(51234.5),
       }),
-      link: '/payroll/runs/run-1',
+      destination: { type: 'payroll_run', id: 'run-1' },
       organizationId: 'org-1',
     });
   });

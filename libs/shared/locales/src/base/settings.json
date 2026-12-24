@@ -19,16 +19,6 @@
     "en": "The approval policy could not be deleted.",
     "pt": "Não foi possível excluir a política de aprovação."
   },
-  "settings.approvals.delete_message": {
-    "es": "Se eliminará la política «{{name}}». Los documentos nuevos de ese tipo se registrarán sin aprobación. ¿Continuar?",
-    "en": "The policy “{{name}}” will be deleted. New documents of that type will be posted without approval. Continue?",
-    "pt": "A política «{{name}}» será excluída. Novos documentos desse tipo serão lançados sem aprovação. Continuar?"
-  },
-  "settings.approvals.delete_title": {
-    "es": "Eliminar política de aprobación",
-    "en": "Delete approval policy",
-    "pt": "Excluir política de aprovação"
-  },
   "settings.approvals.deleted": {
     "es": "Política de aprobación eliminada.",
     "en": "Approval policy deleted.",
@@ -507,16 +497,6 @@
     "en": "Remove logo",
     "pt": "Remover logotipo"
   },
-  "settings.branding.remove_logo_message": {
-    "es": "Dejará de aparecer para todos y en los documentos nuevos.",
-    "en": "It will stop appearing for everyone and on new documents.",
-    "pt": "Deixará de aparecer para todos e nos novos documentos."
-  },
-  "settings.branding.remove_logo_title": {
-    "es": "¿Quitar el logo de la empresa?",
-    "en": "Remove the company logo?",
-    "pt": "Remover o logotipo da empresa?"
-  },
   "settings.branding.replace_logo": {
     "es": "Reemplazar logo",
     "en": "Replace logo",
@@ -531,16 +511,6 @@
     "es": "Marca restablecida.",
     "en": "Brand reset.",
     "pt": "Marca restaurada."
-  },
-  "settings.branding.reset_message": {
-    "es": "El color, la tipografía y los bordes vuelven a los de Virtex para toda la empresa. El logo se conserva.",
-    "en": "Color, typeface and corners return to Virtex’s for the whole company. The logo is kept.",
-    "pt": "Cor, tipografia e cantos voltam aos da Virtex para toda a empresa. O logotipo é mantido."
-  },
-  "settings.branding.reset_title": {
-    "es": "¿Volver a la marca de Virtex?",
-    "en": "Go back to the Virtex brand?",
-    "pt": "Voltar à marca da Virtex?"
   },
   "settings.branding.save_failed": {
     "es": "No se pudo guardar la marca.",
@@ -1026,11 +996,6 @@
     "es": "Solo electrónicos",
     "en": "Electronic only",
     "pt": "Somente eletrônicos"
-  },
-  "settings.fiscal.mode.load_failed": {
-    "es": "No se pudo cargar la modalidad de emisión.",
-    "en": "The emission mode could not be loaded.",
-    "pt": "Não foi possível carregar a modalidade de emissão."
   },
   "settings.fiscal.mode.save_failed": {
     "es": "No se pudo guardar la modalidad de emisión.",
@@ -1847,30 +1812,10 @@
     "en": "Correct and resend the electronic document that replaces {{number}}",
     "pt": "Corrigir e reenviar o comprovante eletrônico que substitui {{number}}"
   },
-  "settings.fiscal.contingency.reissue_message": {
-    "es": "El comprobante en papel {{number}} sigue siendo válido; solo se envía de nuevo el electrónico que lo reemplaza. Corrige antes, en la ficha del cliente o del proveedor, lo que indica {{authority}}, y escribe aquí qué corregiste.",
-    "en": "The paper document {{number}} is still valid; only the electronic one that replaces it is sent again. First correct what {{authority}} points out on the customer or supplier record, and write here what you corrected.",
-    "pt": "O comprovante em papel {{number}} continua válido; só o eletrônico que o substitui é enviado de novo. Corrija antes, no cadastro do cliente ou do fornecedor, o que {{authority}} indica, e escreva aqui o que você corrigiu."
-  },
   "settings.fiscal.contingency.replace_all": {
     "es": "Reemplazar los pendientes ({{count}})",
     "en": "Replace the pending ones ({{count}})",
     "pt": "Substituir os pendentes ({{count}})"
-  },
-  "settings.fiscal.contingency.replace_all_title": {
-    "es": "Reemplazar los comprobantes en papel",
-    "en": "Replace the paper documents",
-    "pt": "Substituir os comprovantes em papel"
-  },
-  "settings.fiscal.contingency.replace_all_message": {
-    "es": "Se emitirá un comprobante electrónico por cada uno ({{count}}) y se enviará solo a {{authority}}. Los que entregaste en papel siguen siendo válidos y no cambian.",
-    "en": "One electronic document will be issued for each ({{count}}) and sent only to {{authority}}. The ones you handed over on paper are still valid and do not change.",
-    "pt": "Será emitido um comprovante eletrônico para cada um ({{count}}) e enviado somente a {{authority}}. Os que você entregou em papel continuam válidos e não mudam."
-  },
-  "settings.fiscal.contingency.replace_all_confirm": {
-    "es": "Reemplazar todos",
-    "en": "Replace all",
-    "pt": "Substituir todos"
   },
   "settings.fiscal.contingency.progress": {
     "es": "Reemplazando: {{done}} de {{total}}",
@@ -2667,16 +2612,6 @@
     "en": "Revoke the key {{name}}",
     "pt": "Revogar a chave {{name}}"
   },
-  "settings.integrations.api_keys.revoke_title": {
-    "es": "¿Revocar esta clave?",
-    "en": "Revoke this key?",
-    "pt": "Revogar esta chave?"
-  },
-  "settings.integrations.api_keys.revoke_message": {
-    "es": "El programa que usa «{{name}}» dejará de entrar ahora mismo, y no se puede deshacer.",
-    "en": "The program that uses “{{name}}” will be shut out right now, and this cannot be undone.",
-    "pt": "O programa que usa «{{name}}» deixará de entrar agora mesmo, e isso não pode ser desfeito."
-  },
   "settings.integrations.api_keys.revoked": {
     "es": "La clave «{{name}}» ya no funciona.",
     "en": "The key “{{name}}” no longer works.",
@@ -2952,11 +2887,6 @@
     "en": "Pause {{name}}",
     "pt": "Pausar {{name}}"
   },
-  "settings.integrations.webhooks.paused": {
-    "es": "El webhook «{{name}}» está en pausa.",
-    "en": "The webhook “{{name}}” is paused.",
-    "pt": "O webhook «{{name}}» está em pausa."
-  },
   "settings.integrations.webhooks.pause_failed": {
     "es": "No se pudo pausar. Inténtalo de nuevo.",
     "en": "It could not be paused. Try again.",
@@ -2986,16 +2916,6 @@
     "es": "Eliminar {{name}}",
     "en": "Delete {{name}}",
     "pt": "Excluir {{name}}"
-  },
-  "settings.integrations.webhooks.remove_title": {
-    "es": "¿Eliminar este webhook?",
-    "en": "Delete this webhook?",
-    "pt": "Excluir este webhook?"
-  },
-  "settings.integrations.webhooks.remove_message": {
-    "es": "«{{name}}» dejará de recibir avisos, y se borran su registro y lo que estaba por entregar.",
-    "en": "“{{name}}” will stop receiving notices, and its log and what was still to deliver are deleted.",
-    "pt": "«{{name}}» deixará de receber avisos, e são apagados o seu registro e o que estava por entregar."
   },
   "settings.integrations.webhooks.removed": {
     "es": "El webhook «{{name}}» se eliminó.",
@@ -3236,11 +3156,6 @@
     "es": "Prueba enviada a {{to}}.",
     "en": "Test sent to {{to}}.",
     "pt": "Teste enviado para {{to}}."
-  },
-  "settings.modal.close_settings": {
-    "es": "Cerrar configuración",
-    "en": "Close settings",
-    "pt": "Fechar configurações"
   },
   "settings.modal.loading": {
     "es": "Cargando...",
@@ -7290,11 +7205,6 @@
     "en": "Subsidiary updated.",
     "pt": "Subsidiária atualizada."
   },
-  "settings.user_management.action_cannot_undone": {
-    "es": "Esta acción no se puede deshacer.",
-    "en": "This action cannot be undone.",
-    "pt": "Esta ação não pode ser desfeita."
-  },
   "settings.user_management.block_sign_out": {
     "es": "Bloquear y cerrar sesión",
     "en": "Block and sign out",
@@ -7309,16 +7219,6 @@
     "es": "Mensaje personalizado para el usuario...",
     "en": "Custom message for the user...",
     "pt": "Mensagem personalizada para o usuário..."
-  },
-  "settings.user_management.delete_account": {
-    "es": "Eliminar cuenta",
-    "en": "Delete account",
-    "pt": "Excluir conta"
-  },
-  "settings.user_management.delete_permanently": {
-    "es": "Eliminar permanentemente",
-    "en": "Delete permanently",
-    "pt": "Excluir permanentemente"
   },
   "settings.user_management.delete_user": {
     "es": "Eliminar usuario",
@@ -7480,13 +7380,45 @@
     "en": "The users could not be loaded.",
     "pt": "Não foi possível carregar os usuários."
   },
-  "settings.user_management.value": {
-    "literal": "×"
+  "settings.declarations.pos": {
+    "es": "Punto de venta",
+    "en": "Point of sale",
+    "pt": "Ponto de venda"
   },
-  "settings.user_management.you_sure_you_want_permanently_delete": {
-    "es": "¿Está seguro que desea eliminar permanentemente al usuario",
-    "en": "Are you sure you want to permanently delete the user",
-    "pt": "Tem certeza de que deseja excluir permanentemente o usuário"
+  "settings.sections.groups.pos_cash": {
+    "es": "Arqueo de caja",
+    "en": "Cashing up",
+    "pt": "Fechamento de caixa"
+  },
+  "settings.sections.fields.cash_over_short_account": {
+    "es": "Faltantes y sobrantes de caja",
+    "en": "Cash over and short",
+    "pt": "Quebras de caixa"
+  },
+  "settings.sections.fields.cash_over_short_account_help": {
+    "es": "Recibe la diferencia entre lo contado y lo esperado al cerrar un turno de caja: el faltante como gasto y el sobrante en contra.",
+    "en": "Receives the difference between what was counted and what was expected when a till shift is closed: a shortage as an expense, an overage against it.",
+    "pt": "Recebe a diferença entre o contado e o esperado ao fechar um turno de caixa: a falta como despesa e a sobra em sentido contrário."
+  },
+  "settings.sections.fields.cash_variance_approval_threshold": {
+    "es": "Diferencia máxima que cierra un cajero",
+    "en": "Largest difference a cashier closes",
+    "pt": "Diferença máxima que um operador fecha"
+  },
+  "settings.sections.fields.cash_variance_approval_threshold_help": {
+    "es": "En unidades de la moneda base. Por encima de este monto, el turno lo cierra un supervisor. Vacío: el cajero cierra cualquier diferencia que explique.",
+    "en": "In units of the base currency. Above this amount, a supervisor closes the shift. Empty: the cashier closes any difference they explain.",
+    "pt": "Em unidades da moeda base. Acima deste valor, o turno é fechado por um supervisor. Vazio: o operador fecha qualquer diferença que explique."
+  },
+  "settings.sections.fields.cashier_discount_limit": {
+    "es": "Descuento máximo que concede un cajero",
+    "en": "Largest discount a cashier grants",
+    "pt": "Desconto máximo que um operador concede"
+  },
+  "settings.sections.fields.cashier_discount_limit_help": {
+    "es": "Por línea, como porcentaje de su importe antes del descuento. Por encima, el descuento lo concede un supervisor. 0: todo descuento lo concede un supervisor.",
+    "en": "Per line, as a share of its amount before the discount. Above it, a supervisor grants the discount. 0: every discount is granted by a supervisor.",
+    "pt": "Por linha, como porcentagem do seu valor antes do desconto. Acima disso, quem concede o desconto é um supervisor. 0: todo desconto é concedido por um supervisor."
   },
   "settings.fiscal.authority.title": {
     "es": "Autoridad fiscal",
@@ -7627,16 +7559,6 @@
     "es": "Reanudar envíos",
     "en": "Resume submissions",
     "pt": "Retomar envios"
-  },
-  "settings.fiscal.authority.resume_title": {
-    "es": "¿Reanudar los envíos a la autoridad?",
-    "en": "Resume submissions to the authority?",
-    "pt": "Retomar os envios à autoridade?"
-  },
-  "settings.fiscal.authority.resume_message": {
-    "es": "Hazlo solo si ya corregiste la causa del rechazo. Si la autoridad vuelve a rechazar las credenciales, los envíos se detendrán otra vez. Se te pedirá confirmar tu identidad.",
-    "en": "Do it only if you have already fixed the cause of the refusal. If the authority refuses the credentials again, submissions will stop again. You will be asked to confirm your identity.",
-    "pt": "Faça isso somente se já corrigiu a causa da recusa. Se a autoridade recusar as credenciais novamente, os envios serão interrompidos de novo. Será solicitado que você confirme sua identidade."
   },
   "settings.fiscal.authority.resumed": {
     "es": "Envíos reanudados: {{count}} documento(s) en cola.",
@@ -7797,5 +7719,205 @@
     "es": "Recibe el costo de los bienes entregados gratis y el impuesto que tu empresa asume sobre ellos.",
     "en": "Receives the cost of goods given away and the tax your company bears on them.",
     "pt": "Recebe o custo dos bens entregues gratuitamente e o imposto que sua empresa assume sobre eles."
+  },
+  "settings.sections.fields.cash_count_by_denomination": {
+    "es": "Contar la caja por billetes y monedas",
+    "en": "Count the drawer by notes and coins",
+    "pt": "Contar o caixa por notas e moedas"
+  },
+  "settings.sections.fields.cash_count_by_denomination_help": {
+    "es": "Al abrir y al cerrar un turno, el cajero indica cuántos billetes y monedas hay de cada valor, y el conteo queda con el turno. Si está apagado, basta el total. Una moneda sin lista de denominaciones se cuenta por su total.",
+    "en": "When a shift opens and closes, the cashier says how many notes and coins of each value there are, and the count is kept with the shift. Off: the total is enough. A currency without a list of denominations is counted by its total.",
+    "pt": "Na abertura e no fechamento de um turno, o operador informa quantas notas e moedas há de cada valor, e a contagem fica com o turno. Desligado: basta o total. Uma moeda sem lista de denominações é contada pelo total."
+  },
+  "settings.sections_meta.scale_labels.label": {
+    "es": "Etiquetas de balanza",
+    "en": "Scale labels",
+    "pt": "Etiquetas de balança"
+  },
+  "settings.sections_meta.scale_labels.description": {
+    "es": "Cómo lee la caja las etiquetas que imprimen tus balanzas: prefijo, PLU y peso o precio.",
+    "en": "How the till reads the labels your scales print: prefix, PLU and weight or price.",
+    "pt": "Como o caixa lê as etiquetas que suas balanças imprimem: prefixo, PLU e peso ou preço."
+  },
+  "settings.sections_meta.scale_labels.keywords": {
+    "es": "balanza báscula peso etiqueta plu código de barras ean prefijo 20 caja punto de venta",
+    "en": "scale weight label plu barcode ean prefix 20 till point of sale",
+    "pt": "balança peso etiqueta plu código de barras ean prefixo 20 caixa ponto de venda"
+  },
+  "settings.scale_labels.intro": {
+    "es": "Una balanza imprime un código EAN-13 que empieza por 20–29 y lleva el PLU del artículo y el peso o el precio. Configura aquí lo mismo que en la balanza; la muestra de cada fila es la etiqueta que imprimiría para el PLU 123.",
+    "en": "A scale prints an EAN-13 code that starts with 20–29 and carries the item's PLU and the weight or the price. Set the same here as on the scale; each row's sample is the label it would print for PLU 123.",
+    "pt": "Uma balança imprime um código EAN-13 que começa com 20–29 e leva o PLU do item e o peso ou o preço. Configure aqui o mesmo que na balança; a amostra de cada linha é a etiqueta que ela imprimiria para o PLU 123."
+  },
+  "settings.scale_labels.empty": {
+    "es": "No hay formatos: la caja no lee etiquetas de balanza.",
+    "en": "No layouts: the till reads no scale labels.",
+    "pt": "Não há formatos: o caixa não lê etiquetas de balança."
+  },
+  "settings.scale_labels.prefix": {
+    "es": "Prefijo",
+    "en": "Prefix",
+    "pt": "Prefixo"
+  },
+  "settings.scale_labels.plu_digits": {
+    "es": "Dígitos del PLU",
+    "en": "PLU digits",
+    "pt": "Dígitos do PLU"
+  },
+  "settings.scale_labels.value": {
+    "es": "La etiqueta lleva",
+    "en": "The label carries",
+    "pt": "A etiqueta leva"
+  },
+  "settings.scale_labels.value_weight": {
+    "es": "Peso",
+    "en": "Weight",
+    "pt": "Peso"
+  },
+  "settings.scale_labels.value_price": {
+    "es": "Precio",
+    "en": "Price",
+    "pt": "Preço"
+  },
+  "settings.scale_labels.decimals": {
+    "es": "Decimales",
+    "en": "Decimals",
+    "pt": "Decimais"
+  },
+  "settings.scale_labels.weight_unit": {
+    "es": "Unidad de peso",
+    "en": "Weight unit",
+    "pt": "Unidade de peso"
+  },
+  "settings.scale_labels.value_check_digit": {
+    "es": "Dígito de control del valor",
+    "en": "Value check digit",
+    "pt": "Dígito de controle do valor"
+  },
+  "settings.scale_labels.sample": {
+    "es": "Muestra (PLU 123)",
+    "en": "Sample (PLU 123)",
+    "pt": "Amostra (PLU 123)"
+  },
+  "settings.scale_labels.sample_weight": {
+    "es": "{{value}} {{unit}}",
+    "en": "{{value}} {{unit}}",
+    "pt": "{{value}} {{unit}}"
+  },
+  "settings.scale_labels.sample_price": {
+    "es": "Precio {{value}}",
+    "en": "Price {{value}}",
+    "pt": "Preço {{value}}"
+  },
+  "settings.scale_labels.not_applicable": {
+    "es": "No aplica",
+    "en": "Not applicable",
+    "pt": "Não se aplica"
+  },
+  "settings.scale_labels.remove": {
+    "es": "Quitar",
+    "en": "Remove",
+    "pt": "Remover"
+  },
+  "settings.scale_labels.add": {
+    "es": "Agregar formato",
+    "en": "Add layout",
+    "pt": "Adicionar formato"
+  },
+  "settings.scale_labels.plu_note": {
+    "es": "El PLU de cada artículo se indica en su ficha, en Inventario → Productos.",
+    "en": "Each item's PLU is set on its record, in Inventory → Products & services.",
+    "pt": "O PLU de cada item é definido na sua ficha, em Estoque → Produtos."
+  },
+  "settings.scale_labels.blocked_invalid": {
+    "es": "Corrige las filas marcadas para poder guardar.",
+    "en": "Fix the marked rows to save.",
+    "pt": "Corrija as linhas marcadas para poder salvar."
+  },
+  "settings.scale_labels.saved": {
+    "es": "Formatos de etiqueta guardados.",
+    "en": "Label layouts saved.",
+    "pt": "Formatos de etiqueta salvos."
+  },
+  "settings.scale_labels.load_failed": {
+    "es": "No se pudieron cargar los formatos de etiqueta.",
+    "en": "The label layouts could not be loaded.",
+    "pt": "Não foi possível carregar os formatos de etiqueta."
+  },
+  "settings.scale_labels.save_failed": {
+    "es": "No se pudieron guardar los formatos de etiqueta.",
+    "en": "The label layouts could not be saved.",
+    "pt": "Não foi possível salvar os formatos de etiqueta."
+  },
+  "settings.sso.domains_load_failed": {
+    "es": "No se pudieron cargar los dominios.",
+    "en": "The domains could not be loaded.",
+    "pt": "Não foi possível carregar os domínios."
+  },
+  "settings.sso.providers_load_failed": {
+    "es": "No se pudieron cargar los proveedores.",
+    "en": "The providers could not be loaded.",
+    "pt": "Não foi possível carregar os provedores."
+  },
+  "settings.sso.domain_added": {
+    "es": "Dominio agregado. Publica el registro DNS TXT y verifícalo.",
+    "en": "Domain added. Publish the DNS TXT record and verify it.",
+    "pt": "Domínio adicionado. Publique o registro DNS TXT e verifique-o."
+  },
+  "settings.sso.domain_verified_notice": {
+    "es": "Dominio {{domain}} verificado.",
+    "en": "Domain {{domain}} verified.",
+    "pt": "Domínio {{domain}} verificado."
+  },
+  "settings.sso.domain_delete_failed": {
+    "es": "No se pudo eliminar el dominio.",
+    "en": "The domain could not be deleted.",
+    "pt": "Não foi possível excluir o domínio."
+  },
+  "settings.sso.copied": {
+    "es": "Copiado al portapapeles.",
+    "en": "Copied to the clipboard.",
+    "pt": "Copiado para a área de transferência."
+  },
+  "settings.sso.client_secret_required": {
+    "es": "El secreto de cliente es obligatorio al crear un proveedor.",
+    "en": "The client secret is required to create a provider.",
+    "pt": "O segredo do cliente é obrigatório ao criar um provedor."
+  },
+  "settings.sso.provider_created": {
+    "es": "Proveedor creado. Verifica un dominio y actívalo.",
+    "en": "Provider created. Verify a domain and turn it on.",
+    "pt": "Provedor criado. Verifique um domínio e ative-o."
+  },
+  "settings.sso.provider_updated": {
+    "es": "Proveedor actualizado.",
+    "en": "Provider updated.",
+    "pt": "Provedor atualizado."
+  },
+  "settings.sso.provider_delete_failed": {
+    "es": "No se pudo eliminar el proveedor.",
+    "en": "The provider could not be deleted.",
+    "pt": "Não foi possível excluir o provedor."
+  },
+  "settings.user_management.actions_for": {
+    "es": "Acciones de {{name}}",
+    "en": "Actions for {{name}}",
+    "pt": "Ações de {{name}}"
+  },
+  "settings.billing.plans": {
+    "es": "Planes",
+    "en": "Plans",
+    "pt": "Planos"
+  },
+  "settings.fiscal.contingency.replace_all_title": {
+    "es": "Reemplazar los comprobantes en papel",
+    "en": "Replace the paper documents",
+    "pt": "Substituir os comprovantes em papel"
+  },
+  "settings.my_profile.email_change_failed": {
+    "es": "No se pudo cambiar tu correo. Pide el cambio otra vez.",
+    "en": "Your e-mail address could not be changed. Request the change again.",
+    "pt": "Não foi possível alterar seu e-mail. Peça a alteração de novo."
   }
 }

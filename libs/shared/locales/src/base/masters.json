@@ -34,16 +34,6 @@
     "en": "The bank could not be deleted.",
     "pt": "Não foi possível excluir o banco."
   },
-  "masters.banks.delete_message": {
-    "es": "«{{name}}» saldrá del catálogo.",
-    "en": "“{{name}}” will leave the catalogue.",
-    "pt": "«{{name}}» sairá do catálogo."
-  },
-  "masters.banks.delete_title": {
-    "es": "¿Eliminar el banco?",
-    "en": "Delete the bank?",
-    "pt": "Excluir o banco?"
-  },
   "masters.banks.deleted": {
     "es": "«{{name}}» se eliminó del catálogo.",
     "en": "“{{name}}” was removed from the catalogue.",
@@ -569,11 +559,6 @@
     "en": "Price",
     "pt": "Preço"
   },
-  "masters.price_lists_form.price_list_could_not_loaded": {
-    "es": "No se pudo cargar la lista de precios.",
-    "en": "The price list could not be loaded.",
-    "pt": "Não foi possível carregar a tabela de preços."
-  },
   "masters.price_lists_form.price_list_created": {
     "es": "Lista de precios creada exitosamente.",
     "en": "Price list created.",
@@ -849,11 +834,6 @@
     "en": "Blocked",
     "pt": "Bloqueado"
   },
-  "masters.supplier_form.supplier_could_not_loaded": {
-    "es": "No se pudo cargar el proveedor.",
-    "en": "The supplier could not be loaded.",
-    "pt": "Não foi possível carregar o fornecedor."
-  },
   "masters.supplier_form.supplier_created": {
     "es": "Proveedor creado exitosamente.",
     "en": "Supplier created.",
@@ -953,11 +933,6 @@
     "es": "Cambia la tasa o el nombre de este impuesto. Los documentos ya emitidos conservan la tasa con la que se calcularon.",
     "en": "Change this tax's rate or name. Documents already issued keep the rate they were calculated with.",
     "pt": "Altere a alíquota ou o nome deste imposto. Os documentos já emitidos mantêm a alíquota com que foram calculados."
-  },
-  "masters.tax_form.tax_could_not_loaded": {
-    "es": "No se pudo cargar el impuesto.",
-    "en": "The tax could not be loaded.",
-    "pt": "Não foi possível carregar o imposto."
   },
   "masters.tax_form.tax_created": {
     "es": "Impuesto creado exitosamente.",
@@ -1219,25 +1194,20 @@
     "en": "The unit could not be deleted.",
     "pt": "Não foi possível excluir a unidade."
   },
-  "masters.units_of_measure.delete_message": {
-    "es": "¿Eliminar la unidad «{{name}}» ({{symbol}})?",
-    "en": "Delete the unit “{{name}}” ({{symbol}})?",
-    "pt": "Excluir a unidade “{{name}}” ({{symbol}})?"
-  },
   "masters.units_of_measure.delete_named": {
     "es": "Eliminar la unidad {{name}}",
     "en": "Delete unit {{name}}",
     "pt": "Excluir a unidade {{name}}"
   },
-  "masters.units_of_measure.delete_title": {
-    "es": "Eliminar unidad",
-    "en": "Delete unit",
-    "pt": "Excluir unidade"
-  },
   "masters.units_of_measure.deleted": {
     "es": "Unidad «{{name}}» eliminada.",
     "en": "Unit “{{name}}” deleted.",
     "pt": "Unidade “{{name}}” excluída."
+  },
+  "masters.units_of_measure.edit_ratio_named": {
+    "es": "Cambiar la equivalencia de {{name}}",
+    "en": "Change the equivalence of {{name}}",
+    "pt": "Alterar a equivalência de {{name}}"
   },
   "masters.units_of_measure.empty_help": {
     "es": "Crea las que uses para contar, pesar o medir lo que vendes.",
@@ -1248,6 +1218,11 @@
     "es": "Todavía no hay unidades de medida",
     "en": "No units of measure yet",
     "pt": "Ainda não há unidades de medida"
+  },
+  "masters.units_of_measure.equivalence": {
+    "es": "Equivalencia",
+    "en": "Equivalence",
+    "pt": "Equivalência"
   },
   "masters.units_of_measure.name": {
     "es": "Nombre",
@@ -1263,6 +1238,36 @@
     "es": "Nueva unidad",
     "en": "New unit",
     "pt": "Nova unidade"
+  },
+  "masters.units_of_measure.per_product": {
+    "es": "Según el producto",
+    "en": "Per product",
+    "pt": "Por produto"
+  },
+  "masters.units_of_measure.per_product_hint": {
+    "es": "Lo que contiene depende del producto: se define en los empaques de cada producto.",
+    "en": "What it holds depends on the product: it is set in each product's packagings.",
+    "pt": "O que contém depende do produto: define-se nas embalagens de cada produto."
+  },
+  "masters.units_of_measure.ratio_label": {
+    "es": "Equivale a ({{reference}})",
+    "en": "Worth ({{reference}})",
+    "pt": "Equivale a ({{reference}})"
+  },
+  "masters.units_of_measure.ratio_placeholder": {
+    "es": "Según el producto",
+    "en": "Depends on the product",
+    "pt": "Depende do produto"
+  },
+  "masters.units_of_measure.ratio_save_failed": {
+    "es": "No se pudo guardar la equivalencia.",
+    "en": "The equivalence could not be saved.",
+    "pt": "Não foi possível salvar a equivalência."
+  },
+  "masters.units_of_measure.ratio_saved": {
+    "es": "Equivalencia de {{name}} guardada. Los documentos ya escritos conservan la que tenían.",
+    "en": "Equivalence of {{name}} saved. Documents already written keep the one they had.",
+    "pt": "Equivalência de {{name}} salva. Os documentos já escritos mantêm a que tinham."
   },
   "masters.units_of_measure.subtitle": {
     "es": "Las del catálogo común y las propias de tu empresa, agrupadas por tipo.",

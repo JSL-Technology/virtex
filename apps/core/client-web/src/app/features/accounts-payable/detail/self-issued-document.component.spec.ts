@@ -58,6 +58,10 @@ describe('SelfIssuedDocumentComponent', () => {
     httpMock.expectOne(url).flush({ document });
     fixture.detectChanges();
   };
+  /** The clock is a double here: the answer to the window arrives in microtasks. */
+  const settled = async () => {
+    for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+  };
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const reissueButton = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.self-issued__cause button');
 
@@ -142,7 +146,8 @@ describe('SelfIssuedDocumentComponent', () => {
 
     prompt.mockResolvedValue('  Se corrigió la cédula ');
     reissueButton()?.click();
-    await Promise.resolve();
+    await settled();
+    expect(prompt).toHaveBeenCalledWith(expect.objectContaining({ title: 'consequences.reissue_self_issued_document.title' }));
     const request = httpMock.expectOne(`${url}/reissue`);
     expect(request.request.body).toEqual({ reason: 'Se corrigió la cédula' });
     expect(request.request.headers.get('Idempotency-Key')).toBeTruthy();
@@ -155,7 +160,7 @@ describe('SelfIssuedDocumentComponent', () => {
     answer(documentOf({ status: 'REJECTED', cause: 'REJECTED' }));
     prompt.mockResolvedValue(null);
     reissueButton()?.click();
-    await Promise.resolve();
+    await settled();
     httpMock.expectNone(`${url}/reissue`);
 
     permitted = false;

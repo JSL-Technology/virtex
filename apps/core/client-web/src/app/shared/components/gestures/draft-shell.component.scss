@@ -134,6 +134,11 @@
   color: var(--error-text);
 }
 
+.dr__unread {
+  max-width: 32rem;
+  margin: var(--space-12) auto;
+}
+
 .dr__banner--problems {
   flex-direction: column;
   gap: var(--space-2);

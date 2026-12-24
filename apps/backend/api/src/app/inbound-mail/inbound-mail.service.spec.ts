@@ -7,8 +7,11 @@ import { parseInboundMail } from './inbound-payload';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
 import { patchDataAccessForTenancy } from '../shared/tenancy/tenant-repository.patch';
 import { withTenant } from '../shared/tenancy/tenant-job';
-import { InspectedFile, UploadInspector } from '../common/uploads/upload-inspector';
-import { sampleDocm, sampleExe, sampleHtml, samplePdf } from '../common/uploads/testing/sample-files';
+import { InspectedFile, MALWARE_SCAN_UNAVAILABLE, UploadInspector } from '../common/uploads/upload-inspector';
+import { MalwareScanResult, MalwareScanUnavailable } from '../common/uploads/scanning/malware-scanner';
+import { sampleDocm, sampleExe, sampleHtml, samplePdf, sampleXml } from '../common/uploads/testing/sample-files';
+import { pdfCarryingEicar } from '../common/uploads/testing/malware-samples';
+import { ScriptedScanner } from '../common/uploads/testing/scanners';
 import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 
 // What TenancyModule installs in the application: repositories follow the tenant's connection.
@@ -34,6 +37,11 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
   const stored = new Map<string, Buffer>();
   const handled: string[] = [];
   let nextKey = 0;
+  // What the scanner answers, test by test: every file is clean unless a test says otherwise.
+  const everyFileClean = (): MalwareScanResult => ({ outcome: 'clean' });
+  let verdict: (bytes: Buffer) => MalwareScanResult | MalwareScanUnavailable = everyFileClean;
+  const scanner = new ScriptedScanner((bytes) => verdict(bytes));
+  afterEach(() => (verdict = everyFileClean));
 
   beforeAll(async () => {
     admin = await openTestDataSource();
@@ -54,7 +62,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       purpose: 'BILLS',
       handle: async (message) => {
         handled.push((await message.attachments[0].read()).toString());
-        return { status: 'PROCESSED', records: [{ type: 'vendor_bill', id: '11111111-1111-4111-8111-111111111111', label: 'B01', link: '/accounts-payable/x' }] };
+        return { status: 'PROCESSED', records: [{ type: 'vendor_bill', id: '11111111-1111-4111-8111-111111111111', label: 'B01' }] };
       },
     });
     service = new InboundMailService(
@@ -63,7 +71,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       app,
       storage as never,
       new StorageReclaimer(storage as never, app),
-      new UploadInspector(),
+      new UploadInspector(scanner),
       registry,
       { get: (key: string) => ({ INBOUND_MAIL_DOMAIN: 'in.virtex.test', INBOUND_MAIL_WEBHOOK_SECRET: 'x'.repeat(40) })[key] } as never,
       { add: async (_name: string, data: unknown) => queued.push(data) } as never,
@@ -121,6 +129,54 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       '11111111-1111-4111-8111-111111111111',
     ]);
     expect(provenance).toMatchObject({ source: 'AI_MAIL', detail: { inboundMessageId: messageId, from: 'ana@supplier.com' } });
+  });
+
+  it('returns an archived message as it was, and one archived before it was read is read after all', async () => {
+    const tenant = <T>(work: () => Promise<T>) => withTenant(app, organizationId, work);
+    const received = (await service.receive(mail({ messageId: '<archived-1@supplier.com>' }))) as { messageId: string };
+    const status = async () => (await admin.query(`SELECT status, resolved_by_user_id AS "by" FROM inbound_messages WHERE id = $1`, [received.messageId]))[0];
+    const somebody = '22222222-2222-4222-8222-222222222222';
+
+    // Nothing to take back while it is in the inbox.
+    await expect(tenant(() => service.restore(organizationId, 'BILLS', received.messageId))).rejects.toMatchObject({ messageKey: 'inbound_mail.not_archived' });
+
+    await tenant(() => service.dismiss(organizationId, 'BILLS', received.messageId, somebody));
+    expect(await status()).toEqual({ status: 'DISMISSED', by: somebody });
+    const before = queued.length;
+    await service.process(organizationId, received.messageId, true);
+    expect((await status()).status).toBe('DISMISSED');
+
+    await tenant(() => service.restore(organizationId, 'BILLS', received.messageId));
+    expect(await status()).toEqual({ status: 'RECEIVED', by: null });
+    expect(queued).toHaveLength(before + 1);
+
+    await service.process(organizationId, received.messageId, true);
+    await tenant(() => service.dismiss(organizationId, 'BILLS', received.messageId, somebody));
+    // Archived twice — two windows — keeps what it was the first time.
+    await tenant(() => service.dismiss(organizationId, 'BILLS', received.messageId, somebody));
+    await expect(tenant(() => service.restore(organizationId, 'BILLS', received.messageId))).resolves.toMatchObject({ status: 'PROCESSED' });
+    expect(queued).toHaveLength(before + 1);
+  });
+
+  it('gives a purpose one address however many windows ask for it, and replaces it only when told to', async () => {
+    const orders = <T>(work: () => Promise<T>) => withTenant(app, organizationId, work);
+    await expect(orders(() => service.rotate(organizationId, 'ORDERS'))).rejects.toMatchObject({ messageKey: 'inbound_mail.mailbox_not_found' });
+    const somebody = null as never;
+    const [first, second] = await Promise.all([
+      orders(() => service.create(organizationId, 'ORDERS', somebody)),
+      orders(() => service.create(organizationId, 'ORDERS', somebody)),
+    ]);
+    expect(first.address).toMatch(/^orders\+[0-9a-f]{32}@in\.virtex\.test$/);
+    expect(second.address).toBe(first.address);
+    expect((await orders(() => service.rotate(organizationId, 'ORDERS'))).address).not.toBe(first.address);
+  });
+
+  it('does not archive a message while it is being read', async () => {
+    const received = (await service.receive(mail({ messageId: '<archived-2@supplier.com>' }))) as { messageId: string };
+    await admin.query(`UPDATE inbound_messages SET status = 'PROCESSING' WHERE id = $1`, [received.messageId]);
+    await expect(
+      withTenant(app, organizationId, () => service.dismiss(organizationId, 'BILLS', received.messageId, '22222222-2222-4222-8222-222222222222')),
+    ).rejects.toMatchObject({ messageKey: 'inbound_mail.still_processing' });
   });
 
   const attachment = (fileName: string, contentType: string, bytes: Buffer) => ({ fileName, contentType, contentBase64: bytes.toString('base64') });
@@ -192,5 +248,44 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
     ]);
     const referenced = new Set(rows.flatMap((row) => row.attachments.map((kept) => kept.storageKey)));
     expect([...stored.keys()].filter((key) => !referenced.has(key))).toEqual([]);
+  });
+
+  it('keeps no attachment the scanner recognises as malware, and lists it with why', async () => {
+    verdict = (bytes) => (bytes.equals(pdfCarryingEicar()) ? { outcome: 'infected', signature: 'Win.Test.EICAR_HDB-1' } : { outcome: 'clean' });
+    const result = await service.receive(
+      mail({
+        messageId: '<m6@supplier.com>',
+        attachments: [attachment('factura.pdf', 'application/pdf', pdfCarryingEicar()), attachment('recibo.pdf', 'application/pdf', samplePdf())],
+      }),
+    );
+    expect(result).toMatchObject({ accepted: true, duplicate: false });
+
+    const row = await saved((result as { messageId: string }).messageId);
+    expect(row.attachments.map((kept) => kept.fileName)).toEqual(['recibo.pdf']);
+    expect(row.skipped_attachments).toEqual([{ fileName: 'factura.pdf', reason: 'infected' }]);
+    expect([...stored.values()].some((bytes) => bytes.equals(pdfCarryingEicar()))).toBe(false);
+  });
+
+  it('receives nothing while the scanner gives no verdict, so the sender’s server delivers it again', async () => {
+    // The first attachment is judged and stored; the scanner stops answering at the second.
+    verdict = (bytes) => (bytes.equals(sampleXml()) ? new MalwareScanUnavailable('no answer within 30000 ms') : { outcome: 'clean' });
+    const before = new Set(stored.keys());
+    const delivery = mail({
+      messageId: '<m7@supplier.com>',
+      attachments: [attachment('uno.pdf', 'application/pdf', samplePdf()), attachment('dos.xml', 'application/xml', sampleXml())],
+    });
+    await expect(service.receive(delivery)).rejects.toMatchObject({ status: 503, code: MALWARE_SCAN_UNAVAILABLE });
+
+    const [{ n }] = await admin.query(`SELECT count(*)::int AS n FROM inbound_messages WHERE organization_id = $1 AND message_id = $2`, [
+      organizationId,
+      '<m7@supplier.com>',
+    ]);
+    expect(n).toBe(0);
+    // What was stored before the scanner stopped answering is gone again.
+    expect([...stored.keys()].filter((key) => !before.has(key))).toEqual([]);
+
+    // Delivered again once the scanner answers: received whole.
+    verdict = everyFileClean;
+    expect(await service.receive(delivery)).toMatchObject({ accepted: true, duplicate: false });
   });
 });

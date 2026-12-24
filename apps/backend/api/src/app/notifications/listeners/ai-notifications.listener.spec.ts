@@ -42,7 +42,7 @@ describe('AiNotificationsListener', () => {
       titleKey: 'notifications.ai.stockouts.title',
       bodyKey: 'notifications.ai.stockouts.body',
       params: { count: 4, products: 'Arroz, Aceite', date: expect.stringContaining('noviembre') },
-      link: '/inventory/predictions',
+      destination: { type: 'stock_forecast' },
       organizationId: 'org-1',
     });
     // It acted as the tenant, and gave the connection back clean.
@@ -60,7 +60,7 @@ describe('AiNotificationsListener', () => {
       expect.objectContaining({
         titleKey: 'notifications.ai.anomalies.title_critical',
         bodyKey: 'notifications.ai.anomalies.body',
-        link: '/reports/anomalies',
+        destination: { type: 'anomalies' },
       }),
     );
   });
@@ -89,7 +89,7 @@ describe('AiNotificationsListener', () => {
       titleKey: 'notifications.ai.manager_report.title',
       bodyKey: 'notifications.ai.manager_report.body',
       params: { month: 'September 2026' },
-      link: '/reports/manager-report?id=rep-1',
+      destination: { type: 'manager_report', id: 'rep-1' },
       organizationId: 'org-1',
     });
   });

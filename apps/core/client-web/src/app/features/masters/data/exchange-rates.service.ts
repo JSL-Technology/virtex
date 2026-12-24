@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export type ExchangeRateType = 'OFFICIAL' | 'MARKET' | 'BUY' | 'SELL';
@@ -94,7 +95,7 @@ export class ExchangeRatesService {
     return this.http.post<{ imported: number }>(`${this.url}/import`, { rates });
   }
 
-  remove(id: string): Observable<void> {
+  remove(id: string, consent: Consent<'delete_exchange_rate'>): Observable<void> {
     return this.http.delete<void>(`${this.url}/${id}`);
   }
 

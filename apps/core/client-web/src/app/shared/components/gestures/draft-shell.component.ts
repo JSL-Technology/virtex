@@ -1,4 +1,5 @@
 import {
+  AfterContentChecked,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -17,6 +18,11 @@ import { Subscription, merge } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, ArrowLeft, AlertTriangle, Check, Loader } from 'lucide-angular';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { injectMissingReads } from '../../../core/http/reads/window-surface';
+import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
+import { VxBadgeComponent } from '../badge';
+import { VxErrorStateComponent } from '../feedback/error-state.component';
 import { RelationshipMapLinkComponent } from '../relationship-map-link';
 
 /** Un fallo de validación, con el campo al que pertenece. */
@@ -66,18 +72,34 @@ const COMMON_FIELD_KEYS: Record<string, string> = {
   vendorId: 'shell.field.supplier',
 };
 
+/** What the window says instead of the form when the record it is about could not be read. */
+const UNREAD = {
+  absent: { title: 'shell.unread.absent_title', help: 'shell.unread.absent_help', retry: false },
+  denied: { title: 'shell.unread.denied_title', help: 'window_reads.denied_help', retry: false },
+  offline: { title: 'shell.unread.failed_title', help: 'shell.unread.failed_help', retry: true },
+  failed: { title: 'shell.unread.failed_title', help: 'shell.unread.failed_help', retry: true },
+} as const;
+
 @Component({
   selector: 'vx-draft-shell',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, RelationshipMapLinkComponent],
+  imports: [TranslateModule, LucideAngularModule, RelationshipMapLinkComponent, VxBadgeComponent, VxErrorStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './draft-shell.component.html',
   styleUrls: ['./draft-shell.component.scss'],
 })
-export class DraftShellComponent {
+export class DraftShellComponent implements AfterContentChecked {
   /** Nombre del borrador, ya compuesto: `Nueva factura`, `Editar producto — Tornillo M6`. */
   readonly title = input.required<string>();
   readonly subtitle = input<string | null>(null);
+
+  /**
+   * The record's own name, once it is known: «Colmado La Esquina», «Tornillo M6».
+   *
+   * It names the window, so two open customers are not two tabs called «Editar cliente», and it is
+   * the heading for whoever only looks: «Editar cliente» over fields they cannot edit is not true.
+   */
+  readonly recordName = input<string | null | undefined>(null);
 
   /** Hay cambios sin guardar. */
   readonly dirty = input(false);
@@ -122,7 +144,14 @@ export class DraftShellComponent {
   /** Se incrementa con cada cambio de validez del formulario, para reevaluar la poda. */
   private readonly formRevision = signal(0);
 
+  private readonly tab = inject(TAB_CONTEXT, { optional: true });
+
   constructor() {
+    effect(() => {
+      const name = this.recordName();
+      if (name) this.tab?.setTitle(name);
+    });
+
     let subscription: Subscription | null = null;
     effect((onCleanup) => {
       const group = this.effectiveForm();
@@ -137,6 +166,17 @@ export class DraftShellComponent {
       );
       onCleanup(() => subscription?.unsubscribe());
     });
+  }
+
+  /**
+   * Quien solo consulta lee los campos con su valor y no puede escribir en ellos.
+   *
+   * Se comprueba en cada pasada y no una vez: una línea que llega con los datos se añade habilitada, y
+   * una página que habilita un campo según otro («tiene existencias») lo hace sin avisar a nadie.
+   */
+  ngAfterContentChecked(): void {
+    const form = this.effectiveForm();
+    if (this.lookingOnly() && form?.enabled) form.disable({ emitEvent: false });
   }
 
   /**
@@ -235,6 +275,30 @@ export class DraftShellComponent {
    */
   readonly readOnly = input(false);
 
+  /**
+   * What the person looking may do here, from the window's own declaration (`editPermission`).
+   *
+   * The page does not pass it: a permission each page had to remember is the one 33 of 35 forgot
+   * (auditoría V-06).
+   */
+  private readonly access = injectScreenAccess();
+  /**
+   * The record to edit did not come back, and why.
+   *
+   * There is then no form: an edit window whose record was not read was a blank form with «Save»
+   * active, which said «new» to the person and overwrote the record with whatever they typed.
+   */
+  protected readonly reads = injectMissingReads();
+  protected readonly unread = computed(() => {
+    const kind = this.reads.subject();
+    return kind && UNREAD[kind];
+  });
+  /** Nothing to save: the record does not allow it, this person does not, or it is not here. */
+  protected readonly locked = computed(() => this.readOnly() || !this.access.canEdit() || !!this.unread());
+  /** Said only when it is the person's: a posted document already shows why in its status. */
+  protected readonly lookingOnly = computed(() => !this.access.canEdit());
+  protected readonly heading = computed(() => (this.lookingOnly() && this.recordName()) || this.title());
+
   readonly saveLabelKey = input('common.save');
   readonly cancelLabelKey = input('common.cancel');
 
@@ -302,9 +366,10 @@ export class DraftShellComponent {
    * Un botón gris no dice qué falta: el usuario repasa el formulario buscando el campo culpable,
    * que suele estar fuera de la pantalla. Pulsar y recibir el resumen —con enlaces a los campos—
    * responde la pregunta en un clic. Solo se bloquea mientras se guarda, que es lo único que un
-   * segundo clic puede estropear de verdad.
+   * segundo clic puede estropear de verdad. Donde no hay nada que guardar no hay botón, y tampoco
+   * envía: Intro en un campo pasa por aquí igual que el clic.
    */
-  protected readonly canSubmit = computed(() => !this.saving() && !this.submitted());
+  protected readonly canSubmit = computed(() => !this.saving() && !this.submitted() && !this.locked());
 
   /**
    * Llevar el foco al campo que el resumen nombra.

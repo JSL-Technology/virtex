@@ -9,7 +9,7 @@ import { StorageService } from '../storage/storage.service';
 import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 import { UploadInspector } from '../common/uploads/upload-inspector';
 import { withTenant } from '../shared/tenancy/tenant-job';
-import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
+import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import {
   InboundMailHandlerRegistry,
   InboundMailMessage,
@@ -85,14 +85,26 @@ export class InboundMailService {
     return rows.map((row) => this.publicMailbox(row));
   }
 
-  /** Create the company's address for a purpose, or give it a new token (the old address stops working). */
-  async rotate(organizationId: string, purpose: InboundMailPurpose, userId: string) {
-    const existing = await this.mailboxes.findOne({ where: { organizationId, purpose } });
-    const token = randomBytes(16).toString('hex');
-    const saved = await this.mailboxes.save(
-      existing ? Object.assign(existing, { token, active: true }) : this.mailboxes.create({ organizationId, purpose, token, active: true, allowedSenders: [], createdByUserId: userId }),
-    );
-    return this.publicMailbox(saved);
+  /**
+   * The company's address for a purpose, created if it has none. Asked twice at once it is one
+   * address: creating and replacing were the same call, so the second window silently cut off the
+   * address the first had just handed out (auditoría V-31).
+   */
+  async create(organizationId: string, purpose: InboundMailPurpose, userId: string) {
+    await this.mailboxes
+      .createQueryBuilder()
+      .insert()
+      .values({ organizationId, purpose, token: newToken(), active: true, allowedSenders: [], createdByUserId: userId })
+      .orIgnore()
+      .execute();
+    return this.publicMailbox(await this.mailboxes.findOneOrFail({ where: { organizationId, purpose } }));
+  }
+
+  /** Give the address a new token: the old address stops working. */
+  async rotate(organizationId: string, purpose: InboundMailPurpose) {
+    const mailbox = await this.mailboxes.findOne({ where: { organizationId, purpose } });
+    if (!mailbox) throw new NotFoundError('inbound_mail.mailbox_not_found');
+    return this.publicMailbox(await this.mailboxes.save(Object.assign(mailbox, { token: newToken(), active: true })));
   }
 
   async updateMailbox(organizationId: string, purpose: InboundMailPurpose, change: { active?: boolean; allowedSenders?: string[] }) {
@@ -179,8 +191,9 @@ export class InboundMailService {
   /**
    * The attachments the mailbox keeps, stored as what their bytes are, and the ones it does not,
    * with why. Kept in the order they came, up to `MAX_ATTACHMENTS`; an attachment refused for what
-   * it is does not use up a place. When storing one fails, the ones already stored are removed:
-   * the message is not received, and the sender's server delivers it again.
+   * it is does not use up a place. When storing one fails, or the malware scanner gives no verdict
+   * on one, the ones already stored are removed: the message is not received, the webhook fails,
+   * and whatever receives the company's mail has to post it again.
    */
   private async keep(
     organizationId: string,
@@ -335,7 +348,8 @@ export class InboundMailService {
       receivedAt: row.receivedAt,
       status: row.status,
       reason: row.reason,
-      records: row.records,
+      // What each one is and how it is called: a message read before a screen moved opens the screen of today.
+      records: row.records.map(({ type, id, label }) => ({ type, id, label })),
       review: row.review,
       attachments: row.attachments.map(({ id, fileName, mimeType, size }) => ({ id, fileName, mimeType, size })),
       skippedAttachments: row.skippedAttachments ?? [],
@@ -357,10 +371,29 @@ export class InboundMailService {
   async dismiss(organizationId: string, purpose: InboundMailPurpose, id: string, userId: string) {
     const row = await this.messages.findOne({ where: { id, organizationId, purpose } });
     if (!row) throw new NotFoundError('inbound_mail.message_not_found');
-    row.status = 'DISMISSED';
-    row.resolvedByUserId = userId;
-    await this.messages.save(row);
-    return { id: row.id, status: row.status };
+    if (row.status === 'DISMISSED') return { id, status: row.status };
+    // Only from the status it was read in: a message being read now would come back when it finishes.
+    const { affected } = row.status === 'PROCESSING' ? { affected: 0 } : await this.messages.update(
+      { id, organizationId, status: row.status },
+      { status: 'DISMISSED', statusBeforeDismissal: row.status, resolvedByUserId: userId },
+    );
+    if (!affected) throw new ConflictError('inbound_mail.still_processing');
+    return { id, status: 'DISMISSED' as const };
+  }
+
+  /** Takes back a dismissal: the message returns to the inbox as it was. */
+  async restore(organizationId: string, purpose: InboundMailPurpose, id: string) {
+    const row = await this.messages.findOne({ where: { id, organizationId, purpose } });
+    if (!row) throw new NotFoundError('inbound_mail.message_not_found');
+    const status = row.statusBeforeDismissal;
+    const { affected } = !status ? { affected: 0 } : await this.messages.update(
+      { id, organizationId, status: 'DISMISSED' },
+      { status, statusBeforeDismissal: null, resolvedByUserId: null },
+    );
+    if (!status || !affected) throw new ConflictError('inbound_mail.not_archived');
+    // Archived before it was read: its turn passed, so it asks for another.
+    if (status === 'RECEIVED') await this.enqueue(row);
+    return { id, status };
   }
 
   /** One attachment of a message, to open from the inbox. */
@@ -372,6 +405,9 @@ export class InboundMailService {
     return { attachment, file };
   }
 }
+
+/** The secret part of an address: whoever knows it can write to the company's inbox. */
+const newToken = (): string => randomBytes(16).toString('hex');
 
 /** Whether saving failed because the company already has a message with this Message-ID. */
 function isSameMessage(error: unknown): boolean {

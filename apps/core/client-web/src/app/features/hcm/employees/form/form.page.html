@@ -176,7 +176,7 @@
       </section>
     }
 
-    @if (current()) {
+    @if (current() && canSeePay) {
       <section class="form-section">
         <h2 class="form-section-title">{{ 'hcm.employees.form.pay_history' | translate }}</h2>
         <!--
@@ -202,13 +202,13 @@
                   <td>{{ 'hcm.employees.form.frequency_label.' + pay.payFrequency | translate }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="3" class="muted">{{ 'hcm.employees.form.no_pay' | translate }}</td></tr>
+                <tr><td colspan="3" class="muted">{{ 'hcm.employees.form.no_pay' | vxNone }}</td></tr>
               }
             </tbody>
           </table>
         </div>
 
-        @if (addingPay()) {
+        @if (canSetPay && addingPay()) {
           <div class="action-box">
             <label class="field" for="agingAsOf">
               <span>{{ 'hcm.employees.form.effective_from' | translate }}</span>
@@ -229,13 +229,16 @@
               </button>
             </div>
           </div>
-        } @else {
+        } @else if (canSetPay) {
           <button type="button" class="secondary-button" (click)="addingPay.set(true)">
             {{ 'hcm.employees.form.add_pay' | translate }}
           </button>
         }
       </section>
 
+    }
+
+    @if (current() && canCalculateSeverance) {
       <section class="form-section">
         <h2 class="form-section-title">{{ 'hcm.employees.form.severance_calculation' | translate }}</h2>
         <p class="section-note">{{ 'hcm.employees.form.severance_help' | translate }}</p>

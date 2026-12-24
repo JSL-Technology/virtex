@@ -5,6 +5,7 @@ import { SettingsSectionComponent } from '../../shared/settings-section.componen
 import { SettingsSaveBarComponent } from '../../shell';
 import { SECTION_DECLARATIONS } from '../settings-declarations';
 import { CombinedSettingsPage } from '../combined-sections';
+import { CanOpenDirective } from '../../../../core/modules/can-open.directive';
 
 /**
  * Every default account in one place: sales, purchases, cash, assets, currency, taxes, closing,
@@ -16,7 +17,7 @@ import { CombinedSettingsPage } from '../combined-sections';
 @Component({
   selector: 'app-default-accounts-page',
   standalone: true,
-  imports: [TranslateModule, RouterLink, SettingsSectionComponent, SettingsSaveBarComponent],
+  imports: [CanOpenDirective, TranslateModule, RouterLink, SettingsSectionComponent, SettingsSaveBarComponent],
   template: `
     <div class="combined">
       @for (block of declarations; track block.section) {
@@ -27,7 +28,7 @@ import { CombinedSettingsPage } from '../combined-sections';
       }
       <p class="combined__links">
         {{ 'settings.sections.default_accounts_links' | translate }}
-        <a routerLink="/accounting/chart-of-accounts">{{ 'settings.sections.go_chart_of_accounts' | translate }}</a>
+        <a routerLink="/accounting/chart-of-accounts" [appCanOpen]="'/accounting/chart-of-accounts'">{{ 'settings.sections.go_chart_of_accounts' | translate }}</a>
       </p>
       @if (canEdit()) {
         <vx-settings-save-bar [dirty]="dirty()" [saving]="saving()" (save)="save()" (discard)="discard()" />

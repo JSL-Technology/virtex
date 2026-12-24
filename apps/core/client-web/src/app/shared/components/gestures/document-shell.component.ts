@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, ArrowLeft, AlertTriangle, RotateCw, PanelRight } from 'lucide-angular';
+import { LucideAngularModule, ArrowLeft, PanelRight } from 'lucide-angular';
 import { VxBadgeComponent, VxTone } from '../badge';
+import { VxErrorStateComponent } from '../feedback/error-state.component';
 import { RelationshipMapLinkComponent } from '../relationship-map-link';
 
 /**
@@ -34,7 +35,7 @@ export type DocumentTone = VxTone;
 @Component({
   selector: 'vx-document-shell',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, VxBadgeComponent, RelationshipMapLinkComponent],
+  imports: [TranslateModule, LucideAngularModule, VxBadgeComponent, VxErrorStateComponent, RelationshipMapLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './document-shell.component.html',
   styleUrls: ['./document-shell.component.scss'],
@@ -77,8 +78,6 @@ export class DocumentShellComponent {
   protected readonly SKELETON = [1, 2, 3, 4] as const;
 
   protected readonly BackIcon = ArrowLeft;
-  protected readonly AlertIcon = AlertTriangle;
-  protected readonly ReloadIcon = RotateCw;
   protected readonly AsideIcon = PanelRight;
 
   protected readonly state = computed<'loading' | 'error' | 'content'>(() => {

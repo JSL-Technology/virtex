@@ -24,7 +24,7 @@ import { ApplyCategoryDto, ReconciliationAccountSettingsDto } from './dto/reconc
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { UploadStatementDto } from './dto/upload-statement.dto';
-import { ConfirmMatchDto } from './dto/confirm-match.dto';
+import { ConfirmMatchDto, UnmatchManyDto } from './dto/confirm-match.dto';
 import { ExcludeTransactionDto } from './dto/exclude-transaction.dto';
 import { ReopenStatementDto } from './dto/reopen-statement.dto';
 import {
@@ -111,6 +111,14 @@ export class ReconciliationController {
   @ApiOperation({ summary: 'Undo every match of the statement confirmed without a person.' })
   undoAutomatic(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.reconciliation.undoAutomatic(id, user.organizationId, user.id);
+  }
+
+  @Post('statements/:id/unmatch')
+  @HttpCode(HttpStatus.OK)
+  @HasPermission(PERMISSIONS.RECONCILIATION_MATCH)
+  @ApiOperation({ summary: 'Undo the matches one action made, all of them or none.' })
+  unmatchMany(@Param('id', UuidParamPipe) id: string, @Body() dto: UnmatchManyDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.reconciliation.unmatchMany(id, dto.matchIds, user.organizationId, user.id);
   }
 
   @Get('statements/:id/categories')

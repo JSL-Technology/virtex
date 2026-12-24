@@ -1,31 +1,23 @@
 {
-  "unauthorized.403_forbidden": {
-    "literal": "403 Forbidden"
-  },
   "unauthorized.access_denied": {
     "es": "Acceso denegado",
     "en": "Access denied",
     "pt": "Acesso negado"
+  },
+  "unauthorized.ask_for_it": {
+    "es": "Si la necesitas para tu trabajo, pídela: a los administradores de tu empresa les llega un aviso y pueden darte el permiso.",
+    "en": "If you need it for your work, ask for it: your company’s administrators get a notice and can give you the permission.",
+    "pt": "Se você precisa dela para o seu trabalho, peça: os administradores da sua empresa recebem um aviso e podem dar a permissão."
   },
   "unauthorized.back_dashboard": {
     "es": "Volver al panel",
     "en": "Back to the dashboard",
     "pt": "Voltar ao painel"
   },
-  "unauthorized.error": {
-    "es": "Error:",
-    "en": "Error:",
-    "pt": "Erro:"
-  },
-  "unauthorized.if_you_believe_mistake_contact_your": {
-    "es": "Si crees que esto es un error, contacta al administrador del sistema o solicita los permisos necesarios.",
-    "en": "If you believe this is a mistake, contact your system administrator or request the permissions you need.",
-    "pt": "Se você acha que isso é um erro, fale com o administrador do sistema ou solicite as permissões necessárias."
-  },
-  "unauthorized.not_sure_which_permissions_you_need": {
-    "es": "¿No sabes qué permisos necesitas?",
-    "en": "Not sure which permissions you need?",
-    "pt": "Não sabe de quais permissões precisa?"
+  "unauthorized.refused": {
+    "es": "No tienes permiso para abrir esta pantalla.",
+    "en": "You do not have permission to open this screen.",
+    "pt": "Você não tem permissão para abrir esta tela."
   },
   "unauthorized.request_failed": {
     "es": "No se pudo enviar la solicitud.",
@@ -62,19 +54,14 @@
     "en": "Request sent to {{count}} administrator(s).",
     "pt": "Solicitação enviada a {{count}} administrador(es)."
   },
-  "unauthorized.requested_path": {
-    "es": "Ruta solicitada:",
-    "en": "Requested path:",
-    "pt": "Caminho solicitado:"
+  "unauthorized.screen_refused": {
+    "es": "No tienes permiso para abrir «{{screen}}».",
+    "en": "You do not have permission to open “{{screen}}”.",
+    "pt": "Você não tem permissão para abrir «{{screen}}»."
   },
   "unauthorized.title": {
     "es": "Acceso denegado",
     "en": "Access denied",
     "pt": "Acesso negado"
-  },
-  "unauthorized.you_do_not_have_permissions_needed": {
-    "es": "No tienes los permisos necesarios para acceder a este recurso.",
-    "en": "You do not have the permissions needed to reach this resource.",
-    "pt": "Você não tem as permissões necessárias para acessar este recurso."
   }
 }

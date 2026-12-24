@@ -3,6 +3,8 @@ import { Injectable, inject, isDevMode } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
+import { asRemedy } from '@virtex/shared/types';
+import type { Remedy } from '@virtex/shared/types';
 import {
   VirtexTranslateStore,
   errorCodeOf,
@@ -17,7 +19,7 @@ import {
  *
  * The API answers a failure with names, never prose:
  *
- *     { statusCode, code, messageKey, params, fieldErrors?, timestamp, path }
+ *     { statusCode, code, messageKey, params, remedy?, fieldErrors?, timestamp, path }
  *
  * `code` is a stable machine identifier the client may branch on — a two-factor challenge and a
  * blocked account are both 401 and lead to different screens. `messageKey` and `params` are the
@@ -87,6 +89,8 @@ export interface AppError {
    * leaves the reader retrying into the same wall.
    */
   retryAfterSeconds?: number | null;
+  /** Where the person solves it, when the server knows of one place. */
+  remedy?: Remedy | null;
 }
 
 interface ErrorBody {
@@ -130,6 +134,7 @@ export class ErrorHandlerService {
       fieldErrors: this.resolveFieldErrors(error),
       params: this.paramsFor(error),
       retryAfterSeconds: retryAfterOf(error),
+      remedy: asRemedy(error?.error?.remedy),
     };
   }
 

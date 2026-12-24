@@ -1,5 +1,8 @@
+import { consentGiven } from '@virtex/shared/ui-consent';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { InvoiceDetailPage } from './detail.page';
+import { offerOf, reasonOf } from '../../../../testing/document-actions';
+import type { MenuItem } from '../../../shared/components/context-menu';
 import { InvoicesService } from '../../../core/services/invoices';
 import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
@@ -13,6 +16,9 @@ describe('InvoiceDetailPage', () => {
   let fixture: ComponentFixture<InvoiceDetailPage>;
   let mockInvoicesService: Partial<Record<keyof InvoicesService, jest.Mock>>;
   let mockNotificationService: Partial<Record<keyof NotificationService, jest.Mock>>;
+
+  /** What the document's own bar offers. */
+  const actions = () => (component as unknown as { actions: () => MenuItem[] }).actions();
 
   beforeEach(async () => {
     mockInvoicesService = {
@@ -56,26 +62,30 @@ describe('InvoiceDetailPage', () => {
 
   // FAC-INV-05: the screen offers a debit note only where the server would issue one.
   it('offers a debit note only in a market whose regime issues them', () => {
-    const issued = { type: 'INVOICE', status: 'Pending' } as never;
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
     expect(component.debitNotesSupported()).toBe(false);
-    expect(component.canDebit(issued)).toBe(false);
+    expect(offerOf(actions()).absent).toContain('debit-note');
   });
 
   // QA-03: a credit note was issued from this screen against the rejected E310000000004.
   it('offers no note on a document the authority rejected, and offers them again once reissued', () => {
-    const issued = { type: 'INVOICE', status: 'Pending', total: 2950, creditedTotal: 0 } as never;
-    expect(component.canCredit(issued)).toBe(true);
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
+    const collect = () => actions().find((action) => action.id === 'collect');
+    expect(offerOf(actions()).free).toContain('credit-note');
+    expect(collect()?.primary).toBe(true);
     component.rejection.set({ cause: 'REJECTED', numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
-    expect(component.canCredit(issued)).toBe(false);
-    expect(component.canDebit(issued)).toBe(false);
+    expect(reasonOf(actions(), 'credit-note')).toEqual({ key: 'invoices.detail.correct_it_first' });
+    // It may still be collected, and it is not what the document asks for first (QA-20).
+    expect(offerOf(actions()).free).toContain('collect');
+    expect(collect()?.primary).toBe(false);
     // Reissued: the history stays, the document stands again.
     component.rejection.set({ cause: null, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [{} as never] });
-    expect(component.canCredit(issued)).toBe(true);
+    expect(offerOf(actions()).free).toContain('credit-note');
   });
 
   // QA-05: an E44 with ITBIS, refused by the rules before it was sent, sat in error with no way out.
   it('a document the authority never received takes no note, and says why its rules refused it', () => {
-    const issued = { type: 'INVOICE', status: 'Pending', total: 2950, creditedTotal: 0 } as never;
+    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
     component.rejection.set({
       cause: 'NEVER_DELIVERED',
       numberReusable: true,
@@ -90,8 +100,7 @@ describe('InvoiceDetailPage', () => {
     });
     expect(component.neverReceived()).toBe(true);
     expect(component.rejectedByAuthority()).toBe(false);
-    expect(component.canCredit(issued)).toBe(false);
-    expect(component.canDebit(issued)).toBe(false);
+    expect(reasonOf(actions(), 'credit-note')).toEqual({ key: 'invoices.detail.correct_it_first' });
     // Without a catalogue the key stands for its words: what matters is that each reason is shown.
     expect(component.refusalReasons()).toEqual([{ field: 'IndicadorFacturacion', text: 'einvoicing.do.document_type_cannot_carry_itbis' }]);
   });
@@ -248,10 +257,11 @@ describe('InvoiceDetailPage', () => {
     component.setCreditAdjustmentReason('PRICE_REDUCTION');
     component.creditReason.set('Rebaja acordada con el cliente');
     component.setCreditQuantity('line-1', '1');
-    component.confirmCredit();
+    component.confirmCredit(consentGiven('issue_credit_note'));
 
     expect(mockInvoicesService.createCreditNote).toHaveBeenCalledWith(
       '1',
+      expect.objectContaining({ action: 'issue_credit_note' }),
       expect.objectContaining({ adjustmentReason: 'PRICE_REDUCTION', reason: 'Rebaja acordada con el cliente' }),
     );
   });
@@ -268,9 +278,9 @@ describe('InvoiceDetailPage', () => {
     expect(component.reissueName()).toBe('Test Customer');
     component.reissueName.set('Cliente Corregido SRL');
     component.reissueReason.set('Razón social corregida');
-    component.confirmReissue();
+    component.confirmReissue(consentGiven('reissue_rejected_invoice'));
 
-    expect(mockInvoicesService.reissueRejected).toHaveBeenCalledWith('1', { reason: 'Razón social corregida', customerName: 'Cliente Corregido SRL' });
+    expect(mockInvoicesService.reissueRejected).toHaveBeenCalledWith('1', { reason: 'Razón social corregida', customerName: 'Cliente Corregido SRL' }, expect.objectContaining({ action: 'reissue_rejected_invoice' }));
     expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('invoices.detail.rejection.reissued', { number: 'E310000000002' });
     expect(component.reissuing()).toBe(false);
   });
@@ -281,7 +291,7 @@ describe('InvoiceDetailPage', () => {
     component.invoice.set(invoice);
     component.openReissue(invoice);
     component.reissueReason.set('no');
-    component.confirmReissue();
+    component.confirmReissue(consentGiven('reissue_rejected_invoice'));
     expect(mockInvoicesService.reissueRejected).not.toHaveBeenCalled();
     expect(mockNotificationService.showError).toHaveBeenCalledWith('invoices.detail.credit_note_reason_too_short');
   });

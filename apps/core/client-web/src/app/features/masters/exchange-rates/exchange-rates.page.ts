@@ -9,7 +9,7 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { DateRangeValue, VX_DATE, orderedRange } from '../../../shared/components/date';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
-import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { Currency, CurrenciesService } from '../data/currencies.service';
 import {
@@ -60,7 +60,7 @@ export class ExchangeRatesPage implements OnInit {
   private readonly rates = inject(ExchangeRatesService);
   private readonly currenciesApi = inject(CurrenciesService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly locale = inject(LocaleStore);
 
   protected readonly AddIcon = PlusCircle;
@@ -247,15 +247,9 @@ export class ExchangeRatesPage implements OnInit {
 
   async remove(row: ExchangeRateRow): Promise<void> {
     if (row.scope !== 'TENANT') return;
-    const confirmed = await this.dialog.confirm({
-      title: 'currencies.rates.delete_title',
-      message: 'currencies.rates.delete_message',
-      messageParams: { pair: `${row.fromCurrency}/${row.toCurrency}`, date: row.date },
-      confirmText: 'currencies.rates.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.rates.remove(row.id).subscribe({
+    const consent = await this.consequences.ask('delete_exchange_rate', { pair: `${row.fromCurrency}/${row.toCurrency}`, date: row.date });
+    if (!consent) return;
+    this.rates.remove(row.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('currencies.rates.deleted');
         this.load();

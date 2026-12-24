@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 /** Which AI features the tenant's plan includes and the server can serve right now. */
@@ -283,7 +284,7 @@ export class AiService {
     return this.http.post<EngineRun>(`${this.url}/anomalies/runs`, {});
   }
 
-  feedback(id: string, verdict: 'USEFUL' | 'FALSE_POSITIVE', comment?: string): Observable<Anomaly> {
+  feedback(id: string, verdict: 'USEFUL' | 'FALSE_POSITIVE', consent: Consent<'judge_anomaly'>, comment?: string): Observable<Anomaly> {
     return this.http.post<Anomaly>(`${this.url}/anomalies/${id}/feedback`, { verdict, comment });
   }
 

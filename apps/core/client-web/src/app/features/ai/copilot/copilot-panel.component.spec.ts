@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { CopilotPanelComponent } from './copilot-panel.component';
 import { CopilotApiService, CopilotChart, CopilotEvent, CopilotProposal } from './copilot-api.service';
+import { anyoneWhoCan } from '../../../../testing/screen-access';
 
 const chart: CopilotChart = {
   id: 'g-1',
@@ -43,7 +44,7 @@ describe('CopilotPanelComponent', () => {
       conversations: jest.fn().mockReturnValue(of([])),
       create: jest.fn().mockReturnValue(of({ id: 'c-1', title: '', createdAt: '', updatedAt: '' })),
       send: jest.fn().mockReturnValue(turn),
-      confirm: jest.fn().mockReturnValue(of({ ...proposal, status: 'CONFIRMED', result: { id: 'q-1', link: '/quotes/q-1/edit', label: 'COT-1' } })),
+      confirm: jest.fn().mockReturnValue(of({ ...proposal, status: 'CONFIRMED', result: { destination: { type: 'quote', id: 'q-1' }, label: 'COT-1' } })),
       reject: jest.fn().mockReturnValue(of({ ...proposal, status: 'REJECTED' })),
       transcript: jest.fn(),
       remove: jest.fn().mockReturnValue(of(undefined)),
@@ -54,7 +55,7 @@ describe('CopilotPanelComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [CopilotPanelComponent],
-      providers: [provideRouter([]), { provide: CopilotApiService, useValue: api }],
+      providers: [anyoneWhoCan(), provideRouter([]), { provide: CopilotApiService, useValue: api }],
     }).compileComponents();
     fixture = TestBed.createComponent(CopilotPanelComponent);
     component = fixture.componentInstance;
@@ -75,7 +76,7 @@ describe('CopilotPanelComponent', () => {
       type: 'done',
       result: {
         text: '', stopReason: 'end_turn', toolsUsed: ['list_invoices'], proposals: [], answerSeq: 2,
-        sources: [{ tool: 'list_invoices', type: 'invoice', id: 'i-1', label: 'FAC-1', link: '/invoices/i-1' }],
+        sources: [{ tool: 'list_invoices', type: 'invoice', id: 'i-1', label: 'FAC-1' }],
       },
     });
     turn.complete();

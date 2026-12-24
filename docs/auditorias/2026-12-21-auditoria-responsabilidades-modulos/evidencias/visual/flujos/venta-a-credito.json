@@ -1,0 +1,102 @@
+[
+ {
+  "parte": 1,
+  "pasos": [
+   {
+    "n": 1,
+    "nombre": "Nueva cotización: cliente, línea y guardar",
+    "url": "/quotes/:id/edit",
+    "api": [
+     "201 POST /sales/quotes"
+    ],
+    "avisos": [
+     "Éxito Cotización COT-00000001 guardada."
+    ],
+    "nota": ""
+   },
+   {
+    "n": 2,
+    "nombre": "Marcar como enviada",
+    "url": "/quotes/:id/edit",
+    "api": [
+     "200 POST /sales/quotes/:id/send"
+    ],
+    "avisos": [
+     "Éxito Cotización COT-00000001 guardada.",
+     "Éxito Cotización COT-00000001 marcada como enviada."
+    ],
+    "nota": ""
+   },
+   {
+    "n": 3,
+    "nombre": "Aceptada por el cliente",
+    "url": "/quotes/:id/edit",
+    "api": [
+     "200 POST /sales/quotes/:id/accept"
+    ],
+    "avisos": [
+     "Éxito Cotización COT-00000001 marcada como enviada.",
+     "Éxito Cotización COT-00000001 aceptada."
+    ],
+    "nota": ""
+   },
+   {
+    "n": 4,
+    "nombre": "Convertir en factura",
+    "url": "/invoices/:id",
+    "api": [
+     "201 POST /sales/quotes/:id/convert-to-invoice"
+    ],
+    "avisos": [
+     "Éxito La cotización COT-00000001 ya tiene su factura en borrador."
+    ],
+    "nota": "pregunta: Convertir en factura Se creará una factura en borrador con las líneas de la cotización COT-00000001. La emites cuando corresponda. Cancelar Convertir en factura"
+   }
+  ]
+ },
+ {
+  "parte": 2,
+  "pasos": [
+   {
+    "n": 1,
+    "nombre": "La factura en borrador",
+    "url": "/invoices/:id",
+    "api": [],
+    "avisos": [],
+    "nota": "Factura de venta #FAC-00000002 BORRADOR Consumidor final Imprimir Enviar PDF Copiar de Copiar a Más Mapa de relaciones Contenido Logística Finanzas QA-CONTA33 1797909649438 RNC: 135494383 Fecha 22/12/2026 Vencimiento 22/12/2026 e-NCF: Sin asignar Moneda DOP FA"
+   },
+   {
+    "n": 2,
+    "nombre": "Emitir",
+    "url": "/invoices/:id",
+    "api": [
+     "200 POST /invoices/:id/issue"
+    ],
+    "avisos": [
+     "Éxito Documento emitido con el comprobante B0200000002."
+    ],
+    "nota": "pregunta: Qué ocurrirá al emitir PRECONDICIONES El documento está en borrador y puede emitirse. Secuencia fiscal disponible — siguiente: B0200000002 EFECTOS Número fiscal que se consume B0200000002 Cancelar Emitir"
+   },
+   {
+    "n": 3,
+    "nombre": "Registrar cobro",
+    "url": "/customer-receipts/new?customerId=:id&invoiceId=:id",
+    "api": [],
+    "avisos": [],
+    "nota": "Nuevo recibo Recibos de cliente Sin cambios Cancelar Guardar Cliente * Fecha Cuenta de caja o banco * Monto recibido * Moneda La moneda la determina la cuenta bancaria. Forma de pago Transferencia Efectivo Cheque Tarjeta Otro Referencia Facturas a aplicar Pulsa una factura para añadirla al recibo. FAC-00000002 · RD$1,180.00 Fact"
+   },
+   {
+    "n": 4,
+    "nombre": "Guardar el cobro",
+    "url": "/customer-receipts",
+    "api": [
+     "201 POST /customer-payments"
+    ],
+    "avisos": [
+     "Éxito Cobro registrado."
+    ],
+    "nota": " | Recibos de cliente 2 Nuevo recibo Número Cliente Fecha Monto No aplicado Estado REC-2026-000002 Consumidor final 22/12/2026 RD$1,180.00 0.00 Contabilizado REC-2026-000001 QA- Colmado La Esquina 21/12/2026 RD$10,000.00 0.00 Contabilizado"
+   }
+  ]
+ }
+]

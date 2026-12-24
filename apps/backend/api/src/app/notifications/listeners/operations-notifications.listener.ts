@@ -86,7 +86,7 @@ export class OperationsNotificationsListener {
         titleKey: 'notifications.member_joined.title',
         bodyKey: 'notifications.member_joined.body',
         params: { name: event.name || event.email, email: event.email },
-        link: '#settings/users',
+        destination: { type: 'settings_users' },
         organizationId: event.organizationId,
       });
     }
@@ -101,7 +101,7 @@ export class OperationsNotificationsListener {
         titleKey: PAYROLL_KEYS[step].title,
         bodyKey: PAYROLL_KEYS[step].body,
         params: { name: event.name, amount: format(event.totalNet, language, event.currencyCode) },
-        link: `/payroll/runs/${event.runId}`,
+        destination: { type: 'payroll_run', id: event.runId },
         organizationId: event.organizationId,
       });
     }

@@ -121,7 +121,7 @@ export class WebhookDialogComponent implements OnInit {
     const form = { name: this.name().trim(), url: this.url().trim(), events: this.chosen() };
     if (!webhook) return this.api.createWebhook(form).pipe(map(({ secret }) => secret));
     return this.act() === 'rotate'
-      ? this.api.rotateWebhookSecret(webhook.id, this.overlap()).pipe(map(({ secret }) => secret))
+      ? this.api.rotateWebhookSecret(webhook, this.overlap()).pipe(map(({ secret }) => secret))
       : this.api.updateWebhook(webhook.id, form).pipe(map(() => null));
   }
 }

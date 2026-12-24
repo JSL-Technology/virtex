@@ -28,10 +28,17 @@ export const HISTORICAL = [
   { path: /^docs\/superpowers\//, why: 'planes de trabajo ya ejecutados' },
   { path: /^docs\/qa\//, why: 'rondas de QA fechadas' },
   { path: /^docs\/plataforma\/01-evaluacion-de-la-propuesta\.md$/, why: 'evaluación de partida, del 29-11-2026' },
+  { path: /^docs\/plataforma\/[\w-]+\/evidencias\/(?:terceros|estandares)\/.+\//, why: 'copias de estándares y librerías de terceros, que citan su propio repositorio' },
   { path: /^docs\/(?:AUDITORIA_I18N|INFORME_AUDITORIA_MODULOS_2026|INVENTARIO_Y_RACIONALIZACION)\.md$/, why: 'auditorías fechadas anteriores a docs/auditorias' },
   { path: /^docs\/(?:MODULE_ANALYSIS|MERGE_FROM_SPECIAL_ENIGMA)\.md$/, why: 'registro de la fusión con otro repositorio' },
   { path: /^(?:AUDITORIA_\w+|SECURITY_AUDIT_\w+)\.md$/, why: 'auditorías fechadas de la raíz' },
 ];
+
+/**
+ * Lists of documents still to be obtained, by the name each will be kept under: their file names are
+ * the request, not a citation. Their links are read like any other's.
+ */
+export const AWAITED = [{ path: /^docs\/plataforma\/fuentes-por-descargar\.md$/, why: 'fuentes que faltan por descargar y su columna «Guardar como»' }];
 
 /**
  * Files a living document names that are not of this repository, each with what makes it: naming
@@ -44,6 +51,13 @@ export const NOT_OF_THE_REPOSITORY = new Map([
   ['do-ca-bundle.manifest.json', 'lo escribe tools/trust/build-ca-bundle.mjs'],
   ['indice.csv', 'archivo fiscal que descarga el cliente'],
   ['LEEME.txt', 'archivo fiscal que descarga el cliente'],
+  ['RNC_Contribuyentes_Actualizado_19_Dic_2026.csv', 'padrón de la DGII: datos de personas, no se sube'],
+  ['rnc.py', 'python-stdnum: leído y citado por su huella, no se sube'],
+  ['cedula.py', 'python-stdnum: leído y citado por su huella, no se sube'],
+  ['stdnum/do/rnc.py', 'python-stdnum: leído y citado por su huella, no se sube'],
+  ['stdnum/do/cedula.py', 'python-stdnum: leído y citado por su huella, no se sube'],
+  ['security.txt', 'lo sirve un dominio público (RFC 9116); lo propone el ADR-0033'],
+  ['openapi.public.json', 'contrato que propone guardar el ADR-0033'],
 ]);
 
 const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter((path) => path && existsSync(join(ROOT, path)));
@@ -80,7 +94,8 @@ export function brokenCitations(document, text) {
   // A fenced block is an example or a command, not a citation.
   const prose = text.replace(/^(```|~~~)[\s\S]*?^\1/gm, (block) => block.replace(/[^\n]/g, ' '));
   const lineOf = (index) => prose.slice(0, index).split('\n').length;
-  for (const match of prose.matchAll(/`([^`\n]+)`/g)) {
+  const awaits = AWAITED.some((list) => list.path.test(document));
+  for (const match of awaits ? [] : prose.matchAll(/`([^`\n]+)`/g)) {
     const path = citedPath(match[1]);
     if (path && !resolves(path, document)) broken.push({ line: lineOf(match.index), path });
   }

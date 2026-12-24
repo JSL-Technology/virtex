@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, Search, X, ChevronDown, Clock } from 'lucide-angular';
+import { type LucideIconData, LucideAngularModule, Search, X, ChevronDown, Clock } from 'lucide-angular';
 import { TabStateService } from '../tab-state.service';
 import { TabSearchService } from '../tab-search.service';
 import { resolveTabIcon } from './tab-icon';
@@ -117,7 +117,7 @@ export class TabSearchPanelComponent {
     });
   }
 
-  protected icon(name: string): unknown {
+  protected icon(name: string): LucideIconData {
     return resolveTabIcon(name);
   }
 

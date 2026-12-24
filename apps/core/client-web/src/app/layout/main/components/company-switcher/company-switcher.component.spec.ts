@@ -7,6 +7,8 @@ import { CompanySwitcherComponent } from './company-switcher.component';
 import { AuthService } from '../../../../core/services/auth';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { of } from 'rxjs';
+import { DialogService } from '../../../../core/services/dialog.service';
+import { agreedTo, answering } from '../../../../../testing/consequences';
 import { OrganizationInvitationsService } from '../../../../core/services/organization-invitations.service';
 
 /**
@@ -31,6 +33,7 @@ describe('CompanySwitcherComponent', () => {
   const received = signal<Array<Record<string, unknown>>>([]);
   let invitations: { received: typeof received; refresh: jest.Mock; accept: jest.Mock; decline: jest.Mock };
   let reloadSession: jest.Mock;
+  let dialog: ReturnType<typeof answering>;
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -38,6 +41,7 @@ describe('CompanySwitcherComponent', () => {
     navigateByUrl = jest.fn().mockResolvedValue(true);
     remember = jest.fn();
     received.set([]);
+    dialog = answering();
     reloadSession = jest.fn(() => of(true));
     invitations = {
       received,
@@ -57,6 +61,7 @@ describe('CompanySwitcherComponent', () => {
           },
         },
         { provide: OrganizationInvitationsService, useValue: invitations },
+        { provide: DialogService, useValue: dialog },
         {
           provide: ActiveOrganizationService,
           useValue: {
@@ -160,10 +165,11 @@ describe('CompanySwitcherComponent', () => {
       expect(component.answering()).toBeNull();
     });
 
-    it('rechazar no concede nada ni relee la sesión', () => {
+    it('rechazar pregunta nombrando la empresa, y no concede nada ni relee la sesión', async () => {
       received.set([INVITATION]);
-      component.declineInvitation(INVITATION as never, new Event('click'));
-      expect(invitations.decline).toHaveBeenCalledWith('inv-1');
+      await component.declineInvitation(INVITATION as never, new Event('click'));
+      expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ messageParams: { company: 'Cliente C' } }));
+      expect(invitations.decline).toHaveBeenCalledWith('inv-1', agreedTo('decline_invitation'));
       expect(reloadSession).not.toHaveBeenCalled();
     });
   });

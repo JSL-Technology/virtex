@@ -35,6 +35,8 @@ export interface PromptConfig {
    */
   minLength?: number;
   tooShort?: string;
+  /** Parameters for `tooShort`: the least it may measure, said in the sentence. */
+  tooShortParams?: Record<string, unknown>;
   /** Text the field starts with — a suggestion the reader can accept as is (literal, not a key). */
   defaultValue?: string;
 }
@@ -222,7 +224,7 @@ export class DialogService {
         minLength: config.minLength ?? 1,
         defaultValue: config.defaultValue ?? '',
         // Never an empty reason: a refused answer with no explanation reads as a broken button.
-        tooShort: this.t(config.tooShort ?? 'dialog.prompt.required'),
+        tooShort: this.t(config.tooShort ?? 'dialog.prompt.required', config.tooShortParams),
         resolve: (v) => resolve(typeof v === 'string' ? v : null),
       });
     });

@@ -104,7 +104,7 @@
             <td class="actions-column">
               @if (canCollect(invoice)) {
                 <!-- QA C-03: cobrar desde la fila, sin abrir la factura ni buscar la página de recibos. -->
-                <a
+                <a *appHasPermission="'accounts_receivable:collect'"
                   class="row-action"
                   [routerLink]="['/customer-receipts/new']"
                   [queryParams]="{ customerId: invoice.customerId, invoiceId: invoice.id }"

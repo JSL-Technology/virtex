@@ -42,6 +42,9 @@ export function authServiceMock(options: AuthServiceMockOptions = {}) {
     // The real matcher, so a spec sees `'sales:*'` and platform permissions as the screen does.
     hasPermissions: (required: string[]) => hasPermission(permissions, required),
     getPermissions$: (): Observable<string[]> => of(permissions),
+    // The plan has everything unless a spec is about what it lacks.
+    hasModule: () => true,
+    hasFeature: () => true,
 
     resolveSession: jest.fn(() => of(authenticated)),
     reloadSession: jest.fn(() => of(authenticated)),

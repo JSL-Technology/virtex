@@ -9,6 +9,7 @@ import { NotificationService } from '../../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { AiAgentsPanelComponent } from '../../../ai/agents/agents-panel.component';
 import { AiPolicyPanelComponent } from '../../../ai/policy/ai-policy-panel.component';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 
 type Availability = 'available' | 'not_in_plan' | 'provider_missing' | 'engine_offline';
 
@@ -33,7 +34,7 @@ interface FeatureUsage {
 @Component({
   selector: 'app-ai-settings-page',
   standalone: true,
-  imports: [TranslateModule, RouterLink, HasPermissionDirective, ...FORMAT_PIPES, AiAgentsPanelComponent, AiPolicyPanelComponent],
+  imports: [NonePipe, TranslateModule, RouterLink, HasPermissionDirective, ...FORMAT_PIPES, AiAgentsPanelComponent, AiPolicyPanelComponent],
   templateUrl: './ai-settings.page.html',
   styleUrls: ['./ai-settings.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

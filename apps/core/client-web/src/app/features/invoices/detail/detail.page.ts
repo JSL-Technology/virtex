@@ -1,11 +1,12 @@
-import { CanOpenDirective } from '../../../core/modules/can-open.directive';
+import { Consent, TransitionPreview } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { CountryService } from '../../../core/services/country.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
 import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
-import { Component, ChangeDetectionStrategy, HostListener, Input, signal, inject, OnInit, effect, computed, ViewChild, ElementRef, ViewContainerRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, Input, signal, inject, OnInit, effect, computed, ViewChild, ElementRef, ViewContainerRef } from '@angular/core';
 import { Observable } from 'rxjs';
-import { StepUpScope, StepUpService } from '../../../core/services/step-up.service';
-import { CommonModule, Location } from '@angular/common';
+import { StepUpService } from '../../../core/services/step-up.service';
+import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../core/services/dialog.service';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
@@ -13,12 +14,14 @@ import { invoiceStanding } from '../../../core/services/invoice-status';
 import { FormsModule } from '@angular/forms';
 // Se importa ActivatedRoute para acceder a los parámetros de la URL.
 import { Router, ActivatedRoute } from '@angular/router';
-import { LucideAngularModule } from 'lucide-angular';
+import { FileSpreadsheet, HelpCircle, LucideAngularModule, Search, Settings } from 'lucide-angular';
 import { AdjustmentReason, CancellationOptions, CREDIT_NOTE_REASONS, CreditNoteReason, CreditNoteRequest, DEBIT_NOTE_REASONS, DebitNoteReason, DebitNoteRequest, Invoice, InvoiceLineItem, InvoiceRejectionState, InvoicesService, PaymentMethod } from '../../../core/services/invoices';
 import { CounterpartyDeliveryView, CustomerAnswerView, EinvoicingService, FiscalSubmissionView } from '../../../core/services/einvoicing';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthorityMessageView, authorityViewsOf, wordCitedParams } from '@virtex/shared/ui-i18n';
-import { InvoiceToolbarComponent } from '../components/invoice-toolbar/invoice-toolbar.component';
+import { DocumentArrowsComponent } from '../components/document-arrows/document-arrows.component';
+import { InvoiceAction, invoiceActions } from '../data/invoice.actions';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { saveFile } from '../../../core/files/browser-files';
 import { printDocument } from '../../../core/files/print-document';
@@ -28,7 +31,6 @@ import { AuthService } from '../../../core/services/auth';
 import { InvoiceEmailDialogComponent } from '../components/invoice-email-dialog/invoice-email-dialog.component';
 import { DocumentShellComponent } from '../../../shared/components/gestures';
 import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
-import { TransitionPreview } from '../../../shared/components/transition-preview/transition-preview.model';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { submissionTone } from '../../../shared/fiscal/submission-status';
@@ -40,6 +42,14 @@ import { finalize } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { IdentityDocumentsService } from '../../../core/api/identity-documents.service';
 import { AiProvenanceBadgeComponent } from '../../ai/provenance/ai-provenance-badge.component';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
+import { VxDialogComponent } from '../../../shared/components/dialog';
+import { StepUpSubject, authorization } from '../../../core/services/step-up-actions';
+import { ActionBarComponent, injectDocumentActions } from '../../../shared/components/action-bar';
+import { MenuItem } from '../../../shared/components/context-menu';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { RevealDirective } from '../../../shared/directives/reveal.directive';
+import { Destinations } from '../../../core/navigation/destinations.service';
 
 /** The statuses the outbox can stop at and hand to a person (`reviewRequiredAt`); the others are final. */
 const STOPPABLE: readonly FiscalSubmissionView['status'][] = ['PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ERROR', 'UNKNOWN'];
@@ -47,7 +57,7 @@ const STOPPABLE: readonly FiscalSubmissionView['status'][] = ['PENDING', 'NOT_CO
 @Component({
   selector: 'app-invoice-detail-page',
   standalone: true,
-  imports: [CanOpenDirective, AiProvenanceBadgeComponent, TransitionPreviewComponent, CommonModule, LucideAngularModule, InvoiceToolbarComponent, FormsModule, // The QR is the element the norm requires on the printed representation; the page used to show
+  imports: [RevealDirective, ConsentDirective, HasPermissionDirective, ActionBarComponent, VxDialogComponent, AiProvenanceBadgeComponent, TransitionPreviewComponent, CommonModule, LucideAngularModule, DocumentArrowsComponent, FormsModule, // The QR is the element the norm requires on the printed representation; the page used to show
     // a text link instead, while `angularx-qrcode` was already a dependency of the project.
     QRCodeComponent, TranslateModule, ...FORMAT_PIPES, DocumentShellComponent,
     ...VX_FORM_A11Y, VxAuthorityMessageComponent, VxBadgeComponent, VxAmountComponent, VxTabsComponent, InvoiceEmailDialogComponent],
@@ -72,6 +82,7 @@ export class InvoiceDetailPage implements OnInit {
   protected saidOf(views: AuthorityMessageView[] | null | undefined, messages: string[] | null | undefined): AuthorityMessageView[] {
     return authorityViewsOf(this.translate, views, messages);
   }
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly format = inject(FormatService);
   private readonly stepUp = inject(StepUpService);
@@ -85,7 +96,7 @@ export class InvoiceDetailPage implements OnInit {
   private notificationService = inject(NotificationService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private location = inject(Location);
+  private readonly destinations = inject(Destinations);
   private readonly auth = inject(AuthService);
   /**
    * Optional: this page is also reachable through the router outlet, where there is no tab to
@@ -125,7 +136,7 @@ export class InvoiceDetailPage implements OnInit {
 
   /** The documents that identify a party on an invoice in this market, from the catalogue. */
   private readonly identityDocuments = inject(IdentityDocumentsService);
-  private readonly invoicingDocuments = toSignal(this.identityDocuments.list({ usedFor: 'invoicing' }), {
+  private readonly invoicingDocuments = toSignal(this.identityDocuments.list({ usedFor: 'invoicing' }).pipe(leaveToWindow()), {
     initialValue: [],
   });
 
@@ -269,18 +280,40 @@ export class InvoiceDetailPage implements OnInit {
   private readonly intents = handleDocumentIntents({
     route: () => (this.id() ? `/invoices/${this.id()}` : null),
     ready: () => this.invoice()?.id === this.id(),
-    actions: {
+    actions: injectDocumentActions(() => this.actions()),
+  });
+
+  /** What can be done with the document: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
+    const invoice = this.invoice();
+    if (!invoice) return [];
+    return [
+      ...invoiceActions({ ...invoice, fiscalCause: this.rejection()?.cause ?? null }, { debitNotes: this.debitNotesSupported() }, (action) => this.runAction(action, invoice)),
+      // What serves the reader of the page and is not something done to the document.
+      { id: 'excel', label: 'invoices.invoice_toolbar.export_excel', icon: FileSpreadsheet, occasional: true, run: () => this.downloadExcel() },
+      { id: 'search', label: 'invoices.invoice_toolbar.search_within_document', icon: Search, occasional: true, run: () => this.focusLineSearch() },
+      { id: 'settings', label: 'invoices.invoice_toolbar.form_settings', icon: Settings, occasional: true, permission: 'taxes:view', run: () => this.openInvoicingSettings() },
+      { id: 'help', label: 'invoices.invoice_toolbar.help', icon: HelpCircle, occasional: true, run: () => this.openHelp() },
+    ];
+  });
+
+  private runAction(action: InvoiceAction, invoice: Invoice): void {
+    const steps: Record<InvoiceAction, () => unknown> = {
       issue: () => this.previewIssue(),
-      collect: () => this.withInvoice((invoice) => this.collect(invoice)),
+      'edit-draft': () => this.editDraft(),
+      collect: () => this.collect(invoice),
       email: () => this.emailInvoice(),
-      pdf: () => this.downloadPdf(),
       print: () => this.printInvoice(),
+      pdf: () => this.downloadPdf(),
+      'copy-from': () => this.handleCopyFrom(),
       duplicate: () => this.handleCopyTo(),
       'credit-note': () => this.createCreditNote(),
-      void: () => this.withInvoice((invoice) => this.voidInvoice(invoice)),
+      'debit-note': () => this.startDebitNote(),
+      void: () => this.voidInvoice(invoice),
       'delete-draft': () => this.discardDraft(),
-    },
-  });
+    };
+    void steps[action]();
+  }
 
   constructor() {
     // An issued invoice is read here, not edited: when a payment or a credit note lands from
@@ -495,7 +528,7 @@ export class InvoiceDetailPage implements OnInit {
   }
 
   /** Send the corrected document: only what changed goes, so an untouched field is not rewritten. */
-  confirmReissue(): void {
+  confirmReissue(consent: Consent<'reissue_rejected_invoice'>): void {
     const invoice = this.invoice();
     if (!invoice) return;
     const reason = this.reissueReason().trim();
@@ -514,7 +547,7 @@ export class InvoiceDetailPage implements OnInit {
     const neverReceived = this.neverReceived();
     this.documentBusy.set(true);
     this.invoicesService
-      .reissueRejected(invoice.id, Object.fromEntries(Object.entries(request).filter(([, value]) => value !== undefined)) as typeof request)
+      .reissueRejected(invoice.id, Object.fromEntries(Object.entries(request).filter(([, value]) => value !== undefined)) as typeof request, consent)
       .subscribe({
         next: (saved) => {
           this.documentBusy.set(false);
@@ -539,23 +572,13 @@ export class InvoiceDetailPage implements OnInit {
    */
   async annulRejected(invoice: Invoice): Promise<void> {
     const withdrawing = this.neverReceived();
-    const reason = await this.dialog.prompt({
-      title: withdrawing ? 'invoices.detail.unreceived.withdraw_title' : 'invoices.detail.rejection.annul_title',
-      message: withdrawing
-        ? 'invoices.detail.unreceived.withdraw_message'
-        : this.rejection()?.numberReusable
-          ? 'invoices.detail.rejection.annul_message_reusable'
-          : 'invoices.detail.rejection.annul_message',
-      messageParams: { number: invoice.fiscalNumber ?? invoice.invoiceNumber },
-      placeholder: 'invoices.detail.credit_note_reason',
-      minLength: 5,
-      tooShort: 'invoices.detail.credit_note_reason_too_short',
-      confirmText: withdrawing ? 'invoices.detail.unreceived.withdraw' : 'invoices.detail.rejection.annul',
-      variant: 'danger',
-    });
-    if (!reason) return;
+    const shown = { number: invoice.fiscalNumber ?? invoice.invoiceNumber };
+    const consent = withdrawing
+      ? await this.consequences.ask('withdraw_unsent_invoice', shown)
+      : await this.consequences.ask('annul_rejected_invoice', shown, this.rejection()?.numberReusable ? 'reusable' : undefined);
+    if (!consent) return;
     this.documentBusy.set(true);
-    this.invoicesService.annulRejected(invoice.id, { reason }).subscribe({
+    this.invoicesService.annulRejected(invoice.id, consent).subscribe({
       next: () => {
         this.documentBusy.set(false);
         this.notificationService.showSuccess(
@@ -572,9 +595,11 @@ export class InvoiceDetailPage implements OnInit {
   }
 
   /** Transmit it now, or ask the authority again about one it already holds. */
-  retrySubmission(): void {
+  async retrySubmission(): Promise<void> {
+    const consent = await this.consequences.ask('submit_fiscal_document', { number: this.documentNumber() ?? '', authority: this.fiscalAuthority() });
+    if (!consent) return;
     this.documentBusy.set(true);
-    this.einvoicingService.submitInvoice(this.id()).subscribe({
+    this.einvoicingService.submitInvoice(this.id(), consent).subscribe({
         next: (submission) => {
             this.submission.set(submission);
             this.documentBusy.set(false);
@@ -595,18 +620,9 @@ export class InvoiceDetailPage implements OnInit {
   async authorizeRetransmission(): Promise<void> {
     const submission = this.submission();
     if (!submission || submission.status !== 'UNKNOWN') return;
-    const reason = await this.dialog.prompt({
-      title: 'invoices.detail.reconcile.authorize_title',
-      message: 'invoices.detail.reconcile.authorize_message',
-      messageParams: { authority: this.fiscalAuthority() },
-      placeholder: 'invoices.detail.reconcile.reason_placeholder',
-      minLength: 10,
-      tooShort: 'invoices.detail.reconcile.reason_too_short',
-      confirmText: 'invoices.detail.reconcile.authorize',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.reconcile(() => this.einvoicingService.authorizeRetransmission(submission.id, reason));
+    const consent = await this.consequences.ask('authorize_retransmission', { authority: this.fiscalAuthority() });
+    if (!consent) return;
+    this.reconcile(authorization('authorize_retransmission', { document: this.documentNumber() }), () => this.einvoicingService.authorizeRetransmission(submission.id, consent));
   }
 
   /** The handle the authority's portal shows for this document, recorded by hand and confirmed with the authority. */
@@ -622,22 +638,20 @@ export class InvoiceDetailPage implements OnInit {
       confirmText: 'common.continue',
     });
     if (!trackingId) return;
-    const reason = await this.dialog.prompt({
-      title: 'invoices.detail.reconcile.handle_title',
-      message: 'invoices.detail.reconcile.handle_reason_message',
-      messageParams: { trackingId: trackingId.trim() },
-      placeholder: 'invoices.detail.reconcile.reason_placeholder',
-      minLength: 10,
-      tooShort: 'invoices.detail.reconcile.reason_too_short',
-      confirmText: 'invoices.detail.reconcile.record_handle',
-    });
-    if (!reason) return;
-    this.reconcile(() => this.einvoicingService.recordAuthorityHandle(submission.id, trackingId.trim(), reason));
+    const consent = await this.consequences.ask('record_authority_handle', { tracking: trackingId.trim() });
+    if (!consent) return;
+    this.reconcile(authorization('record_authority_handle', { document: this.documentNumber(), tracking: trackingId }), () =>
+      this.einvoicingService.recordAuthorityHandle(submission.id, trackingId.trim(), consent),
+    );
   }
 
-  private reconcile(action: () => Observable<FiscalSubmissionView>): void {
+  private documentNumber(): string | null {
+    return this.submission()?.fiscalNumber ?? this.invoice()?.invoiceNumber ?? null;
+  }
+
+  private reconcile(subject: StepUpSubject, action: () => Observable<FiscalSubmissionView>): void {
     this.documentBusy.set(true);
-    this.stepUp.requireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT, this.viewContainerRef, action).subscribe({
+    this.stepUp.requireStepUp(subject, this.viewContainerRef, action).subscribe({
       next: (submission) => {
         this.submission.set(submission);
         this.documentBusy.set(false);
@@ -677,7 +691,7 @@ export class InvoiceDetailPage implements OnInit {
    * the server, gives the same navigation for a fraction of the cost.
    */
   loadNavigation(): void {
-    this.invoicesService.getInvoices({ limit: 50 }).subscribe((result) => {
+    this.invoicesService.getInvoices({ limit: 50 }).pipe(leaveToWindow()).subscribe((result) => {
       const ids = result.items.map((invoice) => invoice.id);
       const index = ids.indexOf(this.id());
       if (index < 0) {
@@ -737,7 +751,7 @@ export class InvoiceDetailPage implements OnInit {
     this.isEmailOpen.set(true);
   }
 
-  sendEmail(body: { to?: string; message?: string }): void {
+  sendEmail({ consent, ...body }: { to?: string; message?: string; consent: Consent<'email_invoice'> }): void {
     const invoice = this.invoice();
     if (!invoice || this.sendingEmail()) return;
     // The PDF is rendered before the message is queued, which can take several seconds. With
@@ -746,7 +760,7 @@ export class InvoiceDetailPage implements OnInit {
     this.sendingEmail.set(true);
     this.notificationService.showInfo('invoices.detail.email_sending');
     this.invoicesService
-      .sendInvoice(invoice.id, body)
+      .sendInvoice(invoice.id, body, consent)
       .pipe(finalize(() => this.sendingEmail.set(false)))
       .subscribe({
         next: (result) => {
@@ -765,7 +779,7 @@ export class InvoiceDetailPage implements OnInit {
 
   /** "Parametrizaciones": the fiscal and numbering settings this document follows. */
   openInvoicingSettings(): void {
-    void this.router.navigate([], { fragment: 'settings/fiscal' });
+    void this.destinations.open({ type: 'settings_fiscal_documents' });
   }
 
   async openHelp(): Promise<void> {
@@ -773,14 +787,6 @@ export class InvoiceDetailPage implements OnInit {
       title: 'invoices.detail.help_title',
       message: this.translate.instant('invoices.detail.help_body'),
     });
-  }
-
-  handleExport(format: 'pdf' | 'excel'): void {
-    if (format === 'pdf') {
-      this.downloadPdf();
-    } else {
-      void this.downloadExcel();
-    }
   }
 
   /**
@@ -868,14 +874,6 @@ export class InvoiceDetailPage implements OnInit {
     this.router.navigate(['/invoices/new'], { queryParams: { copyFrom: this.id() } });
   }
 
-  goBack(): void {
-    this.location.back();
-  }
-
-  goForward(): void {
-    this.location.forward();
-  }
-
   /**
    * Ask the server what issuing would do, and show it before doing it.
    *
@@ -904,25 +902,13 @@ export class InvoiceDetailPage implements OnInit {
     this.issuePreview.set(null);
   }
 
-  /**
-   * Escape closes the issue preview.
-   *
-   * The dialog could only be dismissed by clicking — the backdrop or the Cancel button — so a
-   * keyboard user who opened it had no way out of it, on the screen that asks them to confirm
-   * issuing a fiscal document.
-   */
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    if (this.issuePreview()) this.dismissPreview();
-  }
-
   /** Issue a draft: assigns the e-NCF, posts the ledger entry and transmits the comprobante. */
-  issue(): void {
+  issue(consent: Consent<'issue_invoice'>): void {
     const invoice = this.invoice();
     if (!invoice) return;
     this.issuePreview.set(null);
     this.documentBusy.set(true);
-    this.invoicesService.issue(invoice.id).subscribe({
+    this.invoicesService.issue(invoice.id, consent).subscribe({
       next: (issued) => {
         this.documentBusy.set(false);
         this.notificationService.showSuccess('invoices.detail.document_issued', {
@@ -941,16 +927,10 @@ export class InvoiceDetailPage implements OnInit {
   async discardDraft(): Promise<void> {
     const invoice = this.invoice();
     if (!invoice) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_invoice_draft.title',
-      message: 'dialog.delete_invoice_draft.message',
-      messageParams: { number: invoice.invoiceNumber },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('discard_invoice_draft', { number: invoice.invoiceNumber });
+    if (!consent) return;
 
-    this.invoicesService.discardDraft(invoice.id).subscribe({
+    this.invoicesService.discardDraft(invoice.id, consent).subscribe({
       next: () => {
         this.notificationService.showSuccess('invoices.detail.draft_deleted');
         this.router.navigate(['/invoices']);
@@ -958,21 +938,6 @@ export class InvoiceDetailPage implements OnInit {
       error: (err) =>
         this.notificationService.showHttpError(err, 'errors.delete_draft'),
     });
-  }
-
-  /** Whether «Registrar cobro» applies: an issued invoice that still has something owed. */
-  canCollect(invoice: Invoice): boolean {
-    return (
-      invoice.type === 'INVOICE' &&
-      ['Pending', 'Partially Paid'].includes(invoice.status) &&
-      Number(invoice.balance ?? 0) > 0
-    );
-  }
-
-  /** Runs a toolbar action on the invoice on screen, once it has loaded; before that, does nothing. */
-  private withInvoice(action: (invoice: Invoice) => void): void {
-    const invoice = this.invoice();
-    if (invoice) action(invoice);
   }
 
   /**
@@ -986,19 +951,10 @@ export class InvoiceDetailPage implements OnInit {
     });
   }
 
-  canCredit(invoice: Invoice): boolean {
-    return (
-      invoice.type === 'INVOICE' &&
-      !['Draft', 'Void', 'Credit Note'].includes(invoice.status) &&
-      !this.standsUnreceived() &&
-      Number(invoice.creditedTotal ?? 0) < Number(invoice.total ?? 0)
-    );
-  }
-
   /**
    * The authority rejected the document (QA-03), or never received it (QA-05), and it has not been
    * reissued: it is not valid, and takes no note — what it needs is the reissue, the annulment or
-   * the withdrawal its card offers. The server refuses such a note too; the screen does not offer it.
+   * the withdrawal its card offers. The server refuses such a note too.
    */
   readonly standsUnreceived = computed(() => !!this.rejection()?.cause);
 
@@ -1051,7 +1007,7 @@ export class InvoiceDetailPage implements OnInit {
     this.crediting.set(false);
   }
 
-  confirmCredit(): void {
+  confirmCredit(consent: Consent<'issue_credit_note'>): void {
     const invoice = this.invoice();
     if (!invoice) return;
     const reason = this.creditReason().trim();
@@ -1074,7 +1030,7 @@ export class InvoiceDetailPage implements OnInit {
       }
     }
     this.crediting.set(false);
-    this.issueCredit(invoice.id, { adjustmentReason: this.creditAdjustmentReason(), reason, items });
+    this.issueCredit(invoice.id, { adjustmentReason: this.creditAdjustmentReason(), reason, items }, consent);
   }
 
   // ── Cancellation, the way the invoice's market allows (FAC-INV-05) ─────────────
@@ -1110,17 +1066,12 @@ export class InvoiceDetailPage implements OnInit {
           this.notificationService.showError(options.blockedBy ?? 'errors.issue_credit_note', { authority: options.authority });
           return;
         }
-        const reason = await this.dialog.prompt({
-          title: 'invoices.detail.void_title',
-          message: options.blockedBy,
-          messageParams: { authority: options.authority, number: invoice.fiscalNumber ?? invoice.invoiceNumber },
-          placeholder: 'invoices.detail.credit_note_reason',
-          minLength: 5,
-          tooShort: 'invoices.detail.credit_note_reason_too_short',
-          confirmText: 'invoices.detail.void_with_credit_note',
-          variant: 'danger',
+        const number = invoice.fiscalNumber ?? invoice.invoiceNumber;
+        const consent = await this.consequences.ask('void_with_credit_note', {
+          number,
+          why: this.translate.instant(options.blockedBy, { authority: options.authority, number }),
         });
-        if (reason) this.issueCredit(invoice.id, { reason });
+        if (consent) this.issueCredit(invoice.id, { reason: consent.reason }, consent);
       },
       error: (err) => this.notificationService.showHttpError(err, 'invoices.detail.cancel_failed'),
     });
@@ -1130,7 +1081,7 @@ export class InvoiceDetailPage implements OnInit {
     this.cancelling.set(null);
   }
 
-  confirmCancel(): void {
+  confirmCancel(consent: Consent<'void_invoice'>): void {
     const invoice = this.invoice();
     const options = this.cancelling();
     if (!invoice || !options) return;
@@ -1145,7 +1096,7 @@ export class InvoiceDetailPage implements OnInit {
     }
     this.documentBusy.set(true);
     this.invoicesService
-      .cancelInvoice(invoice.id, { reason, ...(options.route === 'REPORT' ? { reasonCode: this.cancelReasonCode() } : {}) })
+      .cancelInvoice(invoice.id, { reason, ...(options.route === 'REPORT' ? { reasonCode: this.cancelReasonCode() } : {}) }, consent)
       .subscribe({
         next: () => {
           this.documentBusy.set(false);
@@ -1164,22 +1115,13 @@ export class InvoiceDetailPage implements OnInit {
 
   readonly debitReasons: readonly DebitNoteReason[] = DEBIT_NOTE_REASONS;
   /** The market's invoicing context: what it supports, and which types the company can issue now. */
-  private readonly invoicingContext = toSignal(this.invoicesService.context(), { initialValue: null });
+  private readonly invoicingContext = toSignal(this.invoicesService.context().pipe(leaveToWindow()), { initialValue: null });
   readonly debitNotesSupported = computed(() => this.invoicingContext()?.debitNotes === true);
   readonly debiting = signal(false);
   readonly debitReason = signal<DebitNoteReason>('LATE_PAYMENT_INTEREST');
   readonly debitDescription = signal('');
   readonly debitLines = signal<DebitNoteRequest['lines']>([]);
 
-  canDebit(invoice: Invoice): boolean {
-    // Nobody owes a delivery free of charge, so nothing can be added to what they owe (F-07).
-    return this.debitNotesSupported() && invoice.type === 'INVOICE' && invoice.consideration !== 'GRATUITOUS'
-      && !['Draft', 'Void', 'Credit Note'].includes(invoice.status) && !this.standsUnreceived();
-  }
-
-  /** Each correction under the permission the server checks for it: void for credits, create for debits. */
-  readonly mayCredit = computed(() => this.auth.hasPermissions(['invoices:void']));
-  readonly mayDebit = computed(() => this.auth.hasPermissions(['invoices:create']));
 
   /**
    * A charge added to the invoice. Each charge states its tax treatment and whether it is a
@@ -1214,7 +1156,7 @@ export class InvoiceDetailPage implements OnInit {
     this.debiting.set(false);
   }
 
-  confirmDebit(): void {
+  confirmDebit(consent: Consent<'issue_debit_note'>): void {
     const invoice = this.invoice();
     if (!invoice) return;
     const description = this.debitDescription().trim();
@@ -1224,7 +1166,7 @@ export class InvoiceDetailPage implements OnInit {
       return;
     }
     this.documentBusy.set(true);
-    this.invoicesService.createDebitNote(invoice.id, { reason: this.debitReason(), description, lines }).subscribe({
+    this.invoicesService.createDebitNote(invoice.id, { reason: this.debitReason(), description, lines }, consent).subscribe({
       next: (note) => {
         this.documentBusy.set(false);
         this.debiting.set(false);
@@ -1242,9 +1184,13 @@ export class InvoiceDetailPage implements OnInit {
     return { description: '', quantity: 1, unitPrice: 0, taxTreatment: 'TAXED', isService: reason !== 'PRICE_INCREASE' };
   }
 
-  private issueCredit(invoiceId: string, request: CreditNoteRequest): void {
+  private issueCredit(
+    invoiceId: string,
+    request: CreditNoteRequest,
+    consent: Consent<'issue_credit_note' | 'void_with_credit_note'>,
+  ): void {
     this.documentBusy.set(true);
-    this.invoicesService.createCreditNote(invoiceId, request).subscribe({
+    this.invoicesService.createCreditNote(invoiceId, consent, request).subscribe({
       next: (note) => {
         this.documentBusy.set(false);
         this.notificationService.showSuccess('invoices.detail.credit_note_issued', {

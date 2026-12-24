@@ -79,7 +79,7 @@
         @if (q.openQuestion === 'SUPPLIER_NOT_CLASSIFIED') {
           <p class="tax-note tax-note--warning" role="status">
             {{ 'accounts_payable.form.withholding_supplier_not_classified' | translate }}
-            <a [routerLink]="['/contacts/suppliers', supplierId(), 'edit']">{{ 'accounts_payable.form.withholding_complete_supplier' | translate }}</a>
+            <a appCanOpen [routerLink]="['/contacts/suppliers', supplierId(), 'edit']">{{ 'accounts_payable.form.withholding_complete_supplier' | translate }}</a>
           </p>
         } @else if (q.openQuestion === 'FOREIGN_CONCEPT_NOT_STATED') {
           <p class="tax-note tax-note--warning" role="status">{{ 'accounts_payable.form.withholding_foreign_concept' | translate }}</p>

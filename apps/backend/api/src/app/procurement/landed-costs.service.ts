@@ -1,3 +1,4 @@
+import { perStockUnit, toStockQuantity } from '../inventory/contracts/unit-conversion.contract';
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { roundAmount, toCents } from '../common/money';
@@ -61,7 +62,15 @@ export class LandedCostsService {
       const candidates = receipts.flatMap((receipt) =>
         (receipt.lines ?? [])
           .filter((line) => line.stocked && line.productId && Number(line.quantity) > 0)
-          .map((line) => ({ receiptId: receipt.id, productId: line.productId as string, description: line.description, quantity: Number(line.quantity), unitCost: Number(line.unitCost) })),
+          // In stock units, so weights by quantity, weight or volume compare like with like and the
+          // units absorbed are the kardex's own (INV-14).
+          .map((line) => ({
+            receiptId: receipt.id,
+            productId: line.productId as string,
+            description: line.description,
+            quantity: toStockQuantity(Number(line.quantity), line.stockFactor),
+            unitCost: perStockUnit(Number(line.unitCost), line.stockFactor),
+          })),
       );
       if (candidates.length === 0) throw new BadRequestError('procurement.landed_cost.no_stocked_lines');
 

@@ -1,0 +1,127 @@
+# Perfil agregado del padrón RNC de la DGII
+
+Encabezado: ['RNC', 'RAZÓN SOCIAL', 'ACTIVIDAD ECONÓMICA', 'FECHA DE INICIO OPERACIONES', 'ESTADO', 'RÉGIMEN DE PAGO']
+Filas: 803,417 · mal formadas: 0 · identificadores repetidos: 0
+
+## Longitud del identificador
+  9                                    508,875
+  11                                   294,541
+  8                                          1
+
+## Estado
+  ACTIVO                               394,090
+  SUSPENDIDO                           321,503
+  DADO DE BAJA                          75,020
+  CESE TEMPORAL                         11,268
+  ANULADO                                1,260
+  RECHAZADO                                276
+
+## Régimen de pago
+  NORMAL                               766,529
+  RST                                   36,888
+
+## Tipo y estado
+  empresa (1) · ACTIVO                                   210,089
+  empresa (1) · SUSPENDIDO                               166,263
+  persona (cédula) · ACTIVO                              152,136
+  persona (cédula) · SUSPENDIDO                          139,806
+  empresa (1) · DADO DE BAJA                              70,306
+  Estado y sin fines de lucro (4) · ACTIVO                31,660
+  Estado y sin fines de lucro (4) · SUSPENDIDO            14,076
+  empresa (1) · CESE TEMPORAL                              9,100
+  Estado y sin fines de lucro (4) · DADO DE BAJA           4,110
+  persona (cédula) · CESE TEMPORAL                         2,089
+  persona (RNC 5) · SUSPENDIDO                             1,357
+  empresa (1) · ANULADO                                      967
+  persona (cédula) · DADO DE BAJA                            502
+  persona (RNC 5) · ACTIVO                                   205
+  empresa (1) · RECHAZADO                                    164
+  Estado y sin fines de lucro (4) · ANULADO                  153
+  persona (RNC 5) · ANULADO                                  132
+  Estado y sin fines de lucro (4) · RECHAZADO                112
+  persona (RNC 5) · DADO DE BAJA                             102
+  Estado y sin fines de lucro (4) · CESE TEMPORAL             76
+  persona (cédula) · ANULADO                                   8
+  persona (RNC 5) · CESE TEMPORAL                              3
+  otro (8 dígitos) · SUSPENDIDO                                1
+
+## Actividad económica
+  textos distintos: 2,179 · vacías: 24,757
+
+## Valores vacíos por columna
+  FECHA DE INICIO OPERACIONES           68,164
+  ACTIVIDAD ECONÓMICA                   24,757
+
+## Longitud máxima por columna
+  ACTIVIDAD ECONÓMICA                      199
+  RAZÓN SOCIAL                             115
+  ESTADO                                    13
+  RNC                                       11
+  FECHA DE INICIO OPERACIONES               10
+  RÉGIMEN DE PAGO                            6
+
+## Fecha de inicio de operaciones
+  vacías: 68,164 · inválidas: 1 · mínima: 1005-01-03 · máxima: 2048-10-23 · máxima no futura: 2026-12-18
+  por década: 1000: 1, 1010: 1, 1070: 1, 1090: 1, 1190: 4, 1510: 1, 1530: 2, 1560: 1, 1600: 1, 1780: 2, 1810: 1, 1820: 1, 1830: 1, 1840: 5, 1850: 2, 1860: 3, 1870: 2, 1880: 8, 1890: 6, 1900: 31, 1910: 18, 1920: 69, 1930: 179, 1940: 245, 1950: 489, 1960: 1,476, 1970: 4,555, 1980: 18,893, 1990: 57,296, 2000: 188,810, 2010: 240,605, 2020: 222,540, 2040: 2
+  por año 2019–2026: 2019: 27,469, 2020: 23,516, 2021: 37,570, 2022: 34,028, 2023: 33,785, 2024: 32,020, 2025: 32,474, 2026: 29,146
+  noviembre y diciembre de 2026: {'2026-11': 2126, '2026-12': 773}
+
+## Nombres con caracteres dañados (el carácter y lo que debía ser)
+  ¥ (Ñ)                                    455
+  `                                        191
+  ¤ (ñ)                                    114
+  ´                                         85
+  NBSP                                      33
+  ¨                                          3
+  \x90 (É)                                   2
+
+## Espacios de sobra en el nombre
+  espacios al inicio o al final         17,034
+
+## Dígito verificador (implementación independiente de VIRTEX)
+  9 dígitos · ANULADO            1
+  9 dígitos · DADO DE BAJA       3
+  9 dígitos · SUSPENDIDO         1
+  11 dígitos · ACTIVO            36
+  11 dígitos · CESE TEMPORAL      1
+  11 dígitos · SUSPENDIDO         3
+  RNC de empresas que no cumplen el dígito:
+    ('101582245', 'SF MFG S A', 'DADO DE BAJA', '11/03/1992')
+    ('101595785', 'MARTHOL C POR A', 'DADO DE BAJA', '07/08/1992')
+    ('401007374', 'PROCURADURIA GRAL DE LA REPUBLICA', 'SUSPENDIDO', '—')
+    ('101595422', 'MOLI-CAFE S A', 'DADO DE BAJA', '21/07/1992')
+    ('101581601', 'LA MAGNIFICA S A', 'ANULADO', '08/10/1992')
+
+## Identificadores que rechaza el validador de VIRTEX (isValidDominicanTaxId)
+  total rechazados: 45
+  9 dígitos · ANULADO            1
+  9 dígitos · DADO DE BAJA       3
+  9 dígitos · SUSPENDIDO         1
+  11 dígitos · ACTIVO            36
+  11 dígitos · CESE TEMPORAL      1
+  11 dígitos · SUSPENDIDO         3
+  empresas rechazadas: [('101582245', 'SF MFG S A', 'DADO DE BAJA'), ('101595785', 'MARTHOL C POR A', 'DADO DE BAJA'), ('401007374', 'PROCURADURIA GRAL DE LA REPUBLICA', 'SUSPENDIDO'), ('101595422', 'MOLI-CAFE S A', 'DADO DE BAJA'), ('101581601', 'LA MAGNIFICA S A', 'ANULADO')]
+
+## Entidades conocidas, buscadas por su razón social (solo empresas)
+  Banco Popular Dominicano                     -> [('101010632', 'BANCO POPULAR DOMINICANO S A BANCO MULTIPLE', 'ACTIVO')]
+  Banco de Reservas                            -> [('402001589', 'BANCO DE RESERVAS DE LA REP DOM', 'ANULADO'), ('101629088', 'BANCO DE RESERVAS DE LA REPUBLICA DOMINICANA', 'ANULADO'), ('401010062', 'BANCO DE RESERVAS DE LA REPUBLICA DOMINICANA BANCO MULTIPLE', 'ACTIVO')]
+  Cervecería Nacional Dominicana               -> [('101001161', 'CERVECERIA NACIONAL DOMINICANA SA', 'DADO DE BAJA'), ('101003723', 'CERVECERIA NACIONAL DOMINICANA S A', 'ACTIVO')]
+  Compañía Dominicana de Teléfonos             -> [('101001577', 'COMPANIA DOMINICANA DE TELEFONOS S A', 'ACTIVO')]
+  Altice Dominicana                            -> [('101618787', 'ALTICE DOMINICANA S A', 'ACTIVO')]
+  EDESUR                                       -> [('101821248', 'EDESUR DOMINICANA SA', 'ACTIVO')]
+  EDENORTE                                     -> [('101821256', 'EDENORTE DOMINICANA S A', 'ACTIVO')]
+  EDEESTE                                      -> [('101820217', 'EMPRESA DISTRIBUIDORA DE ELECTRICIDAD DEL ESTE S A', 'ACTIVO')]
+  Dirección General de Impuestos Internos      -> [('401506254', 'DIRECCION GENERAL DE IMPUESTOS INTERNOS', 'ACTIVO')]
+  Centro Cuesta Nacional                       -> [('101019921', 'CENTRO CUESTA NACIONAL SAS', 'ACTIVO')]
+  Grupo Ramos                                  -> [('101796822', 'GRUPO RAMOS SA', 'ACTIVO'), ('131735444', 'GRUPO RAMOS ARIAS SRL', 'ACTIVO')]
+  Banco Central                                -> [('401007551', 'BANCO CENTRAL DE LA REPUBLICA DOMINICANA', 'ACTIVO')]
+  Tesorería de la Seguridad Social             -> [('401517078', 'TESORERIA DE LA SEGURIDAD SOCIAL', 'ACTIVO')]
+  Aerodom                                      -> [('101815418', 'AEROPUERTOS DOMINICANOS SIGLO XXI SA', 'ACTIVO')]
+  «Farmacia Carol» (nombre comercial)          -> NO APARECE POR ESE NOMBRE
+  «Supermercados Bravo» (nombre comercial)     -> NO APARECE POR ESE NOMBRE
+
+## RNC que las pruebas de VIRTEX usan como ejemplo
+  131246753 -> ('NL FITNESS SRL', 'SUSPENDIDO')
+  101123451 -> ('HILARIO MUSIC FASHIN S A', 'SUSPENDIDO')
+  101010632 -> ('BANCO POPULAR DOMINICANO S A BANCO MULTIPLE', 'ACTIVO')
+  identificador de otra longitud: ('10233317', 'NAVARRETE MOTORS Y/O ANADIVE', 'SUSPENDIDO')

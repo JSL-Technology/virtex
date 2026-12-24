@@ -1,7 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { IntegrationEventType, OutboundFailure, PublicApiScope } from '@virtex/shared/types';
+import { Consent, IntegrationEventType, OutboundFailure, PublicApiScope } from '@virtex/shared/types';
 import { Observable } from 'rxjs';
+import { authorizing } from '../../../core/services/step-up-actions';
 import { environment } from '../../../../environments/environment';
 
 /** `OWNER_WITHOUT_ACCESS`: live, but it stands for someone who no longer works in this company. */
@@ -111,15 +112,16 @@ export class IntegrationsService {
     return this.http.get<ApiKeyView[]>(`${this.api}/api-keys`);
   }
 
-  issueKey(request: { name: string; scopes: PublicApiScope[]; expiresInDays: number }): Observable<IssuedApiKey> {
-    return this.http.post<IssuedApiKey>(`${this.api}/api-keys`, request);
+  /** `permissions`: what the key will be able to do, in the reader's words. */
+  issueKey(request: { name: string; scopes: PublicApiScope[]; expiresInDays: number }, permissions: string): Observable<IssuedApiKey> {
+    return this.http.post<IssuedApiKey>(`${this.api}/api-keys`, request, authorizing('create_api_key', { api_key: request.name, permissions }));
   }
 
-  rotateKey(id: string, overlapHours: number): Observable<IssuedApiKey> {
-    return this.http.post<IssuedApiKey>(`${this.api}/api-keys/${id}/rotate`, { overlapHours });
+  rotateKey({ id, name }: ApiKeyView, overlapHours: number): Observable<IssuedApiKey> {
+    return this.http.post<IssuedApiKey>(`${this.api}/api-keys/${id}/rotate`, { overlapHours }, authorizing('rotate_api_key', { api_key: name }));
   }
 
-  revokeKey(id: string): Observable<ApiKeyView> {
+  revokeKey(id: string, _asked: Consent<'revoke_api_key'>): Observable<ApiKeyView> {
     return this.http.post<ApiKeyView>(`${this.api}/api-keys/${id}/revoke`, {});
   }
 
@@ -128,18 +130,18 @@ export class IntegrationsService {
   }
 
   createWebhook(form: WebhookForm): Observable<IssuedWebhookSecret> {
-    return this.http.post<IssuedWebhookSecret>(`${this.api}/webhooks`, form);
+    return this.http.post<IssuedWebhookSecret>(`${this.api}/webhooks`, form, authorizing('create_webhook', { webhook: form.name, address: form.url }));
   }
 
   updateWebhook(id: string, form: WebhookForm): Observable<WebhookView> {
-    return this.http.put<WebhookView>(`${this.api}/webhooks/${id}`, form);
+    return this.http.put<WebhookView>(`${this.api}/webhooks/${id}`, form, authorizing('edit_webhook', { webhook: form.name, address: form.url }));
   }
 
-  rotateWebhookSecret(id: string, overlapHours: number): Observable<IssuedWebhookSecret> {
-    return this.http.post<IssuedWebhookSecret>(`${this.api}/webhooks/${id}/rotate-secret`, { overlapHours });
+  rotateWebhookSecret({ id, name }: WebhookView, overlapHours: number): Observable<IssuedWebhookSecret> {
+    return this.http.post<IssuedWebhookSecret>(`${this.api}/webhooks/${id}/rotate-secret`, { overlapHours }, authorizing('rotate_webhook_secret', { webhook: name }));
   }
 
-  pauseWebhook(id: string): Observable<WebhookView> {
+  pauseWebhook(id: string, _asked: Consent<'pause_webhook'>): Observable<WebhookView> {
     return this.http.post<WebhookView>(`${this.api}/webhooks/${id}/pause`, {});
   }
 
@@ -147,7 +149,7 @@ export class IntegrationsService {
     return this.http.post<WebhookView>(`${this.api}/webhooks/${id}/resume`, {});
   }
 
-  removeWebhook(id: string): Observable<void> {
+  removeWebhook(id: string, _asked: Consent<'delete_webhook'>): Observable<void> {
     return this.http.delete<void>(`${this.api}/webhooks/${id}`);
   }
 

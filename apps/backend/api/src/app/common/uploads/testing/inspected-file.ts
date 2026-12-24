@@ -1,7 +1,13 @@
 import { InspectedFile, UploadInspector } from '../upload-inspector';
 import type { UploadPurpose } from '../upload-policy';
+import { notScanning } from './scanners';
 
-const inspector = new UploadInspector();
+/**
+ * The inspector as development runs it: every rule, no scanner. What a handler's test needs is the
+ * file as inspection shapes it; scanning is tested where it is decided (`upload-inspector.spec.ts`,
+ * `uploads.http.spec.ts`, `clamd-scanner.spec.ts`).
+ */
+const inspector = new UploadInspector(notScanning());
 
 /**
  * A file as a handler receives it: these bytes, judged by the real `UploadInspector` for

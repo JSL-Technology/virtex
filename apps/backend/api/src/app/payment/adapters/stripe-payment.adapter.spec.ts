@@ -4,7 +4,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import type Stripe from 'stripe';
+import Stripe from 'stripe';
 import { StripePaymentAdapter } from './stripe-payment.adapter';
 import { STRIPE_CLIENT } from '../stripe/stripe.provider';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -605,6 +605,29 @@ describe('StripePaymentAdapter', () => {
       await expect(
         adapter.confirmOrganizationCheckout('org-victim', 'cs_test_2'),
       ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it.each([
+      ['was abandoned', { status: 'open', payment_status: 'unpaid' }],
+      ['settles days later', { status: 'complete', payment_status: 'unpaid' }],
+      ['was charged but carries no subscription', { status: 'complete', payment_status: 'paid', subscription: null }],
+    ])('refuses to call paid a checkout that %s, and records nothing', async (_case, session) => {
+      stripe.checkout.sessions.retrieve.mockResolvedValue({ metadata: { organizationId: 'org-1' }, ...session });
+
+      await expect(adapter.confirmOrganizationCheckout('org-1', 'cs_test_5')).rejects.toMatchObject({ messageKey: 'payment.checkout_not_settled' });
+      expect(subscriptions.changePlan).not.toHaveBeenCalled();
+    });
+
+    it('says an invented session is not known, and that Stripe did not answer when it did not', async () => {
+      stripe.checkout.sessions.retrieve.mockRejectedValueOnce(
+        new Stripe.errors.StripeInvalidRequestError({ type: 'invalid_request_error', code: 'resource_missing', message: 'No such session' }),
+      );
+      await expect(adapter.confirmOrganizationCheckout('org-1', 'cs_invented')).rejects.toMatchObject({ messageKey: 'payment.payment_session_not_found' });
+
+      stripe.checkout.sessions.retrieve.mockRejectedValueOnce(
+        new Stripe.errors.StripeConnectionError({ type: 'api_error', message: 'connect ECONNREFUSED' }),
+      );
+      await expect(adapter.confirmOrganizationCheckout('org-1', 'cs_test_6')).rejects.toMatchObject({ messageKey: 'payment.provider_unreachable' });
     });
 
     it('records a paid checkout on the subscription the whole group works under, naming who bought it', async () => {

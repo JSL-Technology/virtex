@@ -347,6 +347,73 @@ export class InventoryPostingService {
     );
   }
 
+  /**
+   * A production run: Dr Inventory for the finished good / Cr Inventory for each component it
+   * consumed, at the values the kardex moved them at (audit 2026-11-07, INV-20).
+   *
+   * The finished good carries exactly the value its components gave up — the run moves value
+   * between products, it creates none — so the entry balances by construction, a line per product
+   * so it reads like the report. With one inventory account the lines meet on it and its balance
+   * does not change, as it should not: the entry is still what lets an auditor follow the value of
+   * each product from the kardex into the books. Posted in the general journal; idempotent per
+   * report. Nothing is posted when the components were worth nothing on the books.
+   */
+  async postProduction(
+    manager: EntityManager,
+    organizationId: string,
+    run: {
+      reference: string;
+      sourceId: string;
+      date: string;
+      finished: { product: string; amount: number };
+      components: ReadonlyArray<{ product: string; amount: number }>;
+    },
+    actorUserId: string | null,
+  ): Promise<string | null> {
+    const components = run.components.filter((line) => toCents(line.amount) > 0);
+    if (components.length === 0 || toCents(run.finished.amount) <= 0) return null;
+
+    const { settings, journal } = await this.context(manager, organizationId);
+    const inventoryId = settings.defaultInventoryId;
+    if (!inventoryId) throw new BadRequestError('inventory.production_inventory_account_missing');
+
+    // One narrative per component line, so each reads with the product it moved.
+    const texts: Record<string, { key: string; params?: Record<string, NarrativeInput> }> = {
+      entry: { key: 'ledger.inventory.production_entry', params: { reference: run.reference } },
+      output: { key: 'ledger.inventory.production_output', params: { product: run.finished.product } },
+    };
+    components.forEach((line, index) => {
+      texts[`component_${index}`] = { key: 'ledger.inventory.production_component', params: { product: line.product } };
+    });
+    const words = await this.words(manager, organizationId, texts);
+
+    return this.post(
+      manager,
+      organizationId,
+      {
+        date: run.date,
+        ...described(words.entry),
+        journalId: journal.id,
+        currencyCode: settings.baseCurrency ?? undefined,
+        exchangeRate: 1,
+        lines: [
+          { accountId: inventoryId, debit: roundAmount(run.finished.amount), credit: 0, ...described(words.output) },
+          ...components.map((line, index) => ({
+            accountId: inventoryId,
+            debit: 0,
+            credit: roundAmount(line.amount),
+            ...described(words[`component_${index}`]),
+          })),
+        ],
+      },
+      {
+        actorUserId,
+        systemReason: 'production-report',
+        idempotencyKey: `production-report:${run.sourceId}`,
+      },
+    );
+  }
+
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   /**

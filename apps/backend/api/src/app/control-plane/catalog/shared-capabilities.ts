@@ -70,23 +70,48 @@ export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCa
     status: 'available',
     evidence: [`${API}/pos/pos.service.ts`, `${API}/pos/pos-posting.service.ts`, 'apps/pos/src/app/pages/terminal'],
   },
-  // The drawer is counted and a difference explained; the difference is not posted to the books.
+  // The drawer is counted, a difference explained and posted to cash over and short in the close's
+  // own transaction, a supervisor's past the company's threshold (audit 2026-11-07, INV-03). The
+  // float and the cash-up are counted note by note, kept with the shift, and required where the
+  // company says so; a cashier sees their own shift only (V5).
   'cash-sessions': {
     code: 'cash-sessions',
     owner: 'ventas',
-    status: 'partial',
-    evidence: [`${API}/pos/entities/pos-shift.entity.ts`],
+    status: 'available',
+    evidence: [
+      `${API}/pos/entities/pos-shift.entity.ts`,
+      `${API}/pos/pos-posting.service.ts`,
+      `${API}/pos/pos-cash-counts.ts`,
+      'libs/shared/types/src/lib/money/cash-denominations.contract.ts',
+      'apps/pos/src/app/pages/terminal/components/cash-count.component.ts',
+    ],
   },
   // The till shows whether it is online; it cannot sell when it is not.
   'offline-sales': { code: 'offline-sales', owner: 'ventas', status: 'missing', evidence: [] },
-  // A receipt printer; no scale, drawer or customer display.
+  // The receipt printer (ESC/POS, serial or network), the drawer, the scale and its labels, the
+  // 1D/2D reader with GS1 and the customer display (doc 15, V6). Payment terminals are V6b.
   'store-devices': {
     code: 'store-devices',
     owner: 'ventas',
-    status: 'partial',
-    evidence: ['apps/pos/src/app/core/printer.service.ts', 'apps/desktop'],
+    status: 'available',
+    evidence: [
+      'docs/arquitectura/dispositivos-de-tienda.md',
+      'apps/pos/src/app/devices/devices.service.ts',
+      'apps/pos/src/app/domain/scan.ts',
+      'apps/desktop/src/device-policy.js',
+      'tools/verify/pos-till.ts',
+    ],
   },
-  promotions: { code: 'promotions', owner: 'ventas', status: 'missing', evidence: [] },
+  // A discount granted by hand at the till, on a line or on the ticket, within the cashier's limit
+  // or by a supervisor, booked to sales discounts and carried by the receipt, the credit note and
+  // the e-CF (audit 2026-11-07, INV-04). No rules engine yet: validity, priority, exclusivity,
+  // bundles, coupons and volume prices.
+  promotions: {
+    code: 'promotions',
+    owner: 'ventas',
+    status: 'partial',
+    evidence: [`${API}/pos/till-discounts.ts`, `${API}/pos/pos-posting.service.ts`, 'apps/pos/src/app/domain/cart.ts'],
+  },
   'price-lists': { code: 'price-lists', owner: 'ventas', status: 'available', evidence: [`${API}/price-lists`] },
   // Built for every market package that has a regime; its transmission is a market's credential,
   // and its certification an authority's (docs/arquitectura/07).
@@ -107,20 +132,47 @@ export const SHARED_CAPABILITIES: Readonly<Record<SharedCapabilityCode, SharedCa
   // A patient, a guest, a tenant or a driver is a party with a role and its own data; today there
   // are customers, suppliers and employees.
   'party-roles': { code: 'party-roles', owner: 'ventas', status: 'missing', evidence: [] },
-  // `products.tracking_method` says LOT or SERIAL_NUMBER, and no balance or movement records either.
-  'inventory-traceability': { code: 'inventory-traceability', owner: 'inventario', status: 'missing', evidence: [] },
+  // Balances and movements by lot and serial number (V4): every movement of a tracked product
+  // carries its lot, FEFO, quarantine, recall and date corrections with their reason, and the lot's
+  // trace back to its supplier and forward to the customers who hold it. Every document that moves
+  // stock names or receives its lots, the till asks for each unit's serial, and the reconciliation
+  // lot = warehouse = product = movements runs in CI (`verify:stock-lots`).
+  'inventory-traceability': {
+    code: 'inventory-traceability',
+    owner: 'inventario',
+    status: 'available',
+    evidence: [
+      `${API}/inventory/stock-lot-allocation.ts`,
+      `${API}/inventory/stock-lots.service.ts`,
+      'apps/core/client-web/src/app/features/inventory/lots',
+      'tools/verify/stock-lots.ts',
+    ],
+  },
+  // Warehouses with their own stock, kardex, counts and transfers; goods set aside for accepted
+  // quotes and the invoices they become, which no other sale can take, and the till selling what
+  // its terminal's warehouse has free (audit 2026-11-07, INV-07). Bin locations inside a warehouse
+  // and landed costs spread onto the goods are fields nothing reads yet (INV-23).
   'warehouse-management': {
     code: 'warehouse-management',
     owner: 'inventario',
-    status: 'available',
-    evidence: [`${API}/supply-chain`],
+    status: 'partial',
+    evidence: [
+      `${API}/supply-chain`,
+      `${API}/inventory/stock-ledger.service.ts`,
+      `${API}/inventory/stock-reservations.service.ts`,
+      'tools/verify/stock-reservations.ts',
+    ],
   },
-  // Bills of materials and the order's life; an order neither consumes stock nor posts its cost.
+  // Bills of materials and orders that are released, report output, complete or cancel; each
+  // report issues the components and receives the finished good at their cost, with its entry
+  // (audit 2026-11-07, INV-20). No screen yet, no work in process or materials issued ahead of
+  // output, no routing or labour cost, no consumption at sale (V15). A line can be stated in any
+  // unit that converts to the component's stock unit — grams of flour kept in kilos (INV-14).
   'bills-of-materials': {
     code: 'bills-of-materials',
     owner: 'inventario',
     status: 'partial',
-    evidence: [`${API}/manufacturing`],
+    evidence: [`${API}/manufacturing`, `${API}/inventory/production-stock.service.ts`],
   },
   'production-planning': { code: 'production-planning', owner: 'inventario', status: 'missing', evidence: [] },
   'quality-control': { code: 'quality-control', owner: 'inventario', status: 'missing', evidence: [] },

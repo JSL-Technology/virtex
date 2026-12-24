@@ -4,10 +4,10 @@ import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/cont
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DialogService } from '../../../core/services/dialog.service';
 import { Edit, FileText, Filter, LucideAngularModule, MoreHorizontal, Pencil, PlusCircle, RotateCw, ScrollText, ShoppingCart, Trash2 } from 'lucide-angular';
 import { Supplier } from '../../../core/models/supplier.model';
 import { SuppliersService } from '../../../core/api/suppliers.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { SafeDeleteService } from '../../../core/services/safe-delete.service';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
@@ -55,7 +55,7 @@ export class SuppliersPage implements OnInit {
 
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.suppliers());
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly EditIcon = Edit;
   protected readonly StatementIcon = ScrollText;
@@ -94,10 +94,9 @@ export class SuppliersPage implements OnInit {
     const outcome = await this.safeDelete.run({
       name: supplier.name,
       check: () => this.suppliersService.dependents(supplier.id),
-      remove: () => this.suppliersService.deleteSupplier(supplier.id),
+      ask: () => this.consequences.ask('delete_supplier', { name: supplier.name }),
+      remove: (consent) => this.suppliersService.deleteSupplier(supplier.id, consent),
       keys: {
-        confirmTitle: 'dialog.delete_supplier.title',
-        confirmMessage: 'dialog.delete_supplier.message_named',
         deleted: 'contacts.suppliers.supplier_deleted',
         deleteFailed: 'contacts.suppliers.supplier_could_not_deleted',
         blockedTitle: 'contacts.suppliers.delete_blocked_title',

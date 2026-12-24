@@ -1,7 +1,8 @@
 import esCatalogue from '../../i18n/messages/es.json';
 import enCatalogue from '../../i18n/messages/en.json';
 import ptCatalogue from '../../i18n/messages/pt.json';
-import { SeedLanguage, SqlRunner, TenantDefaultsContext, seedTenantDefaults } from './tenant-defaults';
+import { MASS_UNIT_KILOGRAMS } from '@virtex/shared/types';
+import { SeedLanguage, SqlRunner, TenantDefaultsContext, seedTenantDefaults, UNITS_OF_MEASURE } from './tenant-defaults';
 
 const CATALOGUES: Record<SeedLanguage, Record<string, string>> = {
   es: esCatalogue,
@@ -98,5 +99,14 @@ describe('tenant defaults seed', () => {
     for (const insert of inserts) {
       expect(insert.sql).toMatch(/ON CONFLICT|WHERE NOT EXISTS/);
     }
+  });
+});
+
+describe('weight units (V6)', () => {
+  // The seed runs from the migration CLI, which resolves no path aliases, so it spells the ratios
+  // out; the till converts a scale's reading with the shared contract. They must be the same numbers.
+  it('seeds every weight with the ratio the till converts scale readings with', () => {
+    const weights = UNITS_OF_MEASURE.filter((unit) => unit.category === 'Weight');
+    expect(Object.fromEntries(weights.map((unit) => [unit.symbol, unit.ratio]))).toEqual(MASS_UNIT_KILOGRAMS);
   });
 });

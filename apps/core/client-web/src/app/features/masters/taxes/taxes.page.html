@@ -36,13 +36,11 @@
       </header>
 
       @if (registeredStates().length === 0 && !addingState()) {
-        <div class="jurisdictional__empty">
-          <p class="jurisdictional__empty-title">{{ 'masters.taxes.by_state_empty_title' | translate }}</p>
-          <p>{{ 'masters.taxes.by_state_empty_help' | translate }}</p>
-          <button type="button" class="primary-button" *appHasPermission="'taxes:create'" (click)="startState()">
+        <vx-empty-state titleKey="masters.taxes.by_state_empty_title" descriptionKey="masters.taxes.by_state_empty_help">
+          <button action type="button" class="primary-button" *appHasPermission="'taxes:create'" (click)="startState()">
             {{ 'masters.taxes.add_first_state' | translate }}
           </button>
-        </div>
+        </vx-empty-state>
       }
 
       @if (addingState()) {
@@ -105,7 +103,7 @@
 
       <p class="jurisdictional__more">
         {{ 'masters.taxes.local_rates_help' | translate }}
-        <a routerLink="/settings/tax-jurisdictions">{{ 'masters.taxes.open_jurisdictions' | translate }}</a>
+        <a [appOpens]="{ type: 'settings_tax_jurisdictions' }">{{ 'masters.taxes.open_jurisdictions' | translate }}</a>
       </p>
     </section>
   }

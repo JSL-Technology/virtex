@@ -1,5 +1,6 @@
 import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { IsCheckoutSessionId } from '../../common/validators/is-checkout-session-id.validator';
 import { BILLING_PERIODS, type BillingPeriod } from '../../saas/enums/billing-period.enum';
 
 /**
@@ -30,11 +31,9 @@ export class StartPlanChangeDto {
 
 /** Reconcile an organization's subscription after the browser returns from Checkout. */
 export class ConfirmCheckoutDto {
-  @ApiProperty({ example: 'cs_test_a1B2c3', description: 'Stripe Checkout session id' })
+  @ApiProperty({ example: 'cs_test_a1B2c3', description: 'The checkout session the payment provider sent the browser back with' })
   @IsString({ message: 'validation.payment.payment_session_not_valid' })
   @IsNotEmpty({ message: 'validation.payment.payment_session_not_valid' })
-  @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
-  // Stripe checkout session ids are `cs_` followed by an alphanumeric body.
-  @Matches(/^cs_[A-Za-z0-9_]+$/, { message: 'validation.payment.payment_session_not_valid' })
+  @IsCheckoutSessionId('validation.payment.payment_session_not_valid')
   sessionId!: string;
 }

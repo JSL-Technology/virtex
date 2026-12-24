@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, ElementRe
 import { CommonModule } from '@angular/common';
 
 import {
+  type LucideIconData,
   LucideAngularModule,
   Folder,
   File as FileIcon,
@@ -16,10 +17,11 @@ import {
 } from 'lucide-angular';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import { DocumentNode, DocumentsService, DocumentTemplateType } from '../data/documents.service';
 import { saveFile } from '../../../core/files/browser-files';
+import { AuthService } from '../../../core/services/auth';
 
 /** What a file can be marked as. `NONE` means an ordinary file. */
 const TEMPLATE_TYPES: readonly DocumentTemplateType[] = ['INVOICE', 'QUOTE', 'EMAIL', 'CONTRACT', 'OTHER'];
@@ -62,7 +64,16 @@ export class RepositoryPage {
   readonly table = sortable(() => this.files(), { size: (item) => (item.kind === 'FOLDER' ? null : Number(item.fileSize)) });
   private readonly documents = inject(DocumentsService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
+  private readonly auth = inject(AuthService);
+
+  /**
+   * Whether this seat may change the library — upload, retag, rename, delete — which the API
+   * guards with `documents:manage`. A reader (`documents:view` alone) was offered every one of
+   * those actions and each ended in a 403 (audit 2026-12-21, H-02). Buttons ask the same through
+   * `appRequires`; this is for the type column, which a reader still reads, as text.
+   */
+  protected readonly canManage = computed(() => this.auth.hasPermissions(['documents:manage']));
 
   protected readonly FolderIcon = Folder;
   protected readonly UploadIcon = Upload;
@@ -150,6 +161,11 @@ export class RepositoryPage {
     this.reload();
   }
 
+  /** The catalogue key of a file's type, as the reader sees it when the column is not editable. */
+  protected templateTypeKey(node: DocumentNode): string {
+    return node.templateType === 'NONE' ? 'documents.repository.not_a_template' : `documents.templates.type.${node.templateType}`;
+  }
+
   /** Marks a file as a template of some kind, or (`NONE`) as an ordinary file again. */
   retag(node: DocumentNode, templateType: DocumentTemplateType): void {
     if (node.kind !== 'FILE' || node.templateType === templateType) return;
@@ -197,8 +213,8 @@ export class RepositoryPage {
     if (!file) return;
 
     this.busy.set(true);
-    // From the templates view the file is filed at the root and marked; from a folder it is filed
-    // there, unmarked, exactly as before.
+    // From the templates view the file is marked, and the server files it in the root «Plantillas»
+    // folder (`DocumentsService.templatesFolder`); from a folder it is filed there, unmarked.
     const options = this.inTemplates()
       ? { parentId: null, templateType: this.uploadType() }
       : { parentId: this.currentFolderId() };
@@ -237,19 +253,12 @@ export class RepositoryPage {
   }
 
   async remove(node: DocumentNode): Promise<void> {
-    // A folder takes everything under it, so the confirmation says which it is.
-    const dialogKey = node.kind === 'FOLDER' ? 'dialog.delete_folder' : 'dialog.delete_document';
-    const confirmed = await this.dialog.confirm({
-      title: `${dialogKey}.TITLE`,
-      message: `${dialogKey}.MESSAGE`,
-      messageParams: { name: node.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    // A folder takes everything under it, so the question says which it is.
+    const consent = await this.consequences.ask('delete_file', { name: node.name }, node.kind === 'FOLDER' ? 'folder' : undefined);
+    if (!consent) return;
 
     this.busy.set(true);
-    this.documents.remove(node.id).subscribe({
+    this.documents.remove(node.id, consent).subscribe({
       next: () => { this.busy.set(false); this.reload(); },
       error: (error) => this.fail(error),
     });
@@ -257,7 +266,7 @@ export class RepositoryPage {
 
   // ── Presentation ───────────────────────────────────────────────────────────
 
-  iconFor(node: DocumentNode): unknown {
+  iconFor(node: DocumentNode): LucideIconData {
     if (node.kind === 'FOLDER') return Folder;
     const mime = node.mimeType ?? '';
     if (mime.startsWith('image/')) return ImageIcon;

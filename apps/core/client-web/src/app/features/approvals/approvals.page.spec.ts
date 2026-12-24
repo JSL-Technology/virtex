@@ -1,3 +1,4 @@
+import { answering } from '../../../testing/consequences';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -8,9 +9,11 @@ import { NotificationService } from '../../core/services/notification';
 import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
 import { apiErrorBody, useCatalogue } from '../../../testing/api-errors';
 import { ApprovalsPage } from './approvals.page';
-import { PendingDecision } from './data/approvals-inbox.service';
+import type { ModuleInbox } from '@virtex/shared/types';
+import { PendingDecision } from '../../core/inbox/approvals-inbox.service';
 import { signal } from '@angular/core';
-import { ModuleInbox, ModuleInboxService } from '../../core/inbox/module-inbox.service';
+import { ModuleInboxService } from '../../core/inbox/module-inbox.service';
+import { anyoneWhoCan } from '../../../testing/screen-access';
 
 /**
  * The approvals inbox (QA A-11): purchase orders and requisitions waiting for a decision used to be
@@ -19,7 +22,7 @@ import { ModuleInbox, ModuleInboxService } from '../../core/inbox/module-inbox.s
 describe('ApprovalsPage', () => {
   let http: HttpTestingController;
   const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), httpErrorMessage: jest.fn(() => 'x') };
-  const dialog = { prompt: jest.fn() };
+  const dialog = answering();
   const moduleInboxState = signal<ModuleInbox[]>([]);
   const moduleInbox = { modules: moduleInboxState.asReadonly(), refresh: jest.fn(async () => undefined) };
 
@@ -32,7 +35,7 @@ describe('ApprovalsPage', () => {
     amount: 1500,
     currencyCode: 'DOP',
     requestedAt: '2026-09-30T12:00:00Z',
-    route: '/purchasing/orders/po-1/edit',
+    destination: { type: 'purchase_order', id: 'po-1' },
     step: null,
     canDecide: true,
     blockedReasonKey: null,
@@ -51,6 +54,7 @@ describe('ApprovalsPage', () => {
     TestBed.configureTestingModule({
       imports: [ApprovalsPage],
       providers: [
+        anyoneWhoCan(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -88,16 +92,23 @@ describe('ApprovalsPage', () => {
     ]);
     const [item] = sections[0].items;
     expect(item).toEqual(
-      expect.objectContaining({ id: 'purchase_order:po-1', title: 'Orden de compra', link: '/acme/purchasing/orders/po-1/edit' }),
+      expect.objectContaining({ id: 'purchase_order:po-1', title: 'Orden de compra', link: { type: 'purchase_order', id: 'po-1' } }),
     );
     expect(item.detail).toContain('OC-0007');
   });
 
-  it('decides through the source that owns the document', () => {
+  it('decides through the source that owns the document, once it has said what is approved and for how much', async () => {
     const fixture = create();
     http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([order]);
 
-    fixture.componentInstance.approve('purchase_order:po-1');
+    dialog.confirm.mockResolvedValueOnce(false);
+    await fixture.componentInstance.approve('purchase_order:po-1');
+    http.expectNone((r) => r.url.includes('/approve'));
+
+    await fixture.componentInstance.approve('purchase_order:po-1');
+    const asked = dialog.confirm.mock.lastCall[0];
+    expect(asked.messageParams.document).toContain('Orden de compra OC-0007');
+    expect(asked.messageParams.total).toMatch(/\d/);
     const req = http.expectOne((r) => r.url.endsWith('/approvals/inbox/purchase_order/po-1/approve'));
     expect(req.request.method).toBe('POST');
     req.flush({});
@@ -132,11 +143,11 @@ describe('ApprovalsPage', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.decide--approve')).toBeNull();
   });
 
-  it('reports the server reason when a decision is refused', () => {
+  it('reports the server reason when a decision is refused', async () => {
     const fixture = create();
     http.expectOne((r) => r.url.endsWith('/approvals/inbox')).flush([order]);
 
-    fixture.componentInstance.approve('purchase_order:po-1');
+    await fixture.componentInstance.approve('purchase_order:po-1');
     http
       .expectOne((r) => r.url.endsWith('/approve'))
       .flush(apiErrorBody(403, 'approvals.not_allowed_to_decide'), { status: 403, statusText: 'Forbidden' });
@@ -153,13 +164,14 @@ describe('ApprovalsPage', () => {
       {
         moduleId: 'contabilidad',
         count: 1,
+        complete: true,
         items: [
           {
             id: 'je-9',
             titleKey: 'inbox.accounting.unposted_entry',
             titleParams: {},
             blockedSince: '2026-09-28T09:00:00Z',
-            route: '/accounting/journal-entries/je-9/edit',
+            destination: { type: 'journal_entry', id: 'je-9' },
           },
         ],
       },
@@ -173,7 +185,7 @@ describe('ApprovalsPage', () => {
       'approvals.document_type.purchase_order',
       'modules.accounting',
     ]);
-    expect(sections[1].items[0].link).toBe('/acme/accounting/journal-entries/je-9/edit');
+    expect(sections[1].items[0].link).toEqual({ type: 'journal_entry', id: 'je-9' });
     expect(moduleInbox.refresh).toHaveBeenCalled();
   });
 });

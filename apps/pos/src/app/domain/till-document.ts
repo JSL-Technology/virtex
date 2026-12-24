@@ -11,7 +11,7 @@ import { fiscalQrDataUri } from '@virtex/shared/fiscal-qr';
 import { netTenders } from '@virtex/shared/money';
 import { OfflineSigningKit, WebCrypto, WebCryptoKey, internalNumberOf, openSigningKey } from '@virtex/shared/offline-signing';
 import type { FiscalStamp, PosPayment } from '../core/pos-api.service';
-import { CartLine, lineTax } from './cart';
+import type { PricedLine } from './cart';
 import { DocumentRefused } from './document-refused';
 
 /**
@@ -33,7 +33,8 @@ export interface DocumentedSale {
   issuedAt: Date;
   buyerTaxId: string | null;
   buyerName: string | null;
-  lines: readonly CartLine[];
+  /** As they were charged, discounts included (`priceLines`). */
+  lines: readonly PricedLine[];
   payments: readonly PosPayment[];
   changeDue: number;
 }
@@ -94,12 +95,13 @@ function dominicanEcf(kit: OfflineSigningKit, key: DocumentKey) {
           issuedAt: sale.issuedAt,
           buyerTaxId: sale.buyerTaxId,
           buyerName: sale.buyerName,
-          lines: sale.lines.map((line) => ({
+          lines: sale.lines.map(({ line, discount, tax }) => ({
             name: line.name,
             quantity: line.quantity,
             price: line.price,
+            discount,
             taxRate: line.taxRate,
-            tax: lineTax(line),
+            tax,
             isService: line.kind === 'SERVICE',
           })),
           settlement: netTenders(sale.payments, sale.changeDue),

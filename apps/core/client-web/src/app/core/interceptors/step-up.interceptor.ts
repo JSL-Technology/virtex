@@ -9,6 +9,8 @@ import {
 import { Injector, inject } from '@angular/core';
 import { Observable, defaultIfEmpty, switchMap, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { environment } from '../../../environments/environment';
+import { subjectOf } from '../services/step-up-actions';
 import { StepUpService, stepUpScopeOf } from '../services/step-up.service';
 
 /** Marks a request that is already the retry after a step-up, so it is never prompted twice. */
@@ -53,7 +55,7 @@ export const stepUpInterceptor: HttpInterceptorFn = (
 
       const retry = req.clone({ context: req.context.set(STEP_UP_RETRIED, true) });
       return stepUp
-        .requireStepUp<HttpEvent<unknown> | typeof NO_RESULT>(scope, host, () => next(retry))
+        .answerChallenge<HttpEvent<unknown> | typeof NO_RESULT>(scope, subjectOf(req, environment.apiUrl), host, () => next(retry))
         .pipe(
           defaultIfEmpty(NO_RESULT as typeof NO_RESULT),
           switchMap((event) =>

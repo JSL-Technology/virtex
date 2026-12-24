@@ -106,15 +106,15 @@
     background-color: var(--bg-hover);
     color: var(--text-primary);
 
-    .item-icon { color: var(--primary); }
+    .item-icon { color: var(--accent-text); }
   }
 
   &.active {
     background-color: var(--primary-light);
-    color: var(--primary);
+    color: var(--accent-text);
     font-weight: var(--font-semibold);
 
-    .item-icon { color: var(--primary); }
+    .item-icon { color: var(--accent-text); }
 
     &::before {
       content: '';
@@ -197,7 +197,7 @@
 
   &--on {
     opacity: 1;
-    color: var(--warning-solid);
+    color: var(--warning-text);
 
     ::ng-deep svg { fill: currentColor; }
   }
@@ -243,7 +243,7 @@
 }
 
 .group-toggle__star {
-  color: var(--warning-solid);
+  color: var(--warning-text);
 
   ::ng-deep svg { fill: currentColor; }
 }
@@ -340,7 +340,7 @@
   color: var(--content-tertiary);
 
   &--star-on {
-    color: var(--warning-solid);
+    color: var(--warning-text);
 
     ::ng-deep svg { fill: currentColor; }
   }

@@ -1,13 +1,15 @@
 import { createHash, createVerify } from 'node:crypto';
 import { createDeviceKeyPair, devicePublicKey, WebCrypto, WebCryptoKeyPair } from '@virtex/shared/offline-signing';
 import { CompanyKey, companyKey, sealedKit, useWebCrypto } from '../../testing/signing-kit';
-import type { CartLine } from './cart';
+import { CartLine, Discount, PricedLine, priceLines } from './cart';
 import { DocumentRefused } from './document-refused';
 import { DocumentedSale, openDocumentIssuer } from './till-document';
 
 const line = (over: Partial<CartLine> = {}): CartLine => ({
   productId: 'p1', name: 'Champú «Brisa» & sal', sku: null, price: 13.25, quantity: 2, taxRate: 0.18, kind: 'GOOD', stock: 9, ...over,
 });
+/** What the till hands over: the lines as they are charged, with the ticket's discount shared out. */
+const lines = (over: Partial<CartLine>[] = [{}], ticket: Discount | null = null): PricedLine[] => priceLines(over.map(line), ticket);
 
 /** R-05: the document a till issues by itself, with a key it can use and cannot read. */
 describe('the documents a till signs', () => {
@@ -31,7 +33,7 @@ describe('the documents a till signs', () => {
     issuedAt: new Date('2026-12-22T21:04:05.678Z'),
     buyerTaxId: null,
     buyerName: null,
-    lines: [line()],
+    lines: lines(),
     payments: [{ method: 'cash', amount: 50 }],
     changeDue: 18.73,
     ...over,
@@ -74,12 +76,27 @@ describe('the documents a till signs', () => {
     expect(document?.stamp.verificationUrl).toContain('/ConsultaTimbre?');
   });
 
+  // A till with a discount rang what the customer paid and signed the price before it.
+  it('declares each line\'s discount, and charges the tax on what is left of it', async () => {
+    const till = await issuer();
+    const priced = lines([{ price: 100, quantity: 1, discount: { kind: 'percent', value: 10 } }, { productId: 'p2', name: 'Café', price: 50, quantity: 1 }], { kind: 'amount', value: 14 });
+    // 100 − 10 %, 50, and 14 off the ticket shared between them: 81 and 45.
+    expect(priced.map((one) => [one.discount, one.subtotal])).toEqual([[19, 81], [5, 45]]);
+    const document = await till?.issue(sale({ lines: priced, payments: [{ method: 'cash', amount: 148.68 }], changeDue: 0 }));
+    const xml = document?.payload ?? '';
+    const all = (name: string) => [...xml.matchAll(new RegExp(`<${name}>([^<]*)</${name}>`, 'g'))].map(([, value]) => value);
+    expect(all('DescuentoMonto')).toEqual(['19.00', '5.00']);
+    expect(all('MontoItem')).toEqual(['81.00', '45.00']);
+    expect(field(xml, 'TotalITBIS')).toBe('22.68');
+    expect(field(xml, 'MontoTotal')).toBe('148.68');
+  });
+
   it('refuses a sale the authority would not take, saying which rule it breaks', async () => {
     const till = await issuer();
-    const large = till?.issue(sale({ lines: [line({ price: 250_000, quantity: 1 })], payments: [{ method: 'card', amount: 295_000 }], changeDue: 0 }));
+    const large = till?.issue(sale({ lines: lines([{ price: 250_000, quantity: 1 }]), payments: [{ method: 'card', amount: 295_000 }], changeDue: 0 }));
     await expect(large).rejects.toBeInstanceOf(DocumentRefused);
     await expect(large).rejects.toMatchObject({ messageKey: 'einvoicing.do.consumo_above_threshold_requires_buyer' });
-    await expect(till?.issue(sale({ lines: [line({ taxRate: 0.11 })] }))).rejects.toMatchObject({ messageKey: 'einvoicing.do.item_tax_rate_not_in_force' });
+    await expect(till?.issue(sale({ lines: lines([{ taxRate: 0.11 }]) }))).rejects.toMatchObject({ messageKey: 'einvoicing.do.item_tax_rate_not_in_force' });
   });
 
   it('signs nothing in a format it does not know, nor with a kit made for another device', async () => {

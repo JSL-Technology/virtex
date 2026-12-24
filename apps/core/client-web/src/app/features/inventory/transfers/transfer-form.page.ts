@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
+import type { DocumentLot } from '../data/stock.service';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators, AbstractControl } from '@angular/forms';
@@ -15,12 +17,17 @@ import { VX_SELECT } from '../../../shared/components/select';
 import { InventoryService } from '../../../core/api/inventory.service';
 import { Product } from '../../../core/models/product.model';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { SaveStockTransfer, StockService, StockTransfer } from '../data/stock.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { STOCK_DOCUMENT_TONE } from '../adjustments/adjustment-form.page';
+import { ActionBarComponent, injectDocumentActions } from '../../../shared/components/action-bar';
+import { MenuItem } from '../../../shared/components/context-menu';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { stockTransferActions } from '../data/stock-transfer.actions';
 
 const todayIso = (): string => tenantToday();
 
@@ -40,7 +47,7 @@ function distinctWarehouses(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-stock-transfer-form',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [ActionBarComponent, LotLinesEditorComponent, VxNumberInputDirective, 
     ReactiveFormsModule,
     LucideAngularModule,
     TranslateModule,
@@ -63,10 +70,7 @@ export class StockTransferFormPage implements OnInit {
   private readonly documentIntents = handleDocumentIntents({
     route: () => (this.current()?.id ? `/inventory/transfers/${this.current()!.id}` : null),
     ready: () => !!this.current(),
-    actions: {
-      'post': () => this.status() === 'DRAFT' && this.post(),
-      'cancel': () => this.status() === 'DRAFT' && this.cancelDocument(),
-    },
+    actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
   });
 
   private readonly fb = inject(FormBuilder);
@@ -75,6 +79,7 @@ export class StockTransferFormPage implements OnInit {
   private readonly products = inject(InventoryService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly destroyRef = inject(DestroyRef);
@@ -103,7 +108,16 @@ export class StockTransferFormPage implements OnInit {
   readonly available = signal<Record<number, number | null>>({});
 
   readonly status = computed(() => this.current()?.status ?? null);
-  readonly editable = computed(() => !this.current() || this.status() === 'DRAFT');
+  readonly editableByStatus = computed(() => !this.current() || this.status() === 'DRAFT');
+  private readonly access = injectScreenAccess();
+  readonly editable = computed(() => this.editableByStatus() && this.access.canEdit());
+
+  /** What can be done with the transfer: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
+    const transfer = this.current();
+    if (!transfer) return [];
+    return stockTransferActions(transfer, (action) => void (action === 'post' ? this.post() : this.cancelDocument()));
+  });
   readonly tone = computed<VxTone>(() => STOCK_DOCUMENT_TONE[this.status() ?? 'DRAFT']);
 
   protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
@@ -130,7 +144,7 @@ export class StockTransferFormPage implements OnInit {
     if (id) {
       this.stock.transfer(id).subscribe({
         next: (transfer) => this.load(transfer),
-        error: (error: unknown) => this.notifications.showHttpError(error, 'inventory.transfers.load_failed'),
+        error: () => undefined, // The form itself says why its record is not here.
       });
     } else {
       this.addLine();
@@ -193,15 +207,10 @@ export class StockTransferFormPage implements OnInit {
   async post(): Promise<void> {
     const transfer = this.current();
     if (!transfer) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'inventory.transfers.post_title',
-      message: 'inventory.transfers.post_message',
-      messageParams: { number: transfer.number, from: transfer.fromWarehouseName, to: transfer.toWarehouseName },
-      confirmText: 'inventory.transfers.post',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('post_transfer', { number: transfer.number, from: transfer.fromWarehouseName, to: transfer.toWarehouseName });
+    if (!consent) return;
     this.saving.set(true);
-    this.stock.postTransfer(transfer.id).subscribe({
+    this.stock.postTransfer(transfer.id, consent).subscribe({
       next: (posted) => {
         this.saving.set(false);
         this.notifications.showSuccess('inventory.transfers.posted', { number: posted.number });
@@ -214,16 +223,10 @@ export class StockTransferFormPage implements OnInit {
   async cancelDocument(): Promise<void> {
     const transfer = this.current();
     if (!transfer) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'inventory.transfers.cancel_title',
-      message: 'inventory.transfers.cancel_message',
-      messageParams: { number: transfer.number },
-      confirmText: 'inventory.transfers.cancel_document',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('cancel_transfer', { number: transfer.number });
+    if (!consent) return;
     this.saving.set(true);
-    this.stock.cancelTransfer(transfer.id).subscribe({
+    this.stock.cancelTransfer(transfer.id, consent).subscribe({
       next: (cancelled) => {
         this.saving.set(false);
         this.load(cancelled);
@@ -274,14 +277,17 @@ export class StockTransferFormPage implements OnInit {
       lines: (raw.lines as Record<string, unknown>[]).map((line) => ({
         productId: String(line['productId']),
         quantity: Number(line['quantity']),
+        ...((line['lots'] as DocumentLot[] | undefined)?.length ? { lots: line['lots'] as DocumentLot[] } : {}),
       })),
     };
   }
 
-  private lineGroup(values: { productId?: string; quantity?: number } = {}): FormGroup {
+  private lineGroup(values: { productId?: string; quantity?: number; lots?: DocumentLot[] | null } = {}): FormGroup {
     return this.fb.group({
       productId: [values.productId ?? '', [Validators.required]],
       quantity: [values.quantity ?? null, [Validators.required, Validators.min(0.000001)]],
+      //  Los lotes que salen (V4): un traslado puede apartar lotes vencidos o retenidos.
+      lots: [values.lots ?? []],
     });
   }
 
@@ -312,7 +318,17 @@ export class StockTransferFormPage implements OnInit {
     this.lines.clear({ emitEvent: false });
     const held: Record<number, number | null> = {};
     (transfer.lines ?? []).forEach((line, index) => {
-      this.lines.push(this.lineGroup({ productId: line.productId, quantity: Number(line.quantity) }), { emitEvent: false });
+      this.lines.push(
+        this.lineGroup({
+          productId: line.productId,
+          quantity: Number(line.quantity),
+          // Posted, the lots it moved; a draft, the ones it names.
+          lots: line.movedLots?.length
+            ? line.movedLots.map((lot) => ({ lotId: lot.lotId, code: lot.code, quantity: Math.abs(lot.quantity) }))
+            : (line.lots ?? []),
+        }),
+        { emitEvent: false },
+      );
       held[index] = line.available ?? null;
     });
     this.available.set(held);

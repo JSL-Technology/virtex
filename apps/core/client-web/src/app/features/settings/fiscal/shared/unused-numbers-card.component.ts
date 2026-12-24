@@ -1,8 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { composeKey } from '@virtex/shared/types';
+import { Consent, composeKey } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { CountryPackService } from '../../../../core/api/country-pack.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
+import { AuthService } from '../../../../core/services/auth';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
@@ -23,14 +27,16 @@ import { FiscalDocumentTypeView, FiscalSettingsService, NumberVoid, VoidableNumb
 @Component({
   selector: 'vx-unused-numbers-card',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxAuthorityMessageComponent, VxBadgeComponent, VxDialogComponent, HasPermissionDirective],
+  imports: [NonePipe, TranslateModule, ...FORMAT_PIPES, VxAuthorityMessageComponent, VxBadgeComponent, VxDialogComponent, ConsentDirective, HasPermissionDirective],
   templateUrl: './unused-numbers-card.component.html',
   styleUrls: ['./unused-numbers-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UnusedNumbersCardComponent implements OnInit {
   private readonly api = inject(FiscalSettingsService);
+  private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly countryPack = inject(CountryPackService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -68,6 +74,7 @@ export class UnusedNumbersCardComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    if (!this.auth.hasPermissions(['invoices:view'])) return;
     this.load();
   }
 
@@ -134,17 +141,19 @@ export class UnusedNumbersCardComponent implements OnInit {
     this.last.set(value.trim() === '' ? null : Number(value));
   }
 
-  protected confirm(stretch: VoidableStretch): void {
+  protected confirm(stretch: VoidableStretch, asked: Consent<'close_unused_numbers'>): void {
     if (this.busy()) return;
     this.checked.set(true);
     if (this.lastInvalid() || !this.understood()) return;
-    this.send({ type: stretch.documentType, from: stretch.from, to: this.last() as number }, 'dialog');
+    this.send({ type: stretch.documentType, from: stretch.from, to: this.last() as number }, 'dialog', asked);
   }
 
   /** Declare again a stretch closed here that the authority has yet to take. */
-  protected resend(declaration: NumberVoid): void {
+  protected async resend(declaration: NumberVoid): Promise<void> {
     if (this.busy()) return;
-    this.send({ type: declaration.documentType, from: Number(declaration.sequenceFrom), to: Number(declaration.sequenceTo) }, declaration.id);
+    const asked = await this.consequences.ask('declare_numbers_again', { first: declaration.firstNumber, last: declaration.lastNumber, authority: this.authority() });
+    if (!asked || this.busy()) return;
+    this.send({ type: declaration.documentType, from: Number(declaration.sequenceFrom), to: Number(declaration.sequenceTo) }, declaration.id, asked);
   }
 
   protected download(declaration: NumberVoid): void {
@@ -157,10 +166,10 @@ export class UnusedNumbersCardComponent implements OnInit {
       });
   }
 
-  private send(request: { type: string; from: number; to: number }, what: string): void {
+  private send(request: { type: string; from: number; to: number }, what: string, asked: Consent<'close_unused_numbers' | 'declare_numbers_again'>): void {
     this.busy.set(what);
     this.api
-      .voidNumbers(request)
+      .voidNumbers(request, asked)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (declaration) => {

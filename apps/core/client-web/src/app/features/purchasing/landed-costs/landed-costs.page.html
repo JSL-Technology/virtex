@@ -39,7 +39,7 @@
           <span>{{ receipt.number }} · {{ receipt.supplierName }} · {{ receipt.receivedAt | vxDate }} · {{ receipt.value | vxMoney }}</span>
         </label>
       } @empty {
-        <p class="field-hint">{{ 'purchasing.landed_costs.no_receipts' | translate }}</p>
+        <p class="field-hint">{{ 'purchasing.landed_costs.no_receipts' | vxNone }}</p>
       }
     </fieldset>
     <p class="field-hint">{{ 'purchasing.landed_costs.how_it_works' | translate }}</p>

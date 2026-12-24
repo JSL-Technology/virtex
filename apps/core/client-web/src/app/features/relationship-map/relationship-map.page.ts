@@ -7,6 +7,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -15,6 +16,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, startWith, switchMap, tap } from 'rxjs';
 import {
+  type LucideIconData,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -52,13 +54,15 @@ import {
   FlowStatusKind,
   RelationshipMapService,
 } from './data/relationship-map.service';
-import { presentationOf } from './data/relationship-map.registry';
+import { flowDestination, presentationOf } from './data/relationship-map.registry';
 import { downloadCsv, toCsv } from '../../core/export/csv-export';
+import { Destinations } from '../../core/navigation/destinations.service';
+import { NonePipe } from '../../core/http/reads/none.pipe';
 
 /** One card as the canvas draws it: the document plus how it sits relative to the selection. */
 export interface MapCard {
   node: FlowNode;
-  icon: unknown;
+  icon: LucideIconData;
   openable: boolean;
   selected: boolean;
   /** Not the selection nor one of its direct links, while something is selected or searched. */
@@ -104,7 +108,7 @@ interface Prefs {
 @Component({
   selector: 'app-relationship-map-page',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, FlowCanvasComponent],
+  imports: [NonePipe, TranslateModule, LucideAngularModule, FlowCanvasComponent],
   templateUrl: './relationship-map.page.html',
   styleUrls: ['./relationship-map.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -113,6 +117,7 @@ interface Prefs {
 export class RelationshipMapPage {
   private readonly service = inject(RelationshipMapService);
   private readonly tenancy = inject(ActiveOrganizationService);
+  private readonly destinations = inject(Destinations);
   private readonly router = inject(Router);
   private readonly format = inject(FormatService);
   private readonly translate = inject(TranslateService);
@@ -231,7 +236,7 @@ export class RelationshipMapPage {
       return {
         node,
         icon: presentation.icon,
-        openable: !node.restricted && !!presentation.route,
+        openable: this.canOpen(node),
         selected: node.key === this.selectedKey(),
         dimmed,
         match,
@@ -362,13 +367,17 @@ export class RelationshipMapPage {
     });
 
     // The finder: types once, search as the user types (debounced, previous cancelled).
+    // Asked once per opening of the finder, never because of the answer: depending on `types()` made a
+    // failure — which leaves the list empty — ask again at once, without end.
     effect(() => {
-      if (!this.hasTarget() && this.types().length === 0) {
+      if (this.hasTarget()) return;
+      untracked(() => {
+        if (this.types().length > 0) return;
         this.service.types().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: (types) => this.types.set(types),
-          error: () => this.types.set([]),
+          error: () => undefined,
         });
-      }
+      });
     });
     const query = computed(() => ({ q: this.searchText().trim(), type: this.searchType() }));
     toObservable(query)
@@ -414,9 +423,7 @@ export class RelationshipMapPage {
   }
 
   open(node: FlowNode): void {
-    const route = presentationOf(node.type).route;
-    if (node.restricted || !route) return;
-    void this.router.navigateByUrl(this.tenancy.urlFor(route(node.id)));
+    if (this.canOpen(node)) void this.destinations.open(flowDestination(node));
   }
 
   /** Re-centre the map on another document: its own chain, in this tab's place. */
@@ -505,12 +512,12 @@ export class RelationshipMapPage {
     return node.date ? this.format.date(node.date) : '';
   }
 
-  iconOf(type: string): unknown {
+  iconOf(type: string): LucideIconData {
     return presentationOf(type).icon;
   }
 
   canOpen(node: FlowNode): boolean {
-    return !node.restricted && !!presentationOf(node.type).route;
+    return this.destinations.canOpen(flowDestination(node));
   }
 
   // ── Internals ────────────────────────────────────────────────────────────────

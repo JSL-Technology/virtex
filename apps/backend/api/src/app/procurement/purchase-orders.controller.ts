@@ -1,18 +1,6 @@
 import { BranchScoped } from '../organizations/contracts/branch-scope.interceptor';
 import { PurchaseOrder } from './entities/purchase-order.entity';
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Patch,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -49,6 +37,11 @@ import { InModule } from '../shared/product-scope/product-scope';
 export class PurchaseOrdersController {
   constructor(private readonly orders: PurchaseOrdersService) {}
 
+  /** What the order's screen receives: the order, and why this person cannot approve it if they cannot. */
+  private async forViewer(order: Promise<PurchaseOrder>, user: AuthenticatedUser) {
+    return this.orders.forApproval(await order, user.id);
+  }
+
   @Get()
   @HasPermission(PERMISSIONS.PROCUREMENT_VIEW)
   @ApiOperation({ summary: 'Lista las órdenes de compra del inquilino.' })
@@ -59,7 +52,7 @@ export class PurchaseOrdersController {
   @Get(':id')
   @HasPermission(PERMISSIONS.PROCUREMENT_VIEW)
   findOne(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.orders.findOne(id, user.organizationId, user.id);
+    return this.forViewer(this.orders.findOne(id, user.organizationId, user.id), user);
   }
 
   @Post()
@@ -94,21 +87,21 @@ export class PurchaseOrdersController {
     @Body() dto: UpdatePurchaseOrderDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.orders.update(id, dto, user.organizationId, user.id);
+    return this.forViewer(this.orders.update(id, dto, user.organizationId, user.id), user);
   }
 
   @Post(':id/submit')
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
   submit(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.orders.submit(id, user.organizationId, user.id);
+    return this.forViewer(this.orders.submit(id, user.organizationId, user.id), user);
   }
 
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
   @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
   approve(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.orders.approve(id, user.organizationId, user.id);
+    return this.forViewer(this.orders.approve(id, user.organizationId, user.id), user);
   }
 
   /** Send it back to its author with the reason (QA A-11). */
@@ -120,14 +113,19 @@ export class PurchaseOrdersController {
     @Body() dto: RejectDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.orders.reject(id, user.organizationId, user.id, dto.reason);
+    return this.forViewer(this.orders.reject(id, user.organizationId, user.id, dto.reason), user);
   }
 
+  /**
+   * Take a request for approval back to draft. Whoever prepares orders withdraws their own request:
+   * it asked for the approver's permission, whose own answer — to refuse it, with a reason — is
+   * another route, and no screen ever offered it to anybody (auditoría V-31).
+   */
   @Post(':id/reopen')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_APPROVE)
+  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
   reopen(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.orders.reopen(id, user.organizationId);
+    return this.forViewer(this.orders.reopen(id, user.organizationId), user);
   }
 
   @Post(':id/send')
@@ -135,7 +133,7 @@ export class PurchaseOrdersController {
   @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
   @ApiOperation({ summary: 'Marca la orden como enviada al proveedor.' })
   send(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.orders.send(id, user.organizationId);
+    return this.forViewer(this.orders.send(id, user.organizationId), user);
   }
 
   // Idempotent like `POST /procurement/receipts`: a retried delivery is answered once.
@@ -171,7 +169,7 @@ export class PurchaseOrdersController {
     @Body() dto: RejectDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.orders.close(id, user.organizationId, dto.reason);
+    return this.forViewer(this.orders.close(id, user.organizationId, dto.reason), user);
   }
 
   @Post(':id/cancel')

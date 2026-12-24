@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, Layers, X } from 'lucide-angular';
+import { type LucideIconData, LucideAngularModule, Layers, X } from 'lucide-angular';
 import { TabStateService } from '../tab-state.service';
 import { WindowModeService } from '../../windows/window-mode.service';
 import { ClickOutsideDirective } from '../../../shared/directives/click-outside.directive';
@@ -142,11 +142,11 @@ import { resolveTabIcon } from './tab-icon';
       text-align: left;
       color: var(--text-secondary);
     }
-    .ts-item.is-active .ts-item__main { color: var(--accent-primary); }
+    .ts-item.is-active .ts-item__main { color: var(--accent-text); }
     .ts-item__main:hover { color: var(--text-primary); }
 
     .ts-item__icon { flex-shrink: 0; color: var(--text-tertiary); }
-    .ts-item.is-active .ts-item__icon { color: var(--accent-primary); }
+    .ts-item.is-active .ts-item__icon { color: var(--accent-text); }
 
     .ts-item__title {
       flex: 1;
@@ -200,7 +200,7 @@ export class TabSwitcherComponent {
   protected readonly LayersIcon = Layers;
   protected readonly XIcon = X;
 
-  protected icon(name: string): unknown {
+  protected icon(name: string): LucideIconData {
     return resolveTabIcon(name);
   }
 

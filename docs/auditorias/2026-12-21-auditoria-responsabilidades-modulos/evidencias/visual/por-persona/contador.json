@@ -1,0 +1,418 @@
+{
+ "resumen": {
+  "pantallas_abiertas": 11,
+  "pantallas_con_error": 0,
+  "acciones_buscadas": 34,
+  "vistas_y_habilitadas": 15,
+  "pantallas_sin_documento_qa": []
+ },
+ "resultados": [
+  {
+   "ruta": "/accounting/closing/checklist",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "{{count}} hallazgos graves sin revisar en el periodo",
+     "llamada": "/reports/anomalies",
+     "necesita": [
+      "ai_anomalies:view"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "{{count}} facturas recibidas por correo esperan revisión",
+     "llamada": "/accounts-payable",
+     "necesita": [
+      "accounts_payable:view"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    }
+   ]
+  },
+  {
+   "ruta": "/accounting/daily-journal",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Sin numerar",
+     "llamada": "/accounting/journal-entries/:x/edit",
+     "necesita": [
+      "journal_entries:edit"
+     ],
+     "visibles": 2,
+     "habilitadas": 2,
+     "texto": "GENERAL-2026-000001"
+    }
+   ]
+  },
+  {
+   "ruta": "/accounting/journal-entries",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Sin numerar",
+     "llamada": "/accounting/journal-entries/:x/edit",
+     "necesita": [
+      "journal_entries:edit"
+     ],
+     "visibles": 4,
+     "habilitadas": 4,
+     "texto": "GENERAL-2026-000001"
+    },
+    {
+     "etiqueta": "Más acciones",
+     "llamada": "/accounting/journal-entries/:x/edit",
+     "necesita": [
+      "journal_entries:edit"
+     ],
+     "visibles": 4,
+     "habilitadas": 4,
+     "texto": "GENERAL-2026-000001"
+    }
+   ]
+  },
+  {
+   "ruta": "/accounting/journals",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Eliminar",
+     "llamada": "remove(journal)",
+     "necesita": [
+      "accounting:manage_ledgers"
+     ],
+     "visibles": 2,
+     "habilitadas": 2,
+     "texto": "Eliminar"
+    }
+   ]
+  },
+  {
+   "ruta": "/accounting/periods",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Cerrar período",
+     "llamada": "close(period)",
+     "necesita": [
+      "accounting:close_period"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Cerrar período"
+    },
+    {
+     "etiqueta": "Reabrir",
+     "llamada": "reopen(period)",
+     "necesita": [
+      "accounting:reopen_period"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    }
+   ]
+  },
+  {
+   "ruta": "/contacts/customers",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "",
+     "llamada": "/contacts/customers/:x/edit",
+     "necesita": [
+      "customers:edit"
+     ],
+     "visibles": 4,
+     "habilitadas": 4,
+     "texto": "Consumidor final"
+    },
+    {
+     "etiqueta": "Editar",
+     "llamada": "/contacts/customers/:x/edit",
+     "necesita": [
+      "customers:edit"
+     ],
+     "visibles": 4,
+     "habilitadas": 4,
+     "texto": "Consumidor final"
+    },
+    {
+     "etiqueta": "Eliminar",
+     "llamada": "deleteCustomer(customer)",
+     "necesita": [
+      "customers:delete",
+      "customers:edit"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Eliminar"
+    }
+   ]
+  },
+  {
+   "ruta": "/invoices",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Registrar cobro",
+     "llamada": "/customer-receipts/new",
+     "necesita": [
+      "accounts_receivable:collect"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Registrar cobro"
+    }
+   ]
+  },
+  {
+   "ruta": "/invoices/:id",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "(collectRequested)",
+     "llamada": "collect(inv)",
+     "necesita": [
+      "accounts_receivable:collect"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "(copyFrom)",
+     "llamada": "handleCopyFrom()",
+     "necesita": [
+      "invoices:edit"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "(copyTo)",
+     "llamada": "handleCopyTo()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Emitir comprobante",
+     "llamada": "previewIssue()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Reemitir corregido",
+     "llamada": "openReissue(inv)",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Anular por rechazo",
+     "llamada": "annulRejected(inv)",
+     "necesita": [
+      "invoices:void"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Entregar de nuevo",
+     "llamada": "retryDelivery()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Consultar de nuevo a {{authority}}",
+     "llamada": "retrySubmission()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Registrar Track ID",
+     "llamada": "recordAuthorityHandle()",
+     "necesita": [
+      "taxes:edit"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Autorizar reenvío",
+     "llamada": "authorizeRetransmission()",
+     "necesita": [
+      "taxes:edit"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    }
+   ]
+  },
+  {
+   "ruta": "/overview",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Registrar cobro",
+     "llamada": "/customer-receipts/new",
+     "necesita": [
+      "accounts_receivable:collect"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "",
+     "llamada": "/inventory/products/:x/edit",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    }
+   ]
+  },
+  {
+   "ruta": "/quotes/:id/edit",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Guardar",
+     "llamada": "save()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Guardar"
+    },
+    {
+     "etiqueta": "Marcar como enviada",
+     "llamada": "markSent()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Marcar como enviada"
+    },
+    {
+     "etiqueta": "Aceptada por el cliente",
+     "llamada": "accept()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Aceptada por el cliente"
+    },
+    {
+     "etiqueta": "Convertir en factura",
+     "llamada": "convert()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Rechazada por el cliente",
+     "llamada": "reject()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Rechazada por el cliente"
+    },
+    {
+     "etiqueta": "Cancelar cotización",
+     "llamada": "cancelQuote()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Cancelar cotización"
+    },
+    {
+     "etiqueta": "Duplicar",
+     "llamada": "duplicate()",
+     "necesita": [
+      "invoices:create"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Duplicar"
+    }
+   ]
+  },
+  {
+   "ruta": "#settings/billing",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Cambiar método de pago",
+     "llamada": "manageBilling()",
+     "necesita": [
+      "billing:manage"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Agregar método de pago",
+     "llamada": "manageBilling()",
+     "necesita": [
+      "billing:manage"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Plan actual",
+     "llamada": "selectPlan(plan.slug)",
+     "necesita": [
+      "billing:manage"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    }
+   ]
+  }
+ ]
+}

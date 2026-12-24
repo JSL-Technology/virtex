@@ -62,6 +62,8 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   const OTHER_CASHIER = randomUUID();
   const operator = (id: string, ...permissions: string[]) => ({ id, organizationId, permissions: ['pos:operate', ...permissions] }) as never;
 
+  const supervisor = () => operator(CASHIER, 'pos:manage_shifts');
+
   let ds: DataSource;
   let organizationId: string;
   let haircut: string;
@@ -78,6 +80,8 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   let contingencies: FiscalContingencyService;
   /** What reached the DGII, and what it says to each. */
   let sent: string[] = [];
+  /** What the closes, and the sales that came in after one, posted of the drawer's difference. */
+  let variances: Array<{ variance: number; lateSaleId?: string }> = [];
   let answer: () => Promise<unknown>;
   let audited: Array<{ entity: string; after: Record<string, unknown> }> = [];
 
@@ -116,8 +120,11 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     authority = new AuthorityStatusService(ds, submissions);
     contingencies = new FiscalContingencyService(ds);
     const numbering = new FiscalAdapterFactory(ranges, ds);
-    const ledger = { post: async () => undefined, postReturn: async () => undefined, reverse: async () => undefined } as never;
-    const stock = new GoodsOfSaleService(new InventoryService({} as never, ds, {} as never, {} as never, new StockLedgerService(), {} as never));
+    const ledger = {
+      post: async () => undefined, postReturn: async () => undefined, reverse: async () => undefined,
+      postCashVariance: async (_manager: unknown, _shift: unknown, variance: number, _date: string, _actor: string, lateSaleId?: string) => void variances.push({ variance, lateSaleId }),
+    } as never;
+    const stock = new GoodsOfSaleService(new InventoryService({} as never, ds, {} as never, {} as never, new StockLedgerService(), {} as never, {} as never));
     const kits = new OfflineSigningKitService(regimes as never, signing);
     policies = new PosOfflinePolicyService(ds, numbering, kits, audit);
     offline = new PosOfflineNumbersService(ds, numbering, contingencies, policies, kits, ranges);
@@ -131,6 +138,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   });
 
   beforeEach(async () => {
+    variances = [];
     sent = [];
     audited = [];
     answer = async () => ({ status: 'ACCEPTED', messages: [], trackingId: randomUUID() });
@@ -174,7 +182,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     await purgeFiscalRecords(
       ds,
       ['fiscal_reusable_numbers', 'fiscal_submissions', 'pos_sale_returns', 'pos_offline_numbers', 'pos_sales', 'pos_signing_leases', 'pos_signing_devices',
-        'pos_offline_policies', 'pos_shifts', 'stock_movements', 'stock_levels', 'warehouses']
+        'pos_offline_policies', 'pos_shifts', 'stock_movements', 'stock_lot_levels', 'stock_lots', 'stock_levels', 'warehouses']
         .map((table) => [`DELETE FROM ${table} WHERE organization_id = $1`, [organizationId]] as [string, unknown[]])
         .concat([[`DELETE FROM organizations WHERE id = $1`, [organizationId]]]),
     );
@@ -209,7 +217,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   interface Ticket {
     type?: 'E31' | 'E32' | 'B02';
     issuedAt?: Date;
-    lines?: Array<{ productId: string; name: string; price: number; quantity: number; isService: boolean; taxRate?: number }>;
+    lines?: Array<{ productId: string; name: string; price: number; quantity: number; isService: boolean; taxRate?: number; discount?: number; lots?: Array<{ code: string; quantity: number }> }>;
     payments?: Settlement;
     buyer?: { taxId: string; name: string };
     attemptKey?: string;
@@ -227,7 +235,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
       { productId: shampoo, name: 'Champú «Brisa» & sal', price: 13.25, quantity: 2, isService: false },
     ]).map((line) => {
       const taxRate = line.taxRate ?? 0.18;
-      const base = roundAmount(line.price * line.quantity);
+      const base = roundAmount(line.price * line.quantity - (line.discount ?? 0));
       return { ...line, taxRate, base, tax: percentageOf(base, taxRate * 100) };
     });
     const subtotal = sumAmounts(lines.map(({ base }) => base));
@@ -240,7 +248,7 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
       {
         internalNumber: internalNumberOf(saleId), fiscalNumber: number.fiscalNumber, numberExpiresOn: number.expiresOn, issuedAt,
         buyerTaxId: ticket.buyer?.taxId ?? null, buyerName: ticket.buyer?.name ?? null,
-        lines: lines.map(({ name, quantity, price, taxRate, tax: lineTax, isService }) => ({ name, quantity, price, taxRate, tax: lineTax, isService })),
+        lines: lines.map(({ name, quantity, price, discount, taxRate, tax: lineTax, isService }) => ({ name, quantity, price, discount, taxRate, tax: lineTax, isService })),
         settlement: netTenders(payments, change),
       },
       signingKey(kit, key),
@@ -251,7 +259,9 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
       securityCode: signed.securityCode,
       dto: {
         terminalId: from.terminalId,
-        items: lines.map(({ productId, name, price, quantity, taxRate, isService }) => ({ productId, productName: name, price, quantity, taxRate, isService })),
+        items: lines.map(({ productId, name, price, quantity, discount, lots, taxRate, isService }) => ({
+          productId, productName: name, price, quantity, taxRate, isService, ...(discount ? { discountAmount: discount } : {}), ...(lots ? { lots } : {}),
+        })),
         subtotal, tax, total, payments,
         ...(ticket.buyer ? { customerName: ticket.buyer.name, customerTaxId: ticket.buyer.taxId } : {}),
         offline: {
@@ -309,24 +319,75 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
   it('writes the e-CF the server writes for the same sale, for a consumer and for a taxpayer', async () => {
     const device = await authorisedTill();
     const unsigned = (xml: string) => xml.replace(/<Signature[\s\S]*<\/Signature>/, '').replace(/<FechaHoraFirma>[^<]*<\/FechaHoraFirma>/, '');
-    for (const buyer of [null, { customerName: 'Comprador «QA» SRL', customerTaxId: '101234563' }]) {
+    const full = { items: [{ productId: haircut, price: 100, quantity: 1 }, { productId: shampoo, price: 13.25, quantity: 1 }], subtotal: 113.25, tax: 20.39, total: 133.64, change: 16.36 };
+    // With a discount on a line, the till's own arithmetic: off the amount, and the tax on what is left.
+    const discounted = { items: [{ productId: haircut, price: 100, quantity: 1, discountAmount: 12.5 }, { productId: shampoo, price: 13.25, quantity: 1 }], subtotal: 100.75, tax: 18.14, total: 118.89, change: 31.11 };
+    const taxpayer = { customerName: 'Comprador «QA» SRL', customerTaxId: '101234563' };
+    for (const [{ change, ...ticket }, buyer] of [[full, null], [discounted, taxpayer]] as const) {
       sent = [];
-      const sale = await till.processSale(organizationId, operator(CASHIER), {
-        terminalId: TILL,
-        items: [{ productId: haircut, price: 100, quantity: 1 }, { productId: shampoo, price: 13.25, quantity: 1 }],
-        subtotal: 113.25, tax: 20.39, total: 133.64,
-        payments: [{ method: 'cash', amount: 100 }, { method: 'card', amount: 50 }],
-        ...buyer,
+      const sale = await till.processSale(organizationId, supervisor(), {
+        terminalId: TILL, ...ticket, payments: [{ method: 'cash', amount: 100 }, { method: 'card', amount: 50 }], ...buyer,
       } as ProcessSaleDto);
       await until(sale.id, 'ACCEPTED');
       const byTill = buildTillEcf(device.kit.profile as unknown as EcfOfflineProfile, {
         internalNumber: internalNumberOf(sale.id), fiscalNumber: sale.fiscalNumber as string, numberExpiresOn: sale.fiscalNumberExpiresAt ?? null, issuedAt: sale.createdAt,
         buyerTaxId: buyer?.customerTaxId ?? null, buyerName: buyer?.customerName ?? null,
-        lines: sale.items.map((line) => ({ name: line.productName, quantity: line.quantity, price: line.price, taxRate: line.taxRate, tax: line.lineTax, isService: line.isService === true })),
-        settlement: netTenders([{ method: 'cash', amount: 100 }, { method: 'card', amount: 50 }], 16.36),
+        lines: sale.items.map((line) => ({
+          name: line.productName, quantity: line.quantity, price: line.price, discount: line.discountAmount, taxRate: line.taxRate, tax: line.lineTax, isService: line.isService === true,
+        })),
+        settlement: netTenders([{ method: 'cash', amount: 100 }, { method: 'card', amount: 50 }], change),
       });
       expect(unsigned(byTill)).toBe(unsigned(sent[0]));
+      expect(byTill.includes('<DescuentoMonto>12.50</DescuentoMonto>')).toBe(buyer === taxpayer);
     }
+  });
+
+  it('takes a discount as the ticket had it, even past what a cashier may grant today, and no other', async () => {
+    const device = await authorisedTill();
+    const rung = await ringOffline(device, {
+      lines: [
+        { productId: haircut, name: 'Corte de cabello', price: 100, quantity: 1, isService: true, discount: 40 },
+        { productId: shampoo, name: 'Champú «Brisa» & sal', price: 13.25, quantity: 2, isService: false },
+      ],
+    });
+    // The customer has the document: the server that says less was taken off than it says is wrong.
+    const [cut, ...others] = rung.dto.items;
+    for (const discountAmount of [undefined, 39.99]) {
+      await expect(handOver({ ...rung.dto, items: [{ ...cut, discountAmount }, ...others] } as ProcessSaleDto)).rejects.toMatchObject({
+        messageKey: expect.stringMatching(/^(einvoicing\.do\.offline_document_differs|pos\..*)$/),
+      });
+    }
+    expect(await salesRecorded()).toBe(0);
+
+    // (100 − 40) + 2 × 13.25, and 18 % of each line. A cashier may grant no discount of their own here.
+    expect(await handOver(rung.dto)).toMatchObject({
+      subtotal: 86.5, tax: 15.57, total: 102.07, discountTotal: 40, items: [expect.objectContaining({ discountAmount: 40, lineTax: 10.8 }), expect.anything()],
+    });
+    await until(rung.saleId, 'ACCEPTED');
+    expect(sent).toEqual([rung.xml]);
+    expect(await schema.validate(rung.xml, ecfSchemaName('32'))).toEqual([]);
+  });
+
+  it('records the unit the ticket names, though the books had it sold, or never saw it arrive', async () => {
+    await ds.query(`UPDATE stock_levels SET quantity_on_hand = 0 WHERE product_id = $1`, [shampoo]);
+    await ds.query(`UPDATE products SET "trackingMethod" = 'SERIAL_NUMBER', stock = 0 WHERE id = $1`, [shampoo]);
+    const unit = async (code: string) =>
+      (await ds.query(`SELECT v.quantity_on_hand::float AS q FROM stock_lots l JOIN stock_lot_levels v ON v.lot_id = l.id WHERE l.product_id = $1 AND l.code = $2`, [shampoo, code]))[0]?.q;
+    const device = await authorisedTill();
+    const phone = (code: string) => ({ lines: [{ productId: shampoo, name: 'Champú «Brisa» & sal', price: 13.25, quantity: 1, isService: false, lots: [{ code, quantity: 1 }] }] });
+    for (const expected of [-1, -2]) {
+      const rung = await ringOffline(device, phone('imei-1'));
+      const sale = await handOver(rung.dto);
+      expect(sale.items[0]).toMatchObject({ lots: [expect.objectContaining({ code: 'IMEI-1' })] });
+      expect(await unit('IMEI-1')).toBe(expected);
+    }
+    // With the server there, the same unit cannot be sold twice.
+    await expect(
+      till.processSale(organizationId, supervisor(), {
+        terminalId: TILL, items: [{ productId: shampoo, price: 13.25, quantity: 1, lots: [{ code: 'IMEI-1', quantity: 1 }] }],
+        subtotal: 13.25, tax: 2.39, total: 15.64, payments: [{ method: 'cash', amount: 15.64 }],
+      } as ProcessSaleDto),
+    ).rejects.toMatchObject({ messageKey: expect.stringMatching(/^inventory\.not_enough/) });
   });
 
   it('takes the document that credits a taxpayer, whoever hands it over', async () => {
@@ -450,6 +511,8 @@ describeWithDb('a sale whose e-CF its till signed without connection (R-05, T2.1
     expect(await ds.getRepository(PosShift).findOneByOrFail({ id: shift.id })).toMatchObject({
       status: 'CLOSED', closingBalance: 578.18, expectedBalance: 578.18, closingVariance: 0, salesCount: 1, closingNotes: 'Sobra una venta sin registrar',
     });
+    // The books had the 78.18 as cash over; the sale brings it as its own cash, so the difference is taken back.
+    expect(variances).toEqual([{ variance: 78.18, lateSaleId: undefined }, { variance: -78.18, lateSaleId: rung.saleId }]);
     await until(rung.saleId, 'ACCEPTED');
   });
 

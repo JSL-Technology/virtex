@@ -19,7 +19,7 @@
           }
 
           @for (record of message.records; track record.id) {
-            <a class="mail-inbox__record" [routerLink]="record.link">{{ k('inbound_mail.record', record.type) | translate: { label: record.label } }}</a>
+            <a class="mail-inbox__record" [appRecordLink]="record">{{ k('inbound_mail.record', record.type) | translate: { label: record.label } }}</a>
           }
 
           @for (item of reviewItems(message); track item.key) {

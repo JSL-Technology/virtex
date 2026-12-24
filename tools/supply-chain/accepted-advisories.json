@@ -216,7 +216,7 @@
           "use": "Installed because hierarchicalforecast and pyod declare it, for charts. It reads and writes image files with Pillow and never calls ImageMath; the engine draws no chart."
         }
       },
-      "reviewBy": "2027-06-01"
+      "reviewBy": "2027-03-01"
     }
   ]
 }

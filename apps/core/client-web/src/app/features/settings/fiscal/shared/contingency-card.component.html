@@ -69,7 +69,7 @@
         </div>
       } @else {
         <div class="contingency__none">
-          <p class="empty">{{ 'settings.fiscal.contingency.none_open' | translate }}</p>
+          <p class="empty">{{ 'settings.fiscal.contingency.none_open' | vxNone }}</p>
           <button *appHasPermission="'settings:edit_company'" type="button" class="secondary-button" (click)="dialog.set('declare')">
             {{ 'settings.fiscal.contingency.declare' | translate }}
           </button>

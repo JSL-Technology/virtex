@@ -1,6 +1,8 @@
+import { EDIT_PERMISSION_DATA } from './screen-access';
 import { MODULES, ROUTE_INDEX, resolveRoute, movedTarget, buildModuleRoutes, buildMenu, railModules, ownerOf, platformModuleOf } from './module-registry';
 import { PLATFORM_MODULES } from '@virtex/shared/types';
 import { MOVED_ROUTES } from './moved-routes';
+import { ACCESS_DATA, accessDenial } from './route-access';
 import { isKnownIcon } from './module-icons';
 import { AUTHENTICATED_ONLY, ModuleManifest, fullPath, requiredPermissionsFor } from './module-manifest';
 
@@ -16,6 +18,9 @@ import { AUTHENTICATED_ONLY, ModuleManifest, fullPath, requiredPermissionsFor } 
  * a dead link cannot exist; what remains worth proving is that the generation stays the only path.
  */
 describe('manifiestos de módulo', () => {
+  /** Lo que usa cualquiera que haya entrado: su bandeja, buscar, sus avisos, su inicio, los informes que puede ver y el rechazo. */
+  const ABIERTAS_A_CUALQUIERA = ['/approvals', '/global-search', '/notifications', '/overview', '/reports', '/unauthorized'];
+
   it('declara todas las rutas del ERP', () => {
     // Guards the suite against silently checking nothing after a refactor.
     expect(ROUTE_INDEX.length).toBeGreaterThan(70);
@@ -145,26 +150,36 @@ describe('manifiestos de módulo', () => {
   });
 
   /**
-   * The generated route carries the permission the guard must actually check, which is not always
-   * the one written in the manifest: `authenticated` means "any signed-in user" and is not a
-   * permission anybody can be granted. Asserting the manifest string verbatim is what let it be
-   * passed to the guard as a requirement, and every role without a `*` grant was locked out of
-   * Home by a permission no role can hold.
+   * The guard judges the same requirement the menu does, with the same rule (`accessDenial`). It
+   * used to receive the permission, the feature and the module as three loose fields, and every new
+   * kind of requirement had to be copied to the guard and to the tabs by whoever remembered.
    */
-  it('cada ruta de Angular lleva el permiso exigible de su manifiesto', () => {
-    const routes = buildModuleRoutes().filter((r) => !r.redirectTo);
-    for (const route of routes) {
-      const match = resolveRoute(`/${route.path}`);
-      const declarado = match?.entry.route.permission;
-      expect((route.data as { permissions: string[] }).permissions).toEqual(
-        requiredPermissionsFor(declarado!),
-      );
+  it('cada ruta de Angular lleva el requisito entero de su manifiesto', () => {
+    for (const route of buildModuleRoutes().filter((r) => !r.redirectTo)) {
+      const entry = resolveRoute(`/${route.path}`)?.entry;
+      expect(route.data?.[ACCESS_DATA]).toEqual(entry?.access);
+      expect(entry?.access).toMatchObject({
+        permission: entry?.route.permission,
+        ...(entry?.route.alsoNeeds ? { alsoNeeds: entry.route.alsoNeeds } : {}),
+        ...(entry?.route.anyOf ? { anyOf: entry.route.anyOf } : {}),
+        ...(entry?.route.feature ? { feature: entry.route.feature } : {}),
+      });
     }
   });
 
+  /**
+   * «Solo haber entrado» es para lo que cualquiera puede usar. Una ventana que reúne varias clases
+   * de registro no lo es: quien no puede ver ninguna recibe una pantalla vacía, y con ella un área
+   * entera del riel (auditoría V-11). La lista es corta y cada entrada dice por qué está.
+   */
+  it('las ventanas abiertas a cualquiera son estas, y ninguna más', () => {
+    const abiertas = ROUTE_INDEX.filter((entry) => entry.route.permission === AUTHENTICATED_ONLY && !entry.route.anyOf && !entry.route.alsoNeeds);
+    expect(abiertas.map((entry) => entry.path).sort()).toEqual(ABIERTAS_A_CUALQUIERA);
+  });
+
   it('una ruta solo-autenticada no exige ningún permiso', () => {
-    // The other half of the same rule: `authenticated` must reach the guard as "nothing to check",
-    // never as a permission to look for.
+    // `authenticated` is not a permission anybody can be granted: judged as one, it locked every
+    // role without `*` out of Home.
     expect(requiredPermissionsFor(AUTHENTICATED_ONLY)).toEqual([]);
     expect(requiredPermissionsFor('invoices:view')).toEqual(['invoices:view']);
 
@@ -172,9 +187,9 @@ describe('manifiestos de módulo', () => {
       (entry) => entry.route.permission === AUTHENTICATED_ONLY,
     );
     expect(soloAutenticadas.length).toBeGreaterThan(0);
+    const recienLlegado = { hasPermissions: () => false, hasModule: () => true, hasFeature: () => true };
     for (const entry of soloAutenticadas) {
-      const generada = buildModuleRoutes().find((route) => `/${route.path}` === entry.path);
-      expect((generada?.data as { permissions: string[] }).permissions).toEqual([]);
+      expect(accessDenial(recienLlegado, entry.access)).toBe(entry.route.anyOf ? 'permission' : null);
     }
   });
 
@@ -198,15 +213,56 @@ describe('manifiestos de módulo', () => {
     for (const entry of deIa) expect({ path: entry.path, module: entry.access.module }).toEqual({ path: entry.path, module: 'inteligencia' });
   });
 
-  it('el menú y la tabla de Angular llevan el módulo de cada ruta', () => {
+  it('el menú lleva el módulo de cada ruta', () => {
     for (const module of railModules()) {
       for (const section of buildMenu(module)) {
         for (const entry of section.entries) expect(entry.module).toBe(resolveRoute(entry.path)?.entry.access.module);
       }
     }
-    for (const route of buildModuleRoutes().filter((r) => !r.redirectTo)) {
-      expect((route.data as { platformModule: string }).platformModule).toBe(resolveRoute(`/${route.path}`)?.entry.access.module);
-    }
+  });
+
+  /**
+   * Una ventana de editar que se abre con un permiso de ver enseñaba el formulario entero, con su
+   * «Guardar», a quien la API iba a rechazar (auditoría V-06). Con los dos permisos declarados, el
+   * marco común la pone en solo lectura para quien solo consulta, sin que la página haga nada.
+   */
+  describe('quién puede cambiar lo que abre', () => {
+    /** Contabilidad las corrige en su propia rama (documento 08): la lista solo puede acortarse. */
+    const PENDIENTES = [
+      '/accounting/budgets/:id',
+      '/accounting/entry-templates/:id',
+      '/accounting/journals/:id/edit',
+      '/accounting/recurring-entries/:id',
+    ];
+    const deEditar = ROUTE_INDEX.filter((entry) => entry.route.kind === 'DRAFT');
+
+    it('toda ventana de editar que se abre con un permiso de ver declara con cuál se cambia', () => {
+      const sinDeclarar = deEditar
+        .filter((entry) => /:view(_\w+)?$/.test(entry.route.permission) && !entry.route.editPermission)
+        .map((entry) => entry.path)
+        .sort();
+      expect(deEditar.length).toBeGreaterThan(20);
+      expect(sinDeclarar).toEqual(PENDIENTES);
+    });
+
+    it('ninguna alta se abre con un permiso de ver', () => {
+      // «Nuevo libro» entraba por `/datasheets/:id`, que se abre para mirar, y al guardar la API rechazaba.
+      const altas = ROUTE_INDEX.filter((entry) => entry.path.endsWith('/new'));
+      expect(altas.length).toBeGreaterThan(25);
+      expect(altas.filter((entry) => /:view(_\w+)?$/.test(entry.route.permission)).map((entry) => entry.path)).toEqual([]);
+      expect(resolveRoute('/datasheets/new')?.entry.route.permission).toBe('datasheets:manage');
+      expect(resolveRoute('/datasheets/7d0f')?.entry.route.permission).toBe('datasheets:view');
+    });
+
+    it('la ruta de Angular lo lleva hasta la página, que es quien lo pregunta', () => {
+      const declaradas = ROUTE_INDEX.filter((entry) => entry.route.editPermission);
+      expect(declaradas.length).toBeGreaterThan(10);
+      const rutas = buildModuleRoutes();
+      for (const entry of declaradas) {
+        const ruta = rutas.find((route) => `/${route.path}` === entry.path);
+        expect({ path: entry.path, edit: ruta?.data?.[EDIT_PERMISSION_DATA] }).toEqual({ path: entry.path, edit: entry.route.editPermission });
+      }
+    });
   });
 
   it('todo icono declarado existe', () => {

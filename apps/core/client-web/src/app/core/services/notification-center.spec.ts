@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { Notification, NotificationCenterService } from './notification-center.service';
+import { Destinations } from '../navigation/destinations.service';
 import { WebSocketService } from './websocket.service';
 import { PushNotificationService } from './push-notification.service';
 
@@ -11,14 +11,14 @@ import { PushNotificationService } from './push-notification.service';
 describe('NotificationCenterService', () => {
   const live = new Subject<Notification>();
   const ready = new Subject<void>();
-  const router = { navigate: jest.fn(), navigateByUrl: jest.fn() };
+  const open = jest.fn();
 
   function setup() {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: Router, useValue: router },
+        { provide: Destinations, useValue: { open } },
         { provide: WebSocketService, useValue: { connectionReady$: ready, listen: () => live, connect: jest.fn() } },
         { provide: PushNotificationService, useValue: { subscribeToNotifications: jest.fn() } },
       ],
@@ -35,6 +35,8 @@ describe('NotificationCenterService', () => {
     body: 'Espera tu aprobación',
     read: false,
     createdAt: '2026-10-04T10:00:00Z',
+    organizationId: null,
+    destination: null,
     ...over,
   });
 
@@ -62,14 +64,14 @@ describe('NotificationCenterService', () => {
     expect(service.unreadCount()).toBe(2);
   });
 
-  it('opens a path, opens settings from a fragment, and marks the notice read', () => {
+  it('opens what it is about, whatever it is, and marks the notice read', () => {
     const { service, http } = setup();
-    service.open(notice({ link: '/approvals' }));
+    service.open(notice({ destination: { type: 'invoice', id: 'f-1' } }));
     http.expectOne((r) => r.url.endsWith('/notifications/n-1/read')).flush({});
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/approvals');
+    expect(open).toHaveBeenCalledWith({ type: 'invoice', id: 'f-1' });
 
-    service.open(notice({ id: 'n-2', read: true, link: '#settings/users' }));
+    service.open(notice({ id: 'n-2', read: true, destination: { type: 'settings_users' } }));
     http.expectNone((r) => r.url.endsWith('/notifications/n-2/read'));
-    expect(router.navigate).toHaveBeenCalledWith([], { fragment: 'settings/users' });
+    expect(open).toHaveBeenLastCalledWith({ type: 'settings_users' });
   });
 });

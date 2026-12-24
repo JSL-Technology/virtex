@@ -14,8 +14,34 @@ import {
   ArrayMaxSize,
   IsObject,
   Matches,
+  IsPositive,
+  ValidateNested,
+  IsBoolean,
 } from 'class-validator';
-import { ProductKind, ProductStatus } from '../entities/product.entity';
+import { Transform, Type } from 'class-transformer';
+import { ProductKind, ProductStatus, TrackingMethod } from '../entities/product.entity';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../contracts/document-lot.dto';
+
+/** Upper case and trimmed; blank is «none». */
+const unitSymbol = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? (value.trim() ? value.trim().toUpperCase() : null) : value;
+
+/**
+ * One packaging of the product: one `unitOfMeasure` holds `factor` of its stock unit — «CJ» holding
+ * 24 «UND» (audit 2026-11-07, INV-14).
+ */
+export class ProductUnitConversionDto {
+  @Transform(unitSymbol)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  unitOfMeasure: string;
+
+  @IsNumber({ maxDecimalPlaces: 12 })
+  @IsPositive()
+  @Max(1_000_000_000)
+  factor: number;
+}
 
 /** The largest unit price or cost a product's numeric(18,6) columns hold. */
 export const MAX_UNIT_AMOUNT = 999_999_999_999;
@@ -74,6 +100,30 @@ export class CreateProductDto {
   @IsOptional()
   warehouseId?: string;
 
+  /**
+   * Whether its stock is held by lot, by serial number, or neither (V4). Changes only while the
+   * product holds nothing: stock already counted one way cannot be split into lots after the fact.
+   */
+  @IsEnum(TrackingMethod)
+  @IsOptional()
+  trackingMethod?: TrackingMethod;
+
+  /** Whether its lots carry an expiry date: required at receipt, FEFO and no sale once expired. */
+  @IsBoolean()
+  @IsOptional()
+  tracksExpiry?: boolean;
+
+  /**
+   * The lots the opening stock is in, for a product tracked by lot or serial — in the stock unit,
+   * adding up to `stock`.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  openingLots?: DocumentLotDto[];
+
   @IsNumber()
   @IsOptional()
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
@@ -100,10 +150,36 @@ export class CreateProductDto {
   @IsOptional()
   kind?: ProductKind;
 
+  @Transform(unitSymbol)
   @IsString()
   @IsOptional()
   @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
   unitOfMeasure?: string;
+
+  /**
+   * The unit a purchase line takes unless it says otherwise; `null` or blank: the stock unit.
+   * Must convert to the stock unit (INV-14).
+   */
+  @Transform(unitSymbol)
+  @IsString()
+  @IsOptional()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  purchaseUnitOfMeasure?: string | null;
+
+  /** The unit a sales line takes unless it says otherwise; `null` or blank: the stock unit. */
+  @Transform(unitSymbol)
+  @IsString()
+  @IsOptional()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  salesUnitOfMeasure?: string | null;
+
+  /** Its packagings, all of them: what is sent replaces what there was (INV-14). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => ProductUnitConversionDto)
+  unitConversions?: ProductUnitConversionDto[];
 
   /**
    * How the item is treated for consumption tax. The form had no field for it — nor for the rate
@@ -141,6 +217,15 @@ export class CreateProductDto {
   @MaxLength(64, { message: 'validation.constraints.max_length|{"max":64}' })
   @Matches(/^[0-9A-Za-z-]*$/, { message: 'validation.product.barcode_format' })
   barcode?: string | null;
+
+  /**
+   * The item's code in the shop's scales (doc 15, V6): 1–6 digits, kept without leading zeros;
+   * blank or `null` removes it. See `Product.scalePlu`.
+   */
+  @IsString()
+  @IsOptional()
+  @Matches(/^\s*(\d{1,6})?\s*$/, { message: 'validation.product.scale_plu_format' })
+  scalePlu?: string | null;
 
   @IsString()
   @IsOptional()

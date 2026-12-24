@@ -9,6 +9,7 @@ import { CurrenciesService } from '../data/currencies.service';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
 import { AuthService } from '../../../core/services/auth';
+import { agreedTo } from '../../../../testing/consequences';
 
 describe('parseRateTable', () => {
   it('reads comma, semicolon and tab tables, skips a header, and names the lines it cannot read', () => {
@@ -140,6 +141,6 @@ describe('ExchangeRatesPage', () => {
     await page.remove({ id: 's', scope: 'SHARED', fromCurrency: 'USD', toCurrency: 'DOP', rate: 1, date: '2026-03-01', rateType: 'OFFICIAL', source: 'XE', recordedByUserId: null });
     expect(rates['remove']).not.toHaveBeenCalled();
     await page.remove({ id: 't', scope: 'TENANT', fromCurrency: 'USD', toCurrency: 'DOP', rate: 1, date: '2026-03-01', rateType: 'OFFICIAL', source: 'MANUAL', recordedByUserId: null });
-    expect(rates['remove']).toHaveBeenCalledWith('t');
+    expect(rates['remove']).toHaveBeenCalledWith('t', agreedTo('delete_exchange_rate'));
   });
 });

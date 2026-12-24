@@ -1,3 +1,4 @@
+import type { LocalizedName } from '@virtex/shared/types';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -43,7 +44,7 @@ export interface ProposedAdjustment {
   evidence?: ProposedAdjustmentEvidence[];
   createdAt: string;
   fiscalYear?: { id: string; startDate: string; endDate: string; status: string } | null;
-  journal?: { id: string; code: string; name: string } | null;
+  journal?: { id: string; code: string; name: string; nameTranslations?: LocalizedName } | null;
 }
 
 export interface ProposeAdjustmentInput {

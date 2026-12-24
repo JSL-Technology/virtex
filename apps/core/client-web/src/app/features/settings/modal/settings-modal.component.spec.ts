@@ -26,7 +26,8 @@ describe('SettingsModalComponent, the version', () => {
     const fixture = TestBed.createComponent(SettingsModalComponent);
     fixture.componentInstance.sectionName = 'none';
     fixture.detectChanges();
-    return (fixture.nativeElement as HTMLElement).querySelector('.sm-sidebar .sm-version');
+    // The dialog is drawn over the page, outside the component.
+    return document.querySelector('.sm-sidebar .sm-version');
   }
 
   afterEach(() => jest.restoreAllMocks());

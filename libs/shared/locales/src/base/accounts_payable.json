@@ -544,26 +544,6 @@
     "en": "Could not void the debit note.",
     "pt": "Não foi possível anular a nota de débito."
   },
-  "accounts_payable.debit_notes.void_message": {
-    "es": "La factura volverá a deber lo que {{number}} le rebajó y su asiento se revertirá.",
-    "en": "The bill will owe again what {{number}} took off and its entry will be reversed.",
-    "pt": "A fatura voltará a dever o que {{number}} abateu e o lançamento será estornado."
-  },
-  "accounts_payable.debit_notes.void_reason": {
-    "es": "Motivo de la anulación",
-    "en": "Reason for voiding",
-    "pt": "Motivo da anulação"
-  },
-  "accounts_payable.debit_notes.void_reason_too_short": {
-    "es": "Escribe un motivo de al menos 3 caracteres.",
-    "en": "Write a reason of at least 3 characters.",
-    "pt": "Escreva um motivo de pelo menos 3 caracteres."
-  },
-  "accounts_payable.debit_notes.void_title": {
-    "es": "Anular nota de débito",
-    "en": "Void debit note",
-    "pt": "Anular nota de débito"
-  },
   "accounts_payable.debit_notes.voided": {
     "es": "Nota de débito {{number}} anulada.",
     "en": "Debit note {{number}} voided.",
@@ -779,6 +759,11 @@
     "en": "Nothing has been paid against this bill yet.",
     "pt": "Ainda não foi pago nada contra esta fatura."
   },
+  "accounts_payable.detail.nothing_owed": {
+    "es": "Ya no se debe nada de esta factura.",
+    "en": "Nothing is owed on this bill any more.",
+    "pt": "Já não se deve nada desta fatura."
+  },
   "accounts_payable.detail.on_hold_title": {
     "es": "Retenida por el cotejo con la orden de compra: no se contabiliza ni se paga hasta que otra persona la libere.",
     "en": "Held by the purchase-order match: it is not posted or paid until another person releases it.",
@@ -869,16 +854,6 @@
     "en": "It is no longer retried on its own: someone has to review it. The reason is in the notice below; once solved, send it again from Settings › Fiscal documents.",
     "pt": "Já não é tentado sozinho: uma pessoa precisa revisá-lo. O motivo está no aviso abaixo; quando o resolver, envie-o de novo em Configurações › Comprovantes fiscais."
   },
-  "accounts_payable.detail.self_issued_reissue_message": {
-    "es": "La factura y su asiento no cambian. El comprobante se construye de nuevo con los datos actuales de tu empresa y del proveedor, así que corrige antes la ficha que esté mal. Si lo que está mal son los importes, anula la factura.",
-    "en": "The bill and its entry do not change. The document is built again from the current data of your company and the supplier, so correct first whichever record is wrong. If the amounts are what is wrong, void the bill.",
-    "pt": "A fatura e o seu lançamento não mudam. O comprovante é construído de novo com os dados atuais da sua empresa e do fornecedor; corrija antes o cadastro que estiver errado. Se o que está errado são os valores, anule a fatura."
-  },
-  "accounts_payable.detail.self_issued_reissue_too_short": {
-    "es": "Explica en unas palabras qué se corrigió.",
-    "en": "Say in a few words what was corrected.",
-    "pt": "Explique em poucas palavras o que foi corrigido."
-  },
   "accounts_payable.detail.self_issued_load_failed": {
     "es": "No se pudo consultar el estado del comprobante.",
     "en": "The document’s status could not be read.",
@@ -898,26 +873,6 @@
     "es": "Liberar retención",
     "en": "Release hold",
     "pt": "Liberar retenção"
-  },
-  "accounts_payable.detail.release_hold_message": {
-    "es": "La factura no coincide con lo recibido o con el precio de la orden. Indica por qué se acepta: el motivo queda en la factura y luego sigue la aprobación.",
-    "en": "The bill does not match what was received or the order price. State why it is accepted: the reason stays on the bill, and approval follows.",
-    "pt": "A fatura não coincide com o recebido ou com o preço da ordem. Indique porque é aceite: o motivo fica na fatura e segue-se a aprovação."
-  },
-  "accounts_payable.detail.release_hold_placeholder": {
-    "es": "Motivo de la liberación",
-    "en": "Reason for the release",
-    "pt": "Motivo da liberação"
-  },
-  "accounts_payable.detail.release_hold_title": {
-    "es": "Liberar la factura retenida",
-    "en": "Release the held bill",
-    "pt": "Liberar a fatura retida"
-  },
-  "accounts_payable.detail.release_hold_too_short": {
-    "es": "Escribe un motivo de al menos 5 caracteres.",
-    "en": "Write a reason of at least 5 characters.",
-    "pt": "Escreva um motivo com pelo menos 5 caracteres."
   },
   "accounts_payable.detail.reversing_entry_posted_general_ledger": {
     "es": "Se registró el asiento de reversión en el libro mayor.",
@@ -956,6 +911,11 @@
     "es": "Anular",
     "en": "Void",
     "pt": "Cancelar"
+  },
+  "accounts_payable.detail.void_needs_no_payments": {
+    "es": "Tiene pagos. Anula primero los pagos.",
+    "en": "It has payments. Void the payments first.",
+    "pt": "Tem pagamentos. Anule primeiro os pagamentos."
   },
   "accounts_payable.foreign_payee_kind.company": {
     "es": "Persona jurídica",
@@ -1347,6 +1307,11 @@
   },
   "accounts_payable.form.total": {
     "literal": "Total"
+  },
+  "accounts_payable.form.unit_from_order": {
+    "es": "La unidad de la línea de la orden de compra",
+    "en": "The unit of the purchase order line",
+    "pt": "A unidade da linha do pedido de compra"
   },
   "accounts_payable.form.withholdings": {
     "es": "Retenciones",
@@ -2006,26 +1971,6 @@
     "en": "Could not void the payment.",
     "pt": "Não foi possível anular o pagamento."
   },
-  "accounts_payable.payments.void_message": {
-    "es": "Cada factura que saldó {{number}} volverá a deber lo pagado y su asiento se revertirá. Si el pago ya está conciliado con el banco, primero hay que deshacer la conciliación.",
-    "en": "Every bill {{number}} settled will owe again what was paid and its entry will be reversed. If the payment is already reconciled with the bank, undo the reconciliation first.",
-    "pt": "Cada fatura quitada por {{number}} voltará a dever o valor pago e o lançamento será estornado. Se o pagamento já estiver conciliado com o banco, desfaça a conciliação primeiro."
-  },
-  "accounts_payable.payments.void_reason": {
-    "es": "Motivo: cheque devuelto, transferencia rechazada…",
-    "en": "Reason: cheque returned, transfer rejected…",
-    "pt": "Motivo: cheque devolvido, transferência rejeitada…"
-  },
-  "accounts_payable.payments.void_reason_too_short": {
-    "es": "Escribe un motivo de al menos 3 caracteres.",
-    "en": "Write a reason of at least 3 characters.",
-    "pt": "Escreva um motivo de pelo menos 3 caracteres."
-  },
-  "accounts_payable.payments.void_title": {
-    "es": "Anular pago",
-    "en": "Void payment",
-    "pt": "Anular pagamento"
-  },
   "accounts_payable.payments.voided": {
     "es": "Pago {{number}} anulado.",
     "en": "Payment {{number}} voided.",
@@ -2125,6 +2070,11 @@
     "es": "La línea «{{description}}» de la orden es de otro producto.",
     "en": "The order line “{{description}}” is for another product.",
     "pt": "A linha “{{description}}” do pedido é de outro produto."
+  },
+  "accounts_payable.purchase_order_line_unit_mismatch": {
+    "es": "La línea «{{description}}» de la orden se pidió en {{ordered}}; la factura la cobra en {{unit}}. Una línea contra la orden va en la unidad de la orden: así se comparan lo pedido, lo recibido y lo facturado.",
+    "en": "Order line «{{description}}» was ordered in {{ordered}}; the bill charges it in {{unit}}. A line against the order is in the order's unit: that is how ordered, received and billed are compared.",
+    "pt": "A linha «{{description}}» do pedido foi pedida em {{ordered}}; a fatura a cobra em {{unit}}. Uma linha contra o pedido vai na unidade do pedido: assim se comparam o pedido, o recebido e o faturado."
   },
   "accounts_payable.purchase_order_not_billable": {
     "es": "La orden de compra {{order}} no se puede facturar en su estado actual: debe estar aprobada, enviada o en recepción.",

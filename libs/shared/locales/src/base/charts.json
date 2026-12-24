@@ -1,63 +1,13 @@
 {
-  "charts.cashflow.amount_currency": {
-    "es": "Monto ({{currency}})",
-    "en": "Amount ({{currency}})",
-    "pt": "Valor ({{currency}})"
-  },
-  "charts.cashflow.consolidated_title": {
-    "es": "Flujo de efectivo consolidado",
-    "en": "Consolidated cash flow",
-    "pt": "Fluxo de caixa consolidado"
-  },
-  "charts.cashflow.series_name": {
-    "es": "Flujo de efectivo",
-    "en": "Cash flow",
-    "pt": "Fluxo de caixa"
-  },
-  "charts.cashflow.title": {
-    "es": "Flujo de efectivo del período",
-    "en": "Period cash flow",
-    "pt": "Fluxo de caixa do período"
-  },
-  "charts.cashflow.x.cost_of_goods_sold": {
-    "es": "Costo de ventas",
-    "en": "Cost of goods sold",
-    "pt": "Custo das vendas"
-  },
   "charts.cashflow.x.ending_balance": {
     "es": "Saldo final",
     "en": "Ending balance",
     "pt": "Saldo final"
   },
-  "charts.cashflow.x.financing": {
-    "es": "Financiación",
-    "en": "Financing",
-    "pt": "Financiamento"
-  },
-  "charts.cashflow.x.investments": {
-    "es": "Inversiones",
-    "en": "Investments",
-    "pt": "Investimentos"
-  },
   "charts.cashflow.x.opening_balance": {
     "es": "Saldo inicial",
     "en": "Opening balance",
     "pt": "Saldo inicial"
-  },
-  "charts.cashflow.x.operating_expenses": {
-    "es": "Gastos operativos",
-    "en": "Operating expenses",
-    "pt": "Despesas operacionais"
-  },
-  "charts.cashflow.x.operating_income": {
-    "es": "Ingresos operativos",
-    "en": "Operating income",
-    "pt": "Receita operacional"
-  },
-  "charts.common.chart_type": {
-    "es": "Tipo de gráfico",
-    "en": "Chart type",
-    "pt": "Tipo de gráfico"
   },
   "charts.container_label": {
     "es": "{title}. Gráfico de Highcharts.",
@@ -134,51 +84,6 @@
     "en": "Download CSV",
     "pt": "Baixar CSV"
   },
-  "charts.menu.download": {
-    "es": "Descargar",
-    "en": "Download",
-    "pt": "Baixar"
-  },
-  "charts.menu.full_screen": {
-    "es": "Ver en pantalla completa",
-    "en": "View fullscreen",
-    "pt": "Ver em tela cheia"
-  },
-  "charts.menu.jpeg": {
-    "es": "Descargar JPEG",
-    "en": "Download JPEG",
-    "pt": "Baixar JPEG"
-  },
-  "charts.menu.pdf": {
-    "es": "Descargar PDF",
-    "en": "Download PDF",
-    "pt": "Baixar PDF"
-  },
-  "charts.menu.png": {
-    "es": "Descargar PNG",
-    "en": "Download PNG",
-    "pt": "Baixar PNG"
-  },
-  "charts.menu.print": {
-    "es": "Imprimir",
-    "en": "Print",
-    "pt": "Imprimir"
-  },
-  "charts.menu.svg": {
-    "es": "Descargar SVG",
-    "en": "Download SVG",
-    "pt": "Baixar SVG"
-  },
-  "charts.menu.title": {
-    "es": "Exportar",
-    "en": "Export",
-    "pt": "Exportar"
-  },
-  "charts.menu.xls": {
-    "es": "Descargar Excel",
-    "en": "Download Excel",
-    "pt": "Baixar Excel"
-  },
   "charts.no_data": {
     "es": "No hay datos para mostrar",
     "en": "No data to display",
@@ -194,25 +99,15 @@
     "en": "Reset zoom",
     "pt": "Redefinir zoom"
   },
-  "charts.top_products.series_name": {
-    "es": "Unidades",
-    "en": "Units",
-    "pt": "Unidades"
+  "charts.see_plot": {
+    "es": "Ver como gráfico",
+    "en": "View as a chart",
+    "pt": "Ver como gráfico"
   },
-  "charts.top_products.units_sold": {
-    "es": "Unidades vendidas",
-    "en": "Units sold",
-    "pt": "Unidades vendidas"
-  },
-  "charts.type.bar": {
-    "es": "Barras",
-    "en": "Bar",
-    "pt": "Barras"
-  },
-  "charts.type.line": {
-    "es": "Línea",
-    "en": "Line",
-    "pt": "Linha"
+  "charts.see_table": {
+    "es": "Ver como tabla",
+    "en": "View as a table",
+    "pt": "Ver como tabela"
   },
   "charts.types.area_multiple": {
     "es": "Gráfico de áreas con {numSeries} series de datos.",

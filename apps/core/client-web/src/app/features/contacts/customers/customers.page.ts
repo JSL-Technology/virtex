@@ -5,10 +5,10 @@ import { PhonePipe } from '../../../shared/pipes/phone.pipe';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DialogService } from '../../../core/services/dialog.service';
-import { Edit, FilePen, FileText, Filter, HandCoins, LucideAngularModule, MoreHorizontal, Pencil, PlusCircle, RotateCw, ScrollText, Trash2 } from 'lucide-angular';
+import { Edit, FilePen, FileText, HandCoins, LucideAngularModule, Pencil, PlusCircle, RotateCw, ScrollText, Trash2 } from 'lucide-angular';
 import { Customer } from '../../../core/models/customer.model';
 import { CustomersService } from '../../../core/api/customers.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { SafeDeleteService } from '../../../core/services/safe-delete.service';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
@@ -58,7 +58,7 @@ export class CustomersPage implements OnInit {
 
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.customers());
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly EditIcon = Edit;
   protected readonly StatementIcon = ScrollText;
@@ -95,11 +95,10 @@ export class CustomersPage implements OnInit {
     const outcome = await this.safeDelete.run({
       name,
       check: () => this.customersService.dependents(customer.id),
-      remove: () => this.customersService.deleteCustomer(customer.id),
-      deactivate: () => this.customersService.updateCustomer(customer.id, { status: 'INACTIVE' }),
+      ask: () => this.consequences.ask('delete_customer', { name }),
+      remove: (consent) => this.customersService.deleteCustomer(customer.id, consent),
+      deactivate: { permission: 'customers:edit', run: () => this.customersService.updateCustomer(customer.id, { status: 'INACTIVE' }) },
       keys: {
-        confirmTitle: 'dialog.delete_customer.title',
-        confirmMessage: 'dialog.delete_customer.message_named',
         deleted: 'contacts.customers.customer_deleted',
         deleteFailed: 'contacts.customers.customer_could_not_deleted',
         blockedTitle: 'contacts.customers.delete_blocked_title',

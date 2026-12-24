@@ -83,7 +83,7 @@
     }
 
     @if (data.rows.length === 0) {
-      <p class="report-state">{{ 'reports.aging.nothing_outstanding_date' | translate }}</p>
+      <p class="report-state">{{ 'reports.aging.nothing_outstanding_date' | vxNone }}</p>
     } @else {
       <div class="table-wrapper card">
         <table [appSort]="table.sort" class="aging-table">

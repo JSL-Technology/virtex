@@ -1,0 +1,243 @@
+@if (tracked() && mode() === 'identity') {
+  <div class="lots lots--identity">
+    <label [for]="fieldId + '-lot'">{{ (serial() ? 'inventory.lots.serial' : 'inventory.lots.lot') | translate }}</label>
+    <select
+      class="form-control"
+      [id]="fieldId + '-lot'"
+      [disabled]="disabled() || readonly()"
+      [value]="chosen()"
+      (change)="choose($any($event.target).value)"
+    >
+      <option value="">{{ 'inventory.lots.editor.choose_lot' | translate }}</option>
+      @if (chosenElsewhere(); as held) {
+        <option [value]="held.lotId">{{ held.code }}</option>
+      }
+      @for (lot of available(); track lot.id) {
+        <option [value]="lot.id">
+          {{ lot.code }} · {{ lot.quantityOnHand | vxNumber: '1.0-6' }}@if (lot.expiryDate) { · {{ lot.expiryDate | vxDate: 'date' }}}@if (lot.status !== 'ACTIVE') { · {{ 'inventory.lots.status.' + lot.status.toLowerCase() | translate }}}@else if (lot.expired) { · {{ 'inventory.lots.expired' | translate }}}
+        </option>
+      }
+      <option value="new">{{ (serial() ? 'inventory.lots.editor.new_serial' : 'inventory.lots.editor.new_lot') | translate }}</option>
+    </select>
+    @if (chosen() === 'new') {
+      @let row = rows()[0];
+      <div class="lots__new">
+        <input
+          class="form-control"
+          type="text"
+          maxlength="80"
+          [attr.aria-label]="(serial() ? 'inventory.lots.serial' : 'inventory.lots.code') | translate"
+          [placeholder]="(serial() ? 'inventory.lots.serial' : 'inventory.lots.code') | translate"
+          [disabled]="disabled() || readonly()"
+          [ngModel]="row.code"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="setRow(0, { code: $event })"
+        />
+        @if (expiry()) {
+          <vx-date-field
+            [ariaLabel]="'inventory.lots.expiry' | translate"
+            [required]="true"
+            [ngModel]="row.expiryDate"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="setRow(0, { expiryDate: $event })"
+          />
+        }
+      </div>
+    }
+  </div>
+} @else if (tracked() && readonly()) {
+  <p class="lots lots--read">
+    <span class="lots__legend">{{ (serial() ? 'inventory.lots.editor.serials_title' : 'inventory.lots.editor.lots_title') | translate }}:</span>
+    @for (row of rows(); track $index; let last = $last) {
+      @if (row.lotId) {
+        <a [appRecordLink]="['/inventory/lots', row.lotId]">{{ row.code }}</a>
+      } @else {
+        {{ row.code }}
+      }
+      @if (!serial()) {
+        ({{ row.quantity | vxNumber: '1.0-6' }})
+      }@if (!last) {, }
+    } @empty {
+      <span class="muted">{{ 'inventory.lots.editor.fefo_hint' | translate }}</span>
+    }
+  </p>
+} @else if (tracked()) {
+  <fieldset class="lots" [disabled]="disabled()">
+    <legend class="lots__legend">
+      {{ (serial() ? 'inventory.lots.editor.serials_title' : 'inventory.lots.editor.lots_title') | translate }}
+      <span class="lots__total" [class.lots__total--off]="mismatch()">
+        {{ 'inventory.lots.editor.total' | translate: { total: (total() | vxNumber: '1.0-6'), quantity: ((quantity() ?? 0) | vxNumber: '1.0-6') } }}
+      </span>
+    </legend>
+
+    @if (!readonly()) {
+      <div class="lots__scan">
+        <label [for]="fieldId + '-scan'">
+          {{ (serial() ? 'inventory.lots.editor.scan_serials' : 'inventory.lots.editor.scan_lots') | translate }}
+        </label>
+        <div class="lots__scan-box">
+          <input
+            class="form-control"
+            type="text"
+            autocomplete="off"
+            [id]="fieldId + '-scan'"
+            [ngModel]="scan()"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="scan.set($event)"
+            (keydown.enter)="$event.preventDefault(); addScanned()"
+            (paste)="scan.set($any($event).clipboardData?.getData('text') ?? ''); $event.preventDefault(); addScanned()"
+          />
+          <button type="button" class="secondary-button" (click)="addScanned()">{{ 'inventory.lots.editor.add_scanned' | translate }}</button>
+        </div>
+        @if (scanProblem(); as unknown) {
+          <p class="field-error" role="alert">{{ 'inventory.lots.editor.not_in_warehouse' | translate: { codes: unknown } }}</p>
+        }
+      </div>
+    }
+
+    @if (direction() === 'in') {
+      <table class="lots__table">
+        <thead>
+          <tr>
+            <th>{{ (serial() ? 'inventory.lots.serial' : 'inventory.lots.code') | translate }}</th>
+            @if (!serial()) {
+              <th class="numeric">{{ 'inventory.lots.quantity' | translate }}</th>
+            }
+            @if (expiry()) {
+              <th>{{ 'inventory.lots.expiry' | translate }}</th>
+            }
+            <th>{{ 'inventory.lots.manufactured' | translate }}</th>
+            <th><span class="sr-only">{{ 'inventory.lots.editor.remove' | translate }}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track $index; let i = $index) {
+            <tr>
+              <td>
+                <input
+                  class="form-control"
+                  type="text"
+                  maxlength="80"
+                  [attr.aria-label]="(serial() ? 'inventory.lots.serial' : 'inventory.lots.code') | translate"
+                  [ngModel]="row.code"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="setRow(i, { code: $event })"
+                  (blur)="touched()"
+                />
+              </td>
+              @if (!serial()) {
+                <td class="numeric">
+                  <input
+                    class="form-control numeric"
+                    type="number"
+                    min="0"
+                    step="any"
+                    [attr.aria-label]="'inventory.lots.quantity' | translate"
+                    [ngModel]="row.quantity"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="setRow(i, { quantity: $event })"
+                  />
+                </td>
+              }
+              @if (expiry()) {
+                <td>
+                  <vx-date-field
+                    [ariaLabel]="'inventory.lots.expiry' | translate"
+                    [required]="true"
+                    [ngModel]="row.expiryDate"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="setRow(i, { expiryDate: $event })"
+                  />
+                </td>
+              }
+              <td>
+                <vx-date-field
+                  [ariaLabel]="'inventory.lots.manufactured' | translate"
+                  [ngModel]="row.manufacturedOn"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="setRow(i, { manufacturedOn: $event })"
+                />
+              </td>
+              <td>
+                <button type="button" class="link-button" (click)="removeRow(i)">{{ 'inventory.lots.editor.remove' | translate }}</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (!readonly()) {
+        <button type="button" class="link-button" (click)="addRow()">
+          {{ (serial() ? 'inventory.lots.editor.add_serial' : 'inventory.lots.editor.add_lot') | translate }}
+        </button>
+      }
+    } @else {
+      @if (automatic()) {
+        <p class="lots__hint">{{ 'inventory.lots.editor.fefo_hint' | translate }}</p>
+      }
+      @if (available().length === 0) {
+        <p class="lots__hint lots__hint--warn">{{ 'inventory.lots.editor.none_available' | vxNone }}</p>
+      } @else {
+        <table class="lots__table">
+          <thead>
+            <tr>
+              <th>{{ (serial() ? 'inventory.lots.serial' : 'inventory.lots.code') | translate }}</th>
+              <th>{{ 'inventory.lots.expiry' | translate }}</th>
+              <th class="numeric">{{ 'inventory.lots.on_hand' | translate }}</th>
+              <th class="numeric">{{ (serial() ? 'inventory.lots.editor.take_serial' : 'inventory.lots.editor.take') | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (lot of available(); track lot.id) {
+              <tr [class.lots__row--status]="lot.status !== 'ACTIVE' || lot.expired">
+                <td>
+                  {{ lot.code }}
+                  @if (lot.status !== 'ACTIVE') {
+                    <vx-badge size="sm" [tone]="lot.status === 'RECALLED' ? 'danger' : 'warning'">{{ 'inventory.lots.status.' + lot.status.toLowerCase() | translate }}</vx-badge>
+                  } @else if (lot.expired) {
+                    <vx-badge size="sm" tone="danger">{{ 'inventory.lots.expired' | translate }}</vx-badge>
+                  }
+                </td>
+                <td>{{ lot.expiryDate ? (lot.expiryDate | vxDate: 'date') : '—' }}</td>
+                <td class="numeric">{{ lot.quantityOnHand | vxNumber: '1.0-6' }}</td>
+                <td class="numeric">
+                  @if (serial()) {
+                    <input
+                      type="checkbox"
+                      [attr.aria-label]="('inventory.lots.editor.take_serial' | translate) + ' ' + lot.code"
+                      [checked]="takenFrom(lot) > 0"
+                      (change)="toggleSerial(lot, $any($event.target).checked)"
+                    />
+                  } @else {
+                    <input
+                      class="form-control numeric"
+                      type="number"
+                      min="0"
+                      step="any"
+                      [max]="lot.quantityOnHand"
+                      [attr.aria-label]="('inventory.lots.editor.take' | translate) + ' ' + lot.code"
+                      [ngModel]="takenFrom(lot) || null"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="setTaken(lot, $event)"
+                    />
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (rows().length && !readonly()) {
+          <button type="button" class="link-button" (click)="clear()">
+            {{ (serial() ? 'inventory.lots.editor.clear_serials' : 'inventory.lots.editor.back_to_fefo') | translate }}
+          </button>
+        }
+      }
+    }
+
+    @if (mismatch()) {
+      <p class="field-error" role="alert">{{ 'inventory.lots.editor.mismatch' | translate: { total: (total() | vxNumber: '1.0-6'), quantity: ((quantity() ?? 0) | vxNumber: '1.0-6') } }}</p>
+    }
+    @if (serialMissing() > 0) {
+      <p class="lots__hint lots__hint--warn" role="status">{{ 'inventory.lots.editor.serials_missing' | translate: { count: serialMissing() } }}</p>
+    }
+  </fieldset>
+}

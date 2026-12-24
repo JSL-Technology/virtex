@@ -8,19 +8,39 @@ import {
 import { inject, Injector } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
+import { asDestination } from '@virtex/shared/types';
+import type { DestinationType } from '@virtex/shared/types';
+import { Destinations } from '../navigation/destinations.service';
 import { AuthService } from '../services/auth';
+import { NotificationService } from '../services/notification';
 import { AuthQueueService } from '../services/auth-queue.service';
 import { IS_PUBLIC_API } from '../tokens/http-context.tokens';
 import { AuthStatus } from '../../shared/enums/auth-status.enum';
 import { readCsrfCookie } from '../auth/csrf-token';
-import { Router } from '@angular/router';
 import { stepUpScopeOf } from '../services/step-up.service';
 
-/** The entitlement refusals, and the reason the billing page is opened with for each. */
-const SUBSCRIPTION_REASONS: Readonly<Record<string, string>> = {
-  'saas.subscription_suspended': 'SUBSCRIPTION_SUSPENDED',
-  'saas.subscription_required': 'SUBSCRIPTION_REQUIRED',
+/**
+ * Refusals of the whole session, and the settings section where each one is solved. The company
+ * stopped paying, or the person owes the second factor their company requires.
+ *
+ * The second one sent to «Security», which is the COMPANY's policy and only administrators open: a
+ * member held until they activated their second factor read «this section is not for you», with no
+ * way to the one place that let them in (auditoría V-34).
+ */
+const SOLVED_IN: Readonly<Record<string, DestinationType>> = {
+  'saas.subscription_suspended': 'settings_billing',
+  'saas.subscription_required': 'settings_billing',
+  'auth.mfa_required_by_organization': 'settings_account_security',
 };
+
+/** Takes the person there, and says why, once: a screen fires a dozen reads and they fail together. */
+function takeToSolution(injector: Injector, type: DestinationType, error: HttpErrorResponse): void {
+  const destinations = injector.get(Destinations);
+  const destination = asDestination(type);
+  if (!destination || destinations.isOpen(destination)) return;
+  void destinations.open(destination);
+  injector.get(NotificationService).showHttpError(error, 'errors.forbidden');
+}
 
 export const authInterceptor: HttpInterceptorFn = (
   req: HttpRequest<unknown>,
@@ -55,48 +75,17 @@ export const authInterceptor: HttpInterceptorFn = (
       const isPublicAuthApiRoute = req.context.get(IS_PUBLIC_API);
 
       /**
-       * The tenant's subscription is not in good standing.
+       * The company's subscription is not in good standing, or the session is held until this person
+       * enrols the second factor their company requires. Both are enforced on every authenticated
+       * route, so every data call answers 403 at once: a wall of failed requests, and the one action
+       * that resolves it is the one the person has not been told to take.
        *
-       * Entitlement is now enforced on every authenticated route rather than on the one controller
-       * that happened to declare the guard, so a lapsed subscription produces a 403 on every data
-       * call at once. Left unhandled that is a wall of failed requests and no explanation; the
-       * customer needs to land on the page where they can fix it.
-       *
-       * Routed once per navigation, not once per failed request: a dashboard fires a dozen calls
-       * in parallel and they all fail together.
+       * Neither is a 401 and neither may trigger a refresh: the session is real, and the hold travels
+       * IN the token. Read from `messageKey`, the field the API sends.
        */
-      //
-      // Read from `messageKey`, the field the API actually sends (`SubscriptionActiveGuard`). This
-      // read `error.message`, which the error contract has no such field for — so the redirect never
-      // fired and a lapsed tenant saw every screen fail with no way to the page that fixes it.
-      const entitlement = SUBSCRIPTION_REASONS[String(error.error?.messageKey ?? '')];
-      if (error.status === 403 && entitlement) {
-        const router = injector.get(Router);
-        if (!router.url.includes('/settings/billing')) {
-          router.navigate(['/settings/billing'], {
-            queryParams: { reason: entitlement },
-          });
-        }
-        return throwError(() => error);
-      }
-
-      /**
-       * The session is held until this person enrols a second factor their organization requires.
-       *
-       * Same shape as the entitlement case above, and it needs the same handling for the same
-       * reason: `MfaEnrolmentGuard` refuses every route that is not on the enrolment path, so a
-       * held session produces a 403 on every data call at once. Unhandled, that is a dashboard
-       * full of failures and no explanation — and the one action that resolves it is precisely
-       * the one the person has not been told to take.
-       *
-       * The session is real, so this is not a 401 and must not trigger a refresh: renewing the
-       * token would succeed and change nothing, because the hold travels IN the token.
-       */
-      if (error.status === 403 && String(error.error?.messageKey ?? '') === 'auth.mfa_required_by_organization') {
-        const router = injector.get(Router);
-        if (!router.url.includes('/settings/security')) {
-          router.navigate(['/settings/security'], { queryParams: { reason: 'MFA_REQUIRED' } });
-        }
+      const solution = error.status === 403 ? SOLVED_IN[String(error.error?.messageKey ?? '')] : undefined;
+      if (solution) {
+        takeToSolution(injector, solution, error);
         return throwError(() => error);
       }
 

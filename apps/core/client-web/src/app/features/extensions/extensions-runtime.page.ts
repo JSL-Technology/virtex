@@ -5,6 +5,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Puzzle, RefreshCw } from 'lucide-angular';
 import { ExtensionsService, RuntimeExtension } from './extensions.service';
 import { ExtensionHostComponent } from './extension-host.component';
+import { NonePipe } from '../../core/http/reads/none.pipe';
 
 /**
  * Where installed UI extensions actually run in the app. It asks the API which extensions this
@@ -14,7 +15,7 @@ import { ExtensionHostComponent } from './extension-host.component';
 @Component({
   selector: 'app-extensions-runtime-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, TranslateModule, LucideAngularModule, ExtensionHostComponent],
+  imports: [NonePipe, CommonModule, RouterLink, TranslateModule, LucideAngularModule, ExtensionHostComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="run">
@@ -33,8 +34,8 @@ import { ExtensionHostComponent } from './extension-host.component';
         <p class="run__muted">{{ 'extensions.loading_runtime' | translate }}</p>
       } @else if (extensions().length === 0) {
         <div class="run__empty">
-          <p>{{ 'extensions.none_enabled' | translate }}</p>
-          <a [routerLink]="[]" fragment="settings/extensions">{{ 'extensions.go_to_manager' | translate }}</a>
+          <p>{{ 'extensions.none_enabled' | vxNone }}</p>
+          <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/extensions">{{ 'extensions.go_to_manager' | translate }}</a>
         </div>
       } @else {
         <div class="run__grid">
@@ -121,7 +122,7 @@ import { ExtensionHostComponent } from './extension-host.component';
         color: var(--text-secondary);
       }
       .run__empty a {
-        color: var(--primary);
+        color: var(--accent-text);
       }
     `,
   ],

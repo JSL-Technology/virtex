@@ -70,11 +70,6 @@
     "en": "Customer abroad",
     "pt": "Cliente no exterior"
   },
-  "contacts.customer_form.customer_could_not_loaded": {
-    "es": "No se pudo cargar el cliente.",
-    "en": "The customer could not be loaded.",
-    "pt": "Não foi possível carregar o cliente."
-  },
   "contacts.customer_form.customer_created": {
     "es": "Cliente creado exitosamente.",
     "en": "Customer created.",

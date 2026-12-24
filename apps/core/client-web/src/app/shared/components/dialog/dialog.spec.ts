@@ -1,7 +1,10 @@
+import { Location } from '@angular/common';
+import { SpyLocation, provideLocationMocks } from '@angular/common/testing';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VxDialogComponent, VxDialogDismissal } from './index';
+import { ModalStackService } from './modal-stack.service';
 
 @Component({
   standalone: true,
@@ -43,6 +46,7 @@ describe('VxDialogComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Host],
+      providers: [provideLocationMocks()],
     }).compileComponents();
     fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
@@ -165,4 +169,62 @@ describe('VxDialogComponent', () => {
     expect(panel()).toBeNull();
     flush();
   }));
+
+  describe('mientras está abierto, lo de detrás no responde (V-32)', () => {
+    let app: HTMLElement;
+
+    beforeEach(() => {
+      app = document.createElement('app-root');
+      app.innerHTML = '<main><button id="behind">Detrás</button></main><aside data-above-modals></aside><i inert></i>';
+      document.body.append(app);
+    });
+    afterEach(() => app.remove());
+
+    const inert = (selector: string) => !!document.querySelector(selector)?.closest('[inert]');
+
+    it('la página queda inerte, los avisos no, y al cerrar todo vuelve a estar como estaba', fakeAsync(() => {
+      open();
+      expect(inert('#behind')).toBe(true);
+      // A failed save is announced there while the dialog is still open.
+      expect(inert('[data-above-modals]')).toBe(false);
+
+      escape();
+      expect(inert('#behind')).toBe(false);
+      expect(app.querySelector('i')?.hasAttribute('inert')).toBe(true);
+      flush();
+    }));
+
+    it('con dos abiertos solo responde el de arriba, aunque se cierren en otro orden', () => {
+      const modals = TestBed.inject(ModalStackService);
+      const [first, second] = [document.createElement('div'), document.createElement('div')];
+      const leaveFirst = modals.enter(first);
+      const leaveSecond = modals.enter(second);
+      expect([first.hasAttribute('inert'), second.hasAttribute('inert')]).toEqual([true, false]);
+
+      leaveSecond();
+      expect(first.hasAttribute('inert')).toBe(false);
+      expect(inert('#behind')).toBe(true);
+
+      const leaveThird = modals.enter(second);
+      leaveFirst();
+      expect(inert('#behind')).toBe(true);
+      leaveThird();
+      leaveThird();
+      expect(inert('#behind')).toBe(false);
+    });
+
+    it('si el navegador va atrás, quien lo abrió se entera y la página responde', fakeAsync(() => {
+      // The CDK removed the overlay and told nobody: the caller still held it open, and a pending
+      // confirmation never resolved.
+      open();
+      (TestBed.inject(Location) as SpyLocation).simulateUrlPop('/otra');
+      tick();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.reasons()).toEqual(['navigation']);
+      expect(panel()).toBeNull();
+      expect(inert('#behind')).toBe(false);
+      flush();
+    }));
+  });
 });

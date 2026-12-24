@@ -13,7 +13,7 @@
     </span>
   }
 
-  @if (organization()?.baseCurrency; as currency) {
+  @if (organization()?.currency; as currency) {
     <span class="sb__item">
       <lucide-icon [img]="CurrencyIcon" size="13"></lucide-icon>
       {{ currency }}

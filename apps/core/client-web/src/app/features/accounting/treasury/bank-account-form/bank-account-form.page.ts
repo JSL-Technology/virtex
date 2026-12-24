@@ -200,6 +200,7 @@ export class BankAccountFormPage implements OnInit {
       this.bankAccountId.set(id);
       this.treasury.findBankAccount(id).subscribe({
         next: (account) => {
+          this.recordName.set(account.name);
           this.form.patchValue({ ...account, bankId: account.bankId ?? '' });
           // Both were measured against every movement already posted, so neither can move.
           this.form.get('currencyCode')?.disable();
@@ -226,6 +227,8 @@ export class BankAccountFormPage implements OnInit {
 
   /** Qué falta antes de guardar. Los campos no llevan `id`; el armazón los localiza por control. */
   readonly problems = signal<DraftProblem[]>([]);
+  /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
+  readonly recordName = signal<string | null>(null);
 
   cancel(): void {
     void this.router.navigate(['/accounting/treasury']);

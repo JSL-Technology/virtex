@@ -121,14 +121,14 @@
 .pvm-link {
   background: none;
   border: none;
-  color: var(--primary);
+  color: var(--accent-text);
   font-size: var(--text-md);
   font-weight: var(--font-medium);
   cursor: pointer;
   transition: color 0.15s;
   padding: 0;
 
-  &:hover { color: var(--primary-hover); text-decoration: underline; text-underline-offset: 2px; }
+  &:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
 }
 
 // ── Spinner ───────────────────────────────────────────────────────

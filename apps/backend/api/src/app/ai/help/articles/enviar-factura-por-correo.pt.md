@@ -1,6 +1,6 @@
 ---
 title: Enviar uma fatura por e-mail com uma mensagem
-route: /invoices
+opens: invoices
 ---
 
 ## Como se envia

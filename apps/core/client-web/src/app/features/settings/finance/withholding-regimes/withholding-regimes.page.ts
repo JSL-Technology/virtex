@@ -1,10 +1,12 @@
+import { AuthService } from '../../../../core/services/auth';
 import { VxEmptyStateComponent } from '../../../../shared/components/feedback/empty-state.component';
-import { SettingsActionsDirective, SettingsShellService } from '../../shell';
+import { SettingsActionsDirective } from '../../shell';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -17,10 +19,12 @@ import {
   MarketCoverage,
   WithholdingRegime,
 } from '../../../../core/api/fiscal-settings.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 
 /**
@@ -41,17 +45,19 @@ import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 @Component({
   selector: 'app-withholding-regimes-page',
   standalone: true,
-  imports: [CountryNamePipe, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [CountryNamePipe, HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './withholding-regimes.page.html',
   styleUrls: ['./withholding-regimes.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WithholdingRegimesPage implements OnInit {
   /** Whether this person may change the section; read-only otherwise (from the settings shell). */
-  protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
+  private readonly auth = inject(AuthService);
+  protected readonly canAdd = computed(() => this.auth.hasPermissions(['taxes:create']));
 
   private readonly api = inject(FiscalSettingsService);
   private readonly fb = inject(FormBuilder);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -171,13 +177,15 @@ export class WithholdingRegimesPage implements OnInit {
       });
   }
 
-  remove(row: WithholdingRegime): void {
+  async remove(row: WithholdingRegime): Promise<void> {
+    const consent = await this.consequences.ask('delete_withholding_regime', { name: row.label });
+    if (!consent) return;
     this.api
-      .deleteWithholdingRegime(row.id)
+      .deleteWithholdingRegime(row.id, consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.load(),
-        error: () => this.notifications.showError('settings.pages.withholding.delete_failed'),
+        error: (error: unknown) => this.notifications.showHttpError(error, 'settings.pages.withholding.delete_failed'),
       });
   }
 

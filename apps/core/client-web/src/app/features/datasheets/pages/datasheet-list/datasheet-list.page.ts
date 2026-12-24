@@ -6,6 +6,7 @@ import { NotificationService } from '../../../../core/services/notification';
 import { RouterModule } from '@angular/router';
 
 import { LucideAngularModule, Plus, FileSpreadsheet } from 'lucide-angular';
+import { CanOpenDirective } from '../../../../core/modules/can-open.directive';
 import { ListShellComponent } from '../../../../shared/components/gestures';
 
 /**
@@ -25,7 +26,7 @@ import { ListShellComponent } from '../../../../shared/components/gestures';
 @Component({
   selector: 'app-datasheet-list',
   standalone: true,
-  imports: [RouterModule, TranslateModule, LucideAngularModule, ListShellComponent, ...FORMAT_PIPES],
+  imports: [CanOpenDirective, RouterModule, TranslateModule, LucideAngularModule, ListShellComponent, ...FORMAT_PIPES],
   styleUrl: './datasheet-list.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

@@ -12,7 +12,8 @@ export type SettingsSectionId =
   | 'budgets'
   | 'intercompany'
   | 'collections'
-  | 'inventory';
+  | 'inventory'
+  | 'pos';
 
 export interface SettingsAccountRef {
   id: string;

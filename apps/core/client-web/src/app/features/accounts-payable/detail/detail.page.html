@@ -11,46 +11,7 @@
 >
   <ng-container documentActions>
     <app-ai-provenance-badge entityType="vendor_bill" [entityId]="billData.id" />
-    @if (canEdit()) {
-      <a [routerLink]="['/accounts-payable', billData.id, 'edit']" class="secondary-button">
-        <lucide-icon [img]="EditIcon" size="16" aria-hidden="true"></lucide-icon>
-        <span>{{ 'accounts_payable.detail.edit' | translate }}</span>
-      </a>
-    }
-    @if (canSubmit()) {
-      <button type="button" (click)="submitForApproval()" class="primary-button">
-        <lucide-icon [img]="SubmitIcon" size="16" aria-hidden="true"></lucide-icon>
-        <span>{{ 'accounts_payable.detail.submit_approval' | translate }}</span>
-      </button>
-    }
-    @if (isOnHold()) {
-      <button *appHasPermission="'accounts_payable:approve'" type="button" (click)="releaseMatchHold()" class="primary-button">
-        <lucide-icon [img]="SubmitIcon" size="16" aria-hidden="true"></lucide-icon>
-        <span>{{ 'accounts_payable.detail.release_hold' | translate }}</span>
-      </button>
-    }
-    @if (isPayable()) {
-      <a *appHasPermission="'accounts_payable:pay'" [routerLink]="['/accounts-payable/payments/new']" [queryParams]="{ billId: billData.id }" class="primary-button">
-        <lucide-icon [img]="PayIcon" size="16" aria-hidden="true"></lucide-icon>
-        <span>{{ 'accounts_payable.detail.pay' | translate }}</span>
-      </a>
-      <a *appHasPermission="'accounts_payable:create'" [routerLink]="['/accounts-payable/debit-notes/new']" [queryParams]="{ billId: billData.id }" class="secondary-button">
-        <lucide-icon [img]="DebitNoteIcon" size="16" aria-hidden="true"></lucide-icon>
-        <span>{{ 'accounts_payable.detail.debit_note' | translate }}</span>
-      </a>
-    }
-    @if (canRecordSupplierDocument()) {
-      <button *appHasPermission="'accounts_payable:edit'" type="button" (click)="recordSupplierDocument()" class="secondary-button">
-        <lucide-icon [img]="EditIcon" size="16" aria-hidden="true"></lucide-icon>
-        <span>{{ 'accounts_payable.detail.record_document' | translate }}</span>
-      </button>
-    }
-    @if (canVoid()) {
-      <button type="button" (click)="voidBill()" class="danger-button">
-        <lucide-icon [img]="VoidIcon" size="16" aria-hidden="true"></lucide-icon>
-        <span>{{ 'accounts_payable.detail.void' | translate }}</span>
-      </button>
-    }
+    <vx-action-bar [actions]="actions()" [busy]="isLoading()" />
   </ng-container>
 
   <div class="view-content bill-sections">
@@ -164,7 +125,7 @@
                   @for (line of billData.lines ?? []; track line.id ?? $index) {
                     <tr>
                       <td>{{ line.product }}</td>
-                      <td class="text-right">{{ line.quantity | vxNumber:'1.0-6' }}</td>
+                      <td class="text-right">{{ line.quantity | vxNumber:'1.0-6' }}@if (line.unitOfMeasure) { {{ line.unitOfMeasure }}}</td>
                       <td class="text-right">{{ line.unitPrice | vxNumber:'1.2-6' }}</td>
                       @if (hasLineRates()) {
                         <td class="text-right">{{ line.taxRate === null || line.taxRate === undefined ? '—' : (line.taxRate | vxPercent) }}</td>
@@ -276,7 +237,7 @@
         </div>
         <div class="card-body">
           @if (payments().length === 0) {
-            <p class="text-muted">{{ 'accounts_payable.detail.nothing_has_paid_against_bill_yet' | translate }}</p>
+            <p class="text-muted">{{ 'accounts_payable.detail.nothing_has_paid_against_bill_yet' | vxNone }}</p>
           } @else {
             <div class="table-container">
               <table>
@@ -325,7 +286,7 @@
         </div>
         <div class="card-body">
           @if (debitNotes().length === 0) {
-            <p class="text-muted">{{ 'accounts_payable.detail.no_debit_notes' | translate }}</p>
+            <p class="text-muted">{{ 'accounts_payable.detail.no_debit_notes' | vxNone }}</p>
           } @else {
             <div class="table-container">
               <table>

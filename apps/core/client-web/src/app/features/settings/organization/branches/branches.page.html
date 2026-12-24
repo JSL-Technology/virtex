@@ -9,7 +9,7 @@
   <!-- The difference that the old «Sucursales» screen got wrong, stated where the confusion starts. -->
   <p class="b-note">
     {{ 'branches.settings.not_subsidiary' | translate }}
-    <a [routerLink]="[]" fragment="settings/subsidiaries">{{ 'branches.settings.go_structure' | translate }}</a>
+    <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/subsidiaries">{{ 'branches.settings.go_structure' | translate }}</a>
   </p>
 
   @if (loading()) {

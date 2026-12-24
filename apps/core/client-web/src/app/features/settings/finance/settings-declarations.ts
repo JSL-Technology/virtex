@@ -381,6 +381,52 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
       }
     ],
   },
+  // Cashing up a till (audit 2026-11-07, INV-03): where the difference is posted, and the largest
+  // one a cashier closes without a supervisor. Discounts at the till (INV-04): the most a cashier
+  // grants on a line without a supervisor; they post to the sales discounts account above.
+  {
+    section: 'pos',
+    anchor: 'pos',
+    titleKey: 'settings.declarations.pos',
+    groups: [
+      {
+        titleKey: 'settings.sections.groups.pos_cash',
+        fields: [
+          {
+            field: 'defaultCashOverShortAccountId',
+            labelKey: 'settings.sections.fields.cash_over_short_account',
+            helpKey: 'settings.sections.fields.cash_over_short_account_help'
+          }
+        ]
+      }
+    ],
+    policies: [
+      {
+        field: 'posCashVarianceApprovalThreshold',
+        labelKey: 'settings.sections.fields.cash_variance_approval_threshold',
+        helpKey: 'settings.sections.fields.cash_variance_approval_threshold_help',
+        kind: 'integer',
+        min: 0,
+        max: 1000000000,
+        nullable: true
+      },
+      {
+        field: 'posCashierDiscountLimitBps',
+        labelKey: 'settings.sections.fields.cashier_discount_limit',
+        helpKey: 'settings.sections.fields.cashier_discount_limit_help',
+        kind: 'basis-points',
+        min: 0,
+        max: 10000
+      },
+      {
+        // The drawer counted note by note and coin by coin, at opening and closing (V5).
+        field: 'posRequireCashCountByDenomination',
+        labelKey: 'settings.sections.fields.cash_count_by_denomination',
+        helpKey: 'settings.sections.fields.cash_count_by_denomination_help',
+        kind: 'toggle'
+      }
+    ],
+  },
 ];
 
 /**

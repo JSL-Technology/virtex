@@ -71,7 +71,7 @@
 
         &--payment {
             background-color: var(--primary-light);
-            color: var(--primary);
+            color: var(--accent-text);
         }
 
         &--usage {
@@ -246,6 +246,17 @@
         cursor: default;
     }
 
+    // Only to be read: it neither lifts nor points.
+    &--read {
+        cursor: default;
+
+        &:hover:not(.plan-card--current) {
+            border-color: var(--border-color);
+            transform: none;
+            box-shadow: none;
+        }
+    }
+
     &__badge {
         position: absolute;
         top: -1px;
@@ -299,7 +310,7 @@
     }
 
     &__check {
-        color: var(--primary);
+        color: var(--accent-text);
         flex-shrink: 0;
     }
 
@@ -358,12 +369,23 @@
     padding: 0.875rem 1.25rem;
     border-radius: var(--radius-md);
     font-size: var(--text-md);
+    background-color: var(--surface-muted);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+
+    lucide-icon { flex-shrink: 0; }
+    .btn-outline { margin-left: auto; flex-shrink: 0; }
 
     &--success {
         background-color: var(--success-bg);
-        border: 1px solid rgba(var(--info-rgb), 0.25);
-        color: var(--success);
-        lucide-icon { flex-shrink: 0; }
+        border-color: rgba(var(--success-rgb), 0.25);
+        color: var(--success-text);
+    }
+
+    &--warning {
+        background-color: rgba(var(--warning-rgb), 0.12);
+        border-color: rgba(var(--warning-rgb), 0.35);
+        lucide-icon { color: var(--warning-text); }
     }
 }
 
@@ -419,7 +441,7 @@
         font-size: var(--text-md);
         color: var(--text-secondary);
 
-        lucide-icon { color: var(--primary); flex-shrink: 0; }
+        lucide-icon { color: var(--accent-text); flex-shrink: 0; }
         strong { color: var(--text-primary); }
     }
 }

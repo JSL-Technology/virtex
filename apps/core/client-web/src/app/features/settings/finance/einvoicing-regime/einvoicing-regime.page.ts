@@ -1,3 +1,4 @@
+import { SettingsShellService } from '../../shell/settings-shell.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,7 +20,7 @@ import {
   TransmissionSettings,
   TransmissionSettingsInput,
 } from '../../data/fiscal-settings.service';
-import { FiscalEmissionMode, InvoicesService, InvoicingContext } from '../../../../core/services/invoices';
+import { InvoicesService, InvoicingContext } from '../../../../core/services/invoices';
 import {
   EmissionModeCardComponent,
   FiscalRangeSecretKind,
@@ -32,6 +33,7 @@ import { NotificationService } from '../../../../core/services/notification';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { RouterLink } from '@angular/router';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 
 /**
  * Which configuration fields a market's regime actually needs.
@@ -62,6 +64,7 @@ import { RouterLink } from '@angular/router';
   selector: 'app-einvoicing-regime-page',
   standalone: true,
   imports: [
+    NonePipe,
     RouterLink,
     CommonModule,
     ReactiveFormsModule,
@@ -84,6 +87,9 @@ export class EinvoicingRegimePage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly countryPack = inject(CountryPackService);
 
+  /** Whether this person may change the regime's set-up (`taxes:edit`); read only otherwise. */
+  protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
+
   readonly coverage = signal<MarketCoverage | null>(null);
   readonly savingSettings = signal(false);
 
@@ -93,7 +99,6 @@ export class EinvoicingRegimePage implements OnInit {
    * certificate card read it.
    */
   readonly invoicing = signal<InvoicingContext | null>(null);
-  readonly emissionMode = signal<FiscalEmissionMode>('BOTH');
 
   /**
    * The market's comprobante types, from the catalogue: what a range can be registered for. It was

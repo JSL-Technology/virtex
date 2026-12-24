@@ -224,6 +224,11 @@
     "en": "Keep up with the latest updates and alerts on your account.",
     "pt": "Acompanhe as últimas atualizações e alertas da sua conta."
   },
+  "notifications.load_failed": {
+    "es": "No se pudieron leer las notificaciones.",
+    "en": "The notifications could not be read.",
+    "pt": "Não foi possível ler as notificações."
+  },
   "notifications.mark_all_as_read": {
     "es": "Marcar todo como leído",
     "en": "Mark all as read",

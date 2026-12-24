@@ -26,3 +26,9 @@ test('links are followed from the document; an anchor, an address and an example
   assert.deepEqual(cites('[a](operacion/gobierno-de-main.md#3) [b](#x) [c](https://example.com) [d](no-esta.md)'), ['1 no-esta.md']);
   assert.deepEqual(cites('```ts\nimport x from `apps/no/existe.ts`;\n```\n'), []);
 });
+
+test('a list of sources still to be obtained names files that are not there yet; its links are followed all the same', () => {
+  const pending = 'docs/plataforma/fuentes-por-descargar.md';
+  assert.deepEqual(cites('`AAAA-MM-DD_xero-branding-themes.pdf` [e](no-esta.md)', pending), ['1 no-esta.md']);
+  assert.deepEqual(cites('`AAAA-MM-DD_xero-branding-themes.pdf`'), ['1 AAAA-MM-DD_xero-branding-themes.pdf']);
+});

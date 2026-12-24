@@ -4,6 +4,8 @@ import { composeKey } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { CountryPackService } from '../../../../core/api/country-pack.service';
+import { AuthService } from '../../../../core/services/auth';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { FiscalDocumentTypeView, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
@@ -30,7 +32,7 @@ interface PolicyField {
 @Component({
   selector: 'vx-offline-tills-card',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxBadgeComponent, OfflineTillDialogComponent],
+  imports: [NonePipe, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent, OfflineTillDialogComponent],
   templateUrl: './offline-tills-card.component.html',
   styleUrls: ['./offline-tills-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,13 +44,14 @@ export class OfflineTillsCardComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly readonly = input(false);
   /** The market's document types, for the names of what each till keeps. */
   readonly documentTypes = input<FiscalDocumentTypeView[]>([]);
 
   protected readonly k = composeKey;
   protected readonly authority = computed(() => this.countryPack.pack()?.fiscalAuthority ?? '—');
-  /** Null until read, and for whoever may not see it: nothing is shown. */
+  /** Every route of this card asks for the same permission: without it, nothing is shown nor asked. */
+  protected readonly allowed = inject(AuthService).hasPermissions(['settings:edit_company']);
+  /** Null until read. */
   protected readonly policy = signal<OfflinePolicyView | null>(null);
   protected readonly devices = signal<SigningDevice[]>([]);
   /** A market with neither electronic documents a till signs nor pre-printed ones has nothing here. */
@@ -94,6 +97,7 @@ export class OfflineTillsCardComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    if (!this.allowed) return;
     this.api
       .policy()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -102,7 +106,6 @@ export class OfflineTillsCardComponent implements OnInit {
           this.adopt(policy);
           if (policy.supported) this.loadDevices();
         },
-        // Someone who may not decide this sees no card; the rest of the page stands.
         error: () => this.policy.set(null),
       });
   }

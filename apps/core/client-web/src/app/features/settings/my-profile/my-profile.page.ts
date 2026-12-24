@@ -37,10 +37,12 @@ import {
   Check,
   Trash2,
 } from 'lucide-angular';
+import { Arrival } from '../../../core/navigation/arrival';
 import { AuthService } from '../../../core/services/auth';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { UsersService } from '../../../core/api/users.service';
-import { StepUpService, StepUpScope } from '../../../core/services/step-up.service';
+import { StepUpService } from '../../../core/services/step-up.service';
 import { SecuritySettingsComponent } from '../components/security-settings/security-settings.component';
 import { PhoneVerificationModalComponent } from '../components/phone-verification-modal/phone-verification-modal.component';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -64,6 +66,7 @@ const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): Validatio
 };
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
+import { authorization } from '../../../core/services/step-up-actions';
 
 // Typed Form Interface
 interface ProfileForm {
@@ -122,6 +125,7 @@ export class MyProfilePage implements OnInit {
    */
   protected readonly languages = inject(LanguageService).availableLanguages;
   private usersService = inject(UsersService);
+  private readonly consequences = inject(ConsequencesService);
   private notificationService = inject(NotificationService);
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
@@ -129,6 +133,7 @@ export class MyProfilePage implements OnInit {
   private viewContainerRef = inject(ViewContainerRef);
   private readonly locale = inject(LocaleStore);
   private readonly document = inject(DOCUMENT);
+  private readonly arrival = inject(Arrival);
 
   // Icons
   protected readonly UserIcon = UserIcon;
@@ -231,15 +236,11 @@ export class MyProfilePage implements OnInit {
    * Complete a pending email change when the user arrives from the confirmation link.
    *
    * The token travels in the URL fragment so it never reaches a server log, a CDN log or a
-   * `Referer` header. It is removed from the address bar immediately after being read, so a
-   * refresh or a shared URL cannot replay it.
+   * `Referer` header. It leaves the address as it is read, so a refresh cannot replay it.
    */
   private consumeEmailChangeToken(): void {
-    const fragment = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
-    const token = new URLSearchParams(fragment).get('email_change_token');
+    const { email_change_token: token } = this.arrival.take('email_change_token');
     if (!token) return;
-
-    history.replaceState(null, '', window.location.pathname + window.location.search);
 
     this.usersService.confirmEmailChange(token).subscribe({
       next: (res) => {
@@ -248,7 +249,7 @@ export class MyProfilePage implements OnInit {
         this.authService.logout();
       },
       error: (err) =>
-        this.notificationService.showHttpError(err, 'El enlace de confirmación ha expirado o no es válido. Solicita el cambio de nuevo.'),
+        this.notificationService.showHttpError(err, 'settings.my_profile.email_change_failed'),
     });
   }
 
@@ -289,11 +290,13 @@ export class MyProfilePage implements OnInit {
   }
 
   /** Removes the profile photo, returning the account to the default avatar. */
-  removeAvatar(): void {
+  async removeAvatar(): Promise<void> {
     if (this.removingAvatar()) return;
+    const consent = await this.consequences.ask('remove_avatar');
+    if (!consent) return;
     this.removingAvatar.set(true);
     this.usersService
-      .removeAvatar()
+      .removeAvatar(consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -395,7 +398,7 @@ export class MyProfilePage implements OnInit {
     const { currentPassword, newPassword } = this.passwordForm.getRawValue();
 
     // The current password is the step-up proof too: it is not asked for twice (QA R3-B07).
-    this.stepUpService.requireStepUpWithPassword(StepUpScope.CHANGE_PASSWORD, this.viewContainerRef, currentPassword ?? '', () =>
+    this.stepUpService.requireStepUpWithPassword(authorization('change_password'), this.viewContainerRef, currentPassword ?? '', () =>
       this.authService.changePassword({ currentPassword: currentPassword ?? '', newPassword: newPassword ?? '' }),
     ).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
@@ -458,7 +461,7 @@ export class MyProfilePage implements OnInit {
     }
 
     this.stepUpService
-      .requireStepUp(StepUpScope.CHANGE_EMAIL, this.viewContainerRef, () =>
+      .requireStepUp(authorization('change_email', { new_email: newEmail }), this.viewContainerRef, () =>
         // The password field is unused: StepUpGuard has already re-verified identity with the
         // strongest factor the account holds, and the service is told so explicitly.
         this.usersService.requestEmailChange({ newEmail, currentPassword: '' }),

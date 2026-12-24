@@ -37,8 +37,13 @@ export type PosSaleReturnView = PosSaleReturn & { fiscalStamp: PrintedFiscalStam
  * The lines a return refunds, priced from the sale itself.
  *
  * Each line is charged back at the sale's own unit price and rate, rounded as the sale rounded it,
- * and never beyond what is still unreturned of that line, in quantity, price or tax: two partial
- * returns cannot refund a cent more than the line took. A late return refunds no tax.
+ * and never beyond what is still unreturned of that line, in quantity, price, discount or tax: two
+ * partial returns cannot refund a cent more than the line took. A late return refunds no tax.
+ *
+ * A discounted line refunds what the customer paid for the units, not their price before the
+ * discount (audit 2026-11-07, INV-04): the units take back their share of the line's discount, in
+ * proportion to the quantity, and the last units take back what is left of it, so the shares of
+ * every return of a line add up to its discount exactly.
  */
 export function returnLines(
   sale: Pick<PosSale, 'items'>,
@@ -65,9 +70,17 @@ export function returnLines(
     }
     const subtotalLeft = roundAmount(Number(sold.lineSubtotal) - sumAmounts(already.map((item) => Number(item.lineSubtotal))));
     const taxLeft = roundAmount(Number(sold.lineTax) - sumAmounts(already.map((item) => Number(item.lineTax))));
+    const soldDiscount = Number(sold.discountAmount ?? 0);
+    const discountLeft = Math.max(0, roundAmount(soldDiscount - sumAmounts(already.map((item) => Number(item.discountAmount ?? 0)))));
     const whole = Math.abs(quantity - remaining) <= QUANTITY_EPSILON;
-    // The rest of the line refunds exactly what is left of it; a part, its price at the sale's rate.
-    const lineSubtotal = whole ? subtotalLeft : Math.min(subtotalLeft, roundAmount(Number(sold.price) * quantity));
+    // The rest of the line refunds exactly what is left of it; a part, its price at the sale's rate
+    // less its share of the line's discount.
+    const discountAmount = whole
+      ? discountLeft
+      : Math.min(discountLeft, roundAmount((soldDiscount * quantity) / Number(sold.quantity)));
+    const lineSubtotal = whole
+      ? subtotalLeft
+      : Math.min(subtotalLeft, roundAmount(roundAmount(Number(sold.price) * quantity) - discountAmount));
     const lineTax = late ? 0 : whole ? taxLeft : Math.min(taxLeft, roundAmount(lineSubtotal * Number(sold.taxRate)));
     return {
       lineIndex,
@@ -76,6 +89,7 @@ export function returnLines(
       price: Number(sold.price),
       quantity: whole ? remaining : quantity,
       taxRate: Number(sold.taxRate),
+      ...(discountAmount > 0 ? { discountAmount } : {}),
       lineSubtotal: Math.max(0, lineSubtotal),
       lineTax: Math.max(0, lineTax),
       isService: sold.isService === true,
@@ -205,14 +219,18 @@ export class PosReturnsService {
       let cost = 0;
       for (const item of items) {
         if (item.isService || !(await isStockedProduct(manager, organizationId, item.productId))) continue;
-        const { unitCost } = await this.inventory.increaseStock(item.productId, Number(item.quantity), manager, organizationId, {
+        const { unitCost, lots } = await this.inventory.increaseStock(item.productId, Number(item.quantity), manager, organizationId, {
           place: { branchId: saleReturn.branchId },
           type: 'SALE_RETURN',
           reference: `POS return ${dto.terminalId}`,
           sourceType: 'pos_sale_return',
           sourceId: saleReturn.id,
+          // The lots the customer brought back when named; else the very lots the sale took (V4).
+          lots: dto.lines.find((line) => line.lineIndex === item.lineIndex)?.lots,
+          reverseOf: { sourceType: 'pos_sale', sourceId: sale.id },
         });
         item.unitCost = unitCost;
+        if (lots.length) item.lots = lots;
         cost = sumAmounts([cost, roundAmount(unitCost * Number(item.quantity))]);
       }
       saleReturn.costOfReturn = cost;
@@ -226,6 +244,8 @@ export class PosReturnsService {
           nonCash: roundAmount(total - cash),
           goodsRevenue: sumAmounts(items.filter((item) => !item.isService).map((item) => item.lineSubtotal)),
           servicesRevenue: sumAmounts(items.filter((item) => item.isService).map((item) => item.lineSubtotal)),
+          goodsDiscount: sumAmounts(items.filter((item) => !item.isService).map((item) => item.discountAmount ?? 0)),
+          servicesDiscount: sumAmounts(items.filter((item) => item.isService).map((item) => item.discountAmount ?? 0)),
           tax,
           cost,
         },

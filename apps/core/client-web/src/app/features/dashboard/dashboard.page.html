@@ -1,138 +1,94 @@
-<div class="db-shell">
-
-  <!-- ── Header ──────────────────────────────────────────────────── -->
-  <header class="db-header">
-    <div class="db-header__left">
-      <div class="db-header__greeting">
-        <h2 class="db-header__title">{{ 'overview.indicators.title' | translate }}</h2>
-        <p class="db-header__subtitle">{{ 'dash.header.snapshot_your_business_activity_drag_arrange' | translate }}</p>
-      </div>
-    </div>
-
-    <div class="db-header__actions">
-      @if (isEditMode()) {
-        <button class="db-btn db-btn--ghost" (click)="isAddPanelOpen.set(true)">
-          <lucide-icon [img]="PlusIcon" size="15"></lucide-icon>
-          <span>{{ 'dash.header.add_widget' | translate }}</span>
+<div class="db">
+  <header class="page-header">
+    <h1 class="page-title">{{ 'page_titles.business_indicators' | translate }}</h1>
+    <div class="db__actions">
+      @if (arranging()) {
+        <span class="db__saving" role="status">
+          {{ (board.saving() === 'failed' ? 'indicators.board.not_saved' : board.saving() === 'saving' ? 'indicators.board.saving' : 'indicators.board.saved') | translate }}
+        </span>
+        <button type="button" class="secondary-button db__add" (click)="adding.set(true)">
+          <lucide-icon [img]="icons.add" size="16" aria-hidden="true"></lucide-icon>
+          <span>{{ 'indicators.board.add' | translate }}</span>
         </button>
-        <button class="db-btn db-btn--ghost" (click)="resetDashboardLayout()">
-          <lucide-icon [img]="ResetIcon" size="15"></lucide-icon>
-          <span>{{ 'dash.header.restore' | translate }}</span>
+        <button type="button" class="secondary-button" [disabled]="board.isDefault()" (click)="restore()">
+          <lucide-icon [img]="icons.restore" size="16" aria-hidden="true"></lucide-icon>
+          <span>{{ 'indicators.board.restore' | translate }}</span>
+        </button>
+        <button type="button" class="primary-button" (click)="done()">
+          <lucide-icon [img]="icons.done" size="16" aria-hidden="true"></lucide-icon>
+          <span>{{ 'indicators.board.done' | translate }}</span>
+        </button>
+      } @else {
+        <button type="button" class="icon-button" [attr.aria-label]="'indicators.refresh' | translate" [title]="'indicators.refresh' | translate" (click)="refresh()">
+          <lucide-icon [img]="icons.refresh" size="16" aria-hidden="true"></lucide-icon>
+        </button>
+        <button type="button" class="secondary-button" [disabled]="!board.editable()" (click)="arrange()">
+          <lucide-icon [img]="icons.arrange" size="16" aria-hidden="true"></lucide-icon>
+          <span>{{ 'indicators.board.arrange' | translate }}</span>
         </button>
       }
-      <button class="db-btn" [class.db-btn--editing]="isEditMode()" (click)="toggleEditMode()">
-        <lucide-icon [img]="EditIcon" size="15"></lucide-icon>
-        <span>{{ isEditMode() ? ('dash.header.edit_done' | translate) : ('dash.header.edit_layout' | translate) }}</span>
-      </button>
     </div>
   </header>
 
-  <!-- ── Edit mode banner ────────────────────────────────────────── -->
-  @if (isEditMode()) {
-    <div class="db-edit-banner">
-      <lucide-icon [img]="EditIcon" size="14"></lucide-icon>
-      <span>{{ 'dashboard.drag_widgets_rearrange_them_use_corners' | translate }}</span>
-    </div>
+  @if (arranging()) {
+    <p class="db__hint">{{ 'indicators.board.hint' | translate }}</p>
   }
 
-  <!-- ── Grid ────────────────────────────────────────────────────── -->
-  <div class="db-grid-wrap">
-    <gridster [options]="gridOptions" [class.is-editing]="isEditMode()">
-      @for (widget of dashboard(); track widget.id) {
-        <gridster-item [item]="widget">
-          <div class="db-widget" [class.db-widget--editing]="isEditMode()">
+  @if (board.loading()) {
+    <div class="db__skeleton" role="status"><span class="sr-only">{{ 'common.loading' | translate }}</span></div>
+  } @else {
+    @for (grid of [{ times: board.replaced() }]; track grid.times) {
+      <gridster class="db__grid" [options]="gridOptions">
+        @for (tile of tiles(); track tile.card.id) {
+          <gridster-item [item]="tile">
+            <section class="db-card" [class.db-card--arranging]="arranging()" [attr.aria-label]="indicators[tile.card.id].nameKey | translate">
+              @if (arranging()) {
+                <div class="db-card__bar">
+                  <span class="db-card__handle" [title]="'indicators.board.drag' | translate">
+                    <lucide-icon [img]="icons.drag" size="16" aria-hidden="true"></lucide-icon>
+                    <span class="db-card__name">{{ indicators[tile.card.id].nameKey | translate }}</span>
+                  </span>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    aria-haspopup="menu"
+                    [attr.data-adjust]="tile.card.id"
+                    [attr.aria-label]="'indicators.board.adjust' | translate: { name: (indicators[tile.card.id].nameKey | translate) }"
+                    [title]="'indicators.board.adjust' | translate: { name: (indicators[tile.card.id].nameKey | translate) }"
+                    (click)="adjust($event, tile.card.id)"
+                  >
+                    <lucide-icon [img]="icons.adjust" size="16" aria-hidden="true"></lucide-icon>
+                  </button>
+                </div>
+              }
+              <app-indicator-card class="db-card__content" [card]="tile.card" [arranging]="arranging()" [appKeyboardScroll]="indicators[tile.card.id].nameKey | translate" />
+            </section>
+          </gridster-item>
+        }
+      </gridster>
+    }
+    @if (tiles().length === 0) {
+      <p class="db__hint">{{ 'indicators.board.empty' | translate }}</p>
+    }
+  }
 
-            <!-- Drag handle (only in edit mode) -->
-            @if (isEditMode()) {
-              <div class="widget-drag-handle" [title]="'dashboard.drag' | translate">
-                <lucide-icon [img]="DragIcon" size="14"></lucide-icon>
-              </div>
-              <button class="widget-remove-btn"
-                      [attr.title]="'dash.actions.remove_widget' | translate"
-                      (mousedown)="removeWidget(widget.id!, $event)">
-                <lucide-icon [img]="TrashIcon" size="13"></lucide-icon>
-              </button>
-            }
-
-            @switch (widget.componentType) {
-              <!--
-                `stat-card` and `kpi-card` are presentational. They used to be fed `widget.data`
-                straight from the catalogue, where the figures were literals — the same
-                "$1,250.00 +15%" on every tenant's screen. The live widgets fetch their own.
-              -->
-              @case ('stat-sales-today')      { <app-stat-summary stat="sales-today" /> }
-              @case ('stat-pending-invoices') { <app-stat-summary stat="pending-invoices" /> }
-              @case ('stat-low-stock')        { <app-stat-summary stat="low-stock" /> }
-              @case ('stat-active-customers') { <app-stat-summary stat="active-customers" /> }
-              @case ('comparison-chart')  { <app-comparison-chart  [widget]="widget" [isEditMode]="isEditMode()" /> }
-              @case ('alerts-panel')      { <app-alerts-panel /> }
-              @case ('sales-chart')       { <app-sales-chart       [widget]="widget" [isEditMode]="isEditMode()" /> }
-              @case ('invoice-status')    { <app-invoice-status    [widget]="widget" [isEditMode]="isEditMode()" /> }
-              @case ('low-stock')         { <app-low-stock-products /> }
-              @case ('top-products')      { <app-top-products-chart [widget]="widget" [isEditMode]="isEditMode()" /> }
-              @case ('recent-activity')   { <app-recent-activity /> }
-              @case ('cashflow-chart')    { <app-cashflow-chart    [widget]="widget" [isEditMode]="isEditMode()" /> }
-              @case ('expenses-chart')    { <app-expenses-chart    [widget]="widget" [isEditMode]="isEditMode()" /> }
-              @case ('ar-aging-chart')    { <app-ar-aging-chart    [widget]="widget" [isEditMode]="isEditMode()" /> }
-              @case ('financial-ratios')  { <app-financial-ratios /> }
-              @case ('kpi-roe')           { <app-kpi-roe /> }
-              @case ('kpi-roa')           { <app-kpi-roa /> }
-              @case ('kpi-current-ratio') { <app-kpi-current-ratio /> }
-              @case ('kpi-quick-ratio')   { <app-kpi-quick-ratio /> }
-              @case ('kpi-working-capital'){ <app-kpi-working-capital /> }
-              @case ('kpi-leverage')      { <app-kpi-leverage /> }
-              @case ('kpi-net-margin')    { <app-kpi-net-margin /> }
-              @case ('kpi-ebitda')        { <app-kpi-ebitda /> }
-              @case ('kpi-fcf')           { <app-kpi-fcf /> }
-            }
-          </div>
-        </gridster-item>
-      }
-    </gridster>
-  </div>
-
-  <!-- ── Charts pinned from the assistant: drawn again from live data on every visit ── -->
+  <!-- Charts pinned from the assistant: drawn again from live data on every visit. -->
   <app-pinned-charts />
-
 </div>
 
-<!-- ── Add Widget Drawer ────────────────────────────────────────── -->
-@if (isAddPanelOpen()) {
-  <!-- A backdrop dismiss is a mouse convenience. Its keyboard equivalent is Escape, handled at the document level in the component, plus the dialog's own Close button. Giving the backdrop tabindex/role to satisfy the rule would put a phantom tab stop in front of the dialog. -->
-  <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -->
-  <div class="db-drawer-overlay" (click)="$event.target === $event.currentTarget &amp;&amp; (isAddPanelOpen.set(false))" (keydown.escape)="isAddPanelOpen.set(false)">
-    <aside class="db-drawer">
-      <div class="db-drawer__header">
-        <div>
-          <h3 class="db-drawer__title">{{ 'dash.add_panel.title' | translate }}</h3>
-          <p class="db-drawer__subtitle">{{ 'dash.add_panel.description' | translate }}</p>
-        </div>
-        <button class="db-drawer__close" (click)="isAddPanelOpen.set(false)">
-          <lucide-icon [img]="CloseIcon" size="18"></lucide-icon>
-        </button>
-      </div>
-
-      <div class="db-drawer__body">
-        @if (availableWidgetsToAdd().length > 0) {
-          <ul class="db-widget-list">
-            @for (w of availableWidgetsToAdd(); track w['id']) {
-              <li class="db-widget-item" (click)="addWidget(w['id'])" tabindex="0" (keydown.enter)="addWidget(w['id'])" (keydown.space)="$event.preventDefault(); addWidget(w['id'])">
-                <div class="db-widget-item__icon">
-                  <lucide-icon [img]="PlusIcon" size="16"></lucide-icon>
-                </div>
-                <span class="db-widget-item__name">{{ w['name'] }}</span>
-                <button class="db-widget-item__add">
-                  <lucide-icon [img]="PlusIcon" size="14"></lucide-icon>
-                </button>
-              </li>
-            }
-          </ul>
-        } @else {
-          <div class="db-drawer__empty">
-            <p>{{ 'dash.add_panel.empty' | translate }}</p>
-          </div>
-        }
-      </div>
-    </aside>
-  </div>
+@if (adding()) {
+  <vx-dialog titleKey="indicators.board.add" subtitleKey="indicators.board.add_hint" size="sm" (dismissed)="adding.set(false)">
+    <ul class="db-list">
+      @for (id of toAdd(); track id) {
+        <li>
+          <button type="button" class="db-list__item" (click)="add(id)">
+            <span>{{ indicators[id].nameKey | translate }}</span>
+            <lucide-icon [img]="icons.add" size="16" aria-hidden="true"></lucide-icon>
+          </button>
+        </li>
+      } @empty {
+        <li class="db__hint">{{ 'indicators.board.all_added' | translate }}</li>
+      }
+    </ul>
+  </vx-dialog>
 }

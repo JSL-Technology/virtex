@@ -5,6 +5,8 @@ import { of } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { provideTestCountryPack } from '../../../../core/api/country-pack.service.testing';
 import { AuthService } from '../../../../core/services/auth';
+import { answered, answering } from '../../../../../testing/consequences';
+import { DialogService } from '../../../../core/services/dialog.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { FiscalDocumentTypeView, NumberVoid, VoidableNumbers, VoidableStretch } from '../../data/fiscal-settings.service';
 import { UnusedNumbersCardComponent } from './unused-numbers-card.component';
@@ -17,7 +19,8 @@ import { UnusedNumbersCardComponent } from './unused-numbers-card.component';
 describe('UnusedNumbersCardComponent', () => {
   let fixture: ComponentFixture<UnusedNumbersCardComponent>;
   let http: HttpTestingController;
-  let allowed: boolean;
+  let held: string[];
+  const dialogs = answering();
   const notifications = { showSuccess: jest.fn(), showWarning: jest.fn(), showError: jest.fn(), showHttpError: jest.fn() };
   const voidableUrl = `${environment.apiUrl}/einvoicing/sequences/voidable`;
   const voidUrl = `${environment.apiUrl}/einvoicing/sequences/void`;
@@ -71,7 +74,8 @@ describe('UnusedNumbersCardComponent', () => {
   };
 
   beforeEach(async () => {
-    allowed = true;
+    held = ['invoices:view', 'invoices:void'];
+    dialogs.confirm.mockClear();
     Object.values(notifications).forEach((mock) => mock.mockReset());
     await TestBed.configureTestingModule({
       imports: [UnusedNumbersCardComponent],
@@ -80,7 +84,8 @@ describe('UnusedNumbersCardComponent', () => {
         provideHttpClientTesting(),
         provideTestCountryPack(),
         { provide: NotificationService, useValue: notifications },
-        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of([]), hasPermissions: () => allowed } },
+        { provide: DialogService, useValue: dialogs },
+        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of([]), hasPermissions: (asked: string[]) => asked.every((one) => held.includes(one)) } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -90,6 +95,14 @@ describe('UnusedNumbersCardComponent', () => {
 
   it('shows nothing in a market whose authority takes no such declaration', () => {
     create(null);
+    expect(root().querySelector('section')).toBeNull();
+  });
+
+  it('asks the server for nothing for whoever may not see its documents', () => {
+    held = ['taxes:view'];
+    fixture = TestBed.createComponent(UnusedNumbersCardComponent);
+    fixture.detectChanges();
+    http.expectNone(voidableUrl);
     expect(root().querySelector('section')).toBeNull();
   });
 
@@ -155,7 +168,7 @@ describe('UnusedNumbersCardComponent', () => {
     expect(text()).toContain('settings.fiscal.unused.leaves_none');
   });
 
-  it('shows the refusal in the authority’s words and sends the same stretch again', () => {
+  it('shows the refusal in the authority’s words and sends the same stretch again once it was asked', async () => {
     const refused: NumberVoid = {
       ...declaration, status: 'REJECTED', resendable: true,
       authorityMessages: [{ code: null, text: 'La firma del documento no es válida', messageKey: null, params: null } as never],
@@ -164,6 +177,10 @@ describe('UnusedNumbersCardComponent', () => {
     expect(text()).toContain('La firma del documento no es válida');
 
     press('settings.fiscal.unused.resend');
+    await answered();
+    expect(dialogs.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'consequences.declare_numbers_again.title', messageParams: expect.objectContaining({ first: 'E310000000007', last: 'E310000000100' }) }),
+    );
     const request = http.expectOne(voidUrl);
     expect(request.request.body).toEqual({ type: 'E31', from: 7, to: 100 });
     request.flush({ ...refused, status: 'CONTINGENCY' });
@@ -182,7 +199,7 @@ describe('UnusedNumbersCardComponent', () => {
   });
 
   it('is only read by whoever may not void', () => {
-    allowed = false;
+    held = ['invoices:view'];
     create({ limitation: null, stretches: [leftover] }, [{ ...declaration, status: 'ERROR', resendable: true }]);
     expect(button('settings.fiscal.unused.void')).toHaveLength(0);
     expect(button('settings.fiscal.unused.resend')).toHaveLength(0);

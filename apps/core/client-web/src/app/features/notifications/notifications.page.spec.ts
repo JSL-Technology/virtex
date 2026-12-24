@@ -7,6 +7,8 @@ import { NotificationCenterService, Notification } from '../../core/services/not
 class MockNotificationCenterService {
   notifications = signal<Notification[]>([]);
   unreadCount = signal(0);
+  loadFailed = signal(false);
+  fetchNotifications = jest.fn();
   markAsRead = jest.fn();
   open = jest.fn();
   markAllAsRead = jest.fn();
@@ -39,8 +41,8 @@ describe('NotificationsPage', () => {
 
   it('should display notifications from the service', () => {
     const mockNotifications: Notification[] = [
-      { id: '1', title: 'Test 1', body: 'Body 1', read: false, createdAt: new Date().toISOString() },
-      { id: '2', title: 'Test 2', body: 'Body 2', read: true, createdAt: new Date().toISOString() },
+      { id: '1', title: 'Test 1', body: 'Body 1', read: false, createdAt: new Date().toISOString(), organizationId: null, destination: null },
+      { id: '2', title: 'Test 2', body: 'Body 2', read: true, createdAt: new Date().toISOString(), organizationId: null, destination: null },
     ];
     notificationService.notifications.set(mockNotifications);
     fixture.detectChanges();
@@ -50,7 +52,7 @@ describe('NotificationsPage', () => {
 
   it('opens the notification when it is clicked (QA B-02)', () => {
     const mockNotifications: Notification[] = [
-      { id: '1', title: 'Test 1', body: 'Body 1', read: false, createdAt: new Date().toISOString() }
+      { id: '1', title: 'Test 1', body: 'Body 1', read: false, createdAt: new Date().toISOString(), organizationId: null, destination: null }
     ];
     notificationService.notifications.set(mockNotifications);
     fixture.detectChanges();
@@ -60,6 +62,16 @@ describe('NotificationsPage', () => {
     expect(notificationElement).not.toBeNull();
     notificationElement.click();
     expect(notificationService.open).toHaveBeenCalledWith(mockNotifications[0]);
+  });
+
+  it('dice que no pudo leerlas, en vez de «estás al día» (V-22)', () => {
+    notificationService.loadFailed.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('notifications.load_failed');
+    expect(fixture.nativeElement.querySelector('.empty-invite')).toBeNull();
+
+    (fixture.nativeElement.querySelector('[role="alert"] button') as HTMLButtonElement).click();
+    expect(notificationService.fetchNotifications).toHaveBeenCalledTimes(2);
   });
 
   it('should call markAllAsRead when the "mark all as read" button is clicked', () => {

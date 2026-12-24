@@ -135,7 +135,7 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
         const today = await organizationToday(this.dataSource.manager, organizationId);
         return this.quotes.create(quoteFrom(customer!.id, read, items, message, today), organizationId, { id: owner });
       });
-      const records = [{ type: 'quote', id: quote.id, label: quote.quoteNumber ?? '', link: `/quotes/${quote.id}/edit` }];
+      const records = [{ type: 'quote' as const, id: quote.id, label: quote.quoteNumber ?? '' }];
       // The quote is a draft either way; an attachment nobody read keeps the message in front of a person.
       return unread.length ? { status: 'NEEDS_REVIEW', records, review: withUnread } : { status: 'PROCESSED', records };
     } catch (error) {

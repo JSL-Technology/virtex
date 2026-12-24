@@ -1,8 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { DraftShellComponent, DraftProblem } from './draft-shell.component';
+import { provideScreen } from '../../../../testing/screen-access';
 
 /**
  * Changing a draft is the gesture where work gets lost.
@@ -23,6 +23,7 @@ import { DraftShellComponent, DraftProblem } from './draft-shell.component';
       [invalid]="invalid()"
       [problems]="problems()"
       [form]="form()"
+      [recordName]="recordName()"
       [error]="error()"
       (save)="saves = saves + 1"
       (cancelled)="cancels = cancels + 1"
@@ -41,6 +42,7 @@ class Host {
   readonly problems = signal<DraftProblem[]>([]);
   readonly form = signal<FormGroup | null>(null);
   readonly error = signal<string | null>(null);
+  readonly recordName = signal<string | null>(null);
   saves = 0;
   cancels = 0;
   focused = '';
@@ -219,5 +221,50 @@ describe('DraftShellComponent', () => {
 
       expect(el.querySelectorAll('.dr__problems li').length).toBe(1);
     });
+  });
+});
+
+/**
+ * The same draft for whoever may open it and not change it (auditoría V-06): a customer, an order.
+ * They got the whole form, wrote in it, pressed «Guardar» and read a refusal.
+ */
+describe('DraftShellComponent — whoever may only look', () => {
+  const setup = (held: string[]) => {
+    TestBed.configureTestingModule({
+      imports: [Host],
+      providers: provideScreen({ held, editPermission: 'customers:edit' }),
+    });
+    const fixture = TestBed.createComponent(Host);
+    const form = new FormGroup({ name: new FormControl('Colmado La Esquina', Validators.required), iban: new FormControl('') });
+    fixture.componentInstance.form.set(form);
+    fixture.componentInstance.recordName.set('Colmado La Esquina');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return { fixture, form, el, save: () => el.querySelector('button[type="submit"]') };
+  };
+
+  it('reads the record under its own name, with its fields locked and nothing to save', () => {
+    const { el, form, save } = setup(['customers:view']);
+    expect(el.querySelector('.dr__title')?.textContent).toBe('Colmado La Esquina');
+    expect(el.querySelector('.dr__looking')?.textContent).toContain('shell.read_only');
+    expect(el.querySelector('.dr__status')).toBeNull();
+    expect(save()).toBeNull();
+    expect(form.disabled).toBe(true);
+    expect(form.getRawValue().name).toBe('Colmado La Esquina');
+  });
+
+  it('locks what the page adds or enables afterwards: a line that arrives with the data', () => {
+    const { fixture, form } = setup(['customers:view']);
+    form.enable();
+    fixture.componentInstance.title.set('otra pasada');
+    fixture.detectChanges();
+    expect(form.disabled).toBe(true);
+  });
+
+  it('whoever may change it gets the form, headed by what they are doing', () => {
+    const { el, form, save } = setup(['customers:view', 'customers:edit']);
+    expect(el.querySelector('.dr__title')?.textContent).toBe('Nueva factura');
+    expect(save()).not.toBeNull();
+    expect(form.enabled).toBe(true);
   });
 });

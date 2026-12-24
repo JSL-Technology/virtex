@@ -229,3 +229,13 @@ th.text-right  { text-align: right; }
 
   &:hover > td { background: var(--surface-hover); }
 }
+
+// The row under a document line that holds its lots or serial numbers (V4): it collapses when the
+// line's product is not tracked, which the editor says by hiding itself.
+tr.lot-row:has(> td > vx-lot-lines[hidden]) {
+  display: none;
+}
+
+tr.lot-row > td {
+  padding-top: 0;
+}

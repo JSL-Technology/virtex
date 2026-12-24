@@ -52,7 +52,7 @@
       </p>
     } @else if (page(); as shown) {
       @if (shown.items.length === 0) {
-        <p class="empty">{{ 'settings.fiscal.contingency.no_documents' | translate }}</p>
+        <p class="empty">{{ 'settings.fiscal.contingency.no_documents' | vxNone }}</p>
       } @else {
         <div class="table-scroll">
           <table class="data-table">

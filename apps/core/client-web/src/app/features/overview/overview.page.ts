@@ -1,181 +1,169 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TranslateModule, FormatService, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  OnInit,
-  signal,
-} from '@angular/core';
-import { VxBadgeComponent } from '../../shared/components/badge';
-import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
-import {
-  LucideAngularModule,
-  ArrowRight,
-  FilePlus,
-  CalendarDays,
-  Activity as ActivityIcon,
-  RefreshCw,
-} from 'lucide-angular';
+import { asDestination, composeKey, type OverviewActivity, type OverviewFigure, type UpcomingEvent } from '@virtex/shared/types';
+import { FORMAT_PIPES, FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
+import { LucideAngularModule, RefreshCw } from 'lucide-angular';
 
+import { NonePipe } from '../../core/http/reads/none.pipe';
+import { refreshable } from '../../core/http/reads/refreshable';
+import { ApprovalsInboxService } from '../../core/inbox/approvals-inbox.service';
+import { InboxItem } from '../../core/inbox/inbox-item';
+import { InboxPresenter } from '../../core/inbox/inbox-presenter.service';
+import { ModuleInboxService } from '../../core/inbox/module-inbox.service';
+import { CanOpenDirective } from '../../core/modules/can-open.directive';
+import { OpenableScreens } from '../../core/modules/openable-screens.service';
 import { AuthService } from '../../core/services/auth';
-import { DashboardPage } from '../dashboard/dashboard.page';
-import { TabStateService } from '../../core/tabs/tab-state.service';
 import { TabAware } from '../../core/tabs/tab.model';
-import {
-  OverviewService,
-  ActivityItem,
-  EventItem,
-} from './overview.service';
+import { VxBadgeComponent } from '../../shared/components/badge';
+import { FigureComponent } from '../../shared/components/figure';
+import { InboxListComponent } from '../../shared/components/gestures';
+import { RecordLinkDirective } from '../../shared/components/record-link/record-link.directive';
+import { ENTITY_VIEW, EVENT_VIEW, FIGURE_VIEW, OverviewService } from './overview.service';
 
-type SectionStatus = 'loading' | 'ready' | 'error';
+/** How many waiting items the page lists before sending the reader to the whole inbox. */
+export const WAITING_LIMIT = 6;
 
 /**
- * Página de inicio del workspace («Overview»). Es la pestaña fija por defecto
- * (estilo «Welcome» de VS Code): saludo personalizado, accesos rápidos,
- * actividad reciente y novedades/eventos de Virtex.
+ * The page everybody lands on: what waits for this person, what is coming, and the figures of the
+ * documents they may read.
  *
- * Implementa {@link TabAware}: como Dockview no destruye el DOM de las pestañas
- * inactivas, refrescamos los datos al reactivar la pestaña (§7.1).
+ * It asks only for what is sent to anybody and filtered by the server — `/overview/*`, `/me/inbox`,
+ * `/approvals/inbox` — so nobody starts the day with a rejection (auditoría V-21). The business
+ * indicators, which are the whole company's and ask for `dashboard:view`, are a screen of Análisis;
+ * they were embedded here whole, under the pending work, and made this the screen with the most
+ * calls of the product (V-12).
  */
 @Component({
   selector: 'app-overview-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, DashboardPage, VxBadgeComponent],
+  imports: [
+    NgTemplateOutlet, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, NonePipe,
+    CanOpenDirective, RecordLinkDirective, VxBadgeComponent, FigureComponent, InboxListComponent,
+  ],
   templateUrl: './overview.page.html',
   styleUrls: ['./overview.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OverviewPage implements OnInit, TabAware {
-  private overview = inject(OverviewService);
-  private auth = inject(AuthService);
-  private tabState = inject(TabStateService);
-  private translate = inject(TranslateService);
+  private readonly overview = inject(OverviewService);
+  private readonly auth = inject(AuthService);
+  private readonly screens = inject(OpenableScreens);
+  private readonly approvals = inject(ApprovalsInboxService);
+  private readonly modules = inject(ModuleInboxService);
+  private readonly present = inject(InboxPresenter);
+  private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
 
-  // Iconos expuestos a la plantilla.
-  protected readonly ArrowRightIcon = ArrowRight;
-  protected readonly NewInvoiceIcon = FilePlus;
-  protected readonly EventsIcon = CalendarDays;
-  protected readonly ActivityIcon = ActivityIcon;
   protected readonly RefreshIcon = RefreshCw;
-
+  protected readonly skeletons = [0, 1, 2] as const;
   readonly today = new Date();
 
-  /** Usuario actual (para el saludo). */
-  readonly user = this.auth.currentUser;
-  readonly firstName = computed(() => this.user()?.firstName?.trim() || '');
-
-  /** Clave i18n del saludo según la hora del día. */
+  readonly firstName = computed(() => this.auth.currentUser()?.firstName?.trim() || '');
   readonly greetingKey = computed(() => {
-    const h = new Date().getHours();
-    if (h < 12) return 'overview.greeting.morning';
-    if (h < 19) return 'overview.greeting.afternoon';
-    return 'overview.greeting.evening';
+    const hour = new Date().getHours();
+    return hour < 12 ? 'overview.greeting.morning' : hour < 19 ? 'overview.greeting.afternoon' : 'overview.greeting.evening';
   });
 
-  /** Accesos rápidos visibles (reactivo a permisos del usuario). */
-  readonly quickActions = computed(() => this.overview.getQuickActions());
+  readonly quickActions = computed(() => this.overview.quickActions());
 
-  // Estado por sección (loading / ready / error) + datos.
-  readonly activity = signal<ActivityItem[]>([]);
-  readonly activityStatus = signal<SectionStatus>('loading');
+  protected readonly decisions = refreshable(() => this.approvals.pending());
+  protected readonly events = refreshable(() => this.overview.events());
+  protected readonly figures = refreshable(() => this.overview.figures());
+  protected readonly activity = refreshable(() => this.overview.activity());
 
+  // ── Te espera ──────────────────────────────────────────────────────────────
 
-  readonly events = signal<EventItem[]>([]);
-  readonly eventsStatus = signal<SectionStatus>('loading');
+  /** What this person can decide. What waits for somebody else is in the inbox, and is not theirs. */
+  private readonly mine = computed(() => (this.decisions.value() ?? []).filter((decision) => decision.canDecide));
 
-  /** Esqueletos de carga (placeholders) reutilizables en la plantilla. */
-  readonly skeletons = [0, 1, 2, 3];
+  readonly waitingTotal = computed(() => this.mine().length + this.modules.total());
+
+  /** Decisions first — they block somebody else — then what has waited longest, whatever its module. */
+  readonly waiting = computed<InboxItem[]>(() => {
+    const decisions = this.mine().map((decision) => ({
+      ...this.present.decision(decision),
+      action: { labelKey: 'overview.waiting.decide', destination: { type: 'approval_request' as const } },
+    }));
+    const stopped = this.modules
+      .modules()
+      .flatMap((module) => module.items.map((item, at) => ({ since: item.blockedSince, item: () => this.present.moduleItems(module)[at] })))
+      .sort((a, b) => a.since.localeCompare(b.since))
+      .slice(0, WAITING_LIMIT)
+      .map((one) => one.item());
+    return [...decisions, ...stopped].slice(0, WAITING_LIMIT);
+  });
+
+  readonly waitingState = computed<'loading' | 'ready'>(() => {
+    if (this.waiting().length) return 'ready';
+    return this.decisions.state() === 'loading' || (this.modules.isLoading() && !this.modules.known()) ? 'loading' : 'ready';
+  });
+
+  /** Something could not be counted: the list may be short, and saying «nothing» would be a guess. */
+  readonly waitingIncomplete = computed(() => !this.modules.complete());
+
+  // ── Cifras, vencimientos y actividad ───────────────────────────────────────
+
+  readonly figureCards = computed(() => (this.figures.value() ?? []).map((figure) => this.figureCard(figure)));
+  readonly eventRows = computed(() => (this.events.value() ?? []).map((event) => this.eventRow(event)));
+  readonly activityRows = computed(() => (this.activity.value() ?? []).map((row) => this.activityRow(row)));
 
   ngOnInit(): void {
-    this.loadAll();
+    this.refresh();
   }
 
-  /** TabAware: refresca datos al reactivar la pestaña (puede estar «stale»). */
+  /** The tab is kept alive while another is in front; what it shows is asked again on return. */
   onTabActivated(): void {
-    this.loadAll();
+    this.refresh();
   }
 
-  /** Recarga manual (botón «actualizar»). */
   refresh(): void {
-    this.loadAll();
+    void this.modules.refresh();
+    for (const panel of [this.decisions, this.events, this.figures, this.activity]) panel.load();
   }
 
-  private loadAll(): void {
-    this.loadActivity();
-    this.loadEvents();
+  private figureCard(figure: OverviewFigure) {
+    const view = FIGURE_VIEW[figure.id];
+    return {
+      id: figure.id,
+      labelKey: view.labelKey,
+      value: figure.id === 'SALES_TODAY' || figure.id === 'RECEIVABLES' ? this.format.money(figure.value, figure.currencyCode) : this.format.number(figure.value, '1.0-0'),
+      change: figure.change,
+      changeKey: view.changeKey ?? null,
+      note: view.detailKey && figure.detail ? (this.translate.instant(view.detailKey, { count: figure.detail }) as string) : null,
+      link: this.screens.first(view.sources),
+    };
   }
 
-  private loadActivity(): void {
-    this.activityStatus.set('loading');
-    this.overview.getRecentActivity().subscribe({
-      next: (items) => {
-        this.activity.set(items);
-        this.activityStatus.set('ready');
-      },
-      error: () => this.activityStatus.set('error'),
-    });
+  private eventRow(event: UpcomingEvent) {
+    const view = EVENT_VIEW[event.kind];
+    // A period is named by its month, which every language has; its stored name is in Spanish.
+    const reference = event.kind === 'PERIOD_CLOSE' ? this.format.date(event.date, 'monthYear', { dateOnly: true }) : event.reference;
+    return {
+      ...event,
+      icon: view.icon,
+      tone: view.tone,
+      title: this.sentence(composeKey('overview.events.item', event.kind), reference),
+      kindKey: composeKey('overview.events.kind', event.kind),
+      day: this.format.date(event.date, 'dayMonth', { dateOnly: true }),
+      link: asDestination(view.opens, event.documentId),
+    };
   }
 
-  /**
-   * The sentence for one activity row, in the reader's language.
-   *
-   * A document with no number of its own — a draft, a contact — says so rather than rendering an
-   * empty gap where the reference should be.
-   */
-  activityTitle(item: ActivityItem): string {
-    return this.translate.instant(item.titleKey, {
-      reference: item.reference ?? this.translate.instant('overview.activity.no_reference'),
-    });
+  private activityRow(row: OverviewActivity) {
+    const view = ENTITY_VIEW[row.entity];
+    return {
+      ...row,
+      icon: view.icon,
+      title: this.sentence(composeKey('overview.activity.item', row.entity, row.action), row.reference),
+      when: this.format.relativeTime(row.timestamp),
+      link: row.action === 'DELETE' ? view.list : asDestination(view.opens, row.entityId),
+    };
   }
 
-  /** The sentence for one due date, in the reader's language. */
-  eventTitle(item: EventItem): string {
-    return this.translate.instant(item.titleKey, {
-      reference: item.reference ?? this.translate.instant('overview.activity.no_reference'),
-    });
-  }
-
-  private loadEvents(): void {
-    this.eventsStatus.set('loading');
-    this.overview.getEvents().subscribe({
-      next: (items) => {
-        this.events.set(items);
-        this.eventsStatus.set('ready');
-      },
-      error: () => this.eventsStatus.set('error'),
-    });
-  }
-
-  // ── Acciones de navegación (abren/enfocan pestañas) ────────────────────────
-
-  open(route: string | undefined): void {
-    if (!route) return;
-    this.tabState.openTab({ route });
-  }
-
-  openNewInvoice(): void {
-    this.open('/invoices/new');
-  }
-
-  // ── Formato de fechas/tiempos ──────────────────────────────────────────────
-  //
-  // Delegado en `FormatService`: la pagina construia sus propios `Intl` con
-  // `translate.getCurrentLang()`, que es el IDIOMA y no la region — de modo que un
-  // lector en Buenos Aires y otro en Santo Domingo, ambos en espanol, veian el
-  // mismo formato aunque no comparten separadores ni orden de fecha. El
-  // servicio ademas usa la zona horaria del inquilino, no la del navegador.
-
-  /** Tiempo relativo legible (p. ej. «hace 5 minutos»). */
-  relativeTime(iso: string): string {
-    return this.format.relativeTime(iso);
-  }
-
-  /** Fecha corta para eventos/noticias (p. ej. «15 jun»). */
-  shortDate(iso: string): string {
-    return this.format.date(iso, 'dayMonth');
+  /** A document with no number of its own — a draft, a contact — says so instead of leaving a gap. */
+  private sentence(key: string, reference: string | null): string {
+    return this.translate.instant(key, { reference: reference ?? this.translate.instant('overview.activity.no_reference') });
   }
 }

@@ -33,7 +33,8 @@ export class ReceivedPurchaseDocumentsPage implements OnInit {
   readonly loading = signal(false);
   /** Apart from `loading`, which puts a skeleton where the list is. */
   readonly loadingMore = signal(false);
-  readonly error = signal(false);
+  /** Why the list could not be read, in words. */
+  readonly error = signal<string | null>(null);
   readonly onlyPending = signal(true);
   readonly visible = computed(() => (this.onlyPending() ? this.rows().filter((row) => this.toEnter(row)) : this.rows()));
   readonly anyTakesAnswer = computed(() => this.rows().some((row) => row.takesAnswer || row.answer));
@@ -52,7 +53,7 @@ export class ReceivedPurchaseDocumentsPage implements OnInit {
     this.reading?.unsubscribe();
     this.loading.set(!more);
     this.loadingMore.set(more);
-    this.error.set(false);
+    this.error.set(null);
     this.reading = this.accountsPayable.receivedDocuments(this.onlyPending(), more ? this.nextCursor() : null).subscribe({
       next: ({ items, nextCursor }) => {
         this.rows.update((shown) => (more ? [...shown, ...items] : items));
@@ -60,12 +61,12 @@ export class ReceivedPurchaseDocumentsPage implements OnInit {
         this.loading.set(false);
         this.loadingMore.set(false);
       },
-      error: (err) => {
+      error: (error: unknown) => {
         this.loading.set(false);
         this.loadingMore.set(false);
         // What is on the page already stays: only its next part could not be read.
-        this.error.set(!more);
-        this.notifications.showHttpError(err, 'accounts_payable.received.load_failed');
+        if (more) this.notifications.showHttpError(error, 'accounts_payable.received.load_failed');
+        else this.error.set(this.notifications.httpErrorMessage(error, 'accounts_payable.received.load_failed'));
       },
     });
   }

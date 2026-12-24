@@ -15,13 +15,15 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CONSENT_WINDOW } from '@virtex/shared/ui-consent';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, X } from 'lucide-angular';
+import { ModalStackService } from './modal-stack.service';
 
 let nextId = 0;
 
-/** Why the dialog is closing. The caller usually treats all three alike; sometimes it must not. */
-export type VxDialogDismissal = 'close-button' | 'escape' | 'scrim';
+/** Why the dialog is closing. The caller usually treats them all alike; sometimes it must not. */
+export type VxDialogDismissal = 'close-button' | 'escape' | 'scrim' | 'navigation';
 
 /**
  * A modal dialog that is actually modal.
@@ -70,6 +72,8 @@ export type VxDialogDismissal = 'close-button' | 'escape' | 'scrim';
 @Component({
   selector: 'vx-dialog',
   standalone: true,
+  // Its buttons may give the consent of an action with consequences (`vxConsent`).
+  providers: [{ provide: CONSENT_WINDOW, useValue: true }],
   imports: [TranslateModule, LucideAngularModule],
   templateUrl: './dialog.component.html',
   styleUrls: ['./dialog.component.scss'],
@@ -86,10 +90,16 @@ export class VxDialogComponent implements AfterViewInit, OnDestroy {
   /** Already-translated title, for a name that comes from a record rather than the catalogue. */
   readonly title = input<string | null>(null);
   readonly subtitleKey = input<string | null>(null);
-  readonly size = input<'sm' | 'md' | 'lg' | 'xl'>('md');
+  /** `window`: nearly the whole screen, with its content edge to edge. Settings is one. */
+  readonly size = input<'sm' | 'md' | 'lg' | 'xl' | 'window'>('md');
   readonly closeOnScrim = input(true);
   readonly closeOnEscape = input(true);
   readonly hideCloseButton = input(false);
+  /**
+   * Going back or forward in the browser closes it, telling the caller. `false` for a dialog whose
+   * existence IS the address: Settings moves between sections that way.
+   */
+  readonly closeOnNavigation = input(true);
   /**
    * Refuse to close while something is in flight.
    *
@@ -102,7 +112,9 @@ export class VxDialogComponent implements AfterViewInit, OnDestroy {
   readonly dismissed = output<VxDialogDismissal>();
 
   private readonly panelTemplate = viewChild.required<TemplateRef<unknown>>('panel');
+  private readonly modals = inject(ModalStackService);
   private overlayRef: OverlayRef | null = null;
+  private leaveStack: (() => void) | null = null;
   private focusTrap: FocusTrap | null = null;
   /** Where focus was when this opened, so it can go back there. */
   private opener: HTMLElement | null = null;
@@ -120,7 +132,7 @@ export class VxDialogComponent implements AfterViewInit, OnDestroy {
       hasBackdrop: true,
       backdropClass: ['cdk-overlay-dark-backdrop', 'vx-dialog__scrim'],
       panelClass: ['vx-dialog__pane', `vx-dialog__pane--${this.size()}`],
-      disposeOnNavigation: true,
+      disposeOnNavigation: this.closeOnNavigation(),
     });
 
     overlayRef
@@ -143,9 +155,21 @@ export class VxDialogComponent implements AfterViewInit, OnDestroy {
         this.dismissed.emit('escape');
       });
 
+    //  El CDK retira el overlay al navegar sin avisar a nadie: quien abrió el diálogo seguía
+    //  creyéndolo abierto, y una confirmación pendiente no se resolvía nunca.
+    overlayRef
+      .detachments()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.overlayRef !== overlayRef) return;
+        this.release();
+        this.dismissed.emit('navigation');
+      });
+
     this.opener = activeElement();
     overlayRef.attach(new TemplatePortal(this.panelTemplate(), this.viewContainerRef));
     this.overlayRef = overlayRef;
+    this.leaveStack = this.modals.enter(overlayRef.hostElement);
     this.trapFocus(overlayRef);
   }
 
@@ -176,10 +200,18 @@ export class VxDialogComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    const overlayRef = this.overlayRef;
+    this.release();
+    overlayRef?.dispose();
+  }
+
+  /** Lets the page answer again and gives the focus back, in that order: `inert` refuses it. */
+  private release(): void {
+    this.overlayRef = null;
     this.focusTrap?.destroy();
     this.focusTrap = null;
-    this.overlayRef?.dispose();
-    this.overlayRef = null;
+    this.leaveStack?.();
+    this.leaveStack = null;
     //  La otra mitad del trato. Sin esto, cerrar un diálogo deja a quien navega con teclado al
     //  principio de la página, buscando otra vez el botón que acaba de pulsar.
     if (this.opener?.isConnected) this.opener.focus();

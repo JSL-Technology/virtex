@@ -5,6 +5,7 @@ import { TranslateService, TranslateStore, provideMissingTranslationHandler } fr
 
 import { ErrorHandlerService } from './error-handler.service';
 import { TranslateModule, VirtexMissingTranslationHandler, VirtexTranslateStore } from '@virtex/shared/ui-i18n';
+import es from '../../../assets/i18n/es.core.json';
 
 /**
  * The resolution order only works if "can the catalogue render this key?" can answer no.
@@ -171,6 +172,25 @@ describe('ErrorHandlerService key resolution', () => {
       }),
     ).message;
     expect(message).toBe('You cannot invoice yet. Missing: the sales journal; the default ledger.');
+  });
+
+  /**
+   * A dependency the product will not work without, down for a while (PLT-STO-02): the 503 names
+   * its code, and the reader is told what happened and that retrying is what to do — from the
+   * catalogue the application really loads first, not from a test's own.
+   */
+  it('words a 503 a person can act on by its code, in the catalogue the application loads first', () => {
+    translate.setTranslation('es', es as Record<string, string>);
+    translate.use('es');
+    for (const [code, key] of [
+      ['MALWARE_SCAN_UNAVAILABLE', 'errors.malware_scan_unavailable'],
+      ['STORAGE_UNAVAILABLE', 'errors.storage_unavailable'],
+    ]) {
+      const described = service.describe(failure(503, { statusCode: 503, code, messageKey: key, params: {} }));
+      expect(service.keyFor(described)).toBe(key);
+      expect(described.message).toBe((es as Record<string, string>)[key]);
+      expect(described.message).toContain('Inténtalo de nuevo en unos minutos');
+    }
   });
 
   it('words a message that cites another one, in the same language (QA-13)', () => {

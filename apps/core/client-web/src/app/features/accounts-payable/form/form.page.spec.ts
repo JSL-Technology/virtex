@@ -8,11 +8,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { VendorBillFormPage } from './form.page';
 import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
 import { environment } from '../../../../environments/environment';
+import { removeRow, shownInRows, typeInRow } from '../../../shared/forms/form-rows.testing';
 
 /**
  * The request body is the contract, and it was wrong in every field.
@@ -113,6 +114,8 @@ describe('VendorBillFormPage', () => {
     },
   ];
 
+  const paymentMethods = [{ code: '03', name: 'Cheque', nameTranslations: { es: 'Cheque', en: 'Cheque QA' } }];
+
   const flushPickers = () => {
     //  Ni la lista de proveedores ni el plan de cuentas se descargan al abrir: los dos selectores
     //  buscan en el servidor mientras el usuario teclea. Lo que queda es lo que la página sí
@@ -190,7 +193,7 @@ describe('VendorBillFormPage', () => {
       imports: [VendorBillFormPage],
       providers: [
         pack.provider,
-        { provide: PaymentMethodsService, useValue: { active: () => of([]), list: () => of([]) } },
+        { provide: PaymentMethodsService, useValue: { active: () => of(paymentMethods), list: () => of(paymentMethods) } },
         provideTestBranches(),provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: route, snapshot: { paramMap: convertToParamMap({}), queryParamMap: convertToParamMap({}) } } }],
     }).compileComponents();
@@ -205,6 +208,18 @@ describe('VendorBillFormPage', () => {
     flushResolvedPickers();
     httpMock.verify();
     jest.useRealTimers();
+  });
+
+  it('ofrece la forma de pago en el idioma de quien lee, no solo en el del libro (V-23)', () => {
+    // The row was typed without its translations, so the template asked for a field that was always
+    // undefined and nothing said so until the templates were compiled in strict mode.
+    flushPickers();
+    const locale = TestBed.inject(LocaleStore);
+    locale.setTenantContext({ booksLanguage: 'es' } as Parameters<LocaleStore['setTenantContext']>[0]);
+    locale.setLanguage('en');
+    fixture.detectChanges();
+    const options = [...(fixture.nativeElement as HTMLElement).querySelectorAll('option')].map((option) => option.textContent?.trim());
+    expect(options).toContain('03 — Cheque QA');
   });
 
   /**
@@ -670,6 +685,47 @@ describe('VendorBillFormPage', () => {
       open({ ...draft, selfIssuedDocumentType: null, supplierFiscalNumber: 'B0100000001', taxAmount: 905, taxOverrideReason: 'Redondeo', withholdingOverrideReason: 'Exento', taxWithheld: 0, incomeTaxWithheld: 0 });
       expect(answerQuote()).toMatchObject({ taxAmount: 905, taxOverrideReason: 'Redondeo', taxWithheld: 0, incomeTaxWithheld: 0, withholdingOverrideReason: 'Exento' });
     });
+  });
+
+  // H-09: la fila visible seguía atada a la línea en blanco con la que se abre el formulario.
+  it('shows what the purchase order brought, and sends what is corrected in the row', () => {
+    flushPickers();
+    (component as any).prefillFromPurchaseOrder('po-1');
+    httpMock.expectOne(`${API}/procurement/orders/po-1`).flush({
+      id: 'po-1',
+      number: 'PO-2026-000001',
+      supplierId: 's1',
+      currencyCode: 'DOP',
+      lines: [
+        { id: 'l1', productId: 'p1', description: 'Café molido', quantity: 4, receivedQuantity: 4, billedQuantity: 0, unitPrice: 200, taxRate: 0 },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(shownInRows(fixture, 'product')).toEqual(['Café molido']);
+    expect(shownInRows(fixture, 'quantity')).toEqual(['4']);
+    expect(shownInRows(fixture, 'unitPrice')).toEqual(['200']);
+
+    typeInRow(fixture, 'quantity', 0, '3');
+    typeInRow(fixture, 'unitPrice', 0, '150');
+    component.save();
+
+    const request = httpMock.expectOne((r) => r.method === 'POST' && r.url === `${API}/accounts-payable`);
+    expect(request.request.body.lines[0]).toMatchObject({ product: 'Café molido', quantity: 3, unitPrice: 150 });
+    request.flush({ id: 'b1' });
+  });
+
+  it('takes away the line it was asked to, on screen as well as in the document', () => {
+    flushPickers();
+    component.addLine();
+    component.addLine();
+    fixture.detectChanges();
+    ['A', 'B', 'C'].forEach((name, row) => typeInRow(fixture, 'product', row, name));
+
+    removeRow(fixture, 'product', 1);
+
+    expect(component.lines.value.map((line: { product: string }) => line.product)).toEqual(['A', 'C']);
+    expect(shownInRows(fixture, 'product')).toEqual(['A', 'C']);
   });
 
   it('will not save a document with nothing on it', () => {

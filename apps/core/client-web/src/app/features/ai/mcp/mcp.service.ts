@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export interface McpConsentInfo {
@@ -38,7 +39,7 @@ export class McpService {
     return this.http.get<McpGrant[]>(`${this.url}/grants`);
   }
 
-  revoke(id: string): Observable<void> {
+  revoke(id: string, consent: Consent<'disconnect_ai_agent'>): Observable<void> {
     return this.http.delete<void>(`${this.url}/grants/${id}`);
   }
 }

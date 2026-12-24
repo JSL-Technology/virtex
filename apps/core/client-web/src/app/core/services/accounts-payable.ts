@@ -1,6 +1,7 @@
 import { BranchesService } from '../tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
+import { Consent } from '@virtex/shared/types';
 import { Observable, catchError, map, tap } from 'rxjs';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 import { IdempotencyKeyService } from '../http/idempotency-key.service';
@@ -8,6 +9,7 @@ import { readBlobError } from '../http/read-blob-error';
 import type { CounterpartyDeliveryStatus, FiscalNoticeView, FiscalSubmissionStatus } from './einvoicing';
 import type { FiscalRefusal } from './invoices';
 import { environment } from '../../../environments/environment';
+import { StepUpShown, authorizing } from './step-up-actions';
 
 /**
  * Mirrors `VendorBillStatus` on the server.
@@ -51,6 +53,8 @@ export interface VendorBillLine {
   total: number;
   productId?: string | null;
   expenseAccountId?: string | null;
+  /** The unit `quantity` and `unitPrice` are in: an order line's own (INV-14). */
+  unitOfMeasure?: string | null;
   purchaseOrderLineId?: string | null;
   nature?: 'GOODS' | 'SERVICES' | null;
   /** The rate its tax was computed with, as a fraction; null on a bill entered as totals. */
@@ -201,6 +205,8 @@ export interface VendorBill {
   balance: number;
   status: VendorBillStatus;
   matchExceptions?: MatchException[] | null;
+  /** Who sent it when the match held it: the one person who cannot release it. */
+  matchHeldBy?: string | null;
   matchReleaseReason?: string | null;
   matchReleasedAt?: string | null;
   lines?: VendorBillLine[];
@@ -247,6 +253,11 @@ export interface CreateVendorBillLineDto {
   expenseAccountId?: string;
   /** The purchase-order line this bills (three-way match). */
   purchaseOrderLineId?: string;
+  /**
+   * The unit of the line. Against an order line it must be that line's (the server refuses any
+   * other); omitted, the order line's, else the product's purchase unit (INV-14).
+   */
+  unitOfMeasure?: string;
   /**
    * Goods or services. Left out for a catalogue product (the server takes the product's kind);
    * a free expense line states it. The 606 and the ISR withholding follow from it.
@@ -639,12 +650,12 @@ export class AccountsPayableService {
   }
 
   /** Send it again, corrected, when the authority rejected it or never received it. One click, one document. */
-  reissueSelfIssuedDocument(billId: string, reason: string): Observable<SelfIssuedDocument | null> {
+  reissueSelfIssuedDocument(billId: string, consent: Consent<'reissue_self_issued_document'>): Observable<SelfIssuedDocument | null> {
     const operation = `vendor-bill:reissue-document:${billId}`;
     return this.http
       .post<{ document: SelfIssuedDocument | null }>(
         `${this.apiUrl}/${billId}/fiscal-document/reissue`,
-        { reason },
+        { reason: consent.reason },
         { headers: { 'Idempotency-Key': this.idempotency.keyFor(operation) } },
       )
       .pipe(
@@ -678,7 +689,7 @@ export class AccountsPayableService {
   }
 
   /** Accept a received document, or reject it with a reason: the supplier gets it and the authority a copy (QA-16). */
-  answerReceived(id: string, verdict: ReceivedAnswerVerdict, reason?: string): Observable<ReceivedDocumentAnswer> {
+  answerReceived(id: string, verdict: ReceivedAnswerVerdict, reason: string | undefined, _asked: Consent<'answer_received_document'>): Observable<ReceivedDocumentAnswer> {
     return this.http.post<ReceivedDocumentAnswer>(`${this.apiUrl}/received-documents/${id}/answer`, reason ? { verdict, reason } : { verdict });
   }
 
@@ -717,8 +728,8 @@ export class AccountsPayableService {
    * was exposed by no controller and called by nothing, so a supplier invoice could be recorded and
    * approved but never paid.
    */
-  payBills(dto: PayVendorBillsDto): Observable<PaymentBatch> {
-    return this.http.post<PaymentBatch>(`${this.apiUrl}/payments`, dto);
+  payBills(dto: PayVendorBillsDto, shown: StepUpShown<'pay_suppliers'>): Observable<PaymentBatch> {
+    return this.http.post<PaymentBatch>(`${this.apiUrl}/payments`, dto, authorizing('pay_suppliers', shown));
   }
 
   listPayments(billId: string): Observable<VendorPayment[]> {
@@ -735,8 +746,8 @@ export class AccountsPayableService {
   }
 
   /** Undo a payment: every bill owes again what it settled, and its entry is reversed. */
-  voidPayment(id: string, reason: string, reversalDate?: string): Observable<PaymentBatch> {
-    return this.http.post<PaymentBatch>(`${this.paymentsUrl}/${id}/void`, { reason, reversalDate });
+  voidPayment(id: string, consent: Consent<'void_supplier_payment'>, reversalDate?: string): Observable<PaymentBatch> {
+    return this.http.post<PaymentBatch>(`${this.paymentsUrl}/${id}/void`, { reason: consent.reason, reversalDate });
   }
 
   debitNotes(query: VendorDebitNoteQuery = {}): Observable<Paged<VendorDebitNoteRow>> {
@@ -751,8 +762,8 @@ export class AccountsPayableService {
     return this.http.post<VendorDebitNote>(this.debitNotesUrl, dto);
   }
 
-  voidDebitNote(id: string, reason: string, reversalDate?: string): Observable<VendorDebitNote> {
-    return this.http.post<VendorDebitNote>(`${this.debitNotesUrl}/${id}/void`, { reason, reversalDate });
+  voidDebitNote(id: string, consent: Consent<'void_debit_note'>, reversalDate?: string): Observable<VendorDebitNote> {
+    return this.http.post<VendorDebitNote>(`${this.debitNotesUrl}/${id}/void`, { reason: consent.reason, reversalDate });
   }
 
   /**
@@ -774,16 +785,16 @@ export class AccountsPayableService {
     return this.http.patch<VendorBill>(`${this.apiUrl}/${id}/fiscal-attributes`, { fiscalAttributes });
   }
 
-  voidBill(id: string, reason: string, reversalDate?: string): Observable<VendorBill> {
-    return this.http.post<VendorBill>(`${this.apiUrl}/${id}/void`, { reason, reversalDate });
+  voidBill(id: string, consent: Consent<'void_supplier_bill'>, reversalDate?: string): Observable<VendorBill> {
+    return this.http.post<VendorBill>(`${this.apiUrl}/${id}/void`, { reason: consent.reason, reversalDate });
   }
 
   /** Release a bill the three-way match held, with the reason, and submit it (CMP-01). */
-  releaseMatchHold(id: string, reason: string): Observable<VendorBill> {
-    return this.http.post<VendorBill>(`${this.apiUrl}/${id}/release-match-hold`, { reason });
+  releaseMatchHold(id: string, consent: Consent<'release_match_hold'>): Observable<VendorBill> {
+    return this.http.post<VendorBill>(`${this.apiUrl}/${id}/release-match-hold`, { reason: consent.reason });
   }
 
-  submitForApproval(id: string): Observable<VendorBill> {
+  submitForApproval(id: string, consent: Consent<'submit_supplier_bill'>): Observable<VendorBill> {
     return this.http.post<VendorBill>(`${this.apiUrl}/${id}/submit-for-approval`, {});
   }
 }

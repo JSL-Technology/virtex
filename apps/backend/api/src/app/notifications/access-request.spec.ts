@@ -10,7 +10,7 @@ describe('access requests', () => {
     create: (row: never) => row,
     save: jest.fn(async (row: { userId: string; titleKey: string; bodyKey: string; params: Record<string, unknown> }) => {
       saved.push(row);
-      return row;
+      return { ...row, id: 'n-1', createdAt: new Date('2026-10-10') };
     }),
   };
   const query = jest.fn();
@@ -47,6 +47,12 @@ describe('access requests', () => {
     });
     // The requester is excluded in the query itself, and the tenant is the requester's.
     expect(query.mock.calls[0][1]).toEqual(['org', 'me']);
+  });
+
+  it('names the screen when the request does, and falls back to its address', async () => {
+    query.mockResolvedValue([{ id: 'admin', language: 'es', permissions: '*' }]);
+    await service.requestAccess(requester, { path: '/payroll/runs', screen: ' Nóminas ' });
+    expect(saved[0].params).toMatchObject({ path: '«Nóminas»' });
   });
 
   it('refuses rather than losing the request when there is no administrator to receive it', async () => {

@@ -3,11 +3,12 @@ import { handleDocumentIntents } from '../../../core/navigation/document-intent.
 import { Router, RouterLink } from '@angular/router';
 
 import { Ban, LucideAngularModule } from 'lucide-angular';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, FormatService } from '@virtex/shared/ui-i18n';
 import { DocumentShellComponent } from '../../../shared/components/gestures';
 import { VxBranchLabelComponent } from '../../../shared/components/branch-picker';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
@@ -15,6 +16,8 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { GoodsReceipt, PurchasingService } from '../data/purchasing.service';
 import { GOODS_RECEIPT_TONE } from './receipts.page';
+import { leaveToWindow } from '../../../core/http/reads/leave-to-window';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 
 const QUANTITY_EPSILON = 0.000001;
 
@@ -26,7 +29,7 @@ const QUANTITY_EPSILON = 0.000001;
 @Component({
   selector: 'app-goods-receipt-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, VxBranchLabelComponent, HasPermissionDirective],
+  imports: [RecordLinkDirective, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, VxBranchLabelComponent, HasPermissionDirective],
   templateUrl: './receipt.page.html',
   styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +50,8 @@ export class GoodsReceiptPage implements OnInit {
   private readonly purchasing = inject(PurchasingService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
+  private readonly format = inject(FormatService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly router = inject(Router);
@@ -110,18 +115,10 @@ export class GoodsReceiptPage implements OnInit {
   async voidReceipt(): Promise<void> {
     const receipt = this.receipt();
     if (!receipt) return;
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.receipts.void_title',
-      message: 'purchasing.receipts.void_message',
-      messageParams: { number: receipt.number },
-      placeholder: 'purchasing.receipts.void_reason',
-      minLength: 3,
-      tooShort: 'purchasing.receipts.void_reason_too_short',
-      variant: 'danger',
-    });
-    if (!reason) return;
+    const consent = await this.consequences.ask('void_receipt', { number: receipt.number });
+    if (!consent) return;
     this.busy.set(true);
-    this.purchasing.voidReceipt(receipt.id, reason).subscribe({
+    this.purchasing.voidReceipt(receipt.id, consent).subscribe({
       next: (voided) => {
         this.busy.set(false);
         this.receipt.set(voided);
@@ -152,20 +149,14 @@ export class GoodsReceiptPage implements OnInit {
       this.notifications.showError('purchasing.receipts.return_quantity_invalid');
       return;
     }
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.receipts.return_title',
-      message: 'purchasing.receipts.return_reason_message',
-      placeholder: 'purchasing.receipts.void_reason',
-      minLength: 3,
-      tooShort: 'purchasing.receipts.void_reason_too_short',
-    });
-    if (!reason) return;
+    const consent = await this.consequences.ask('return_receipt', { quantity: this.format.number(quantity, '1.0-6'), description });
+    if (!consent) return;
     this.busy.set(true);
-    this.purchasing.returnGoods(receipt.id, [{ lineId, quantity }], reason.trim()).subscribe({
+    this.purchasing.returnGoods(receipt.id, [{ lineId, quantity }], consent).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('purchasing.receipts.return_done');
-        this.purchasing.receipt(receipt.id).subscribe((fresh) => this.receipt.set(fresh));
+        this.purchasing.receipt(receipt.id).pipe(leaveToWindow()).subscribe((fresh) => this.receipt.set(fresh));
       },
       error: (error: unknown) => {
         this.busy.set(false);

@@ -1,9 +1,13 @@
+import { consentGiven } from '@virtex/shared/ui-consent';
+import { agreedTo } from '../../../../testing/consequences';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideTranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 import { NewInvoicePage } from './new.page';
+import { LineUnits, ProductUnits, ProductUnitsService } from '../../inventory/data/product-units.service';
+
 import { Invoice, InvoicesService, InvoicingContext } from '../../../core/services/invoices';
 import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
 import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
@@ -13,6 +17,8 @@ import { InventoryService } from '../../../core/api/inventory.service';
 import { CurrenciesService } from '../../../core/api/currencies.service';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { NotificationService } from '../../../core/services/notification';
+import { AuthService } from '../../../core/services/auth';
+import { authServiceMock } from '../../../../testing/service-mocks';
 
 /**
  * Editing a draft (`/invoices/:id/edit`).
@@ -75,6 +81,7 @@ describe('NewInvoicePage, editing a draft', () => {
       preview: jest.fn(() => of({ subtotal: 0, discountTotal: 0, taxedTotal: 0, exemptTotal: 0, goodsTotal: 0, servicesTotal: 0, tax: 0, excise: 0, serviceCharge: 0, taxWithheld: 0, incomeTaxWithheld: 0, total: 0, netReceivable: 0, lines: [] })),
       createInvoice: jest.fn(),
       updateDraft: jest.fn(() => of({ ...draft })),
+      previewIssue: jest.fn(() => of({ canExecute: true, preconditions: [], effects: [] })),
       issue: jest.fn(() => of({ ...draft, status: 'Pending', fiscalNumber: 'E310000000009' })),
     };
     notifications = { showError: jest.fn(), showSuccess: jest.fn(), showInfo: jest.fn(), showHttpError: jest.fn() };
@@ -109,8 +116,11 @@ describe('NewInvoicePage, editing a draft', () => {
             },
           },
           { provide: CurrenciesService, useValue: { getCurrencies: () => of([]) } },
+          //  Mercancía (p-2) se guarda por unidad y se empaca en cajas de 24 (INV-14).
+          { provide: ProductUnitsService, useValue: productUnitsStub() },
           { provide: PriceListsService, useValue: { resolvePrices: jest.fn(() => of([])) } },
           { provide: NotificationService, useValue: notifications },
+        { provide: AuthService, useValue: authServiceMock({ user: { id: 'u1' }, permissions: ['*'] }) },
         ],
       })
       .compileComponents();
@@ -154,12 +164,14 @@ describe('NewInvoicePage, editing a draft', () => {
     expect(navigate).toHaveBeenCalledWith(['/invoices', 'inv-9']);
   });
 
-  it('issues as a second request once the edit is saved', async () => {
+  it('issues as a second request, agreed to, once the edit is saved', async () => {
     await build();
     contextAnswer.next(context);
     component.issue();
     expect(invoices['updateDraft']).toHaveBeenCalled();
-    expect(invoices['issue']).toHaveBeenCalledWith('inv-9', undefined);
+    expect(invoices['issue']).not.toHaveBeenCalled();
+    component.issueSaved(consentGiven('issue_invoice'));
+    expect(invoices['issue']).toHaveBeenCalledWith('inv-9', agreedTo('issue_invoice'), undefined);
   });
 
   it('keeps the saved edit and says so when the issue is refused', async () => {
@@ -167,6 +179,7 @@ describe('NewInvoicePage, editing a draft', () => {
     contextAnswer.next(context);
     invoices['issue'].mockReturnValue(throwError(() => new Error('range exhausted')));
     component.issue();
+    component.issueSaved(consentGiven('issue_invoice'));
     expect(notifications['showHttpError']).toHaveBeenCalledWith(expect.any(Error), 'invoices.new.draft_saved_not_issued');
     expect(component.isSaving()).toBe(false);
     expect(navigate).not.toHaveBeenCalledWith(['/invoices', 'inv-9']);
@@ -195,3 +208,16 @@ describe('NewInvoicePage, editing a draft', () => {
     expect(navigate).toHaveBeenCalledWith(['/invoices', 'inv-9']);
   });
 });
+
+/** The units the server would offer: p-2 by the piece or by the box of 24; anything else, its own. */
+function productUnitsStub(): Pick<ProductUnitsService, 'unitsOf' | 'forForm'> {
+  const unitsOf = (productId: string) =>
+    of<ProductUnits | null>(
+      productId === 'p-2'
+        ? { productId, stockUnit: 'UND', purchaseUnit: 'CJ', salesUnit: 'UND', units: [{ unitOfMeasure: 'UND', factor: 1 }, { unitOfMeasure: 'CJ', factor: 24 }] }
+        : { productId, stockUnit: 'UND', purchaseUnit: 'UND', salesUnit: 'UND', units: [{ unitOfMeasure: 'UND', factor: 1 }] },
+    );
+  const stub = { unitsOf } as Pick<ProductUnitsService, 'unitsOf' | 'forForm'>;
+  stub.forForm = () => new LineUnits(stub as ProductUnitsService);
+  return stub;
+}

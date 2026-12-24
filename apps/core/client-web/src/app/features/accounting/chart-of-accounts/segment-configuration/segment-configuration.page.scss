@@ -23,7 +23,7 @@
                 transition: color 0.2s;
 
                 &:hover {
-                    color: var(--accent-primary);
+                    color: var(--accent-text);
                 }
             }
         }
@@ -179,7 +179,7 @@
 
 .ghost-button {
     background: transparent;
-    color: var(--accent-primary);
+    color: var(--accent-text);
     &:hover:not(:disabled) { background: var(--accent-primary-alpha); }
 }
 

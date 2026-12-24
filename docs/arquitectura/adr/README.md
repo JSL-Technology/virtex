@@ -37,6 +37,9 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0029](0029-virtex-accounting.md) | VIRTEX Accounting: producto para firmas contables, con acceso delegado multicliente | Aceptada |
 | [ADR-0030](0030-documento-emitido-inmutable-y-redondeo-unico.md) | El documento emitido es una instantánea inmutable, y los importes se redondean con una sola regla | Aceptada |
 | [ADR-0031](0031-un-solo-motor-de-procesos.md) | Un solo motor de procesos: las aprobaciones corren sobre `workflow-engine` | Aceptada |
+| [ADR-0032](0032-virtex-business-network.md) | VIRTEX Business Network sobre la tenencia actual, privada por defecto, con el padrón como fuente y no como directorio | Propuesta |
+| [ADR-0033](0033-virtex-api-platform.md) | VIRTEX API Platform: contrato propio en `api.virtex.com`, con instalaciones, la empresa de cada petición y sin un producto de API management; se implanta junto con Business Network | Propuesta |
+| [ADR-0047](0047-padron-de-contribuyentes-dgii.md) | El padrón de contribuyentes de la DGII es el registro oficial local del mercado RD, cargado como dato de referencia y con la regla de validación invertida | Propuesta |
 
 ## Plantilla
 

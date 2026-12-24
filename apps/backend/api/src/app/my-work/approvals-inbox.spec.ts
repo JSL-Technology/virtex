@@ -17,7 +17,7 @@ describe('ApprovalsInboxService', () => {
     amount: 100,
     currencyCode: 'DOP',
     requestedAt: null,
-    route: null,
+    destination: null,
     step: null,
     canDecide,
     blockedReasonKey: canDecide ? null : 'approvals.blocked.own_request',

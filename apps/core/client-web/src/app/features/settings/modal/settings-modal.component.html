@@ -1,23 +1,5 @@
-<div class="sm-backdrop" (click)="close()" aria-hidden="true"></div>
-
-<div
-  #panel
-  class="sm-panel"
-  role="dialog"
-  aria-modal="true"
-  [attr.aria-labelledby]="'settings-dialog-title'"
-  cdkTrapFocus
-  [class.sm-panel--compact]="compact()"
-  [class.sm-panel--show-list]="compact() && pane() === 'list'"
->
-  <div class="sm-header">
-    <h2 id="settings-dialog-title">{{ 'settings.shell.title' | translate }}</h2>
-    <button type="button" class="sm-close" (click)="close()" [attr.aria-label]="'settings.modal.close_settings' | translate" [title]="'settings.modal.close_settings' | translate">
-      <lucide-icon [img]="CloseIcon" size="18" aria-hidden="true"></lucide-icon>
-    </button>
-  </div>
-
-  <div class="sm-body">
+<vx-dialog titleKey="settings.shell.title" size="window" [closeOnNavigation]="false" (dismissed)="close()">
+  <div class="sm-body" [class.sm-body--compact]="compact()" [class.sm-body--show-list]="compact() && pane() === 'list'">
     <aside class="sm-sidebar" [attr.aria-label]="'settings.shell.sections' | translate">
       <div class="sm-search" role="search">
         <lucide-icon [img]="SearchIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -128,9 +110,10 @@
             @if (!canEdit()) {
               <div class="sm-readonly" role="note">
                 <lucide-icon [img]="LockIcon" size="16" aria-hidden="true"></lucide-icon>
-                <p>{{ 'settings.shell.read_only' | translate: { permission: ('settings.permission_names.' + (section.editPermission ?? section.viewPermission ?? '').replace(':', '_') | translate) } }}</p>
+                <p>{{ 'settings.shell.read_only' | translate: { permission: (neededToEdit(section) | translate) } }}</p>
               </div>
             }
+            <app-window-reads-notice />
             @if (component(); as type) {
               <div class="sm-section" [class.sm-section--readonly]="!canEdit()">
                 <ng-container *ngComponentOutlet="type; inputs: inputs()"></ng-container>
@@ -148,4 +131,4 @@
       }
     </main>
   </div>
-</div>
+</vx-dialog>

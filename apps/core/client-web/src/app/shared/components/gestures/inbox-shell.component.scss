@@ -48,7 +48,7 @@
   padding: 0 var(--space-2);
   border-radius: var(--radius-full);
   background-color: var(--accent-surface);
-  color: var(--accent-solid);
+  color: var(--accent-text);
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
   font-variant-numeric: tabular-nums;
@@ -106,82 +106,14 @@
   font-size: var(--text-sm);
 }
 
-// ── Elementos ─────────────────────────────────────────────────────
-.ib__list {
-  list-style: none;
+.ib__section-incomplete {
   margin: 0;
-  padding: 0;
-  @include ds.surface-card;
-  overflow: hidden;
-}
-
-.ib__item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  flex-wrap: wrap;
-
-  + .ib__item { border-top: 1px solid var(--border-subtle); }
-}
-
-//  Lo vencido lleva borde además de color, y su icono lleva texto para el
-//  lector de pantalla: el color por sí solo no es una señal.
-.ib__item--overdue {
-  border-left: 3px solid var(--error-text);
-
-  .ib__item-when { color: var(--error-text); font-weight: var(--font-semibold); }
-}
-
-.ib__item-main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  flex: 1 1 20rem;
-}
-
-.ib__item-title {
-  color: var(--content-primary);
-  font-weight: var(--font-medium);
-  text-decoration: none;
-
-  &:hover { text-decoration: underline; }
-  @include ds.focus-ring(2px);
-}
-
-.ib__item-detail {
-  margin: 0;
-  color: var(--content-secondary);
+  color: var(--warning-text);
   font-size: var(--text-sm);
 }
 
-.ib__item-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-}
-
-.ib__item-amount {
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--font-semibold);
-  color: var(--content-primary);
-}
-
-.ib__item-when {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--content-tertiary);
-  font-size: var(--text-sm);
-}
-
-.ib__item-actions {
-  display: inline-flex;
-  gap: var(--space-2);
-}
+//  La lista trae sus filas; aquí solo el marco.
+.ib__list { @include ds.surface-card; overflow: hidden; }
 
 // ── Estados ───────────────────────────────────────────────────────
 .ib__skeleton {
@@ -223,7 +155,6 @@
 }
 
 .ib__state--clear { color: var(--success-text); }
-.ib__state--error { color: var(--error-text); }
 
 .ib__state-title {
   margin: 0;
@@ -231,7 +162,3 @@
   color: inherit;
 }
 
-.ib__retry {
-  @include ds.button-secondary('md');
-  gap: var(--space-2);
-}

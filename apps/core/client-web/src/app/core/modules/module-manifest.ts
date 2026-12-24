@@ -99,6 +99,40 @@ export interface ModuleRoute {
   permission: string;
 
   /**
+   * What else a person must hold for the window to be able to read anything at all.
+   *
+   * Collections is a list of what customers owe: its every route asks for `collections:view` and for
+   * `accounts_receivable:view`. Declaring only the first offered the entry to someone the server
+   * refused on opening it. For a window that is only partly useful without another module's reading,
+   * this is not the place: the page asks for that part, and draws it, when the person holds it.
+   */
+  alsoNeeds?: readonly string[];
+
+  /**
+   * At least one of these, for a window that gathers several kinds of record and shows each person
+   * the kinds they may read.
+   *
+   * Data quality lists repeated customers, suppliers and products. It was declared open to anybody
+   * signed in, so somebody who could read none of the three was offered an empty screen — and the
+   * Analysis area with it. Any one of the three is a reason to open it; none of them is not.
+   */
+  anyOf?: readonly string[];
+
+  /**
+   * The permission that changes what this window shows, when it is not the one that opens it.
+   *
+   * Opening a purchase order takes `procurement:view`; changing it takes `procurement:manage`. With
+   * both declared here, once per screen, the shared frame knows what to do for each person: whoever
+   * may only look gets the document read-only, with no «Guardar» and its fields locked, and the page
+   * asks `injectScreenAccess().canEdit` for anything of its own. It is the same pair the settings
+   * sections declare (`viewPermission`, `editPermission`).
+   *
+   * Absent means that whoever opens the window may change it. A draft that opens with a reading
+   * permission has to declare it: `module-manifest.spec.ts` fails otherwise.
+   */
+  editPermission?: string;
+
+  /**
    * The plan capability the window needs, when it is one a plan sells as a step up — AI,
    * consolidation, single sign-on. Without it the window is not offered, and opened by its address
    * it says it is not in the plan rather than failing with the API's 403 (IA-01, IA-02). What every
@@ -242,7 +276,7 @@ export function fullPath(module: ModuleManifest, route: ModuleRoute): string {
  */
 export const AUTHENTICATED_ONLY = 'authenticated';
 
-/** The permissions a permission check should be given for a declared route permission. */
-export function requiredPermissionsFor(permission: string): string[] {
-  return permission === AUTHENTICATED_ONLY ? [] : [permission];
+/** The permissions a permission check should be given for what a route declares. */
+export function requiredPermissionsFor(permission: string, alsoNeeds: readonly string[] = []): string[] {
+  return permission === AUTHENTICATED_ONLY ? [...alsoNeeds] : [permission, ...alsoNeeds];
 }

@@ -33,6 +33,7 @@ import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.t
 import { resolvePaging } from '../common/pagination';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { byLine, inLineOrder } from './testing/line-order';
 
 /**
  * A part of an asset leaving, and an asset moving between branches (audit 2026-11-07, FINB-16), on
@@ -191,7 +192,7 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
       )
     )
       .map((line): [string, number, number] => [line.account_id, Number(line.debit), Number(line.credit)])
-      .sort((a, b) => b[1] - a[1] || b[2] - a[2]);
+      .sort(byLine);
   const chargeOf = async (assetId: string, periodEnd: string) => {
     const [row] = await dataSource.query<Array<{ amount: string }>>(
       `SELECT "amount"::text FROM "fixed_asset_depreciations" WHERE "fixed_asset_id" = $1 AND "period_end" = $2`,
@@ -253,12 +254,12 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
     });
     const sold = await events.record(chairs.id, sale, organizationId, ACTOR);
     expect(sold).toMatchObject({ type: 'PARTIAL_DISPOSAL', quantityBefore: 100, quantityAfter: 75, proceeds: 2_000, resultChange: 100, counterAccountId: account['gain'], taxBasisRemoved: 2_500, taxAccumulatedRemoved: 600 });
-    expect(await linesOf(sold.journalEntryId as string)).toEqual([
+    expect(await linesOf(sold.journalEntryId as string)).toEqual(inLineOrder([
       [account['bank'], 2_000, 0],
       [account['accumulated'], 600, 0],
       [account['equipment'], 0, 2_500],
       [account['gain'], 0, 100],
-    ]);
+    ]));
     expect(await reload(chairs.id)).toMatchObject({ cost: 7_500, accumulatedDepreciation: 1_800, quantity: 75, bookValue: 5_700 });
     expect(await book(chairs.id)).toMatchObject({ cost: 7_500, accumulatedDepreciation: 1_800 });
 
@@ -303,7 +304,7 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
     const preview = await events.preview(truck.id, sale, organizationId);
     expect(preview).toMatchObject({ fraction: 0.25, depreciationCharged: 129.03, partCarrying: 10_870.97, resultChange: 129.03, surplusChange: -93.75 });
     const sold = await events.record(truck.id, sale, organizationId, ACTOR);
-    expect(await linesOf(sold.journalEntryId as string)).toEqual([
+    expect(await linesOf(sold.journalEntryId as string)).toEqual(inLineOrder([
       [account['bank'], 11_000, 0],
       [account['impairment'], 1_406.25, 0],
       [account['accumulated'], 1_222.78, 0],
@@ -313,7 +314,7 @@ describeWithDb('fixed-asset partial disposals and transfers', () => {
       [account['accumulated'], 0, 129.03],
       [account['gain'], 0, 129.03],
       [account['retained'], 0, 93.75],
-    ]);
+    ]));
     expect(await reload(truck.id)).toMatchObject({ cost: 40_500, accumulatedDepreciation: 3_281.25, accumulatedImpairment: 4_218.75, revaluationSurplus: 281.25, bookValue: 33_000 });
 
     // What stays is charged its whole May: 33 000 over the 44 months left.

@@ -1,4 +1,4 @@
-# Throwaway Postgres + Redis for running the integration suites locally.
+# Throwaway Postgres + Redis for running the integration suites locally (and, on request, ClamAV).
 #
 # The backend's integration tests skip themselves when DB_HOST/DB_NAME are unset, so a green local
 # run without a database does NOT exercise ledger integrity, the period close, reconciliation or
@@ -40,3 +40,18 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # ClamAV's daemon, for running the API locally with MALWARE_SCANNER=clamav and CLAMD_HOST=localhost
+  # (README, docs/DEPLOYMENT.md §4d). Started only when asked for:
+  #
+  #   docker compose -f docker-compose.test.yml --profile scanner up -d clamav
+  #
+  # The suites need none: they speak to a fake clamd that parses its protocol (`FakeClamd`); with this
+  # one running, `CLAMD_TEST_HOST=localhost` also runs `clamd-scanner.integration.spec.ts` against it.
+  # The image production runs (deploy/antivirus), with its configuration. It answers on 3310 when it
+  # has loaded its signatures, less than a minute later.
+  clamav:
+    build: deploy/antivirus
+    profiles: ['scanner']
+    ports:
+      - '3310:3310'

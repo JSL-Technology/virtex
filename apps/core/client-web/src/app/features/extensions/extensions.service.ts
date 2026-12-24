@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
+import { authorizing } from '../../core/services/step-up-actions';
 
 /**
  * One version, as the CATALOGUE describes it.
@@ -131,13 +133,14 @@ export class ExtensionsService {
     return this.http.post<{ status: string; id: string; message: string }>(this.apiUrl, {
       sbom: ExtensionsService.emptySbom(),
       ...req,
-    });
+    }, authorizing('register_extension', { extension: `${req.name} ${req.version}` }));
   }
 
-  revoke(name: string): Observable<{ status: string; plugin: string }> {
+  revoke(name: string, consent: Consent<'revoke_extension'>): Observable<{ status: string; plugin: string }> {
     return this.http.post<{ status: string; plugin: string }>(
       `${this.apiUrl}/${encodeURIComponent(name)}/revoke`,
       {},
+      authorizing('revoke_extension', { extension: name }),
     );
   }
 

@@ -104,7 +104,7 @@
     </div>
     <ng-container dialogActions>
       <button type="button" class="secondary-button" [disabled]="busy()" (click)="close()">{{ 'common.cancel' | translate }}</button>
-      <button type="button" [class]="verdict === 'ACCEPTED' ? 'primary-button' : 'danger-button'" [disabled]="busy()" (click)="send(verdict)">
+      <button type="button" [class]="verdict === 'ACCEPTED' ? 'primary-button' : 'danger-button'" [disabled]="busy()" vxConsent="answer_received_document" (given)="send(verdict, $event)">
         {{
           (busy()
             ? 'accounts_payable.received.answer.sending'

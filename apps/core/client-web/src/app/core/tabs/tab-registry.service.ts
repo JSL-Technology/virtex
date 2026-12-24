@@ -2,8 +2,9 @@ import { Injectable, inject, Type } from '@angular/core';
 import { TabDefinition, TabType } from './tab.model';
 import { GenericModulePage } from './components/generic-module.page';
 import { AuthService } from '../services/auth';
-import { resolveRoute, RegisteredRoute } from '../modules/module-registry';
-import { WindowKind, requiredPermissionsFor} from '../modules/module-manifest';
+import { editDataOf, resolveRoute, RegisteredRoute } from '../modules/module-registry';
+import { WindowKind } from '../modules/module-manifest';
+import { accessDenial } from '../modules/route-access';
 
 export interface ResolvedTab {
   definition: TabDefinition;
@@ -70,13 +71,10 @@ export class TabRegistryService {
    * - no product of the company on the window's module (`product`);
    * - the company's plan (`plan`).
    *
-   * The same order as `accessDenial`, which the menu applies to the same declaration.
+   * The menu's own rule on the menu's own declaration.
    */
   denial(definition: TabDefinition): 'permission' | 'product' | 'plan' | null {
-    if (definition.permissions?.length && !this.auth.hasPermissions(definition.permissions)) return 'permission';
-    if (definition.module && !this.auth.hasModule(definition.module)) return 'product';
-    if (definition.feature && !this.auth.hasFeature(definition.feature)) return 'plan';
-    return null;
+    return definition.access ? accessDenial(this.auth, definition.access) : null;
   }
 
   getRouteParams(pattern: string, route: string): Record<string, string> {
@@ -113,14 +111,10 @@ export class TabRegistryService {
       icon: route.icon ?? module.icon,
       isCloseable,
       previewable: route.previewable,
-      // `authenticated` means "any signed-in user"; it is not a grantable permission, so it must
-      // not be handed to hasPermissions() — which would deny it for everyone.
-      permissions: requiredPermissionsFor(route.permission),
-      module: entry.access.module ?? undefined,
-      feature: route.feature,
+      access: entry.access,
       entityKeyFn: route.entityKeyFn ?? (() => `module:${path}`),
       titleFn: route.titleFn,
-      data: route.data,
+      data: { ...(route.data ?? {}), ...editDataOf(route) },
       load: route.load as () => Promise<Type<unknown>>,
     };
   }

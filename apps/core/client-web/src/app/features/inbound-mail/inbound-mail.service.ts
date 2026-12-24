@@ -1,6 +1,8 @@
+import type { RecordDestinationType } from '@virtex/shared/types';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
 import { readBlobError } from '../../core/http/read-blob-error';
 
@@ -19,11 +21,24 @@ export interface InboundMailbox {
 /**
  * Why an attachment was not kept, or not read: what the server's inspection found in its bytes
  * (empty, too large, a type its purpose does not take, macros, a password, an archive that unpacks
- * to far more than a document, an image that does not decode); `count`: beyond the most one
- * message is read for; `not_in_plan` and `reader_unavailable`: one only a model could read, where
- * the plan has none or it did not answer.
+ * to far more than a document, an image that does not decode, malware the scanner recognised, a
+ * file too large or complex for the scanner to judge whole); `count`: beyond the most one message
+ * is read for; `not_in_plan` and `reader_unavailable`: one only a model could read, where the plan
+ * has none or it did not answer.
  */
-export type AttachmentRefusal = 'empty' | 'too_large' | 'not_allowed' | 'macros' | 'encrypted' | 'unpacks_too_large' | 'unreadable_image' | 'count' | 'not_in_plan' | 'reader_unavailable';
+export type AttachmentRefusal =
+  | 'empty'
+  | 'too_large'
+  | 'not_allowed'
+  | 'macros'
+  | 'encrypted'
+  | 'unpacks_too_large'
+  | 'unreadable_image'
+  | 'infected'
+  | 'unscannable'
+  | 'count'
+  | 'not_in_plan'
+  | 'reader_unavailable';
 
 export interface RefusedAttachment {
   fileName: string;
@@ -38,7 +53,7 @@ export interface InboundMessage {
   receivedAt: string;
   status: InboundMessageStatus;
   reason: string | null;
-  records: Array<{ type: string; id: string; label: string; link: string }>;
+  records: Array<{ type: RecordDestinationType; id: string; label: string }>;
   /** What a person needs to finish it; its shape is the purpose's own. */
   review: Record<string, unknown> | null;
   attachments: Array<{ id: string; fileName: string; mimeType: string; size: number }>;
@@ -56,8 +71,13 @@ export class InboundMailService {
     return this.http.get<{ configured: boolean; mailboxes: InboundMailbox[] }>(`${this.url}/mailboxes`);
   }
 
-  /** Create the address, or replace it: the old one stops working at once. */
-  rotate(purpose: InboundMailPurpose): Observable<InboundMailbox> {
+  /** Create the address, or the one it already has: two windows asking at once get the same. */
+  create(purpose: InboundMailPurpose): Observable<InboundMailbox> {
+    return this.http.post<InboundMailbox>(`${this.url}/mailboxes/${purpose.toLowerCase()}`, {});
+  }
+
+  /** Replace the address: the old one stops working at once. */
+  rotate(purpose: InboundMailPurpose, consent: Consent<'rotate_mailbox'>): Observable<InboundMailbox> {
     return this.http.post<InboundMailbox>(`${this.url}/mailboxes/${purpose.toLowerCase()}/rotate`, {});
   }
 
@@ -74,8 +94,13 @@ export class InboundMailService {
     return this.http.post<{ id: string; status: InboundMessageStatus }>(`${this.url}/${purpose.toLowerCase()}/messages/${id}/retry`, {});
   }
 
-  dismiss(purpose: InboundMailPurpose, id: string): Observable<{ id: string; status: InboundMessageStatus }> {
+  dismiss(purpose: InboundMailPurpose, id: string, consent: Consent<'dismiss_inbound_message'>): Observable<{ id: string; status: InboundMessageStatus }> {
     return this.http.post<{ id: string; status: InboundMessageStatus }>(`${this.url}/${purpose.toLowerCase()}/messages/${id}/dismiss`, {});
+  }
+
+  /** Back in the inbox, as it was. */
+  restore(purpose: InboundMailPurpose, id: string): Observable<{ id: string; status: InboundMessageStatus }> {
+    return this.http.post<{ id: string; status: InboundMessageStatus }>(`${this.url}/${purpose.toLowerCase()}/messages/${id}/restore`, {});
   }
 
   attachment(purpose: InboundMailPurpose, id: string, attachmentId: string): Observable<Blob> {

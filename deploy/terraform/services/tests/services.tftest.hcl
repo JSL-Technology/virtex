@@ -74,6 +74,7 @@ variables {
     api-migrate = "registry.example/api-migrate@sha256:0000000000000000000000000000000000000000000000000000000000000002"
     web         = "registry.example/web@sha256:0000000000000000000000000000000000000000000000000000000000000003"
     ai-engine   = "registry.example/ai-engine@sha256:0000000000000000000000000000000000000000000000000000000000000004"
+    antivirus   = "registry.example/antivirus@sha256:0000000000000000000000000000000000000000000000000000000000000005"
   }
   mail                 = { host = "smtp.example.do", from_address = "no-reply@example.do", from_name = "Virtex" }
   stripe_prices        = { starter = "price_1", pro = "price_2", enterprise = "price_3" }
@@ -105,6 +106,19 @@ run "the_region_that_serves" {
     condition     = one([for one in jsondecode(aws_ecs_task_definition.this["api"].container_definitions) : one.stopTimeout if one.name == "api"]) == 120
     error_message = "The API needs the time to finish what it has in hand before it is ended."
   }
+  assert {
+    condition = alltrue([for one in jsondecode(aws_ecs_task_definition.this["api"].container_definitions) :
+    !one.essential && one.restartPolicy.enabled && one.memory >= 3072 if one.name == "antivirus"]) && contains([for one in jsondecode(aws_ecs_task_definition.this["api"].container_definitions) : one.name], "antivirus")
+    error_message = "Each replica of the API judges the files it is sent, and does not end when its antivirus does."
+  }
+}
+
+run "whoever_must_know_is_told" {
+  command = plan
+  assert {
+    condition     = toset([for one in aws_prometheus_rule_group_namespace.this : one.name]) == toset(["fiscal", "upload-scanning"])
+    error_message = "Every file of rules in deploy/monitoring is in force."
+  }
 }
 
 run "the_region_that_waits" {
@@ -118,7 +132,7 @@ run "the_region_that_waits" {
     error_message = "Nothing may run where the database is a replica."
   }
   assert {
-    condition     = length(aws_cloudwatch_metric_alarm.this) == 0 && length(aws_prometheus_rule_group_namespace.fiscal) == 0
+    condition     = length(aws_cloudwatch_metric_alarm.this) == 0 && length(aws_prometheus_rule_group_namespace.this) == 0
     error_message = "And nobody is told that nothing runs there."
   }
   assert {
@@ -146,7 +160,7 @@ run "nobody_enters_but_through_cloudfront" {
 run "an_image_by_its_tag_is_refused" {
   command = plan
   variables {
-    images = { api = "registry.example/api:1.0.0", api-migrate = "x", web = "x", ai-engine = "x" }
+    images = { api = "registry.example/api:1.0.0", api-migrate = "x", web = "x", ai-engine = "x", antivirus = "x" }
   }
   expect_failures = [var.images]
 }

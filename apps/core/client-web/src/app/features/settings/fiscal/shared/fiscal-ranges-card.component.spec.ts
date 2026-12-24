@@ -3,6 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { FiscalRangesCardComponent } from './fiscal-ranges-card.component';
 import { FiscalDocumentTypeView, FiscalRange } from '../../data/fiscal-settings.service';
+import { AuthService } from '../../../../core/services/auth';
+import { authServiceMock } from '../../../../../testing/service-mocks';
 import { environment } from '../../../../../environments/environment';
 
 /**
@@ -59,11 +61,13 @@ describe('FiscalRangesCardComponent', () => {
     type({ code: '33', labelKey: 'fiscal.cl.33', expirationRequired: false }),
   ];
 
-  const create = (rows: FiscalRange[] = [], inputs: Record<string, unknown> = {}) => {
+  const create = (rows: FiscalRange[] = [], inputs: Record<string, unknown> = {}, held = ['taxes:create', 'taxes:edit']) => {
+    TestBed.overrideProvider(AuthService, { useValue: authServiceMock({ user: { id: 'u1' }, permissions: held }) });
     fixture = TestBed.createComponent(FiscalRangesCardComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('documentTypes', types);
     for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+    httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     httpMock.expectOne((r) => r.url === ranges && r.method === 'GET').flush(rows);
     fixture.detectChanges();
@@ -74,7 +78,6 @@ describe('FiscalRangesCardComponent', () => {
       imports: [FiscalRangesCardComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
-    httpMock = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => httpMock.verify());
@@ -205,9 +208,16 @@ describe('FiscalRangesCardComponent', () => {
   });
 
   it('is read, not changed, without the permission to edit the fiscal set-up', () => {
-    create([range()], { readonly: true });
+    create([range()], {}, ['taxes:view']);
     const text = fixture.nativeElement.textContent as string;
     expect(text).not.toContain('settings.pages.einvoicing.add_range');
     expect(text).not.toContain('settings.pages.einvoicing.retire');
+  });
+
+  /** The API asks one permission to register a range and another to retire it: so does the card (V-06). */
+  it('registering and retiring are offered each by its own permission', () => {
+    create([range()], {}, ['taxes:edit']);
+    expect(fixture.nativeElement.textContent).not.toContain('settings.pages.einvoicing.add_range');
+    expect(fixture.nativeElement.textContent).toContain('settings.pages.einvoicing.retire');
   });
 });

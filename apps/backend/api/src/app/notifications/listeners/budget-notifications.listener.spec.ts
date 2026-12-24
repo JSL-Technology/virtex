@@ -56,7 +56,7 @@ describe('BudgetNotificationsListener', () => {
       titleKey: 'notifications.budget_exceeded.title',
       bodyKey: 'notifications.budget_exceeded.body',
       params: expect.objectContaining({ budget: 'Marzo', period: '2026-03', account: '6101' }),
-      link: '/accounting/variance-analysis?from=2026-03&to=2026-03',
+      destination: { type: 'budget_variance', id: '2026-03' },
       organizationId: 'org-1',
     });
     // In a tenant context of its own: the posting's request has given its connection back.

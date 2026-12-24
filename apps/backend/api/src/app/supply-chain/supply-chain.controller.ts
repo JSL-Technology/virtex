@@ -1,17 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Patch,
-  Post,
-  Query,
-  ParseUUIDPipe,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { SupplyChainService } from './supply-chain.service';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -112,21 +99,24 @@ export class SupplyChainController {
   }
 
   // ── Landed-cost schemes ──────────────────────────────────────────────────────
+  // Which costs an import carries and how they are shared out is the buyer's to say: the types are
+  // read and written from Purchasing › Landed costs, beside the costs applied with them
+  // (`procurement/landed-costs`), and asked for the warehouse's permissions, which a buyer lacks.
 
   @Get('landed-costs')
-  @HasPermission(PERMISSIONS.WMS_VIEW)
+  @HasPermission(PERMISSIONS.PROCUREMENT_VIEW)
   findLandedCosts(@CurrentUser() user: AuthenticatedUser) {
     return this.supplyChainService.findLandedCosts(user.organizationId);
   }
 
   @Post('landed-costs')
-  @HasPermission(PERMISSIONS.WMS_MANAGE)
+  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
   createLandedCost(@Body() dto: CreateLandedCostDto, @CurrentUser() user: AuthenticatedUser) {
     return this.supplyChainService.createLandedCost(dto, user.organizationId);
   }
 
   @Patch('landed-costs/:id')
-  @HasPermission(PERMISSIONS.WMS_MANAGE)
+  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
   updateLandedCost(
     @Param('id', UuidParamPipe) id: string,
     @Body() dto: UpdateLandedCostDto,
@@ -137,7 +127,7 @@ export class SupplyChainController {
 
   @Delete('landed-costs/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @HasPermission(PERMISSIONS.WMS_MANAGE)
+  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
   removeLandedCost(
     @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,

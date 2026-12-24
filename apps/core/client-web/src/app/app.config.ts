@@ -34,6 +34,10 @@ import { idempotencyInterceptor } from './core/http/idempotency.interceptor';
 import { activeOrganizationInterceptor } from './core/tenancy/active-organization.interceptor';
 import { dataVersionInterceptor } from './core/data/data-version.interceptor';
 import { noticesInterceptor } from './core/http/notices.interceptor';
+import { readFailuresInterceptor } from './core/http/reads/read-failures.interceptor';
+import { transientRetryInterceptor } from './core/http/reads/transient-retry.interceptor';
+import { CAN_OPEN_SETTINGS } from './core/navigation/settings-access';
+import { SettingsCatalogue } from './features/settings/shell/settings-catalogue.service';
 
 const CORE_PROVIDERS = [
   // Resolve the session before the first route is evaluated, so the guards never see a "pending"
@@ -78,11 +82,13 @@ const CHARTS_PROVIDERS = [
       import('highcharts/esm/highcharts-more'),
       import('highcharts/esm/modules/accessibility'),
       import('highcharts/esm/modules/exporting'),
-      import('highcharts/esm/themes/sunset'),
     ]),
     options: {
       title: { style: {} },
       legend: { enabled: false },
+      // An image the browser cannot draw was sent, figures included, to Highcharts' public server to
+      // be drawn there. A company's figures do not leave for that: the image is made here or not at all.
+      exporting: { fallbackToExportServer: false },
     },
   }),
   // Menus, loading text and the screen-reader description, in the reader's language (QA M-17).
@@ -136,18 +142,25 @@ export const appConfig: ApplicationConfig = {
     ...CHARTS_PROVIDERS,
     ...I18N_PROVIDERS,
     ...RECAPTCHA_PROVIDERS,
+    // Settings answers which of its sections a person can open, for every link that leads to one.
+    { provide: CAN_OPEN_SETTINGS, useFactory: () => { const catalogue = inject(SettingsCatalogue); return (section: string) => catalogue.canOpen(section); } },
     provideHttpClient(
       // `activeOrganizationInterceptor` va después del de autenticación y antes del de
       // idempotencia: necesita que la petición ya sea la definitiva para sellarla con la empresa,
       // y la clave de idempotencia se calcula sobre la petición con su empresa dentro —la misma
       // operación en dos empresas no es la misma operación—.
       withInterceptors([
+        // Outermost: it notes against the window the outcome that counts, after the session was
+        // renewed and a passing failure was repeated (V-22).
+        readFailuresInterceptor,
         authInterceptor,
         // Inside authInterceptor, so a step-up challenge is answered before it can be mistaken
         // for an expired session.
         stepUpInterceptor,
         activeOrganizationInterceptor,
         idempotencyInterceptor,
+        // Repeats a read that failed for a passing reason. Reads only: a write is never repeated.
+        transientRetryInterceptor,
         // Innermost: it must see the response the write actually got, after a step-up retry.
         dataVersionInterceptor,
         // What the API said about a request that succeeded with a caveat (FINB-06). Innermost too,

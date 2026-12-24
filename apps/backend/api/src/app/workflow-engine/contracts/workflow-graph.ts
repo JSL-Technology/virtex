@@ -230,11 +230,10 @@ export interface WorkflowToken {
 
 /** What a running instance is about, for the inbox and the audit trail. Free-form by design. */
 export interface WorkflowSubject {
+  /** What it is, by the name the client opens it with (`Destination`); any other text is only a label. */
   type?: string;
   id?: string;
   label?: string;
-  /** Where the subject lives in the client (`/invoices/<id>`), for a link from the inbox. */
-  route?: string;
 }
 
 /** Limits that keep one definition from becoming a denial of service for the tenant. */

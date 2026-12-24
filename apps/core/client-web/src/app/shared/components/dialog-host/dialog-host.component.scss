@@ -4,56 +4,6 @@
   display: contents;
 }
 
-.dialog-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  background-color: var(--scrim);
-  animation: dialog-overlay-in 0.15s ease;
-  @include ds.glass-blur(8px);
-}
-
-.dialog-card {
-  position: relative;
-  width: 100%;
-  max-width: 420px;
-  border-radius: var(--radius-xl);
-  box-shadow: var(--glass-shadow);
-  padding: var(--space-7) var(--space-6) var(--space-5);
-  @include ds.glass-surface('strong', var(--glass-blur-strong));
-  @include ds.glass-edge(var(--space-6));
-  text-align: center;
-  animation: dialog-card-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.dialog-close {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--content-tertiary);
-  cursor: pointer;
-
-  @include ds.transition(background-color, color);
-  @include ds.focus-ring(1px);
-
-  &:hover {
-    background: var(--glass-bg-hover);
-    color: var(--content-primary);
-  }
-}
-
 .dialog-icon {
   display: inline-flex;
   align-items: center;
@@ -79,25 +29,11 @@
   }
 }
 
-.dialog-title {
-  margin: 0 0 0.5rem;
-  font-size: var(--text-lg);
-  font-weight: var(--font-semibold);
-  color: var(--content-primary);
-}
-
 .dialog-message {
   margin: 0 0 var(--space-6);
   font-size: var(--text-md);
   line-height: var(--leading-normal);
   color: var(--content-secondary);
-}
-
-.dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  justify-content: center;
 }
 
 //  Los cinco botones de este diálogo eran una reimplementación completa del
@@ -122,24 +58,6 @@
     color: var(--error-on-solid);
     border-color: var(--error-solid);
   }
-}
-
-@include ds.bp-down('xs') {
-  .dialog-actions {
-    flex-direction: column-reverse;
-
-    > * { width: 100%; }
-  }
-}
-
-@keyframes dialog-overlay-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes dialog-card-in {
-  from { opacity: 0; transform: translateY(12px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 // ── Prompt ────────────────────────────────────────────────────────

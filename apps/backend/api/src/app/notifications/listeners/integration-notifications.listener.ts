@@ -8,8 +8,6 @@ import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { NotificationsService } from '../notifications.service';
 import { membersWithPermission } from '../recipients';
 
-const INTEGRATIONS_LINK = '#settings/integrations';
-
 /**
  * What needs a person in the company's integrations, told to everyone who may act on it: nobody is
  * at a screen when a program stops working. A failure to notify is logged, never raised.
@@ -56,7 +54,7 @@ export class IntegrationNotificationsListener {
         for (const recipient of await membersWithPermission(this.dataSource, organizationId, PERMISSIONS.INTEGRATIONS_MANAGE)) {
           await this.notifications.createLocalizedNotification(recipient.id, matchLanguage(recipient.language) ?? 'es', {
             ...message,
-            link: INTEGRATIONS_LINK,
+            destination: { type: 'settings_integrations' },
             organizationId,
           });
         }

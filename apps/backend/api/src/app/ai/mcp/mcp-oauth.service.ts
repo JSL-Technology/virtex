@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { In, IsNull, MoreThan, Repository } from 'typeorm';
@@ -90,12 +89,7 @@ export class McpOAuthService {
     @InjectRepository(McpOAuthClient) private readonly clients: Repository<McpOAuthClient>,
     @InjectRepository(McpOAuthCode) private readonly codes: Repository<McpOAuthCode>,
     @InjectRepository(McpOAuthToken) private readonly tokens: Repository<McpOAuthToken>,
-    private readonly config: ConfigService,
   ) {}
-
-  frontendUrl(): string {
-    return (this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:4200').replace(/\/$/, '');
-  }
 
   // ── Registration (RFC 7591) ─────────────────────────────────────────────────
 

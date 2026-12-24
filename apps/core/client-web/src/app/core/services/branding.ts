@@ -11,16 +11,10 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, catchError, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { isPlatformBrowser } from '@angular/common';
+import { Consent } from '@virtex/shared/types';
 
-import {
-  Rgb,
-  ensureContrast,
-  generateScale,
-  parseColor,
-  readableTextOn,
-  toHex,
-  toRgbTriplet,
-} from '../utils/color';
+import { brandAccent } from '../utils/brand-accent';
+import { parseColor, toHex, toRgbTriplet } from '../utils/color';
 import { ThemeService } from './theme';
 
 export type UiDensity = 'compact' | 'comfy';
@@ -178,12 +172,12 @@ export class BrandingService {
     return this.http.post<CompanyBranding>(`${this.url}/logo`, form).pipe(tap((company) => this.acceptCompany(company)));
   }
 
-  removeLogo(): Observable<CompanyBranding> {
+  removeLogo(consent: Consent<'remove_company_logo'>): Observable<CompanyBranding> {
     return this.http.delete<CompanyBranding>(`${this.url}/logo`).pipe(tap((company) => this.acceptCompany(company)));
   }
 
   /** Back to the product's default colour, typeface and radius, for the whole company. */
-  resetCompany(): Observable<CompanyBranding> {
+  resetCompany(consent: Consent<'reset_branding'>): Observable<CompanyBranding> {
     return this.http.delete<CompanyBranding>(this.url).pipe(tap((company) => this.acceptCompany(company)));
   }
 
@@ -251,46 +245,27 @@ export class BrandingService {
   /**
    * Compone las sobrescrituras de token.
    *
-   * El punto delicado es que el acento lo elige libremente el cliente en un
-   * selector de color, y un mismo color no puede cumplir los dos papeles:
-   *
-   *   · `--accent-solid` es un RELLENO que lleva texto encima; debe contrastar
-   *     con ese texto.
-   *   · `--accent-text` es TEXTO sobre la superficie de la aplicación; debe
-   *     contrastar con esa superficie.
-   *
-   * Sobre tema oscuro, un azul marino corporativo funciona como relleno pero
-   * desaparece como texto. Se conserva el matiz elegido y se ajusta solo la
-   * luminosidad de la variante de texto hasta alcanzar 4.5:1. Así una marca
-   * personalizada nunca puede producir texto ilegible.
+   * El acento lo elige libremente el cliente, y un mismo color no puede ser a la vez relleno y
+   * texto: `brandAccent` calcula cada papel para que se lea en cualquier superficie del tema.
    */
   private buildTokens(settings: BrandingSettings, theme: 'light' | 'dark'): string {
     const accent = parseColor(settings.accentColor) ?? parseColor(DEFAULTS.accentColor)!;
-    const scale = generateScale(accent);
-
-    //  Superficie de referencia de cada tema, para calcular el contraste del
-    //  acento textual. Coincide con `--surface-canvas` en `_theme.scss`.
-    const surface: Rgb =
-      theme === 'dark' ? { r: 14, g: 16, b: 23 } : { r: 244, g: 246, b: 250 };
-
-    const solid = accent;
-    const onSolid = readableTextOn(solid);
-    const accentText = ensureContrast(accent, surface, 4.5);
+    const brand = brandAccent(accent, theme);
 
     const radius = Math.max(0, Math.min(24, settings.borderRadius));
 
     return `:root {
-  --accent-solid: ${toHex(solid)};
-  --accent-solid-hover: ${toHex(theme === 'dark' ? scale[400] : scale[600])};
-  --accent-solid-active: ${toHex(theme === 'dark' ? scale[300] : scale[700])};
-  --accent-on-solid: ${toHex(onSolid)};
-  --accent-solid-rgb: ${toRgbTriplet(solid)};
-  --accent-text: ${toHex(accentText)};
-  --content-link: ${toHex(accentText)};
-  --accent-surface: rgba(${toRgbTriplet(accent)}, ${theme === 'dark' ? 0.14 : 0.08});
-  --accent-surface-hover: rgba(${toRgbTriplet(accent)}, ${theme === 'dark' ? 0.2 : 0.14});
-  --accent-border: rgba(${toRgbTriplet(accent)}, ${theme === 'dark' ? 0.32 : 0.24});
-  --border-focus: ${toHex(accentText)};
+  --accent-solid: ${toHex(brand.solid)};
+  --accent-solid-hover: ${toHex(brand.solidHover)};
+  --accent-solid-active: ${toHex(brand.solidActive)};
+  --accent-on-solid: ${toHex(brand.onSolid)};
+  --accent-solid-rgb: ${toRgbTriplet(brand.solid)};
+  --accent-text: ${toHex(brand.text)};
+  --content-link: ${toHex(brand.text)};
+  --accent-surface: rgba(${toRgbTriplet(accent)}, ${brand.tint.surface});
+  --accent-surface-hover: rgba(${toRgbTriplet(accent)}, ${brand.tint.hover});
+  --accent-border: rgba(${toRgbTriplet(accent)}, ${brand.tint.border});
+  --border-focus: ${toHex(brand.text)};
 
   --font-sans: '${settings.fontFamily}', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 

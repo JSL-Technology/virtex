@@ -8,9 +8,12 @@
   [invalid]="form.invalid"
   [problems]="problems()"
   [form]="form"
+  [readOnly]="!editableByStatus()"
   (save)="save()"
   (cancelled)="cancel()"
 >
+  <vx-action-bar draftActions [actions]="actions()" [busy]="saving()" [unsaved]="form.dirty" />
+
   <div class="form-body" [formGroup]="form">
     @if (current(); as quote) {
       <div class="doc-status">
@@ -23,7 +26,7 @@
           <span class="doc-status__reason">{{ 'sales.quotes.reason' | translate: { reason: quote.rejectionReason } }}</span>
         }
         @if (invoiceLink(); as link) {
-          <a class="doc-status__link" [routerLink]="link">{{ 'sales.quotes.view_invoice' | translate }}</a>
+          <a class="doc-status__link" [appRecordLink]="link">{{ 'sales.quotes.view_invoice' | translate }}</a>
         }
       </div>
     }
@@ -64,6 +67,7 @@
               <th>{{ 'sales.quotes.product' | translate }}</th>
               <th>{{ 'sales.quotes.description' | translate }}</th>
               <th class="numeric">{{ 'sales.quotes.quantity' | translate }}</th>
+              <th>{{ 'sales.quotes.unit' | translate }}</th>
               <th class="numeric">{{ 'sales.quotes.unit_price' | translate }}</th>
               <th class="numeric">{{ 'sales.quotes.discount' | translate }}</th>
               <th class="numeric">{{ 'sales.quotes.tax' | translate }}</th>
@@ -81,6 +85,22 @@
                 </td>
                 <td><input type="text" formControlName="description" maxlength="500" [attr.aria-label]="'sales.quotes.description' | translate" /></td>
                 <td class="numeric"><input type="number" step="0.000001" min="0" formControlName="quantity" [attr.aria-label]="'sales.quotes.quantity' | translate" /></td>
+                <td>
+                  <!-- La unidad de la línea; la reserva se hace en la de inventario por el factor (INV-14). -->
+                  @if (line.get('productId')?.value) {
+                    <select class="line-unit" formControlName="unitOfMeasure" [attr.aria-label]="'sales.quotes.unit' | translate"
+                            (change)="onUnitChange(i, $any($event.target).value)">
+                      @for (unit of unitOptionsFor(i); track unit) {
+                        <option [value]="unit">{{ unit }}</option>
+                      }
+                    </select>
+                    @if (line.get('unitFactor')?.value !== 1 && stockUnitOf(i); as stockUnit) {
+                      <small class="field-hint">{{ 'sales.quotes.unit_equivalence' | translate: { factor: (line.get('unitFactor')?.value | vxNumber: '1.0-6'), unit: stockUnit } }}</small>
+                    }
+                  } @else {
+                    <input type="text" class="line-unit" formControlName="unitOfMeasure" maxlength="16" [attr.aria-label]="'sales.quotes.unit' | translate" />
+                  }
+                </td>
                 <td class="numeric">
                   <input type="number" step="any" min="0" formControlName="unitPrice" [attr.aria-label]="'sales.quotes.unit_price' | translate" (input)="onUnitPriceTyped(i)" />
                   @if (line.get('priceListName')?.value; as listName) {
@@ -130,31 +150,5 @@
         }
       </div>
     </section>
-
-    @if (current()) {
-      <section class="form-section doc-actions">
-        @if (canSend()) {
-          <button class="secondary-button" type="button" [disabled]="saving() || form.dirty" (click)="markSent()">{{ 'sales.quotes.mark_sent' | translate }}</button>
-        }
-        @if (canAccept()) {
-          <button class="primary-button" type="button" [disabled]="saving() || form.dirty" (click)="accept()">{{ 'sales.quotes.accept' | translate }}</button>
-        }
-        @if (canConvert()) {
-          <button class="primary-button" type="button" [disabled]="saving()" (click)="convert()">{{ 'sales.quotes.convert' | translate }}</button>
-        }
-        @if (canReject()) {
-          <button class="danger-button" type="button" [disabled]="saving()" (click)="reject()">{{ 'sales.quotes.reject' | translate }}</button>
-        }
-        @if (canCancel()) {
-          <button class="danger-button" type="button" [disabled]="saving()" (click)="cancelQuote()">{{ 'sales.quotes.cancel_quote' | translate }}</button>
-        }
-        @if (canDuplicate()) {
-          <button class="secondary-button" type="button" [disabled]="saving()" (click)="duplicate()">{{ 'sales.quotes.duplicate' | translate }}</button>
-        }
-        @if (form.dirty && editable()) {
-          <p class="hint">{{ 'sales.quotes.save_first' | translate }}</p>
-        }
-      </section>
-    }
   </div>
 </vx-draft-shell>

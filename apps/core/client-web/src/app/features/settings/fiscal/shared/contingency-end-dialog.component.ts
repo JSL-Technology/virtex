@@ -1,3 +1,5 @@
+import { ConsentDirective } from '@virtex/shared/ui-consent';
+import { Consent } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FORMAT_PIPES, LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
@@ -13,7 +15,7 @@ import { Contingency, ContingencyOverview, FiscalContingencyService } from '../.
 @Component({
   selector: 'vx-contingency-end-dialog',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxDialogComponent, VxMomentFieldComponent],
+  imports: [TranslateModule, ...FORMAT_PIPES, VxDialogComponent, VxMomentFieldComponent, ConsentDirective],
   templateUrl: './contingency-end-dialog.component.html',
   styleUrls: ['./contingency-dialogs.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,14 +44,14 @@ export class ContingencyEndDialogComponent {
     return at.getTime() < new Date(this.contingency().startedAt).getTime() ? 'settings.fiscal.contingency.ended_too_early' : null;
   });
 
-  protected confirm(): void {
+  protected confirm(asked: Consent<'end_contingency'>): void {
     if (this.busy()) return;
     this.checked.set(true);
     const endedAt = this.endedAt();
     if (!endedAt || this.endProblem()) return;
     this.busy.set(true);
     this.api
-      .end(this.contingency().id, { endedAt: endedAt.toISOString(), ...(this.note().trim() ? { note: this.note().trim() } : {}) })
+      .end(this.contingency().id, { endedAt: endedAt.toISOString(), ...(this.note().trim() ? { note: this.note().trim() } : {}) }, asked)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (contingency) => {

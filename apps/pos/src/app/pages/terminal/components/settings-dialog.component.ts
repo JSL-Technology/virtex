@@ -70,7 +70,8 @@ import { OfflineSigningPanelComponent } from './offline-signing-panel.component'
         </label>
       </form>
       <pos-offline-signing-panel />
-      <button type="button" class="link" (click)="showShortcuts.emit()">{{ 'pos.settings.see_shortcuts' | translate }}</button>
+      <button type="button" class="link" (click)="showDevices.emit()" data-testid="pos-settings-devices">{{ 'pos.settings.see_devices' | translate }}</button>
+      <button type="button" class="link" (click)="showShortcuts.emit()" data-testid="pos-settings-shortcuts">{{ 'pos.settings.see_shortcuts' | translate }}</button>
       @if (version) {
         <p class="note">{{ 'pos.settings.version' | translate: { version } }}</p>
       }
@@ -117,7 +118,7 @@ import { OfflineSigningPanelComponent } from './offline-signing-panel.component'
       }
       .link {
         align-self: flex-start;
-        margin-top: 12px;
+        margin-top: 4px;
         padding: 0;
         border: none;
         background: none;
@@ -141,6 +142,8 @@ export class SettingsDialogComponent {
   private readonly toast = inject(ToastService);
   readonly closed = output<void>();
   readonly showShortcuts = output<void>();
+  /** This till's printer, drawer, scale and customer screen (V6). */
+  readonly showDevices = output<void>();
 
   protected readonly terminal = signal(this.config.terminalId());
   protected readonly autoPrint = signal(this.config.autoPrint());

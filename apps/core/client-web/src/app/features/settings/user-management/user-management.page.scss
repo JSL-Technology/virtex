@@ -358,123 +358,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 20;
+    z-index: var(--z-raised);
     border-radius: var(--radius-lg);
 }
 
 // ──────────────────────────────────────────────
-// Context Menu (Windows-style)
+// The person's form, inside the dialog
 // ──────────────────────────────────────────────
-.windows-menu {
-    position: fixed;
-    z-index: 9999;
-    background-color: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    padding: 0.375rem;
-    min-width: 220px;
-    overflow: hidden;
-    animation: menu-pop 0.12s cubic-bezier(0.16, 1, 0.3, 1);
-
-    .menu-item {
-        padding: 0.5rem 0.75rem;
-        display: flex;
-        align-items: center;
-        gap: 0.625rem;
-        font-size: var(--text-md);
-        color: var(--text-primary);
-        cursor: pointer;
-        border-radius: var(--radius-md);
-        transition: background-color 0.1s;
-
-        &:hover { background-color: var(--bg-hover); }
-
-        &-danger {
-            color: var(--error);
-            &:hover { background-color: var(--error-bg); }
-        }
-
-        lucide-icon { color: var(--text-tertiary); flex-shrink: 0; }
-    }
-
-    .menu-divider {
-        height: 1px;
-        background-color: var(--border-color);
-        margin: 0.25rem 0;
-    }
-}
-
-@keyframes menu-pop {
-    from { opacity: 0; transform: scale(0.95); }
-    to { opacity: 1; transform: scale(1); }
-}
-
-// ──────────────────────────────────────────────
-// Modal
-// ──────────────────────────────────────────────
-.modal {
-    position: fixed;
-    inset: 0;
-    background-color: rgba(var(--shadow-color-rgb), 0.5);
-    backdrop-filter: blur(4px);
-    // La escala del sistema de diseño, no un número inventado: con `1000` este modal se pintaba
-    // por encima del diálogo de step-up (`--z-modal`) que él mismo provoca al invitar a un usuario.
-    z-index: var(--z-modal);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-4);
-    animation: modal-fade 0.2s ease;
-}
-
-.modal-content {
-    background-color: var(--bg-card);
-    border-radius: var(--radius-lg);
-    width: 100%;
-    max-width: 560px;
-    max-height: 90vh;
-    overflow-y: auto;
-    border: 1px solid var(--border-color);
-    box-shadow: var(--shadow-lg);
-    animation: modal-slide 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.modal-header {
-    padding: 1.25rem 1.5rem;
-    border-bottom: 1px solid var(--border-color);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-
-    .modal-title {
-        font-size: var(--text-base);
-        font-weight: var(--font-semibold);
-        color: var(--text-primary);
-    }
-
-    .modal-close {
-        background: none;
-        border: none;
-        cursor: pointer;
-        color: var(--text-tertiary);
-        width: 2rem;
-        height: 2rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: var(--radius-md);
-        font-size: var(--text-xl);
-        line-height: 1;
-        transition: var(--transition);
-
-        &:hover { background-color: var(--bg-hover); color: var(--text-primary); }
-    }
-}
-
-.modal-body {
-    padding: var(--space-6);
-
+form {
     .form-row {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -516,44 +407,9 @@
         padding: 0.625rem 0.75rem;
         resize: vertical;
     }
-
-    p {
-        font-size: var(--text-md);
-        color: var(--text-secondary);
-        line-height: 1.6;
-        margin-bottom: var(--space-3);
-    }
-
-    .danger-zone-content {
-        font-size: var(--text-sm);
-        color: var(--text-tertiary);
-        padding: var(--space-3);
-        background-color: var(--error-bg);
-        border-radius: var(--radius-md);
-        border: 1px solid rgba(var(--error-rgb, 207, 34, 46), 0.2);
-        color: var(--error);
-        margin: 0;
-    }
 }
 
-.modal-footer {
-    padding: 1rem 1.5rem;
-    border-top: 1px solid var(--border-color);
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.625rem;
-    background-color: var(--bg-primary);
-}
-
-@keyframes modal-fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-@keyframes modal-slide {
-    from { opacity: 0; transform: scale(0.95) translateY(8px); }
-    to { opacity: 1; transform: scale(1) translateY(0); }
-}
+.no-rows { text-align: center; }
 
 /* Invitaciones a cuentas existentes: pedidas, no concedidas. Van aparte de la tabla de miembros. */
 .sent-invitations {

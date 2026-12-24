@@ -9,6 +9,8 @@ import {
   signal,
 } from '@angular/core';
 import { LucideAngularModule, Printer } from 'lucide-angular';
+import { Consent } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { DocumentsService } from '../../../core/documents.service';
 import { PosSale, PosSaleReturn, TenderMethod } from '../../../core/pos-api.service';
@@ -31,7 +33,7 @@ const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
 @Component({
   selector: 'pos-return-dialog',
   standalone: true,
-  imports: [LucideAngularModule, TranslateModule, DialogComponent, ...FORMAT_PIPES],
+  imports: [ConsentDirective, LucideAngularModule, TranslateModule, DialogComponent, ...FORMAT_PIPES],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pos-dialog [title]="'pos.return.title'" [wide]="true" (closed)="closed.emit()">
@@ -62,6 +64,16 @@ const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
                   <td>
                     {{ line.productName }}
                     <span class="muted">· {{ line.price | vxMoney: till.currency() }}</span>
+                    @if (line.discount > 0) {
+                      <!-- The refund gives back the price less this line's discount, in proportion (INV-04). -->
+                      <span class="muted">
+                        ·
+                        {{
+                          'pos.discount.line_off'
+                            | translate: { amount: (line.discount | vxMoney: till.currency()) }
+                        }}
+                      </span>
+                    }
                   </td>
                   <td class="r num">{{ line.sold }}</td>
                   <td class="r num">{{ line.returned }}</td>
@@ -152,7 +164,7 @@ const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
 
       <div dialog-actions class="actions">
         <button type="button" class="btn" (click)="closed.emit()">{{ 'pos.cancel' | translate }}</button>
-        <button type="button" class="btn btn-danger" [disabled]="!ready() || busy()" (click)="confirm()">
+        <button type="button" class="btn btn-danger" [disabled]="!ready() || busy()" vxConsent="return_till_sale" (given)="confirm($event)">
           {{ 'pos.return.confirm' | translate: { amount: (preview().total | vxMoney: till.currency()) } }}
         </button>
       </div>
@@ -242,7 +254,7 @@ export class ReturnDialogComponent implements OnInit {
     this.quantities.set(new Map(this.lines().map((line) => [line.lineIndex, line.remaining])));
   }
 
-  protected confirm(): void {
+  protected confirm(consent: Consent<'return_till_sale'>): void {
     if (!this.ready() || this.busy()) return;
     const lines = [...this.quantities().entries()]
       .filter(([, quantity]) => quantity > 0)
@@ -252,10 +264,11 @@ export class ReturnDialogComponent implements OnInit {
     const body = JSON.stringify({ lines, method: this.method(), reason });
     if (this.attempt?.body !== body) this.attempt = { body, key: newIdempotencyKey() };
     this.busy.set(true);
-    this.till.returnSale(this.sale(), lines, this.method(), reason, this.attempt.key).subscribe({
+    this.till.returnSale(this.sale(), lines, this.method(), reason, this.attempt.key, consent).subscribe({
       next: (saleReturn) => {
         this.busy.set(false);
-        void this.documents.printReturn(saleReturn, this.sale());
+        // Cash going back to the customer leaves the drawer: it opens with the slip (V6).
+        void this.documents.printReturn(saleReturn, this.sale(), { openDrawer: saleReturn.refundMethod === 'cash' }).catch(() => undefined);
         this.returned.emit(saleReturn);
         this.closed.emit();
       },

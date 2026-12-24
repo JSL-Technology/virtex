@@ -5,13 +5,15 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { STATUS_CODES as STATUS_TITLES } from 'node:http';
-import { EntityNotFoundError, QueryFailedError } from 'typeorm';
+import { DataSource, EntityNotFoundError, QueryFailedError } from 'typeorm';
 import { I18nService } from './i18n.service';
 import { isLocalizedError } from './localized.exception';
 import { composeKey } from '@virtex/shared/types';
+import { remedyFor } from '../shared/remedies/remedies';
 import { currentLanguage } from './request-locale';
 import { fieldLabel, fieldLabelKey } from './validation-messages';
 import { FieldProblem, PROBLEM_MEDIA_TYPE, ProblemDetails, isPublicApiPath } from '../common/public-api/problem-details';
@@ -22,9 +24,10 @@ import { FieldProblem, PROBLEM_MEDIA_TYPE, ProblemDetails, isPublicApiPath } fro
  * Runs last in the filter chain (registered first — Nest applies global filters in reverse), so
  * everything that has not been handled more specifically passes through here and comes out with:
  *
- *     { statusCode, code, message, timestamp, path }
+ *     { statusCode, code, messageKey, params, remedy?, timestamp, path }
  *
- * — `code` stable and machine-readable, `message` in the reader's language.
+ * — `code` stable and machine-readable, `messageKey` the sentence the client words, and `remedy`
+ * the place where the reader solves it, when there is one.
  *
  * ## Three kinds of thing arrive here
  *
@@ -72,6 +75,12 @@ export class I18nExceptionFilter implements ExceptionFilter {
   constructor(
     private readonly httpAdapterHost: HttpAdapterHost,
     private readonly i18n: I18nService,
+    /**
+     * The entities' metadata, to name the field of a unique index whose violation arrived without
+     * its detail (row-level security withholds it; see `describeDuplicateByConstraint`). Optional:
+     * without it a duplicate keeps the generic message.
+     */
+    @Optional() private readonly dataSource?: DataSource,
   ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -117,6 +126,8 @@ export class I18nExceptionFilter implements ExceptionFilter {
         code,
         messageKey,
         params,
+        // Undefined for most, and then it is not sent.
+        remedy: remedyFor({ code, messageKey }),
         ...extra,
         timestamp: new Date().toISOString(),
         path: httpAdapter.getRequestUrl(request),
@@ -187,6 +198,39 @@ export class I18nExceptionFilter implements ExceptionFilter {
     };
   }
 
+  /**
+   * Which field is already taken, when PostgreSQL did not say which value.
+   *
+   * On a table under row-level security — every tenant table, as the application connects — the
+   * server leaves the detail out of a unique violation, so that a refusal cannot reveal a row the
+   * policy hides. The constraint's name still arrives, and the entities declare which columns each
+   * unique index covers: that names the field, though not the value. Only a single-column key
+   * beside the tenant column, with a label in the catalogue, is named — the same rule as above.
+   */
+  private describeDuplicateByConstraint(constraint: string | undefined): Described | null {
+    if (!constraint || !this.dataSource?.isInitialized) return null;
+    const tenantProperties = new Set(['organizationId', 'tenantId']);
+    for (const metadata of this.dataSource.entityMetadatas) {
+      const index =
+        metadata.indices.find((candidate) => candidate.isUnique && candidate.name === constraint) ??
+        metadata.uniques.find((candidate) => candidate.name === constraint);
+      if (!index) continue;
+      const named = index.columns.filter((column) => !tenantProperties.has(column.propertyName));
+      if (named.length !== 1) return null;
+      const property = named[0].propertyName;
+      if (!this.i18n.has(fieldLabelKey(property))) return null;
+      const field = fieldLabel(this.i18n, property, currentLanguage());
+      return {
+        status: HttpStatus.CONFLICT,
+        code: 'UNIQUE_VIOLATION',
+        messageKey: 'errors.duplicate_field',
+        params: { field },
+        extra: { fieldErrors: [{ property, key: 'errors.duplicate_field', params: { field } }] },
+      };
+    }
+    return null;
+  }
+
   private describe(exception: unknown): Described {
     // The pool's own refusal (`connectionTimeoutMillis`), which has no class or code to tell it by.
     if (exception instanceof Error && exception.message === 'timeout exceeded when trying to connect') {
@@ -241,7 +285,10 @@ export class I18nExceptionFilter implements ExceptionFilter {
       const driver = exception.driverError as { code?: string; message?: string; detail?: string } | undefined;
       const mapped = describePostgresFailure(driver?.code, driver?.message ?? exception.message);
       if (mapped) {
-        const duplicate = driver?.code === '23505' ? this.describeDuplicate(driver.detail) : null;
+        const duplicate =
+          driver?.code === '23505'
+            ? (this.describeDuplicate(driver.detail) ?? this.describeDuplicateByConstraint((driver as { constraint?: string }).constraint))
+            : null;
         return duplicate ?? { ...mapped, params: {}, extra: {} };
       }
       // An unmapped database failure is a bug in a query, not something a reader can act on.

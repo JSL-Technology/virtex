@@ -55,7 +55,7 @@ function invoiceStart(payload: Record<string, unknown>): WorkflowEventStart {
       customerName: str(payload['customerName'] ?? customer['companyName']),
       dueDate: str(payload['dueDate']),
     },
-    subject: id ? { type: 'invoice', id, label: number ?? id.slice(0, 8), route: `/invoices/${id}` } : null,
+    subject: id ? { type: 'invoice', id, label: number ?? id.slice(0, 8) } : null,
     actorUserId: actor(payload),
   };
 }
@@ -74,7 +74,7 @@ function quoteStart(payload: Record<string, unknown>): WorkflowEventStart {
       customerName: str(payload['customerName']),
       reason: str(payload['reason']),
     },
-    subject: id ? { type: 'quote', id, label: number ?? id.slice(0, 8), route: `/quotes/${id}/edit` } : null,
+    subject: id ? { type: 'quote', id, label: number ?? id.slice(0, 8) } : null,
     actorUserId: actor(payload),
   };
 }
@@ -129,7 +129,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
           total: num(note['total']),
           customerName: str(obj(note['customer'])['companyName']),
         },
-        subject: id ? { type: 'credit_note', id, label: str(note['invoiceNumber']) ?? id.slice(0, 8), route: `/invoices/${id}` } : null,
+        subject: id ? { type: 'credit_note', id, label: str(note['invoiceNumber']) ?? id.slice(0, 8) } : null,
         actorUserId: actor(payload),
       };
     },
@@ -145,7 +145,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
       const id = str(payload['customerId']);
       return {
         context: { customerId: id, customerName: str(payload['customerName']), email: str(payload['email']), country: str(payload['country']) },
-        subject: id ? { type: 'customer', id, label: str(payload['customerName']) ?? id.slice(0, 8), route: `/contacts/customers/${id}/edit` } : null,
+        subject: id ? { type: 'customer', id, label: str(payload['customerName']) ?? id.slice(0, 8) } : null,
         actorUserId: actor(payload),
       };
     },
@@ -164,7 +164,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
           currencyCode: str(payload['currencyCode']),
           customerId: str(payload['customerId']),
         },
-        subject: id ? { type: 'customer_payment', id, label: str(payload['receiptNumber']) ?? id.slice(0, 8), route: `/customer-receipts` } : null,
+        subject: id ? { type: 'customer_payment', id, label: str(payload['receiptNumber']) ?? id.slice(0, 8) } : null,
         actorUserId: actor(payload),
       };
     },
@@ -185,7 +185,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
           supplierId: str(payload['supplierId']),
           supplierName: str(payload['supplierName']),
         },
-        subject: id ? { type: 'purchase_order', id, label: str(payload['number']) ?? id.slice(0, 8), route: `/purchasing/orders/${id}/edit` } : null,
+        subject: id ? { type: 'purchase_order', id, label: str(payload['number']) ?? id.slice(0, 8) } : null,
         actorUserId: actor(payload),
       };
     },
@@ -204,7 +204,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
           purchaseOrderNumber: str(payload['purchaseOrderNumber']),
           supplierName: str(payload['supplierName']),
         },
-        subject: id ? { type: 'goods_receipt', id, label: str(payload['number']) ?? id.slice(0, 8), route: `/purchasing/receipts/${id}` } : null,
+        subject: id ? { type: 'goods_receipt', id, label: str(payload['number']) ?? id.slice(0, 8) } : null,
         actorUserId: actor(payload),
       };
     },
@@ -217,7 +217,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
       const id = str(payload['billId']);
       return {
         context: { billId: id, journalEntryId: str(payload['journalEntryId']) },
-        subject: id ? { type: 'vendor_bill', id, label: id.slice(0, 8), route: `/accounts-payable/${id}` } : null,
+        subject: id ? { type: 'vendor_bill', id, label: id.slice(0, 8) } : null,
         actorUserId: actor(payload),
       };
     },
@@ -230,7 +230,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
       const id = str(payload['billId']);
       return {
         context: { billId: id },
-        subject: id ? { type: 'vendor_bill', id, label: id.slice(0, 8), route: `/accounts-payable/${id}` } : null,
+        subject: id ? { type: 'vendor_bill', id, label: id.slice(0, 8) } : null,
         actorUserId: actor(payload),
       };
     },
@@ -243,7 +243,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
       const id = str(payload['entryId']);
       return {
         context: { entryId: id },
-        subject: id ? { type: 'journal_entry', id, label: id.slice(0, 8), route: `/journal-entries/${id}/edit` } : null,
+        subject: id ? { type: 'journal_entry', id, label: id.slice(0, 8) } : null,
         actorUserId: actor(payload),
       };
     },
@@ -262,7 +262,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
         currencyCode: str(payload['currencyCode']),
         reference: str(payload['reference']),
       },
-      subject: { type: 'approval_request', id: str(payload['requestId']) ?? undefined, label: str(payload['reference']) ?? str(payload['documentType']) ?? undefined, route: '/approvals' },
+      subject: { type: 'approval_request', id: str(payload['requestId']) ?? undefined, label: str(payload['reference']) ?? str(payload['documentType']) ?? undefined },
       actorUserId: str(payload['requestedByUserId']),
     }),
   },
@@ -279,7 +279,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
         reason: str(payload['reason']),
         reference: str(payload['reference']),
       },
-      subject: { type: 'approval_request', id: str(payload['requestId']) ?? undefined, label: str(payload['reference']) ?? str(payload['documentType']) ?? undefined, route: '/approvals' },
+      subject: { type: 'approval_request', id: str(payload['requestId']) ?? undefined, label: str(payload['reference']) ?? str(payload['documentType']) ?? undefined },
       actorUserId: str(payload['actorUserId']),
     }),
   },

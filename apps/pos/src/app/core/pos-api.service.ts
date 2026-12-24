@@ -1,6 +1,7 @@
 import type { OfflineSigningKit } from '@virtex/shared/offline-signing';
 import type { OfflineHolding } from '../domain/offline-sale';
 import { Injectable, inject } from '@angular/core';
+import { CashCountLine, Consent, ScaleLabelLayout } from '@virtex/shared/types';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -29,6 +30,16 @@ export interface CatalogueItem {
   imageUrl: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  /**
+   * How the warehouse follows it (V4). A serial product is sold only with each unit's serial
+   * scanned; a lot product needs nothing — the server takes the lot that expires first. Absent
+   * from an older server: none.
+   */
+  trackingMethod?: 'NONE' | 'LOT' | 'SERIAL_NUMBER';
+  /** Its code in the shop's scales, read back from a scale label (V6). Absent from an older server. */
+  scalePlu?: string | null;
+  /** Sold by weight: its unit is a weight, so its quantity comes from the scale or the label (V6). */
+  weighed?: boolean;
 }
 
 /** `GET /pos/context`. */
@@ -47,6 +58,27 @@ export interface PosContext {
   creditNoteTaxRefundWindowDays?: number | null;
   /** The till may take the buyer's tax ID and issue the taxpayer document (absent: older server). */
   buyerTaxIdAccepted?: boolean;
+  /**
+   * Whether a sale can carry the receipt the market requires (DO: every sale), and if not, why
+   * (absent: older server).
+   */
+  fiscalReceipt?: {
+    required: boolean;
+    types: string[];
+    blocker: 'issuer_tax_id' | 'fiscal_attributes' | 'no_range' | null;
+    /** For `fiscal_attributes`: what every receipt declares and the company has not set (absent: older server). */
+    missingFields?: string[];
+  };
+  /**
+   * The largest discount a cashier grants on a line without a supervisor, in basis points of the
+   * line's amount (1000 = 10 %; 0: every discount is a supervisor's). Absent: a server that takes
+   * no discounts, and the till offers none (audit 2026-11-07, INV-04).
+   */
+  cashierDiscountLimitBps?: number;
+  /** Whether the drawer is counted note by note at opening and closing (V5; absent: an older server). */
+  requireCashCountByDenomination?: boolean;
+  /** How the company's scales lay out their labels, one per prefix (V6; absent: none are read). */
+  scaleLabelFormats?: Array<ScaleLabelLayout & { prefix: string }>;
 }
 
 export interface MyBranches {
@@ -99,6 +131,10 @@ export interface PosSaleItemPayload {
   productName: string;
   price: number;
   quantity: number;
+  /** The line's discount with its share of the ticket's, off `price × quantity`; absent: none. */
+  discountAmount?: number;
+  /** For a serial product, the serial of each unit (V4); the server refuses one without them. */
+  lots?: Array<{ code: string; quantity: number }>;
   /** The rate it was taxed at and whether it is a service: stated only of a sale rung offline. */
   taxRate?: number;
   isService?: boolean;
@@ -165,6 +201,9 @@ export interface PosSaleLine {
   price: number;
   quantity: number;
   taxRate: number;
+  /** The discount on the line, off `price × quantity`; absent: none. */
+  discountAmount?: number;
+  /** What the line is charged before tax, after its discount. */
   lineSubtotal: number;
   lineTax: number;
 }
@@ -176,7 +215,10 @@ export interface PosSale {
   branchId?: string | null;
   cashierId: string | null;
   items: PosSaleLine[];
+  /** After the discounts, before tax. */
   subtotal: number;
+  /** The discounts on the lines, already off `subtotal` (absent: older server, or none). */
+  discountTotal?: number;
   tax: number;
   total: number;
   paymentMethod: string | null;
@@ -232,6 +274,8 @@ export interface PosSaleReturnLine {
   price: number;
   quantity: number;
   taxRate: number;
+  /** The part of the sale line's discount that goes back with these units; absent: none. */
+  discountAmount?: number;
   lineSubtotal: number;
   lineTax: number;
 }
@@ -289,6 +333,9 @@ export interface ShiftReport {
   averageTicket: number;
   voidedCount: number;
   voidedTotal: number;
+  /** Sales with a discount, and the discounts on them (absent from an older server). */
+  discountsCount?: number;
+  discountsTotal?: number;
   /** Returns refunded on the shift (absent from an older server). */
   refundsCount?: number;
   refundsTotal?: number;
@@ -300,6 +347,10 @@ export interface ShiftReport {
     quantity: number;
     total: number;
   }>;
+  /** The drawer counted note by note at opening and closing (V5; absent from an older server). */
+  cashCounts?: { opening: CashCountLine[]; closing: CashCountLine[] };
+  /** Each time a supervisor opened the drawer with no sale (V6). */
+  drawerOpenings?: Array<{ openedAt: string; openedBy: string; reason: string }>;
 }
 
 /**
@@ -312,8 +363,12 @@ export class PosApiService {
   private readonly http = inject(HttpClient);
   private readonly api = `${environment.apiUrl}/pos`;
 
-  catalogue(): Observable<CatalogueItem[]> {
-    return this.http.get<CatalogueItem[]>(`${this.api}/catalog`);
+  /**
+   * The catalogue with the stock this terminal can sell: what the warehouse its sales leave from
+   * holds, less what customers' orders have set aside there (INV-07).
+   */
+  catalogue(terminalId: string): Observable<CatalogueItem[]> {
+    return this.http.get<CatalogueItem[]>(`${this.api}/catalog`, { params: { terminalId } });
   }
 
   context(): Observable<PosContext> {
@@ -338,19 +393,27 @@ export class PosApiService {
     terminalId: string,
     openingBalance: number,
     branchId?: string | null,
+    openingCount?: CashCountLine[],
   ): Observable<PosShift> {
     return this.http.post<PosShift>(`${this.api}/shifts`, {
       terminalId,
       openingBalance,
       ...(branchId ? { branchId } : {}),
+      ...(openingCount?.length ? { openingCount } : {}),
     });
   }
 
-  closeShift(shiftId: string, closingBalance: number, closingNotes?: string): Observable<PosShift> {
+  closeShift(shiftId: string, closingBalance: number, consent: Consent<'close_till_shift'>, closingNotes?: string, closingCount?: CashCountLine[]): Observable<PosShift> {
     return this.http.post<PosShift>(`${this.api}/shifts/${shiftId}/close`, {
       closingBalance,
       ...(closingNotes ? { closingNotes } : {}),
+      ...(closingCount?.length ? { closingCount } : {}),
     });
+  }
+
+  /** A supervisor opens the drawer with no sale, and says why (V6). */
+  recordDrawerOpening(shiftId: string, reason: string, consent: Consent<'open_till_drawer'>): Observable<{ id: string; openedAt: string }> {
+    return this.http.post<{ id: string; openedAt: string }>(`${this.api}/shifts/${shiftId}/drawer-openings`, { reason });
   }
 
   shiftReport(shiftId: string): Observable<ShiftReport> {
@@ -454,6 +517,7 @@ export class PosApiService {
     saleId: string,
     payload: ReturnSalePayload,
     idempotencyKey: string,
+    consent: Consent<'return_till_sale'>,
   ): Observable<PosSaleReturn> {
     return this.http.post<PosSaleReturn>(
       `${this.api}/sales/${encodeURIComponent(saleId)}/returns`,
@@ -470,6 +534,7 @@ export class PosApiService {
     saleId: string,
     request: { reason: string; customerTaxId?: string | null; customerName?: string | null },
     idempotencyKey: string,
+    consent: Consent<'reissue_till_sale'>,
   ): Observable<PosSale> {
     return this.http.post<PosSale>(`${this.api}/sales/${saleId}/rejection/reissue`, request, {
       headers: { 'Idempotency-Key': idempotencyKey },
@@ -481,6 +546,7 @@ export class PosApiService {
     saleId: string,
     reason: string,
     idempotencyKey: string,
+    consent: Consent<'void_till_sale'>,
   ): Observable<PosSale> {
     return this.http.post<PosSale>(
       `${this.api}/sales/${saleId}/void`,

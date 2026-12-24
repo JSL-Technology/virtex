@@ -30,7 +30,10 @@ export class CanOpenDirective {
 
   /** Read from the same binding the router uses, so the two cannot point at different places. */
   readonly routerLink = input<string | readonly unknown[] | null | undefined>(undefined);
-  /** An explicit target, for a button that navigates in code. */
+  /**
+   * An explicit target, for a button that navigates in code. Written bare on a link — `appCanOpen` —
+   * it is an empty string, and the target is the link's own `routerLink`.
+   */
   readonly appCanOpen = input<string | null | undefined>(undefined);
   /**
    * The permission an in-place action needs — "New warehouse" opens a row, not a screen, so there
@@ -41,7 +44,7 @@ export class CanOpenDirective {
   protected readonly allowed = computed(() => {
     const required = this.appRequires();
     if (required) return this.auth.hasPermissions([required]);
-    const target = this.appCanOpen() ?? pathOf(this.routerLink());
+    const target = this.appCanOpen() || pathOf(this.routerLink());
     if (!target) return true;
     const match = resolveRoute(pathWithoutOrganization(target));
     if (!match) return true;

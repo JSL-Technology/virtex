@@ -8,7 +8,7 @@ import { DocumentShellComponent } from '../../../shared/components/gestures';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxBranchLabelComponent } from '../../../shared/components/branch-picker';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
-import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
@@ -39,7 +39,7 @@ export class VendorDebitNotePage implements OnInit {
   });
 
   private readonly payables = inject(AccountsPayableService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly router = inject(Router);
@@ -85,18 +85,10 @@ export class VendorDebitNotePage implements OnInit {
   async voidNote(): Promise<void> {
     const note = this.note();
     if (!note) return;
-    const reason = await this.dialog.prompt({
-      title: 'accounts_payable.debit_notes.void_title',
-      message: 'accounts_payable.debit_notes.void_message',
-      messageParams: { number: note.number },
-      placeholder: 'accounts_payable.debit_notes.void_reason',
-      minLength: 3,
-      tooShort: 'accounts_payable.debit_notes.void_reason_too_short',
-      variant: 'danger',
-    });
-    if (!reason) return;
+    const consent = await this.consequences.ask('void_debit_note', { number: note.number });
+    if (!consent) return;
     this.busy.set(true);
-    this.payables.voidDebitNote(note.id, reason).subscribe({
+    this.payables.voidDebitNote(note.id, consent).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('accounts_payable.debit_notes.voided', { number: note.number });

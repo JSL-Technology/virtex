@@ -1,7 +1,7 @@
 <vx-list-shell
   titleKey="inventory.stock.title"
   subtitleKey="inventory.stock.subtitle"
-  [count]="total()"
+  [count]="levelFilter() ? products() : total()"
   [loading]="loading()"
   [error]="error()"
   [empty]="empty()"
@@ -29,14 +29,27 @@
       }
     </select>
   </div>
+  <div listFilters class="doc-filter">
+    <label for="stock-level">{{ 'inventory.stock.level' | translate }}</label>
+    <select id="stock-level" [ngModel]="levelFilter()" (ngModelChange)="levelFilter.set($event); applyFilters()">
+      <option value="">{{ 'inventory.stock.level_all' | translate }}</option>
+      @for (level of levels; track level) {
+        <option [value]="level">{{ k('inventory.stock.level', level) | translate }}</option>
+      }
+    </select>
+  </div>
   <label listFilters class="doc-check">
-    <input type="checkbox" [ngModel]="includeZero()" (ngModelChange)="includeZero.set($event); applyFilters()" />
+    <input type="checkbox" [disabled]="!!levelFilter()" [ngModel]="includeZero() || !!levelFilter()" (ngModelChange)="includeZero.set($event); applyFilters()" />
     <span>{{ 'inventory.stock.include_zero' | translate }}</span>
   </label>
 
   <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'inventory.stock.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'inventory.stock.empty_help' | translate }}</p>
+    @if (levelFilter()) {
+      <p class="ls__state-title">{{ 'inventory.stock.nothing_short' | translate }}</p>
+    } @else {
+      <p class="ls__state-title">{{ 'inventory.stock.empty_title' | translate }}</p>
+      <p class="ls__state-help">{{ 'inventory.stock.empty_help' | translate }}</p>
+    }
   </div>
 
   <div class="table-container card">
@@ -47,6 +60,8 @@
           <th>{{ 'inventory.common.sku' | translate }}</th>
           <th>{{ 'inventory.common.warehouse' | translate }}</th>
           <th class="numeric">{{ 'inventory.stock.on_hand' | translate }}</th>
+          <th class="numeric">{{ 'inventory.stock.reserved' | translate }}</th>
+          <th class="numeric">{{ 'inventory.stock.available' | translate }}</th>
           <th class="numeric">{{ 'inventory.common.unit_cost' | translate }}</th>
           <th class="numeric">{{ 'inventory.common.value' | translate }}</th>
         </tr>
@@ -59,11 +74,21 @@
                  [queryParams]="{ productId: row.productId, warehouseId: row.warehouseId }">{{ row.name }}</a>
             </td>
             <td>{{ row.sku || '—' }}</td>
-            <td>{{ row.warehouseName }}</td>
+            <td>{{ row.warehouseName ?? '—' }}</td>
             <td class="numeric" [class.below-reorder]="belowReorder(row)"
                 [attr.title]="belowReorder(row) ? ('inventory.stock.below_reorder' | translate: { level: row.reorderLevel }) : null">
               {{ row.quantityOnHand | vxNumber: '1.0-6' }}
             </td>
+            <td class="numeric">
+              @if (row.quantityReserved) {
+                <a class="table-link" routerLink="/inventory/reservations"
+                   [queryParams]="{ productId: row.productId, warehouseId: row.warehouseId }"
+                   [attr.title]="'inventory.stock.reserved_hint' | translate">{{ row.quantityReserved | vxNumber: '1.0-6' }}</a>
+              } @else {
+                {{ 0 | vxNumber: '1.0-6' }}
+              }
+            </td>
+            <td class="numeric">{{ row.quantityAvailable | vxNumber: '1.0-6' }}</td>
             <td class="numeric">{{ row.unitCost | vxNumber: '1.2-6' }}</td>
             <td class="numeric">{{ row.value | vxNumber: '1.2-2' }}</td>
           </tr>
@@ -71,7 +96,7 @@
       </tbody>
       <tfoot>
         <tr>
-          <th colspan="5">{{ 'inventory.stock.total_value' | translate }}</th>
+          <th colspan="7">{{ 'inventory.stock.total_value' | translate }}</th>
           <th class="numeric">{{ totalValue() | vxNumber: '1.2-2' }}</th>
         </tr>
       </tfoot>

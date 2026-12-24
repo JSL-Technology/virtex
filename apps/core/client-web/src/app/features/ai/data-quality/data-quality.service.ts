@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { Destination } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export type DuplicateEntityType = 'CUSTOMER' | 'SUPPLIER' | 'PRODUCT';
@@ -14,8 +15,8 @@ export interface DuplicateSuggestion {
   recordBId: string;
   labelA: string;
   labelB: string;
-  linkA: string | null;
-  linkB: string | null;
+  destinationA: Destination;
+  destinationB: Destination;
   score: number;
   reasons: DuplicateReason[];
   status: DuplicateStatus;
@@ -27,6 +28,8 @@ export interface DuplicateList {
   /** Open pairs per type this person may read. */
   counts: Partial<Record<DuplicateEntityType, number>>;
   items: DuplicateSuggestion[];
+  /** The types this person may decide on. Looking and deciding are two permissions. */
+  decidable: DuplicateEntityType[];
 }
 
 @Injectable({ providedIn: 'root' })

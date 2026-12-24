@@ -10,6 +10,7 @@ import { roundAmount } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { isOwnToApprove } from './own-document.rule';
 
 const QUANTITY_EPSILON = 0.000001;
 const roundQuantity = (value: number): number => roundAmount(value, 6);
@@ -66,6 +67,8 @@ export class PurchaseAgreementsService {
       const validFrom = dto.validFrom.slice(0, 10);
       const validTo = dto.validTo.slice(0, 10);
       if (validTo < validFrom) throw new BadRequestError('procurement.agreement_validity_inverted');
+      // Each line in a unit that converts to its product's stock unit (INV-14).
+      const units = await this.orders.resolvePurchaseUnits(organizationId, dto.lines);
       const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_AGREEMENT, 'CTR', Number(validFrom.slice(0, 4)));
       const saved = await manager.save(
         manager.create(PurchaseAgreement, {
@@ -88,7 +91,7 @@ export class PurchaseAgreementsService {
               unitPrice: line.unitPrice,
               taxRate: line.taxRate ?? 0,
               maxQuantity: line.maxQuantity ?? null,
-              unitOfMeasure: line.unitOfMeasure ?? 'UND',
+              unitOfMeasure: units[index].unitOfMeasure,
               sortOrder: index,
             }),
           ),
@@ -108,12 +111,8 @@ export class PurchaseAgreementsService {
       if (agreement.status !== PurchaseAgreementStatus.DRAFT) {
         throw new ConflictError('procurement.agreement_not_draft', { number: agreement.number, status: agreement.status });
       }
-      if (agreement.createdByUserId && agreement.createdByUserId === actorUserId) {
-        const [others] = await manager.query(
-          'SELECT COUNT(*)::int AS count FROM user_organizations WHERE organization_id = $1 AND user_id <> $2',
-          [organizationId, actorUserId],
-        );
-        if (Number(others?.count ?? 0) > 0) throw new ForbiddenError('procurement.cannot_activate_own_agreement');
+      if (await isOwnToApprove(manager, organizationId, agreement.createdByUserId, actorUserId)) {
+        throw new ForbiddenError('procurement.cannot_activate_own_agreement');
       }
       await manager.update(PurchaseAgreement, { id, organizationId }, {
         status: PurchaseAgreementStatus.ACTIVE,

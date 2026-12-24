@@ -30,7 +30,7 @@ describe('OverdueInvoicesNotifier (QA R3-M09)', () => {
     expect(query.mock.calls[1][1]).toEqual(['org-1', '2026-10-30', '2026-10-23']);
     expect(create).toHaveBeenCalledWith('acc-1', 'es', expect.objectContaining({
       titleKey: 'notifications.overdue_invoices.title',
-      link: '/collections',
+      destination: { type: 'collections' },
       params: expect.objectContaining({ count: 1, totalCount: 1 }),
     }));
   });

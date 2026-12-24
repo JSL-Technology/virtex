@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { asDestination, destinationAddress } from '@virtex/shared/types';
 import { DataSource, Repository } from 'typeorm';
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -185,7 +186,9 @@ async function readArticles(directory: string): Promise<HelpChunk[]> {
 export function chunkArticle(source: string, markdown: string): HelpChunk[] {
   const { meta, body } = frontMatter(markdown);
   const title = (meta['title'] ?? source.replace(/\.md$/, '')).slice(0, 300);
-  const route = meta['route']?.slice(0, 300) ?? null;
+  // Named, not addressed: eleven articles sent people to screens that had moved (auditoría V-34).
+  const opens = asDestination(meta['opens']);
+  const route = opens ? destinationAddress(opens) : null;
   // `slug.en.md` is English, `slug.md` the default language; the front matter may say it too.
   const suffix = /\.([a-z]{2})\.md$/.exec(source)?.[1];
   const language = helpLanguageOf(meta['language'] ?? suffix ?? DEFAULT_HELP_LANGUAGE);

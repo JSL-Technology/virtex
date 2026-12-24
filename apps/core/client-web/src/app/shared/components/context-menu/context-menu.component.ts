@@ -7,6 +7,7 @@ import { ContextMenuItemComponent } from './context-menu-item.component';
 import { MenuContext, MenuItem, MenuSection } from './context-menu.types';
 import { rowActionSections, screenActionSections } from './row-actions';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
+import { isOffered } from './menu-offer';
 
 /**
  * El host único del menú contextual — se monta UNA vez en `app.html`.
@@ -91,6 +92,8 @@ export class ContextMenuComponent implements OnInit {
    * `open()` público (reaparecería el cierre del auxclick, pero no romperíamos la compilación).
    */
   private openAt(x: number, y: number, event: MouseEvent | KeyboardEvent): void {
+    // Everything was held back by permission: an empty box is not a menu.
+    if (this.visibleSections().length === 0) return;
     const trigger = this.trigger as unknown as {
       _open?(userEvent: Event | null, coordinates: { x: number; y: number }): void;
     };
@@ -120,16 +123,11 @@ export class ContextMenuComponent implements OnInit {
   }
 
   protected isVisible(item: MenuItem, ctx: MenuContext): boolean {
-    if (item.visible && !item.visible(ctx)) return false;
-    if (item.permission) {
-      const needed = Array.isArray(item.permission) ? item.permission : [item.permission];
-      if (!this.auth.hasPermissions(needed)) return false;
-    }
-    return true;
+    return isOffered(item, ctx, this.auth);
   }
 
   protected isDisabled(item: MenuItem, ctx: MenuContext | null): boolean {
-    return !!ctx && !!item.disabled && item.disabled(ctx);
+    return !!ctx && (!!item.disabled?.(ctx) || !!item.blocked?.(ctx));
   }
 
   protected async run(item: MenuItem): Promise<void> {
