@@ -43,7 +43,7 @@
       <details class="coverage">
         <summary class="card__head coverage__summary">
           <h2 id="coverage-title" class="card__title">
-            {{ 'settings.fiscal.what_product_covers_country' | translate: { country: market.countryCode } }}
+            {{ 'settings.fiscal.what_product_covers_country' | translate: { country: market.countryCode | vxCountryName } }}
           </h2>
         </summary>
         <ul class="coverage__list card__body">

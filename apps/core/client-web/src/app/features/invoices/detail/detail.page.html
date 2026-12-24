@@ -26,6 +26,7 @@
     [hasPrevious]="!!navigationIds()?.prev"
     [hasNext]="!!navigationIds()?.next"
     [canCollect]="canCollect(inv)"
+    [collectIsMain]="!standing().reasonKey"
     (collectRequested)="collect(inv)"
     (navigateRequested)="handleNavigate($event)"
     (printRequested)="printInvoice()"

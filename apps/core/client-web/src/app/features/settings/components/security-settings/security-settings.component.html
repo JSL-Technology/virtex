@@ -200,7 +200,7 @@
                   <span class="session-group__loc">
                     <lucide-icon [img]="MapPinIcon" class="session-group__meta-icon"></lucide-icon>
                     @if (primary.city || primary.country) {
-                      {{ primary.city }}{{ primary.city && primary.country ? ', ' : '' }}{{ primary.country }}
+                      {{ primary.city }}{{ primary.city && primary.country ? ', ' : '' }}{{ primary.country | vxCountryName }}
                     } @else {
                       {{ 'settings.sessions.location_unknown' | translate }}
                     }
@@ -256,7 +256,7 @@
                         <span class="session-subrow__dot" aria-hidden="true"></span>
                         <span class="session-subrow__loc">
                           @if (session.city || session.country) {
-                            {{ session.city }}{{ session.city && session.country ? ', ' : '' }}{{ session.country }}
+                            {{ session.city }}{{ session.city && session.country ? ', ' : '' }}{{ session.country | vxCountryName }}
                           } @else {
                             {{ 'settings.sessions.location_unknown' | translate }}
                           }

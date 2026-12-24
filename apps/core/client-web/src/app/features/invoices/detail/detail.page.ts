@@ -961,7 +961,6 @@ export class InvoiceDetailPage implements OnInit {
     });
   }
 
-  /** Whether the document can still be corrected: issued, not a note itself, not fully credited. */
   /** Whether «Registrar cobro» applies: an issued invoice that still has something owed. */
   canCollect(invoice: Invoice): boolean {
     return (

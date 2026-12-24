@@ -1420,7 +1420,7 @@
     "pt": "A carregar…"
   },
   "ai.cashflow.method": {
-    "es": "Simulación de 2.000 trayectorias: cada factura abierta se cobra según cómo ha pagado antes ese cliente (o la empresa, si tiene poco historial); las ventas y gastos aún no facturados siguen el ritmo de los últimos meses; la nómina se repite en su fecha. Es una estimación, no una garantía.",
+    "es": "Simulación de 2000 trayectorias: cada factura abierta se cobra según cómo ha pagado antes ese cliente (o la empresa, si tiene poco historial); las ventas y gastos aún no facturados siguen el ritmo de los últimos meses; la nómina se repite en su fecha. Es una estimación, no una garantía.",
     "en": "A 2,000-path simulation: each open invoice is collected the way that customer has paid before (or the company, when it has little history); sales and spending not yet invoiced follow the pace of recent months; payroll recurs on its date. An estimate, not a guarantee.",
     "pt": "Simulação de 2.000 trajetórias: cada fatura em aberto é cobrada conforme esse cliente pagou antes (ou a empresa, se tiver pouco histórico); vendas e gastos ainda não faturados seguem o ritmo dos últimos meses; os salários repetem-se na sua data. É uma estimativa, não uma garantia."
   },
@@ -1810,7 +1810,7 @@
     "pt": "Conversas"
   },
   "ai.copilot.message_too_long": {
-    "es": "El mensaje es demasiado largo (máximo 4.000 caracteres).",
+    "es": "El mensaje es demasiado largo (máximo 4000 caracteres).",
     "en": "The message is too long (4,000 characters at most).",
     "pt": "A mensagem é longa demais (máximo de 4.000 caracteres)."
   },

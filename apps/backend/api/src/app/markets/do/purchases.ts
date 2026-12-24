@@ -230,7 +230,7 @@ const FISCAL_ATTRIBUTES: readonly FiscalFieldSpec[] = [
     labelKey: 'localization.country_pack.do.purchase_attribute.foreign_withholding_concept',
     required: false,
     type: 'select',
-    help: 'Solo para proveedores del exterior. Determina la tasa: 27 % general, 15 % regalías y servicios digitales, 30 % sobre RD$1.000 millones.',
+    help: 'Solo para proveedores del exterior. Determina la tasa: 27 % general, 15 % regalías y servicios digitales, 30 % sobre RD$1,000 millones.',
     helpKey: 'localization.country_pack.do.purchase_attribute.foreign_withholding_concept_help',
     hideCodes: true,
     options: [
