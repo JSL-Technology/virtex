@@ -31,13 +31,62 @@ const THEMES = ['light', 'dark'] as const;
 /** Un registro real para cada ficha que se abre por su identificador. */
 const RECORD_SCREENS: Record<string, keyof DemoRecords> = {
   '/invoices/:id': 'invoice',
+  '/invoices/:id/edit': 'draftInvoice',
   '/quotes/:id': 'quote',
-  '/purchasing/orders/:id': 'order',
-  '/accounts-payable/:id': 'bill',
-  '/inventory/products/:id/edit': 'product',
+  '/quotes/:id/edit': 'quote',
   '/contacts/customers/:id/edit': 'customer',
+  '/masters/price-lists/:id/edit': 'priceList',
+  '/purchasing/requisitions/:id/edit': 'requisition',
+  '/purchasing/orders/:id': 'order',
+  '/purchasing/orders/:id/edit': 'draftOrder',
+  '/purchasing/receipts/:id': 'receipt',
+  '/accounts-payable/:id': 'bill',
+  '/accounts-payable/:id/edit': 'draftBill',
+  '/accounts-payable/payments/:id': 'supplierPayment',
+  '/accounts-payable/debit-notes/:id': 'debitNote',
   '/contacts/suppliers/:id/edit': 'supplier',
+  '/inventory/products/:id/edit': 'product',
+  '/inventory/lots/:id': 'lot',
+  '/inventory/adjustments/:id': 'adjustment',
+  '/inventory/transfers/:id': 'transfer',
+  '/masters/banks/:id/edit': 'bank',
+  '/accounting/treasury/bank-accounts/:id/edit': 'bankAccount',
+  '/payroll/runs/:id': 'payrollRun',
+  '/hcm/employees/:id/edit': 'employee',
+  '/accounting/chart-of-accounts/:id/edit': 'account',
+  '/accounting/general-ledger/:accountId': 'account',
+  '/accounting/journals/:id/edit': 'journal',
+  '/accounting/ledgers/:id/edit': 'ledger',
+  '/accounting/journal-entries/:id/edit': 'journalEntry',
+  '/accounting/recurring-entries/:id': 'recurringEntry',
+  '/accounting/entry-templates/:id': 'entryTemplate',
+  '/accounting/budgets/:id': 'budget',
+  '/accounting/fixed-assets/:id': 'asset',
+  '/accounting/fixed-assets/:id/edit': 'asset',
+  '/accounting/fixed-assets/:id/capitalization': 'asset',
+  '/accounting/fixed-assets/:id/events/new': 'asset',
+  '/accounting/fixed-assets/:id/dispose': 'asset',
+  '/accounting/fixed-assets/categories/:id': 'assetCategory',
+  '/accounting/fixed-assets/categories/:id/revaluation': 'assetCategory',
+  '/accounting/fixed-assets/depreciation-runs/:id': 'depreciationRun',
+  '/reports/relationship-map/:type/:id': 'invoice',
+  '/workflows/:id/edit': 'workflow',
+  '/workflow-instances/:id': 'workflowRun',
+  '/datasheets/:id': 'datasheet',
 };
+/** Fichas que la empresa de muestra no puede tener, y por qué. Otra sin registro hace fallar la verificación. */
+const CANNOT_HAVE: Record<string, string> = {
+  '/ai/proposals/:id': 'una propuesta la escribe un agente de IA, y aquí no hay motor de IA',
+  '/accounting/audit-adjustments/:id': 'un ajuste propuesto lo escribe el asistente de cierre, con el motor de IA',
+};
+/** Lo que axe señala dentro de una pieza ajena que lo hace a propósito. Con su motivo, y solo ahí. */
+const THIRD_PARTY: { rules: string[]; inside: string; because: string }[] = [
+  {
+    rules: ['aria-required-children', 'scrollable-region-focusable'],
+    inside: '.handsontable',
+    because: 'la cuadrícula se recorre con las flechas desde su celda activa: la biblioteca deja su marco con tabindex="-1" y role="presentation" a propósito, y dibuja sus cabeceras en capas superpuestas',
+  },
+];
 
 interface Screen {
   name: string;
@@ -67,7 +116,7 @@ async function screensOf(records: DemoRecords): Promise<{ screens: Screen[]; uno
       // Fuera del marco de la empresa, y se mide aparte.
       if (route.path.endsWith('/unauthorized')) continue;
       if (route.path.includes(':') && !record) unopened.push(route.path);
-      else screens.push({ name: [module.titulo, route.menuLabel ?? route.titulo].filter(Boolean).join(' › '), path: route.path.replace(/:\w+/, record ? records[record] : '') });
+      else screens.push({ name: [module.titulo, route.menuLabel ?? route.titulo].filter(Boolean).join(' › '), path: route.path.replace(':type', 'invoice').replace(/:\w+/, record ? records[record] : '') });
     }
   for (const section of ajustes) screens.push({ name: `Ajustes › ${section.titulo}`, path: `#settings/${section.id}` });
   const only = option('only')?.split(',');
@@ -121,10 +170,15 @@ async function audit(page: Page, screen: Screen): Promise<Violation[]> {
     // El tema solo cambia los colores: lo demás se mide una vez.
     if (option('shots')) await page.screenshot({ path: `${option('shots')}/${screen.path.replace(/\W+/g, '-').replace(/^-|-$/g, '')}-${theme}.png` as `${string}.png` });
     const run = theme === 'light' ? { type: 'tag', values: RULES } : { type: 'rule', values: ['color-contrast'] };
-    const violations = await page.evaluate(async (runOnly) => {
+    const violations = await page.evaluate(async (runOnly, thirdParty) => {
       const axe = (window as unknown as { axe: { run(root: Document, options: unknown): Promise<{ violations: AxeViolation[] }> } }).axe;
       interface AxeViolation { id: string; help: string; nodes: { target: unknown[]; html: string; failureSummary?: string }[] }
-      return (await axe.run(document, { runOnly, resultTypes: ['violations'] })).violations.map((v) => ({
+      const theirs = (rule: string, target: unknown[]) =>
+        thirdParty.some((piece) => piece.rules.includes(rule) && document.querySelector(String(target[0]))?.closest(piece.inside));
+      const violations = (await axe.run(document, { runOnly, resultTypes: ['violations'] })).violations
+        .map((v) => ({ ...v, nodes: v.nodes.filter((n) => !theirs(v.id, n.target)) }))
+        .filter((v) => v.nodes.length);
+      return violations.map((v) => ({
         rule: v.id,
         help: v.help,
         nodes: v.nodes.length,
@@ -133,7 +187,7 @@ async function audit(page: Page, screen: Screen): Promise<Violation[]> {
           .map((n) => `${n.target.join(' ')}  ${(n.failureSummary ?? '').replace(/\s+/g, ' ').match(/contrast of [\d.]+[^)]*\)/)?.[0] ?? n.html.slice(0, 140)}`)
           .join('\n      '),
       }));
-    }, run);
+    }, run, THIRD_PARTY);
     found.push(...violations.map((v) => ({ screen: screen.name, path: screen.path, theme, ...v })));
   }
   return found;
@@ -194,7 +248,9 @@ async function main(): Promise<void> {
 
   const json = option('json');
   if (json) writeFileSync(json, JSON.stringify({ screens: screens.length, violations, failures }, null, 1));
-  if (unopened.length) console.log(`Fichas sin registro de muestra, no abiertas (${unopened.length}): ${unopened.join(', ')}`);
+  for (const path of unopened)
+    if (CANNOT_HAVE[path]) console.log(`No se abre ${path}: ${CANNOT_HAVE[path]}.`);
+    else failures.push(`${path} no tiene registro de muestra: créalo en support/demo-company.ts y nómbralo en RECORD_SCREENS.`);
   const byRule = new Map<string, Violation[]>();
   for (const v of violations) byRule.set(`${v.rule} · ${v.help}`, [...(byRule.get(`${v.rule} · ${v.help}`) ?? []), v]);
   for (const [rule, list] of byRule) {

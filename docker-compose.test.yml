@@ -48,10 +48,10 @@ services:
   #
   # The suites need none: they speak to a fake clamd that parses its protocol (`FakeClamd`); with this
   # one running, `CLAMD_TEST_HOST=localhost` also runs `clamd-scanner.integration.spec.ts` against it.
-  # The image downloads the official signatures as it starts, and answers on 3310 a minute or two
-  # later. It runs with the image's own clamd.conf: DEPLOYMENT §4d lists what production sets.
+  # The image production runs (deploy/antivirus), with its configuration. It answers on 3310 when it
+  # has loaded its signatures, less than a minute later.
   clamav:
-    image: clamav/clamav:1.4
+    build: deploy/antivirus
     profiles: ['scanner']
     ports:
       - '3310:3310'

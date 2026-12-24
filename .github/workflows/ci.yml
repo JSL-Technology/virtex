@@ -643,6 +643,12 @@ jobs:
       # invoices, walks the lists, and sends more requests at once than the pool has connections,
       # which once stopped the API for every company. Again as `virtex_app`: every write meets
       # row-level security.
+      # Cada pantalla y cada ficha del ERP, con el cliente que se acaba de compilar y una empresa con un
+      # registro en cada lista: ninguna falla axe (WCAG 2.2 A y AA), en claro ni en oscuro (V-15).
+      - name: npm run verify:screens
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:screens
+
       - name: npm run verify:public-api
         if: ${{ !cancelled() }}
         run: npm run verify:public-api
@@ -1006,6 +1012,52 @@ jobs:
       - name: Web container log
         if: failure()
         run: docker logs web || true
+      - name: Antivirus image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: deploy/antivirus
+          push: false
+          load: true
+          tags: virtex-antivirus:ci
+      # As production runs it, and asked as the API asks (docs/DEPLOYMENT.md §4d): what it lets through,
+      # what it refuses, that it says so when a file is larger than it can judge, and that it ends with clamd.
+      - name: Antivirus image judges files, and ends when clamd does
+        run: |
+          docker run -d --name antivirus -p 3310:3310 --memory 3g --read-only --cap-drop ALL --security-opt no-new-privileges virtex-antivirus:ci
+          for i in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' antivirus)" = healthy ] && break; sleep 3; done
+          python3 - <<'PY'
+          import io, socket, struct, zipfile
+
+          def judged(data):
+              with socket.create_connection(('127.0.0.1', 3310), timeout=60) as clamd:
+                  clamd.sendall(b'zINSTREAM\0')
+                  for at in range(0, len(data), 65536):
+                      chunk = data[at:at + 65536]
+                      clamd.sendall(struct.pack('>I', len(chunk)) + chunk)
+                  clamd.sendall(struct.pack('>I', 0))
+                  return clamd.makefile('rb').read().rstrip(b'\0').decode()
+
+          def expect(what, data, words):
+              said = judged(data)
+              assert words in said, f'{what}: {said}'
+              print(f'{what}: {said}')
+
+          # In two pieces, so that no antivirus takes this file for the sample.
+          eicar = (r'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD' + '-ANTIVIRUS-TEST-FILE!$H+H*').encode()
+          bomb = io.BytesIO()
+          with zipfile.ZipFile(bomb, 'w', zipfile.ZIP_DEFLATED) as packed:
+              for name in 'ab':
+                  packed.writestr(name, bytes(220 * 1024 * 1024))
+          expect('the largest file the API accepts', b'QA-' * (25 * 1024 * 1024 // 3), 'OK')
+          expect('the EICAR sample', eicar, 'FOUND')
+          expect('a file it cannot judge whole', bomb.getvalue(), 'Heuristics.Limits.Exceeded')
+          PY
+          docker exec antivirus pkill -9 clamd
+          for i in $(seq 1 10); do [ "$(docker inspect -f '{{.State.Running}}' antivirus)" = false ] && exit 0; sleep 1; done
+          echo '::error::clamd ended and its container did not: nobody would start another.'; exit 1
+      - name: Antivirus container log
+        if: failure()
+        run: docker logs antivirus || true
 
   # Whether there is a way back from this version (audit 2026-12-18, R-04). A bad release is undone by
   # starting the previous image over the schema the new one left, so the previous version's own probes

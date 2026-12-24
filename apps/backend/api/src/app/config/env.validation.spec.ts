@@ -114,6 +114,18 @@ describe('environment validation', () => {
     });
   });
 
+  describe('the log level', () => {
+    it.each([['development', 'debug'], ['production', 'info']])('in %s it is %s unless it says otherwise', (NODE_ENV, level) => {
+      expect(check({ NODE_ENV }).value.LOG_LEVEL).toBe(level);
+      expect(check({ NODE_ENV, LOG_LEVEL: 'warn' }).value.LOG_LEVEL).toBe('warn');
+    });
+
+    it('refuses a level the logger does not know', () => {
+      const { error } = check({ NODE_ENV: 'development', LOG_LEVEL: 'verbose' });
+      expect(error?.message).toContain('LOG_LEVEL');
+    });
+  });
+
   describe('the payment provider', () => {
     it('simulates payments in development when no Stripe key is set', () => {
       const { error, value } = check({ NODE_ENV: 'development' });

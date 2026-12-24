@@ -127,6 +127,8 @@ export class StoreDevices1790200000000 implements MigrationInterface {
       END
       $$;
     `);
+    // The owner corrects the rows of every company, here and in later migrations, without being a superuser.
+    await q.query(`SELECT virtex_let_owner_maintain()`);
 
     await q.query(`SELECT virtex_install_same_tenant_guards()`);
   }

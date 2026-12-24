@@ -61,7 +61,7 @@
                   </button>
                 </div>
               }
-              <app-indicator-card class="db-card__content" [card]="tile.card" [arranging]="arranging()" />
+              <app-indicator-card class="db-card__content" [card]="tile.card" [arranging]="arranging()" [appKeyboardScroll]="indicators[tile.card.id].nameKey | translate" />
             </section>
           </gridster-item>
         }

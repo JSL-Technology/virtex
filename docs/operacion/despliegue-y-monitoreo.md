@@ -8,8 +8,9 @@
 | `virtex-api-migrate` | `apps/backend/api/Dockerfile` | `migrate` | Job previo al despliegue: `npm run migration:run` |
 | `virtex-web` | `apps/core/client-web/Dockerfile` | — | nginx sin privilegios (puerto 8080): ERP en `/`, POS en `/pos/`, `/healthz` |
 | `virtex-ai-engine` | `apps/ai-engine/Dockerfile` | `runtime` | Motor de previsiones y anomalías (Python). No abre ningún puerto: toma su trabajo de Redis |
+| `virtex-antivirus` | `deploy/antivirus/Dockerfile` | — | ClamAV con la configuración de [DEPLOYMENT §4d](../DEPLOYMENT.md): juzga cada archivo que se sube. Puerto 3310, solo para la API. Termina cuando termina `clamd` |
 
-- CI (`ci.yml`) construye las cuatro en cada cambio, sin publicarlas.
+- CI (`ci.yml`) construye las cinco en cada cambio, sin publicarlas.
 - `release.yml` las publica en GHCR al empujar una etiqueta `v*`. Cada imagen lleva:
   - etiquetas de versión y de commit;
   - procedencia SLSA y un SBOM;
@@ -23,10 +24,10 @@
 Orden de despliegue:
 1. Respaldo (`tools/db/backup.sh`).
 2. `virtex-api-migrate`.
-3. `virtex-api`.
+3. `virtex-api`, con `virtex-antivirus` a su lado.
 4. `virtex-web` y `virtex-ai-engine`.
 
-Las tres imágenes que sirven escriben solo en `/tmp`: se ejecutan con el resto del sistema de archivos en solo lectura y sin privilegios (`docker run --read-only --cap-drop ALL --security-opt no-new-privileges`). CI las prueba así, con un PDF impreso por la API. La excepción es una API con `STORAGE_DRIVER=local`: necesita un volumen en `STORAGE_LOCAL_DIR`.
+Las imágenes que sirven escriben solo en `/tmp` (`virtex-antivirus`, además en `/var/lib/clamav`, donde guarda las firmas): se ejecutan con el resto del sistema de archivos en solo lectura y sin privilegios (`docker run --read-only --cap-drop ALL --security-opt no-new-privileges`). CI las prueba así, con un PDF impreso por la API y un archivo de prueba EICAR rechazado por el antivirus. La excepción es una API con `STORAGE_DRIVER=local`: necesita un volumen en `STORAGE_LOCAL_DIR`.
 
 nginx guarda un año solo los archivos cuyo nombre cambia con su contenido. Los demás (`index.html`, `boot.js`, logos) se vuelven a comprobar cada vez. Quien tenga la página abierta durante un despliegue no tiene que hacer nada: si pide una pantalla que la versión nueva ya no tiene, se abre en la nueva, y el navegador avisa antes si hay algo sin guardar.
 
@@ -118,4 +119,4 @@ En otro proveedor hace falta lo mismo:
 - PostgreSQL gestionado con PITR, réplicas, y copias en almacenamiento WORM o con *object lock* durante 10 años.
 - Claves de cifrado de certificados (`SIGNING_*`) en un KMS o gestor de secretos.
 - TLS, WAF y límites de tasa en el borde, delante de `/fe/*` (receptor DGII).
-- ClamAV (`clamav/clamav:1.4`, clamd y freshclam) en la red privada de la API, con 3 GiB de memoria y la configuración de [DEPLOYMENT §4d](../DEPLOYMENT.md). La API no lo necesita para arrancar, pero sin él rechaza con 503 todo archivo que se suba.
+- `virtex-antivirus` junto a cada réplica de la API o en su red privada, con 3 GiB de memoria. La API no lo necesita para arrancar, pero sin él rechaza con 503 todo archivo que se suba.

@@ -251,18 +251,24 @@ before it was judged.
 
 ### clamd's configuration
 
-clamd must take the largest file the API accepts (25 MiB, a document) and what such a file unpacks
-to (the API itself refuses an office document that unpacks to more than 256 MiB). In `clamd.conf`:
+`deploy/antivirus` is the image to run: ClamAV with its configuration inside (`clamd.conf` says why
+each limit is what it is), freshclam beside it, and nothing else. It runs without privileges and with
+its filesystem read-only, and writes only to `/var/lib/clamav` and `/tmp`. It ends when clamd ends,
+so that whoever runs it starts another. CI asks it to judge the largest file the API accepts, a
+malware sample and a file too large to unpack.
 
-```
-TCPSocket 3310
-TCPAddr 0.0.0.0                # the container's network only — never a public address
-StreamMaxLength 32M            # above the largest upload; smaller answers "size limit exceeded" → 503
-MaxFileSize 256M
-MaxScanSize 400M
-AlertExceedsMax yes            # a file too large to scan whole is reported, not passed as clean
-ConcurrentDatabaseReload yes   # signatures reload without pausing scans
-```
+Put one beside each replica of the API (`CLAMD_HOST=127.0.0.1`), as `deploy/terraform/services` does:
+no file travels to be judged, and there are as many as replicas. One service for all the replicas
+works too, on a network only the API is in.
+
+If you run clamd some other way, it must take the largest file the API accepts (25 MiB, a document)
+and what such a file unpacks to (the API itself refuses an office document that unpacks to more than
+256 MiB): use that `clamd.conf`. `StreamMaxLength` is above the largest upload (a smaller one answers
+"size limit exceeded", a 503) and `AlertExceedsMax` reports a file too large to scan whole instead
+of passing it as clean. One limit it does not report: of a single file packed inside another, clamd
+judges the first `MaxFileSize` and says nothing of the rest (ClamAV 1.5.5, tried with 300 MB). That is
+why the API refuses what unpacks to more than 256 MiB before asking clamd; do not lower `MaxFileSize`
+below it.
 
 Leave clamd's other `Alert…` options as they are: whatever it reports as found, other than a limit
 reached, is refused as malware.
@@ -272,8 +278,8 @@ database version and where it answers, and warns when the signatures are more th
 or when no official database is loaded at all. With the official databases clamd takes about
 1.5 GiB of memory, and twice that while a reload swaps them: give its container 3 GiB.
 
-The official image (`clamav/clamav:1.4`) runs clamd and freshclam together and answers once its
-databases are loaded, a minute or two after it starts. Until then the API refuses files with 503 and
+The image carries the signatures of the day it was built, and answers once it has loaded them, less
+than a minute after it starts. Until then the API refuses files with 503 and
 its start-up log says the scanner does not answer; everything else is served. `GET
 /api/v1/health/ready` reports `checks.malwareScanner` (`up`, `down`, or `off` in development)
 without depending on it: taking every API instance out of rotation because the scanner restarts

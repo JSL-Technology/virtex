@@ -7,6 +7,7 @@
  * carries the session cookie and the CSRF token. Run as the application role (`DB_USERNAME=virtex_app`)
  * every write meets row-level security.
  */
+import './quiet-log';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';

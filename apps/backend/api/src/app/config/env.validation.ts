@@ -582,6 +582,10 @@ export const envValidation = Joi.object({
    * minimum below refuses that mistake at boot instead of shipping it.
    */
   THROTTLE_TTL: Joi.number().integer().min(1000).default(60_000),
+  /** What the log keeps. `debug` in development and `info` in a deployment, unless it says otherwise. */
+  LOG_LEVEL: Joi.string()
+    .valid('fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent')
+    .when('NODE_ENV', { is: DEV_LIKE, then: Joi.string().default('debug'), otherwise: Joi.string().default('info') }),
   THROTTLE_LIMIT: Joi.number().integer().min(1).default(600),
   AUTH_THROTTLE_TTL: Joi.number().integer().min(1000).default(60_000),
   AUTH_THROTTLE_LIMIT: Joi.number().integer().min(1).default(5),

@@ -10,7 +10,7 @@ adaptador. La región inicial se fija con la evaluación de [13](13-evaluacion-r
 
 Un solo origen sirve la API, el ERP y el POS (`docs/DEPLOYMENT.md`). Hay integración continua
 (GitHub Actions: `ci.yml` con ~50 puertas, `codeql.yml`, `desktop-release.yml`, `ai-eval.yml`),
-un `docker-compose.test.yml` y las cuatro imágenes de cada versión. La infraestructura de la primera
+un `docker-compose.test.yml` y las cinco imágenes de cada versión. La infraestructura de la primera
 celda, en dos regiones de AWS, está escrita y probada con AWS simulado (`deploy/terraform/`), **sin
 aplicar**: no hay cuentas. La restauración se ensaya cada semana en CI, sobre una base pequeña
 (`docs/operacion/recuperacion-ante-desastres.md`). **No hay** entrega continua ni más de una celda.

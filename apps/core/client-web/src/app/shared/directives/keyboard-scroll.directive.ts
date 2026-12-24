@@ -3,7 +3,8 @@ import { Directive, ElementRef, OnDestroy, afterNextRender, inject, input } from
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * A table that scrolls inside its own box can be scrolled from the keyboard (WCAG 2.1.1).
+ * What scrolls inside its own box can be scrolled from the keyboard (WCAG 2.1.1): the element this is
+ * put on, if it is the one that scrolls, and the tables inside it.
  *
  *     <div class="ls__body" [appKeyboardScroll]="titleKey() | translate">…projected table…</div>
  *
@@ -14,7 +15,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  */
 @Directive({ selector: '[appKeyboardScroll]', standalone: true })
 export class KeyboardScrollDirective implements OnDestroy {
-  /** What the table holds, for whoever lands on it. */
+  /** What the box holds, for whoever lands on it. */
   readonly name = input.required<string>({ alias: 'appKeyboardScroll' });
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -47,7 +48,9 @@ export class KeyboardScrollDirective implements OnDestroy {
   }
 
   private review(): void {
-    this.host.nativeElement.querySelectorAll<HTMLElement>('.table-container').forEach((box) => {
+    const own = this.host.nativeElement;
+    [own, ...own.querySelectorAll<HTMLElement>('.table-container')].forEach((box) => {
+      if (box === own && !/auto|scroll/.test(getComputedStyle(own).overflow)) return;
       if (!this.watched.has(box)) {
         this.watched.add(box);
         this.sizes?.observe(box);

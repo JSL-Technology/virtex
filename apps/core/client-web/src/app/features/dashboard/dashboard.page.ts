@@ -11,6 +11,7 @@ import { NotificationService } from '../../core/services/notification';
 import { TabAware } from '../../core/tabs/tab.model';
 import { ContextMenuService, type MenuItem, type MenuSection } from '../../shared/components/context-menu';
 import { VxDialogComponent } from '../../shared/components/dialog';
+import { KeyboardScrollDirective } from '../../shared/directives/keyboard-scroll.directive';
 import { PinnedChartsComponent } from '../ai/copilot/pinned-charts.component';
 import { BoardService } from './board/board.service';
 import { addCard, changeCard, moveCard, removeCard, tidy } from './board/board-layout';
@@ -38,7 +39,7 @@ type Tile = GridsterItem & { card: PlacedIndicator };
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [GridsterModule, LucideAngularModule, TranslateModule, VxDialogComponent, PinnedChartsComponent, IndicatorCardComponent],
+  imports: [GridsterModule, LucideAngularModule, TranslateModule, VxDialogComponent, PinnedChartsComponent, IndicatorCardComponent, KeyboardScrollDirective],
   providers: [BoardService, IndicatorsStore],
   templateUrl: './dashboard.page.html',
   styleUrls: ['./dashboard.page.scss'],

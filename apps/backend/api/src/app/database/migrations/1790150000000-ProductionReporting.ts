@@ -31,8 +31,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * names a missing product; where one does, a NOTICE says so and the key still holds every new and
  * updated row, so an operator can correct those rows and run `VALIDATE CONSTRAINT` afterwards.
  *
- * Like every migration it runs as a superuser or a `BYPASSRLS` role (`DB_MIGRATION_USERNAME`):
- * the backfills must see every company's rows through FORCE ROW LEVEL SECURITY.
+ * The backfills see every company's rows through FORCE ROW LEVEL SECURITY by the owner's own policy
+ * (`SchemaOwnerMaintainsEveryRow`).
  *
  * Every id the two tables hold is a foreign key with the same-tenant guard: the order (a component
  * line goes with it; a report keeps it from being deleted), the component product, the warehouses
@@ -197,6 +197,8 @@ export class ProductionReporting1790150000000 implements MigrationInterface {
         END
         $$;`);
     }
+    // The owner corrects the rows of every company, here and in later migrations, without being a superuser.
+    await q.query(`SELECT virtex_let_owner_maintain()`);
 
     for (const [table, column, constraint] of PRODUCT_KEYS) {
       await q.query(`ALTER TABLE "${table}" DROP CONSTRAINT IF EXISTS "${constraint}"`);

@@ -84,6 +84,8 @@ export class UnitConversions1790170000000 implements MigrationInterface {
       END
       $$;
     `);
+    // The owner corrects the rows of every company, here and in later migrations, without being a superuser.
+    await q.query(`SELECT virtex_let_owner_maintain()`);
 
     // ── The units a product is bought and sold in by default ─────────────────────────────────
     await q.query(`ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "purchase_unit_of_measure" varchar(16) NULL`);

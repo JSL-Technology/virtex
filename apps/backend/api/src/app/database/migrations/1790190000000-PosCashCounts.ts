@@ -69,6 +69,8 @@ export class PosCashCounts1790190000000 implements MigrationInterface {
       END
       $$;
     `);
+    // The owner corrects the rows of every company, here and in later migrations, without being a superuser.
+    await q.query(`SELECT virtex_let_owner_maintain()`);
 
     await q.query(`
       ALTER TABLE "organization_settings"

@@ -10,6 +10,12 @@ class ListComponent {
   readonly link = signal(false);
 }
 
+@Component({
+  imports: [KeyboardScrollDirective],
+  template: `<section style="overflow: auto" appKeyboardScroll="Razones">2.4</section><section appKeyboardScroll="Tasas">57.9</section>`,
+})
+class CardComponent {}
+
 describe('KeyboardScrollDirective', () => {
   const observers: Array<() => void> = [];
   let height = 0;
@@ -50,6 +56,15 @@ describe('KeyboardScrollDirective', () => {
     height = 80;
     observers.forEach((changed) => changed());
     expect(box.hasAttribute('tabindex') || box.hasAttribute('role') || box.hasAttribute('aria-label')).toBe(false);
+  });
+
+  it('a card that scrolls by itself is reached too, and one that only holds what scrolls is not', () => {
+    height = 400;
+    const fixture = TestBed.createComponent(CardComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+    const cards = [...(fixture.nativeElement as HTMLElement).children].map((card) => card.getAttribute('aria-label'));
+    expect(cards).toEqual(['Razones', null]);
   });
 
   it('adds no stop where the rows already have something to land on, or where everything fits', () => {

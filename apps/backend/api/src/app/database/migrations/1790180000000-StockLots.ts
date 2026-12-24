@@ -138,6 +138,8 @@ export class StockLots1790180000000 implements MigrationInterface {
         $$;
       `);
     }
+    // The owner corrects the rows of every company, here and in later migrations, without being a superuser.
+    await q.query(`SELECT virtex_let_owner_maintain()`);
 
     // ── The kardex names the lot, and the document a line undoes ──────────────────────────────
     await q.query(`ALTER TABLE "stock_movements" ADD COLUMN IF NOT EXISTS "lot_id" uuid`);

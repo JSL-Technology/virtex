@@ -85,7 +85,7 @@ Guarda los valores en archivos `*.tfvars`, que Git ignora. Ninguno contiene un s
    cosign copy ghcr.io/jsl-technology/virtex-api@sha256:… <registry>/api:<versión>
    ```
 
-   Son cuatro: `api`, `api-migrate`, `web` y `ai-engine`. Las de la otra región se copian solas.
+   Son cinco: `api`, `api-migrate`, `web`, `ai-engine` y `antivirus`. Las de la otra región se copian solas.
 
 2. **Escribe sus digests** en `services/<región>.tfvars`, junto con `region`, `serving`, `state`, `mail`, `stripe_prices` y `signing_trust_bundle`. Cada región usa las imágenes de su propio registro, para no depender de la otra.
 
